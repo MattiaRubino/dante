@@ -26,32 +26,51 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [vincolo sull’avviso](#avviso-indispensabile), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [viste giornaliera e puntuale](#viste-mezzogiorno), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
 | [Scenari AC](#profili) | 484 | 239 | 2 | 114 | 129 | 0 |
-| [Varianti V](#varianti) | 50 | 17 | 0 | 29 | 4 | 0 |
+| [Varianti V](#varianti) | 50 | 18 | 0 | 28 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **262** | **4** | **306** | **151** | **0** |
+| **Chat AI** | **723** | **263** | **4** | **305** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 8 | 19 | 58 | 50 | 0 |
 | **Conoscenza personale** | **183** | **8** | **19** | **97** | **59** | **0** |
-| **Totale** | **906** | **270** | **23** | **403** | **210** | **0** |
+| **Totale** | **906** | **271** | **23** | **402** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 147 | 11 | 87 | 2 | 0 | 100 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 148 | 11 | 86 | 2 | 0 | 99 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **270** | **23** | **403** | **210** | **0** | **636** |
+| **Totale** | **723** | **183** | **906** | **271** | **23** | **402** | **210** | **0** | **635** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="viste-mezzogiorno"></a>
+
+### Tappa 1 · Giorno e singolo inizio
+
+**Scarto V10 su `7e09ca715`.** Il risolutore distingue il giorno dal singolo inizio. Qualificare con lo stesso insieme di regole e due attività reali l’eccezione che scade alle 12 locali. Confrontare letture alternate, l’istante precedente e quello esatto, l’agenda e la comparazione dei corsi anche in ordine inverso.
+
+**Esito V10.** [Prova su PostgreSQL](../../../apps/backend/tests/integration/database/test_personal_memory.py) · [risolutore](../../../apps/backend/src/dante/modules/chat/preferences.py) · [agenda](../../../apps/backend/src/dante/modules/chat/ask.py) · [corsi](../../../apps/backend/src/dante/modules/chat/courses.py). Nessuna cache di valori risolti condivisa fra i due lettori. La lettura giornaliera usa i segmenti, quella puntuale passa gli inizi verificati per attività. Riusato il percorso senza introdurre una seconda risoluzione.
+
+Due attività con Schedule reale e durata ordinaria 45, eccezione settimanale 30. Mezzanotte del 29 marzo 2027 a Roma corrisponde alle 12 del 28 a Honolulu. L’agenda indica due preferenze variabili. Comparazione diretta e inversa riportano 30 alle 10 e 45 alle 12. Il risolutore applica ancora 30 un microsecondo prima della scadenza. Nessun aggiornamento del profilo o della Timeline.
+
+WSL Ubuntu, PostgreSQL 18.6 isolato, schema 229 invariato, orologio della chat controllato. Da `apps/backend` primo comando 1 PASS, 103 esclusi. Regressione 16 PASS, 146 esclusi inclusa la nuova prova fra i PASS.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py -k daily_and_course_views
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_{personal_memory,home_chat}.py -k 'course or home_presentation_proves or home_clarification_resumes or activity_exclusion or isolation_summary_pause or future_activity_preference or future_changes or week_boundary or renamed_then_retired or preference_mask or partial_correction_masks or legacy_weekly or pagination_expires'
+```
+
+Ruff check e format --check su `test_personal_memory.py`, mypy con `preferences.py`, `courses.py` e `ask.py` PASS. E2E e B14 NOT_RUN.
 
 <a id="avviso-indispensabile"></a>
 
@@ -1622,7 +1641,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | V07 | [AC15-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | B03, B11 | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Resta la delega. |
 | V08 | [AC15-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | B03, B11 | VERIFIED | [B11](#esito-b11) · [B03](#esito-b03) e oc16 con preparazione inclusa e destinazione rivalidata. |
 | V09 | [AC09-39](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | IN PROGRESS | [B08](#esito-b08) · Pausa e revoca. [B10](#esito-b10) invalida stime e ordinamento. Estrazione esclusa. |
-| V10 | [AC09-13](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | IN PROGRESS | [B08](#esito-b08) · Eredità e modifica per campo. [B10](#esito-b10) verifica il valore del turno e il divieto. |
+| V10 | [AC09-13](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | VERIFIED | [Scadenza locale alle 12](#viste-mezzogiorno) · Agenda giornaliera e confronto alle 10 e alle 12 anche in ordine inverso. |
 | V11 | [AC09-45](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | IN PROGRESS | [Ritiro misto](#ritiro-misto) · Risposta sopravvissuta senza promozione, regola autonoma facoltativa. Il legame nella prova è costruito. Qualificare la discendenza persistente. |
 | V12 | [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | B01, B08–B10 | IN PROGRESS | [B01](#esito-b01) · Autorizzazione separata e soli intervalli al consumatore. [B10](#esito-b10) mantiene le stime nella richiesta. Altre superfici escluse. |
 | V13 | [AC11-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | B01, B08–B10 | VERIFIED | [B10](#esito-b10) · Prima posizione non separabile dalla scelta, spareggio neutro. |

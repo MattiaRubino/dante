@@ -2897,6 +2897,104 @@ async def test_week_boundary_is_evaluated_at_the_course_start_in_the_original_zo
             )
 
 
+async def test_daily_and_course_views_keep_their_own_cut_at_local_noon(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    from tests.integration.temporal.support.life_area import ensure_test_life_area
+
+    from dante.modules.chat import service
+    from dante.modules.temporal.activity import TemporalActivityApplication
+    from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
+
+    s = scene
+    early = datetime(2027, 3, 22, 10, tzinfo=UTC)
+    zone = "Pacific/Honolulu"
+    # Rome switches to summer time that Sunday. An actual weekly rule expires
+    # at midnight in its original zone, which is exactly local noon on the display.
+    end = expiry(early, ZONE)
+    assert end.astimezone(ZoneInfo(zone)).isoformat() == "2027-03-28T12:00:00-10:00"
+    day = end.date()
+    now = end - timedelta(hours=4)
+    app = TemporalActivityApplication(s.factory)
+    area = ensure_test_life_area(s.db, s.ctx.self_person_ref)
+    expected: UUID | None = None
+    targets: set[UUID] = set()
+    for title, at in (("Corso arte", end - timedelta(hours=2)), ("Corso musica", end)):
+        scheduled = await app.create_activity_with_schedule(
+            self_person_ref=s.ctx.self_person_ref,
+            life_area_ref=area,
+            operation_id=f"course:{uuid7()}",
+            title=title,
+            placement=AbsoluteIntervalPlacement(at, at + timedelta(minutes=45)),
+        )
+        target = scheduled.activity.activity_ref
+        targets.add(target)
+        override = FieldChange(weekly=True, dimension="minutes", operation="SET", minutes=30)
+        command = edit(target, expected, duration(45), override).model_copy(
+            update={"week_end": end}
+        )
+        expected = (await issue(s, command, early)).applied
+
+    abroad = replace(s.ctx, effective_zone_id=zone)
+    async with s.factory.begin() as db:
+        for instant, value in (
+            (end, "45 min"),
+            (end - timedelta(hours=2), "30 min"),
+            (end - timedelta(microseconds=1), "30 min"),
+            (end, "45 min"),
+        ):
+            assert await applicable(db, abroad, targets, day, now, True) == dict.fromkeys(
+                targets, "preferenze variabili nella giornata"
+            )
+            assert await applicable(
+                db, abroad, targets, day, now, True, starts=dict.fromkeys(targets, instant)
+            ) == dict.fromkeys(targets, value)
+
+    class Clock:
+        @classmethod
+        def now(cls, tz: object = None) -> datetime:
+            assert tz is UTC
+            return now
+
+    monkeypatch.setattr(service, "datetime", Clock)
+    with s.admin() as conn:
+        conn.execute(
+            "UPDATE dante.auth_session SET expires_at=%s WHERE auth_session_ref=%s",
+            (end + DAY, s.ctx.principal.auth_session_ref),
+        )
+    before = await view(s, at=now)
+
+    async def ask_view(question: str) -> str:
+        request = ChatSend(id=uuid7(), request=uuid7(), question=question, view_zone_id=zone)
+        async with s.factory.begin() as db:
+            receipt, job = await admit(db, s.ctx.principal, request, 3600, identity=s.ctx)
+            assert receipt.turn
+            assert not receipt.timeline_changed
+            assert not job
+            turn = await db.get(Turn, receipt.turn)
+            assert turn
+            assert turn.answer
+            return turn.answer
+
+    daily = "Cosa ho il 2027-03-28 con le mie preferenze?"
+    agenda = await ask_view(daily)
+    assert agenda.count("preferenze variabili nella giornata") == 2
+    for order in ("", " in ordine inverso"):
+        comparison = await ask_view(f"Quale corso scelgo il 2027-03-28{order}?")
+        for title, hour, value in (
+            ("Corso arte", "10:00", "30 min"),
+            ("Corso musica", "12:00", "45 min"),
+        ):
+            (line,) = [row for row in comparison.splitlines() if title in row]
+            assert hour in line
+            assert "preferenza salvata " + value in line
+        assert (comparison.index("Corso arte") < comparison.index("Corso musica")) == (not order)
+        assert await ask_view(daily) == agenda
+    assert await view(s, at=now) == before
+
+
 async def test_renamed_then_retired_activity_keeps_its_own_rule_out_of_a_namesake(
     scene: Scenario,
 ) -> None:
