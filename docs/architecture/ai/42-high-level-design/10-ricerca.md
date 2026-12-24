@@ -1,5 +1,7 @@
 # H10 · Ricerca, prove e copertura
 
+**Instradamento.** Per una domanda interamente temporale il coordinatore può leggere direttamente Temporal. Per collegare pratica, competenza e altre fonti personali richiede una [vista per scopo K46–48](../../personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k46). H10 verifica che le prove coprano la domanda, evitando una seconda aggregazione dei risultati già risolti. La ricerca di candidati non certifica la completezza di un insieme.
+
 [Mappa 42](README.md#indice) · [Studio 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#r06) · [Contratti](../43-low-level-design/10-prove.md) · [Fonti e codice](10-14-evidenze.md#h10) · [Scenari](../43-low-level-design/10-14-accettazione.md#ac10) · [Revisione](../43-low-level-design/10-14-revisione.md)
 
 **22 dicembre 2026 · Architettura.** La decisione strutturale resta quella del [41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#architettura-concordata). Dante possiede i dati operativi e può ricostruire gli indici. Qui si specifica come riconoscere una risposta fondata anche quando la ricerca ha restituito risultati plausibili ma incompleti.

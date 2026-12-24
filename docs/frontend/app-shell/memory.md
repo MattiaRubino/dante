@@ -1,5 +1,7 @@
 # Conoscenza personale e memoria delle chat
 
+Per il disegno della consultazione estesa vedere [45.10](../../architecture/personal-knowledge/45-personal-knowledge-hld/10-gestione.md) e [K39–42](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md). Le nuove viste e le operazioni massive rimangono proposte. Questa pagina descrive il comportamento del candidato.
+
 [Home e chat](../home/chat.md) · [Controlli della memoria](../../architecture/ai/43-low-level-design/09-controllo.md#c09-13) · [Stato H09](../../workstreams/44-implementation-plan/registro.md#memoria-h09)
 
 ## Sincronizzazione con la chat

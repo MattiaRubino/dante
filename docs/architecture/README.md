@@ -38,6 +38,8 @@ For the protected source and candidate read [database revisions and Dictionary](
 
 ## 3. AI / Intelligence
 
+[Personal knowledge · independent domain used by the AI, profile and authorized readers](personal-knowledge/README.md) · [45 — HLD](personal-knowledge/45-personal-knowledge-hld/README.md) · [46 — LLD](personal-knowledge/46-personal-knowledge-lld/README.md) · [47 — integration](personal-knowledge/47-personal-knowledge-integration/07-revisione.md)
+
 [Official target architecture](ai/README.md) · [42 — HLD](ai/42-high-level-design/README.md) · [43 — LLD](ai/43-low-level-design/README.md) · [44 — active plan](../workstreams/44-implementation-plan/README.md) · [Implementation audit](../workstreams/44-implementation-plan/b00.md)
 
 [Historical evidence and superseded decisions](ai/fonti-precedenti.md) are version-specific. Capability activation requires its own evidence.

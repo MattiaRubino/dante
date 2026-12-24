@@ -1,5 +1,7 @@
 # 43 · Dante AI — Low-Level Design e specifiche tecniche
 
+[46 · Specifiche condivise](../../personal-knowledge/46-personal-knowledge-lld/README.md) · [Mappa C09 e condizioni di integrazione](../../personal-knowledge/47-personal-knowledge-integration/07-revisione.md). I riferimenti C09 del 43 mantengono le ancore. Per le regole comuni seguire la sede integrale nel 46. La [lettura per scopo](../../personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k46) può anche servire un consumatore privo di modello.
+
 > **Riferimento ufficiale del candidato.** [Autorità, rettifiche e provenienza](../README.md) · [Implementazione osservata e limiti](../../../workstreams/44-implementation-plan/b00.md). Le indicazioni di revisione interne appartengono all’edizione importata.
 
 **22 dicembre 2026 · Edizione integrata per la consegna**  

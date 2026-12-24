@@ -1,5 +1,7 @@
 # H10 · Ricerca, prove e copertura · Specifiche
 
+**Lettore personale e serie.** Usare [K46–47](../../personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k46) per risolvere bersaglio, unità, finestra e copertura. Tradurre la base in C10-04 e consegnare a H08 solo la vista autorizzata. Se la domanda è circoscritta a una serie, il produttore Temporal può rispondere direttamente. Se manca il collegamento fra serie e argomento non estendere il risultato all’intero argomento.
+
 [Mappa 42](../42-high-level-design/README.md#indice) · [Studio 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#r06) · [Architettura](../42-high-level-design/10-ricerca.md) · [Fonti e codice](../42-high-level-design/10-14-evidenze.md#h10) · [Scenari](10-14-accettazione.md#ac10) · [Revisione](10-14-revisione.md)
 
 **22 dicembre 2026 · Contratti logici.** I nomi dei record seguenti descrivono viste interne. Qualsiasi trasporto pubblico richiede un contratto specifico H07. Nessuna stringa prodotta dal modello può certificare che una ricerca sia completa.

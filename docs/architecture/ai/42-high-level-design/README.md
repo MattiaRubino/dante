@@ -1,5 +1,7 @@
 # 42 · Dante AI — High-Level Design
 
+[45 · Dominio della conoscenza personale](../../personal-knowledge/45-personal-knowledge-hld/11-confini.md) · [Letture tra domini e responsabilità di H08–H11](../../personal-knowledge/47-personal-knowledge-integration/07-revisione.md). Nei riferimenti tra domini AI.F indica un flusso del 42 e PK.F una famiglia del 45.
+
 > **Riferimento ufficiale del candidato.** [Autorità, rettifiche e provenienza](../README.md) · [Implementazione osservata e limiti](../../../workstreams/44-implementation-plan/b00.md). Le indicazioni di revisione interne appartengono all’edizione importata.
 
 **Edizione integrata · 22 dicembre 2026**  

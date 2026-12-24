@@ -1,5 +1,7 @@
 # H08 · Algoritmo di composizione, ordine e budget
 
+**Ingresso personale.** La [proiezione K48](../../personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k48) distingue risultato interno, risposta locale e contenuto ammesso al modello. Mantenere insieme numero, unità, perimetro e incertezza decisiva. Se l’insieme non entra nel budget, limitare l’asserzione anziché separarla dalle condizioni.
+
 [HLD](../42-high-level-design/08-contesto.md) · [Contratti](08-contratti.md) · [Continuità](08-continuita.md) · [Accettazione](08-accettazione.md)
 
 Il risultato di questa fase è una vista utilizzabile da un destinatario preciso per un compito delimitato. Per un calcolo nativo può essere un insieme di intervalli ordinati. Per un interprete è una sequenza di messaggi con origini distinte. Per un verificatore sono le conclusioni da controllare e le prove ammesse. La specifica non richiede un modello per costruire tutte queste viste.

@@ -1,5 +1,7 @@
 # H06 · Regia del turno, dipendenze e revisioni
 
+**Consegna di un candidato.** C06 segmenta l’atto e governa le dipendenze operative. [C09-02](09-ammissione.md#c09-02) conserva gli ancoraggi. [K43–44](../../personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k43) assegna il significato personale verificato. Una creazione Temporal e una preferenza nella stessa frase producono decisioni separate. L’esito dichiarato al chiamante segue la ricevuta pertinente.
+
 [HLD H06](../42-high-level-design/06-orchestrazione.md) · [Profilo H07](07-contratti.md) · [Validazione](07-esecuzione.md) · [Accettazione](06-07-accettazione.md)
 
 Specifica logica. I tipi qui descritti sono interni e proposti. La persistenza delle singole viste resta soggetta alla finalità e ai tempi di H08, H19 e H20. Un turno puramente conversazionale non richiede un nuovo registro permanente.

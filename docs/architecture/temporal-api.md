@@ -1,5 +1,7 @@
 # API Temporal e integrazione futura con l’AI
 
+**Confine di lettura tra domini.** Per il disegno dell’avanzamento di una serie vedere [K47](personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k47) e i [limiti del collegamento Home](personal-knowledge/47-personal-knowledge-integration/07-revisione.md). Temporal governa identità di serie, occorrenze, esecuzione e valutazioni. Il contratto interno di destinazione non aggiunge una rotta al catalogo HTTP sottostante.
+
 Riferimento del candidato Timeline al 18 dicembre 2026. Contratto controllato su
 `4fbd8be548f148973f7bb63ebb60fc3d64f1e0f5`. Le 212 operazioni su 172 percorsi
 sono raggruppate per i 41 moduli HTTP. Le 33 operazioni Access restano separate.

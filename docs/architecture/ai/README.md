@@ -1,5 +1,7 @@
 # DANTE AI · Architettura ufficiale
 
+**Confine con la [conoscenza personale](../personal-knowledge/README.md).** 42 e 43 governano la componente AI. Per la parte comune ai produttori, i paragrafi C09 trasferiti nel 46 restano parte della specifica richiamata, con gli stessi identificativi e limiti. [Mappa di proprietà e copertura](../personal-knowledge/47-personal-knowledge-integration/07-revisione.md). Il riferimento di prodotto e lo stato delle prove sono distinti.
+
 **Riferimento evolutivo del candidato.** Il [42 · High-Level Design](42-high-level-design/README.md) e il [43 · Low-Level Design](43-low-level-design/README.md) costituiscono insieme la specifica vincolante. Il codice si conforma alla specifica integrale. L’assenza di una capacità nel candidato non riduce il requisito. Un esempio di interfaccia, una soglia illustrativa o una tecnologia in valutazione conservano il significato attribuito dal testo.
 
 | Per orientarsi | Fonte e responsabilità |

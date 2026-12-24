@@ -1,0 +1,117 @@
+# 46.15 · Dalla fonte al risultato verificabile
+
+[Confini](../45-personal-knowledge-hld/11-confini.md) · [K01–12](01-contratti.md) · [K13–22](04-acquisizione.md) · [PostgreSQL](02-postgresql.md) · [Casi e stato del codice](../47-personal-knowledge-integration/07-revisione.md)
+
+Contratti applicativi interni del disegno. Servono a collegare i tipi esistenti senza richiedere un’API pubblica, un bus o una tabella universale. Gli identificativi negli esempi sono simbolici. La sola descrizione di una capacità non la abilita.
+
+<a id="k43"></a>
+
+## K43 · Comporre un candidato da tre tipi di ingresso
+
+Il chiamante dichiara operazione e scopo. Il server ricava persona, account, diritti e generazione dai controlli correnti. Per ciascuna parte ammessa costruire un candidato transitorio con l’origine K02 e le chiavi K14 già note. La famiglia definitiva viene assegnata solo dopo la verifica K44. La stessa prova può avere impieghi diversi. Non introdurre una scrittura obbligatoria di staging.
+
+| Produttore | Riferimenti minimi verificabili | Quale parte si può interpretare | Cosa scartare |
+|---|---|---|---|
+| Chat, K16 | Conversazione, ramo, turno, revisione, segmenti, lingua, autore e atto | Testo diretto con qualificatori, limiti e rettifiche. C06 e C09-02 rimangono nel 43 | Testo generato preso come prova, citazione attribuita all’autore sbagliato, esito di un comando solo proposto |
+| Temporal, K17 | Tipo nativo, ID, revisione, stato, riferimenti di esecuzione e perimetro di lettura | Solo il significato garantito dal produttore. Acquisire separatamente piano, tentativo e valutazione | Durata prevista usata come consuntivo o data passata usata come completamento |
+| Strumento futuro, K15 | Strumento e versione, campo, riga, identità dell’esecuzione, autore e soggetto, stadio e unità | Valore ammesso dalla definizione K23. Un campo locale rimane locale finché manca una mappatura qualificata per quello scopo | Etichetta come identità, posizione come chiave, importazione di un intero Mondo |
+
+Per la chat distinguere una richiesta di comando da un contributo. «Metti Inglese ogni lunedì» produce una possibile operazione Temporal. «Per Inglese preferisco la mattina» produce un possibile campo personale. Se le due parti sono condizionate l’una all’altra, C06 governa la dipendenza. Una conferma relativa al calendario non adotta anche una preferenza. Se la serie viene creata, il suo riferimento proviene dalla ricevuta del produttore o da una rilettura autorizzata. La frase non certifica l’esito.
+
+<a id="k44"></a>
+
+## K44 · Classificazione, autorizzazione e destinazione
+
+Il procedimento applica il [criterio di ammissione C09-03](12-ammissione-famiglie.md#c09-03). Riutilizzare lo stesso vocabolario per tutti i produttori. Separare le seguenti decisioni anche se vengono eseguite nella stessa transazione.
+
+1. Verificare che l’acquisizione sia lecita prima di espandere il contenuto. Risolvere soggetto e ruolo con K27–30. Bloccare un uso vietato prima di generare candidati di ricerca o invocare un modello.
+2. Identificare predicato, oggetto, natura della prova, stadio, grana, eventuale negazione, tempo T e limiti. Una pluralità di significati ammessi genera letture collegate alla stessa radice. Se la differenza cambia l’effetto e non è risolvibile, chiedere la minima distinzione.
+3. Identificare la famiglia per dimensione. Una quantità di pratica ricade in PK.F02, una valutazione di capacità in PK.F03 e una preferenza in PK.F05. La stessa unità «minuti» può descrivere tutti i giorni una preferenza di durata e oggi un singolo consuntivo. Priorità a definizione e stato nativi per i fatti propri. Il punteggio di un modello non abilita la famiglia.
+4. Verificare schema, uso, destinatario, controlli correnti, scadenze e sensibilità anche per combinazioni di campi. Se manca una definizione abilitata, mantenere la sola funzione nativa permessa. Nessun recupero retroattivo implicito.
+5. Confrontare con revisioni, veti, prove indipendenti e duplicati. Un aggiornamento della stessa versione consegnato due volte è inerte. Una correzione cambia la revisione e le dipendenze. Una nuova esecuzione distinta può avere identico valore. K19 decide se aggregare.
+6. Restituire per parte un esito, l’uso massimo, la base minima accessibile, la revisione e i motivi interni strettamente necessari. Senza permessi restituire al consumatore soltanto il comportamento neutro previsto da K04.
+
+| Esito concettuale | Persistenza massima ammessa da questo passaggio | Prossimo responsabile |
+|---|---|---|
+| Nessun contributo o solo impiego nel compito | Nessuna nuova memoria durevole | Chiamante conclude o chiede chiarimento |
+| Fatto già nativo | Riferimento lecito se necessario, altrimenti rilettura | Produttore governa ogni correzione |
+| Dichiarazione dipendente | Collegamento revocabile alla prova ammessa | Dominio personale verifica nuovamente la fonte |
+| Regola da adottare | Proposta temporanea se consentita. Nuova regola solo con gesto e ricevuta previsti | Proprietario della regola |
+| Calcolo o ipotesi | Ricalcolo alla richiesta. Proiezione soltanto con bisogno, versioni e ritiro dimostrati | Lettore o derivazione autorizzata |
+| Revoca, blocco o rettifica | Disposizione minima e invalidazione della base pertinente | Comando del proprietario, K09 e C09-15–17 |
+
+<a id="k45"></a>
+
+## K45 · Scrittura e rilettura senza copie concorrenti
+
+Usare la [mappa fisica di 46.2](02-postgresql.md) e le [condizioni di 46.5](05-persistenza-ingressi.md). La tabella seguente indica la direzione applicativa. I campi fisici sono definiti nel Dictionary.
+
+| Esempio | Stato che fa fede | Base di rilettura e invalidazione |
+|---|---|---|
+| Turno che propone una serie | Stato della proposta e della presentazione in chat | Conferma sul ramo, attore, zona e revisione mostrati. Dopo applicazione rileggere il proprietario per lo stato corrente |
+| Routine accettata | Routine e regola Temporal, occorrenze e relativi collegamenti | ID del produttore e stati materiali. Una cancellazione del racconto non annulla la serie |
+| Sessione corretta | Tentativo e pause nativi, legame con la pianificazione se presente | La correzione può spostare la finestra, la grana o l’esito anche se la durata totale rimane identica |
+| «In ufficio pranzo alle 12» ammesso | Controllo della dichiarazione e riferimento alla fonte nel percorso attuale | Verificare ramo, disponibilità della fonte e divieti alla lettura. D1 resta aperta per l’eventuale adozione autonoma |
+| Preferenza accettata per un’attività | Regola per campo, eventuali supporti e ricevuta di modifica | Distinguere il ritiro di una prova da quello della regola secondo l’autonomia effettivamente acquisita |
+| Campo di uno strumento futuro | Valore e definizione presso lo strumento | Nessun turno fittizio. K26 per evoluzione, K30 per separazione, K34 per invalidazione |
+
+Per scritture locali applicare [C09-10](14-consolidamento-ritiro.md#c09-10). Il retry verifica identità della richiesta, impronta, versione e diritto di ricevere l’esito. Non ripetere una mutazione per riparare una risposta persa. Fra proprietari distinti usare il contratto di effetto esistente, conservare l’esito per parte e leggere di nuovo prima di riprovare. Un aggiornamento nativo confermato seguito da un fallimento della derivazione mantiene l’esito nativo. Sospendere la derivazione e recuperarla per revisione, senza una seconda esecuzione. Per una richiesta esplicitamente atomica priva di supporto rifiutare prima del primo effetto.
+
+<a id="k46"></a>
+
+## K46 · Instradare una lettura per domanda
+
+Specializzare K04 con una richiesta interna che indica esattamente **che cosa** misurare. Il server stabilisce la vista autorizzata. Le espressioni in linguaggio naturale e i riferimenti interni provengono da percorsi distinti.
+
+| Campo logico | Vincolo |
+|---|---|
+| purpose, recipient, operation | Riepilogo, spiegazione, pianificazione o altro scopo abilitato. Una lettura non conferisce diritto di comando |
+| targetKind, targetRef, scope | Distinguere attività, occorrenza, serie, argomento e obiettivo. Un ID proposto dal modello non è un bersaglio verificato |
+| dimensions, unitOfCount | Per esempio minuti attivi per persona, sessioni concluse, occorrenze con esito o avanzamento di un obiettivo. Esporre il denominatore pertinente |
+| interval, timeAxis, zone, asOf | Intervallo semiaperto. Dichiarare se si raggruppa per pianificazione, esecuzione o data di valutazione. Rispettare K31 per la conoscenza storica |
+| completeness, exclusions, workLimit | Specificare quando sono sufficienti i dati registrati e quando occorre la popolazione completa. Applicare limiti di costo, pagine e tempo del chiamante |
+| sourceRevisions, policyGeneration | Risolte dal server. Ricontrollare prima della pubblicazione e dell’uso nel piano |
+
+Se basta un solo proprietario, chiedere direttamente a quel lettore. Se occorre collegare prove di domini diversi, il lettore personale restituisce per ogni dimensione il risultato minimo K20 e le condizioni di K04. H10 governa la ricerca di ulteriori prove necessarie alla domanda AI. Il limite di un produttore non viene eluso mediante una ricerca in conversazioni non ammesse.
+
+Una pagina troncata senza prosecuzione verificabile rende indisponibile il totale che la richiede. Un inventario completo con due registrazioni irrisolte può invece sostenere un conteggio delle sole concluse e una misura esplicita di incompletezza. Non usare la stessa etichetta per questi due casi. La copertura va sempre riferita al perimetro consentito. Se persino il numero dei mancanti rivela una fonte riservata, ometterlo.
+
+<a id="k47"></a>
+
+## K47 · Avanzamento di una serie di attività
+
+Il lettore delle serie è di Temporal. Il servizio personale interviene per la relazione con un argomento, una valutazione o altre fonti. Per una lettura su una singola serie già identificata è sufficiente il lettore nativo. Contratto di destinazione da qualificare con il proprietario.
+
+1. Risolvere l’ambito autorizzato e le revisioni della serie. Una singola attività omonima e un’altra routine rimangono estranee. Una serie modificata «questa e successive» richiede la relazione nativa fra segmenti prima di estendere lo storico. Dichiarare l’ambito qualora il collegamento non sia dimostrabile.
+2. Enumerare le occorrenze effettive dal produttore, tenendo conto di esclusioni, sostituzioni, spostamenti, sospensione e fine. Una serie aperta ha un orizzonte calcolabile, non un totale finale presunto. Una porzione materializzata non certifica da sola l’intera serie. Non materializzare nuove occorrenze come effetto implicito della domanda.
+3. Collegare le occorrenze alle istanze di attività e agli eventuali riferimenti di pianificazione. Un’occorrenza senza istanza non va persa con una giunzione interna. L’assenza di un tentativo non prova «non svolta». Tenere distinti salto di occorrenza, esito esplicito, attività ancora aperta e registrazione da verificare.
+4. Per il conteggio pianificato fissare una sola occorrenza per chiave nativa al taglio. Usare l’esito di completamento solo se definito dal dominio. In sua assenza dire «con almeno una sessione conclusa» quando dimostrabile. Una sessione conclusa non certifica il raggiungimento di un obiettivo. Separare gli insiemi sovrapponibili, per esempio un tentativo concluso e uno aperto sullo stesso oggetto. Evitare percentuali su categorie che non formano una partizione.
+5. Per il tempo effettivo selezionare tentativi ammessi per istante di esecuzione. Ritagliare sull’intervallo richiesto, sottrarre le pause valide una volta, deduplicare per identificativo e revisione, calcolare l’unione degli intervalli se si misura il tempo personale. K17 governa sottosessioni e misure senza posizione. Una sessione libera può contribuire alla pratica sull’argomento senza chiudere una specifica occorrenza.
+6. Rileggere lo stato degli obiettivi e l’eventuale valutazione nella loro unità. Restituire separatamente fatto registrato, dichiarazione personale e risultato verificato. Se il periodo è diverso non combinare i valori senza una trasformazione ammessa.
+7. Per finestre lunghe suddividere per chiave stabile e intervallo con la stessa base di lettura. Per i conteggi distinti deduplicare anche tra pagine. Per i minuti unire i segmenti ritagliati senza contare due volte le frontiere. Se cambia la revisione, invalidare l’insieme coinvolto e riprendere solo con una nuova lettura coerente entro il budget. Niente somma cieca di totali mensili o richieste per ogni card della UI.
+
+**Esempio controllabile.** Trenta occorrenze dovute, tutte leggibili. Ventiquattro con almeno una sessione chiusa, quattro esplicitamente non svolte e due da verificare, disgiunte in questo esempio. Venticinque sessioni concluse per 1.080 minuti attivi distinti. Una delle ventiquattro occorrenze ha due tentativi. Sono dimostrabili 18 ore e 24 occorrenze con registrazioni concluse. La competenza linguistica rimane indeterminata. Se la settima pagina manca, il totale esatto non è disponibile. Se due sessioni coincidono temporalmente e appartengono alla stessa persona, ricalcolare l’unione prima di riferire il tempo personale.
+
+<a id="k48"></a>
+
+## K48 · Dal risultato al consumatore
+
+La forma interna K20 mantiene riferimenti, controlli e generazioni per il server. Ogni dimensione ha un esito K04 autonomo. La proiezione destinata all’utente o al modello è distinta. Per l’esempio K47, una possibile proiezione autorizzata è la seguente.
+
+```json
+{
+  "scope": "serie Inglese selezionata",
+  "window": "dall’inizio della serie al momento della lettura",
+  "dueOccurrences": 30,
+  "withClosedSessions": 24,
+  "explicitlyNotPerformed": 4,
+  "pendingReview": 2,
+  "closedSessions": 25,
+  "distinctActiveMinutes": 1080,
+  "coverage": "inventario completo, due esiti da verificare"
+}
+```
+
+Per una risposta numerica esatta preferire il rendering locale. Per una spiegazione linguistica, C10-04 lega ciascuna asserzione alle prove. C08 seleziona valore, unità, perimetro, incertezza e restrizioni inseparabili. Prima dell’invocazione H18 verificare destinazione e contenuti consentiti. Se non c’è spazio per un limite indispensabile ridurre le asserzioni oppure rispondere localmente. Non inviare identificativi di account o ricevuta, intere trascrizioni, inventari o titoli estranei. Il testo generato non diventa prova di esecuzione.
+
+Prima della consegna rileggere le generazioni rilevanti. Una revoca durante la generazione impedisce la pubblicazione dipendente. Eventuali obblighi relativi a dati già trasmessi seguono i controlli del fornitore e K09. Per diagnosi conservare solo esiti e contatori autorizzati. Verificare la mancata influenza anche su ordinamento, cache, sintesi e lavori successivi.

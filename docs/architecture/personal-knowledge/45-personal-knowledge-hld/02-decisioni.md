@@ -1,0 +1,69 @@
+# 45.2 · Dalla frase all’uso, fino al ritiro
+
+[Dominio](01-dominio.md) · [Contratti](../46-personal-knowledge-lld/01-contratti.md) · [Verifiche](../46-personal-knowledge-lld/03-accettazione.md)
+
+## Quattro decisioni per ogni informazione
+
+Separare ciò che è permesso comprendere nel compito corrente, ciò che è lecito conservare oltre il compito, ciò che è pertinente riutilizzare e ciò che si può comunicare o eseguire. Un esito positivo non si trasferisce alla decisione successiva. Le condizioni di trattamento vanno verificate prima di ogni elaborazione interessata, compresa l’estrazione. Una proposta del modello non conferma alcuna di queste facoltà.
+
+| Origine | Trattamento di base | Per diventare autonoma |
+|---|---|---|
+| Inserimento manuale esplicito | Scrittura tipizzata presso il proprietario per lo scopo indicato | Già autonomo dopo salvataggio valido |
+| Dichiarazione ordinaria ammessa | Collegamento revocabile alla versione originale nel ramo ammissibile | Nuova scelta informata con valore, effetto e durata visibili |
+| Episodio occasionale | Resta nel compito e nella storia lecita della conversazione | Serve un caso d’uso previsto per la famiglia e un gesto idoneo |
+| Esempio, citazione, condizionale, negazione, contenuto di terzi | Conservare il ruolo linguistico nel turno. Zero adozioni personali implicite | Richiedere una nuova dichiarazione propria inequivoca |
+| Osservazione nativa | Riferimento alla rilevazione del proprietario | La decisione che la usa conserva la base precisa e non crea una seconda osservazione |
+| Stima o ipotesi | Risultato revocabile, con copertura, controprove e motivo | Solo una decisione nuova può adottare una regola. La spiegazione continua a distinguere la stima |
+| Dato soggetto a trattamento speciale | Percorso separato e disabilitato finché i presupposti non sono dimostrati | L’assenso a un suggerimento o l’attivazione della memoria ordinaria sono insufficienti |
+
+## Quale versione vale
+
+Una domanda deve specificare la data bersaglio T, il momento K rispetto al quale ricostruire la conoscenza e i permessi validi adesso. Il tempo di acquisizione può precedere l’accettazione. «Cosa sapevi venerdì?» e «Cosa è successo venerdì secondo la correzione di oggi?» possono avere risposte diverse. Nessuna lettura storica scavalca un ritiro odierno.
+
+- **Rettifica** · il 12 si scopre che la rilevazione del 10 era alle 08 anziché alle 09. La nuova versione descrive lo stesso episodio del 10. Il motivo di una scelta fatta l’11 resta ricostruibile sulla base di allora, nei limiti del dato ancora lecito.
+- **Nuova rilevazione** · il 12 ci si alza alle 08. Il 10 resta alle 09. Sono due episodi distinti.
+- **Cambiamento** · dal 12 l’orario abituale passa alle 08. Chiudere la validità precedente dalla decorrenza, senza correggere retroattivamente il 10.
+- **Fine ignota** · distinguere stato dichiarato continuativo, osservazione puntuale, episodio non risolto e regola intermittente. Conservare fuso, granularità e significato del termine. Una data senza ora non giustifica un istante preciso inventato.
+- **Contrasto** · prima confrontare soggetto, dimensione, metodo, unità, periodo e situazione. «A casa alle 12, in ufficio alle 13» è coerente. Se oggi è venerdì in ufficio e le regole del venerdì e dell’ufficio divergono senza priorità, chiedere quale valga solo se cambia l’esito. Vietato inventare una gerarchia per data di scrittura.
+
+Per una preferenza prevale l’eccezione applicabile alla singola dimensione. Una sospensione esplicita maschera la base. Una rimozione dell’eccezione può invece farla riemergere. Un vincolo esplicito di esclusione prevale sulla preferenza. Due vincoli incompatibili fermano la soluzione interessata. Presentare l’incompatibilità minima senza rivelare la fonte protetta. Se il calcolo è incompleto, non dichiarare l’impossibilità.
+
+## Casi decisivi
+
+### Inglese · pratica, autovalutazione e risultato
+
+«Ho studiato 200 ore» dà un totale dichiarato. Se il registro contiene 120 ore nello stesso periodo, mantenere entrambi i riferimenti. Senza prova che gli insiemi siano disgiunti, 320 ore sarebbe un doppio conteggio. Le ore registrate vanno calcolate sul tempo pertinente evitando doppioni tra sessione madre e parti.
+
+«Credo di essere B2» conserva l’incertezza dell’autovalutazione. Una scala non identificata resta da chiarire per usi formali. «Ho superato un esame B2» è un risultato riferito dalla persona. Una conferma verificata dell’emittente, se disponibile in futuro, è un’altra fonte. Verificare ambito, data, abilità coperte, revoca ed eventuale scadenza. La scadenza di una credenziale non annulla il superamento passato. Per ordinare esercizi si può proporre una difficoltà reversibile. Per certificare un requisito formale mancante si dichiara insufficienza.
+
+### Orari · origine, abitudine e correzione
+
+«Oggi mi sono alzato alle 9» riguarda un giorno. «Di solito mi alzo alle 9» riguarda una routine. La sveglia può essere alle 08.30. Le due informazioni convivono. Una correzione nel profilo di una voce ancora legata alla chat resta dipendente da quella fonte. Il candidato ne verifica il ramo anche durante il riuso. In caso di lock concorrente la mancata lettura è temporanea e non autorizza né cancellazione né inferenza di assenza.
+
+Archiviare la chat sospende l’accesso alla dichiarazione. Ripristinare la chat può renderla di nuovo visibile solo se il riferimento è ancora attuale, la discendenza è valida e nessun divieto o ritiro l’ha invalidata. Un altro ramo non eredita automaticamente il turno escluso. Eliminare l’ultima fonte non riattiva il precedente orario superato. Una preferenza salvata con decisione autonoma resta gestibile anche se il supporto esplicativo viene ritirato.
+
+### «Da lunedì passo a 30 minuti»
+
+| Situazione | Decisione | Effetto osservabile |
+|---|---|---|
+| L’utente sta correggendo una durata futura per Inglese | Ancorare il lunedì alla data locale originaria. Presentare vecchio e nuovo valore e decorrenza | Dopo conferma usare 30 nei piani pertinenti da quella data. La fascia non cambia |
+| Serie quotidiana già fissata, richiesta esplicita di modifica | Rimettere a Temporal identificazione, ambito, sessioni, eccezioni e anteprima | Eventuale comando separato dopo verifica. Nessun aggiornamento implicito della preferenza |
+| Inglese previsto soltanto il martedì | Applicare la decorrenza al primo piano utile | Nessuna lezione aggiunta il lunedì |
+| Una richiesta attraversa due durate | Segmentare la risposta se il contratto supporta entrambi i segmenti, altrimenti dichiarare il limite | Vietato usare 30 o 45 su tutto il periodo per comodità |
+| Serie e preferenza entrambe plausibili | «Vuoi cambiare gli appuntamenti già fissati o la durata per i nuovi piani?» | Nessuna scrittura in attesa. Se chiede entrambe, distinguere le due conseguenze e i relativi esiti |
+
+### Acquisto, dono e disponibilità
+
+«Oggi voglio correre, pranzo alle 12 e ho comprato una fotocamera» separa intenzione, orario del giorno e acquisto riferito. Nessuna ricorrenza, nuovo evento, spesa o disponibilità attuale implicita. «Era un regalo» può precisare il beneficiario dell’acquisto. «L’ho venduta» può chiudere una relazione con un bene identificato. Se ci sono due corpi macchina, non indovinare quale. Un’eventuale regola di esclusione sugli acquisti opera prima della materializzazione e impedisce di ricostruire l’informazione tramite sintesi. La frase di esempio del progetto non è un dato personale.
+
+### «Sono celiaco» · limite del percorso ordinario
+
+Lo storico richiede sia la considerazione dei vincoli pertinenti sia controlli specifici prima di trattare dati sensibili. La regola di raccolta ordinaria non risolve il secondo requisito. La frase non costituisce di per sé diagnosi verificata, consenso specifico o mandato per cambiare piani.
+
+**Proposta sospensiva.** Vietare al percorso ordinario di promuovere la frase a profilo, creare un’etichetta sanitaria, inviare il contenuto a un secondo modello per classificarlo o ricostruire la condizione dal comportamento. Il testo già inserito, eventuali log, fornitore e conservazione della chat richiedono un’analisi propria prima dell’attivazione. Un filtro a valle non sana un invio precedente. Se l’ingresso non è qualificato, tenere chiusa la funzione sensibile e segnalare il limite prima della raccolta prevista. Non garantire di intercettare ogni divulgazione spontanea.
+
+**Se il percorso verrà autorizzato**, separare dichiarazione, eventuale attestazione e criterio operativo. Verificare prima gli scopi ammessi. Un verificatore dedicato può limitarsi a restituire compatibile, incompatibile o non valutabile al destinatario autorizzato, con motivazione minima. Anche l’esito può rivelare informazioni sensibili. In assenza di copertura o dopo revoca, sospendere le affermazioni di compatibilità dipendenti. Nessuna cancellazione automatica dell’agenda. Riesaminare i risultati interessati senza esporre la causa. Decisioni giuridiche e di prodotto in [47.3](../47-personal-knowledge-integration/03-consegna.md).
+
+## Uscita e oblio
+
+«Non usarlo qui» limita il compito prima di ricerca e ordinamento. «Non dedurlo più» conserva le fonti lecite ed esclude il risultato semantico, incluse parafrasi e traduzioni. «Non salvare questo tipo» agisce sul perimetro dichiarato e richiede un riepilogo delle rimozioni. «Dimentica» va disambiguato fra fonte, regola adottata e famiglia quando produce esiti diversi. Una riattivazione non rilegge il passato escluso. L’utente deve poter vedere quali dati indipendenti sopravvivono e il motivo, senza rivelare una fonte rimossa.

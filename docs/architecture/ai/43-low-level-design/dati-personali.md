@@ -1,5 +1,7 @@
 # Dati personali, prove, ricerca e adattamento
 
+**Ripartizione attuale.** Qui restano i requisiti AI sulle relazioni, la ricerca e i derivati. Per distinguere oggetti esistenti, proposte e titolarità usare il [raccordo PostgreSQL](../../personal-knowledge/46-personal-knowledge-lld/02-postgresql.md), la [mappa di scrittura K45](../../personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k45) e il [Dictionary](../../../database/README.md). Un nome logico in questa pagina non richiede una seconda tabella materializzata. Per il trattamento comune seguire [C09-03](../../personal-knowledge/46-personal-knowledge-lld/12-ammissione-famiglie.md#c09-03) e [C09-09–11, 15–17](../../personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md).
+
 [F06–F08, F13](../42-high-level-design/architettura-integrata.md) · [C09-05](09-regole.md#c09-05) · [C10](10-prove.md) · [C11](11-stime.md) · [C19](19-persistenza.md)
 
 <a id="schema"></a>

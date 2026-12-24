@@ -1,10 +1,12 @@
 # H09 · Memoria personale di Dante
 
+**Perimetro di H09.** Questo capitolo descrive il comportamento visto dalla chat e dai consumatori AI. La classificazione personale dei tre ingressi, la regola per famiglia e la lettura autorizzata sono definite in [45.11](../../personal-knowledge/45-personal-knowledge-hld/11-confini.md) e [46.12–15](../../personal-knowledge/46-personal-knowledge-lld/README.md). Le sintesi, il turno e gli ancoraggi linguistici restano nella componente AI.
+
 [Indice 42](README.md#indice) · [Studi e scelte](09-evidenze.md) · [Ammissione](../43-low-level-design/09-ammissione.md) · [Regole](../43-low-level-design/09-regole.md) · [Consolidamento](../43-low-level-design/09-consolidamento.md) · [Controllo e oblio](../43-low-level-design/09-controllo.md) · [Revisione H01–H09](../43-low-level-design/09-accettazione.md)
 
 **22 dicembre 2026 · Disegno.** L’indirizzo B+C e le [regole concordate](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#architettura-concordata) restano vincolanti. I criteri operativi, gli esempi di comportamento e l’attivazione per famiglie descritti qui sono proposte tecniche. Nessuna modifica delle autorizzazioni o della persistenza applicativa è stata eseguita.
 
-**Decisione di prodotto B08.** [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md) consente di gestire le stesse preferenze confermate in chat. Una modifica sostituisce il valore corrente del singolo campo nel suo ambito. Per ogni eliminazione servono un riepilogo e la conferma della persona. [Perimetro e prove](../../../workstreams/44-implementation-plan/registro.md#esito-b08).
+**Decisione di prodotto B08.** [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md) consente di gestire le stesse preferenze confermate in chat. Una modifica sostituisce il valore corrente del singolo campo nel suo ambito. Per eliminare una preferenza adottata servono un riepilogo e la conferma della persona. Il ritiro contestuale di una dichiarazione appena resa segue invece le condizioni specifiche di [C09-14](../43-low-level-design/09-controllo.md#c09-14). [Perimetro e prove](../../../workstreams/44-implementation-plan/registro.md#esito-b08).
 
 <a id="obiettivo"></a>
 
@@ -75,11 +77,12 @@ Per il ritiro di una fonte vale la [matrice dei controlli e delle prove indipend
 
 ```mermaid
 flowchart TD
-    A["Turno o fatto autorizzato"] --> B["Regia H06 e vincoli H08"]
+    A["Turno di chat"] --> B["Regia H06 e vincoli H08"]
     B --> C{"Scopo e classe risolti?"}
     C -->|Solo lavoro corrente| D["Stato temporaneo H05"]
     C -->|Possibile utilità futura| E["Ammissione per famiglia"]
     C -->|Divieto o rettifica| F["Controllo immediato del riuso"]
+    N["Contributo nativo autorizzato"] --> E
     E --> G{"Chi possiede il significato?"}
     G -->|Dominio| H["Comando al proprietario"]
     G -->|Fonte già disponibile| I["Rilettura o calcolo mirato"]
@@ -100,7 +103,8 @@ Il diagramma mostra le responsabilità. I divieti emersi nel turno si applicano 
 | Regia e canale | Riconoscere istruzioni dirette, citazioni, correzioni, pausa e ambito. Collegare un riscontro a ogni parte richiesta. | Turno e stato della presentazione. |
 | Proprietari applicativi | Stabilire eventi, attività, risultati, obiettivi e regole personali adottate. Applicare mutazioni autorizzate. | Oggetti canonici PostgreSQL, revisioni e ricevute pertinenti. |
 | Controlli personali e politica | Decidere uso, conservazione, destinatari, soppressioni e loro durata. | Decisioni che devono sopravvivere alla ricostruzione delle proiezioni. |
-| Intelligence | Formulare candidati, verificare origini e utilità, distinguere osservazioni, ipotesi e conoscenza dichiarata. | Stato di calcolo normalmente temporaneo. Proiezioni persistenti solo con ragione e ciclo di vita dimostrabili. |
+| Intelligence | Proporre interpretazioni linguistiche ancorate e dichiarare il bisogno del turno. | Stato di lavoro e collegamento ai frammenti autorizzati. |
+| Conoscenza personale | Verificare significato, ammissibilità, indipendenza, pertinenza e limiti delle prove dei tre ingressi. | Regole personali e viste ricostruibili. Persistenza aggiuntiva solo con ragione e ciclo di vita dimostrabili. |
 | Ricerca e contesto H08–10 | Delimitare le fonti utilizzabili, trovare prove, risolvere revisioni e comporre il necessario. | Rappresentazioni ricostruibili, copertura e basi della conclusione. |
 | Apprendimento H11 | Stabilire quando l’insieme di scelte legittime supporta una stima e con quali limiti. | Metodo, qualità, incertezza e periodo di applicabilità. |
 | Esecutore e riconciliazione | Aggiornare derivati ammessi, invalidare copie e recuperare operazioni interrotte. | Posizione di avanzamento, versione del lavoro ed eventuali obblighi durevoli. |

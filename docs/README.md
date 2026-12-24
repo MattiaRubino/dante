@@ -154,6 +154,8 @@ Current authority:
 
 ## AI / Intelligence / Search
 
+[Personal knowledge · architecture and integration](architecture/personal-knowledge/README.md) · [45 — HLD](architecture/personal-knowledge/45-personal-knowledge-hld/README.md) · [46 — LLD](architecture/personal-knowledge/46-personal-knowledge-lld/README.md) · [47 — integration](architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md)
+
 [Official target, HLD and LLD](architecture/ai/README.md) · [Delivery plan 44](workstreams/44-implementation-plan/README.md) · [Candidate assessment](workstreams/44-implementation-plan/b00.md)
 
 The deterministic low-level AI/Search foundation is integrated platform capability. It is not automatically active scheduling authority for the Timeline vertical.

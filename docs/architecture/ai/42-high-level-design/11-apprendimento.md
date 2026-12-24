@@ -1,5 +1,7 @@
 # H11 · Apprendimento personale e adattamento
 
+**Contratto con la conoscenza personale.** Per provenienza, voti ammissibili, approvazione e ritiro seguire [K35–38](../../personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md) e [C09-11](../../personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md#c09-11). H11 definisce metodi e limiti dell’adattamento AI. L’ipotesi di una fascia mostrata nel profilo e il riordino E2 richiedono qualificazioni indipendenti.
+
 [Mappa 42](README.md#indice) · [Studio 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#r07) · [Contratti](../43-low-level-design/11-stime.md) · [Fonti e codice](10-14-evidenze.md#h11) · [Scenari](../43-low-level-design/10-14-accettazione.md#ac11) · [Revisione](../43-low-level-design/10-14-revisione.md)
 
 **22 dicembre 2026 · Architettura.** Il risultato desiderato è che Dante riduca le correzioni necessarie e sappia spiegare da dove viene una proposta. La persona può usare l’assistente dal primo giorno, anche se non ha mai consentito l’analisi dello storico.

@@ -1,5 +1,7 @@
 # B00 · Componenti, dipendenze e decisioni di transizione
 
+**Mappa trasversale dei componenti personali.** Per il raccordo fra Home, Memory e Temporal vedere [47.7](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md). Verificare separatamente il comando ricorrente, il lettore per serie, la vista per argomento, il recupero da una chat diversa e la proiezione ammessa al modello. La presenza di un lettore per attività o di un totale mensile non attesta l’intero percorso.
+
 [Handoff](b00.md) · [File per gruppo](inventario.md) · [Contratti per profilo](contratti-b00.md) · [Cicli](produttori.md) · [Ordine e commutazione](transizione.md)
 
 ## Completamento integrato · [stato e prove](registro.md#completamento)

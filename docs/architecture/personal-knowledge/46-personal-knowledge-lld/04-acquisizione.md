@@ -1,0 +1,174 @@
+# 46.4 · Specifica di acquisizione e riconciliazione
+
+[HLD](../45-personal-knowledge-hld/04-tre-ingressi.md) · [K01–K12](01-contratti.md) · [Persistenza e ripresa](05-persistenza-ingressi.md) · [Casi](06-casi-ingressi.md)
+
+**Contratti proposti K13–K22** in estensione a K01–K12. Identificatori illustrativi, nessun formato di rete imposto al prodotto. La validazione si applica al contributo di conoscenza senza ostacolare un salvataggio nativo indipendente e consentito.
+
+## K13 · Dichiarare la semantica alla configurazione
+
+Il produttore registra una definizione versionata prima di alimentare un uso nuovo. La definizione identifica il significato della colonna o della misura nel dominio. Un’istanza fornisce il valore e la base materiale. La persona può configurare il campo a mano. La UI presenta un esempio del secondo inserimento, del risultato in caso di correzione e del perimetro di riuso. Non esporre i codici interni come opzioni del prodotto.
+
+| Campo della definizione | Vincolo | Se assente o incompatibile |
+|---|---|---|
+| producerKind, definitionRef, fieldRef, version | Chiave immutabile nella famiglia del produttore. La posizione della colonna non è identità | Uso di origine soltanto |
+| semanticKind, subjectKind, role | Tipo di quantità o relazione, cosa descrive, ruolo di chi compila. Consentire più campi con ruoli differenti nella stessa riga | Escludere attributi personali con soggetto ignoto |
+| stage | Modello, previsto, assegnato, eseguito, osservato, valutato o derivato | Nessun passaggio implicito da previsto a eseguito |
+| valueType, unit, scaleRef, precision | Numero decimale finito, quantità, conteggio, durata, stato, appartenenza, testo o riferimento. Scala nominale, ordinale o quantitativa dichiarata | Nessuna conversione fondata sull’etichetta |
+| updateMode, timeBasis, resetPolicy | Punto, incremento, contatore, intervallo, stato, movimento o valutazione. Precisare istante, finestra, giorno civile, serie e reset | Non calcolare variazioni o totali ambigui |
+| occurrenceKey, repetitionKey, coverage | Grana del dato, identità della singola prova, perimetro completo o parziale | Nessun conteggio di righe ripetute per indice visivo |
+| allowedPurposes, sensitivity, retentionClass | Limite massimo stabilito dal proprietario, ulteriormente ristretto dalla decisione personale e dal contesto corrente | Uso nuovo chiuso. L’autore del template non può concedere permessi |
+| dependencies, formulaRevision | Sorgenti necessarie, periodo, precisione, funzione, versione e trattamento dei mancanti per un derivato | Vietata la promozione del risultato privo di base |
+
+Un’etichetta può cambiare senza transcodifica. Una conversione esatta e reversibile tra unità dello stesso significato conserva il valore originale e la regola di trasformazione. Il cambio di soggetto, stadio, significato, scala incompatibile o modalità di aggiornamento apre una nuova definizione. Conservare le regole storiche finché ammesse. Nessuna riscrittura retroattiva senza un comando di migrazione esplicito, anteprima e possibilità di interrompere.
+
+### Esempio di definizione risolta dal server
+
+```json
+{
+  "definitionRef": "reading-log",
+  "fieldRef": "pages-read",
+  "version": 3,
+  "subjectKind": "self",
+  "semanticKind": "reading.pages_completed",
+  "stage": "observed",
+  "valueType": "integer",
+  "unit": "page",
+  "updateMode": "increment",
+  "timeBasis": "episode",
+  "occurrenceKey": "readingSessionRef",
+  "repetitionKey": "entryRef",
+  "coverage": "reported_only",
+  "allowedPurposes": ["personal_reading_summary"],
+  "sensitivity": "ordinary",
+  "retentionClass": "source_bound",
+  "role": "reader",
+  "resetPolicy": "not_applicable"
+}
+```
+
+Per una posizione corrente servono un altro campo, il riferimento all’edizione e modalità stato. Due edizioni diverse possono usare numerazioni incompatibili. Dal passaggio da 40 a 80 si conosce uno spostamento della posizione. Per affermare «lette 40 pagine» serve ulteriore evidenza, perché è possibile saltare o rileggere pagine.
+
+## K14 · Identità del contributo
+
+| Identità | Durata e uso |
+|---|---|
+| requestRef | Un comando e i suoi retry presso il proprietario. Usare K07 |
+| deliveryRef | Una notifica con riconsegne. Non identifica un episodio |
+| ownerKind + nativeRef | Oggetto stabile corretto tramite il dominio di origine |
+| materialRef + ownerRevision | Versione effettivamente letta. Comparare revisioni solo sotto lo stesso ordinamento dichiarato |
+| rootRef | Origine indipendente di quel contributo. Una copia eredita la radice e un calcolo può avere più radici |
+| episodeRef | Episodio reale quando identificato. Due osservatori indipendenti possono riferirsi allo stesso episodio |
+| observationSlot | Dimensione e grana dentro l’episodio, ad esempio distanza finale, singolo giro, ripetizione o misura pre/post |
+| viewRef | Vista da cui l’utente ha interagito. Non partecipa al conteggio |
+| correlationRef, causationRef | Raggruppano gesti ed effetti per diagnosi e arresto dei cicli. Non sostituiscono le chiavi precedenti |
+
+Tutti i riferimenti devono essere verificati nel perimetro della persona. Una stessa sessione può avere distanza e tempo. Due misure dello stesso tipo nella stessa sessione possono essere legittime, quindi una chiave unica sul solo episodio distruggerebbe informazione. Se manca un’identità condivisa non inventarla tramite hash di titolo, data e valore.
+
+## K15 · Ingresso strutturato dai Mondi
+
+Per un futuro strumento, il contratto minimo del proprietario espone cinque capacità logiche. Non richiede chiamate HTTP fra moduli dello stesso processo.
+
+1. Descrivere i campi disponibili e le versioni applicabili al caso d’uso. Se lo strumento è in bozza o è una vista, non generare una nuova osservazione personale dal rendering.
+2. Risolvere il riferimento al record autorizzato e restituire la versione tipizzata minima. Una formula restituisce dipendenze, non un nuovo voto.
+3. Elencare le modifiche dal cursore precedente, comprese rimozioni, spostamenti di finestra e cambi di scopo. Dichiarare la completezza dell’intervallo.
+4. Rivalidare la base prima dell’esposizione, incluso il significato del campo. Se manca un lettore storico, dichiararlo invece di applicare lo schema corrente al passato.
+5. Rindirizzare modifica e ritiro al proprietario. Se il valore appartiene a un obiettivo Temporal, lo strumento conserva il collegamento. Se è proprio dello strumento, anche l’Inspector deve usare il comando dello strumento.
+
+### Differenze per strumento
+
+| Fonte | Identità minima oltre a U | Evento rilevante | Elaborazione |
+|---|---|---|---|
+| Registro | registro + voce + revisione | Aggiunta o rettifica | Nuova voce distinta anche se testo identico. Una rettifica sostituisce la versione della stessa voce |
+| Misura | serie + campione + definizione | Inserimento, rettifica, reset | Applicare K18 per modalità. Il cambio di unità visualizzata non genera campione |
+| Raccolta | oggetto + appartenenza + transizione | Entrata, uscita o cambio di stato | Contare oggetti o transizioni secondo la domanda. Una vista filtrata non cancella elementi |
+| Checklist | versione modello + esecuzione + riga stabile | Spunta, annullamento, non applicabile | Ricalcolare numeratore e denominatore della sola esecuzione. Righe opzionali secondo criterio esplicito |
+| Scheda | versione assegnata + esecuzione + gruppo + ripetizione + campo | Valore eseguito o correzione | Distinguere ripetizione da edit. L’ordine delle righe è presentazione |
+| Movimenti | conto o bene + operazione + gamba | Carico, scarico, trasferimento, rettifica | Valutare unità e perimetro. Una coppia di trasferimento non diventa consumo |
+| Programma | versione + voce + occorrenza collegata | Assegnazione, sostituzione o rimozione | Conservare la base effettiva assegnata. L’esecuzione è un riferimento separato |
+| Percorso | percorso + tappa + criterio + prova | Avanzamento confermato o riesame | Rispettare criterio e prova. Il solo cambio data non aggiorna l’esito |
+| Obiettivo | obiettivo + versione criterio + stato valutato | Risultato, rettifica o rivalutazione | Tenere distinta la misura dal verdetto. Una nuova soglia può cambiare il verdetto a misura invariata |
+
+## K16 · Ingresso dalla chat
+
+La regia H06/H07 propone segmenti con riferimento al turno originale, posizione sul testo effettivo, soggetto, modalità linguistica, intervallo, correzioni, negazioni e possibili bersagli autorizzati. Verificare che gli ancoraggi appartengano alla revisione corrente. Un ordine, una dichiarazione e un esempio possono condividere il turno. Una subordinata può limitare il significato di più azioni.
+
+| Esito della classificazione | Destino |
+|---|---|
+| Esempio, istruzione riportata, testo di sistema, titolo di un evento | Nessun contributo personale implicito |
+| Richiesta di lettura | Risposta su base autorizzata. La domanda non diventa una prova della risposta |
+| Dichiarazione diretta ammessa | Collegamento revocabile secondo C09. Verificare stato della fonte, esclusioni, lingua e versione del riconoscitore |
+| Riferimento a un episodio esistente | Collegare, se determinato. Non aggiungere una quantità solo perché confermata a parole |
+| Nuova registrazione richiesta | Preparare il comando nativo. Considerare prova della registrazione solo una ricevuta valida del proprietario |
+| Rettifica incerta | Mostrare possibilità compatibili senza elencare entità non ammesse. In attesa, nessuna mutazione |
+| Adozione o rifiuto | Verificare la proposta vista, l’ambito, la generazione e l’effetto prima della conferma |
+
+Se il modello ha formulato una domanda «Hai completato 5 km?» e la risposta è «sì», legare il gesto alla domanda e all’episodio. Non usare il 5 generato come prova autonoma. Se la proposta è cambiata, non registrare i chilometri senza un riferimento attuale. Se la persona nega il suggerimento, non trasformare il rifiuto in una preferenza contraria.
+
+## K17 · Ingresso dalla Timeline
+
+Per ogni intervallo chiedere al proprietario disponibilità della versione, soggetti ammessi, precisione, inizio e fine, pause, gerarchia e stato di registrazione. Evitare di desumere l’esecuzione dal titolo, dal colore o dal fatto che la data sia nel passato.
+
+- **Sessione assoluta.** Ritagliare gli intervalli attivi alla finestra civile risolta. Normalizzare in istanti prima della sottrazione. Contare un tentativo chiuso una volta per il conteggio globale. Un tentativo a cavallo di due giorni può contribuire minuti a entrambi. Specificare se il numero giornaliero conta inizi o sessioni con attività nel giorno.
+- **Durata senza posizione esatta.** Se la durata e il giorno sono attestati, è possibile un totale del giorno, senza attribuzione arbitraria a una fascia. Se il periodo è incerto, separare il contributo non localizzabile.
+- **Sottosessione.** Se fa parte del tempo principale già contato, riportare il dettaglio separato. Per il tempo personale trascorso calcolare unione degli intervalli attivi qualificati. Per il carico per attività indicare se si consentono contributi concorrenti. Non sommare i subtotali come tempo unico.
+- **Stato.** Aperta e da verificare sospendono il totale definitivo interessato. Non svolta è un esito esplicito, distinto da assenza di dati. Una cascata madre/figlie non equivale a più decisioni indipendenti.
+- **Evento.** La partecipazione attesa non prova la presenza. Se l’utente conferma un risultato, usare la prova specifica, non l’intera durata programmata come tempo effettivo.
+- **Obiettivo.** Distinguere rilevazione diretta e valore derivato da sessione. Se una misura deriva dalla sessione, entrambe mantengono la stessa base di calcolo. Non creare un secondo fatto di tempo.
+
+## K18 · Algebra dei valori
+
+| Modalità | Operatore ammesso | Caso limite |
+|---|---|---|
+| Stato o posizione | Ultima versione valida al tempo T tra fonti compatibili | 40 → 80 = 80. Due valori in conflitto con pari applicabilità non si risolvono con l’ordine di consegna |
+| Incremento | Somma delle quantità di episodi disgiunti o contributi esplicitamente additivi | 40 + 80 = 120. Rettificare il secondo a 70 porta a 110 |
+| Contatore | Differenza tra letture della stessa serie e stesso ciclo con base identificata | 90 → 105 significa +15. Dopo reset a 0 e nuova lettura 4 si aggiungono 4 solo se il ciclo precedente è chiuso e coperto |
+| Stock | Ultimo inventario attendibile più movimenti successivi coperti | Da 8 a 6 osservati, differenza −2 senza causa certa. Da 8 con scarico 2, consumo attestato 2 |
+| Durata | Somma o unione di segmenti secondo il tipo di domanda | Due periodi 09–10 e 09.30–10.30 danno 90 minuti di tempo unico, 120 minuti attribuiti se la regola lo consente |
+| Rapporto | Somma dei numeratori divisa per somma dei denominatori su prove comparabili e disgiunte | 1/2 e 9/10 danno 10/12, circa 83,33%. Media per prova 70% solo se la domanda pesa ugualmente le due prove |
+| Scala ordinale | Distribuzione, conteggi, eventuale mediana secondo la scala | Nessuna media sulle etichette A2 e B2. Non interpolare un livello |
+| Stato di un elemento | Conteggio distinto per identità nel perimetro oppure numero di transizioni | Letto due volte può significare un libro e due letture. Richiedere l’unità di analisi |
+| Esito di criterio | Valutazione separata con versione di regola, prova, data e copertura | 3,2 km superano la soglia 3. Una modifica a 4 non altera la misura |
+| Testo libero | Consultazione puntuale o proposta ammessa | Nessun calcolo su una frase priva di definizione |
+
+Quantità e denaro richiedono precisione dichiarata. Usare aritmetica decimale o intera per il valore canonico. Conservare scala originale e versione della conversione. Arrotondare in presentazione, salvo criterio esplicito contrario. Se manca il denominatore, il rapporto è non valutabile. Zero registrato, valore mancante, sconosciuto, sospeso e non applicabile producono stati distinti.
+
+## K19 · Riconciliare prima di aggregare
+
+1. Filtrare per scopo, persona, tempo e revisione. Risolvere lo stato presso il proprietario. Un ritiro più recente prevale su un messaggio tardivo.
+2. Separare le dimensioni, le modalità e la popolazione. Non sommare durata attiva a durata trascorsa, né allenamenti pianificati con quelli svolti.
+3. Collassare i percorsi che raggiungono la stessa versione della stessa fonte. Se dal grafo arrivano versioni diverse della stessa radice, rileggere prima di scegliere.
+4. Per episodio e dimensione identificare ruolo e grana. Due attestazioni indipendenti della stessa corsa possono rafforzare il giudizio sull’evento, non raddoppiare i km. Una misura totale e i suoi tre parziali competono per lo stesso perimetro.
+5. Se vi è correzione esplicita, usare la successione attestata. Per conflitti tra fonti indipendenti applicare solo la precedenza di dominio documentata. Tempi vicini, titolo e quantità uguale sono segnali di confronto, mai una chiave di fusione.
+6. In mancanza di relazione certa conservare la parte verificata e marcare il resto come sovrapposizione possibile. Per domande che richiedono completezza astenersi o chiedere una sola distinzione rilevante. Non aggiungere automaticamente e non eliminare le prove concorrenti.
+7. Applicare K18 e restituire K20. Un eventuale collegamento manuale fra episodi conserva entrambe le origini, la versione vista e il motivo. Lo scollegamento rivaluta i totali senza inventare attività.
+
+## K20 · Risposta interna minima
+
+Per la richiesta di lettura, l’avanzamento di una serie e la trasformazione della risposta interna prima della consegna seguire [K46–48](15-scambi.md#k46).
+
+```json
+{
+  "queryKind": "running.recorded_distance",
+  "scope": "authorized_completed_occurrences",
+  "asOf": "2026-12-23T18:00:00+01:00",
+  "zone": "Europe/Rome",
+  "interval": ["2026-12-21", "2026-12-28"],
+  "status": "APPLICABLE",
+  "coverage": "complete_to_as_of",
+  "value": {"amount": "3.2", "unit": "km"},
+  "episodes": 1,
+  "basis": [{"owner": "temporal", "materialRef": "example-v2"}],
+  "policyRevision": "example-p4",
+  "generation": 18
+}
+```
+
+Esempio risolto dal server, non risposta diretta al modello. Il periodo civile è semiaperto. Una settimana ancora in corso è coperta al massimo fino al momento della lettura. Un esito APPLICABLE può rispondere a una domanda dichiaratamente limitata ai risultati registrati. Se la persona ha chiesto un totale completo e manca una fonte necessaria, usare UNKNOWN o UNAVAILABLE, senza inventare uno zero. Non rivelare la presenza di materiale non autorizzato. La spiegazione mostra soltanto fonti ancora consultabili.
+
+## K21 · Ammissione progressiva e ritiro
+
+Una registrazione che non soddisfa lo scopo personale resta nel suo dominio se autorizzata lì. Il diniego non blocca un uso manuale indipendente. Una nuova finalità richiede una nuova decisione. Nessuna nuova lettura retroattiva di campi esclusi. Un vincolo obbligatorio indisponibile impedisce di promettere compatibilità. La derivazione combinata di campi ordinari può richiedere una classe di trattamento più restrittiva. Il classificatore non deve inviare il contenuto altrove per scoprire se fosse autorizzato farlo.
+
+## K22 · Arresto delle catene
+
+Un produttore registra eventi di dominio, non effetti del rendering. Una proiezione ricalcolata non è un’osservazione nuova. Una sintesi che cita quel totale non può riattivare l’inferenza originaria. Conservare l’origine attraverso una scrittura proposta e la ricevuta nativa. Una nuova scelta indipendente deve essere dimostrata con un gesto e una base diversi. Applicare le regole [43 sui cicli](../../ai/43-low-level-design/cicli-automazioni.md) anche a rielaborazioni, recupero, cambio modello ed errori. Al superamento del limite fermare i seguiti facoltativi, preservando ritiro, ricevute e correzioni.
