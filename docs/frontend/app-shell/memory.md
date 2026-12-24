@@ -18,6 +18,8 @@ Un comando di memoria concluso segnala la rilettura con `X-Dante-Chat-Sync: memo
 
 Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della conferma ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati.
 
+Il cambio di account, di sessione o di sezione tra profilo e memoria delle chat chiude la bozza e l’eventuale conferma precedente. Una risposta tardiva della vecchia sessione non può ripopolare il nuovo editor.
+
 ## Dichiarazioni, deduzioni e divieti
 
 Dante valuta le nuove informazioni personali ordinarie senza chiederti di attivare la raccolta. Ogni informazione personale salvata rimane nel profilo anche se elimini la chat. Il contenuto occasionale resta nella conversazione. I divieti esistenti continuano a valere. Un’eventuale disattivazione precedente delle dichiarazioni è conservata come blocco della famiglia interessata. Nessun recupero retroattivo.

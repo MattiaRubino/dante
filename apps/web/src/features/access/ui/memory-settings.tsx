@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   MemoryChange,
@@ -52,7 +52,30 @@ type Draft =
   | { kind: 'forget'; entry: MemoryEntry }
   | { kind: 'all' };
 
-export function MemorySettings({
+export function MemorySettings(props: Props) {
+  // A query key fences server data, but cannot clear an editor's local
+  // draft, confirmation, old source labels or the permission review.
+  const { account_ref, auth_session_ref } = props.session;
+  return (
+    <MemoryView
+      key={[account_ref, auth_session_ref, props.scope].join(':')}
+      {...props}
+    />
+  );
+}
+
+function useLiveView() {
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  return active;
+}
+
+function MemoryView({
   scope,
   openHealth = false,
   session,
@@ -66,6 +89,7 @@ export function MemorySettings({
   const labels = t(($) => $.common.shell.account.preferences, {
     returnObjects: true,
   });
+  const active = useLiveView();
   const { query, apply } = useMemory(session, scope);
   const [health, showHealth] = useState(openHealth);
   const [changingHealth, setChangingHealth] = useState(false);
@@ -101,13 +125,16 @@ export function MemorySettings({
           : undefined,
       };
       const result = await apply(command);
+      if (!active.current) return;
       if (result.applied !== result.current) throw new Error('conflict');
       const fresh = await query.refetch({ throwOnError: true });
+      if (!active.current) return;
       if (fresh.data?.pages[0]?.revision !== result.applied)
         throw new Error('conflict');
       onDirty(false);
       onSaved();
     } catch (e) {
+      if (!active.current) return;
       onDirty(false);
       setError(
         e instanceof Error && e.message === 'conflict' ? 'conflict' : 'error',
@@ -115,7 +142,7 @@ export function MemorySettings({
     } finally {
       setBasis(undefined);
       setDraft(undefined);
-      onBusy(false);
+      if (active.current) onBusy(false);
       setSaving(false);
     }
   }
@@ -868,6 +895,7 @@ function HealthPermission({
   const labels = t(($) => $.common.shell.account.preferences, {
     returnObjects: true,
   });
+  const active = useLiveView();
   const { query, decide } = useHealthPermission(session);
   const [failure, setFailure] = useState(false);
   const [review, setReview] = useState<string>();
@@ -887,12 +915,13 @@ function HealthPermission({
         decision,
         crypto.randomUUID(),
       );
+      if (!active.current) return;
       const fresh = await query.refetch({ throwOnError: true });
       if (changed.revision !== fresh.data?.revision) setFailure(true);
     } catch {
       setFailure(true);
     } finally {
-      onBusy(false);
+      if (active.current) onBusy(false);
     }
   }
   if (failure || query.isError)

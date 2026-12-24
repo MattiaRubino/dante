@@ -10,20 +10,32 @@ from unicodedata import category, normalize
 
 from dante.modules.intelligence.contracts.model_access import ConversationExchange
 
-# Match explicit disclosures even inside quotes, examples, requests to save
-# a preference or a second clause. No need to decide whose condition it is.
+# Screen the whole input, including reported speech, negative statements,
+# hypotheticals and mixed requests. This is a refusal filter, never a parser
+# for personal facts or a source of authorization.
+_CONDITION = (
+    r"celiac(?:[oaie]|h[ei])?|coeliac|diabetic[oaie]?|diabetich[ei]|"
+    r"allergic[oaie]?|allergich[ei]|intollerant[ei]|sieropositiv[oaie]|"
+    r"lactose intolerant|gluten intolerant|hiv positive"
+)
+_NOUN = (
+    r"celiachia|diabete|asma|epilessia|sclerosi multipla|morbo di|depressione|hiv|"
+    r"allergi[ae]|intolleranz[ae]"
+)
 _DISCLOSURE = re.compile(
     r"\b(?:"
-    r"(?:sono|sei|siamo|[èé]|he is|she is|i am|i'm|my child is) "
-    r"(?:(?:un[ao]?|a) )?(?:celiac[oa]|celiach[ie]|celiaci|coeliac|celiac|"
-    r"diabetic[oa]?|allergic[oa]?|intollerante|sieropositiv[oa]|"
-    r"lactose intolerant|gluten intolerant|hiv positive)|"
+    r"(?:sono|sei|siamo|[èé]|ero|era|sarei|fossi|fosse|sia|essere|"
+    r"he is|she is|i am|i'm|i was|i were|my child is|isn't|wasn't|were|is|am) "
+    r"(?:(?:più|ancora|forse|anche|not|no longer|still|also|un[ao]?|a) ){0,3}"
+    rf"(?:{_CONDITION})|"
     r"(?:mi hanno diagnosticato|mi [eè] stat[oa] diagnosticat[oa]|(?:la )?mia diagnosi|"
     r"(?:le )?mie allergie|ho una diagnosi)|"
-    r"(?:ho|ha|hai|hanno|il mio|la mia|soffro di) (?:il |la |l' ?|un' ?|una )?"
-    r"(?:celiachia|diabete|asma|epilessia|sclerosi multipla|morbo di|depressione|hiv|allergia|intolleranza)|"
-    r"(?:i have|i've got|she has|he has) (?:an? )?"
-    r"(?:co?eliac(?: disease)?|diabetes|asthma|epilepsy|multiple sclerosis|depression|hiv|allergy|intolerance)|"
+    r"(?:(?:ho|ha|hai|hanno|avevo|aveva|avessi|abbia|il mio|la mia|soffro di|soffre di) "
+    r"(?:(?:più|ancora|anche|forse) )?(?:il |la |le |l' ?|un' ?|una )?|soffr[oe] d' ?)"
+    rf"(?:{_NOUN})|"
+    r"(?:i have|i've got|she has|he has|i had|i don't have|i do not have|i no longer have) "
+    r"(?:an? )?(?:co?eliac(?: disease)?|diabetes|asthma|epilepsy|multiple sclerosis|"
+    r"depression|hiv|allerg(?:y|ies)|intolerance)|"
     r"(?:diagnosed with|my diagnosis|my allergies|my medication|my medical history|my medical records)"
     r")\b"
 )

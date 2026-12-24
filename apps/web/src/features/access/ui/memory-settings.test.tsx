@@ -18,6 +18,117 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it.each(['account', 'session'] as const)(
+  'drops a private editor and ignores the old response on %s change',
+  async (change) => {
+    await i18n.changeLanguage('it');
+    const client = new QueryClient();
+    const session = {
+      authenticated: true as const,
+      account_ref: crypto.randomUUID(),
+      auth_session_ref: crypto.randomUUID(),
+      recent_auth_at: '2026-09-02T07:30:00Z',
+      expires_at: '2026-10-02T07:30:00Z',
+      csrf_token: 'first',
+    };
+    const next = {
+      ...session,
+      account_ref:
+        change === 'account' ? crypto.randomUUID() : session.account_ref,
+      auth_session_ref: crypto.randomUUID(),
+      csrf_token: 'second',
+    };
+    const page = {
+      revision: crypto.randomUUID(),
+      generation: 1,
+      paused: false,
+      zone: 'Europe/Rome',
+      week_end: '2027-01-17T23:00:00Z',
+      more: null,
+      entries: [],
+      declarations: {
+        purchases: false,
+        blocked: false,
+        restrictions: [],
+        periods_blocked: false,
+        periods_rejected: false,
+        habits_blocked: false,
+        rejected: false,
+        common_minute: null,
+        items: [
+          {
+            minute: 720,
+            habit: 'lunch',
+            condition: 'office',
+            recorded: '2026-12-22T11:00:00Z',
+            source: 'Fonte privata A',
+            corrected: false,
+          },
+        ],
+      },
+    };
+    let deliver!: (response: Response) => void;
+    const late = new Promise<Response>((resolve) => {
+      deliver = resolve;
+    });
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(page))
+      .mockReturnValueOnce(late)
+      .mockResolvedValueOnce(
+        Response.json({
+          ...page,
+          revision: crypto.randomUUID(),
+          declarations: {
+            ...page.declarations,
+            items: [
+              {
+                ...page.declarations.items[0],
+                source: 'Fonte privata B',
+                minute: 840,
+              },
+            ],
+          },
+        }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const onSaved = vi.fn();
+    const renderFor = (actor: typeof session) => (
+      <QueryClientProvider client={client}>
+        <MemorySettings
+          scope="personal"
+          session={actor}
+          onSaved={onSaved}
+          onBusy={vi.fn()}
+          onDirty={vi.fn()}
+          cancel={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const display = render(renderFor(session));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Correggi orario' }),
+    );
+    const input = screen.getByLabelText('Pranzo in ufficio');
+    fireEvent.change(input, { target: { value: '13:15' } });
+    act(() => {
+      window.dispatchEvent(new Event('dante:memory-changed'));
+    });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    display.rerender(renderFor(next));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
+    await act(async () => {
+      deliver(Response.json(page));
+      await late;
+    });
+    expect(await screen.findByText(/Fonte privata B/)).toBeTruthy();
+    expect(screen.queryByText(/Fonte privata A/)).toBeNull();
+    expect(screen.queryByDisplayValue('13:15')).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(onSaved).not.toHaveBeenCalled();
+  },
+);
+
 it('opens personal knowledge only from Profile and returns to a separate chat memory page', async () => {
   await i18n.changeLanguage('it');
   const client = new QueryClient();

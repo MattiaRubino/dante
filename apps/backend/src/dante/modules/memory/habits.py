@@ -73,9 +73,20 @@ _QUESTION = re.compile(
 
 
 def statement(question: str) -> Statement | None:
+    """Live intake may evolve independently of the pre-v5 pointer reader."""
+    return statement_v1(question)
+
+
+def statement_v1(question: str) -> Statement | None:
+    """Frozen semantics of admitted time statements for v1-4 conversion.
+
+    Keep the statement grammar, civil clock and normalization compatible.
+    New forms belong to live intake, never to the migration of old turns.
+    """
     if "?" in question or len(question.splitlines()) != 1 or "\n" in question:
         return None
-    match = _STATEMENT.fullmatch(normalized(question))
+    value = " ".join(question.casefold().replace("\u2019", "'").split()).strip(" .!?")
+    match = _STATEMENT.fullmatch(value)
     if not match:
         return None
     english = match["at"] == "at"

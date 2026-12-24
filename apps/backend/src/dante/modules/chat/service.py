@@ -180,6 +180,11 @@ async def admit(
         await require_interactive(db, view, idle)
     elif not await session_active(db, principal, idle):
         raise problem("session", 403)
+    # D5 applies to every new input, including native replies which never
+    # reach the model planner. Do not construct a title, load context or
+    # reserve work from protected text. An unrelated local read remains valid.
+    if protected_content.excluded(q.question) or protected_content.excluded(q.excerpt):
+        raise problem("protected_content", 422)
     # Serialize same-owner admissions before deciding if this is a new turn.
     # Preserve the ledger's budget-before-row lock ordering.
     await db.execute(
@@ -505,11 +510,6 @@ async def admit(
             or actions.requested_step(q.question, parent)
             or Operation.DIALOGUE
         )
-    # D5 gates destinations, not unrelated native reads or withdrawals.
-    if requested in {Operation.PREFERENCE, Operation.CORRECT, Operation.SAVE} and (
-        protected_content.excluded(q.question) or protected_content.excluded(q.excerpt)
-    ):
-        raise problem("protected_content", 422)
     basis = origin.resolve(c.chat_ref, c.revision, turn, requested, q, parent)
     if basis.origin is origin.Origin.CONTINUATION:
         record(Signal.CONTINUE)
@@ -802,9 +802,6 @@ async def admit(
     if reply:
         plan: Plan | Resolution = Resolution("native", reply.text)
     elif frame:
-        # Check the original before replacing it with the masked utterance.
-        if protected_content.excluded(q.question):
-            raise problem("protected_content", 422)
         # Only the masked utterance goes through the metered extraction path.
         plan = prepare(
             q.model_copy(update={"question": frame.prompt()}),

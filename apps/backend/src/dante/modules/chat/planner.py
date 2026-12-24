@@ -123,13 +123,13 @@ def prepare(
 ) -> Plan | Resolution:
     branch = rows if isinstance(rows, Branch) else None
     records = rows.rows if isinstance(rows, Branch) else rows
-    native = coverage(q.question, q.language, quoted=bool(q.quote))
     if extracting and (records or q.quote or q.source or q.excerpt):
         raise problem("conflict")
-    if not extracting and isinstance(native, Resolution):
-        return native
     if excluded(q.question) or excluded(q.excerpt):
         raise problem("protected_content", 422)
+    native = coverage(q.question, q.language, quoted=bool(q.quote))
+    if not extracting and isinstance(native, Resolution):
+        return native
     first = bool(records and FIRST.search(q.question) and records[-1].parent_ref is None)
     if first and (
         records[-1].model == "boundary"

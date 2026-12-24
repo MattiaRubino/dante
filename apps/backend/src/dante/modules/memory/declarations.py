@@ -352,7 +352,7 @@ async def _legacy_source(db: AsyncSession, owner: Owner, item: Pointer) -> _Lega
     ).one_or_none()
     if not row:
         return None
-    claim = habits.statement(row.question)
+    claim = habits.statement_v1(row.question)
     if not claim or (claim.habit, claim.condition) != (item.habit, item.condition):
         return None
     return _LegacyTime(

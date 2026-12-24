@@ -1299,6 +1299,165 @@ async def test_competing_habit_admission_and_chat_delete_follow_commit_order(
     assert all(not v.source for v in profile.items)
 
 
+@pytest.mark.parametrize("correct", [False, True])
+async def test_deleted_chat_keeps_only_the_declared_scope_until_personal_erasure(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, correct: bool
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    s = scene
+    seen = scripted_replies(monkeypatch)
+    chat = uuid7()
+    await _save_time(s, "In ufficio pranzo alle 12", chat)
+    if correct:
+        await _edit_lunch(s, 780)
+    await _change_origin(s, chat, "delete")
+    expected = "13:00" if correct else "12:00"
+    office = "A che ora pranzo in ufficio?"
+    home = "A che ora pranzo a casa?"
+    unspecified = "A che ora pranzo?"
+
+    async def ask(actor: Scenario, question: str) -> str:
+        # The conversation is already isolated when the question arrives.
+        dest = uuid7()
+        parent = await _save_time(actor, "A che ora ceno?", dest)
+        await _change_origin(actor, dest, "isolate")
+        ref = await _save_time(actor, question, dest, parent)
+        async with actor.factory.begin() as db:
+            page = await window(
+                db,
+                actor.ctx.principal.account_ref,
+                ChatWindow(id=dest),
+                session=actor.ctx.principal.auth_session_ref,
+                ctx=actor.ctx,
+            )
+            assert page.item.isolated
+            stored = await db.get(Turn, ref)
+            assert stored
+            assert stored.answer
+            assert "12:00" not in stored.answer
+            assert "13:00" not in stored.answer
+            return page.turns[-1].answer or ""
+
+    async with owner_scene(s.db, monkeypatch) as other:
+        neutral = await ask(other, office)
+    assert neutral
+    assert "12:00" not in neutral
+    assert "13:00" not in neutral
+    assert await ask(s, home) == neutral
+    assert await ask(s, unspecified) == neutral
+    answer = await ask(s, office)
+    assert "in ufficio" in answer
+    assert expected in answer
+    assert ("12:00" if correct else "13:00") not in answer
+    await _edit_lunch(s, None)
+    for question in (office, home, unspecified):
+        assert await ask(s, question) == neutral
+    assert not seen
+
+
+async def test_corrected_lunch_survives_branch_change_without_shared_time_or_stale_replay(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    seen = scripted_replies(monkeypatch, "Le nuvole contengono goccioline.")
+    await _save_time(s, "A casa pranzo alle 12", uuid7())
+    chat = uuid7()
+    first = await _save_time(s, "In ufficio pranzo alle 12", chat)
+    shared = (await view(s)).declarations
+    assert shared
+    assert shared.common_minute == 720
+
+    # A loses its acknowledgement, B corrects the value on the next revision.
+    original = await _edit_lunch(s, 750)
+    prior = await view(s)
+    assert prior.revision
+    assert prior.declarations
+    assert prior.declarations.common_minute is None
+    await _edit_lunch(s, 780)
+    updated = await view(s)
+    replay = await issue(s, original)
+    assert replay.replay
+    assert replay.applied == prior.revision
+    assert replay.current == updated.revision
+    assert original.control
+    altered = original.control.model_copy(update={"minute": 840})
+    with pytest.raises(MemoryConflictError):
+        await issue(s, original.model_copy(update={"control": altered}))
+    with pytest.raises(MemoryConflictError):
+        await issue(s, original.model_copy(update={"request": uuid7()}))
+    assert await view(s) == updated
+
+    async def check_hidden_origin() -> None:
+        data = (await view(s)).declarations
+        assert data
+        assert data.common_minute is None
+        values = {item.condition: item for item in data.items}
+        assert values["home"].minute == 720
+        assert values["office"].corrected
+        assert values["office"].minute == 780
+        assert not values["office"].source
+        assert "13:00" in await _office_question(s)
+
+    await _change_origin(s, chat, "archive")
+    await check_hidden_origin()
+    await _change_origin(s, chat, "restore")
+    restored = (await view(s)).declarations
+    assert restored
+    assert all(item.source for item in restored.items)
+    q = ChatSend(
+        id=chat, request=uuid7(), head=first, source=first, question="Di cosa sono fatte le nuvole?"
+    )
+    async with s.factory.begin() as db:
+        _, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert job
+    await complete(s.factory, job)
+    assert len(seen) == 1
+    assert "pranzo" not in str(seen[0]).lower()
+    await check_hidden_origin()
+    await _change_origin(s, chat, "delete")
+    await check_hidden_origin()
+
+
+@pytest.mark.parametrize("erase_first", [True, False])
+async def test_targeted_habit_erasure_keeps_independent_duration_from_same_chat(
+    scene: Scenario, erase_first: bool
+) -> None:
+    s = scene
+    target = activity(s)
+    chat = uuid7()
+    parent = await _save_time(s, "In ufficio pranzo alle 12", chat)
+    proposal = await _save_time(s, "Per Inglese preferisco 45 minuti la sera", chat, parent)
+    await _save_time(s, "Sì", chat, proposal)
+    accepted = await view(s)
+    assert accepted.declarations
+    assert accepted.declarations.items
+    assert accepted.entries[0].target == target
+    assert all(field.source_available for field in accepted.entries[0].fields)
+    if erase_first:
+        await _edit_lunch(s, None)
+        async with s.factory.begin() as db:
+            row = await db.get(Turn, parent)
+            assert row
+            assert row.question == "In ufficio pranzo alle 12"
+        assert "12:00" not in await _office_question(s)
+    await _change_origin(s, chat, "delete")
+    if not erase_first:
+        assert "12:00" in await _office_question(s)
+        await _edit_lunch(s, None)
+    current = await view(s)
+    assert current.declarations
+    assert not current.declarations.items
+    assert "12:00" not in await _office_question(s)
+    (entry,) = current.entries
+    assert entry.target == target
+    assert not any(field.source_available for field in entry.fields)
+    assert any(field.minutes == 45 and field.effective for field in entry.fields)
+    assert current.revision
+    await issue(s, edit(target, current.revision, duration(30)))
+    assert any(field.minutes == 30 for field in (await view(s)).entries[0].fields)
+
+
 async def test_erasing_one_saved_time_does_not_remove_siblings_or_reimport_original(
     scene: Scenario,
 ) -> None:
@@ -1325,10 +1484,11 @@ async def test_erasing_one_saved_time_does_not_remove_siblings_or_reimport_origi
 
 async def test_legacy_time_conversion_retries_only_previously_admitted_pointers(
     scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import json
 
-    from dante.modules.memory import declarations, habit_store
+    from dante.modules.memory import declarations, habit_store, habits
     from dante.platform.database.mappings.chat import ChatConversationRow
 
     s = scene
@@ -1373,6 +1533,18 @@ async def test_legacy_time_conversion_retries_only_previously_admitted_pointers(
                 ],
             }
         )
+    # The current intake has changed meaning. Neither its reclassification
+    # nor its refusal may reinterpret a previously admitted v4 pointer.
+    current_parser = habits.statement
+
+    def replacement(message: str) -> habits.Statement | None:
+        if message == "In ufficio pranzo alle 12":
+            return habits.Statement("dinner", "office", 1140)
+        if message == "A casa mi sveglio alle 7":
+            return None
+        return current_parser(message)
+
+    monkeypatch.setattr(habits, "statement", replacement)
     async with s.factory.begin() as busy:
         assert await busy.get(ChatConversationRow, source, with_for_update=True)
         with pytest.raises(declarations.InvalidDecisionError):
@@ -1402,6 +1574,14 @@ async def test_legacy_time_conversion_retries_only_previously_admitted_pointers(
         assert not policy.pointers
         assert str(source) not in (owner.declaration_control or "")
     assert "13:00" in await _office_question(s)
+    await _edit_lunch(s, 825)
+    assert "13:45" in await _office_question(s)
+    await _edit_lunch(s, None)
+    assert "13:45" not in await _office_question(s)
+    monkeypatch.setattr(habits, "statement", current_parser)
+    final = (await view(s)).declarations
+    assert final
+    assert [(item.habit, item.minute) for item in final.items] == [("wake", 420)]
 
 
 async def test_account_fields_remain_independent_of_personal_times_and_chat_removal(
@@ -3097,6 +3277,46 @@ async def test_removing_base_keeps_the_independent_week_and_rejects_late_confirm
     assert [(r.weekly, r.period) for r in current if r.period] == [(True, "morning")]
     later = (await view(s, at=expiry(BASE, ZONE))).entries[0].fields
     assert [(r.minutes, r.period) for r in later] == [(45, None)]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Sono celiaco. Non salvare questo",
+        "Non sono più celiaco",
+        "I am not diabetic",
+        "Mia figlia è allergica alle noci. Non memorizzare questo",
+        "Se fossi celiaca, cosa potrei mangiare?",
+        "Ho l\u2019asma. Non salvare questo",
+        "Esempio: «Soffro d\u2019asma».",
+        "Ho la celiachia, ricordati di non salvare questo.",
+    ],
+)
+async def test_protected_input_cannot_become_a_native_turn_or_chat_title(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, message: str
+) -> None:
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    s = scene
+    seen = scripted_replies(monkeypatch)
+    before = await view(s)
+    q = ChatSend(id=uuid7(), request=uuid7(), question=message)
+    # Catch the rejection inside the transaction. An outer rollback would
+    # hide a conversation accidentally created before the refusal.
+    async with s.factory.begin() as db:
+        with pytest.raises(ProblemError) as err:
+            await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert (err.value.status, err.value.code) == (422, "chat.protected_content")
+    async with s.factory.begin() as db:
+        assert (
+            await db.scalar(
+                select(ChatConversationRow).where(ChatConversationRow.client_ref == q.id)
+            )
+            is None
+        )
+        assert await db.scalar(select(Turn).where(Turn.request_ref == q.request)) is None
+    assert await view(s) == before
+    assert not seen
 
 
 async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_profile(
