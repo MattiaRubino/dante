@@ -26,32 +26,52 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [ritiro dell’esposizione](#monitoraggio-esposizione), la [riconciliazione](#monitoraggio-riscontro), i [chiarimenti di disponibilità](#tempo-chiarimenti), l’[ingresso F08](#f08-ingresso) e l’[isolamento delle impostazioni](#profilo-isolamento), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con le [risposte libere](#dialogo-esempi), il [ritiro dell’esposizione](#monitoraggio-esposizione), la [riconciliazione](#monitoraggio-riscontro), i [chiarimenti di disponibilità](#tempo-chiarimenti), l’[ingresso F08](#f08-ingresso) e l’[isolamento delle impostazioni](#profilo-isolamento), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 231 | 1 | 123 | 129 | 0 |
+| [Scenari AC](#profili) | 484 | 234 | 1 | 120 | 129 | 0 |
 | [Varianti V](#varianti) | 50 | 17 | 0 | 29 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **254** | **3** | **315** | **151** | **0** |
+| **Chat AI** | **723** | **257** | **3** | **312** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 6 | 19 | 59 | 51 | 0 |
 | **Conoscenza personale** | **183** | **6** | **19** | **98** | **60** | **0** |
-| **Totale** | **906** | **260** | **22** | **413** | **211** | **0** |
+| **Totale** | **906** | **263** | **22** | **410** | **211** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 137 | 10 | 97 | 3 | 0 | 110 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 140 | 10 | 94 | 3 | 0 | 107 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **260** | **22** | **413** | **211** | **0** | **646** |
+| **Totale** | **723** | **183** | **906** | **263** | **22** | **410** | **211** | **0** | **643** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), AC09-05/45, V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="dialogo-esempi"></a>
+
+### Tappa 1 · Esempi e ripresa del discorso
+
+**Scarto sul candidato `abc42261c`.** AC06-03, AC06-04 e AC06-16. La verifica con PostgreSQL dimostra la separazione degli effetti ma restituisce risposte prestabilite. Verificare anche la corrispondenza delle frasi e della storia proiettata con un laboratorio chiuso, privo di database, e sottoporre a revisione le risposte libere. Solo tre dialoghi sintetici, una prenotazione per caso, massimo 0,10 USD ciascuno, nessuna ripetizione automatica. Prima della rete verificare isolamento, limiti e mancanza di contenuto nel registro contabile. Prima esecuzione senza rete FAIL 1, PASS 36. Il laboratorio includeva nel caso AC06-16 la proposta locale che Home esclude dal trasporto. Correggere il laboratorio e conservare la protezione del turno nativo.
+
+**Esito sul candidato `abc42261c` più incremento.** Il [servizio con PostgreSQL isolato](../../../apps/backend/tests/integration/database/test_personal_memory.py) usa trasporto simulato per osservare anche le operazioni intermedie. Nessun accesso alle letture di agenda, modifica operativa, proposta o indicazione personale aggiunta dai tre turni. La storia offerta al modello non include il turno nativo marcato `boundary`. Il [laboratorio Home](../../../apps/backend/tooling/ai_lab/home_context.py) riproduce le stesse domande e lo stesso contesto vuoto senza accesso al database. Il [test senza rete](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py) verifica prenotazione, contenuto, divieto di duplicazione, importo esatto e isolamento delle modalità.
+
+Da `apps/backend` su WSL, `.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_{dialogue_lab,home_dialogue,turn_orchestration}.py tests/integration/database/test_personal_memory.py -k 'dialogue_lab or home_dialogue or turn_orchestration or informal_dialogue_and_review'` PASS 175, 95 esclusi (`temp/t1-discussion-aligned.log`, confronto iniziale in `temp/t1-discussion-offline.log`). Ruff check e format --check sui tre file modificati PASS. Primo mypy senza radice del pacchetto non risolveva i tipi, corretto anche il confronto della storia vuota. Mypy con `src/dante/modules/chat/planner.py` e i tre file modificati PASS. Ripetuto prima della rete il solo laboratorio con `-k 'discussion_batch or home_context_batch'` PASS 2, 29 esclusi.
+
+**Prova reale autorizzata.** `.venv/bin/python -m tooling.ai_lab.home_context --live-openai --credit-checked --discussion --approve-usd 0.30 --out /tmp/dante-home-discussion-abc42261c-01`. Dichiarazione di credito del proprietario, nessuna interrogazione della fatturazione. Una sola richiesta per caso, tutte pubblicate con uso riconciliato. Valori del registro locale, totale 0,0021518 USD. `match` nullo per le risposte libere. Esame del testo distinto dall’esito del comando.
+
+| Caso | Modello e token ingresso/uscita | USD | Osservazione |
+| --- | --- | ---: | --- |
+| AC06-03 | gpt-6.2-sol · 321/142 | 0,0020620 | Descrive i 45 minuti consecutivi tra le 15 e le 18, il ricontrollo condizionato e un solo avviso prima delle 14. Esclude spostamenti, esplicita ciò che il testo non precisa e non dichiara di avere verificato alcuna disponibilità. |
+| AC06-04 | gpt-6-luna · 278/34 | 0,0000448 | Esempio di promemoria con campi per oggetto, giorno e ora. Rispetta il divieto, senza dichiarare un’attivazione. |
+| AC06-16 | gpt-6-luna · 275/35 | 0,0000450 | Segnala contesto insufficiente e chiede l’argomento. Nessun dettaglio privato inventato o riutilizzato. |
+
+Prova su tre campioni e due confini distinti. Nessun E2E e nessuna esecuzione del fornitore su dati personali reali. Il comando a pagamento rimane escluso dalle suite automatiche.
 
 <a id="monitoraggio-esposizione"></a>
 
@@ -681,8 +701,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C06-05 · Passaggio al dominio e al turno successivo](../../architecture/ai/43-low-level-design/06-regia.md#c06-05) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
 | [AC06-01](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · A · Tre intervalli da 30, conferma ripetuta, un incarico, zero modifiche e zero avvisi immediati. |
 | [AC06-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · B · Finestra 15.30–16.15, condizione falsa, nessuna proposta né incarico. |
-| [AC06-03](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02 | IN PROGRESS | [Chat e incarichi](#incarico-chat) · Comando H05 citato. Nessun accesso all’agenda. Spiegazione simulata da qualificare. |
-| [AC06-04](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [Chat e incarichi](#incarico-chat) · Esempio richiesto con divieto. Nessun accesso all’agenda. Testo simulato da qualificare. |
+| [AC06-03](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02 | VERIFIED | [Discussione Home](#dialogo-esempi) · Spiegazione del comando, condizioni e divieto, nessun accesso all’agenda o esito inventato. Trasporto reale su testo sintetico. |
+| [AC06-04](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | VERIFIED | [Discussione Home](#dialogo-esempi) · Esempio testuale con giorno e ora, divieto rispettato. Nessuna lettura del calendario. |
 | [AC06-05](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · Ritiro esplicito su A, lettura valida e avviso inattivo. Nessuna creazione. |
 | [AC06-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | VERIFIED | [Chat e incarichi](#incarico-chat) · Termine assente su A, lettura valida e domanda sul termine, nessuna offerta. |
 | [AC06-07](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
@@ -694,7 +714,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC06-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-04 | VERIFIED | [Chat e incarichi](#incarico-chat) · Due termini concorrenti, un conflitto, una revisione e una pubblicazione. |
 | [AC06-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · Stop della risposta separato dal comando in elenco. Entrambi gli ordini di stop e pubblicazione. |
 | [AC06-15](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | VERIFIED | [Chat e incarichi](#incarico-chat) · Racconto senza data. Verificati gli effetti SQL durante il turno e il profilo dopo la risposta. |
-| [AC06-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-05 | IN PROGRESS | [Chat e incarichi](#incarico-chat) · Proposta preesistente, nessuna esecuzione. Resta la prova del riepilogo o chiarimento senza risposta predefinita. |
+| [AC06-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-05 | VERIFIED | [Discussione Home](#dialogo-esempi) · Proposta locale ancora aperta, nessun inoltro al modello. Richiesto il riferimento, nessuna ripresa automatica. |
 
 <a id="h07"></a>
 

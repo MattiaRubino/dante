@@ -347,6 +347,10 @@ async def test_informal_dialogue_and_review_do_not_execute_or_adopt(
             target
         )
     assert await view(s) == before
+    if scenario in {"quote", "example", "review"}:
+        (packet,) = seen
+        # The local pending proposal is a boundary turn, even during review.
+        assert [message.content for message in packet.messages[1:]] == [interactions[0][0]]
     if scenario == "daughter":
         from tests.integration.database.watch_support import owner_scene
 

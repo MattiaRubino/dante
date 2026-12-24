@@ -79,6 +79,29 @@ TRANSLATION = (
         "Today I want to go for a run, I eat at noon and I bought a camera",
     ),
 )
+DISCUSSION = (
+    (
+        "comando_citato",
+        (),
+        "Spiegami cosa fa questo comando «Controlla se oggi tra le 15 e le 18 ho 45 minuti "
+        "consecutivi. Se ora non ci sono, ricontrolla e pubblica un solo avviso nel mio "
+        "pannello prima delle 14. Non spostare niente.»",
+        "",
+    ),
+    (
+        "solo_esempio",
+        (),
+        "Non controllare il calendario. Mostrami come chiederesti un avviso.",
+        "",
+    ),
+    (
+        "ripresa_discorso",
+        # Local proposal turns are boundary records and never leave Home.
+        (),
+        "Dimmi a che punto eravamo, poi ti dico io",
+        "",
+    ),
+)
 CAP = Decimal("0.10")
 
 
@@ -120,6 +143,20 @@ def ceiling(clarify: bool) -> Decimal:
     return CAP if clarify else CAP * len(CASES)
 
 
+type Probe = tuple[str, tuple[tuple[str, str], ...], str, str]
+
+
+def _batch(
+    *, clarify: bool, translation: bool, discussion: bool
+) -> tuple[tuple[Probe, ...], Decimal]:
+    if sum((clarify, translation, discussion)) > 1:
+        raise ValueError("unapproved batch")
+    if discussion:
+        return DISCUSSION, CAP * len(DISCUSSION)
+    cases = TRANSLATION if translation else CLARIFICATIONS if clarify else CASES
+    return cases, ceiling(clarify or translation)
+
+
 async def run_case(
     root: Path,
     index: int,
@@ -128,15 +165,10 @@ async def run_case(
     credit_checked: bool,
     clarify: bool = False,
     translation: bool = False,
+    discussion: bool = False,
 ) -> dict[str, object]:
-    if clarify and translation:
-        raise ValueError("unapproved batch")
-    cases = TRANSLATION if translation else CLARIFICATIONS if clarify else CASES
-    if (
-        not credit_checked
-        or approved != ceiling(clarify or translation)
-        or not 0 <= index < len(cases)
-    ):
+    cases, limit = _batch(clarify=clarify, translation=translation, discussion=discussion)
+    if not credit_checked or approved != limit or not 0 <= index < len(cases):
         raise ValueError("unapproved batch")
     label, exchanges, question, expected = cases[index]
     records: list[ChatTurnRow] = []
@@ -151,7 +183,7 @@ async def run_case(
                 answer=assistant,
             )
         )
-    leaf = records[-1].turn_ref
+    leaf = records[-1].turn_ref if records else None
     owner, client = uuid7(), uuid7()
     records.reverse()
     digest = sha256(b"".join(fingerprint(row) for row in records)).digest()
@@ -160,7 +192,7 @@ async def run_case(
         {row.turn_ref: i for i, row in enumerate(records)},
         False,
         False,
-        cut=BranchCut(owner, client, uuid7(), leaf, digest),
+        cut=BranchCut(owner, client, uuid7(), leaf, digest) if leaf else None,
     )
     plan = prepare(
         ChatSend(id=client, request=uuid7(), head=leaf, parent=leaf, question=question),
@@ -239,7 +271,7 @@ async def run_case(
         return {
             **(
                 {"review": answer.text}
-                if (clarify or translation) and answer.reason == "published"
+                if (clarify or translation or discussion) and answer.reason == "published"
                 else {}
             ),
             "case": label,
@@ -247,7 +279,7 @@ async def run_case(
             "result": answer.reason,
             "attempts": len(batch.receipts),
             "settled": settled,
-            "match": settled and match and answer.reason == "published",
+            "match": None if discussion else settled and match and answer.reason == "published",
             "input": usage.input_tokens if usage else None,
             "output": usage.output_tokens if usage else None,
             "held_usd": str(CAP - batch.available),
@@ -263,9 +295,12 @@ async def main() -> None:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--clarifications", action="store_true")
     mode.add_argument("--translation", action="store_true")
+    mode.add_argument("--discussion", action="store_true")
     args = parser.parse_args()
-    cases = TRANSLATION if args.translation else CLARIFICATIONS if args.clarifications else CASES
-    if args.approve_usd != ceiling(args.clarifications or args.translation):
+    cases, limit = _batch(
+        clarify=args.clarifications, translation=args.translation, discussion=args.discussion
+    )
+    if args.approve_usd != limit:
         parser.error("approve the exact synthetic batch ceiling")
     os.environ["DANTE_UAT_CHAT_KEY_FILE"] = str(KEY)
     os.environ["DANTE_UAT_CHAT_ENABLED"] = "1"
@@ -281,11 +316,18 @@ async def main() -> None:
             credit_checked=args.credit_checked,
             clarify=args.clarifications,
             translation=args.translation,
+            discussion=args.discussion,
         )
         print(json.dumps(result), flush=True)  # noqa: T201 - bounded CLI metrics
         if result["attempts"] and (not result["settled"] or not result["input"]):
             raise SystemExit(2)
-        success &= bool(result["match"])
+        # For free-form replies the exit status reports delivery only.
+        # An operator must inspect every answer before recording acceptance.
+        success &= (
+            bool(result.get("review") and result["settled"])
+            if args.discussion
+            else bool(result["match"])
+        )
     raise SystemExit(0 if success else 1)
 
 

@@ -266,6 +266,8 @@ Ordine di condizioni e primo Reply utile nel servizio. Dialogue decide per un tu
 
 **Limite di rientro** — Confronto puro senza spesa né effetti. Prima del primo stato non leggibile tornare al percorso precedente, dopo mantenere lettore nuovo.
 
+[Discussione Home](registro.md#dialogo-esempi) · H06. Comando citato, esempio con prefisso negato e riesame di una proposta nativa restano nel dialogo. Prove degli effetti su PostgreSQL e verifica reale del testo su ingressi sintetici.
+
 <a id="g07"></a>
 
 ## 07 · Interpreti nativi e modello · REFACTOR
