@@ -85,6 +85,7 @@ it('searches only the current personal view and discards late results and privat
     .mockResolvedValueOnce(Response.json(page))
     .mockResolvedValueOnce(Response.json(page))
     .mockReturnValueOnce(old)
+    .mockResolvedValueOnce(Response.json(empty))
     .mockResolvedValueOnce(Response.json(empty));
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient();
@@ -139,6 +140,7 @@ it('searches only the current personal view and discards late results and privat
   ).not.toContain('Pranzo');
   enter('Privata Alfa');
   expect(await screen.findByText('Nessun risultato')).toBeTruthy();
+  const firstResults = view.container.textContent;
   expect(screen.queryByText(/12:00/)).toBeNull();
   expect(
     fetcher.mock.calls.every(
@@ -174,6 +176,15 @@ it('searches only the current personal view and discards late results and privat
     scope: 'personal',
     cursor: null,
   });
+  // The control account has no such source, even outside the search index.
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca' }), {
+    target: { value: 'Privata Alfa' },
+  });
+  expect(await screen.findByText('Nessun risultato')).toBeTruthy();
+  expect(view.container.textContent).toEqual(firstResults);
+  expect(requestBody(6)).toEqual(requestBody(3));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(fetcher).toHaveBeenCalledTimes(7);
 });
 
 it.each(['account', 'session', 'revision', 'withdrawal'] as const)(
@@ -472,6 +483,165 @@ it.each(['same', 'changed', 'account'] as const)(
   },
 );
 
+async function withSettingsDialog(run: () => Promise<void>) {
+  const proto = HTMLDialogElement.prototype;
+  const previous = Object.getOwnPropertyDescriptors(proto);
+  Object.defineProperties(proto, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    },
+  });
+  try {
+    await run();
+  } finally {
+    cleanup();
+    for (const key of ['showModal', 'close'] as const) {
+      if (previous[key]) Object.defineProperty(proto, key, previous[key]);
+      else Reflect.deleteProperty(proto, key);
+    }
+  }
+}
+
+it.each(['account', 'session'] as const)(
+  'leaves the new settings dialog usable after a delayed health decision on %s change',
+  async (change) => {
+    await i18n.changeLanguage('it');
+    const client = new QueryClient();
+    const first = {
+      authenticated: true as const,
+      account_ref: crypto.randomUUID(),
+      auth_session_ref: crypto.randomUUID(),
+      recent_auth_at: '2026-09-02T07:30:00Z',
+      expires_at: '2026-10-02T07:30:00Z',
+      csrf_token: 'one',
+    };
+    const second = {
+      ...first,
+      account_ref:
+        change === 'account' ? crypto.randomUUID() : first.account_ref,
+      auth_session_ref: crypto.randomUUID(),
+      csrf_token: 'two',
+    };
+    const prime = (session: typeof first, display_name: string) => {
+      client.setQueryData(['auth', 'session'], session);
+      client.setQueryData(
+        [
+          'auth',
+          'account-settings',
+          session.account_ref,
+          session.auth_session_ref,
+        ],
+        {
+          account_ref: session.account_ref,
+          display_name,
+          preferences: {
+            ui_locale: 'it',
+            fixed_zone_id: null,
+            hour_cycle: 'h23',
+            date_style: 'long',
+            revision: 0,
+          },
+        },
+      );
+    };
+    const page = {
+      revision: null,
+      generation: 1,
+      paused: false,
+      zone: 'Europe/Rome',
+      week_end: '2027-01-17T23:00:00Z',
+      more: null,
+      entries: [],
+    };
+    const permission = {
+      revision: crypto.randomUUID(),
+      granted: true,
+      paused: false,
+      changed_at: '2026-12-24T11:00:00Z',
+    };
+    let finish!: (r: Response) => void;
+    const late = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(page))
+      .mockResolvedValueOnce(Response.json(permission))
+      .mockReturnValueOnce(late)
+      .mockResolvedValueOnce(Response.json(page))
+      .mockResolvedValueOnce(
+        Response.json({
+          revision: null,
+          granted: false,
+          paused: false,
+          changed_at: null,
+        }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const close = vi.fn();
+    const panel = (session: typeof first) => (
+      <QueryClientProvider client={client}>
+        <AccountSettingsDialog
+          session={session}
+          initial="profile"
+          openHealth
+          onClose={close}
+        />
+      </QueryClientProvider>
+    );
+    await withSettingsDialog(async () => {
+      prime(first, 'Prima');
+      const view = render(panel(first));
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Revoca consenso' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Elimina definitivamente' }),
+      );
+      await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
+      const dismiss = () =>
+        screen
+          .getByRole('dialog')
+          .querySelector<HTMLButtonElement>('header button');
+      expect(dismiss()?.disabled).toBe(true);
+      prime(second, 'Seconda');
+      view.rerender(panel(second));
+      expect(
+        await screen.findByRole('button', { name: /Acconsento a salvare/ }),
+      ).toBeTruthy();
+      await act(async () => {
+        finish(
+          Response.json({
+            ...permission,
+            revision: crypto.randomUUID(),
+            granted: false,
+          }),
+        );
+        await late;
+      });
+      expect(screen.queryByText('Prima')).toBeNull();
+      expect(screen.getByText('Seconda')).toBeTruthy();
+      expect(screen.queryByText('Elimina definitivamente')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(fetcher).toHaveBeenCalledTimes(5);
+      expect(dismiss()?.disabled).toBe(false);
+      const button = dismiss();
+      if (!button) throw new Error('Missing close control');
+      fireEvent.click(button);
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+  },
+);
+
 it('opens personal knowledge only from Profile and returns to a separate chat memory page', async () => {
   await i18n.changeLanguage('it');
   const client = new QueryClient();
@@ -531,23 +701,7 @@ it('opens personal knowledge only from Profile and returns to a separate chat me
     )
     .mockResolvedValueOnce(Response.json(page));
   vi.stubGlobal('fetch', fetcher);
-  const proto = HTMLDialogElement.prototype;
-  const previous = Object.getOwnPropertyDescriptors(proto);
-  Object.defineProperties(proto, {
-    showModal: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = true;
-      },
-    },
-    close: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = false;
-      },
-    },
-  });
-  try {
+  await withSettingsDialog(async () => {
     render(
       <QueryClientProvider client={client}>
         <AccountSettingsDialog
@@ -576,13 +730,7 @@ it('opens personal knowledge only from Profile and returns to a separate chat me
         return (JSON.parse(init.body) as { scope: string }).scope;
       }),
     ).toEqual(['personal', 'chat']);
-  } finally {
-    cleanup();
-    for (const key of ['showModal', 'close'] as const) {
-      if (previous[key]) Object.defineProperty(proto, key, previous[key]);
-      else Reflect.deleteProperty(proto, key);
-    }
-  }
+  });
 });
 
 it('requires a separate decision on the exact activity inference', async () => {

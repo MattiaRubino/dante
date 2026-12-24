@@ -524,17 +524,31 @@ function Security({
   );
 }
 
-export function AccountSettingsDialog({
-  initial,
-  openHealth = false,
-  session,
-  onClose,
-}: {
+type SettingsDialogProps = {
   initial: SettingsSection;
   openHealth?: boolean;
   session: WebAuthenticatedSession;
   onClose: () => void;
-}) {
+};
+
+export function AccountSettingsDialog(props: SettingsDialogProps) {
+  // The dialog also owns busy, dirty and saved state. Reset it together
+  // with the private editor even for a new session of the same account.
+  const { account_ref, auth_session_ref } = props.session;
+  return (
+    <SessionSettings
+      key={[account_ref, auth_session_ref].join(':')}
+      {...props}
+    />
+  );
+}
+
+function SessionSettings({
+  initial,
+  openHealth = false,
+  session,
+  onClose,
+}: SettingsDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState(initial);

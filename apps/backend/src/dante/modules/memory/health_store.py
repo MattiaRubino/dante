@@ -217,12 +217,94 @@ async def apply(
     owner = await health_permission.retained(
         db, ctx, command.permission, allow_pause=command.declaration is None
     )
-    account, person = owner.account_ref, owner.self_person_ref
     intent = hmac.digest(
         keys.authentication,
         b"change:" + _binding(owner) + command.model_dump_json().encode(),
         "sha256",
     )
+    return await _store(db, ctx, idle, owner, command, keys, intent, resolve_target=False)
+
+
+def _direct_intent(
+    keys: Keys, owner: Permission, request: UUID, expected: UUID | None, source_tag: bytes
+) -> bytes:
+    if len(source_tag) != 32:
+        raise MemoryConflictError
+    return hmac.digest(
+        keys.authentication,
+        b"direct:"
+        + _binding(owner)
+        + owner.revision.bytes
+        + request.bytes
+        + (expected.bytes if expected else b"")
+        + source_tag,
+        "sha256",
+    )
+
+
+async def direct_receipt(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    keys: Keys,
+    *,
+    request: UUID,
+    permission: UUID,
+    expected: UUID | None,
+    source_tag: bytes,
+) -> UUID | None:
+    """Check the original delivery before reinterpreting or redoing any local read."""
+    await require_interactive(db, ctx, idle)
+    owner = await health_permission.retained(db, ctx, permission, allow_pause=False)
+    previous = await db.get(
+        Receipt, (owner.account_ref, owner.self_person_ref, request), populate_existing=True
+    )
+    if previous is None:
+        return None
+    if not hmac.compare_digest(
+        previous.intent, _direct_intent(keys, owner, request, expected, source_tag)
+    ):
+        raise MemoryConflictError
+    await require_interactive(db, ctx, idle, lock=True)
+    return previous.revision
+
+
+async def declare(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    command: Change,
+    keys: Keys,
+    *,
+    source_tag: bytes,
+) -> UUID:
+    """Adopt one direct self declaration on a verified branch, never an erasure.
+
+    The caller authenticates the complete original input before resolving it.
+    A retry may arrive after correction or with another parser and clock.
+    Only the original receipt can be returned. No lookup by current value.
+    """
+    await require_interactive(db, ctx, idle)
+    command = Change.model_validate(command)
+    if command.target is not None or command.declaration is None:
+        raise MemoryConflictError
+    owner = await health_permission.retained(db, ctx, command.permission, allow_pause=False)
+    intent = _direct_intent(keys, owner, command.request, command.expected, source_tag)
+    return await _store(db, ctx, idle, owner, command, keys, intent, resolve_target=True)
+
+
+async def _store(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    owner: Permission,
+    command: Change,
+    keys: Keys,
+    intent: bytes,
+    *,
+    resolve_target: bool,
+) -> UUID:
+    account, person = owner.account_ref, owner.self_person_ref
     previous = await db.get(Receipt, (account, person, command.request), populate_existing=True)
     if previous is not None:
         if not hmac.compare_digest(intent, previous.intent):
@@ -237,13 +319,20 @@ async def apply(
     if target is not None and target not in current:
         raise MemoryConflictError
     revision = uuid7()
+    value = command.declaration
+    if value is not None:
+        matches = [
+            ref
+            for ref, saved in current.items()
+            if (saved.dimension, saved.scope) == (value.dimension, value.scope)
+        ]
+        if resolve_target and len(matches) == 1:
+            target = matches[0]
+        if matches != ([target] if target is not None else []):
+            raise MemoryConflictError
     after = [row for row in rows if row.entry_ref != target]
     addition = None
-    if value := command.declaration:
-        for ref, saved in current.items():
-            same_scope = (saved.dimension, saved.scope) == (value.dimension, value.scope)
-            if same_scope != (ref == target):
-                raise MemoryConflictError
+    if value is not None:
         entry = target or uuid7()
         nonce = token_bytes(12)
         aad = _binding(owner) + entry.bytes + revision.bytes

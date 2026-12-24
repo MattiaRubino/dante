@@ -4,6 +4,7 @@ import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from time import monotonic
+from typing import overload
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -52,6 +53,7 @@ from . import (
     preferences,
     presentation,
     protected_content,
+    protected_intake,
     summaries,
     week,
 )
@@ -147,6 +149,7 @@ async def _agenda_preview(
     return result
 
 
+@overload
 async def admit(
     db: AsyncSession,
     principal: Principal,
@@ -158,7 +161,34 @@ async def admit(
     notices_available: bool = False,
     surface: UUID | None = None,
     require_display: bool = False,
-) -> tuple[ChatReceipt, Job | None]:
+) -> tuple[ChatReceipt, Job | None]: ...
+
+
+@overload
+async def admit(
+    db: AsyncSession,
+    principal: Principal,
+    q: ChatSend,
+    idle: int,
+    *,
+    identity: DanteContext,
+    protected: protected_intake.Channel,
+) -> tuple[protected_intake.Result, None]: ...
+
+
+async def admit(
+    db: AsyncSession,
+    principal: Principal,
+    q: ChatSend,
+    idle: int,
+    *,
+    identity: DanteContext | None = None,
+    watch_cadence: int | None = None,
+    notices_available: bool = False,
+    surface: UUID | None = None,
+    require_display: bool = False,
+    protected: protected_intake.Channel | None = None,
+) -> tuple[ChatReceipt | protected_intake.Result, Job | None]:
     account = principal.account_ref
     now = datetime.now(UTC)
     view = identity
@@ -171,6 +201,12 @@ async def admit(
             except InvalidTimeZoneError as exc:
                 raise problem("zone", 422) from exc
             view = replace(identity, effective_zone_id=q.view_zone_id)
+    if protected is not None:
+        # Only the internal qualified adapter can supply this channel. Never
+        # fall through to native writes, transcripts or a dialogue reservation.
+        if view is None:
+            raise problem("session", 403)
+        return await protected_intake.submit(db, view, idle, q, protected), None
     day = now.astimezone(ZoneInfo(view.effective_zone_id)).date() if view else now.date()
     if bool(q.quote) != bool(q.excerpt) or (q.quote and not q.parent):
         raise problem("quote")
@@ -190,9 +226,7 @@ async def admit(
         raise problem("protected_content", 422)
     # Serialize same-owner admissions before deciding if this is a new turn.
     # Preserve the ledger's budget-before-row lock ordering.
-    await db.execute(
-        text("SELECT pg_advisory_xact_lock(126582,hashtext(:owner))"), {"owner": str(account)}
-    )
+    await protected_intake.serialize(db, account)
     existing = (
         await db.execute(
             select(

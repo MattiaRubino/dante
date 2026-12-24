@@ -19,7 +19,16 @@ from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
-from . import activity_time, move_receipt, occurrence_move, personal, presentation, summaries, week
+from . import (
+    activity_time,
+    move_receipt,
+    occurrence_move,
+    personal,
+    presentation,
+    protected_content,
+    summaries,
+    week,
+)
 from .access import private_read
 from .actions import Ticket, instance_button, saved_action
 from .availability import Historical
@@ -494,6 +503,8 @@ async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
         return result
     if c.revision != m.revision or (m.action == "delete" and c.head_ref != m.turn):
         raise problem("conflict")
+    if m.action == "rename" and protected_content.excluded(m.title):
+        raise problem("protected_content", 422)
     c.revision += 1
     if m.action == "rename":
         if not m.title:

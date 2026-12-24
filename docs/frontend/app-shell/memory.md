@@ -26,7 +26,7 @@ In **Account → Profilo → Conoscenza personale**, «Cerca» trova le attivit�
 
 Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della registrazione ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati. Una continuazione vale solo nella sessione e nella settimana della lettura iniziale. Se nel frattempo entra in vigore una preferenza o scade un’eccezione, anche in un altro fuso, il server richiede di rileggere dalla prima pagina. Il profilo rifiuta di unire pagine con revisioni, generazioni, fusi, scadenze settimanali o stati di pausa diversi.
 
-Il cambio di account, di sessione o di sezione tra profilo e memoria delle chat chiude la bozza e l’eventuale conferma precedente. Una risposta tardiva della vecchia sessione non può ripopolare il nuovo editor.
+Il cambio di account, di sessione o di sezione tra profilo e memoria delle chat chiude la bozza e l’eventuale conferma precedente. Una risposta tardiva della vecchia sessione non può ripopolare il nuovo editor. Anche lo stato di attesa e il messaggio di salvataggio appartengono alla sessione che ha avviato il comando. Un cambio di sessione lascia utilizzabili i comandi della nuova finestra.
 
 ## Dichiarazioni, deduzioni e divieti
 
@@ -46,7 +46,7 @@ Per consultare un messaggio serve un ramo accessibile. Per usare un dato salvato
 
 ## Salute e autorizzazioni
 
-**Disponibile sul candidato.** «Autorizzazioni salute» registra il consenso, la sospensione dell’uso, la riattivazione e la revoca confermata. La pagina rilegge la scelta dal server dopo la modifica. Se la versione è cambiata, ricaricare prima di decidere di nuovo. Il permesso non contiene dati sanitari. In questa versione non inserire dati sanitari reali.
+**Disponibile sul candidato.** «Autorizzazioni salute» registra il consenso, la sospensione dell’uso, la riattivazione e la revoca confermata. La pagina rilegge la scelta dal server dopo la modifica. Se la versione è cambiata, ricaricare prima di decidere di nuovo. Il permesso non contiene dati sanitari. La [prova di ingresso](../../workstreams/44-implementation-plan/registro.md#f08-ingresso) usa un canale interno con dati sintetici. Il salvataggio da chat e la consultazione delle voci sanitarie nel profilo restano indisponibili agli utenti. In questa versione non inserire dati sanitari reali.
 
 **Salvataggio delle informazioni, in sviluppo.** [D5](../../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5) prevede un consenso revocabile in Account → Profilo → Conoscenza personale per salvare le tue dichiarazioni sulla salute e considerare i vincoli nelle proposte pertinenti. Se lo concedi, Dante salva le dichiarazioni chiare senza chiedertelo ogni volta. Se il significato è incerto chiede un chiarimento. Prima di eliminare una voce chiede conferma. Puoi gestirla anche dopo aver eliminato la conversazione.
 

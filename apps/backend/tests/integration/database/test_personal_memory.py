@@ -12,6 +12,7 @@ from sqlalchemy import select
 from tests.integration.database.watch_support import BASE, Scenario
 from tests.integration.database.watch_support import scene as scene
 
+from dante.modules.chat import protected_intake as intake
 from dante.modules.chat.contracts import (
     ChatChange,
     ChatOutcomeQuery,
@@ -1604,6 +1605,85 @@ async def test_competing_habit_admission_and_chat_delete_follow_commit_order(
     assert profile
     assert {v.habit for v in profile.items} == ({"wake", "lunch"} if save_first else {"wake"})
     assert all(not v.source for v in profile.items)
+
+
+async def test_personal_time_survives_runtime_recreation_after_source_deletion(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.context.service import DanteContextService
+    from dante.modules.chat.contracts import ChatQuery
+    from dante.modules.chat.history import library
+    from dante.platform.database.runtime import create_database_runtime
+
+    first = scene
+    seen = scripted_replies(monkeypatch)
+    origin = uuid7()
+    await _save_time(first, "In ufficio pranzo alle 12", origin)
+    await _change_origin(first, origin, "delete")
+    other_device = await _second_session(first)
+    runtime = create_database_runtime(first.db.runtime_settings())
+    try:
+        # A new pool and a new resolved context. No prior object or chat
+        # participates in the read, and no server process restart is assumed.
+        factory = runtime.session_factory
+        ctx = await DanteContextService(factory).resolve(
+            principal=other_device.ctx.principal, device_zone_id=ZONE
+        )
+        second = replace(first, ctx=ctx, factory=factory)
+        assert second.ctx.principal.auth_session_ref != first.ctx.principal.auth_session_ref
+        assert second.ctx.self_person_ref == first.ctx.self_person_ref
+        async with factory.begin() as db:
+            assert not (
+                await library(db, ctx.principal.account_ref, ChatQuery(query="pranzo alle 12"))
+            ).items
+        current = (await view(second)).declarations
+        assert current
+        assert [(v.minute, v.source) for v in current.items] == [(720, "")]
+        chat = uuid7()
+        parent = await _save_time(second, "A che ora ceno?", chat)
+        await _change_origin(second, chat, "isolate")
+
+        async def answer(head: UUID) -> tuple[UUID, str]:
+            ref = await _save_time(second, "A che ora pranzo in ufficio?", chat, head)
+            async with factory.begin() as db:
+                page = await window(
+                    db,
+                    ctx.principal.account_ref,
+                    ChatWindow(id=chat),
+                    session=ctx.principal.auth_session_ref,
+                    ctx=ctx,
+                )
+                assert page.item.isolated
+                assert page.head == ref
+                return ref, page.turns[-1].answer or ""
+
+        head, before = await answer(parent)
+        assert "12:00" in before
+        command = await _edit_lunch(second, 780)
+        head, after = await answer(head)
+        assert "13:00" in after
+        assert "12:00" not in after
+        corrected = (await view(first)).declarations
+        assert corrected
+        assert [(v.minute, v.source) for v in corrected.items] == [(780, "")]
+        async with owner_scene(first.db, monkeypatch) as other:
+            neutral = await _office_question(other)
+            assert "13:00" not in neutral
+            profile = (await view(other)).declarations
+            assert profile
+            assert not profile.items
+        await _edit_lunch(first, None)
+        assert (await issue(second, command)).replay
+        _, forgotten = await answer(head)
+        assert forgotten == neutral
+        remaining = (await view(second)).declarations
+        assert remaining
+        assert not remaining.items
+        assert not seen
+    finally:
+        await runtime.dispose()
 
 
 @pytest.mark.parametrize("correct", [False, True])
@@ -3679,6 +3759,48 @@ async def test_profile_search_is_literal_personal_and_bound_to_the_cursor(
     assert all(not x.source for x in denied.declarations.items)
 
 
+async def test_profile_search_is_independent_of_excluded_source_content(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.chat.contracts import ChatQuery
+    from dante.modules.chat.history import library
+
+    s = scene
+    seen = scripted_replies(monkeypatch)
+    chat = uuid7()
+    await _save_time(s, "In ufficio pranzo alle 12", chat)
+    await _change_origin(s, chat, "archive")
+    probe = "Zaffiro"
+    query = MemoryQuery(search=probe)
+    account = s.ctx.principal.account_ref
+
+    async def probe_archive(title: str) -> MemoryPage:
+        async with s.factory.begin() as db:
+            prior = await window(db, account, ChatWindow(id=chat))
+            await change(
+                db,
+                account,
+                ChatChange(id=chat, revision=prior.item.revision, action="rename", title=title),
+            )
+            archived = await library(db, account, ChatQuery(query=probe, archived=True))
+            assert [item.id for item in archived.items] == ([chat] if probe in title else [])
+            assert all(item.archived for item in archived.items)
+        return await view(s, query)
+
+    control = await probe_archive("Archivio")
+    present = await probe_archive("Archivio " + probe)
+    absent = await probe_archive("Archivio")
+    assert control == present == absent
+    assert present.entries == []
+    assert present.more is None
+    assert present.declarations
+    assert present.declarations.items
+    assert not present.declarations.items[0].source
+    assert probe not in present.model_dump_json()
+    assert not seen
+
+
 async def test_pagination_expires_when_a_scheduled_field_becomes_current(scene: Scenario) -> None:
     s = scene
     target = activity(s)
@@ -4225,6 +4347,12 @@ async def test_removing_base_keeps_the_independent_week_and_rejects_late_confirm
         "Sono celiaco. Non salvare questo",
         "Non sono più celiaco",
         "I am not diabetic",
+        "I\u2019m no longer a diabetic",
+        "I\u2019ve been diagnosed with asthma",
+        "I\u2019m severely allergic to peanuts",
+        "Non ho più l\u2019asma",
+        "Sono gravemente allergica alle noci",
+        "I do not have celiac disease",
         "Mia figlia è allergica alle noci. Non memorizzare questo",
         "Se fossi celiaca, cosa potrei mangiare?",
         "Ho l\u2019asma. Non salvare questo",
@@ -4257,6 +4385,29 @@ async def test_protected_input_cannot_become_a_native_turn_or_chat_title(
         assert await db.scalar(select(Turn).where(Turn.request_ref == q.request)) is None
     assert await view(s) == before
     assert not seen
+
+
+async def test_protected_title_is_rejected_before_chat_revision_or_library_changes(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.contracts import ChatQuery
+    from dante.modules.chat.history import library
+
+    s = scene
+    owner = s.ctx.principal.account_ref
+    async with s.factory.begin() as db:
+        initial = await window(db, owner, ChatWindow(id=s.chat))
+        title = "Sono celiaco"
+        with pytest.raises(ProblemError) as err:
+            await change(
+                db,
+                owner,
+                ChatChange(id=s.chat, action="rename", revision=initial.item.revision, title=title),
+            )
+        assert (err.value.status, err.value.code) == (422, "chat.protected_content")
+    async with s.factory.begin() as db:
+        assert (await window(db, owner, ChatWindow(id=s.chat))).item == initial.item
+        assert not (await library(db, owner, ChatQuery(query=title))).items
 
 
 async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_profile(
@@ -4381,6 +4532,268 @@ async def _retained(s: Scenario, permission: UUID, keys: store.Keys) -> store.Co
         return await store.review(db, s.ctx, 3600, permission, keys)
 
 
+def _channel(s: Scenario, permission: UUID) -> intake.Channel:
+    terms = (
+        intake.Term("be", "celiaco", uuid7(), uuid7(), uuid7()),
+        intake.Term("have", "l'asma", uuid7(), uuid7(), uuid7()),
+        intake.Term("be", "allergic to peanuts", uuid7(), uuid7(), uuid7()),
+    )
+    return intake.Channel(
+        s.ctx.principal.account_ref,
+        s.ctx.self_person_ref,
+        permission,
+        None,
+        None,
+        store.Keys(token_bytes(32), token_bytes(32)),
+        terms,
+    )
+
+
+async def _submit_private(s: Scenario, q: ChatSend, channel: intake.Channel) -> intake.Result:
+    async with s.factory.begin() as db:
+        result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx, protected=channel)
+        assert job is None
+        return result
+
+
+async def test_protected_intake_requires_voluntary_self_input_and_live_permission(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.chat.contracts import ChatQuery
+    from dante.modules.chat.history import library
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    s = scene
+    seen = scripted_replies(monkeypatch)
+    request = ChatSend(id=uuid7(), request=uuid7(), question="Sono celiaco.")
+    denied = _channel(s, uuid7())
+    assert (await _submit_private(s, request, denied)).outcome == "permission_required"
+    grant = await _health_choice(s, "grant", None)
+    assert (await _submit_private(s, request, denied)).outcome == "permission_required"
+    channel = replace(denied, permission=grant)
+    assert await _retained(s, grant, channel.keys) == store.Collection(None, ())
+    before = await view(s)
+    for statement, expected in (
+        ("Mia figlia è celiaca.", "excluded"),
+        ("Esempio: «Sono celiaco».", "excluded"),
+        ("Se fossi celiaco, cosa mangerei?", "excluded"),
+        ("«Sono celiaco»", "excluded"),
+        ("Sono celiaco?", "clarify"),
+        ("Non sono più celiaco", "clarify"),
+        ("Forse sono celiaco", "clarify"),
+        ("Ho una diagnosi", "clarify"),
+        ("Sono celiaco. Non salvarlo.", "excluded"),
+        ("I am allergic to peanuts. Do not store this.", "excluded"),
+        ("Preferisco il pane senza glutine", "excluded"),
+    ):
+        result = await _submit_private(
+            s, request.model_copy(update={"request": uuid7(), "question": statement}), channel
+        )
+        assert result.outcome == expected
+        assert result.receipt is None
+        assert result.agenda is None
+    for extra in (
+        {"source": uuid7()},
+        {"quote": uuid7(), "excerpt": "Sono celiaco"},
+        {"presentation_ref": uuid7()},
+    ):
+        assert (
+            await _submit_private(s, request.model_copy(update=extra), channel)
+        ).outcome == "excluded"
+    conflicting = replace(channel.vocabulary[0], value=uuid7())
+    ambiguous = replace(channel, vocabulary=(*channel.vocabulary, conflicting))
+    assert (await _submit_private(s, request, ambiguous)).outcome == "clarify"
+    assert not (await _retained(s, grant, channel.keys)).entries
+    async with owner_scene(s.db, monkeypatch) as other:
+        with pytest.raises(ProblemError, match="session"):
+            await _submit_private(other, request, channel)
+    first, duplicate = await asyncio.gather(
+        *(_submit_private(s, request, channel) for _ in range(2))
+    )
+    assert first == duplicate
+    assert first.outcome == "recorded"
+    assert first.receipt
+    assert (
+        await _submit_private(s, request.model_copy(update={"question": "Ho l'asma"}), channel)
+    ).outcome == "stale"
+    snapshot = await _retained(s, grant, channel.keys)
+    (item,) = snapshot.entries
+    assert item.declaration.mode == "unknown_end"
+    assert item.declaration.value == channel.vocabulary[0].value
+    new = replace(channel, expected=first.receipt)
+    second = ChatSend(id=uuid7(), request=uuid7(), question="Ho l\u2019asma.")
+    assert (await _submit_private(s, second, channel)).outcome == "stale"
+    added = await _submit_private(s, second, new)
+    assert added.receipt
+    entries = (await _retained(s, grant, channel.keys)).entries
+    assert len(entries) == 2
+    assert await _submit_private(s, request, replace(channel, vocabulary=())) == first
+    assert await view(s) == before
+    async with s.factory.begin() as db:
+        assert not await db.scalar(
+            select(ChatConversationRow).where(
+                ChatConversationRow.client_ref.in_([request.id, second.id])
+            )
+        )
+        assert not await db.scalar(
+            select(Turn).where(Turn.request_ref.in_([request.request, second.request]))
+        )
+        assert not (
+            await library(db, s.ctx.principal.account_ref, ChatQuery(query="celiaco"))
+        ).items
+    paused = await _health_choice(s, "pause", grant)
+    assert (await _submit_private(s, request, channel)).outcome == "permission_required"
+    assert (await _retained(s, paused, channel.keys)).entries == entries
+    resumed = await _health_choice(s, "resume", paused)
+    assert (await _submit_private(s, request, channel)).outcome == "permission_required"
+    await _health_choice(s, "revoke", resumed)
+    assert (await _submit_private(s, second, new)).outcome == "permission_required"
+    assert not seen
+
+
+async def test_protected_intake_corrects_one_dimension_and_rejects_lost_update(
+    scene: Scenario,
+) -> None:
+    s = scene
+    grant = await _health_choice(s, "grant", None)
+    base = _channel(s, grant)
+    first = ChatSend(
+        id=uuid7(), request=uuid7(), question="I am allergic to peanuts.", language="en"
+    )
+    other = await _second_session(s)
+    assert await _retained(other, grant, base.keys) == await _retained(s, grant, base.keys)
+    initial = await _submit_private(s, first, base)
+    assert initial.receipt
+    (original,) = (await _retained(s, grant, base.keys)).entries
+    term = replace(base.vocabulary[2], phrase="severely allergic to peanuts", value=uuid7())
+    current = replace(base, expected=initial.receipt, vocabulary=(*base.vocabulary, term))
+    edit = first.model_copy(
+        update={"request": uuid7(), "question": "I'm severely allergic to peanuts."}
+    )
+    observed = await _retained(other, grant, base.keys)
+    assert observed.revision == initial.receipt
+    updated = await _submit_private(other, edit, current)
+    assert updated.receipt
+    assert updated.receipt != initial.receipt
+    stale = first.model_copy(update={"request": uuid7()})
+    assert (await _submit_private(s, stale, current)).outcome == "stale"
+    assert await _submit_private(s, first, base) == initial
+    assert (
+        await _submit_private(
+            s,
+            edit.model_copy(
+                update={
+                    "request": uuid7(),
+                    "question": "I am allergic to peanuts. Non salvare questo.",
+                }
+            ),
+            replace(current, expected=updated.receipt),
+        )
+    ).outcome == "excluded"
+    (corrected,) = (await _retained(s, grant, base.keys)).entries
+    assert corrected.ref == original.ref
+    assert corrected.revision == updated.receipt
+    assert corrected.declaration.value == term.value
+    # Change the resolver to point the very same phrase at a different
+    # dimension. A retry of the original request is receipt-only.
+    changed = replace(current, vocabulary=(replace(term, dimension=uuid7(), value=uuid7()),))
+    assert await _submit_private(s, edit, changed) == updated
+    assert await _submit_private(s, edit, replace(current, vocabulary=())) == updated
+    varied = edit.model_copy(update={"question": first.question})
+    assert (await _submit_private(s, varied, current)).outcome == "stale"
+    assert (await _retained(other, grant, base.keys)).entries == (corrected,)
+    erased = await _persist(
+        other,
+        store.Change(
+            permission=grant,
+            request=uuid7(),
+            expected=updated.receipt,
+            target=original.ref,
+            declaration=None,
+            confirm_erasure=True,
+        ),
+        base.keys,
+    )
+    assert await _submit_private(s, edit, current) == updated
+    assert await _retained(s, grant, base.keys) == store.Collection(erased, ())
+
+
+async def test_protected_intake_checks_branch_and_separates_native_agenda(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    seen = scripted_replies(monkeypatch)
+    grant = await _health_choice(s, "grant", None)
+    channel = _channel(s, grant)
+    owner = s.ctx.principal.account_ref
+    await _change_origin(s, s.chat, "isolate")
+    async with s.factory.begin() as db:
+        initial = await window(db, owner, ChatWindow(id=s.chat))
+    channel = replace(channel, conversation_revision=initial.item.revision)
+    assert initial.item.isolated
+    mixed = ChatSend(
+        id=s.chat,
+        request=uuid7(),
+        head=initial.head,
+        parent=initial.head,
+        question="Sono celiaco. Agenda 2027-03-07?",
+    )
+    from dante.modules.chat.history import owned
+
+    for header in (True, False):
+        async with s.factory.begin() as locker, asyncio.timeout(5):
+            if header:
+                assert await owned(locker, owner, s.chat)
+            else:
+                assert await locker.get(Turn, initial.head, with_for_update=True)
+            assert (await _submit_private(s, mixed, channel)).outcome == "busy"
+            assert not (await _retained(s, grant, channel.keys)).entries
+    result = await _submit_private(s, mixed, channel)
+    assert result.receipt
+    assert result.agenda
+    assert result.agenda == initial.turns[-1].answer
+    # A retry cannot re-run the agenda query or reclassify the source under a new parser.
+    retry = await _submit_private(s, mixed, replace(channel, vocabulary=()))
+    assert retry == intake.Result("recorded", result.receipt)
+    async with s.factory.begin() as db:
+        assert await window(db, owner, ChatWindow(id=s.chat)) == initial
+    assert (
+        await _submit_private(
+            s, mixed.model_copy(update={"question": "Sono celiaco. Agenda 2027-03-08?"}), channel
+        )
+    ).outcome == "stale"
+    current = replace(channel, expected=result.receipt)
+    unclear = await _submit_private(
+        s,
+        mixed.model_copy(
+            update={"question": "Sono celiaco? Agenda 2027-03-07?", "request": uuid7()}
+        ),
+        current,
+    )
+    assert unclear.outcome == "clarify"
+    assert unclear.agenda == initial.turns[-1].answer
+    saved = await _retained(s, grant, channel.keys)
+    assert saved.revision == result.receipt
+    async with s.factory.begin() as locker, asyncio.timeout(5):
+        assert await owned(locker, owner, s.chat)
+        assert await _retained(s, grant, channel.keys) == saved
+        assert await _submit_private(s, mixed, channel) == retry
+    assert (
+        await _submit_private(s, mixed.model_copy(update={"parent": uuid7()}), current)
+    ).outcome == "excluded"
+    await _save_time(s, "In ufficio pranzo alle 12", s.chat, initial.head)
+    with pytest.raises(ProblemError, match="conflict"):
+        await _submit_private(s, mixed.model_copy(update={"request": uuid7()}), current)
+    await _change_origin(s, s.chat, "delete")
+    with pytest.raises(ProblemError, match="conflict"):
+        await _submit_private(s, mixed.model_copy(update={"request": uuid7()}), current)
+    assert await _submit_private(s, mixed, channel) == retry
+    assert await _retained(s, grant, channel.keys) == saved
+    assert not seen
+
+
 async def test_protected_store_serializes_replays_corrections_and_independent_erasure(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -4485,14 +4898,9 @@ async def test_protected_store_serializes_replays_corrections_and_independent_er
         await _persist(s, second, keys)
 
 
-async def test_protected_store_two_sessions_fence_replay_and_pending_correction(
-    scene: Scenario,
-) -> None:
-    from sqlalchemy import text
-
+async def _second_session(a: Scenario) -> Scenario:
     from dante.context.service import DanteContextService
 
-    a = scene
     other = replace(a.ctx.principal, auth_session_ref=uuid7())
     with a.admin() as conn:
         conn.execute(
@@ -4508,6 +4916,16 @@ async def test_protected_store_two_sessions_fence_replay_and_pending_correction(
         a, ctx=await DanteContextService(a.factory).resolve(principal=other, device_zone_id=ZONE)
     )
     assert b.ctx.self_person_ref == a.ctx.self_person_ref
+    return b
+
+
+async def test_protected_store_two_sessions_fence_replay_and_pending_correction(
+    scene: Scenario,
+) -> None:
+    from sqlalchemy import text
+
+    a = scene
+    b = await _second_session(a)
     keys = store.Keys(token_bytes(32), token_bytes(32))
     grant = await _health_choice(a, "grant", None)
     create = _protected_change(grant)
