@@ -2151,8 +2151,16 @@ async def test_withdrawal_fences_pending_and_orphan_evidence_but_preserves_event
     if adopted:
         await issue(s, edit(target, None, duration(25)), datetime.now(UTC))
 
+    await issue(
+        s,
+        MemoryChange(
+            action="SUMMARIES_ON", request=uuid7(), zone=ZONE, expected=(await view(s)).revision
+        ),
+    )
     chat = uuid7()
-    source = await _save_time(s, "In ufficio pranzo alle 12", chat)
+    title = "Quali corsi ho il 2090-03-10?"
+    course = await _save_time(s, title, chat)
+    source = await _save_time(s, "In ufficio pranzo alle 12", chat, course)
     proposal = await _legacy_pending(
         s,
         target,
@@ -2166,7 +2174,21 @@ async def test_withdrawal_fences_pending_and_orphan_evidence_but_preserves_event
     )
     # A retained reply is neither a complete statement nor authority for a new decision.
     scripted_replies(monkeypatch, "A cosa ti riferisci?")
-    isolated = ChatSend(id=uuid7(), request=uuid7(), question="Sì")
+    dest = uuid7()
+    summary = await _save_time(s, f'Riassumi la chat "{title}"', dest)
+    async with s.factory.begin() as db:
+        page_before = await window(
+            db,
+            s.ctx.principal.account_ref,
+            ChatWindow(id=dest),
+            session=s.ctx.principal.auth_session_ref,
+            ctx=s.ctx,
+        )
+        brief = page_before.turns[-1].answer or ""
+        assert "corsi e lezioni" in brief
+        assert "60 minuti" not in brief
+        assert "12:00" not in brief
+    isolated = ChatSend(id=dest, request=uuid7(), question="Sì", parent=summary, head=summary)
     async with s.factory.begin() as db:
         receipt, job = await admit(db, s.ctx.principal, isolated, 3600, identity=s.ctx)
         assert receipt.turn
@@ -2174,7 +2196,7 @@ async def test_withdrawal_fences_pending_and_orphan_evidence_but_preserves_event
     if job:
         await complete(s.factory, job)
     roots = frozenset({source, proposal})
-    proof = Evidence(answer, proposal, frozenset({source}))
+    linked = frozenset({summary, answer})
     minute = timedelta(minutes=1)
     then = BASE - 180 * minute
     cohort = Cohort(
@@ -2191,8 +2213,28 @@ async def test_withdrawal_fences_pending_and_orphan_evidence_but_preserves_event
     observations = (sample(then, 60, (uuid7(), proposal)), independent)
     async with s.factory.begin() as db:
         assert not await withdrawn_basis(db, s.ctx, chat, roots)
-        assert not await withdrawn_basis(db, s.ctx, isolated.id, frozenset({answer}))
-        assert surviving([proof], roots | {answer}) == {proposal}
+        from dante.modules.chat import presentation, summaries
+        from dante.platform.database.mappings.chat import ChatConversationRow
+
+        reply = await db.get(Turn, answer)
+        assert reply
+        assert reply.parent_ref == summary
+        assert reply.status == "completed"
+        parent = await db.get(Turn, reply.parent_ref)
+        destination = await db.get(ChatConversationRow, reply.chat_ref)
+        assert parent
+        assert destination
+        assert parent.chat_ref == destination.chat_ref
+        request = summaries.recognize(parent.question)
+        assert request
+        await db.refresh(destination, ["isolated"])
+        await db.refresh(parent, ["presentation_state"])
+        binding = await summaries.source_key(db, s.ctx, destination, request)
+        assert binding == (proposal, presentation.stored(parent.presentation_state).summary_key)
+        assert not await withdrawn_basis(db, s.ctx, dest, linked)
+        assert not await withdrawn_basis(db, s.ctx, dest, frozenset({answer}))
+        proof = Evidence(reply.turn_ref, binding[0], frozenset({reply.parent_ref}))
+        assert surviving([proof], roots | linked) == {proposal}
         assert estimate(cohort, BASE, observations, withdrawn=frozenset()).typical == Fraction(45)
 
     async with _suggestion_across_withdrawal(s, monkeypatch):
@@ -2202,6 +2244,10 @@ async def test_withdrawal_fences_pending_and_orphan_evidence_but_preserves_event
             async with s.factory.begin() as db:
                 assert not await withdrawn_basis(db, s.ctx, chat, roots)
         await _change_origin(s, chat, "delete")
+        async with s.factory.begin() as db:
+            assert await withdrawn_basis(db, s.ctx, dest, linked) == linked
+        # A new source with the same title must not rebind the surviving reply.
+        await _save_time(s, title, uuid7())
         late = ChatSend(id=chat, head=proposal, parent=proposal, request=uuid7(), question="Sì")
         async with s.factory.begin() as db:
             with pytest.raises(ProblemError, match="missing"):
@@ -2213,7 +2259,13 @@ async def test_withdrawal_fences_pending_and_orphan_evidence_but_preserves_event
     async with s.factory.begin() as db:
         missing = await withdrawn_basis(db, s.ctx, chat, roots)
         assert missing == roots
-        assert not await withdrawn_basis(db, s.ctx, isolated.id, frozenset({answer}))
+        retained = await db.get(Turn, answer)
+        assert retained
+        assert retained.status == "completed"
+        assert retained.question == "Sì"
+        assert retained.parent_ref == summary
+        assert await withdrawn_basis(db, s.ctx, dest, linked) == linked
+        assert await withdrawn_basis(db, s.ctx, dest, frozenset({answer})) == {answer}
         assert not surviving([proof], (roots - missing) | {answer})
         rebuilt = estimate(cohort, BASE, observations, withdrawn=missing)
         assert rebuilt.typical == Fraction(30)
@@ -2265,6 +2317,119 @@ async def test_erasing_one_saved_time_does_not_remove_siblings_or_reimport_origi
         ("bedtime", 1380, ""),
     }
     assert "12:00" not in await _office_question(s)
+
+
+@pytest.mark.parametrize("confirmed", [False, True])
+async def test_profile_requires_live_provenance_without_losing_adopted_values(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, confirmed: bool
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    s = scene
+    target = activity(s)
+    chat = uuid7()
+    lunch = await _save_time(s, "In ufficio pranzo alle 12", chat)
+    message = "Per Inglese preferisco 45 minuti la sera"
+    if confirmed:
+        source = await _legacy_pending(
+            s,
+            target,
+            ChatSend(id=chat, request=uuid7(), head=lunch, parent=lunch, question=message),
+        )
+        decision = await _save_time(s, "Sì", chat, source)
+    else:
+        source = decision = await _save_time(s, message, chat, lunch)
+    middle = await _save_time(s, "Cosa ricordi?", chat, decision)
+    head = await _save_time(s, "Cosa ricordi?", chat, middle)
+    second = await _second_session(s)
+    before = await view(second)
+    assert before.revision
+
+    def check(profile: MemoryPage, *, time: bool, rule: bool) -> None:
+        assert profile.declarations
+        (habit,) = profile.declarations.items
+        assert habit.minute == 720
+        assert bool(habit.source) is time
+        (entry,) = profile.entries
+        assert entry.target == target
+        assert {field.dimension: field.source_available for field in entry.fields} == {
+            "minutes": rule,
+            "period": rule,
+        }
+        assert any(field.minutes == 45 and field.effective for field in entry.fields)
+        assert any(field.period == "evening" and field.effective for field in entry.fields)
+
+    check(before, time=True, rule=True)
+    async with owner_scene(s.db, monkeypatch) as other:
+        activity(other)
+        foreign = await view(other)
+        assert not foreign.entries
+        assert foreign.declarations
+        assert not foreign.declarations.items
+
+    for ref in dict.fromkeys([source, decision, lunch, None]):
+        async with s.factory.begin() as writer:
+            if ref:
+                assert await writer.get(Turn, ref, with_for_update=True)
+            else:
+                origin = await writer.get(Turn, lunch)
+                assert origin
+                assert await writer.get(ChatConversationRow, origin.chat_ref, with_for_update=True)
+            async with asyncio.timeout(6):
+                busy = await view(second)
+            assert busy.revision == before.revision
+            check(busy, time=ref in {source, decision}, rule=ref == lunch)
+        assert await view(second) == before
+
+    async with s.factory.begin() as db:
+        gap = await db.get(Turn, middle)
+        assert gap
+        gap.status, gap.question, gap.answer = "deleted", "", None
+        await db.flush()
+        check(await page(db, second.ctx, MemoryQuery(), BASE), time=False, rule=False)
+        await db.rollback()
+    assert await view(second) == before
+    await _change_origin(s, chat, "archive")
+    check(await view(second), time=False, rule=False)
+    await _change_origin(s, chat, "restore")
+    check(await view(second), time=True, rule=True)
+
+    # Replace the decision. For the historical two-turn path the proposal
+    # itself is still on the active branch and cannot substitute for assent.
+    seen = scripted_replies(monkeypatch, "Le nuvole contengono goccioline.")
+    async with s.factory.begin() as db:
+        _, job = await admit(
+            db,
+            s.ctx.principal,
+            ChatSend(
+                id=chat,
+                request=uuid7(),
+                head=head,
+                source=decision,
+                parent=source if confirmed else lunch,
+                question="Di cosa sono fatte le nuvole?",
+            ),
+            3600,
+            identity=s.ctx,
+        )
+        assert job
+    await complete(s.factory, job)
+    assert len(seen) == 1
+    assert "pranzo" not in str(seen[0]).lower()
+    assert "45 minuti" not in str(seen[0]).lower()
+    check(await view(second), time=True, rule=False)
+    await _change_origin(s, chat, "delete")
+    check(await view(second), time=False, rule=False)
+    assert "12:00" in await _office_question(second)
+    command = await _edit_lunch(second, None)
+    assert (await issue(s, command)).replay
+    remaining = await view(second)
+    assert remaining.declarations
+    assert not remaining.declarations.items
+    await issue(second, edit(target, remaining.revision, duration(30)))
+    assert any(field.minutes == 30 for field in (await view(s)).entries[0].fields)
 
 
 @pytest.mark.parametrize("scope", ["conversation", "turn"])
@@ -2431,6 +2596,17 @@ async def test_legacy_time_conversion_retries_only_previously_admitted_pointers(
                 ],
             }
         )
+    # A disconnected source with a valid receipt cannot cross the cutover.
+    async with s.factory.begin() as db:
+        gap = await db.get(Turn, second)
+        assert gap
+        gap.status, gap.question, gap.answer = "deleted", "", None
+        await db.flush()
+        owner = await locked(db, s.ctx)
+        policy = await declarations.load(db, owner)
+        assert policy.unconverted == 3
+        assert not await habit_store.current(db, owner)
+        await db.rollback()
     # The current intake has changed meaning. Neither its reclassification
     # nor its refusal may reinterpret a previously admitted v4 pointer.
     current_parser = habits.statement
@@ -2640,6 +2816,21 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
         assert "corsi e lezioni" not in raw.answer
         assert raw.model == "boundary"
         assert not raw.timeline_action
+    from dante.modules.chat.history import withdrawn_basis
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    first = heads[source]
+    async with s.factory.begin() as reader:
+        prior = await reader.scalar(
+            select(ChatConversationRow).where(ChatConversationRow.client_ref == source)
+        )
+        assert prior
+        assert prior.head_ref == first
+        await send(source, "Cosa ho il 2090-03-13?")
+        stale = await window(
+            reader, owner, ChatWindow(id=dest), session=s.ctx.principal.auth_session_ref, ctx=s.ctx
+        )
+        assert "corsi e lezioni" not in (stale.turns[-1].answer or "")
     # A mixed restore may have an active header and a deleted intermediate
     # turn. Earlier topics behind that cut are ineligible even as context.
     await send(source, "Cosa ho il 2090-03-11?")
@@ -2656,6 +2847,8 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
             db, owner, ChatWindow(id=dest), session=s.ctx.principal.auth_session_ref, ctx=s.ctx
         )
         assert "corsi e lezioni" not in (blocked.turns[-1].answer or "")
+        assert await withdrawn_basis(db, s.ctx, source, frozenset({first})) == {first}
+        assert await withdrawn_basis(db, s.ctx, dest, frozenset({heads[dest]})) == {heads[dest]}
         await db.rollback()
     for key in (source, dest):
         await control(key, "isolate")
@@ -5379,6 +5572,86 @@ async def test_protected_store_two_sessions_fence_replay_and_pending_correction(
         assert not await db.scalar(
             select(HealthReceipt).where(HealthReceipt.account_ref == a.ctx.principal.account_ref)
         )
+
+
+async def test_protected_source_cannot_change_search_order_counts_or_model_messages(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from dante.modules.chat.contracts import ChatQuery
+    from dante.modules.chat.history import library
+    from dante.modules.memory import health_constraints as policy
+
+    s = scene
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    grant = await _health_choice(s, "grant", None)
+    later = BASE + 120 * DAY
+    seen = scripted_replies(monkeypatch, "Goccioline.", "Goccioline.")
+    targets = []
+    revision = None
+    for i in range(26):
+        target = activity(s, f"Laboratorio {i:02}")
+        revision = (await issue(s, edit(target, revision, duration(20)))).applied
+        targets.append(target)
+    for day in ("10", "11"):
+        await _save_time(s, f"Quali corsi ho il 2090-03-{day}?", uuid7())
+
+    async def observe() -> tuple[MemoryPage, MemoryPage]:
+        query = MemoryQuery(search="laboratorio")
+        first = await view(s, query, later)
+        assert first.more
+        last = await view(s, query.model_copy(update={"cursor": first.more}), later)
+        assert not last.more
+        assert [x.target for x in first.entries] == targets[:25]
+        assert [x.target for x in last.entries] == targets[25:]
+        question = ChatSend(id=uuid7(), request=uuid7(), question="Di cosa sono fatte le nuvole?")
+        async with s.factory.begin() as db:
+            _, job = await admit(db, s.ctx.principal, question, 3600, identity=s.ctx)
+            assert job
+        await complete(s.factory, job)
+        assert [m.content for m in seen[-1].messages if m.role == "user"] == [question.question]
+        return first, last
+
+    account = s.ctx.principal.account_ref
+    search = ChatQuery(query="corsi")
+    before = await observe()
+    async with s.factory.begin() as db:
+        hits = await library(db, account, search)
+        assert len(hits.items) == 2
+        assert not hits.more
+    version = await _persist(s, _protected_change(grant), keys)
+    proposal = policy.Proposal(grant, uuid7(), uuid7(), later, later + DAY, version)
+    comparison = store.Comparison(proposal, True, (store.Finding(version, "incompatible"),))
+
+    async def assess(purpose: str, recipient: str) -> policy.Result:
+        async with s.factory.begin() as db:
+            return await store.assess(
+                db,
+                s.ctx,
+                3600,
+                proposal,
+                keys=keys,
+                purpose=purpose,
+                recipient=recipient,
+                comparison=comparison,
+            )
+
+    assert await assess("health_proposals", "self") == "EXCLUDE"
+    forbidden = AsyncMock(side_effect=AssertionError("unauthorized protected read"))
+    with monkeypatch.context() as guard:
+        guard.setattr(store, "_load", forbidden)
+        for purpose in ("ranking", "search", "count"):
+            assert await assess(purpose, "self") == "RESTRICTED"
+        for recipient in ("provider", "shared", "notification"):
+            assert await assess("health_proposals", recipient) == "RESTRICTED"
+        assert await observe() == before
+        async with s.factory.begin() as db:
+            assert await library(db, account, search) == hits
+        assert len(seen) == 2
+        assert seen[0].messages == seen[1].messages
+        forbidden.assert_not_called()
+    assert await assess("health_proposals", "self") == "EXCLUDE"
 
 
 async def test_protected_store_binds_proposal_proofs_and_current_intervals(scene: Scenario) -> None:

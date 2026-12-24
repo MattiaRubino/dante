@@ -71,6 +71,7 @@ async def title(db: AsyncSession, value: Value) -> str:
           UNION
           SELECT t.chat_ref,t.turn_ref,t.parent_ref,t.status FROM dante.chat_turn t
           JOIN lineage l ON l.chat_ref=t.chat_ref AND l.parent_ref=t.turn_ref
+          WHERE l.status<>'deleted'
         )
         SELECT s.title FROM source s JOIN lineage l USING(chat_ref,turn_ref)
         WHERE l.status='completed'

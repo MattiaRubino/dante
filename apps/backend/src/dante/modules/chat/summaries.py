@@ -101,11 +101,14 @@ async def source_key(
     candidates = list(await db.scalars(scope.limit(2)))
     if len(candidates) != 1:
         return None
-    source = await db.scalar(
-        select(Conversation)
-        .where(Conversation.chat_ref == candidates[0], Conversation.chat_ref.in_(scope))
-        .with_for_update(skip_locked=True)
-    )
+    # Bind the locked version, even if a previous read populated the identity map.
+    source = (
+        await db.execute(
+            select(Conversation.chat_ref, Conversation.head_ref, Conversation.revision)
+            .where(Conversation.chat_ref == candidates[0], Conversation.chat_ref.in_(scope))
+            .with_for_update(skip_locked=True)
+        )
+    ).one_or_none()
     if not source or not source.head_ref:
         return None
     key = sha256(
@@ -144,7 +147,12 @@ async def project(
     db: AsyncSession, ctx: DanteContext, dest: Conversation, head: Turn
 ) -> str | None:
     it = head.request_language == "it"
-    if head.status != "completed" or head.answer != unavailable(it) or head.model != "boundary":
+    if (
+        head.chat_ref != dest.chat_ref
+        or head.status != "completed"
+        or head.answer != unavailable(it)
+        or head.model != "boundary"
+    ):
         return None
     req = recognize(head.question)
     if not req:

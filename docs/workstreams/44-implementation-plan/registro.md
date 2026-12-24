@@ -26,32 +26,80 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [permesso separato per le stime](#permesso-stime), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alla [verifica dello scopo](#ordine-pk19), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
 | [Scenari AC](#profili) | 484 | 239 | 2 | 114 | 129 | 0 |
-| [Varianti V](#varianti) | 50 | 19 | 0 | 27 | 4 | 0 |
+| [Varianti V](#varianti) | 50 | 20 | 0 | 26 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **264** | **4** | **304** | **151** | **0** |
+| **Chat AI** | **723** | **265** | **4** | **303** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 8 | 19 | 58 | 50 | 0 |
-| **Conoscenza personale** | **183** | **8** | **19** | **97** | **59** | **0** |
-| **Totale** | **906** | **272** | **23** | **401** | **210** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 9 | 19 | 57 | 50 | 0 |
+| **Conoscenza personale** | **183** | **9** | **19** | **96** | **59** | **0** |
+| **Totale** | **906** | **274** | **23** | **399** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 149 | 11 | 85 | 2 | 0 | 98 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 151 | 11 | 83 | 2 | 0 | 96 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **272** | **23** | **401** | **210** | **0** | **634** |
+| **Totale** | **723** | **183** | **906** | **274** | **23** | **399** | **210** | **0** | **632** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
-**Perimetro in corso della tappa 1.** [H09](#h09), V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+**Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="ordine-pk19"></a>
+
+### Tappa 1 · Scopo e visibilità dopo mesi
+
+**Scarto PK19.** Il rifiuto del singolo riuso non misura l’effetto indiretto su ordine e conteggi. Confrontare prima e dopo l’aggiunta di una fonte sintetica ancora valida a 120 giorni. Tenere costanti utente, permesso, ricerca e domanda. Osservare una proposta autorizzata, il diniego prima della lettura per lo scopo diverso e le proiezioni effettive di Profilo, libreria e adattatore del modello.
+
+**Esito PK19.** `test_protected_source_cannot_change_search_order_counts_or_model_messages` nei [test PostgreSQL](../../../apps/backend/tests/integration/database/test_personal_memory.py). Una voce sintetica continua è ancora applicabile alla data della proposta, 120 giorni dopo la dichiarazione. Il confronto privato con incompatibilità sintetica dà EXCLUDE prima e dopo le prove. Ordinamento, ricerca, conteggio, fornitore, condivisione e notifiche danno RESTRICTED senza consultare le voci. Con e senza il dato, stesso Profilo ordinario di 26 attività in pagine 25+1, stessi due risultati completi della libreria e stessi messaggi ordinati al confine del trasporto simulato. Il tempo è quello di applicazione della proposta. Nessun dato sanitario reale, motore clinico, fornitore reale o rilascio D5. [Comandi e confini](#prove-legame).
+
+<a id="origine-d1"></a>
+
+### Tappa 1 · Origine delle voci personali
+
+**Scarto D1 · PK07/08/23.** La spiegazione di una durata controlla la cancellazione ma non verifica il ramo della dichiarazione e della conferma. La lettura del titolo di un orario e la conversione dalla versione 4 possono attraversare un turno eliminato. Esercitare rami fratelli, archivio e ripristino, contesa su conversazione e turni, interruzione della catena e ritiro. Confrontare l’orario, la durata, i riferimenti alla fonte e la versione della voce tramite un’altra sessione. Una provenienza non dimostrabile deve restare nascosta senza alterare una voce già adottata.
+
+**Esito.** [K04](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) · [spiegazioni](../../../apps/backend/src/dante/modules/memory/evidence.py) · [orari](../../../apps/backend/src/dante/modules/memory/habit_store.py) · [passaggio v4](../../../apps/backend/src/dante/modules/memory/declarations.py). Verifica congiunta di contributo, radice e decisione associata alla ricevuta, con lock condivisi senza attesa sulle fonti interessate. Nessun testo della chat per il controllo delle preferenze. Una chat archiviata o un ramo interrotto nascondono il rimando, il ripristino valido lo rende nuovamente disponibile. Un turno conteso nasconde soltanto le spiegazioni che ne dipendono.
+
+`test_profile_requires_live_provenance_without_losing_adopted_values` esercita salvataggio diretto e proposta storica con assenso, due sessioni dello stesso account e un secondo account con attività omonima. Anche con la proposta sul ramo corrente la conferma su un ramo fratello non vale come spiegazione. Restano durata 45, fascia serale e orario delle 12. Dopo la cancellazione chat e il ritiro personale dell’orario, replay senza resurrezione e modifica della durata a 30. `test_legacy_time_conversion_retries_only_previously_admitted_pointers` controlla anche la ricevuta oltre un turno eliminato. Tre puntatori non convertibili, nessuna ammissione. Rollback della perturbazione e riesecuzione del passaggio normale. Nessuna migrazione di schema. PK07/08/23 restano aperti per le [varianti trasversali D1](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d1), compresi dispositivi, recupero operativo e produttori differiti.
+
+<a id="legame-sintesi"></a>
+
+### Tappa 1 · Legame persistente e ritiro della fonte
+
+**Scarto V11 e riesame AC08-08/36 su `9d3027b51`.** La prova costruisce il legame della risposta in memoria. Usare il vincolo persistente della sintesi nella chat B e il genitore effettivo del «Sì». Dopo il ritiro di A controllare separatamente cronologia, basi ammissibili, eventuale regola autonoma, proposta e stima. Con una conversazione già caricata dal lettore, cambiare la versione in un altro processo logico e rileggere la sintesi. Una versione superata e un ramo interrotto non devono contribuire.
+
+**Esito V11.** [Continuità](../../architecture/ai/43-low-level-design/08-continuita.md) · [sintesi](../../../apps/backend/src/dante/modules/chat/summaries.py) · [ricalcolo](../../../apps/backend/src/dante/modules/chat/history.py). Il lettore usa versione e testa bloccate. `test_topic_summary_requires_bilateral_access_and_live_source` controlla versione cambiata su altra connessione e catena interrotta. Il difetto osservato era l’attraversamento del turno eliminato. `test_withdrawal_fences_pending_and_orphan_evidence_but_preserves_event` verifica il genitore persistente nella chat B e il vincolo alla testa esatta di A. Dopo il ritiro, il «Sì» è ancora presente e ripetibile, escluso dalle basi anche se richiesto da solo o se una nuova chat riprende il titolo. Quattro combinazioni tra ordine dei ritiri e regola autonoma facoltativa. Stima ricostruita da 45 a 30, evento invariato, durata autonoma modificabile quando presente.
+
+La sintesi effettiva contiene solo argomenti, senza proposta, orario o autorità di conferma. La proposta iniziale usa la fixture del formato storico. La verifica del ricalcolo chiama direttamente il lettore interno e impiega osservazioni sintetiche. Nessun nuovo canale per adottare istruzioni di altre chat.
+
+<a id="prove-legame"></a>
+
+**Prove progressive su `9d3027b51` più modifiche locali.** WSL Ubuntu, PostgreSQL 18.6 isolato, schema `20261224_229`. Comandi da `apps/backend` in ordine di incremento. I conteggi si sovrappongono.
+
+1. V11 e sintesi, dopo la correzione della fixture sui campi differiti, 5 FAIL prima della correzione e 5 PASS dopo, 99 esclusi.
+2. Regressione chat, suggerimenti, attenzione e memoria, inclusa la sostituzione con stesso titolo, 113 PASS, 76 esclusi.
+3. D1, 3 FAIL iniziali. Corretto anche il genitore nella prova di cambio ramo. 3 PASS, 103 esclusi.
+4. Regressione D1 inclusi V11, proiezioni, passaggio v4 e copia PostgreSQL precedente al ritiro, 41 PASS, 65 esclusi.
+5. PK19 e regressione della protezione locale, 8 PASS, 99 esclusi.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py -k 'withdrawal_fences_pending or topic_summary_requires'
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_{personal_memory,private_suggestions,home_chat}.py tests/unit/modules/intelligence/test_attention_arbitration.py -k 'topic_summary_requires or summarizing_an_assistant or home_chat or two_confirmations or proposal_changed or corrected_lunch or informal_dialogue or busy_origin or private_suggestions or attention_arbitration or withdrawal_fences_pending or home_presentation_proves or home_clarification_resumes or targeted_habit_erasure or erasing_one_saved or saved_habits or revoked_entry or competing_habit or deleted_chat or runtime_recreation or personal_time_correction'
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py -k 'profile_requires_live_provenance or legacy_time_conversion_retries'
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py -k 'profile_requires_live_provenance or legacy_time_conversion or busy_origin or lost_source or two_confirmations or saved_habits or personal_time or corrected_lunch or erasing_one_saved or targeted_habit or immediate_retraction or competing_habit or deleted_chat or withdrawal_fences_pending or topic_summary_requires or direct_declaration or direct_correction or lost_ack or profile_search or database_copy_before or recovered_search or account_fields or chat_settings or habits_use_separate or chat_adoption or chat_outcome or proposal_changed or protected_intake_requires'
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py -k 'protected_source_cannot_change or protected_constraint or protected_store_binds or protected_intake_requires or health_permission_is_explicit or protected_store_serializes or protected_store_two_sessions'
+```
+
+Ruff check, format --check e mypy sui sei file Python PASS. E2E e B14 NOT_RUN.
 
 <a id="permesso-stime"></a>
 
@@ -1661,7 +1709,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | V08 | [AC15-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | B03, B11 | VERIFIED | [B11](#esito-b11) · [B03](#esito-b03) e oc16 con preparazione inclusa e destinazione rivalidata. |
 | V09 | [AC09-39](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | VERIFIED | [Permesso stime](#permesso-stime) · Pausa nulla, preferenza storica, diniego prima della fonte, ricontrollo alla consegna e logout. |
 | V10 | [AC09-13](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | VERIFIED | [Scadenza locale alle 12](#viste-mezzogiorno) · Agenda giornaliera e confronto alle 10 e alle 12 anche in ordine inverso. |
-| V11 | [AC09-45](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | IN PROGRESS | [Ritiro misto](#ritiro-misto) · Risposta sopravvissuta senza promozione, regola autonoma facoltativa. Il legame nella prova è costruito. Qualificare la discendenza persistente. |
+| V11 | [AC09-45](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | VERIFIED | [Legame persistente](#legame-sintesi) · Sintesi e risposta dipendente ritirate dal ricalcolo, regola autonoma gestibile. Nessuna conferma tra chat. |
 | V12 | [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | B01, B08–B10 | IN PROGRESS | [B01](#esito-b01) · Autorizzazione separata e soli intervalli al consumatore. [B10](#esito-b10) mantiene le stime nella richiesta. Altre superfici escluse. |
 | V13 | [AC11-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | B01, B08–B10 | VERIFIED | [B10](#esito-b10) · Prima posizione non separabile dalla scelta, spareggio neutro. |
 | V14 | [AC13-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | B06, B09, B11, B13 | IN PROGRESS | [B06](#esito-b06) · Ora ripetuta e zone distinte verificate nel dominio personale. Restano altre fonti e profili. |
@@ -1926,7 +1974,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK05](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | TODO | K06, K09 | [Famiglie](#pk-famiglie) | Interesse · Verificare che il rifiuto multilingue sopravviva a indicizzazione e cambio modello. |
 | [PK06](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | VERIFIED | K03–05 | [Orari](#pk-orari) | [Chat e incarichi](#incarico-chat) · Il giorno dopo, sveglia abituale alle 8 e chiarimento per l’alzata. Nessuna generalizzazione delle 9. |
 | [PK07](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K04, K06, K09 | [Orari](#pk-orari) | [Prova locale](#ingresso-personale) · Deduzione comune, correzione, archivio, ramo e ritiro. Completare il riesame trasversale D1. |
-| [PK08](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K08–10 | [Orari](#pk-orari) | [Prova locale](#ingresso-personale) · Durata indipendente in entrambi gli ordini. Completare le prove trasversali D1. |
+| [PK08](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K08–10 | [Orari](#pk-orari) | [Origine D1](#origine-d1) · Durata e orario indipendenti in due sessioni, ritiro in entrambi gli ordini. Restano varianti trasversali su dispositivi e ripristino. |
 | [PK09](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K01, K03 | [Regole](#pk-regole) | Da lunedì · Ripetere su serie, sola regola, ambiguità e due omonimi senza creare lezioni implicite. |
 | [PK10](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | VERIFIED | K03, K05 | [Regole](#pk-regole) | [Durata, maschera ed eccezione](#profilo-pagine) · Tre attività materializzate e finestre native invariate. |
 | [PK11](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K04–05 | [Regole](#pk-regole) | Divieto serale · Provare 17.30–18.00 e 17.30–18.01 anche con memoria in pausa. |
@@ -1937,11 +1985,11 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK16](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K01, K04 | [Salute](#pk-salute) | [Ingresso F08](#f08-ingresso) · Dichiarazioni dirette, casi incerti, rifiuto e conflitto provati. Restano vocabolario qualificato e controllo nella proposta. |
 | [PK17](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K05 | [Salute](#pk-salute) | [D5 sintetico](#f08-persistenza) · [Finestre](#f08-tempo) e vincolo persistente distinti. Restano misura tipizzata e applicazione finale. |
 | [PK18](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K04–05 | [Salute](#pk-salute) | [D5 sintetico](#f08-persistenza) · Fine ignota e intermittenza lette dalla voce persistente. Resta la proiezione finale. |
-| [PK19](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K01, K04 | [Accesso](#pk-accesso) | [D5 sintetico](#f08-persistenza) · Scopo e destinatario bloccano la lettura. Trasporto simulato isolato nel caso osservato. Verificare anche ordine e conteggi. |
+| [PK19](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | VERIFIED | K01, K04 | [Accesso](#pk-accesso) | [Scopo e visibilità](#ordine-pk19) · A 120 giorni stesso ordine, conteggi, pagine e messaggi del modello. La fonte resta valida per lo scopo ammesso. |
 | [PK20](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | IN PROGRESS | K02–05 | [Famiglie](#pk-famiglie) | Fotocamera · Regalo già distinto. Esercitare due esemplari, prestito e vendita senza promozione indebita. |
 | [PK21](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K04, K07 | [Tempi](#pk-tempi) | Disponibilità parziale · Cambiare una sessione dopo l’anteprima e verificare zero scritture sulla serie. |
 | [PK22](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K07, K11 | [Regole](#pk-regole) | [Ingresso F08](#f08-ingresso) · Due sessioni, risposta persa, rettifica e variazione di contenuto in Home e nel servizio. Resta integrazione tra superfici sul canale effettivo. |
-| [PK23](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K04, K08 | [Orari](#pk-orari) | [Ingresso F08](#f08-ingresso) · [Contesa F06](#contesa-origine), lock di chat e turno, ramo superato e cancellazione F08. Resta ritiro con produttori differiti integrati. |
+| [PK23](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K04, K08 | [Orari](#pk-orari) | [Origine D1](#origine-d1) · Contesa, dichiarazione e conferma su ramo fratello, catena interrotta e cancellazione. Resta ritiro con produttori differiti integrati. |
 | [PK24](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | IN PROGRESS | K06, K09 | [Prove](#pk-prove) | Radici · Ritirare prova necessaria e alternativa in sequenza. La copia non sostiene la conclusione. |
 | [PK25](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 4 | IN PROGRESS | K04, K08–09 | [Accesso](#pk-accesso) | Tre revoche · Interrompere rispettivamente invio, visualizzazione e azione sullo stesso percorso. |
 | [PK26](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | VERIFIED | K11 | [Profilo](#pk-profilo) | [Pagine](#confini-pagine) · 101 attività con ritiro e comando precedente rifiutato. 104 campi nel componente, cambio account e risposta in ritardo. |
