@@ -233,6 +233,199 @@ async def counts(s: Scenario) -> tuple[int, int, int]:
         )
 
 
+@pytest.mark.parametrize("shape", ["A", "B"])
+async def test_calendar_geometry_controls_only_the_conditional_offer(
+    home: Scenario, shape: str
+) -> None:
+    s = home
+    access = Access(s)
+    await prepare(s, shape)
+    async with s.factory.begin() as db:
+        initial = await lock_roots(db, s.ctx.self_person_ref)
+    q = await ask(s, 15)
+    panel = access.panel
+    offers, cursor = await panel.offers()
+    assert cursor is None
+    async with s.factory.begin() as db:
+        result = await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+        read, watch = result.parts
+        assert isinstance(read, ReadPart)
+        assert isinstance(watch, WatchPart)
+        assert not watch.current
+        assert read.as_of == BASE
+        assert await lock_roots(db, s.ctx.self_person_ref) == initial
+    assert await counts(s) == (0, 0, 0)
+    if shape == "B":
+        assert read.result == "WINDOW"
+        assert read.window
+        assert (read.window.start, read.window.end) == (
+            SPEC.starts + 30 * MIN,
+            SPEC.starts + 75 * MIN,
+        )
+        assert watch.admission == "CONDITION_FALSE"
+        assert not offers
+        return
+    assert read.result == "NO_WINDOW"
+    assert read.window is None
+    assert watch.admission == "UNRESOLVED"
+    (offer_item,) = offers
+    assert offer_item.terms.cadence == 15
+    assert offer_item.terms.minutes == 45
+    assert offer_item.terms.deadline == SPEC.deadline
+    assert watch.clause == offer_item.clause
+    receipt = await panel.confirm(q, watch.clause)
+    assert receipt.original == "ACCEPTED"
+    assert receipt == await panel.confirm(q, watch.clause)
+    assert await counts(s) == (1, 0, 0)
+    async with s.factory.begin() as db:
+        refreshed = await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+        reading, active = refreshed.parts
+        assert reading == read
+        assert isinstance(active, WatchPart)
+        assert active.admission == "ACCEPTED"
+        assert active.current
+        assert active.current.ref == receipt.watch
+        assert active.current.state == "ACTIVE"
+        assert not active.current.card_ref
+        assert await lock_roots(db, s.ctx.self_person_ref) == initial
+
+
+@pytest.mark.parametrize(
+    ("question", "expected", "message"),
+    [
+        (ASK + " Ma non attivare alcun avviso.", "NOT_REQUESTED", "L'avviso è inattivo."),
+        (ASK.replace(" prima delle 14", ""), "UNRESOLVED", "Fino a che ora vuoi che ricontrolli?"),
+    ],
+)
+async def test_independent_read_survives_withdrawal_or_missing_deadline(
+    home: Scenario, question: str, expected: str, message: str
+) -> None:
+    s = home
+    access = Access(s)
+    await prepare(s)
+    async with s.factory.begin() as db:
+        initial = await lock_roots(db, s.ctx.self_person_ref)
+    q = await ask(s, 15, question)
+    async with s.factory.begin() as db:
+        result = await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+        read, watch = result.parts
+        assert isinstance(read, ReadPart)
+        assert read.result == "NO_WINDOW"
+        assert read.as_of == BASE
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == expected
+        assert not watch.current
+        row = await db.get(Turn, result.turn)
+        assert row
+        assert row.answer
+        assert message in row.answer
+        assert "14:00" not in row.answer
+        assert await lock_roots(db, s.ctx.self_person_ref) == initial
+    assert await access.panel.offers() == ([], None)
+    assert await counts(s) == (0, 0, 0)
+
+
+async def test_competing_deadlines_preserve_one_watch_and_one_publication(home: Scenario) -> None:
+    s = home
+    access = Access(s)
+    middle = await prepare(s)
+    q, clause = await offer(s)
+    panel = access.panel
+    initial = await panel.confirm(q, clause)
+    # Noon in Rome. Both clients read revision 1 before either writes.
+    commands = [
+        (uuid7(), Control(initial.watch, initial.revision, BASE + offset * MIN))
+        for offset in (60, 90)
+    ]
+    results = await asyncio.gather(
+        *(panel.control(key, op) for key, op in commands), return_exceptions=True
+    )
+    conflicts = [i for i, result in enumerate(results) if isinstance(result, WorkError)]
+    assert len(conflicts) == 1, results
+    (lost,) = conflicts
+    assert "revision_conflict" in str(results[lost])
+    key, accepted = commands[1 - lost]
+    receipt = await panel.control(key, accepted)
+    assert receipt == results[1 - lost]
+    assert receipt.original == "REVISED"
+    assert receipt.watch == initial.watch
+    assert receipt.revision == initial.revision + 1
+    (live,) = await panel.inventory(active=True)
+    assert live.ref == initial.watch
+    assert live.deadline == accepted.deadline
+    assert live.revision == receipt.revision
+    assert await counts(s) == (1, 0, 0)
+    await open_slot(s, middle)
+    s.at = BASE + 15 * MIN
+    lease = await s.acquire()
+    assert lease
+    sample = await access.calendar.observe(lease)
+    assert await finish(s.factory, access, lease, sample, access.calendar) == "PUBLISHED"
+    s.at += 15 * MIN
+    assert not await s.acquire()
+    assert await counts(s) == (1, 1, 1)
+    assert (await panel.read(initial.watch)).deadline == accepted.deadline
+
+
+@pytest.mark.parametrize("publish_first", [False, True])
+async def test_stopping_generation_never_stops_a_confirmed_monitor(
+    home: Scenario, monkeypatch: pytest.MonkeyPatch, publish_first: bool
+) -> None:
+    from dante.modules.intelligence.adapters.outbound.model import home as model
+
+    s = home
+    access = Access(s)
+    panel = access.panel
+    middle = await prepare(s)
+    q, clause = await offer(s)
+    receipt = await panel.confirm(q, clause)
+    monkeypatch.setattr(model, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    async with s.factory.begin() as db:
+        admitted = await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+        follow = ChatSend(
+            id=q.id,
+            request=uuid7(),
+            head=admitted.turn,
+            parent=admitted.turn,
+            question="Come si formano le nuvole?",
+        )
+        running, work = await service.admit(db, s.ctx.principal, follow, IDLE, identity=s.ctx)
+        assert work
+        assert running.state == "running"
+    async with s.factory.begin() as db:
+        stopped = await change(
+            db, s.ctx.principal.account_ref, ChatChange(id=q.id, action="stop", turn=running.turn)
+        )
+        assert stopped.state == "stopped"
+    async with s.factory.begin() as db:
+        row = await db.get(Turn, running.turn)
+        assert row
+        assert row.status == "stopped"
+    live = await panel.read(receipt.watch)
+    assert live.state == "ACTIVE"
+    assert live.revision == receipt.revision
+    await open_slot(s, middle)
+    s.at += 15 * MIN
+    lease = await s.acquire()
+    assert lease
+    sample = await access.calendar.observe(lease)
+    assert sample.state == "WINDOW"
+    if publish_first:
+        assert await finish(s.factory, access, lease, sample, access.calendar) == "PUBLISHED"
+    stop = await panel.control(uuid7(), Control(live.ref, live.revision))
+    if publish_first:
+        assert stop.original == "ALREADY_TERMINAL"
+        assert stop.current == "PUBLISHED"
+        assert await counts(s) == (1, 1, 1)
+    else:
+        assert stop.current == "STOPPED"
+        with pytest.raises(WorkError, match="lost_claim"):
+            await finish(s.factory, access, lease, sample, access.calendar)
+        assert await counts(s) == (1, 0, 0)
+    assert (await panel.read(live.ref)).state == stop.current
+
+
 async def test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card(
     home: Scenario,
 ) -> None:

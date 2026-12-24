@@ -58,6 +58,8 @@ G23 · [Piano settimanale](../../../apps/backend/src/dante/modules/chat/week.py)
 
 G17–18 e pianificazione settimanale. [AC09-17](../../architecture/ai/43-low-level-design/09-regole.md#fasce-attivita) usa [regole tipizzate](../../../apps/backend/src/dante/modules/memory/rules.py), [lettura e revoca selettiva](../../../apps/backend/src/dante/modules/memory/api.py) e [controlli del titolare](../../../apps/web/src/features/access/ui/memory-settings.tsx). Il percorso di scrittura e di verifica è in [Produttori](produttori.md). Il divieto non crea indisponibilità globali, eventi o sessioni.
 
+G06, G20 e G25 · [Richiesta e incarico](registro.md#incarico-chat). La lettura corrente, la proposta di controllo e l’incarico confermato hanno esiti distinti. Lo stop della risposta agisce sul turno. Lo stop del monitoraggio usa il titolare dell’incarico.
+
 G17–18 · [Elenco privato](registro.md#profilo-pagine). Il cursore di attività dipende anche dalla sessione. Il client confronta le basi prima di unire pagine. Lista e ricevuta sono escluse dalla cache HTTP.
 
 G06–07, G18 e G24 · [Ingresso personale](registro.md#ingresso-personale). Home verifica testo ed estratto prima di instradare la richiesta, anche quando il percorso è locale. Il lettore degli orari preesistenti è separato dal riconoscitore corrente.

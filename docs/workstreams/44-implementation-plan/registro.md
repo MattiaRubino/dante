@@ -31,23 +31,23 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con le [prove d
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 219 | 0 | 132 | 133 | 0 |
+| [Scenari AC](#profili) | 484 | 226 | 0 | 129 | 129 | 0 |
 | [Varianti V](#varianti) | 50 | 14 | 0 | 32 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **239** | **2** | **327** | **155** | **0** |
+| **Chat AI** | **723** | **246** | **2** | **324** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 38 | 10 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 2 | 15 | 64 | 54 | 0 |
-| **Conoscenza personale** | **183** | **2** | **15** | **102** | **64** | **0** |
-| **Totale** | **906** | **241** | **17** | **429** | **219** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 5 | 15 | 61 | 54 | 0 |
+| **Conoscenza personale** | **183** | **5** | **15** | **99** | **64** | **0** |
+| **Totale** | **906** | **251** | **17** | **423** | **215** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 118 | 5 | 113 | 11 | 0 | 129 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 128 | 5 | 107 | 7 | 0 | 119 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **241** | **17** | **429** | **219** | **0** | **665** |
+| **Totale** | **723** | **183** | **906** | **251** | **17** | **423** | **215** | **0** | **655** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -91,11 +91,32 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con le [prove d
 - **PK110, K11.** `test_profile_lists_every_field_even_when_chat_summary_is_truncated` confronta 25+1 attività e 104 campi in ordine stabile, 100 righe e indicazione di seguito in chat. Una nuova sessione, la scadenza civile, l’ambito chat e una nuova revisione invalidano il cursore. `test_health_permission_routes_accept_only_the_current_self_and_notice` controlla anche le risposte HTTP senza cache con contesto sostituito. `memory-settings.test.tsx` ha prima riprodotto il mescolamento di pagine (`temp/t1-inventory-web-red.log`). Il client ora rifiuta la continuazione incompatibile. Restano verifiche assistive e browser.
 - **PASS mirato.** Da `apps/backend` su PostgreSQL temporaneo 18.6, `.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py tests/unit/modules/intelligence/test_{memory_rules,private_read_policy}.py` (141 casi, 187,32 s, `temp/t1-inventory-regression.log`). Ruff check e mypy su API e test, dopo riordino import e inclusione del sorgente nel controllo tipi. Da `apps/web`, `pnpm exec vitest run src/features/access/ui/memory-settings.test.tsx src/features/home/ui/ai-surface/chat-transport.test.ts` (78 casi con trasporto controllato, `temp/t1-inventory-web.log`), ESLint sui due file modificati e `pnpm typecheck`. E2E e B14 NOT_RUN.
 
+<a id="incarico-chat"></a>
+
+**H05/H06 · base `a0e545776`.** Raccordare AC06-01/02/05/06/13/14 all’ingresso Home e al servizio incarichi. Stessa frase con tre intervalli brevi o uno esatto, nessuna modifica al calendario. Provare due termini concorrenti sulla stessa revisione e lo stop della risposta dopo ammissione. Distinguere il comando esplicito dalla lista prima e dopo la pubblicazione.
+
+**AC06-03/04/15/16, PK01/06/49.** Separare anche le istruzioni citate, il livello di una terza persona e l’alzata di oggi dalla sveglia abituale consultata il giorno successivo. Osservare anche le istruzioni SQL durante il dialogo. Racconto senza data, richiesta di riepilogo prima di decidere e traduzione seguita da negazione e citazione devono lasciare invariata la memoria, senza ripresa operativa né lettura di agenda.
+
+**Prove locali · base `a0e545776` più le verifiche di questo incremento.** WSL Ubuntu 24.04, PostgreSQL 18.6 temporaneo, schema `20261224_227`. Identità e orologi controllati. In `apps/backend/tests/integration/database`, le richieste entrano da `admit` con sessione e persona. Il test usa i servizi applicativi. La risposta del modello nel dialogo libero è simulata. Nessuna chiamata a un fornitore reale e nessun dato sanitario reale.
+
+- **AC06-01/02 ·** `test_private_watch.py::test_calendar_geometry_controls_only_the_conditional_offer`. Con le stesse parole, tre spazi separati da 30 minuti producono NO_WINDOW. La richiesta resta da confermare, cadenza 15 minuti e termine alle 14. Una sola accettazione anche ripetendola. La seconda agenda produce la finestra 15.30–16.15 e CONDITION_FALSE. In entrambe confrontate le revisioni del calendario e l’assenza di pubblicazioni immediate.
+- **AC06-05/06 ·** `test_independent_read_survives_withdrawal_or_missing_deadline`. Su A restano l’esito di lettura e, rispettivamente, l’avviso inattivo o la domanda sul termine. Nessuna offerta, incarico o pubblicazione.
+- **AC06-13/14 ·** `test_competing_deadlines_preserve_one_watch_and_one_publication` invia in concorrenza due modifiche per le 13 e le 13.30. Un solo vincitore, conflitto per l’altra richiesta e stessa ricevuta alla ripetizione. Una finestra al controllo successivo produce una sola pubblicazione. `test_stopping_generation_never_stops_a_confirmed_monitor` ferma la risposta successiva prima dell’invio. L’incarico resta attivo. Lo stop da elenco con osservazione già disponibile produce STOPPED se precede la pubblicazione, ALREADY_TERMINAL e PUBLISHED se la segue. Esercitati i due ordini in modo deterministico.
+- **AC06-15, PK01 e PK49 ·** `test_personal_memory.py::test_informal_dialogue_and_review_do_not_execute_or_adopt`. Racconto senza data, livello della figlia seguito da traduzione in prima persona, corsa tradotta, negata e citata. Durante ammissione e completamento l’osservatore SQL ammette scritture dirette solo su conversazione, turno e tentativo. Controlla anche le letture di agenda indicate nel test. Profilo invariato, secondo titolare senza voci nel caso B2. La prova riguarda le destinazioni attuali. Riesaminare all’aggiunta di estrattori o code.
+- **AC06-03/04/16 · in corso.** Lo stesso test copre comando citato, esempio con prefisso negato e riesame di una proposta di durata ancora aperta. Nessuna lettura operativa o ripresa automatica osservata. Restano da qualificare la spiegazione, l’esempio e il riepilogo o chiarimento prodotti senza risposta prestabilita.
+- **PK06 ·** `test_daily_getting_up_is_not_the_next_days_usual_wake_time`. Alzata occasionale alle 9 e sveglia abituale alle 8. Il giorno successivo, due nuove chat. L’ora è disponibile solo per la sveglia, per l’alzata Dante chiede un chiarimento. Verificata anche l’unica voce del profilo.
+
+- **PASS mirato e regressione.** Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov`, selezioni per geometria, termini e stop (5), ritiro o termine mancante e dialogo (7), alzata e dialogo con filtro SQL ristretto (7), con casi ripetuti. Log locali `temp/t1-control-{focus,extra,habit}.log`. Dopo la separazione delle asserzioni composte segnalate da Ruff, PASS Ruff check, format --check e mypy su `chat/service.py`, `watches/{commands,panel}.py` e i due moduli di integrazione. PASS con `tests/integration/database/test_{private_watch,personal_memory}.py tests/unit/modules/intelligence/test_{turn_orchestration,turn_results,interpretation_contract,memory_rules}.py`, 256 casi in 282,77 s, `temp/t1-control-regression.log`. E2E e B14 NOT_RUN.
+
+**Saldo della tappa 1 da `a7a6b19be`.** Chat AI da 238 a 246 su 723, conoscenza personale da 0 a 5 su 183, insieme da 238 a 251 su 906. Nella tappa da 115 a 128 su 247. Righe verificate in questi tre incrementi · AC09-05, AC06-01/02/05/06/13/14/15, PK01/06/10/49/50. Nessun nuovo ID né ulteriore riapertura. Le prove precedenti su D1 conservano il loro ambito. Restano 48 contratti C, 25 scenari AC, 9 varianti V, 15 contratti K e 22 scenari PK. Le varianti, i controlli trasversali e le verifiche di contratto mantengono le proprie condizioni anche dopo una prova positiva di scenario.
+
+**Ripresa.** [H05–09](#profili) e [G06, G17–18, G20, G24–25](componenti.md) toccano ricezione, autorità, dominio e proiezioni. Per [D1](chiusura-ai-conoscenza.md#d1) proseguire con PK23, contesa sulla fonte, ramo fratello, eliminazione prima e dopo il salvataggio, poi AC09-45 e V11 sul ciclo completo. Per [D5](#salute-d5) restano da decidere presentazione della ricevuta in chat e accesso alle singole voci nel profilo. Restano da costruire e provare dichiarazioni e vincoli F08 su dati sintetici con e senza permesso. Invariati i limiti di apertura reale e le decisioni D2–D4. Nessuna estensione automatica da F06 o dai casi negativi alle altre [famiglie](#registro-pk), ai requisiti AI-REQ o ai percorsi A–I. Chat temporanee e importazione documentale restano nei rinvii già registrati.
+
 <a id="memoria-h09"></a>
 
 ### H09 · Conoscenza personale e memoria delle chat · IN PROGRESS
 
-**D1 · orari personali in verifica.** [Consegna](chiusura-ai-conoscenza.md#d1) · [Decisione](../../architecture/personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1). Il dato personale salvato resta disponibile dopo la cancellazione della chat. Riaperti AC09-05 e AC09-45 per modifica del contratto. Il percorso F06 usa ora il valore personale e una provenienza facoltativa. Le [prove anteriori](#prove-h09-q) conservano il perimetro originale. I 17 contratti restano in corso. Dei 52 scenari, 45 sono verificati, 6 in corso e 1 rinviato. Nel [registro per profilo](#profili) i riscontri cumulativi sono 239/723. Il conteggio unisce revisioni e perimetri distinti. Non misura il lavoro residuo o la qualifica dell’intero sistema.
+**D1 · orari personali in verifica.** [Consegna](chiusura-ai-conoscenza.md#d1) · [Decisione](../../architecture/personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1). Il dato personale salvato resta disponibile dopo la cancellazione della chat. Riaperti AC09-05 e AC09-45 per modifica del contratto. Il percorso F06 usa ora il valore personale e una provenienza facoltativa. Le [prove anteriori](#prove-h09-q) conservano il perimetro originale. I 17 contratti restano in corso. Dei 52 scenari, 45 sono verificati, 6 in corso e 1 rinviato. Nel [registro per profilo](#profili) i riscontri cumulativi sono riepilogati nel [conteggio congiunto](#completamento). Il conteggio unisce revisioni e perimetri distinti. Non misura il lavoro residuo o la qualifica dell’intero sistema.
 
 **Decisione vigente.** [Account → Profilo → Conoscenza personale](../../frontend/app-shell/memory.md) raccoglie dichiarazioni, deduzioni, preferenze e divieti della persona. Le informazioni pertinenti ammesse sono valutate automaticamente, senza interruttore generale o per categoria. Restano vincolanti la fonte, le esclusioni e il rifiuto delle deduzioni. **Account → Impostazioni → Memoria** gestisce le sintesi tra chat. «Isola chat» impedisce lo scambio di sintesi in entrambe le direzioni. L’isolamento lascia disponibili le informazioni personali ammesse. La [modalità temporanea](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-01) è un caso distinto, rinviato dal proprietario in AC09-12.
 
@@ -449,22 +470,22 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C06-03 · Copertura e scelta del percorso](../../architecture/ai/43-low-level-design/06-regia.md#c06-03) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Regia locale e confronto P1. Stato durevole e prove operative in B05–07 e B11. |
 | [C06-04 · P3 e correzioni concorrenti](../../architecture/ai/43-low-level-design/06-regia.md#c06-04) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
 | [C06-05 · Passaggio al dominio e al turno successivo](../../architecture/ai/43-low-level-design/06-regia.md#c06-05) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
-| [AC06-01](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
-| [AC06-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
-| [AC06-03](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02 | IN PROGRESS | [B03](#esito-b03) · Separazione da P1 e provenienza. Risposta H05 in [B07](#centro-notifiche). Confronto esteso escluso. |
-| [AC06-04](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Separazione da P1 e provenienza. Risposta H05 in [B07](#centro-notifiche). Confronto esteso escluso. |
-| [AC06-05](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-05 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
-| [AC06-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [AC06-01](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · A · Tre intervalli da 30, conferma ripetuta, un incarico, zero modifiche e zero avvisi immediati. |
+| [AC06-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · B · Finestra 15.30–16.15, condizione falsa, nessuna proposta né incarico. |
+| [AC06-03](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02 | IN PROGRESS | [Chat e incarichi](#incarico-chat) · Comando H05 citato. Nessun accesso all’agenda. Spiegazione simulata da qualificare. |
+| [AC06-04](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [Chat e incarichi](#incarico-chat) · Esempio richiesto con divieto. Nessun accesso all’agenda. Testo simulato da qualificare. |
+| [AC06-05](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · Ritiro esplicito su A, lettura valida e avviso inattivo. Nessuna creazione. |
+| [AC06-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | VERIFIED | [Chat e incarichi](#incarico-chat) · Termine assente su A, lettura valida e domanda sul termine, nessuna offerta. |
 | [AC06-07](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
 | [AC06-08](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02, C06-03 | VERIFIED | [B03](#esito-b03) · Normalizzazione IT/EN con divieto mantenuto, consultazione sintetica. |
 | [AC06-09](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04 | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
 | [AC06-10](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04 | VERIFIED | [B03](#esito-b03) · Due viste plausibili e seconda opzione mai mostrata impediscono la selezione automatica. |
 | [AC06-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04, C06-05 | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
 | [AC06-12](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04, C06-05 | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
-| [AC06-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-04 | TODO | — |
-| [AC06-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-05 | TODO | — |
-| [AC06-15](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | TODO | — |
-| [AC06-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-05 | TODO | — |
+| [AC06-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-04 | VERIFIED | [Chat e incarichi](#incarico-chat) · Due termini concorrenti, un conflitto, una revisione e una pubblicazione. |
+| [AC06-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · Stop della risposta separato dal comando in elenco. Entrambi gli ordini di stop e pubblicazione. |
+| [AC06-15](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | VERIFIED | [Chat e incarichi](#incarico-chat) · Racconto senza data. Verificati gli effetti SQL durante il turno e il profilo dopo la risposta. |
+| [AC06-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-05 | IN PROGRESS | [Chat e incarichi](#incarico-chat) · Proposta preesistente, nessuna esecuzione. Resta la prova del riepilogo o chiarimento senza risposta predefinita. |
 
 <a id="h07"></a>
 
@@ -1539,12 +1560,12 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 | ID e fonte | Tappa | Stato | Raccordo K | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
-| [PK01](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K01–03 | [Ingresso](#pk-ingresso) | Citazioni e terzi · Aggiungere il B2 della figlia alla traduzione e ispezionare anche i lavori pendenti. |
+| [PK01](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | VERIFIED | K01–03 | [Ingresso](#pk-ingresso) | [Chat e incarichi](#incarico-chat) · Figlia B2 e traduzione, due titolari. Sole scritture di conversazione e risposta completata. |
 | [PK02](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K02, K04 | [Profilo](#pk-profilo) | Lingua e città · Provare che il profilo non attesti livello B2 o presenza a Torino nel filtro di un corso. |
 | [PK03](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | IN PROGRESS | K02, K06 | [Tempi](#pk-tempi) | Ore dichiarate e registrate · Confrontare 200 e 120 con parte inclusa, senza sommarle né dedurre livello. |
 | [PK04](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | TODO | K04–06 | [Famiglie](#pk-famiglie) | Competenza · Distinguere autovalutazione, esame riferito, ambito verificato e scadenza con dati sintetici. |
 | [PK05](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | TODO | K06, K09 | [Famiglie](#pk-famiglie) | Interesse · Verificare che il rifiuto multilingue sopravviva a indicizzazione e cambio modello. |
-| [PK06](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K03–05 | [Orari](#pk-orari) | Sveglia e alzata · Interrogare domani dopo un episodio odierno distinto dall’abitudine. |
+| [PK06](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | VERIFIED | K03–05 | [Orari](#pk-orari) | [Chat e incarichi](#incarico-chat) · Il giorno dopo, sveglia abituale alle 8 e chiarimento per l’alzata. Nessuna generalizzazione delle 9. |
 | [PK07](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K04, K06, K09 | [Orari](#pk-orari) | [Prova locale](#ingresso-personale) · Deduzione comune, correzione, archivio, ramo e ritiro. Completare il riesame trasversale D1. |
 | [PK08](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K08–10 | [Orari](#pk-orari) | [Prova locale](#ingresso-personale) · Durata indipendente in entrambi gli ordini. Completare le prove trasversali D1. |
 | [PK09](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K01, K03 | [Regole](#pk-regole) | Da lunedì · Ripetere su serie, sola regola, ambiguità e due omonimi senza creare lezioni implicite. |
@@ -1592,7 +1613,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK46](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K18/20 | [Mondi](#pk-mondi) | Rapporti · Dimostrare 10/12 sulle prove ammesse e mantenere visibile il denominatore mancante. |
 | [PK47](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K14/19/20 | [Mondi](#pk-mondi) | Corsa · Eseguire i dieci passaggi del 46.5 tracciando episodio, quantità, versione ed effetti. |
 | [PK48](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K16/19 | [Ingresso](#pk-ingresso) | Altri 3,2 km · Tenere distinti racconto ed episodio nativo fino alla disambiguazione. |
-| [PK49](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | IN PROGRESS | K16/22 | [Ingresso](#pk-ingresso) | Traduzione · Ripetere la corsa negata e citata controllando anche misure e ipotesi. |
+| [PK49](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | VERIFIED | K16/22 | [Ingresso](#pk-ingresso) | [Chat e incarichi](#incarico-chat) · Traduzione, negazione e citazione senza scritture personali, misure o eventi. |
 | [PK50](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | VERIFIED | K14/16 | [Ingresso](#pk-ingresso) | [Due proposte concorrenti](#profilo-pagine) · Sì superato rifiutato, reinvio legato al turno e correzione conservata. |
 | [PK51](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17/18 | [Tempi](#pk-tempi) | Sessione e parte · Provare insieme 35 attivi, 45 trascorsi e 12 della parte senza duplicazione. |
 | [PK52](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17/18 | [Tempi](#pk-tempi) | Sovrapposizione · Dimostrare 90 minuti personali e distinguere i 120 attribuiti per attività. |

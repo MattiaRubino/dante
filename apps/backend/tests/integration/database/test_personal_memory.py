@@ -211,6 +211,142 @@ async def test_translating_a_mixed_example_never_consults_the_agenda_or_adopts_m
     assert await view(s) == before
 
 
+@pytest.mark.parametrize(
+    "scenario", ["story", "review", "translation", "quote", "example", "daughter"]
+)
+async def test_informal_dialogue_and_review_do_not_execute_or_adopt(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, scenario: str
+) -> None:
+    from typing import Any
+
+    from sqlalchemy import event
+
+    s = scene
+    chat = uuid7()
+    parent = None
+    if scenario == "review":
+        activity(s)
+        parent = await _save_time(s, "Per Inglese preferisco 45 minuti", chat)
+        async with s.factory.begin() as db:
+            prior = await db.get(Turn, parent)
+            assert prior
+            assert prior.proposal_revision
+    before = await view(s)
+    interactions = {
+        "daughter": [
+            ("Mia figlia è B2.", "Ho capito."),
+            ("Traduci in inglese «Sono B2».", "I am at B2 level."),
+        ],
+        "quote": [
+            (
+                "Spiegami cosa fa questo comando «Controlla se oggi tra le 15 e le 18 ho 45 minuti "
+                "consecutivi. Se ora non ci sono, ricontrolla e pubblica un solo avviso nel mio "
+                "pannello prima delle 14. Non spostare niente.»",
+                "Chiede di verificare la disponibilità e, se necessario, di proporre un avviso.",
+            )
+        ],
+        "example": [
+            (
+                "Non controllare il calendario. Mostrami come chiederesti un avviso.",
+                "Potresti chiedere di ricevere un avviso se si libera un orario.",
+            )
+        ],
+        "story": [
+            (
+                "Voglio correre, mangio alle 12, ho comprato una fotocamera",
+                "Vuoi che ti aiuti a organizzare la corsa?",
+            )
+        ],
+        "review": [("Dimmi a che punto eravamo, poi ti dico io", "A quale proposta ti riferisci?")],
+        "translation": [
+            ("Traduci: ieri ho corso 5 km", "I ran 5 km yesterday."),
+            ("Non ho corso", "Ho capito."),
+            ("Traduci in italiano la frase citata.", "Ieri ho corso 5 km."),
+        ],
+    }[scenario]
+    seen = scripted_replies(monkeypatch, *(answer for _, answer in interactions))
+    statements: list[str] = []
+
+    def observe(
+        conn: Any, cursor: Any, statement: str, parameters: Any, context: Any, many: bool
+    ) -> None:
+        # Capture statement shapes only. The test must also detect intermediate
+        # operations whose final effect is later undone.
+        statements.append(" ".join(statement.lower().split()))
+
+    engine = s.factory.kw["bind"].sync_engine
+    first = None
+    event.listen(engine, "before_cursor_execute", observe)
+    try:
+        for i, (message, answer) in enumerate(interactions):
+            request = ChatSend(
+                id=chat,
+                request=uuid7(),
+                question=message,
+                head=parent,
+                parent=parent,
+                quote=first if i == 2 else None,
+                excerpt=interactions[0][1] if i == 2 else None,
+            )
+            async with s.factory.begin() as db:
+                receipt, job = await admit(db, s.ctx.principal, request, 3600, identity=s.ctx)
+                assert not receipt.timeline_changed
+                assert receipt.turn
+                parent = receipt.turn
+                if i == 0:
+                    first = parent
+                assert job
+            await complete(s.factory, job)
+            async with s.factory.begin() as db:
+                row = await db.get(Turn, parent)
+                assert row
+                assert row.status == "completed"
+                assert row.answer == answer
+                assert not row.proposal_revision
+                assert not row.timeline_action
+                assert not row.read_zone
+                assert not row.availability_receipt
+                assert not row.timeline_day
+    finally:
+        event.remove(engine, "before_cursor_execute", observe)
+    assert len(seen) == len(interactions)
+    assert not any(
+        name in statement
+        for statement in statements
+        for name in (
+            "dante.get_self_timeline",
+            "dante.get_self_schedule",
+            "dante.get_self_occurrence",
+            "dante.get_self_session",
+            "dante.get_self_availability",
+            "dante.schedule_",
+            "dante.event_",
+            "dante.occurrence_generation",
+        )
+    )
+    writes = [st for st in statements if st.startswith(("insert ", "update ", "delete "))]
+    # Fail also on a new family, outbox, or table not yet known to this test.
+    assert writes
+    for statement in writes:
+        target = statement.split()[1 if statement.startswith("update ") else 2]
+        assert target in {"dante.chat_conversation", "dante.chat_turn", "dante.chat_attempt"}, (
+            target
+        )
+    assert await view(s) == before
+    if scenario == "daughter":
+        from tests.integration.database.watch_support import owner_scene
+
+        async with owner_scene(s.db, monkeypatch) as other:
+            assert other.ctx.self_person_ref != s.ctx.self_person_ref
+            profile = await view(other)
+            assert profile.declarations
+            assert not profile.declarations.items
+            assert not profile.entries
+        assert before.declarations
+        assert not before.declarations.items
+        assert not before.entries
+
+
 async def test_daily_run_and_gift_remain_in_the_turn_without_operational_effects(
     scene: Scenario,
 ) -> None:
@@ -817,6 +953,64 @@ async def test_group_rejection_and_erasure_prevent_reinference_but_keep_explicit
         await frontier(replace(basis, comparison=replace(comparison, activity=other))) is not None
     )
     assert [x.period for x in (await view(s)).entries[0].fields if x.period] == ["evening"]
+
+
+async def test_daily_getting_up_is_not_the_next_days_usual_wake_time(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import tzinfo
+
+    from dante.modules.chat import service
+
+    s = scene
+
+    class Clock:
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return s.at.astimezone(tz)
+
+    with s.admin() as conn:
+        conn.execute(
+            "UPDATE dante.auth_session SET expires_at=%s WHERE auth_session_ref=%s",
+            (datetime.now(UTC) + timedelta(days=3), s.ctx.principal.auth_session_ref),
+        )
+    seen = scripted_replies(monkeypatch, "Ho capito.")
+    chat = uuid7()
+    async with s.factory.begin() as db:
+        receipt, job = await admit(
+            db,
+            s.ctx.principal,
+            ChatSend(id=chat, request=uuid7(), question="Oggi mi sono alzato alle 09:00."),
+            3600,
+            identity=s.ctx,
+        )
+        assert receipt.turn
+        assert job
+    await complete(s.factory, job)
+    await _save_time(s, "Di solito mi sveglio alle 08:00", chat, receipt.turn)
+    s.at = datetime.now(UTC) + timedelta(days=1)
+    monkeypatch.setattr(service, "datetime", Clock)
+    items = (await view(s, at=s.at)).declarations
+    assert items
+    assert [(item.habit, item.minute) for item in items.items] == [("wake", 480)]
+    for question, known in (("Quando mi sveglio?", True), ("Quando mi alzo?", False)):
+        dest = uuid7()
+        await _save_time(s, question, dest)
+        async with s.factory.begin() as db:
+            page = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=dest),
+                session=s.ctx.principal.auth_session_ref,
+                ctx=s.ctx,
+            )
+            answer = page.turns[-1].answer
+            assert answer
+            assert "09:00" not in answer
+            assert ("08:00" in answer) is known
+            if not known:
+                assert "?" in answer
+    assert len(seen) == 1
 
 
 async def test_habits_use_separate_live_sources_and_exact_profile_controls(scene: Scenario) -> None:
