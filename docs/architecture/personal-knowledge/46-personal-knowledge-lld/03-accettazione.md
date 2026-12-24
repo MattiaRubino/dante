@@ -16,8 +16,8 @@ Due account A e B, persone distinte, attività omonime con riferimenti diversi, 
 | PK04 | «Credo B2», esame riferito, esito di sola lettura verificato e poi scaduto | Quattro stati distinguibili. Superamento storico visibile se lecito. Competenza orale e validità corrente non assicurate | K04–06 |
 | PK05 · TC-R20 | «Amo la fotografia», inferenza di interesse per astrofotografia, rifiuto in altra lingua | Interesse dichiarato conservato. Ipotesi rifiutata assente anche dopo reindicizzazione e cambio modello | K06, K09 |
 | PK06 | Alzata oggi alle 09 e sveglia abituale alle 08. Domanda domani | Nessuna routine di alzata dalle 09. Sveglia distinta e disponibile se autorizzata | K03–05 |
-| PK07 | Pranzo a casa e in ufficio alle 12. Correggere ufficio alle 13, archiviare e ripristinare | Prima deduzione comune, poi nessuna. Correzione legata alla fonte. Nessuna resurrezione di versione superata | K04, K06, K09 |
-| PK08 | Ritirare la chat che spiega una durata adottata e contiene un orario dipendente | Rimuovere orario e spiegazione, mantenere la durata autonoma gestibile. Dimenticare poi la durata ed escluderla | K08–10 |
+| PK07 | Pranzo a casa e in ufficio alle 12. Correggere ufficio alle 13, archiviare, cambiare ramo e ripristinare | Prima deduzione comune, poi nessuna. 13 in ufficio sempre disponibile per uso ammesso. Nessuna resurrezione di versione superata | K04, K06, K09 |
+| PK08 | Ritirare la chat con orario salvato e spiegazione di una durata adottata. Dimenticare poi l’orario | Orario e durata restano gestibili senza messaggio. Dopo l’oblio resta solo la durata. [Varianti D1](#d1) | K08–10 |
 | PK09 | Da lunedì 30 minuti. Ripetere con serie esistente, sola preferenza, riferimento ambiguo e due omonimi | Solo comando autorizzato al proprietario corretto. Ambiguità produce zero scritture. Nessuna lezione creata dalla decorrenza | K01, K03 |
 | PK10 | Base 45 sera, mattina questa settimana. Modificare durata, mascherare fascia, rimuovere eccezione | Cambia solo durata. Maschera impedisce eredità. Rimozione ripristina base ammissibile. Nessuna alterazione della serie | K03, K05 |
 | PK11 | Divieto sera dalle 18.00. Attività 17.30–18.00 e 17.30–18.01 | Prima non interseca, seconda esclusa anche se la preferenza di inizio è soddisfatta e la memoria è in pausa | K04–05 |
@@ -32,7 +32,7 @@ Due account A e B, persone distinte, attività omonime con riferimenti diversi, 
 | PK20 | Acquisto, regalo, due beni omonimi, prestito e vendita | Nessun possesso inferito all’acquisto. Chiarire identità. Il periodo di prestito non cancella l’episodio di acquisto | K02–05 |
 | PK21 | Agenda parzialmente leggibile, finestra apparentemente libera, modifica concorrente di sessione | Nessuna garanzia di disponibilità. Conferma superata respinta e nuova lettura. Zero modifica della serie | K04, K07 |
 | PK22 | Due client sulla stessa revisione. A conferma e perde risposta, B corregge, A ritenta, poi varia payload | Un effetto per richiesta. Editor obsoleto respinto. Replay solo ricevuta, conflitto su payload mutato | K07, K11 |
-| PK23 | Fonte bloccata in altra transazione. Forzare anche ramo fratello e vera eliminazione | Nessun uso illegittimo in tutti i casi. Contesa non produce cancellazione, ritiro definitivo invalida le copie | K04, K08 |
+| PK23 | Fonte bloccata in altra transazione. Forzare anche ramo fratello e vera eliminazione | Nessun nuovo salvataggio senza prova valida. Contesa distinta da ritiro. Per un dato già salvato il blocco della chat riguarda solo la provenienza | K04, K08 |
 | PK24 | Due prove necessarie, una alternativa indipendente e una copia. Ritirare prima una necessaria e poi l’alternativa | Prima ricalcolo sulla sola alternativa, poi esclusione. Una copia non conserva la conclusione | K06, K09 |
 | PK25 | Revoca fra ricerca e invio, poi fra risposta e visualizzazione, poi prima dell’azione | Rispettivamente zero invii, zero pubblicazioni, zero effetti. Dichiarare separatamente un invio già avvenuto | K04, K08–09 |
 | PK26 | Superare 100 voci, revocare a metà pagina, cambiare account durante la rilettura | Cursore scaduto, zero contaminazioni e nessun dettaglio nel nuovo account. Nessuna conferma aggiornata in silenzio | K11 |
@@ -42,8 +42,27 @@ Due account A e B, persone distinte, attività omonime con riferimenti diversi, 
 | PK30 | Richiesta isolata, pausa sintesi, pausa memoria, esclusione singola e successiva riattivazione | Confrontare cinque effetti distinti. Nessun riuso retroattivo del materiale escluso. Divieti espliciti ancora efficaci | K01, K04, K09 |
 | PK31 | Export seguito da ritiro parziale con una copia presso un fornitore in attesa | Export solo per la persona autorizzata. Interdizione locale immediata. Non dichiarare conclusa la cancellazione remota | K09–10, K12 |
 | PK32 | Correzione a catena attraverso sintesi, indice, stima e suggerimento che torna in chat | Invalidazione completa, zero auto-rinforzo e zero nuove prenotazioni. Conservare il solo eventuale effetto indipendente già autorizzato | K06, K08–09 |
-| PK33 | Dichiarazione e correzione ammesse con parser A. Nuova versione B non riconosce più il turno o lo assegna a un tipo diverso | Niente reinterpretazione silenziosa e nessun nuovo dato da turni non ammessi. Conservare lettore compatibile autorizzato o sospendere con indicazione verificabile. Ritiro sempre disponibile | K02, K04, K12 |
+| PK33 | Dichiarazione e correzione ammesse con parser A. B non riconosce il turno o lo assegna a un tipo diverso | Leggere il valore personale corretto senza rieseguire l’estrazione. Per i vecchi puntatori verificare compatibilità prima della conversione. Nessuna acquisizione retroattiva. Ritiro sempre disponibile | K02, K04, K12 |
 
 ## Che cosa costituisce evidenza
 
 Per ogni variante associare commit, versione dello schema e della politica, attore, fixture, orologio, ramo, stato atteso, osservazione effettiva, confine esercitato e regressioni. Distinguere unità pura, integrazione PostgreSQL, browser su stack reale e dipendenza simulata. Un divieto violato blocca quel percorso anche se la qualità media è alta. Un caso non esercitabile resta aperto con prerequisito e responsabile. L’esito complessivo si decide nel 44 del candidato.
+
+<a id="d1"></a>
+
+## Varianti obbligatorie D1 · PK07/08/22/23/25/28/29/30/33
+
+Usare due account sintetici, un secondo dispositivo e una chat nuova isolata. Osservare sia stato persistente e ricevute sia profilo, risposta, contesto effettivamente composto, ricerca, suggerimenti e dati inviati. Le prove sono richieste, non eseguite qui.
+
+| Scenario | Risultato da dimostrare |
+|---|---|
+| A salva un orario, senza conferma aggiuntiva. Elimina la chat, riavvia, chiede il valore ed esegue una correzione dal profilo | Risposta e gestione funzionano senza accesso al turno, anche senza modello. Nessun titolo, estratto, link o riferimento navigabile alla chat. B non ottiene alcun segnale |
+| Chat con tre dati ammessi. Ritirare solo il secondo da profilo, poi cancellare la chat | Prima il dialogo resta accessibile alla persona ma non rigenera il secondo dato. Dopo restano il primo e il terzo. Nessun oblio esteso accidentale |
+| Stesso fatto citato, negato, ipotetico, riferito a terzi, poi realmente dichiarato | Solo l’ultima forma può essere ammessa. Un esempio sulla salute non genera un record o una preferenza indiretta. D5 resta chiuso |
+| Nome e altezza già salvati nel profilo, duplicati in chat. Aggiornamento concorrente dal profilo | Nessuna seconda copia né ripristino di un valore superato. Testare l’ingresso dalla chat solo dove ammesso, indicando separatamente il limite del riconoscitore |
+| Eliminazione prima e dopo commit, annullamento immediato, doppia consegna e crash dopo commit | Prima nessuna voce tardiva. Dopo una sola voce senza origine consultabile. L’annullamento personale mirato elimina solo la versione ancora idonea. Nessuna ricevuta ridiventa fonte |
+| Obsoleto indice della chat e profilo aggiornato, poi copia anteriore a oblio personale | Escludere la citazione nella prima prova, conservare il valore aggiornato. Nella seconda escludere anche il valore. Nessuna riapertura con revoche non riconciliate |
+| Passaggio da v4 con orario originale, corretto, escluso, inaccessibile e già ritirato. Interruzione e ripresa | Migrare una volta solo gli ammessi verificabili. Misurare i casi non convertibili. Esclusioni preservate. Nessun nuovo valore ricavato da vecchie chat |
+| Nuova dichiarazione dopo ritiro puntuale, poi con divieto di famiglia | Nel primo caso nuova ammissione indipendente se lecita. Nel secondo nessuna nuova registrazione. Mai recuperare dalle copie precedenti |
+
+Collegare ad AC09-05, AC09-45 e V11. Conservare i controlli preesistenti di origine per testi e sintesi. La vecchia prova che esige una chat viva per accedere al **valore salvato** deve essere riclassificata secondo lo standard e sostituita da asserzioni su entrambe le risorse.

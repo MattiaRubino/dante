@@ -9,7 +9,7 @@ Separare ciò che è permesso comprendere nel compito corrente, ciò che è leci
 | Origine | Trattamento di base | Per diventare autonoma |
 |---|---|---|
 | Inserimento manuale esplicito | Scrittura tipizzata presso il proprietario per lo scopo indicato | Già autonomo dopo salvataggio valido |
-| Dichiarazione ordinaria ammessa | Collegamento revocabile alla versione originale nel ramo ammissibile | Nuova scelta informata con valore, effetto e durata visibili |
+| Dichiarazione ordinaria ammessa | Scrittura del valore minimo nel dominio personale secondo le condizioni della famiglia | Autonoma dal salvataggio riuscito. Nessuna seconda azione per mantenerla |
 | Episodio occasionale | Resta nel compito e nella storia lecita della conversazione | Serve un caso d’uso previsto per la famiglia e un gesto idoneo |
 | Esempio, citazione, condizionale, negazione, contenuto di terzi | Conservare il ruolo linguistico nel turno. Zero adozioni personali implicite | Richiedere una nuova dichiarazione propria inequivoca |
 | Osservazione nativa | Riferimento alla rilevazione del proprietario | La decisione che la usa conserva la base precisa e non crea una seconda osservazione |
@@ -38,9 +38,27 @@ Per una preferenza prevale l’eccezione applicabile alla singola dimensione. Un
 
 ### Orari · origine, abitudine e correzione
 
-«Oggi mi sono alzato alle 9» riguarda un giorno. «Di solito mi alzo alle 9» riguarda una routine. La sveglia può essere alle 08.30. Le due informazioni convivono. Una correzione nel profilo di una voce ancora legata alla chat resta dipendente da quella fonte. Il candidato ne verifica il ramo anche durante il riuso. In caso di lock concorrente la mancata lettura è temporanea e non autorizza né cancellazione né inferenza di assenza.
+«Oggi mi sono alzato alle 9» riguarda un giorno. «Di solito mi alzo alle 9» riguarda un’abitudine. La sveglia può essere alle 08.30. Le due informazioni convivono. La correzione di una voce personale aggiorna la revisione del dato anche se la chat originaria non è più disponibile.
 
-Archiviare la chat sospende l’accesso alla dichiarazione. Ripristinare la chat può renderla di nuovo visibile solo se il riferimento è ancora attuale, la discendenza è valida e nessun divieto o ritiro l’ha invalidata. Un altro ramo non eredita automaticamente il turno escluso. Eliminare l’ultima fonte non riattiva il precedente orario superato. Una preferenza salvata con decisione autonoma resta gestibile anche se il supporto esplicativo viene ritirato.
+<a id="d1"></a>
+
+### D1 · Una voce personale salvata ha vita propria
+
+**Decisione del proprietario, 24 dicembre 2026.** La chat è un ingresso. Dal momento in cui il proprietario del dato ne conferma il salvataggio, l’informazione personale ha identità, versione e controlli propri. Vale sia per l’acquisizione automatica già ammessa sia per un inserimento manuale o una conferma richiesta da una famiglia specifica. Non occorre un gesto aggiuntivo per conservare la voce dopo la cancellazione della chat. Una dichiarazione resta un’autodichiarazione, senza acquisire il valore di una misura verificata o di un comando.
+
+| Operazione | Conseguenza per la conversazione | Conseguenza per la persona |
+|---|---|---|
+| Archiviare, isolare o cambiare ramo | Valgono le regole del dialogo e delle sintesi | Nessuna modifica delle voci già registrate. Un nuovo turno può aggiornarle solo tramite l’ammissione ordinaria |
+| Eliminare la chat | Togliere accesso al testo, allegati di sua pertinenza, citazioni, estratti, indici e collegamenti. Ricalcolare le sintesi miste se possibile | Lasciare inalterati dati salvati, correzioni, validità, rifiuti e divieti. Decadono proposte pendenti e ipotesi che richiedono il testo perduto. Nessuna copia del dialogo nel profilo |
+| Correggere una voce | Il testo storico non diventa il valore corrente | Usare la nuova versione anche in altre chat. Invalidare le conseguenze della precedente senza spostare appuntamenti |
+| Dimenticare una voce | Il dialogo originale resta gestibile nella cronologia. Impedire che la ricerca lo usi per riproporre il dato ritirato | Rimuovere la voce nell’ambito richiesto e invalidare i derivati. Non ricrearla da vecchie fonti. Un divieto sulla famiglia si applica anche ai nuovi ingressi |
+| Chiedere entrambe le cancellazioni | Verificare entrambi i bersagli e i relativi permessi | Dare riscontro separato di ciascun esito. Una cancellazione parziale non vale come totale |
+
+**Esempi di classificazione, senza attribuzione al lettore.** «Mi chiamo Mattia» può alimentare il nome dichiarato se ammesso. «Chiamami Mattia» può essere un appellativo. «Sono alto 180 cm» è un valore riferito con unità e data di rilevazione o dichiarazione distinte. Una dichiarazione di celiachia appartiene al percorso dedicato D5. Se viene lecitamente salvata in quel percorso ha la stessa indipendenza dalla chat. Non dedurla da una preferenza alimentare e non acquisirla oggi attraverso un campo libero. D1 regola la vita di ciò che è stato salvato e non amplia i permessi di ingresso, inferenza o invio.
+
+Una domanda come «Quando te l’ho detto?» richiede una provenienza ancora consultabile. Se manca, spiegare che il dato è nel profilo e che la conversazione di origine non è disponibile. Non costruire una citazione dal valore. Una lettura può essere esclusa per scopo, blocco, scadenza o revoca personale. Il solo fatto che la chat non esista più non è motivo di esclusione.
+
+[Contratto e migrazione](../46-personal-knowledge-lld/02-postgresql.md#d1) · [Consegna](../47-personal-knowledge-integration/03-consegna.md#perimetro-operativo)
 
 ### «Da lunedì passo a 30 minuti»
 

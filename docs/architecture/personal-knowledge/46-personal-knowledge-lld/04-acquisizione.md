@@ -96,7 +96,7 @@ La regia H06/H07 propone segmenti con riferimento al turno originale, posizione 
 |---|---|
 | Esempio, istruzione riportata, testo di sistema, titolo di un evento | Nessun contributo personale implicito |
 | Richiesta di lettura | Risposta su base autorizzata. La domanda non diventa una prova della risposta |
-| Dichiarazione diretta ammessa | Collegamento revocabile secondo C09. Verificare stato della fonte, esclusioni, lingua e versione del riconoscitore |
+| Dichiarazione diretta ammessa | Verificare fonte, esclusioni, lingua e versione del riconoscitore all’ingresso. Salvare il valore personale. Il collegamento alla chat è revocabile separatamente secondo [D1](02-postgresql.md#d1) |
 | Riferimento a un episodio esistente | Collegare, se determinato. Non aggiungere una quantità solo perché confermata a parole |
 | Nuova registrazione richiesta | Preparare il comando nativo. Considerare prova della registrazione solo una ricevuta valida del proprietario |
 | Rettifica incerta | Mostrare possibilità compatibili senza elencare entità non ammesse. In attesa, nessuna mutazione |

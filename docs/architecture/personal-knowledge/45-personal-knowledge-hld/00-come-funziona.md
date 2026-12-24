@@ -1,5 +1,7 @@
 # Come Dante conosce la persona
 
+**Conversazione e conoscenza personale sono separate.** Se dici «mi chiamo Mattia» e il nome viene salvato nel profilo, puoi cancellare la chat e chiedere in un’altra come ti chiami. Dante può rispondere «Mattia» dal profilo, ma non ricostruire cosa avevi scritto nella chat eliminata. Vale anche per una misura salvata. Le informazioni sulla salute seguono regole dedicate prima di poter essere raccolte. [Decisione e limiti](02-decisioni.md#d1).
+
 [Indice 45](README.md) · [Disegno dei tre ingressi](04-tre-ingressi.md) · [Guida tecnica](../47-personal-knowledge-integration/04-guida-codex.md)
 
 Questa è la lettura di prodotto del progetto. Le schermate e le risposte che seguono illustrano il comportamento proposto. I Mondi sono ancora in progettazione. Gli esempi non descrivono il profilo reale di chi legge.
@@ -57,7 +59,8 @@ In **Account → Profilo → Conoscenza personale** la proposta è organizzare l
 | Scolleghi un risultato da un Mondo | Si interrompe quel collegamento. Se era l’unica via autorizzata per un uso, anche quell’uso si ferma |
 | Correggi la registrazione | Cambia il risultato effettivo e si aggiornano i calcoli che ne dipendono |
 | Escludi una famiglia dall’apprendimento | Dante smette di ricavarne le deduzioni vietate. La gestione dei dati nativi rimane distinta |
-| Elimini una chat | Decadono i dati che dipendevano soltanto da quella fonte. Una scelta salvata separatamente può restare |
+| Elimini una chat | Elimini la conversazione. Le informazioni già salvate nel profilo restano disponibili. Dante non può più aprire o citare i messaggi eliminati |
+| Dimentichi una voce personale | Si elimina la voce e si impedisce che torni dalle vecchie conversazioni. Le chat restano nel tuo archivio |
 | Elimini lo strumento proprietario | Prima distinguere dati propri, collegamenti e copie. Se non è chiara la sorte dei dati propri, chiedere una decisione prima della rimozione distruttiva |
 
 La sezione **Account → Impostazioni → Memoria** resta dedicata alle sintesi delle chat. Il profilo rimane utilizzabile manualmente. Anche una persona che non apre mai la chat deve poter registrare, consultare e correggere i propri dati.

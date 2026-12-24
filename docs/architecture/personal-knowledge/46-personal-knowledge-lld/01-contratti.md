@@ -21,7 +21,7 @@ L’ammissione considera in ordine funzione disponibile, autorizzazione al tratt
 | effective, observedAt, recordedAt, acceptedAt, supersededAt | Intervallo o punto, zona e precisione, sequenza di conoscenza | Decorrenza del lunedì confermata sabato |
 | purpose, visibility, restrictions, policyVersion | Separare consultazione, personalizzazione, spiegazione, invio e iniziativa | Dato utilizzabile localmente, testo della fonte escluso dall’invio |
 | decisionRef, revision, generation | Versione di accettazione e invalidazione, indipendenti dall’identità | Conferma della sola durata |
-| retentionClass, withdrawal, dependencies | Distinguere dipendenza necessaria, sostegno alternativo e spiegazione facoltativa | Perdere la chat toglie la spiegazione, se esiste adozione autonoma |
+| retentionClass, withdrawal, dependencies | Distinguere dipendenza necessaria, sostegno alternativo e spiegazione facoltativa | Perdere la chat toglie il rinvio al testo. La dichiarazione già salvata resta una fonte personale |
 
 Riferimenti a fonti non tipizzate, scopi sconosciuti, payload non finiti, duplicati JSON e unità incompatibili sono rifiutati. Un hash del testo non è un identificatore sicuro di indipendenza né una tecnica sufficiente di anonimizzazione.
 
@@ -31,7 +31,7 @@ Il proprietario accetta soltanto un comando tipizzato. L’estrattore identifica
 
 | Operazione logica | Richiede | Esito |
 |---|---|---|
-| Registra dichiarazione dipendente | Famiglia ordinaria ammessa, fonte primaria valida nella linea attiva e controllo corrente | Nuovo collegamento ristretto al tipo e condizione. Nessun dato se l’ammissione fallisce |
+| Registra dichiarazione personale | Famiglia ammessa, fonte primaria valida nella linea attiva al salvataggio, controllo corrente | Scrittura tipizzata presso il proprietario e ricevuta. La chat resta origine esplicativa facoltativa. Nessuna voce se l’ammissione fallisce |
 | Aggiungi osservazione | Identificatore di rilevazione, data e precisione, metodo, unità e soggetto | Nuovo episodio anche se il valore coincide con ieri |
 | Rettifica | Riferimento allo stato errato, versione attesa, contenuto rettificato e intervallo interessato | Nuova versione della stessa informazione e ricalcolo dei dipendenti |
 | Varia da data | Chiave della dimensione, decorrenza civile risolta, ambito e conferma ove prevista | Nuovo segmento. Campi omessi invariati |
@@ -47,7 +47,7 @@ Ingresso interno minimo — caso d’uso, bersaglio, dimensioni richieste, inter
 
 1. Determinare prima i controlli necessari. Separare le preferenze facoltative dai vincoli indispensabili al compito. Se un controllo indispensabile non può essere eseguito, fornire solo un risultato ridotto esplicitamente qualificato.
 2. Autorizzare prima di contare, cercare, ordinare o creare snippet. Vietare deduzioni equivalenti già rifiutate anche su input in altra lingua.
-3. Raccogliere stati ammissibili a K e validi per T. La visibilità attuale è sempre vincolante. Il ramo di origine di una dichiarazione può differire dalla chat che chiede il dato.
+3. Raccogliere stati ammissibili a K e validi per T. Controllare la visibilità attuale della risorsa effettivamente usata. Per una dichiarazione salvata leggere la revisione personale anche senza chat sorgente. Per mostrare il testo originario richiedere separatamente un ramo accessibile.
 4. Includere rettifiche, termini, revoche e controprove nello stesso gruppo. Se manca una pagina essenziale, non promuovere il gruppo incompleto.
 5. Risolvere per singola dimensione. Una condizione più specifica prevale solo se la famiglia definisce la relazione. Due condizioni non ordinate in conflitto producono disaccordo.
 6. Ridurre al minimo la risposta. Al pianificatore consegnare valori ammessi, limiti e validità. Alla superficie personale aggiungere provenienza consultabile. Al modello solo la forma autorizzata per quella destinazione.
@@ -97,7 +97,7 @@ Ogni derivato riusabile deve conservare riferimenti alle revisioni necessarie e 
 
 Bloccare subito il riuso nel proprietario e avanzare la generazione. Invalidare risultati in corso, indici, cache, sintesi, stime e suggerimenti dipendenti. Distinguere prova indispensabile, prova alternativa e spiegazione facoltativa. Registrare stato di bonifica per superficie. Se una proiezione non ha provenienza sufficiente, disabilitarla e ricostruirla integralmente. Vietata la sola rimozione dell’estratto visibile.
 
-L’eliminazione della fonte non annulla un evento eseguito né un’adozione realmente indipendente. La cancellazione dell’intero perimetro personale deve includere anche le adozioni interessate. Una richiesta di soppressione di categoria deve dichiarare esplicitamente le eccezioni preservate. Nuovo consenso o sblocco non ricostruiscono automaticamente il materiale escluso.
+Il ritiro della chat agisce sul dialogo e sui riferimenti ad esso. Le dichiarazioni già registrate, le loro rettifiche, gli eventi eseguiti e le regole adottate restano indipendenti. Il ritiro della voce personale opera sulla sua identità anche in assenza della chat. [Protocollo D1](02-postgresql.md#d1). La cancellazione dell’intero perimetro personale deve includere anche le adozioni interessate. Una richiesta di soppressione di categoria deve dichiarare esplicitamente le eccezioni preservate. Nuovo consenso o sblocco non ricostruiscono automaticamente il materiale escluso.
 
 ## K10 · Spiegazione e diagnosi
 
@@ -117,11 +117,12 @@ Esempio sintetico di K02–K12. Gli identificativi indicano oggetti distinti. No
 
 | Istante logico | Ingresso e stato ammissibile | Scrittura e lettura osservabile |
 |---|---|---|
-| t0 | Nel ramo A il turno T1 dichiara «In ufficio pranzo alle 12». Nessun blocco, titolare U, revisione r0 | Collegamento P1 a T1 e ricevuta sorgente. A r1 il profilo legge 12 verificando T1. Nessuna modifica dell’agenda |
+| t0 | Nel ramo A il turno T1 dichiara «In ufficio pranzo alle 12». Nessun blocco, titolare U, revisione r0 | Salvataggio P1 alle 12, ricevuta e collegamento facoltativo a T1. A r1 il profilo legge P1 senza rileggere il testo. Nessuna modifica dell’agenda |
 | t1 | Nell’altra chat isolata T2 dichiara «A casa pranzo alle 12» | P2 e r2. La richiesta autorizzata sull’orario comune può derivare 12 da P1 e P2. Zero sintesi tra chat |
-| t2 | Dal profilo si corregge P1 alle 13, su r2. Un secondo client tenta una diversa correzione su r2 | Prima scrittura valida a r3, seconda in conflitto. L’ipotesi comune non è più sostenuta. P1 è ancora collegato a T1 |
+| t2 | Dal profilo si corregge P1 alle 13, su r2. Un secondo client tenta una diversa correzione su r2 | Prima scrittura valida a r3, seconda in conflitto. L’ipotesi comune non è più sostenuta. P1 vale 13 per ufficio indipendentemente da T1 |
 | t3 | Il primo client ripete esattamente il comando dopo perdita della risposta | Recupero ricevuta, nessuna nuova versione. Un cambio a 14 sulla stessa chiave resta conflitto |
-| t4 | Si elimina la chat di T1 mentre un lavoro conserva la base r2 | P1 e la correzione decadono. P2 resta pertinente solo a casa. La vecchia generazione non può pubblicare 12 come orario comune. Nessuna inferenza che in ufficio non si pranzi |
-| t5 | Una proiezione costruita a r2 viene ripristinata da copia | Verifica del ritiro prima della lettura. Ricostruire da P2 se lecito. Una ricevuta di t2 non restituisce il valore ritirato |
+| t4 | Si elimina la chat di T1 mentre un lavoro conserva la base r2 | Il collegamento a T1 cessa. P1 vale 13 in ufficio, P2 vale 12 a casa. La vecchia generazione non può pubblicare 12 come orario comune |
+| t5 | Una proiezione costruita a r2 viene ripristinata da copia | Verificare revoche e revisioni prima di leggere. Ricostruire da P1 corretto e P2 se disponibili e autorizzati. Mai recuperare T1 o la versione r2 di P1 |
+| t6 | L’utente rimuove P1 dal profilo e ritenta la correzione di t2 | Nessun orario per ufficio. La ricevuta del vecchio comando non ripubblica 13. P2 resta e non prova un orario comune |
 
-Variante proposta D1 — prima di t4 la persona adotta esplicitamente le 13 in ufficio come regola autonoma. Eseguire il ritiro di T1. Il motivo consultabile resta la scelta personale, senza testo o collegamento alla chat eliminata. Ripetere con «Dimentica tutte le informazioni personali elencate» e controllare che anche l’adozione nel perimetro venga rimossa. L’assenza di un comando di adozione distinto impedisce questa variante nel percorso corrente.
+Ripetere senza t2 e t3. Dopo t4 P1 vale ancora 12 e la deduzione comune è possibile se autorizzata. Invertire poi i ritiri. Rimuovere P1 lascia T1 in cronologia fino alla cancellazione della chat. La ricerca di contesto, una sintesi e un lavoro tardivo non ricostruiscono P1.

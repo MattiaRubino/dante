@@ -31,7 +31,7 @@ I numeri indicano dipendenze di lavoro. Non rappresentano nuovi blocchi concorre
 
 | Passaggio, responsabilità | Contratto e condizioni d’ingresso | Evidenza d’uscita richiesta |
 |---|---|---|
-| 1 · B00/B14 inventario | Riconciliare 45–47 con 42 H06–14, H16, H19–26, 43 C08–16 e controllo dei cicli. Confermare decisioni D1–D5 e casi esclusi | Per ogni dato, indicare origine, comando, lettore, chiave di revisione, permesso, revoca e test proprietario. Segnalare le lacune senza rinominare i requisiti |
+| 1 · B00/B14 inventario | Riconciliare 45–47 con 42 H06–14, H16, H19–26, 43 C08–16 e controllo dei cicli. Applicare [D1 e i limiti D2–D5](03-consegna.md#perimetro-operativo). Iniziare dal passaggio D1 del [44](../../../workstreams/44-implementation-plan/chiusura-ai-conoscenza.md#d1) prima della sessione | Per ogni dato, indicare origine, comando, lettore, chiave di revisione, permesso, revoca e test proprietario. Segnalare le lacune senza rinominare i requisiti |
 | 2 · B01/B04/B05 identità e accesso | K01–04, K07, K13–14. Nessuna tabella aggiunta per comodità | Rifiuto di riferimenti incrociati e di payload incoerenti. Ripetizione sicura, controlli al cambio di politica. Nessun invio esterno |
 | 3 · B06/B08/B09 primo percorso reale | K17–20. Usare una sessione esistente e un risultato nativo, partendo in sola lettura | Dimostrare periodo, tempo attivo, versione corretta e spiegazione. PK47 con le sole fonti reali disponibili, PK51–58. Dichiarare esattamente le parti simulate |
 | 4 · B02/B03/B08 chat e profilo | K03, K11, K16, K19. Stessa sessione del passo 3 | Una citazione non raddoppia il totale. Correzione passa al proprietario. Conferma scaduta respinta, una ricevuta. PK48–50 e regressioni H09 |
@@ -66,7 +66,7 @@ Questo percorso esercita regia, dati strutturati, correzione, autorizzazione, pr
 
 ## 6. Registro della decisione prima di implementare
 
-Rimangono le [cinque decisioni di prodotto](03-consegna.md). La precisazione sui tre ingressi fissa la direzione. Non rende automaticamente ammissibili tutti i campi. Per evitare nuove decisioni implicite applicare queste proposte conservative in fase di revisione.
+[D1 è decisa, D2–D5 rimangono condizionate](03-consegna.md#perimetro-operativo). La precisazione sui tre ingressi fissa la direzione. Non rende automaticamente ammissibili tutti i campi. Per evitare nuove decisioni implicite applicare queste proposte conservative in fase di revisione.
 
 - Un campo con significato non riconosciuto resta utile nel proprio strumento. L’eventuale passaggio a un uso personale va reso comprensibile nella configurazione.
 - L’uso di una misura nel riepilogo autorizzato non rende la misura una preferenza durevole. La trasformazione segue D1/D2 e la famiglia pertinente.

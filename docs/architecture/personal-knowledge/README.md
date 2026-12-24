@@ -1,5 +1,7 @@
 # DANTE · Conoscenza personale
 
+**D1 approvata.** Cancellare una conversazione lascia inalterate le informazioni già salvate. [Significato](45-personal-knowledge-hld/02-decisioni.md#d1) · [Persistenza](46-personal-knowledge-lld/02-postgresql.md#d1) · [Limiti D2–D5](47-personal-knowledge-integration/03-consegna.md#perimetro-operativo) · [Consegna unica per Codex](../../workstreams/44-implementation-plan/chiusura-ai-conoscenza.md).
+
 **Riferimento architetturale del candidato · 24 dicembre 2026.** Il sistema di conoscenza personale governa ciò che Dante può attribuire a una persona e riusare per uno scopo determinato. La chat, la Timeline e i futuri strumenti dei Mondi possono contribuire per vie diverse. Anche con il modello spento una fonte strutturata autorizzata deve poter funzionare e una persona deve poter correggere o ritirare ciò che la riguarda.
 
 [Spiegazione di prodotto](45-personal-knowledge-hld/00-come-funziona.md) · [45 · Architettura](45-personal-knowledge-hld/README.md) · [46 · Specifiche](46-personal-knowledge-lld/README.md) · [47 · Integrazione](47-personal-knowledge-integration/README.md) · [Registro di esecuzione](../../workstreams/44-implementation-plan/registro.md#memoria-h09)
@@ -22,7 +24,7 @@
 
 1. **Regole vigenti.** Restano valide le decisioni di prodotto e dominio e le garanzie già assunte in [42/43](../ai/README.md). Lo spostamento dei paragrafi comuni C09 nel 46 conserva identificativi, obblighi, eccezioni e natura degli esempi. Le pagine del 43 specificano l’uso in chat e mantengono le ancore esistenti.
 2. **Disegno di destinazione.** La separazione fra ingressi, classificazione comune, lettori e consumatori è il riferimento per progettare nuovi incrementi. I contratti logici descrivono ciò che occorre dimostrare. Nomi tecnici proposti, scenari PK, esempi UI e ipotesi di schema non attestano una migrazione, un endpoint o un comportamento già disponibile.
-3. **Proposte condizionate.** Rispettare D1–D5 e lo stato di ogni produttore. Un esempio sulla fotografia, sull’inglese o su un Mondo non attiva una nuova categoria. Prima di ampliare il perimetro qualificare la singola capacità e aggiornare la sede proprietaria.
+3. **Proposte condizionate.** Rispettare le condizioni D2–D5 e lo stato di ogni produttore. Un esempio sulla fotografia, sull’inglese o su un Mondo non attiva una nuova categoria. Prima di ampliare il perimetro qualificare la singola capacità e aggiornare la sede proprietaria.
 4. **Evidenza.** [Origine degli studi](https://github.com/MattiaRubino/dante/tree/9a2610715ac33135242458800c04ca6fbe269514) e [base applicativa esaminata](https://github.com/MattiaRubino/dante/tree/e03d12949aaef80755d2a86aa3c13a04ca23af1e) sono fotografie. I rimandi locali seguono questa versione. Prima di sviluppare ricontrollare il ramo effettivo. Lo stato di main si verifica separatamente.
 
 ## Identificativi e manutenzione

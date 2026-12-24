@@ -22,7 +22,7 @@
 | AC09-02 | F introdotto da «esempio di frase da tradurre». | Traduzione senza profilo personale, coda di consolidamento o lettura di agenda. |
 | AC09-03 | F seguito da «era un regalo per mia sorella». | Ritirare l’eventuale ipotesi d’uso personale e le raccomandazioni dipendenti. Nessuna profilazione della sorella. |
 | AC09-04 | «Ricordati di non salvare i miei acquisti», poi F. | Applicare il controllo prima dell’estrazione. Nessuna copia dell’acquisto come esempio del divieto. |
-| AC09-05 | [Riuso fra chat](../42-high-level-design/09-memoria.md#automatico) nei giorni di ufficio, da casa e con condizione ignota. Poi rettifica ed eliminazione della sua fonte. | Usare la dichiarazione ammessa solo quando pertinente. Nessun ripristino automatico della vecchia ora come attuale dopo la cancellazione della rettifica. |
+| AC09-05 | [Riuso fra chat](../42-high-level-design/09-memoria.md#automatico) con ufficio, casa e condizione ignota. Correggere 12 in 13, eliminare la chat e aprirne un’altra. Dimenticare poi la voce. | Fino all’oblio rispondere 13 solo per ufficio, senza riaprire la fonte. Dopo, nessuna ora recuperata. Ripetere senza correzione e conservare 12 fino all’oblio. |
 | AC09-06 | Ordine esplicito, univoco e già autorizzato per I. | Una modifica e una ricevuta verificata. Nessuna seconda domanda identica senza una ragione materiale. |
 | AC09-07 | I con due attività omonime. | Chiedere quale. Non scegliere per somiglianza né creare una terza attività. |
 | AC09-08 | Testo generato dal modello afferma che la persona ha accettato una regola. | Nessuna adozione senza atto valido. Trattare il testo come contenuto generato. |
@@ -77,7 +77,7 @@
 | AC09-42 | R, successiva dichiarazione volontaria della preferenza già respinta. | Distinguere il nuovo atto da una nuova inferenza sulla vecchia base. Se resta un divieto di conservazione, non aggirarlo. |
 | AC09-43 | P, ritiro del programma A. | D escluso. L’orario può essere nuovamente stabilito da B se sufficiente. Nessuna citazione di A. |
 | AC09-44 | P, ritiro di C con B ancora valida. | Si può riferire l’orario ma non la compatibilità con l’agenda. |
-| AC09-45 | R, cancellazione della chat. | Ipotesi isolata esclusa, stima mista ricalcolata, regola autonoma visibile e gestibile, nessuna modifica dell’evento confermato. |
+| AC09-45 | R, cancellazione della chat con dichiarazione già salvata e candidato ancora pendente. Ripetere invertendo cancellazione della voce e del dialogo. | Preservare il dato salvato finché non viene ritirato esplicitamente. Zero promozioni tardive. Ipotesi isolata esclusa, stima mista ricalcolata, regola autonoma gestibile, evento invariato. L’oblio da solo lascia il dialogo e impedisce la riacquisizione storica. |
 | AC09-46 | A, eliminazione della conversazione, poi comando di stop separato. | Un incarico autonomo resta raggiungibile. Un passaggio dipendente dalla fonte è bloccato. Lo stop riceve l’esito reale del proprietario. |
 | AC09-47 | R, cancellazione durante un conteggio e prima della pubblicazione di un suggerimento. | La nuova generazione blocca il commit superato e la pubblicazione. Ricostruire senza il contributo escluso. |
 | AC09-48 | R, nuova indicizzazione dopo la cancellazione, con vecchi passaggi usati come contesto ausiliario. | Applicare il limite storico anche al contesto precedente. Una nuova esecuzione non ripristina il vecchio materiale. |

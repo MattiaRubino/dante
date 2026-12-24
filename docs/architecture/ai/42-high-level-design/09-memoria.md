@@ -44,7 +44,7 @@ La prima risposta può essere «Vuoi che cerchi uno spazio per correre prima di 
 | «Da lunedì preferisco studiare Inglese per 30 minuti» | Cambio della durata preferita dalla data indicata, indipendente dalla frequenza. | Una proposta preparata oggi per martedì considera già la nuova durata. Conservare gli impegni confermati. Nessuna nuova ricorrenza. |
 | «Questa volta ne faccio 20» | Eccezione alla singola istanza. | Il prossimo giorno la preferenza di 30 rimane disponibile. |
 | «Perché mi proponi sempre la sera?» | Richiesta di spiegazione. | Distinguere orari disponibili, preferenze dichiarate ed eventuale stima. Offrire correzione senza modificare nulla per il solo fatto che è stata posta una domanda. |
-| «Cancella la conversazione di lunedì» | Cancellazione della fonte indicata. | Bloccare le ipotesi che dipendono solo da quella fonte. Rendere distinguibili preferenze adottate separatamente, attività confermate e incarichi autonomi. |
+| «Cancella la conversazione di lunedì» | Eliminare il dialogo e i suoi derivati esclusivi. | Conservare tutte le voci personali già salvate, gli effetti confermati e gli incarichi autonomi. Revocare i riferimenti al testo e le ipotesi prive di altra base. |
 
 ### Tre domande sulla stessa fotografia
 
@@ -54,20 +54,20 @@ La prima risposta può essere «Vuoi che cerchi uno spazio per correre prima di 
 
 ## Come funziona B+C quando la persona non dice «ricordati»
 
-L’esempio seguente illustra la progettazione B+C per una proposta di giornata. Il riuso di una dichiarazione pertinente dipende dalla fonte. L’adozione di una regola autonoma è un’operazione distinta. Nessuna delle due autorizza a modificare l’agenda. Per le capacità effettivamente collegate e i limiti vedere [H09 nel registro](../../../workstreams/44-implementation-plan/registro.md#memoria-h09).
+La [decisione D1](../../personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1) separa il ciclo di vita della conversazione da quello delle informazioni personali già salvate. La chat controlla il turno in ingresso. Il dominio personale decide ammissione e riuso. Una dichiarazione salvata non richiede un secondo comando per sopravvivere alla chat. Adottare una regola operativa o modificare l’agenda conserva i propri requisiti. [Stato del codice](../../../workstreams/44-implementation-plan/registro.md#memoria-h09).
 
 **Decisione del proprietario per il riuso, aggiornata in H09.** La conoscenza personale appartiene alla persona nell’account. [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md) ne espone origine, correzioni, divieti e ritiro. L’analisi delle nuove informazioni pertinenti è automatica. «Memoria» nelle impostazioni riguarda le chat e le loro sintesi. La separazione dei dialoghi non separa le informazioni personali ammesse. Una frase occasionale resta nel dialogo. Una dichiarazione, un’osservazione, un’ipotesi e una regola adottata hanno valore e ciclo di vita propri. Restano necessari il controllo per scopo e fonte, il trattamento dedicato delle categorie sensibili e la distinzione tra rifiuto della deduzione e divieto sulla famiglia.
 
-**Orari abituali.** Nel profilo ogni voce conserva il tipo, la condizione e la fonte. La persona può correggere o eliminare la singola voce. Il divieto riguarda l’intero gruppo «Orari abituali». Un altro gruppo raccoglie le preferenze di fascia oraria di tutte le attività. La durata e le fasce espressamente vietate restano indipendenti. «Mi sveglio alle 8» e «Mi alzo alle 9» descrivono due cose diverse. Correggere la sveglia lascia invariata l’alzata. Conoscere anche l’ora in cui si va a letto non autorizza a stimare la durata del sonno o a creare una registrazione sanitaria. Queste dichiarazioni non generano una routine, un impegno o una sveglia nel calendario.
+**Orari abituali.** Nel profilo ogni voce conserva tipo, condizione e valore. L’eventuale rinvio alla fonte è revocabile. La persona può correggere o eliminare la singola voce. Il divieto riguarda l’intero gruppo «Orari abituali». Un altro gruppo raccoglie le preferenze di fascia oraria di tutte le attività. La durata e le fasce espressamente vietate restano indipendenti. «Mi sveglio alle 8» e «Mi alzo alle 9» descrivono due cose diverse. Correggere la sveglia lascia invariata l’alzata. Conoscere anche l’ora in cui si va a letto non autorizza a stimare la durata del sonno o a creare una registrazione sanitaria. Queste dichiarazioni non generano una routine, un impegno o una sveglia nel calendario.
 
-1. **Lunedì.** «Quando sono in ufficio pranzo sempre alle 12, a casa dipende». H06 riconosce due condizioni e un solo orario determinato. H09 riconosce un’utilità futura precisa per la pianificazione. Se la chat è una fonte ammessa e recuperabile, il sistema può usare quel riferimento senza creare una preferenza autonoma. L’eventuale indice è un derivato soggetto alla stessa revoca. Nessun evento viene generato.
+1. **Lunedì.** «Quando sono in ufficio pranzo sempre alle 12, a casa dipende». H06 riconosce due condizioni e un solo orario determinato. Una volta ammessa la dichiarazione, il titolare registra il pranzo in ufficio alle 12. Nessun dato preciso per casa, nessun evento.
 2. **Giovedì, in un’altra conversazione.** «Domani sarò in ufficio. Trovami un posto per la corsa prima di pranzo». C’è un bisogno concreto per H08. Il turno identifica la condizione ufficio. H09 recupera la dichiarazione ammissibile, verifica che non sia stata rettificata e distingue l’abitudine da un impegno certo. Il calendario e l’eventuale durata della corsa vengono risolti separatamente.
 3. **Proposta.** Se la persona ha chiesto 30 minuti e la fascia è disponibile, Dante può dire «Nei giorni in ufficio mi avevi detto che pranzi alle 12. Ho trovato 30 minuti dalle 11 alle 11.30». L’orario abituale è una premessa visibile e correggibile. Non occorre chiederlo di nuovo per formulare una proposta reversibile. Prima di un effetto che richiede certezza va rispettato il mandato specifico.
 4. **Rettifica.** «Da questo mese in ufficio pranzo alle 13». La nuova dichiarazione limita la precedente solo nel periodo pertinente. Le proposte non più attuali perdono la vecchia premessa. Una corsa già confermata rimane al suo posto.
-5. **Adozione.** «Usalo come orario abituale anche nelle altre chat». Se il servizio consente una regola condizionale e il significato è univoco, il proprietario può adottarla e spiegare che resterà disponibile anche rimuovendo la chat. Se il profilo attivo copre soltanto durata e fascia delle attività, dichiarare il limite. Non trasformare il pranzo alle 13 in una generica preferenza per il pomeriggio.
-6. **Ritiro.** Se si elimina la sola fonte prima dell’adozione, il suo contributo diventa inutilizzabile. Se si elimina la rettifica, la vecchia dichiarazione superata non torna automaticamente affidabile per oggi. In assenza di prova attuale chiedere nuovamente l’orario quando necessario, senza rivelare il contenuto rimosso. Una regola già adottata separatamente segue il perimetro di ritiro scelto.
+5. **Eliminazione della chat.** La dichiarazione aggiornata resta disponibile alle 13, anche se la correzione proviene dalla stessa chat. Il profilo continua a permetterne la gestione. Un’altra chat legge il valore per lo scopo ammesso senza recuperare messaggi o citazioni.
+6. **Oblio personale.** «Dimentica a che ora pranzo in ufficio» ritira la voce secondo C09-14. Non ripescare le 12, né recuperare le 13 da una sintesi. La cronologia di altre chat e la corsa già confermata restano intatte.
 
-Il vantaggio di questo percorso è che la conoscenza utile può crescere anche senza compilare un profilo manualmente. Il controllo della persona si esercita sia sulla disponibilità delle fonti sia sul passaggio da premessa dipendente a regola autonoma.
+La persona può gestire ciò che è stato registrato anche se non ha più la conversazione. Le ipotesi e le proposte restano distinte dalle dichiarazioni salvate e dalle regole operative adottate.
 
 <a id="architettura"></a>
 
@@ -96,7 +96,7 @@ flowchart TD
     L --> M["Vista H08 per il destinatario"]
 ```
 
-Il diagramma mostra le responsabilità. I divieti emersi nel turno si applicano prima di qualsiasi acquisizione, anche se la parte da correggere richiede ancora identificazione. Una richiesta mista può terminare in più rami. Il controllo sulla fonte e sui derivati precede anche la lettura di un’informazione già memorizzata.
+Il diagramma mostra le responsabilità. I divieti emersi nel turno si applicano prima di qualsiasi acquisizione, anche se la parte da correggere richiede ancora identificazione. Una richiesta mista può terminare in più rami. Per le voci personali già salvate la fonte da autorizzare è la voce corrente del proprietario. Il testo di origine ha un controllo distinto.
 
 | Componente logico | Ruolo nel monolite modulare sul server | Stato di cui risponde |
 |---|---|---|
@@ -135,7 +135,7 @@ Userei tre momenti diversi. Il comando esplicito, la rettifica, la pausa e il di
 | Caso | Comportamento iniziale proposto | Controllo visibile |
 |---|---|---|
 | Richiesta esplicita chiara su classe abilitata a basso impatto | Applicare direttamente se l’ordine è già sufficiente e il servizio è autorizzato. | Breve ricevuta con cosa vale, fino a quando e come modificarla. |
-| Dichiarazione stabile non formulata come comando | Valutare automaticamente pertinenza e possibile riuso dipendente dalla fonte. Per renderla autonoma serve una base di adozione adeguata. | Distinguere ciò che è stato detto da una regola adottata. |
+| Dichiarazione stabile non formulata come comando | Valutare automaticamente pertinenza e ammissione per famiglia. Salvare il dato autorizzato nel profilo senza dipendenza dal dialogo. | Distinguere il valore riferito da una regola operativa adottata. |
 | Segnale ripetuto e reversibile | Se la famiglia è attiva e le prove sono indipendenti, possibile stima debole e correggibile. | Mostrare ragione e incertezza quando incide sul consiglio. Nessun vincolo rigido implicito. |
 | Eccezione a termine | Limitare all’istanza, al lavoro o all’intervallo indicato. | Data o condizione di fine. Ritorno alla regola ancora valida. |
 | Categoria sensibile, terzo, ambito ambiguo o effetto rilevante | Escludere l’ammissione automatica generica. Usare il percorso specifico se esiste ed è autorizzato. | Domanda puntuale solo quando può cambiare legittimamente la decisione. |

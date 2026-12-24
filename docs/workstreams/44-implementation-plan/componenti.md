@@ -472,7 +472,7 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 **Perimetro** — `C/history.py change, preferences.py, contratti context/retrieval`
 
-**Stato G18.** La revoca della fonte ritira le dichiarazioni dipendenti. Le regole adottate autonomamente restano gestibili in [Conoscenza personale](../../frontend/app-shell/memory.md). Restano da completare la ricostruzione di tutti i sostegni, il trattamento delle ipotesi e la rettifica transitiva. [Scenari aperti](registro.md#memoria-h09).
+**Stato G18.** Nel candidato precedente la revoca della chat ritira le dichiarazioni dipendenti. [D1](chiusura-ai-conoscenza.md#d1) richiede di rendere indipendente ogni voce salvata e revocare solo il collegamento al dialogo. Le regole adottate autonomamente restano gestibili in [Conoscenza personale](../../frontend/app-shell/memory.md). Restano da completare la ricostruzione di tutti i sostegni, il trattamento delle ipotesi e la rettifica transitiva. [Scenari aperti](registro.md#memoria-h09).
 
 **Intervento** — Separare candidato, fatto operativo e regola adottata. Tempo di validità e di conoscenza, sostegni indipendenti, blocco sincrono del riuso e pulizia tracciata. Rispettare oblio esteso.
 

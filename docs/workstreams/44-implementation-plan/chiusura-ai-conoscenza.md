@@ -1,0 +1,124 @@
+# 44 · Completamento congiunto di Chat AI e conoscenza personale
+
+[Registro e fronte attivo](registro.md#completamento) · [Componenti](componenti.md) · [42/43](../../architecture/ai/README.md) · [45–47](../../architecture/personal-knowledge/README.md) · [Perimetro D1–D5](../../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#perimetro-operativo) · [Verifiche](verifiche.md)
+
+Questa pagina è parte del 44. Ordina il lavoro fra i due domini e fornisce criteri di uscita. Il [registro](registro.md) resta l’unica sede degli stati esecutivi. Non ripartire dall’audit storico B00, non trattare B14 come prova globale e non sostituire i contratti integrali con questa guida.
+
+<a id="ripresa"></a>
+
+## 1. Ripresa sul ramo effettivo
+
+1. Sul ramo `codex/phase-2-ai` verificare HEAD locale e remoto, stato e differenze del worktree, aggiornamenti concorrenti, istruzioni di AGENTS e [standard di test](../../development/testing-standard.md). Preservare il lavoro di altre sessioni. Confrontare con [b57e99bcf](https://github.com/MattiaRubino/dante/commit/b57e99bcfcb4c7b7d8fe1b164e5723d43a28f6a8) per individuare eventuali implementazioni successive. Non importare di nuovo il ramo di ricerca.
+2. Leggere il [fronte H09](registro.md#memoria-h09), le righe [C09/AC09](registro.md#h09), il [passaggio con H08](registro.md#ponte-memoria), il [raccordo delle responsabilità](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) e le relative specifiche. H09 si chiude insieme ai suoi produttori e consumatori. Mantenere anche tutte le righe aperte degli altri profili.
+3. Per ogni incremento registrare **prima** la differenza osservabile sul candidato e l’asserzione che la rileva. Se il comportamento esiste, provare e riusare il percorso attuale. Se manca, intervenire sul titolare. Se è condizionato, registrare condizione, parte realizzabile e primo impedimento. Un rinvio circoscritto non blocca le altre righe.
+4. Dopo ogni incremento aggiornare nel 44 le sole righe toccate, indicando requisito e caso, file e nome della prova, ambiente e sostituti, revisione, comando, risultato, primo residuo e condizione di ripresa. Per gli ID K e PK usare riferimenti nella medesima evidenza del caso AI collegato, oppure una voce dedicata nel registro quando manca un equivalente. Non creare un secondo stato per lo stesso lavoro.
+
+### Controllo della base documentale
+
+Al riferimento sopra, il conteggio delle righe operative del registro dà il quadro seguente. È una fotografia delle evidenze registrate, da ricalcolare alla ripresa. Le percentuali storiche nel registro riguardano altre revisioni.
+
+| Identificativi | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO |
+|---|---:|---:|---:|---:|---:|
+| C | 180 | 6 | 0 | 156 | 18 |
+| AC | 484 | 220 | 0 | 131 | 133 |
+| V | 50 | 14 | 0 | 32 | 4 |
+| A–I | 9 | 0 | 2 | 7 | 0 |
+| Totale | 723 | 240 | 2 | 326 | 155 |
+
+I 48 contratti K e i 135 casi PK ampliano la copertura da dimostrare. Le specifiche comuni C09 mantenute nel 46 hanno gli stessi ID del 43. Nessun doppio conteggio, nessun credito automatico per corrispondenza tematica. Per H09 risultano 17 contratti in corso anche se 46 dei 52 casi AC09 hanno un riscontro nel proprio perimetro.
+
+<a id="primo-incremento"></a>
+
+<a id="d1"></a>
+
+## 2. Primo incremento · conservare il dato dopo la cancellazione della chat
+
+**Prima priorità.** [D1](../../architecture/personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1) è approvata. Attuare il [contratto di persistenza e migrazione](../../architecture/personal-knowledge/46-personal-knowledge-lld/02-postgresql.md#d1) con i [casi di accettazione](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d1). Alla base della tabella precedente la semantica era diversa. Per il nuovo requisito il registro riapre AC09-05 e AC09-45. Il conteggio storico non è trasferibile.
+
+1. Seguire [Home](../../../apps/backend/src/dante/modules/chat/history.py) → [Memory](../../../apps/backend/src/dante/modules/memory/owner.py) → [puntatori v4](../../../apps/backend/src/dante/modules/memory/declarations.py), lettori e [profilo](../../frontend/app-shell/memory.md). Cercare tutti gli usi di register_declaration, retract_last_declaration, withdraw_chat e forget_chat. Il produttore possiede la voce. La chat resta una provenienza facoltativa dopo il salvataggio.
+2. Caratterizzare in [test_personal_memory.py](../../../apps/backend/tests/integration/database/test_personal_memory.py) il caso test_personal_knowledge_survives_chat_isolation_and_requires_live_sources. Controllare separatamente il testo di una vecchia risposta e il valore ottenuto con una nuova domanda. L’assenza di «12» non dimostra la presenza di «13». Conservare le garanzie di ritiro della fonte, esclusioni, rettifica, blocco e isolamento. Applicare la procedura del repository per i test superati dal nuovo requisito.
+3. Provare «in ufficio pranzo alle 12», correzione a 13, eliminazione della conversazione, nuova chat e lettura dal profilo anche senza modello. Entrambi leggono 13 senza testo originario. Dopo oblio della voce nessuna ora. Invertire l’ordine ed eseguire anche senza correzione. Dimostrare l’esito di competizione tra salvataggio e ritiro, la ripresa da copia e la migrazione di un proprietario senza recupero retroattivo.
+4. Per nome, appellativo e altezza seguire Account e distinguere dato già salvato, ingresso effettivamente supportato e conflitto con dati esistenti. Non dichiarare disponibile un riconoscitore generale per analogia. D5 resta interdetta. Controllare A, D, V11, C09-03/04/10/13/14/16/17, AC09-05/45 e i casi PK collegati prima di aggiornare gli esiti.
+
+### Secondo incremento · una sessione reale
+
+Riprendere C09-01–04 e 09–12 con un caso che attraversa Home e Temporal. Usare [47.4 §4](../../architecture/personal-knowledge/47-personal-knowledge-integration/04-guida-codex.md), [47.5 §3](../../architecture/personal-knowledge/47-personal-knowledge-integration/05-guida-integrata.md) e [K43–48](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md). Il risultato minimo è una domanda precisa su una singola attività registrata. Questo percorso non dipende dalla creazione di nuovi strumenti o dal completamento delle ricorrenze in chat.
+
+| Passo | Cosa deve osservare la prova |
+|---|---|
+| Acquisizione | A e B sono attività omonime della persona. C appartiene a un altro account. Senza riferimento univoco Home chiarisce solo fra A e B. Con selezione verificata di A legge soltanto lo scopo richiesto |
+| Calcolo | S su A dura 45 minuti, pausa di 10. Un impegno soltanto previsto non aggiunge tempo. Risposta locale di 35 minuti con periodo e natura della misura, senza richiesta al modello |
+| Indipendenza | Racconto, doppia vista e sintesi della stessa S non aggiungono minuti né diventano una preferenza. Una vista sintetica prova soltanto il contratto di ingresso |
+| Correzione | Modificare la pausa a 5 nel produttore. Una nuova chat, anche isolata dalle sintesi, può leggere 40 tramite riferimento autorizzato. «Quella» senza riferimento richiede chiarimento. Una risposta tardiva da 35 non torna corrente |
+| Ritiro | Ritirare la chat conserva S. Ritirare S invalida le proiezioni dipendenti. Nessuna riapparizione da indice o cache. Una fonte indisponibile non prova tempo nullo |
+| Rischio di estensione | Con 60 minuti dichiarati sull’intera settimana e copertura parziale, distinguere 40 registrati da 60 riferiti. Non produrre 100 né introdurre una sessione mancante |
+
+Ispezionare [chat/facts.py](../../../apps/backend/src/dante/modules/chat/facts.py), [temporal/recorded_total.py](../../../apps/backend/src/dante/modules/temporal/recorded_total.py) e [temporal/recording_evidence.py](../../../apps/backend/src/dante/modules/temporal/recording_evidence.py). Il primo percorso aggrega per mese. Il lettore per riferimenti è un punto di riuso per attività, con i limiti di [47.7](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md). Prima di produrre un totale per serie, dimostrare come chiudere l’insieme delle occorrenze incluse. Per la sola durata attiva di una persona usare l’unione degli intervalli pertinenti. Non trasferire al modello il compito di sommare le sessioni.
+
+<a id="sequenza"></a>
+
+## 3. Proseguire fino alla chiusura del perimetro applicabile
+
+| Ordine e profili | Lavoro osservabile | Uscita e dipendenze |
+|---|---|---|
+| 1 · H05–09, H15–16 | Completare D1 e il percorso della sessione, verificare ricezione, lingua, vincoli e autorità per parte. Prima della conferma cambiare l’oggetto o un qualificatore. Ripetere dopo risposta persa | C09-01–04 e 10, K01–04, K07, K43–45. Una sola ricevuta valida, nessun effetto residuo da testo riportato, nessuna preferenza da un comando di calendario. Percorsi A/B/D |
+| 2 · H08–10, H19–20, H24 | Unificare nel proprietario controlli di ammissione, gestione del profilo, regole datate, letture in chat e ritiro. Verificare anche la consegna differita e il cambio di generazione mentre il lavoro è pendente | C09-05–08 e 13–17, K05–12, K31–34 e K39–42. Applicare divieti alla ricerca, al calcolo, all’invio e alla pubblicazione. Provare stato prima e dopo riapertura. Percorsi A/D/G/H |
+| 3 · H06–10, H12–13, H15–16 | Estendere la **lettura** a serie, sottosessioni e risultati. Separatamente estendere il **comando** di ricorrenza per termine civile. Usare la regola del dominio e la stessa conferma della serie | K46–48 e PK123–135. Conteggio, data finale e durata della singola seduta distinti. Nessun frazionamento artificiale per aggirare il limite del parser. Nessuna ripianificazione implicita. Percorsi B/D/E |
+| 4 · H09–14 | Completare C09-09–12 su basi miste. Separare pratica, esito di obiettivo, deduzione da scelte libere, adozione e adattamento. Riesaminare il comportamento dopo correzione, divieto o perdita di prova | K06, K18–22, K35–38. Un orario imposto non produce un voto. Una preferenza nuova non modifica una serie già accettata. Nessun ciclo da una proposta che rientra tra le prove. Percorsi C/D/E |
+| 5 · H17–24 | Collegare controllo del destinatario, autorizzazione al modello, costo, quota, capacità, ripresa e diagnostica. Provare perdita di risposta, arresto, eventi fuori ordine e ricostruzione dopo revoca | Nessun nuovo invio a fronte di esito incerto senza riconciliazione. Vietata la riapertura su una versione anteriore a un ritiro non riconciliato. Separare infrastruttura locale, simulazione ed esercizio. Percorsi B/C/F/G/H |
+| 6 · H01–04, H25–26 e verifica di tutti i profili | Ricomporre [requisiti](registro.md#requisiti), [famiglie](registro.md#famiglie), [componenti](registro.md#componenti), [profili](registro.md#profili), [varianti](registro.md#varianti), [percorsi](registro.md#percorsi) e casi PK sulla stessa base. Rivedere le regressioni dipendenti e il ritorno alla versione precedente | Chiudere solo il perimetro dimostrato. Dichiarare stati e differenze osservabili di A–I, regressioni, limiti di misurazione e funzionalità condizionate. Nessuna attivazione di produzione per effetto del completamento locale |
+
+L’ordine governa le dipendenze. I rischi di accesso, perdita di dati, doppio effetto o ripristino di un divieto si correggono appena emergono. Valgono sempre [il controllo dei cicli](cicli-automazioni.md) e le garanzie dell’intero 42/43.
+
+Prima di ampliare il riconoscimento delle ricorrenze controllare [K45/K47](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md#serie-lunghe) e le [varianti PK123–127](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md#serie-lunghe). Il limite di 62 date locali del singolo checkpoint è distinto dal limite del parser.
+
+### Controllo puntuale degli scoperti
+
+- **H09.** AC09-09/29/43/44 includono dipendenze da importazioni documentali rinviate. Dimostrare le parti locali con fonti reali disponibili e mantenere aperto il resto. AC09-12 riguarda la modalità temporanea rinviata. AC09-50 richiede custodia indipendente e ripristino operativo con H19/H20/H24. La simulazione locale non ha quel valore probatorio.
+- **Altri contratti.** Alla base esaminata le 18 righe C in TODO sono C10-06, C13-07, C15-04/06/07, C19-07/08, C20-04/08, C21-07, C23-02/05/07, C24-08/09, C25-03/05 e C26-07. Leggere ogni riga con il contratto completo. Prima di rimandare una prova operativa, implementare e verificare quanto possibile localmente. Non trascurare i contratti in corso o i casi che richiedono correzioni trasversali.
+- **Confini esterni.** Conservare i rinvii già deliberati, inclusi voce e documenti ove indicato nel registro. Gli strumenti dei Mondi restano futuri produttori. Qualificare gli adattatori con dati sintetici senza rivendicare la disponibilità dello strumento reale. Le azioni a pagamento, gli ambienti esterni, le prove distruttive e la validazione finale rinviata richiedono i rispettivi presupposti.
+
+<a id="copertura-pk"></a>
+
+## 4. Instradamento completo delle verifiche PK
+
+Ogni numero ha una riga di ingresso nella tabella. Leggere sempre il caso completo nella sua sede. Le suite indicate sono punti di partenza da controllare e, se necessario, estendere. Non attestano copertura attuale. Se uno scenario attraversa più proprietari, la prova deve osservare anche il confine fra loro. I contratti indicati sono l’insieme da consultare e non sostituiscono le associazioni puntuali del caso.
+
+[PK01–33](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) · [PK34–69](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) · [PK70–119](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) · [PK120–135](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md)
+
+| Casi PK | Contratti pertinenti | Sede da verificare e limite da osservare |
+|---|---|---|
+| 01–05 | K01–04, K06, K43–44 | [test_turn_orchestration.py](../../../apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py) e [test_personal_memory.py](../../../apps/backend/tests/integration/database/test_personal_memory.py). Soggetto, uso del profilo e controprova. La prova di esclusione resta distinta dalla futura scrittura D2 |
+| 06–08 | K02–05, K09, K45 | [test_personal_memory.py](../../../apps/backend/tests/integration/database/test_personal_memory.py) e [memory-settings.test.tsx](../../../apps/web/src/features/access/ui/memory-settings.test.tsx). Origine, conferma, rettifica e sopravvivenza dopo ritiro |
+| 09–13 | K03–05, K31–34 | [test_memory_rules.py](../../../apps/backend/tests/unit/modules/intelligence/test_memory_rules.py) con Home e PostgreSQL. Precedenza e durata al confine, nessuna modifica indiretta della serie |
+| 14–15 | K06, K09, K36–37 | [test_choice_evidence.py](../../../apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py) e profilo. Separare proposta da voto E2, ripresentazione dopo veto e cambio lingua |
+| 16–21 | K01–06, K27–32 | [test_private_read_policy.py](../../../apps/backend/tests/unit/modules/intelligence/test_private_read_policy.py) e Home. Dimostrare limiti su terzi, materiale protetto, disponibilità e omonimie. D5 limita la parte positiva |
+| 22–25 | K07–10, K45, K48 | PostgreSQL, [test_chat_retrieval.py](../../../apps/backend/tests/integration/database/test_chat_retrieval.py) e [test_home_chat.py](../../../apps/backend/tests/integration/database/test_home_chat.py). Due transazioni, fonte indisponibile, identità dell’operazione e revoca prima della consegna |
+| 26–33 | K08–12, K39–42 | [home-chat.spec.ts](../../../apps/web/e2e/auth/home-chat.spec.ts), profilo, recupero e [B14](registro.md#esito-b14). Verificare anche la divergenza tra prova locale ed export, ripristino operativo o destinazione esterna |
+| 34–46 | K13–18, K23–26 | Contratti sintetici per i nove strumenti e controlli trasversali. [test_objective_measurements.py](../../../apps/backend/tests/unit/temporal/test_objective_measurements.py) riguarda le misure native. Annotare la mancanza del produttore reale |
+| 47–50 | K14–16, K19, K43–45 | Primo incremento Home, memoria e ingresso simulato. Negazione, traduzione, rettifica e conferma scaduta devono dare effetti diversi |
+| 51–56 | K17–20, K47 | [test_session_hierarchy.py](../../../apps/backend/tests/integration/temporal/test_session_hierarchy.py), [test_session_pause_resume.py](../../../apps/backend/tests/integration/temporal/test_session_pause_resume.py), [test_session_recording_editor.py](../../../apps/backend/tests/integration/temporal/test_session_recording_editor.py) e [test_planned_session_execution_link.py](../../../apps/backend/tests/integration/temporal/test_planned_session_execution_link.py). Separare tempo personale, sessione aperta, incertezza e tentativi |
+| 57–59 | K17–19, K27–30, K34 | [test_objective_recurring_instance_scope.py](../../../apps/backend/tests/integration/temporal/test_objective_recurring_instance_scope.py) e [test_objective_verification_recurring.py](../../../apps/backend/tests/integration/temporal/test_objective_verification_recurring.py). La riconciliazione richiede asserzioni aggiuntive per le fonti extra |
+| 60–69 | K07–09, K12, K21–22 | [test_private_suggestions.py](../../../apps/backend/tests/integration/database/test_private_suggestions.py), ritiro ed elaborazione differita. Confrontare ordine di arrivo e generazioni. Dichiarare esattamente quando lo strumento è simulato |
+| 70–79 | K23–26 | Contratto del produttore, validatore e persistenza se attivata. Verificare anche collisioni di schema, formule cicliche, dipendenze condivise e migrazione interrotta |
+| 80–89 | K27–30 | Risoluzione mirata, concorrenza PostgreSQL, ritiro e ricostruzione. Verificare il veto transitivo prima di introdurre un archivio di riconciliazione |
+| 90–99 | K31–34 | Regole personali e controlli temporali nativi. Distinguere storia ricostruibile, simulazione e decisione effettivamente tracciata |
+| 100–109 | K35–38 | [test_session_estimates.py](../../../apps/backend/tests/unit/modules/intelligence/test_session_estimates.py), [test_adaptation_sources.py](../../../apps/backend/tests/integration/database/test_adaptation_sources.py) e prove sulle scelte. Correzione fuori finestra, campioni contaminati e astensione |
+| 110–119 | K39–42 | Profilo e browser. Verificare nuova pagina, cache, revoca, stato accessibile e cambio account. Operazioni massive ed export seguono la propria attivazione |
+| 120–123 | K43–45 | Regia, proprietario nativo e conferma persa in condizioni di errore. Verificare che un blocco di memoria non annulli un comando indipendente autorizzato |
+| 124–126 | K45, K47 | [test_atomic_recurring_source_authoring.py](../../../apps/backend/tests/integration/temporal/test_atomic_recurring_source_authoring.py), [test_routine_event_recurrence_authoring.py](../../../apps/backend/tests/integration/temporal/test_routine_event_recurrence_authoring.py), [test_protected_availability.py](../../../apps/backend/tests/integration/database/test_protected_availability.py) e Home. Distinguere caratterizzazione del limite attuale e capacità di destinazione |
+| 127–132 | K46–47 | [test_recurring_instance_edit_scope_boundary.py](../../../apps/backend/tests/integration/temporal/test_recurring_instance_edit_scope_boundary.py), [test_home_read_transactions.py](../../../apps/backend/tests/integration/temporal/test_home_read_transactions.py) e prove di registrazione. Nuova chat, riferimenti, cambio di serie e completezza su più pagine |
+| 133–135 | K47–48 | [test_context_contracts.py](../../../apps/backend/tests/unit/modules/intelligence/test_context_contracts.py), controlli di lettura e browser. Confrontare risposta locale, proiezione autorizzata, revoca e taglio del budget |
+
+Per i casi sulle strutture future si può provare ora l’interdizione di una promozione indebita o l’interfaccia con dati sintetici. Registrare separatamente il residuo in condizioni reali. Un adattatore futuro non giustifica un nuovo servizio in produzione. Per una famiglia attiva coprire sempre l’uso positivo e il divieto, il riuso e il ritiro.
+
+<a id="uscita"></a>
+
+## 5. Consegna al proprietario
+
+1. **Durante lo sviluppo** seguire lo [standard di test](../../development/testing-standard.md), la corrispondenza con il registro macchina e i controlli strutturali del repository. Eseguire i test mirati ammessi per unità, PostgreSQL isolato, API, client e browser interessati. Per modifiche fisiche aggiornare migrazioni forward, Dictionary e controlli di accesso. Per cambi d’interfaccia rispettare la generazione dei client. Non indebolire le asserzioni per ottenere un esito positivo.
+2. **Prima della chiusura del codice** confrontare tutti gli identificativi delle fonti con quelli trattati. Cercare casi senza proprietario, comportamenti esposti solo in una simulazione, percorsi morti, modelli o effetti invocati senza necessità, copie riattivabili dopo ritiro e dipendenze circolari. Riconciliare la [lista delle anomalie precedenti di B14](registro.md#esito-b14) sulla nuova revisione. Per le ricorrenze includere ordine dei lock, retry e assenza di doppio commit. Il vecchio 503 durante modifica della singola occorrenza di un evento non ha una causa SQL dimostrata nella traccia storica.
+3. **Prima della validazione finale** fissare il candidato con SHA, albero e schema reali. Riportare cosa manca per la prova integrale e attendere il via finale del proprietario già previsto in B14. Non riutilizzare permessi passati per chiamate a pagamento o per ambienti diversi. Una prova di sviluppo mirata non autorizza il rilascio o il merge.
+4. **Dopo il via** eseguire il percorso di verifica applicabile previsto dallo standard e ricomporre i nove casi A–I sulla medesima base. Distinguere le prove aggiuntive di recupero fisico, carico, qualità con provider e rilascio. Se una regressione richiede una correzione, indicare il nuovo SHA e riaprire le prove dipendenti. Uno stato storico positivo non è trasferibile automaticamente.
+
+Il resoconto finale deve distinguere **Chat AI**, **conoscenza personale**, **integrazione fra le due** e **condizioni operative**. Per ciascuna riportare funzionalità raggiungibili, evidenze per revisione, esclusioni decise, residui tecnici, primo limite e responsabile. Per ogni prova usare gli esiti dello standard, separati dagli stati di implementazione del registro. In presenza di una parte essenziale non provata non dichiarare completato l’intero sistema. Se resta soltanto un rinvio esplicito, indicare con precisione il perimetro locale chiuso e il requisito che rimane aperto.

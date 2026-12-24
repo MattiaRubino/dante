@@ -16,7 +16,7 @@ La vista privata [Account → Profilo → Conoscenza personale](../../../fronten
 | «Che cosa applichi per inglese venerdì?» | Vista risolta per dimensione, giorno, condizione, priorità e provenienza. Rendere distinguibile una sospensione dall’assenza di una regola. |
 | «Perché mi hai suggerito quell’orario?» | Base della decisione quando disponibile e ancora accessibile. Distinguere opzioni praticabili, offerte, preferenza, vincolo, stima e criterio di spareggio. |
 | «Dove è usata questa informazione?» | Ambiti autorizzati, dipendenze operative note, suggerimenti pendenti e destinazioni tecniche ricostruibili. Non promettere visibilità interna su un elaboratore remoto opaco. |
-| «Che cosa rimane se elimino questa chat?» | Ipotesi dipendenti, stime da ricalcolare, regole autonome, oggetti operativi, eventuali incarichi e loro dipendenze. Non rivelare risorse private altrui. |
+| «Che cosa rimane se elimino questa chat?» | Elencare le voci personali salvate che restano, gli oggetti operativi indipendenti e le ipotesi o sintesi che richiedono il dialogo. Non esporre contenuto escluso. |
 | «Posso correggerlo o toglierlo?» | Azioni per la famiglia, conseguenza, periodo, eventuali altri oggetti coinvolti e stato dell’operazione richiesta. |
 
 Ogni voce riusabile presenta valore comprensibile, tipo, soggetto, scopo, provenienza ancora consultabile, data di validità, eventuale conflitto e controllo. Una stima riporta l’incertezza in termini significativi, ad esempio «basata su tre sessioni confrontabili, due registrazioni incomplete». Non introdurre percentuali prive di calibrazione. Distinguere «questa fonte era disponibile al modello» da «questa regola ha determinato il risultato».
@@ -29,7 +29,9 @@ Ogni voce riusabile presenta valore comprensibile, tipo, soggetto, scopo, proven
 
 ## C09-14 · Significato dei comandi
 
-**Decisione del titolare.** «Anzi, non salvare questo» riferito senza ambiguità alla dichiarazione immediatamente precedente ritira il collegamento senza conferma. Serve la stessa fonte diretta, ancora attiva, mai corretta e disponibile alla testa del ramo. Nessun recupero di dichiarazioni superate. La cancellazione di un comportamento già adottato richiede invece riepilogo e conferma.
+[Decisione D1](../../personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1) · [Scrittura e revoca](../../personal-knowledge/46-personal-knowledge-lld/02-postgresql.md#d1). Distinguere oggetto, autorizzazione, operazione e ricevuta della chat da quelli della voce personale. «Elimina questa chat» non equivale a «dimentica quello che sai su di me». Per «cancella tutto» con più bersagli plausibili chiedere il perimetro.
+
+**Decisione del titolare.** «Anzi, non salvare questo» riferito senza ambiguità alla dichiarazione immediatamente precedente ritira la sola voce appena registrata senza conferma, preservando la conversazione. Serve la stessa fonte diretta, ancora attiva, mai corretta e disponibile alla testa del ramo. Nessun recupero di dichiarazioni superate. La cancellazione di un comportamento già adottato richiede invece riepilogo e conferma.
 
 | Espressione | Perimetro da risolvere | Conseguenza |
 |---|---|---|
@@ -43,7 +45,7 @@ Ogni voce riusabile presenta valore comprensibile, tipo, soggetto, scopo, proven
 | «Annulla il cambio di durata per Inglese da lunedì» | Attività, campo e data del cambio ancora futuro. | Mostrare il valore e la decorrenza. Dopo conferma rimuovere soltanto quel cambio, comprese le sue correzioni. Preservare valore corrente, altri campi e altre date. |
 | «Dimentica la preferenza di inglese» | Una proprietà, eccezione o insieme identificato. | Rimuovere la voce richiesta e bloccare la sua ricostruzione dalla stessa origine. Se base ed eccezione hanno conseguenze diverse, risolvere il perimetro prima della rimozione ampia. |
 | «Dimentica tutto quello che sai su questo argomento» | Oggetto, famiglie, fonti, derivati, usi ed eventuali destinazioni. | Rendere visibile il perimetro esteso. Applicare ritiro e protezione dalla ricostruzione. Distinguere esplicitamente le fonti operative ancora esistenti. |
-| «Elimina la chat» | Conversazione selezionata e derivati dipendenti. | Cancellazione della fonte secondo il proprietario. Ricalcolo selettivo. Nessuna cancellazione automatica di appuntamenti o regole indipendenti. |
+| «Elimina la chat» | Solo conversazione selezionata e derivati che ne dipendono. | Recidere i collegamenti esplicativi e ricalcolare i derivati misti. Nessun ritiro delle informazioni già salvate nel profilo, incluse rettifiche e voci automatiche. Nessun cambiamento dell’agenda. |
 | «Ferma anche l’avviso» | Incarico identificato e revisione. | Usare stop_watch e riferire lo stato effettivo secondo [C05-03](05-contratti.md#c05-03). |
 
 La [matrice delle fonti e degli scopi](raccordi.md#fonti) precisa la differenza tra sospensione della memoria, esclusione puntuale e ritiro della fonte, inclusa la ricostruzione delle giustificazioni alternative. L’archiviazione di una chat non equivale automaticamente a ritiro. L’applicazione deve precisare le fonti ancora consultabili nella modalità scelta. Un comando ambiguo di larga portata non deve causare una cancellazione indiscriminata. Quando si riconosce con certezza una richiesta restrittiva, bloccare intanto l’uso interessato nel lavoro corrente e chiedere la sola distinzione necessaria per l’effetto permanente.

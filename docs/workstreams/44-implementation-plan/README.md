@@ -1,5 +1,7 @@
 # 44 · Piano di implementazione Dante AI
 
+**Ripresa per Codex** · [Completamento congiunto di Chat AI e conoscenza personale](chiusura-ai-conoscenza.md). Partire da [D1](chiusura-ai-conoscenza.md#d1) e mantenere il [registro](registro.md#completamento) come unica fonte di avanzamento.
+
 **Conoscenza personale · [indice 45–47](../../architecture/personal-knowledge/README.md) · [riesame e lacune](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md).** Nel completamento integrato conservare le chiavi C09 e la [matrice AC09](../../architecture/personal-knowledge/47-personal-knowledge-integration/02-raccordo.md). Usare gli scenari PK come requisiti aggiuntivi per il percorso autorizzato. Il loro inserimento documentale non aggiorna i conteggi o la qualifica del registro.
 
 > **[Completamento integrato in corso](registro.md#completamento) · B00–B14 restano evidenze locali. Validazione finale rinviata.** [Stato e handoff](b00.md) · [Mappa di implementazione](componenti.md) · [Confronto dei 180 contratti](contratti-b00.md) · [Produttori](produttori.md) · [Roadmap esecutiva e transizione](transizione.md) · [Riscontri](riscontri-b00.md). Aggiornare questo piano temporaneo e l’handoff a ogni blocco. Le schede conservano la sequenza e le condizioni del 44 di origine. I collegamenti B00 portano ai riscontri sul candidato.

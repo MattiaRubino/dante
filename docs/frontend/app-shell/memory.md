@@ -1,5 +1,7 @@
 # Conoscenza personale e memoria delle chat
 
+**Decisione D1 da implementare.** [Separazione fra chat e dati personali](../../architecture/personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1). La cancellazione di una chat lascia gestibili tutte le informazioni già salvate. Il candidato precedente usa ancora il turno per gli orari. [Verifiche richieste](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d1). Le indicazioni seguenti descrivono il comportamento di destinazione salvo dove indicato.
+
 Per il disegno della consultazione estesa vedere [45.10](../../architecture/personal-knowledge/45-personal-knowledge-hld/10-gestione.md) e [K39–42](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md). Le nuove viste e le operazioni massive rimangono proposte. Questa pagina descrive il comportamento del candidato.
 
 [Home e chat](../home/chat.md) · [Controlli della memoria](../../architecture/ai/43-low-level-design/09-controllo.md#c09-13) · [Stato H09](../../workstreams/44-implementation-plan/registro.md#memoria-h09)
@@ -18,11 +20,11 @@ Per ogni attività la vista indica durata in minuti e fascia oraria, regola di b
 
 ## Dichiarazioni, deduzioni e divieti
 
-Dante valuta le nuove informazioni personali senza chiederti di attivare la raccolta. Una dichiarazione resta legata alla fonte. Il contenuto occasionale resta nella conversazione. I divieti esistenti continuano a valere. Un’eventuale disattivazione precedente delle dichiarazioni è conservata come blocco della famiglia interessata. Nessun recupero retroattivo.
+Dante valuta le nuove informazioni personali senza chiederti di attivare la raccolta. Ogni informazione personale salvata rimane nel profilo anche se elimini la chat. Il contenuto occasionale resta nella conversazione. I divieti esistenti continuano a valere. Un’eventuale disattivazione precedente delle dichiarazioni è conservata come blocco della famiglia interessata. Nessun recupero retroattivo.
 
 **Copertura attuale.** Gli orari abituali distinguono sveglia, alzata, colazione, pranzo, cena e ora di coricarsi. Una voce può valere in generale, a casa, in ufficio o il venerdì. Sono inoltre disponibili le preferenze e le fasce escluse per attività. Il riconoscimento di altre informazioni personali, comprese le categorie sensibili, richiede il rispettivo percorso di dominio.
 
-- **Dichiarazioni** mostra tipo, condizione, orario, chat di origine e data. Per esempio «Sveglia · a casa · 09:00». Una nuova dichiarazione aggiorna soltanto il tipo e la condizione indicati. Puoi correggere l’orario o rimuovere il collegamento dopo conferma. Una correzione resta vincolata alla fonte. Eliminare la fonte più recente non riattiva l'orario precedente.
+- **Dichiarazioni** mostra tipo, condizione, orario e data. Il collegamento alla chat di origine compare solo se ancora disponibile e autorizzato. Per esempio «Sveglia · a casa · 09:00». Una nuova dichiarazione aggiorna soltanto il tipo e la condizione indicati. Puoi correggere l’orario o rimuovere la voce dopo conferma. La correzione resta anche se elimini la chat. Rimuovere la voce non ripristina il vecchio orario.
 - **Deduzioni** mostra l’orario di pranzo comune quando le dichiarazioni su casa e ufficio concordano. «Non dedurlo più» conserva i due orari separati e impedisce di ricavare di nuovo l’orario comune, anche cambiando lingua.
 - In **Deduzioni** puoi trovare una fascia per un’attività. Dante deve aver visto almeno 6 scelte concordi tra piani equivalenti in 3 settimane diverse negli ultimi 90 giorni, anche con l’ordine invertito. «Usa come preferenza» apre il riepilogo. La conferma salva solo la fascia di base, anche per le altre chat. Una preferenza già presente o una fascia vietata impediscono la proposta. Una scelta obbligata o un orario già in agenda non bastano.
 - **Divieti** distingue «Orari abituali», «Preferenze di fascia oraria delle attività» e acquisti. Per correggere o eliminare una sola voce usa i comandi della voce. Il blocco di «Orari abituali» elimina dopo conferma tutti gli orari personali, compresi quelli condizionali. Se avevi già vietato alcuni tipi, puoi vedere quali sono e scegliere se estendere o rimuovere quei divieti.
@@ -30,7 +32,7 @@ Dante valuta le nuove informazioni personali senza chiederti di attivare la racc
 
 Un messaggio inviato durante la pausa delle sintesi resta escluso dalle sintesi successive anche dopo la riattivazione. La pausa non rimuove le dichiarazioni personali dirette.
 
-Il riuso richiede una fonte disponibile nel ramo corrente. «Isola chat» impedisce lo scambio di sintesi. La conoscenza personale resta disponibile anche fra due chat isolate. Ad esempio, se scrivi «In ufficio pranzo alle 12», puoi chiedere l’orario in un’altra chat. Dante controlla la dichiarazione di origine e usa solo l’orario pertinente. Un commento come «oggi è Capodanno» resta nella sua conversazione.
+Per consultare un messaggio serve un ramo accessibile. Per usare un dato salvato serve una voce personale valida e ammessa. «Isola chat» impedisce lo scambio di sintesi. La conoscenza personale resta disponibile anche fra due chat isolate. Ad esempio, se scrivi «In ufficio pranzo alle 12», puoi chiedere l’orario in un’altra chat. Dante controlla la voce nel profilo e usa solo l’orario pertinente. Un commento come «oggi è Capodanno» resta nella sua conversazione.
 
 ## Fasce escluse per attività
 
@@ -38,7 +40,7 @@ In ogni attività, «Fascia esclusa» indica il divieto espresso in chat e quand
 
 ## Cambiare idea
 
-Subito dopo una dichiarazione come «In ufficio pranzo alle 12», «Anzi, non salvare questo» rimuove automaticamente quel solo collegamento se è ancora intatto. Il messaggio resta nella chat. Una domanda, una citazione, un altro turno nel mezzo o una correzione da Conoscenza personale impediscono il ritiro implicito.
+Subito dopo una dichiarazione come «In ufficio pranzo alle 12», «Anzi, non salvare questo» ritira automaticamente quel solo dato appena salvato se è ancora intatto. Il messaggio resta nella chat. Una domanda, una citazione, un altro turno nel mezzo o una correzione da Conoscenza personale impediscono il ritiro implicito.
 
 Per una preferenza adottata, «Per Inglese non preferisco più la sera, ora preferisco la mattina» mostra sera → mattina e chiede conferma. Se non indichi una nuova fascia Dante propone di rimuovere soltanto quella di base. Durata ed eccezioni restano indipendenti.
 
@@ -64,8 +66,8 @@ Per le voci già adottate, ogni cancellazione mostra il perimetro e richiede con
 |---|---|
 | Rimuovi | Per la voce attuale elimina il campo scelto e le sue versioni precedenti. Per una voce futura elimina solo il cambio a quella data e le sue correzioni. Le eccezioni autonome e gli altri cambi programmati restano validi. |
 | Dimentica attività oppure «Dimentica Inglese» in chat | Tutte le preferenze dell’attività, compresi divieti orari, eccezioni, cambi programmati, versioni superate e legami di provenienza. L’attività resta in calendario. |
-| Dimentica tutte le informazioni personali elencate | Le stesse informazioni per ogni attività dell’account, incluse le pagine non ancora caricate, e i collegamenti alle dichiarazioni con le relative correzioni. Restano i permessi e i divieti di memorizzazione e deduzione. I divieti orari delle attività vengono eliminati. |
+| Dimentica tutte le informazioni personali elencate | Le stesse informazioni per ogni attività dell’account, incluse le pagine non ancora caricate, e le dichiarazioni elencate con le relative correzioni. Restano i permessi e i divieti di memorizzazione e deduzione. I divieti orari delle attività vengono eliminati. |
 
-Restano separati cronologia dei messaggi, dati Temporal, monitoraggi confermati e ricevute tecniche prive dei valori. Per eliminare i messaggi occorre eliminare la chat. Eliminare soltanto la chat toglie i riferimenti alla conversazione e alle copie che ne dipendono. Una preferenza confermata autonomamente rimane gestibile.
+Restano separati cronologia dei messaggi, dati Temporal, monitoraggi confermati e ricevute tecniche prive dei valori. Per eliminare i messaggi occorre eliminare la chat. Eliminare soltanto la chat toglie i riferimenti alla conversazione e alle copie che ne dipendono. Tutte le informazioni personali salvate rimangono gestibili, incluse dichiarazioni e correzioni.
 
 Se la memoria cambia altrove, la vista richiede una nuova lettura. In caso di esito incerto controllare lo stato corrente prima di ripetere una modifica. Nessun apprendimento automatico da discussioni, notifiche, bozze o risposte generate.

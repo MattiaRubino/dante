@@ -176,7 +176,7 @@ Distinguere supporti alternativi, requisiti congiunti e dipendenze di popolazion
 
 ### Eliminare una correzione non equivale a ripristinare il vecchio valore
 
-Se un orario è stato superato e successivamente si elimina la fonte che indicava il nuovo valore, distinguere tre casi. Una sospensione a termine lascia tornare la base ancora valida alla propria scadenza. Una rettifica che aveva invalidato il vecchio significato non lo rende di nuovo vero con la sua eliminazione. Una revoca esplicita di tutte le preferenze non deve riattivare una versione precedente o una copia. Quando è lecito conservare la sola condizione di superamento, usarla per impedire il ripiego. Se manca una base affidabile per ricostruire il valore corrente, lasciare il campo ignoto e risolverlo solo quando serve.
+Prima identificare ciò che viene ritirato. Per [D1](02-postgresql.md#d1) eliminare la chat non elimina l’orario salvato né una sua correzione. Per una revoca o una scadenza che riguarda la voce personale stessa distinguere tre casi. Una sospensione a termine lascia tornare la base ancora valida alla propria scadenza. Una rettifica che aveva invalidato il vecchio significato non lo rende di nuovo vero con la sua eliminazione. Una revoca esplicita di tutte le preferenze non deve riattivare una versione precedente o una copia. Quando è lecito conservare la sola condizione di superamento, usarla per impedire il ripiego. Se manca una base affidabile per ricostruire il valore corrente, lasciare il campo ignoto e risolverlo solo quando serve.
 
 ### Sequenza di ritiro
 

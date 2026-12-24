@@ -37,7 +37,7 @@ Mostrare il valore effettivo prima della regola sottostante. Prevedere data e fu
 
 | Comando | Spiegazione prima dell’azione | Vincolo |
 |---|---|---|
-| Correggi | Cambia il dato indicato o apri la fonte che lo governa | Precisare intervallo e ricadute. La correzione di una dichiarazione rimane legata alla fonte |
+| Correggi | Cambia il dato indicato o apri il dominio che lo governa | Precisare intervallo e ricadute. Il dato personale resta correggibile anche dopo l’eliminazione della chat |
 | Solo questa volta | Modifica l’uso in corso | Disponibile solo dove il chiamante supporta un’eccezione locale |
 | Non dedurlo più | Indica quale deduzione verrà impedita e per quali attività | Per le fasce attuali il rifiuto interessa tutte le attività. La dichiarazione esplicita resta possibile |
 | Non memorizzare questo tipo | Elenca ciò che verrà rimosso e ciò che resterà | Per il blocco delle fasce conservare durate e divieti espliciti. Nessun recupero automatico dopo lo sblocco |

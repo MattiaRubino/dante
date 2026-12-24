@@ -35,7 +35,7 @@ Il procedimento applica il [criterio di ammissione C09-03](12-ammissione-famigli
 |---|---|---|
 | Nessun contributo o solo impiego nel compito | Nessuna nuova memoria durevole | Chiamante conclude o chiede chiarimento |
 | Fatto già nativo | Riferimento lecito se necessario, altrimenti rilettura | Produttore governa ogni correzione |
-| Dichiarazione dipendente | Collegamento revocabile alla prova ammessa | Dominio personale verifica nuovamente la fonte |
+| Dichiarazione personale ammessa | Valore tipizzato presso il proprietario, riferimento conversazionale facoltativo | Dominio personale verifica la voce e i permessi. Solo per mostrare il testo verifica anche il turno |
 | Regola da adottare | Proposta temporanea se consentita. Nuova regola solo con gesto e ricevuta previsti | Proprietario della regola |
 | Calcolo o ipotesi | Ricalcolo alla richiesta. Proiezione soltanto con bisogno, versioni e ritiro dimostrati | Lettore o derivazione autorizzata |
 | Revoca, blocco o rettifica | Disposizione minima e invalidazione della base pertinente | Comando del proprietario, K09 e C09-15–17 |
@@ -51,11 +51,24 @@ Usare la [mappa fisica di 46.2](02-postgresql.md) e le [condizioni di 46.5](05-p
 | Turno che propone una serie | Stato della proposta e della presentazione in chat | Conferma sul ramo, attore, zona e revisione mostrati. Dopo applicazione rileggere il proprietario per lo stato corrente |
 | Routine accettata | Routine e regola Temporal, occorrenze e relativi collegamenti | ID del produttore e stati materiali. Una cancellazione del racconto non annulla la serie |
 | Sessione corretta | Tentativo e pause nativi, legame con la pianificazione se presente | La correzione può spostare la finestra, la grana o l’esito anche se la durata totale rimane identica |
-| «In ufficio pranzo alle 12» ammesso | Controllo della dichiarazione e riferimento alla fonte nel percorso attuale | Verificare ramo, disponibilità della fonte e divieti alla lettura. D1 resta aperta per l’eventuale adozione autonoma |
+| «In ufficio pranzo alle 12» ammesso | Valore F06 per persona, tipo e condizione. [D1](02-postgresql.md#d1) | Leggere la revisione personale anche se la chat è eliminata. Il testo resta accessibile solo finché esiste ed è autorizzato |
 | Preferenza accettata per un’attività | Regola per campo, eventuali supporti e ricevuta di modifica | Distinguere il ritiro di una prova da quello della regola secondo l’autonomia effettivamente acquisita |
 | Campo di uno strumento futuro | Valore e definizione presso lo strumento | Nessun turno fittizio. K26 per evoluzione, K30 per separazione, K34 per invalidazione |
 
 Per scritture locali applicare [C09-10](14-consolidamento-ritiro.md#c09-10). Il retry verifica identità della richiesta, impronta, versione e diritto di ricevere l’esito. Non ripetere una mutazione per riparare una risposta persa. Fra proprietari distinti usare il contratto di effetto esistente, conservare l’esito per parte e leggere di nuovo prima di riprovare. Un aggiornamento nativo confermato seguito da un fallimento della derivazione mantiene l’esito nativo. Sospendere la derivazione e recuperarla per revisione, senza una seconda esecuzione. Per una richiesta esplicitamente atomica priva di supporto rifiutare prima del primo effetto.
+
+<a id="serie-lunghe"></a>
+
+### K45 e K47 · Dalla conferma della serie al riferimento per la lettura
+
+[Analisi e casi PK123–127](../47-personal-knowledge-integration/07-revisione.md#serie-lunghe). Specifica interna per il percorso autorizzato. Nessuna nuova API pubblica è presupposta.
+
+1. **Interpretazione.** Separare intervallo di ricorrenza, numero di occorrenze, termine civile esclusivo e durata della singola seduta. Il campo storico `minutes` trasporta qui un conteggio. Convertirlo esplicitamente al confine. Una durata in anni non è un numero fisso di settimane. Chiarire eventuali ambiguità su tipo di oggetto, partenza, fine e zona prima dell’anteprima.
+2. **Anteprima.** Usare lo stesso valutatore di Temporal per regola, ancoraggio, fuso, politica su ora mancante o ripetuta, eccezioni ammesse e limite dell’orizzonte. Per conteggio determinare l’ultima data valida. Per termine civile non spostare il limite per compensare date saltate. Se il calcolo eccede i limiti mostrare solo l’estensione dimostrabile oppure rifiutare prima di scrivere. Vincolare la conferma all’attore, versione mostrata, qualificatori e specifica effettiva. Un mutamento rilevante richiede una nuova anteprima.
+3. **Creazione.** Una richiesta, una sola operazione idempotente e un solo produttore nativo. Verificare la ricevuta di creazione con tipo proprietario, riferimento reale alla serie e stato materiale. Legare la risposta applicata al risultato anche dopo retry. Prima di aggiungere dati al contratto Home verificare se basta la ricevuta nativa. Il titolo, il testo generato o l’impronta dell’anteprima non identificano la serie.
+4. **Materializzazione.** Se il dominio consente la generazione su richiesta e garantisce le invarianti necessarie, distinguere regola confermata e grado di materializzazione. Se la creazione richiede tutte le istanze, pianificare finestre contigue semiaperte entro i limiti nativi, sulla sola serie e con identità deterministica per operazione, stato e finestra. Non spezzare la serie. Non usare la variante che attraversa tutte le fonti della persona. Verificare conteggi e unicità delle coordinate, limiti di scansione, numero di risultati e costo cumulato. In modalità conteggio il valutatore può ripartire dall’origine a ogni finestra.
+5. **Errore.** Per il contratto atomico provare il rollback della creazione, delle occorrenze e della ricevuta di successo se fallisce una finestra. Non introdurre commit parziali o transazioni senza limite. Se non si può garantire il contratto, rifiutare prima di mutare. Qualsiasi passaggio a completamento differito richiederebbe stato esplicito, ripresa e requisiti separati. Alla perdita della risposta riconciliare il comando originario prima di riprovare.
+6. **Nuova chat.** Risolvere il riferimento da una selezione autorizzata o dal lettore nativo con disambiguazione. La ricevuta del comando non conferisce accesso permanente. Verificare appartenenza, stato, revisioni e collegamenti fra segmenti prima di K47. K48 riceve soltanto il risultato pertinente. Cancellare la chat di creazione lascia intatta la serie. Dimenticare un’abitudine personale non annulla sessioni o appuntamenti.
 
 <a id="k46"></a>
 

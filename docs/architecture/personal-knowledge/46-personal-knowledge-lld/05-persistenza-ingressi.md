@@ -9,7 +9,7 @@ Disegno logico PostgreSQL da integrare solo dopo il confronto col Dictionary eff
 | Esigenza | Persistenza autorevole | Cosa riceve la conoscenza personale |
 |---|---|---|
 | Inserire una misura in uno strumento | Record tipizzato e versione del campo nello strumento, salvo misura già di proprietà nativa | Riferimento autorizzato e valore minimo al momento dell’uso |
-| Riferire un fatto in chat | Turno secondo contratto chat. Se ammessa, dichiarazione dipendente o decisione separata | Collegamento revocabile oppure riferimento alla regola autonoma |
+| Riferire un fatto in chat | Turno secondo contratto chat. Se ammessa, voce tipizzata presso il proprietario | Valore personale indipendente e collegamento esplicativo revocabile secondo [D1](02-postgresql.md#d1) |
 | Registrare una sessione, un risultato o la partecipazione | Stato materiale e cronologia del proprietario Temporal | Riferimenti, unità e copertura. Nessun clone del calendario |
 | Rileggere lo stesso risultato in più viste | Relazioni della vista verso il proprietario | La stessa identità di episodio e contributo. Nessuna osservazione aggiuntiva |
 | Prendere una decisione sulla base di più fonti | Decisione nel suo proprietario con riferimenti minimi alle versioni determinanti | Spiegazione revocabile secondo K06 e K10 |
