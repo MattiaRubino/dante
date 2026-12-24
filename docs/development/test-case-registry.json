@@ -6225,7 +6225,7 @@
       "suite": "postgresql",
       "contract_id": "AI-ADAPTATION",
       "purpose": "Verify a real Routine cohort, multiple attempts, explicit non-performance and missing evidence separately from its active minutes. Read named Activity time across owners, isolation, disambiguation, corrections and withdrawal. Verify interleaved withdrawal, pause and resume before deferred delivery, authenticated PostgreSQL recording projections before and after timing revisions, parent and child overlap, explicit non-performance and a memory stop.",
-      "invariant": "Rejecting period inference leaves independent counts available. Incomplete units have no duration, cascaded absence is one decision, and stale or unauthorized projections cannot be delivered.",
+      "invariant": "An unset pause preserves historical preferences without authorizing recording estimates. Rejecting period inference leaves independent counts available. Incomplete units have no duration, cascaded absence is one decision, and stale or unauthorized projections cannot be delivered.",
       "status": "QUALIFIED"
     },
     {

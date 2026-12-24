@@ -26,32 +26,51 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [viste giornaliera e puntuale](#viste-mezzogiorno), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [permesso separato per le stime](#permesso-stime), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
 | [Scenari AC](#profili) | 484 | 239 | 2 | 114 | 129 | 0 |
-| [Varianti V](#varianti) | 50 | 18 | 0 | 28 | 4 | 0 |
+| [Varianti V](#varianti) | 50 | 19 | 0 | 27 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **263** | **4** | **305** | **151** | **0** |
+| **Chat AI** | **723** | **264** | **4** | **304** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 8 | 19 | 58 | 50 | 0 |
 | **Conoscenza personale** | **183** | **8** | **19** | **97** | **59** | **0** |
-| **Totale** | **906** | **271** | **23** | **402** | **210** | **0** |
+| **Totale** | **906** | **272** | **23** | **401** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 148 | 11 | 86 | 2 | 0 | 99 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 149 | 11 | 85 | 2 | 0 | 98 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **271** | **23** | **402** | **210** | **0** | **635** |
+| **Totale** | **723** | **183** | **906** | **272** | **23** | **401** | **210** | **0** | **634** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="permesso-stime"></a>
+
+### Tappa 1 · Permesso separato per le stime
+
+**Scarto V09 su `f5e3c5181`.** Il lettore interno di stime presume che la richiesta sia già autorizzata. Con pausa mai impostata, provare che la preferenza storica resta leggibile ma l’assenza di una decisione sulla nuova famiglia impedisce di consultare le registrazioni. Ricontrollare accesso, finalità e versione alla consegna.
+
+**Esito V09.** [G19](componenti.md#g19) · [lettore](../../../apps/backend/src/dante/modules/chat/adaptation.py) · [prova PostgreSQL](../../../apps/backend/tests/integration/database/test_adaptation_sources.py) `test_unset_pause_never_grants_new_recording_estimates`. Su `f5e3c5181` più prova, la sentinella intercettava una consultazione senza permesso. Dopo la correzione la preferenza di 35 minuti resta leggibile con pausa nulla. Per la stima occorre una decisione esplicita del chiamante sulla famiglia, persona, account, sessione, occasioni, periodo, scadenza e generazione correnti. Gli istanti sono confrontati in UTC anche nell’ora ripetuta.
+
+Assenza o sostituzione del permesso, scadenza, pausa, ripresa con vecchia decisione e cambio di sessione non autorizzano la rilettura. Il permesso corrente non sostituisce i controlli di appartenenza di Temporal. Il logout su una seconda connessione dopo la lettura impedisce la consegna. Nessun aggiornamento della revisione personale durante la stima. La concessione è fornita da un chiamante sintetico. Il lettore è interno, nessun emittente pubblico, nessuna nuova impostazione, nessuna estrazione in background. Le letture di sessione richieste direttamente conservano il proprio percorso.
+
+**Prove.** WSL Ubuntu, PostgreSQL 18.6 isolato, schema `20261224_229`. Da `apps/backend` primo comando 1 FAIL poi 1 PASS, 9 esclusi. Secondo comando 39 PASS inclusi gli ulteriori controlli su ora ripetuta e appartenenza, sessioni e scelte.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_adaptation_sources.py -k unset_pause
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_adaptation_sources.py tests/unit/modules/intelligence/test_{session_estimates,choice_evidence}.py
+```
+
+Ruff check, format --check e mypy sui due file Python modificati PASS. E2E e B14 NOT_RUN.
 
 <a id="viste-mezzogiorno"></a>
 
@@ -1640,7 +1659,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | V06 | [AC07-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | B03, B11 | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Resta la delega. |
 | V07 | [AC15-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | B03, B11 | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Resta la delega. |
 | V08 | [AC15-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | B03, B11 | VERIFIED | [B11](#esito-b11) · [B03](#esito-b03) e oc16 con preparazione inclusa e destinazione rivalidata. |
-| V09 | [AC09-39](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | IN PROGRESS | [B08](#esito-b08) · Pausa e revoca. [B10](#esito-b10) invalida stime e ordinamento. Estrazione esclusa. |
+| V09 | [AC09-39](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | VERIFIED | [Permesso stime](#permesso-stime) · Pausa nulla, preferenza storica, diniego prima della fonte, ricontrollo alla consegna e logout. |
 | V10 | [AC09-13](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | VERIFIED | [Scadenza locale alle 12](#viste-mezzogiorno) · Agenda giornaliera e confronto alle 10 e alle 12 anche in ordine inverso. |
 | V11 | [AC09-45](../../architecture/ai/43-low-level-design/09-accettazione.md#casi) | B01, B08–B10 | IN PROGRESS | [Ritiro misto](#ritiro-misto) · Risposta sopravvissuta senza promozione, regola autonoma facoltativa. Il legame nella prova è costruito. Qualificare la discendenza persistente. |
 | V12 | [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | B01, B08–B10 | IN PROGRESS | [B01](#esito-b01) · Autorizzazione separata e soli intervalli al consumatore. [B10](#esito-b10) mantiene le stime nella richiesta. Altre superfici escluse. |

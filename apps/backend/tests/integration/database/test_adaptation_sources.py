@@ -11,6 +11,7 @@ from tests.integration.database.watch_support import Scenario, owner_scene
 from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.chat.adaptation import (
+    RecordingGrant,
     Review,
     current_frontier,
     declared,
@@ -63,6 +64,20 @@ def review(s: Scenario, *refs: NativeRef) -> Review:
     return Review(cohort, tuple((ref, START) for ref in refs), datetime.now(UTC) + DAY)
 
 
+async def permit(s: Scenario, request: Review) -> RecordingGrant:
+    """Simulate a separate owner decision over the exact request and current generation."""
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        return RecordingGrant(
+            uuid7(),
+            owner.account_ref,
+            s.ctx.principal.auth_session_ref,
+            owner.memory_generation,
+            3600,
+            request,
+        )
+
+
 async def test_real_correction_replaces_paused_duration_and_stop_blocks_delivery(
     scene: Scenario,
 ) -> None:
@@ -71,8 +86,9 @@ async def test_real_correction_replaces_paused_duration_and_stop_blocks_delivery
     ref = await create(s, "measure:main")
     request = review(s, ref)
     sessions = SessionApplication(s.factory)
+    grant = await permit(s, request)
     async with s.factory.begin() as db:
-        initial = await describe_recordings(db, s.ctx, request)
+        initial = await describe_recordings(db, s.ctx, request, grant=grant)
         assert initial.result.observed == 0
         assert initial.result.missing == 1
         planned = await db.scalar(
@@ -104,8 +120,8 @@ async def test_real_correction_replaces_paused_duration_and_stop_blocks_delivery
         pause_ranges=[],
     )
     async with s.factory.begin() as db:
-        assert await recheck(db, s.ctx, initial, request) is None
-        before = await describe_recordings(db, s.ctx, request)
+        assert await recheck(db, s.ctx, initial, grant) is None
+        before = await describe_recordings(db, s.ctx, request, grant=grant)
         assert before.result.active == 50
         assert before.result.occupied == 60
         assert before.result.observed == 1
@@ -122,11 +138,11 @@ async def test_real_correction_replaces_paused_duration_and_stop_blocks_delivery
         pause_ranges=[],
     )
     async with s.factory.begin() as db:
-        assert await recheck(db, s.ctx, before, request) is None
-        after = await describe_recordings(db, s.ctx, request)
+        assert await recheck(db, s.ctx, before, grant) is None
+        after = await describe_recordings(db, s.ctx, request, grant=grant)
         assert after.result.typical == 60
     async with s.factory.begin() as db:
-        assert await recheck(db, s.ctx, after, request) is not None
+        assert await recheck(db, s.ctx, after, grant) is not None
         assert await recheck(db, s.ctx, after, None) is None
         await apply(
             db,
@@ -137,9 +153,9 @@ async def test_real_correction_replaces_paused_duration_and_stop_blocks_delivery
             datetime.now(UTC),
         )
     async with s.factory.begin() as db:
-        assert await recheck(db, s.ctx, after, request) is None
+        assert await recheck(db, s.ctx, after, grant) is None
         with pytest.raises(PermissionError):
-            await describe_recordings(db, s.ctx, request)
+            await describe_recordings(db, s.ctx, request, grant=grant)
 
 
 async def test_cascaded_skip_counts_once_and_explicit_memory_is_independent(
@@ -169,8 +185,9 @@ async def test_cascaded_skip_counts_once_and_explicit_memory_is_independent(
             ),
             now,
         )
+    grant = await permit(s, request)
     async with s.factory.begin() as db:
-        view = await describe_recordings(db, s.ctx, request)
+        view = await describe_recordings(db, s.ctx, request, grant=grant)
         assert view.result.not_performed == 1
         assert view.result.observed == 0
         assert view.result.typical is None
@@ -190,6 +207,7 @@ async def test_cascaded_skip_counts_once_and_explicit_memory_is_independent(
             ),
             datetime.now(UTC),
         )
+    refreshed = await permit(s, request)
     async with s.factory.begin() as db:
         comparison = Comparison(
             actor, uuid7(), uuid7(), uuid7(), uuid7(), ("am", "pm"), activity=ref
@@ -200,16 +218,19 @@ async def test_cascaded_skip_counts_once_and_explicit_memory_is_independent(
             )
             is None
         )
-        assert await recheck(db, s.ctx, view, request) is None
-        assert (await describe_recordings(db, s.ctx, request)).result.not_performed == 1
-        with pytest.raises(PermissionError):
-            await describe_recordings(
-                db, s.ctx, replace(request, cohort=replace(request.cohort, subject=uuid7()))
-            )
-        with pytest.raises(PermissionError):
-            await describe_recordings(
-                db, s.ctx, replace(request, opportunities=((uuid7(), START),))
-            )
+        assert await recheck(db, s.ctx, view, grant) is None
+        assert (
+            await describe_recordings(db, s.ctx, request, grant=refreshed)
+        ).result.not_performed == 1
+        # A separate grant cannot substitute for Temporal's own ownership checks.
+        for invalid in (
+            replace(request, cohort=replace(request.cohort, subject=uuid7())),
+            replace(request, opportunities=((uuid7(), START),)),
+        ):
+            with pytest.raises(PermissionError):
+                await describe_recordings(
+                    db, s.ctx, invalid, grant=replace(refreshed, request=invalid)
+                )
 
 
 @pytest.mark.parametrize("operation", ["pause", "delete"])
@@ -243,15 +264,16 @@ async def test_deferred_count_drops_stale_inputs_before_delivery(
             ),
             now,
         )
+    grant = await permit(s, request)
     started, release = asyncio.Event(), asyncio.Event()
 
     async def worker() -> bool:
         async with s.factory.begin() as db:
-            prior = await describe_recordings(db, s.ctx, request)
+            prior = await describe_recordings(db, s.ctx, request, grant=grant)
         started.set()
         await release.wait()
         async with s.factory.begin() as db:
-            return await recheck(db, s.ctx, prior, request) is not None
+            return await recheck(db, s.ctx, prior, grant) is not None
 
     def forbidden(*args: object) -> None:
         pytest.fail("stale worker read the old population")
@@ -766,3 +788,145 @@ async def test_open_routine_reports_only_the_proven_month_without_creating_activ
             text("SELECT count(*) FROM dante.activity_intention WHERE self_person_ref=:actor"),
             {"actor": actor},
         )
+
+
+async def test_unset_pause_never_grants_new_recording_estimates(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.chat import adaptation
+    from dante.modules.chat.preferences import applicable
+
+    s = scene
+    ref = await create(s, "measure:unset")
+    request = review(s, ref)
+    now = datetime.now(UTC)
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        assert owner.memory_paused is None
+        await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(),
+                action="EDIT",
+                target=ref,
+                expected=None,
+                zone=s.ctx.effective_zone_id,
+                changes=(
+                    FieldChange(weekly=False, dimension="minutes", operation="SET", minutes=35),
+                ),
+            ),
+            now,
+        )
+
+    def forbidden(*args: object) -> None:
+        pytest.fail("unapproved recording read")
+
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        assert owner.memory_paused is None
+        day = (now + DAY).date()
+        assert await applicable(db, s.ctx, {ref}, day, now, True) == {ref: "35 min"}
+        with monkeypatch.context() as blocked:
+            blocked.setattr(adaptation, "recordings", forbidden)
+            with pytest.raises(PermissionError, match="recording basis unavailable"):
+                await describe_recordings(db, s.ctx, request)
+
+    grant = await permit(s, request)
+    async with s.factory.begin() as db:
+        initial = await describe_recordings(db, s.ctx, request, grant=grant)
+        assert initial.result.missing == 1
+        assert await recheck(db, s.ctx, initial, grant) is not None
+        owner = await locked(db, s.ctx)
+        assert owner.memory_paused is None
+        revision = owner.memory_revision
+        assert owner.memory_generation == grant.generation
+        with monkeypatch.context() as blocked:
+            blocked.setattr(adaptation, "recordings", forbidden)
+            from zoneinfo import ZoneInfo
+
+            repeated = datetime(2026, 10, 25, 2, 30, tzinfo=ZoneInfo("Europe/Rome"))
+            first = replace(request, opportunities=((ref, repeated),))
+            second = replace(request, opportunities=((ref, repeated.replace(fold=1)),))
+            assert first != second
+            with pytest.raises(PermissionError, match="recording basis unavailable"):
+                await describe_recordings(db, s.ctx, second, grant=replace(grant, request=first))
+            expired = replace(request, expires=now - MIN)
+            with pytest.raises(PermissionError, match="recording basis unavailable"):
+                await describe_recordings(db, s.ctx, expired, grant=replace(grant, request=expired))
+            for invalid in (
+                None,
+                replace(grant, account=uuid7()),
+                replace(grant, session=uuid7()),
+                replace(grant, generation=grant.generation + 1),
+                replace(
+                    grant, request=replace(request, cohort=replace(request.cohort, family=uuid7()))
+                ),
+                replace(grant, request=replace(request, opportunities=((uuid7(), START),))),
+            ):
+                assert await recheck(db, s.ctx, initial, invalid) is None
+                with pytest.raises(PermissionError, match="recording basis unavailable"):
+                    await describe_recordings(db, s.ctx, request, grant=invalid)
+            assert await recheck(db, s.ctx, initial, replace(grant, decision=uuid7())) is None
+        assert owner.memory_revision == revision
+
+    for action in ("PAUSE", "RESUME"):
+        async with s.factory.begin() as db:
+            changed = await apply(
+                db,
+                s.ctx,
+                MemoryChange.model_validate(
+                    {
+                        "request": uuid7(),
+                        "action": action,
+                        "expected": revision,
+                        "zone": s.ctx.effective_zone_id,
+                    }
+                ),
+                now,
+            )
+            revision = changed.current
+        latest = await permit(s, request)
+        with monkeypatch.context() as blocked:
+            blocked.setattr(adaptation, "recordings", forbidden)
+            async with s.factory.begin() as db:
+                assert await recheck(db, s.ctx, initial, grant) is None
+                assert await recheck(db, s.ctx, initial, latest) is None
+                for stale in (None, grant):
+                    with pytest.raises(PermissionError, match="recording basis unavailable"):
+                        await describe_recordings(db, s.ctx, request, grant=stale)
+                if action == "PAUSE":
+                    with pytest.raises(PermissionError, match="recording basis unavailable"):
+                        await describe_recordings(db, s.ctx, request, grant=latest)
+                    assert not await applicable(db, s.ctx, {ref}, day, now, True)
+                else:
+                    assert await applicable(db, s.ctx, {ref}, day, now, True) == {ref: "35 min"}
+
+    async with s.factory.begin() as db:
+        fresh = await describe_recordings(db, s.ctx, request, grant=latest)
+        assert await recheck(db, s.ctx, fresh, latest) is not None
+
+    # End the real session after Temporal has returned, before the final access check.
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from dante.context.contracts import DanteContext
+    from dante.modules.temporal.recording_evidence import Recordings, recordings
+
+    async def logout(db: AsyncSession, ctx: DanteContext, refs: frozenset[UUID]) -> Recordings:
+        source = await recordings(db, ctx, refs)
+        with s.admin() as conn:
+            conn.execute("SET LOCAL lock_timeout = '900ms'")
+            updated = conn.execute(
+                """UPDATE dante.auth_session SET revoked_at=clock_timestamp(),
+                revocation_reason_code='logout' WHERE auth_session_ref=%s AND revoked_at IS NULL""",
+                (ctx.principal.auth_session_ref,),
+            )
+            assert updated.rowcount == 1
+        return source
+
+    async with s.factory.begin() as db:
+        monkeypatch.setattr(adaptation, "recordings", logout)
+        assert await recheck(db, s.ctx, fresh, latest) is None
+    async with s.factory.begin() as db:
+        monkeypatch.setattr(adaptation, "recordings", forbidden)
+        assert await recheck(db, s.ctx, fresh, latest) is None
