@@ -23,7 +23,7 @@ from dante.platform.database.mappings.watches import (
     WatchRevisionRow as Revision,
 )
 
-from .authority import Authority, Owner, WorkError, authorized, guard
+from .authority import Authority, Owner, Policy, WorkError, authorized, guard
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +92,12 @@ async def lookup(
         ):
             raise WorkError("unproven_publication")
     await authorized(db, authority, f, epoch, control=True)
+    # A control-only authority can prove the mandate, never the card.
+    visible = (
+        card is not None
+        and isinstance(authority, Policy)
+        and authority.profile(f, w.watch_ref).can_show_card
+    )
     return Status(
         cmd.clause_ref,
         receipt.recorded_at,
@@ -99,7 +105,7 @@ async def lookup(
         w.revision,
         w.deadline,
         w.state,
-        card.card_ref if card else None,
+        card.card_ref if card and visible else None,
     )
 
 

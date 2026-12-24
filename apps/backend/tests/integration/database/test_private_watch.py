@@ -657,6 +657,102 @@ async def test_stopping_generation_never_stops_a_confirmed_monitor(
     assert (await panel.read(live.ref)).state == stop.current
 
 
+async def test_card_visibility_rechecked_at_receipt_and_badge_delivery(
+    home: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.chat.access import require_interactive
+    from dante.modules.watches import panel, receipts
+    from dante.modules.watches.authority import authorized
+
+    access = Access(home)
+    middle = await prepare(home)
+    q, clause = await offer(home)
+    receipt = await access.panel.confirm(q, clause)
+    await open_slot(home, middle)
+    home.at += 15 * MIN
+    claim = await home.acquire()
+    assert claim
+    sample = await access.calendar.observe(claim)
+    assert await finish(home.factory, access, claim, sample, access.calendar) == "PUBLISHED"
+    item = await access.panel.read(receipt.watch)
+    assert item.card
+    assert await access.panel.unread() == 1
+
+    async def current(authority: Access | Scenario) -> UUID | None:
+        async with home.factory.begin() as db:
+            result = await outcome(db, home.ctx.principal.account_ref, q, authority=authority)
+        read, watch = result.parts
+        assert isinstance(read, ReadPart)
+        assert read.result == "NO_WINDOW"
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == "ACCEPTED"
+        assert watch.current
+        assert watch.current.ref == receipt.watch
+        assert watch.current.state == "PUBLISHED"
+        return watch.current.card_ref
+
+    assert await current(access) == item.card.ref
+    checks = 0
+
+    async def withdraw_at_delivery(*args: Any, **kwargs: Any) -> datetime:
+        nonlocal checks
+        at = await authorized(*args, **kwargs)
+        checks += 1
+        if checks == 2:
+            access.settings = replace(ENABLED, expose=False)
+        return at
+
+    with monkeypatch.context() as patch:
+        patch.setattr(receipts, "authorized", withdraw_at_delivery)
+        assert await current(access) is None
+        assert checks == 2
+
+    assert await current(home) is None
+    for hidden in [
+        replace(ENABLED, revoked=True),
+        replace(ENABLED, source="REMOVED"),
+        replace(ENABLED, expose=False),
+    ]:
+        access.settings = hidden
+        assert await current(access) is None
+        assert (await access.panel.read(receipt.watch)).card is None
+        assert await access.panel.unread() == 0
+
+    access.settings = ENABLED
+
+    async def withdraw_after_lock(*args: Any, **kwargs: Any) -> Any:
+        session = await require_interactive(*args, **kwargs)
+        if kwargs.get("lock"):
+            access.settings = replace(ENABLED, revoked=True)
+        return session
+
+    with monkeypatch.context() as patch:
+        patch.setattr(panel, "require_interactive", withdraw_after_lock)
+        assert await access.panel.unread() == 0
+    assert access.settings.revoked
+    access.settings = ENABLED
+    load_item = Panel._item
+
+    async def withdraw_after_item(*args: Any, **kwargs: Any) -> Any:
+        value = await load_item(*args, **kwargs)
+        access.settings = replace(ENABLED, expose=False)
+        return value
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Panel, "_item", withdraw_after_item)
+        (hidden_item,) = await access.panel.inventory(section="notifications")
+        assert hidden_item.card is None
+        access.settings = ENABLED
+        with pytest.raises(WorkError, match="missing"):
+            await access.panel.opened(receipt.watch, item.card.ref)
+
+    access.settings = ENABLED
+    assert await current(access) == item.card.ref
+    assert await access.panel.unread() == 1
+    assert await counts(home) == (1, 1, 1)
+
+
 async def test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card(
     home: Scenario,
 ) -> None:

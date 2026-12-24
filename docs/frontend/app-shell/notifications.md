@@ -27,6 +27,8 @@ La scheda **Spostamento confermato** mostra all’apertura data, orario conferma
 
 ## Conteggio e confini
 
+Il permesso di mostrare una scheda viene ricontrollato prima della consegna. In caso di ritiro spariscono la scheda, il riferimento nella ricevuta della chat e il contributo al contatore. Un’apertura respinta lascia invariato il dato di lettura. Il titolare ancora autorizzato al controllo può consultare lo stato storico dell’incarico. Una risposta tardiva non sostituisce la revisione corrente. Prima di ulteriori comandi il centro rilegge gli incarichi.
+
 La campanella conta le schede visibili senza prima apertura. **Solo aprire la singola scheda la segna come letta.** Consultare l’elenco, la cronologia o il contatore lascia invariato il dato. Le sessioni dello stesso titolare rileggono lo stesso stato dal server. Aperture ripetute conservano il primo istante. Il dato attesta l’apertura, senza inferire comprensione, preferenze o disinteresse.
 
 Le richieste usano il [client generato](../../../packages/api-client/src/index.ts), sessione, CSRF e riferimenti opachi. I dati della vista restano in memoria per identità e sessione. In caso di risposta incerta si rilegge lo stato. Il [servizio](../../../apps/backend/src/dante/modules/watches/api.py) valida il titolare e la revisione. Il [worker](../../../apps/backend/src/dante/modules/watches/runtime.py) richiede autorità indipendente fornita dall’host. Senza i prerequisiti il server non promette nuovi controlli. Nessun invio esterno, iniziativa spontanea o modifica del calendario.

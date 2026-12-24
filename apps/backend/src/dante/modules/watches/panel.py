@@ -33,6 +33,7 @@ from dante.platform.database.mappings.watches import (
     WatchRevisionRow as Revision,
 )
 
+from . import authority
 from .authority import Fence, Owner, WorkError, authorized, guard, lock_owner
 from .availability import Admission, Policy, question
 from .commands import Control, Mandate, Origin, Receipt, apply, issue
@@ -117,15 +118,22 @@ class Panel:
     async def opened(self, ref: UUID, card: UUID) -> datetime:
         """The verified card is immutable. Record only its first opening."""
         async with self.factory.begin() as db:
-            item = await self._item(db, ref)
+            item, initial = await self._item(db, ref)
             if not item.card or item.card.ref != card:
                 raise WorkError("missing")
-            w, _, now, _ = await self._watch(db, ref)
+            w, fence, now, _ = await self._watch(db, ref)
+            if fence != initial or not self.policy.profile(fence, ref).can_show_card:
+                raise WorkError("missing")
             if now < item.card.decided:
                 raise WorkError("unavailable")
             if w.opened_at is None:
                 w.opened_at = now
             return w.opened_at
+
+    def _visible(self, fence: Fence, ref: UUID, at: datetime) -> bool:
+        if at >= fence.valid_until or self.policy.current(self.owner, fence.epoch) != fence:
+            raise WorkError("unproven_history")
+        return self.policy.profile(fence, ref).can_show_card
 
     async def unread(self) -> int:
         async with self.factory.begin() as db:
@@ -147,17 +155,15 @@ class Panel:
                     )
                 )
             ).all()
-            count = 0
             fences: dict[int, Fence] = {}
-            for ref, epoch in pairs:
+            for _, epoch in pairs:
                 if epoch not in fences:
                     f, _, _ = await self._scope(db, epoch)
                     fences[epoch] = f
-                profile = self.policy.profile(fences[epoch], ref)
-                if profile.expose and not profile.revoked and profile.source != "REMOVED":
-                    count += 1
             await require_interactive(db, self.ctx, self.idle, lock=True)
-            return count
+            # Resolve visibility only after the final wait for the session lock.
+            at = await authority.now(db)
+            return sum(self._visible(fences[epoch], ref, at) for ref, epoch in pairs)
 
     async def cadence(self) -> int | None:
         """Advertise a profile only when the server can also accept and run it."""
@@ -392,17 +398,25 @@ class Panel:
             refs = (await db.scalars(query.order_by(Watch.watch_ref.desc()).limit(limit))).all()
             items = []
             for ref in refs:
-                item = await self._item(db, ref)
+                item, fence = await self._item(db, ref)
                 if (active or section == "monitoring") and item.state != "ACTIVE":
                     continue
-                items.append(replace(item, card=None) if section == "history" else item)
-            return tuple(items)
+                items.append((item, fence))
+            # Earlier items may lose exposure while another item is materialized.
+            at = await authority.now(db)
+            return tuple(
+                replace(item, card=None)
+                if item.card and (section == "history" or not self._visible(fence, item.ref, at))
+                else item
+                for item, fence in items
+            )
 
     async def read(self, ref: UUID) -> Item:
         async with self.factory.begin() as db:
-            return await self._item(db, ref)
+            item, _ = await self._item(db, ref)
+            return item
 
-    async def _item(self, db: AsyncSession, ref: UUID) -> Item:
+    async def _item(self, db: AsyncSession, ref: UUID) -> tuple[Item, Fence]:
         w, f, now, _ = await self._watch(db, ref, stop=True)
         profile = self.policy.profile(f, ref)
         checks = (
@@ -450,12 +464,7 @@ class Panel:
                 missed += max(0, (edge - c.due_at) // step + 1)
             elif c.observed_at and c.state in {"WINDOW", "NO_WINDOW"}:
                 last = max(last, c.observed_at)
-                if (
-                    c.state == "WINDOW"
-                    and profile.expose
-                    and not profile.revoked
-                    and profile.source != "REMOVED"
-                ):
+                if c.state == "WINDOW" and profile.can_show_card:
                     await require_interactive(db, self.ctx, self.idle, lock=True)
                     pub = await db.get(Publication, (*f.owner.key, ref))
                     if not pub or pub.check_ref != c.check_ref:
@@ -495,4 +504,4 @@ class Panel:
             impaired,
             w.failure,
             card,
-        )
+        ), f

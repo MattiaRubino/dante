@@ -3376,6 +3376,14 @@
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
     {
+      "path": "apps/web/src/app-shell/ui/notification-confirmation.test.tsx",
+      "suite": "web-unit-component",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise explicit confirmation in the notification center through the generated client. Delay an earlier confirmation until the deadline has changed, then stop the current revision. Lose a response, refresh pending offers and retrieve the stopped watch in history.",
+      "invariant": "A lost response is not evidence of activation or refusal. Recovery must not repeat the confirmation command, target the old revision or expose controls for a stopped watch.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/web/src/app-shell/ui/global-topbar.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
@@ -6152,7 +6160,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Verify synthetic availability, protected dependencies and localized Chat projections.",
+      "purpose": "Verify synthetic availability, protected dependencies and localized Chat projections. Compare a missing profile, an unconfirmed admission and late answers after a revision, a stop or a disclosure withdrawal.",
       "invariant": "Only complete correlated observations establish absence. Receipts and current authority independently constrain statements about monitoring.",
       "status": "QUALIFIED"
     },
@@ -6208,8 +6216,8 @@
       "path": "apps/backend/tests/integration/database/test_private_watch.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Distinguish a missing branch from unresolved coverage, and a false condition from an ambiguous one. Retry a turn after midnight and a lost admission response, distinguish prior acceptance from a subsequent stop and reject changed content. Exercise the protected Home availability answer, private panel and durable worker across independent PostgreSQL transactions. Reject missing, stale or substituted local calendar bases before any watch offer. Recompute mixed observations after chat withdrawal and retain a separately adopted rule and watch. Exercise a quoted example followed by a missing duration, gaps and folds at both window bounds and a separate monitoring deadline in both languages.",
-      "invariant": "An omitted duration or unresolved wall time never creates a watch or borrows a quoted value. A valid independent read survives an unresolved deadline. Two competing deadline edits have one winner. A generation stop leaves approved work intact. Only an authorized, complete absence can start checks. A current protected window can produce at most one private card, with no agenda changes or recursive work from its publication.",
+      "purpose": "Distinguish a missing branch from unresolved coverage, and a false condition from an ambiguous one. Retry a turn after midnight and a lost admission response, distinguish prior acceptance from a subsequent stop and reject changed content. Exercise the protected Home availability answer, private panel and durable worker across independent PostgreSQL transactions. Reject missing, stale or substituted local calendar bases before any watch offer. Recompute mixed observations after chat withdrawal and retain a separately adopted rule and watch. Exercise a quoted example followed by a missing duration, gaps and folds at both window bounds and a separate monitoring deadline in both languages. Withdraw exposure after publication before returning the receipt, badge and page and before acknowledging the first opening.",
+      "invariant": "A historical publication does not grant current visibility of its card reference or badge. An omitted duration or unresolved wall time never creates a watch or borrows a quoted value. A valid independent read survives an unresolved deadline. Two competing deadline edits have one winner. A generation stop leaves approved work intact. Only an authorized, complete absence can start checks. A current protected window can produce at most one private card, with no agenda changes or recursive work from its publication.",
       "status": "QUALIFIED"
     },
     {

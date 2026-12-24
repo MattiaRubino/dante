@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol, runtime_checkable
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -54,6 +54,52 @@ class Authority(Protocol):
         Return None on lost authority, unknown restore coverage, pending revocation,
         unaccounted outputs, or an incompatible history. No default issuer.
         """
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class Profile:
+    """Independent switches. No authority is recovered from the application database."""
+
+    cadence_minutes: int
+    capacity: int
+    controls: bool = False
+    admit: bool = False
+    check: bool = False
+    publish: bool = False
+    expose: bool = False
+    source: Literal["AVAILABLE", "UNKNOWN", "REMOVED"] = "UNKNOWN"
+    revoked: bool = False
+
+    @property
+    def ready(self) -> bool:
+        return (
+            all(
+                x is True
+                for x in (self.controls, self.admit, self.check, self.publish, self.expose)
+            )
+            and self.revoked is False
+            and self.source == "AVAILABLE"
+            and type(self.cadence_minutes) is int
+            and 0 < self.cadence_minutes <= 1440
+            and type(self.capacity) is int
+            and 0 < self.capacity < 2**63
+        )
+
+    @property
+    def can_show_card(self) -> bool:
+        """A past publication is visible only with a current exposure grant."""
+        return (
+            self.expose is True
+            and self.revoked is False
+            and self.source in {"AVAILABLE", "UNKNOWN"}
+        )
+
+
+@runtime_checkable
+class Policy(Authority, Protocol):
+    def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+        """Local snapshot under the same owner fence. None target means new issuance."""
         ...
 
 

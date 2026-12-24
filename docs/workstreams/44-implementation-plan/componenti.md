@@ -530,6 +530,8 @@ Nessun servizio di monitoraggio autonomo identificato. L’outbox email appartie
 
 **Limite di rientro** — Chiudere nuove ammissioni, proseguire controlli autorizzati, revoca e riconciliazione degli obblighi validi.
 
+**Candidato · [Ricevute e visibilità](registro.md#monitoraggio-esposizione).** Il criterio di esposizione della scheda è condiviso da ricevuta Home, campanella, elenco e apertura. [Conferme e recupero](registro.md#monitoraggio-riscontro) coprono le revisioni tardive e la perdita della risposta sul client.
+
 <a id="g21"></a>
 
 ## 21 · Disponibilità e scrittori equivalenti · REFACTOR

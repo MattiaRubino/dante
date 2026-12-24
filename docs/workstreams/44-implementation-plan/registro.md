@@ -26,32 +26,58 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con i [chiarimenti di disponibilità](#tempo-chiarimenti), l’[ingresso F08](#f08-ingresso) e l’[isolamento delle impostazioni](#profilo-isolamento), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [ritiro dell’esposizione](#monitoraggio-esposizione), la [riconciliazione](#monitoraggio-riscontro), i [chiarimenti di disponibilità](#tempo-chiarimenti), l’[ingresso F08](#f08-ingresso) e l’[isolamento delle impostazioni](#profilo-isolamento), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 229 | 0 | 126 | 129 | 0 |
+| [Scenari AC](#profili) | 484 | 231 | 1 | 123 | 129 | 0 |
 | [Varianti V](#varianti) | 50 | 17 | 0 | 29 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **252** | **2** | **318** | **151** | **0** |
+| **Chat AI** | **723** | **254** | **3** | **315** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 6 | 19 | 59 | 51 | 0 |
 | **Conoscenza personale** | **183** | **6** | **19** | **98** | **60** | **0** |
-| **Totale** | **906** | **258** | **21** | **416** | **211** | **0** |
+| **Totale** | **906** | **260** | **22** | **413** | **211** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 135 | 9 | 100 | 3 | 0 | 112 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 137 | 10 | 97 | 3 | 0 | 110 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **258** | **21** | **416** | **211** | **0** | **648** |
+| **Totale** | **723** | **183** | **906** | **260** | **22** | **413** | **211** | **0** | **646** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), AC09-05/45, V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="monitoraggio-esposizione"></a>
+
+### Tappa 1 · Permesso di mostrare la scheda
+
+**Scarto sul candidato `56f08c801`.** AC07-14. Con una pubblicazione già conclusa, ritirare il permesso di esposizione immediatamente prima della restituzione della ricevuta e del conteggio. Verificare che spariscano anche il riferimento alla scheda e il suo contributo al contatore, conservando lo stato storico e la possibilità di controllo indipendente. Verificare separatamente il caso di un’autorità che può provare la storia ma non i diritti di esposizione. In C07-07 verificare la proiezione IT/EN per AC07-12–15, compreso il profilo di osservazione sconosciuto a canale ammesso.
+
+**Esito AC07-14.** Candidato `56f08c801` più incremento, WSL Ubuntu, schema 229 invariato. [Autorità](../../../apps/backend/src/dante/modules/watches/authority.py), [ricevute](../../../apps/backend/src/dante/modules/watches/receipts.py), [centro](../../../apps/backend/src/dante/modules/watches/panel.py) e [prova PostgreSQL](../../../apps/backend/tests/integration/database/test_private_watch.py). Ente autorizzante simulato, dati, transazioni, controllo della finestra e pubblicazione locali reali. Con `test_card_visibility_rechecked_at_receipt_and_badge_delivery` il primo ritiro restituiva ancora l’identificativo della scheda. Ora il consenso all’esposizione è verificato anche dopo le attese. Per il titolare ancora abilitato a controllare il mandato rimangono ACCEPTED e PUBLISHED. Senza profilo, a esposizione negata, fonte rimossa o revoca, la ricevuta omette il riferimento. Pagina, apertura e contatore applicano lo stesso criterio. La mancata apertura non consuma il non letto. Al ripristino del profilo si ritrova la stessa scheda, un incarico, una pubblicazione e una sola osservazione positiva. Ritiro prima di T3 verificato separatamente da `test_last_gate_after_claim_prevents_forbidden_publication`.
+
+Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_private_watch.py -k card_visibility_rechecked`, FAIL 1 prima (`temp/t1-card-red.log`), PASS 1 dopo (`temp/t1-card-green.log`), poi PASS 1 con revoca tra composizione ed esposizione della pagina e apertura respinta (`temp/t1-card-panel.log`). Dopo la correzione degli import del test richiesta da mypy, ancora PASS 1 (`temp/t1-card-final.log`). Regressione condivisa sotto.
+
+<a id="monitoraggio-riscontro"></a>
+
+### Tappa 1 · Conferma e recupero in Notifiche
+
+**Scarto sul candidato `56f08c801`.** AC07-13 e AC05-16. Dopo la prova PostgreSQL di riconsegna e stop manca la prova del client durante una perdita della risposta. Separare il caso da un rifiuto esplicito di capacità all’atto della conferma. Verificare che il centro rilegga lo stato, senza ripetere operazioni, e che Cronologia mostri l’incarico fermato da un secondo dispositivo.
+
+**Esito sui casi AC07-12–15.** Stessa base della [prova di esposizione](#monitoraggio-esposizione). [Proiezione](../../../apps/backend/tests/unit/modules/intelligence/test_turn_results.py) e [componente](../../../apps/web/src/app-shell/ui/notification-confirmation.test.tsx).
+
+- AC07-12. Una ricevuta di un’altra revisione produce OUTCOME_UNKNOWN. In Notifiche una risposta di conferma della revisione 1 arriva quando il termine è già passato dalle 14 alle 13. Il client rilegge l’incarico e invia l’unico stop sulla revisione 2. `test_competing_deadlines_preserve_one_watch_and_one_publication` verifica il conflitto su PostgreSQL e la pubblicazione unica.
+- AC07-13. `test_disclosure_is_independent_of_admission_recovery` verifica con la lettura A il testo di incertezza, poi ACCEPTED e STOPPED in entrambe le lingue. In Notifiche una risposta persa porta a rilettura e Cronologia mostra «Interrotto» senza seconda conferma. Ripetuto `test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today` sul server. L’integrazione in browser reale resta da verificare.
+- AC07-14. Un turno non più visibile non viene restituito. Il ritiro della visibilità del pannello da solo lascia la lettura consentita. Vedi anche il ritiro durante la consegna sopra.
+- AC07-15. `test_unresolved_observation_profile_preserves_only_the_independent_read` distingue il dubbio sul tipo di avviso dal rifiuto del servizio. In proiezione italiana e inglese la lettura A rimane disponibile e il chiarimento non emette un mandato. Il profilo sconosciuto a canale disponibile è iniettato nel compositore.
+- AC05-16. `test_confirmation_rechecks_source_capacity_and_live_terms` verifica il rifiuto per capacità del servizio e l’assenza di incarichi. La risposta HTTP 409 `watch.capacity` confluisce ancora nell’avviso generico di esito incerto. Testo diverso in attesa del proprietario.
+
+**Regressioni mirate.** Da `apps/backend`, `.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_{turn_results,turn_orchestration}.py tests/integration/database/test_{private_watch,private_suggestions,protected_availability}.py` PASS 122 (`temp/t1-card-regression.log`). Ruff check, Ruff format --check e mypy sui sei file modificati PASS. Da `apps/web`, `pnpm exec vitest run src/app-shell/ui/{notification-confirmation,global-topbar}.test.tsx src/features/home/ui/ai-surface/chat-transport.test.ts` PASS 63 (`temp/t1-notification-regression.log`). Componenti reali, jsdom, apertura modale e HTTP simulati, client generato. Avvisi jsdom per scrollTo nel test della barra. ESLint e Prettier --check sul nuovo test e `pnpm typecheck` PASS. Nessuna chiamata a fornitori esterni, nessun E2E o B14.
 
 <a id="tempo-chiarimenti"></a>
 
@@ -634,7 +660,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC05-13](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-06 | VERIFIED | [B07](#esito-b07) · Account differente e ID inesistente indistinguibili. Correzione del termine e invalidazione della presa precedente. |
 | [AC05-14](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | VERIFIED | [B07](#centro-notifiche) · Due lettori della stessa card dopo D e nuova verifica negativa. Due sessioni web per la stessa scheda, stato di lettura condiviso e verifica manuale distinta. |
 | [AC05-15](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | IN PROGRESS | [B07](#esito-b07) · Nessuna iniziativa o apprendimento dal riscontro. Percorso facoltativo ancora escluso, verificare in B08 e B12. |
-| [AC05-16](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03 | IN PROGRESS | [B07](#esito-b07) · Capacità insufficiente. Nessun incarico e NO_WINDOW storico conservato. Resta da qualificare la resa del rifiuto per capacità nel percorso browser. |
+| [AC05-16](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03 | IN PROGRESS | [Capacità insufficiente](#monitoraggio-riscontro) · NO_WINDOW conservato e zero incarichi. Resta da distinguere il rifiuto certo dalla risposta persa nel centro e qualificare la resa browser. |
 | [AC05-17](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01 | VERIFIED | [Home e ora locale](#tempo-chiarimenti) · Inizio, fine e termine di monitoraggio nei due cambi di ora. Nessuna scelta automatica. Lettura separata conservata. |
 | [AC05-18](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05 | VERIFIED | [B07](#esito-b07) · Versione, generazione e storia non ammesse. Ripresa compatibile con una sola responsabilità. |
 | [AC05-19](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-05 | VERIFIED | [B07](#esito-b07) · Rifiuto alle 13.50, sette slot prima di D, una lacuna e nessuna ottava osservazione. |
@@ -697,10 +723,10 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC07-09](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-01, C07-03 | IN PROGRESS | [B03](#esito-b03) · Testo esterno solo informativo. Trasporto di terzi escluso in [B13](#esito-b13). |
 | [AC07-10](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06 | VERIFIED | [B03](#esito-b03) · Due letture, ordine inverso, doppioni, risultato estraneo e conflitto. |
 | [AC07-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06, C07-07 | VERIFIED | [B03](#esito-b03) · Copertura incompleta distinta da assenza, con e senza avviso. |
-| [AC07-12](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06, C07-07 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
-| [AC07-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07 | IN PROGRESS | [Recupero](#ripetizione-domani) · Conferma senza riscontro e stop prima del recupero. Qualificare anche la resa dell’incertezza prima del recupero. |
-| [AC07-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07, C07-08 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
-| [AC07-15](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-01, C07-04 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [AC07-12](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06, C07-07 | VERIFIED | [Revisione e riconciliazione](#monitoraggio-riscontro) · Esito obsoleto escluso dal compositore. Ricevuta v1 tardiva, rilettura v2 e stop sulla v2. Concorrenza PostgreSQL e client con trasporto simulato. |
+| [AC07-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07 | IMPLEMENTED | [Recupero](#monitoraggio-riscontro) · Incertezza e stop qualificati in componente, proiezione IT/EN e PostgreSQL. Resta la prova unitaria del percorso nel browser reale. |
+| [AC07-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07, C07-08 | VERIFIED | [Ritiro in consegna](#monitoraggio-esposizione) · Accesso al turno, controllo dell’incarico e visibilità della scheda indipendenti. Revoca tra verifica e consegna su PostgreSQL. |
+| [AC07-15](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-01, C07-04 | IN PROGRESS | [Compositore IT/EN](#monitoraggio-riscontro) · Avviso al rilevamento o riepilogo finale con profilo sconosciuto. La Home pubblica offre solo il profilo ammesso di 15 minuti o canale indisponibile. Manca una sorgente distinta di profilo incerto. |
 | [AC07-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-04, C07-08 | VERIFIED | [Ripetizione il giorno dopo](#ripetizione-domani) · Autorità riletta, stato storico e corrente separati, nuova domanda sulla stessa chiave respinta. |
 
 <a id="h08"></a>
