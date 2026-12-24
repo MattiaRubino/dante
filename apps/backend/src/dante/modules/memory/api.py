@@ -35,9 +35,10 @@ def _cursor(
         map(
             str,
             (
-                "memory-target-asc-v1",
+                "memory-target-asc-v2",
                 after,
                 ctx.principal.account_ref,
+                ctx.principal.auth_session_ref,
                 ctx.self_person_ref,
                 revision,
                 generation,
@@ -200,7 +201,8 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
 
 
 @router.post("/list", operation_id="memoryList")
-async def listing(q: MemoryQuery, request: Request, ctx: Context) -> MemoryPage:
+async def listing(q: MemoryQuery, request: Request, response: Response, ctx: Context) -> MemoryPage:
+    response.headers["Cache-Control"] = "no-store"
     idle = get_auth_service(request).session_idle_seconds
     try:
         async with factory(request).begin() as db:
@@ -214,7 +216,10 @@ async def listing(q: MemoryQuery, request: Request, ctx: Context) -> MemoryPage:
 
 
 @router.post("/change", operation_id="memoryApply")
-async def change(q: MemoryChange, request: Request, ctx: Context) -> MemoryResult:
+async def change(
+    q: MemoryChange, request: Request, response: Response, ctx: Context
+) -> MemoryResult:
+    response.headers["Cache-Control"] = "no-store"
     idle = get_auth_service(request).session_idle_seconds
     try:
         async with factory(request).begin() as db:

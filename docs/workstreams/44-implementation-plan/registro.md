@@ -36,18 +36,18 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con le [prove d
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
 | **Chat AI** | **723** | **239** | **2** | **327** | **155** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 38 | 10 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 0 | 14 | 67 | 54 | 0 |
-| **Conoscenza personale** | **183** | **0** | **14** | **105** | **64** | **0** |
-| **Totale** | **906** | **239** | **16** | **432** | **219** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 2 | 15 | 64 | 54 | 0 |
+| **Conoscenza personale** | **183** | **2** | **15** | **102** | **64** | **0** |
+| **Totale** | **906** | **241** | **17** | **429** | **219** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 116 | 4 | 116 | 11 | 0 | 131 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 118 | 5 | 113 | 11 | 0 | 129 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **239** | **16** | **432** | **219** | **0** | **667** |
+| **Totale** | **723** | **183** | **906** | **241** | **17** | **429** | **219** | **0** | **665** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -75,6 +75,21 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con le [prove d
 **K11/K42 e PK118 · prima della modifica.** Le query del profilo sono distinte per account e sessione ma la bozza, la revisione iniziale e il riepilogo di conferma sono nello stato del componente. Aprire una rettifica, cambiare persona o sessione mentre arriva un aggiornamento, consegnare per ultimo il vecchio risultato. La nuova vista non deve mostrare il dato precedente né poterlo salvare.
 
 **Riscontro Web · base `a7a6b19be` più modifiche.** Due FAIL prima della correzione, con titolo privato del primo account ancora nel modulo dopo il cambio. In `memory-settings.test.tsx` i due casi `drops a private editor` distinguono cambio account e sola sessione, con bozza modificata, segnale di sincronizzazione e precedente risposta consegnata per ultima. Il componente ora lega anche lo stato locale ad account, sessione e vista. Gli esiti tardivi di scrittura non devono aggiornare le callback del nuovo editor. In WSL, da `apps/web`, PASS `pnpm exec vitest run src/features/access/ui/{memory-settings,account-settings}.test.tsx` (un file trovato, 22 casi, jsdom e trasporto simulato), `pnpm exec eslint src/features/access/ui/memory-settings{,.test}.tsx` e `pnpm typecheck`. Log locali `temp/t1-profile-red.log` e `temp/t1-profile.log`. Verifica browser e assistiva NOT_RUN.
+
+<a id="profilo-pagine"></a>
+
+**PK50, PK110 e K11 · base `0305fab6c`.** Provare due proposte concorrenti, il sì sulla prima e il replay della seconda dopo un’ulteriore correzione. Confrontare 26 attività e 104 campi fra chat e profilo. Controllare scadenza, inserimento e cambio di sessione tra le pagine. Verificare anche la mancata memorizzazione HTTP di profilo e ricevuta.
+
+**PK10.** Il controllo delle precedenze su singola attività non confronta le altre date. Applicare la stessa sequenza a un’attività materializzata da una routine settimanale e confrontare riferimenti e tre finestre native dopo ogni modifica.
+
+**Proiezione Web.** Consegnare la seconda pagina con la ventiseiesima attività nella stessa revisione e poi in una revisione diversa con trasporto controllato. In presenza di basi diverse il client deve rifiutare l’unione prima del rendering.
+
+**Prove su WSL, schema 227, dati sintetici.** PK50 e PK110 inizialmente PASS nelle sole transazioni di base (`temp/t1-inventory-focus.log`). Nel primo ampliamento la routine senza modello di attività non ha prodotto i tre riferimenti attesi e il client di prova ha composto un URL errato. Registrato in `temp/t1-inventory-red.log`. Corretti il percorso della fixture ASGI e la preparazione con modello esplicito tramite il titolare Temporal. Resta da riesaminare nella tappa 2 la materializzazione di serie create dalla chat. Due FAIL riprodotti su tre casi (`temp/t1-inventory-recheck.log`), cursore valido anche cambiando sessione e intestazione assente sulla lista. Il cursore ora include la sessione. Lista e ricevuta di modifica restituiscono `Cache-Control: no-store`. Nessun cambio del corpo HTTP.
+
+- **PK10 · VERIFIED.** `test_preference_mask_and_removal_leave_materialized_routine_unchanged` applica la rettifica a 30 minuti, la maschera settimanale e la rimozione dell’eccezione. Restano rispettivamente mattina, nessuna fascia e sera. Verificati gli stessi tre riferimenti di attività e le tre finestre Timeline dopo ogni passaggio.
+- **PK50 · VERIFIED.** `test_proposal_changed_in_another_conversation_fences_late_yes_and_replay` su due conversazioni della stessa persona. Rifiutato il sì ai 45 minuti dopo la proposta da 30. Un solo effetto della seconda. Dopo la rettifica a 20 il reinvio recupera il proprio turno e conserva 20.
+- **PK110, K11.** `test_profile_lists_every_field_even_when_chat_summary_is_truncated` confronta 25+1 attività e 104 campi in ordine stabile, 100 righe e indicazione di seguito in chat. Una nuova sessione, la scadenza civile, l’ambito chat e una nuova revisione invalidano il cursore. `test_health_permission_routes_accept_only_the_current_self_and_notice` controlla anche le risposte HTTP senza cache con contesto sostituito. `memory-settings.test.tsx` ha prima riprodotto il mescolamento di pagine (`temp/t1-inventory-web-red.log`). Il client ora rifiuta la continuazione incompatibile. Restano verifiche assistive e browser.
+- **PASS mirato.** Da `apps/backend` su PostgreSQL temporaneo 18.6, `.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py tests/unit/modules/intelligence/test_{memory_rules,private_read_policy}.py` (141 casi, 187,32 s, `temp/t1-inventory-regression.log`). Ruff check e mypy su API e test, dopo riordino import e inclusione del sorgente nel controllo tipi. Da `apps/web`, `pnpm exec vitest run src/features/access/ui/memory-settings.test.tsx src/features/home/ui/ai-surface/chat-transport.test.ts` (78 casi con trasporto controllato, `temp/t1-inventory-web.log`), ESLint sui due file modificati e `pnpm typecheck`. E2E e B14 NOT_RUN.
 
 <a id="memoria-h09"></a>
 
@@ -1442,7 +1457,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [K08](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 4 | IN PROGRESS | Dipendenze e copie | [Ripresa](#pk-ripresa) | Collegare ogni derivato a generazioni e dipendenze. Verificare cache, esportazione e perdita di invalidazione. |
 | [K09](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Ritiro | [Orari](#pk-orari) | Ritiro personale distinto dalla chat. Dimostrare l’interdizione fino a invio, elaborazioni pendenti e copie. |
 | [K10](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 4 | IN PROGRESS | Spiegazione e diagnosi | [Profilo](#pk-profilo) | Origine facoltativa disponibile. Verificare spiegazioni minime senza tracce private anche nei log di errore. |
-| [K11](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Paginazione e sincronizzazione | [Profilo](#pk-profilo) | Cursore per persona, settimana e versione. Esercitare più pagine con filtri, revoca e cambio account. |
+| [K11](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Paginazione e sincronizzazione | [Profilo](#pk-profilo) | [Cursore per persona, sessione, settimana e versione](#profilo-pagine). Esercitare più pagine con filtri, revoca e cambio account. |
 | [K12](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 4 | IN PROGRESS | Ripresa | [Ripresa](#pk-ripresa) | Confronto con impronta indipendente simulato. Provare custodia separata, arresto e riapertura riconciliata. |
 
 #### K13 · Acquisizione
@@ -1533,7 +1548,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK07](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K04, K06, K09 | [Orari](#pk-orari) | [Prova locale](#ingresso-personale) · Deduzione comune, correzione, archivio, ramo e ritiro. Completare il riesame trasversale D1. |
 | [PK08](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K08–10 | [Orari](#pk-orari) | [Prova locale](#ingresso-personale) · Durata indipendente in entrambi gli ordini. Completare le prove trasversali D1. |
 | [PK09](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K01, K03 | [Regole](#pk-regole) | Da lunedì · Ripetere su serie, sola regola, ambiguità e due omonimi senza creare lezioni implicite. |
-| [PK10](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K03, K05 | [Regole](#pk-regole) | Settimana · Modifica della sola durata, maschera, ripristino della base e inventario della serie immutato. |
+| [PK10](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | VERIFIED | K03, K05 | [Regole](#pk-regole) | [Durata, maschera ed eccezione](#profilo-pagine) · Tre attività materializzate e finestre native invariate. |
 | [PK11](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K04–05 | [Regole](#pk-regole) | Divieto serale · Provare 17.30–18.00 e 17.30–18.01 anche con memoria in pausa. |
 | [PK12](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K05, K07 | [Regole](#pk-regole) | Lunedì civile · Unire cambio d’ora, ripetizione in altro fuso e conflitto sulla stessa chiave. |
 | [PK13](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K04–05, K09 | [Regole](#pk-regole) | Rettifica · Confrontare la conoscenza di martedì con mercoledì e impedire recupero dopo il ritiro. |
@@ -1578,7 +1593,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK47](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K14/19/20 | [Mondi](#pk-mondi) | Corsa · Eseguire i dieci passaggi del 46.5 tracciando episodio, quantità, versione ed effetti. |
 | [PK48](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K16/19 | [Ingresso](#pk-ingresso) | Altri 3,2 km · Tenere distinti racconto ed episodio nativo fino alla disambiguazione. |
 | [PK49](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | IN PROGRESS | K16/22 | [Ingresso](#pk-ingresso) | Traduzione · Ripetere la corsa negata e citata controllando anche misure e ipotesi. |
-| [PK50](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | IN PROGRESS | K14/16 | [Ingresso](#pk-ingresso) | Conferma · Modificare la proposta in altra scheda e verificare la ricevuta sul reinvio identico. |
+| [PK50](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | VERIFIED | K14/16 | [Ingresso](#pk-ingresso) | [Due proposte concorrenti](#profilo-pagine) · Sì superato rifiutato, reinvio legato al turno e correzione conservata. |
 | [PK51](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17/18 | [Tempi](#pk-tempi) | Sessione e parte · Provare insieme 35 attivi, 45 trascorsi e 12 della parte senza duplicazione. |
 | [PK52](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17/18 | [Tempi](#pk-tempi) | Sovrapposizione · Dimostrare 90 minuti personali e distinguere i 120 attribuiti per attività. |
 | [PK53](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17/20 | [Stime](#pk-stime) | Cinque esiti · Confrontare apertura, incertezza, non svolta, zero verificato e assenza. |
@@ -1648,7 +1663,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK107](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IN PROGRESS | K37 | [Confronto](#pk-confronto) | Neutralità E2 · Combinare posizione costante e perdita del vantaggio rimuovendo una settimana. |
 | [PK108](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IN PROGRESS | K35/37 | [Confronto](#pk-confronto) | Programma imposto · Simulare preselezione e pratica reale separata, nessun voto. |
 | [PK109](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 5 | IN PROGRESS | K38 | [Confronto](#pk-confronto) | Contaminazione · Escludere radici comuni e dichiarare copertura e casi comuni a parità di astensione. |
-| [PK110](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IN PROGRESS | K39 | [Profilo](#pk-profilo) | Paginazione · Verificare 25+1 attività e più di 100 campi fra chat e profilo. |
+| [PK110](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IMPLEMENTED | K39 | [Profilo](#pk-profilo) | [104 campi, 25+1 attività](#profilo-pagine) · API, chat e componente verificati. Rimane il controllo assistivo sul browser. |
 | [PK111](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | TODO | K40 | [Profilo](#pk-profilo) | Parità di istante · Qualificare ordinamento della vista estesa e inserimento durante lo scorrimento. |
 | [PK112](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IN PROGRESS | K40 | [Profilo](#pk-profilo) | Cambio settimana · Provare scadenza del cursore fra pagine filtrate anche senza scritture. |
 | [PK113](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IN PROGRESS | K40 | [Accesso](#pk-accesso) | Termine vietato · Confrontare risultati, quantità, estratti e suggerimenti con archivio privo del termine. |
@@ -1666,7 +1681,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK120](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K43–44 | [Ingresso](#pk-ingresso) | Tre provenienze · Confrontare la stessa durata pianificata e svolta anche con strumento simulato. |
 | [PK121](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K43–45 | [Ingresso](#pk-ingresso) | Comando autonomo · Rifiutare la memoria facoltativa senza annullare il comando completo. |
 | [PK122](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K43–45 | [Tempi](#pk-tempi) | Registrazione manuale · Dimostrare rilettura e rettifica con chat e modello esclusi e conteggio turni immutato. |
-| [PK123](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | Conferma perduta · Provocare anche il fallimento della derivazione e recuperarla senza ricreare la serie. |
+| [PK123](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | Conferma perduta · Verificare anche la materializzazione da chat [osservata nella preparazione di PK10](#profilo-pagine). Provocare il fallimento della derivazione e recuperarla senza ricreare la serie. |
 | [PK124](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | Conteggi · Parità nativa e finestre verificate in parte. Completare le varianti con risposta persa e doppia conferma. |
 | [PK125](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IMPLEMENTED | K45/47 | [Serie](#pk-serie) | Due anni · Ricondurre alla stessa prova i 105 lunedì dal 4 gennaio 2027 al 4 gennaio 2029 escluso e la scrittura singola dopo conferma. |
 | [PK126](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IMPLEMENTED | K45 | [Serie](#pk-serie) | Anniversario · Consolidare la prova del 29 febbraio con le due varianti di cambio d’ora prima della conferma. |

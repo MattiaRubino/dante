@@ -16,7 +16,7 @@ Un comando di memoria concluso segnala la rilettura con `X-Dante-Chat-Sync: memo
 
 **Account → Profilo → Conoscenza personale** mostra le informazioni della persona, le regole adottate e i comandi per correggere o rimuovere i dati. Puoi arrivarci anche dopo aver eliminato la conversazione. Le notifiche e i monitoraggi restano in [Notifiche](notifications.md).
 
-Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della conferma ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati.
+Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della conferma ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati. Una continuazione vale solo nella sessione e nella settimana della lettura iniziale. Il profilo rifiuta di unire pagine con revisioni, generazioni, fusi, scadenze settimanali o stati di pausa diversi.
 
 Il cambio di account, di sessione o di sezione tra profilo e memoria delle chat chiude la bozza e l’eventuale conferma precedente. Una risposta tardiva della vecchia sessione non può ripopolare il nuovo editor.
 

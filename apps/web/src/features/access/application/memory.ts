@@ -18,6 +18,11 @@ export type {
   FieldChange,
 } from '../../../platform/api/web-memory-remote';
 
+type Continuation = Pick<
+  MemoryPage,
+  'revision' | 'generation' | 'zone' | 'week_end' | 'paused'
+> & { cursor: string };
+
 export function useMemory(
   session: WebAuthenticatedSession,
   scope: 'personal' | 'chat',
@@ -45,9 +50,33 @@ export function useMemory(
       session.auth_session_ref,
       scope,
     ],
-    initialPageParam: null as MemoryPage['more'],
-    queryFn: ({ signal, pageParam }) => api.list(scope, pageParam, signal),
-    getNextPageParam: (page) => page.more,
+    initialPageParam: null as Continuation | null,
+    queryFn: async ({ signal, pageParam }) => {
+      const page = await api.list(scope, pageParam?.cursor ?? null, signal);
+      // The server authenticates every cursor. Check the returned cut too:
+      // never append fields from a different owner revision or civil week.
+      if (
+        pageParam &&
+        (page.revision !== pageParam.revision ||
+          page.generation !== pageParam.generation ||
+          page.zone !== pageParam.zone ||
+          page.week_end !== pageParam.week_end ||
+          page.paused !== pageParam.paused)
+      )
+        throw new Error('conflict');
+      return page;
+    },
+    getNextPageParam: ({
+      more,
+      revision,
+      generation,
+      zone,
+      week_end,
+      paused,
+    }) =>
+      more
+        ? { cursor: more, revision, generation, zone, week_end, paused }
+        : null,
     retry: false,
     gcTime: 0,
     staleTime: Infinity,

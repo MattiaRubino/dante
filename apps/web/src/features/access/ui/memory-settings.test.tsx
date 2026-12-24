@@ -129,6 +129,102 @@ it.each(['account', 'session'] as const)(
   },
 );
 
+it.each(['same', 'changed'] as const)(
+  'keeps the complete inventory on one revision when the second page is %s',
+  async (version) => {
+    await i18n.changeLanguage('it');
+    const session = {
+      authenticated: true as const,
+      account_ref: crypto.randomUUID(),
+      auth_session_ref: crypto.randomUUID(),
+      recent_auth_at: '2026-09-02T07:30:00Z',
+      expires_at: '2026-10-02T07:30:00Z',
+      csrf_token: 'synthetic',
+    };
+    const revision = crypto.randomUUID();
+    const cursor = 'a'.repeat(64);
+    const entries = Array.from({ length: 26 }, (_, index) => ({
+      name: 'Attività ' + String(index + 1),
+      target: crypto.randomUUID(),
+      retired: false,
+      exclusions: [],
+      fields: [false, true].flatMap((weekly) =>
+        ['minutes', 'period'].map((dimension) => ({
+          dimension,
+          weekly,
+          minutes: dimension === 'minutes' ? 45 : null,
+          period: dimension === 'period' ? 'evening' : null,
+          masked: false,
+          zone: 'Europe/Rome',
+          since: '2026-09-01T10:00:00Z',
+          until: weekly ? '2090-03-12T23:00:00Z' : null,
+          recorded: '2026-09-01T10:00:00Z',
+          origin: 'CHAT',
+          source_available: false,
+          effective: weekly,
+          pending: false,
+        })),
+      ),
+    }));
+    const first = {
+      revision,
+      generation: 26,
+      paused: false,
+      zone: 'Europe/Rome',
+      week_end: '2090-03-12T23:00:00Z',
+      more: cursor,
+      entries: entries.slice(0, 25),
+    };
+    const second = {
+      ...first,
+      more: null,
+      entries: entries.slice(25),
+      ...(version === 'changed'
+        ? { revision: crypto.randomUUID(), generation: 27 }
+        : {}),
+    };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(first))
+      .mockResolvedValueOnce(Response.json(second));
+    vi.stubGlobal('fetch', fetcher);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemorySettings
+          scope="personal"
+          session={session}
+          onSaved={vi.fn()}
+          onBusy={vi.fn()}
+          onDirty={vi.fn()}
+          cancel={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    const more = await screen.findByRole('button', {
+      name: 'Mostra altre attività',
+    });
+    expect(screen.getAllByRole('region')).toHaveLength(25);
+    expect(screen.queryByText('Attività 26')).toBeNull();
+    fireEvent.click(more);
+    if (version === 'changed') {
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(screen.queryAllByRole('region')).toHaveLength(0);
+    } else {
+      expect(await screen.findByText('Attività 26')).toBeTruthy();
+      expect(screen.getAllByRole('region')).toHaveLength(26);
+      expect(screen.getAllByText(/45 min/)).toHaveLength(52);
+      expect(
+        screen.queryByRole('button', { name: 'Mostra altre attività' }),
+      ).toBeNull();
+    }
+    const body = fetcher.mock.calls[1]?.[1]?.body;
+    if (typeof body !== 'string')
+      throw new Error('Expected private list request');
+    expect(JSON.parse(body)).toEqual({ scope: 'personal', cursor });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  },
+);
+
 it('opens personal knowledge only from Profile and returns to a separate chat memory page', async () => {
   await i18n.changeLanguage('it');
   const client = new QueryClient();

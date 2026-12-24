@@ -2020,6 +2020,112 @@ async def test_renamed_then_retired_activity_keeps_its_own_rule_out_of_a_namesak
     assert not retired.fields[0].effective
 
 
+async def test_preference_mask_and_removal_leave_materialized_routine_unchanged(
+    scene: Scenario,
+) -> None:
+    from datetime import date
+
+    from sqlalchemy import text
+
+    from dante.modules.chat.series_windows import rule
+    from dante.modules.chat.timeline_checks import window as timeline_window
+    from dante.modules.intelligence.application.change_intent import Change
+    from dante.modules.temporal import application as temporal
+    from dante.modules.temporal.recurring_authoring import (
+        RecurringAuthoringApplication,
+        RoutineAuthoringPolicy,
+    )
+    from dante.modules.temporal.routine_occurrence_materialization import (
+        RoutineOccurrenceMaterializationApplication,
+    )
+
+    s = scene
+    first = date(2090, 3, 7)
+    spec = rule(
+        Change(
+            kind="routine",
+            title="Lingua",
+            day=first,
+            value="weekly",
+            minute=600,
+            occurrence_count=3,
+        ),
+        "Europe/Rome",
+    )
+    receipt = await RecurringAuthoringApplication(s.factory).create_routine(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="routine:create",
+        title="Lingua",
+        life_area_intent=None,
+        recurrence=spec,
+        policy=RoutineAuthoringPolicy(
+            duration_minutes=60,
+            reminder_lead_minutes=None,
+            activity_template={
+                "version": 1,
+                "placement_kind": "timed",
+                "root_window": {"start_offset_minutes": 0, "duration_minutes": 60},
+                "session_capture_mode": "record_and_live",
+                "child_guard_mode": "none",
+                "reality_mode": "manual",
+                "objectives": [],
+                "activity_intervals": [],
+                "planned_slices": [{"name": "Step", "time_enabled": False}],
+                "children": [],
+            },
+        ),
+    )
+
+    source = receipt.source_ref
+    await RoutineOccurrenceMaterializationApplication(s.factory).checkpoint_window(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="materialize:language",
+        start_date=first,
+        end_date_exclusive=first + 15 * DAY,
+        effective_zone_id=ZONE,
+    )
+
+    async def snapshot() -> tuple[list[UUID], list[list[temporal.TimelineItem]]]:
+        async with s.factory.begin() as db:
+            items = await db.scalars(
+                text("""
+                SELECT a.activity_ref
+                FROM dante.activity_intention a
+                JOIN LATERAL dante.get_self_occurrence(
+                    :actor,dante.get_self_materialized_activity_occurrence(:actor,a.activity_ref)
+                ) o ON true
+                WHERE a.self_person_ref=:actor AND o.source_native_ref=:source
+                ORDER BY o.generated_date
+            """),
+                {"actor": s.ctx.self_person_ref, "source": source},
+            )
+            dates = [first + offset * DAY for offset in (0, 7, 14)]
+            windows = [await timeline_window(db, s.ctx, day) for day in dates]
+            assert all(len(rows) == 1 for rows in windows)
+            return list(items), windows
+
+    initial = await snapshot()
+    assert len(initial[0]) == 3
+    target = initial[0][0]
+    prior = (await view(s)).revision
+    period = FieldChange(weekly=False, dimension="period", operation="SET", period="evening")
+    exception = FieldChange(weekly=True, dimension="period", operation="SET", period="morning")
+    result = await issue(s, edit(target, prior, duration(45), period, exception))
+    for patch, expected in (
+        (duration(30), (30, "morning")),
+        (FieldChange(weekly=True, dimension="period", operation="MASK"), (30, None)),
+        (
+            FieldChange(weekly=True, dimension="period", operation="REMOVE_OVERRIDE"),
+            (30, "evening"),
+        ),
+    ):
+        result = await issue(s, edit(target, result.applied, patch))
+        async with s.factory.begin() as db:
+            rules = await selected_rules(db, await locked(db, s.ctx), [target], BASE)
+            assert resolve(rules, BASE, BASE).values == expected
+        assert await snapshot() == initial
+
+
 async def test_partial_correction_masks_and_removal_preserve_independent_fields(
     scene: Scenario,
 ) -> None:
@@ -2799,6 +2905,96 @@ async def test_lost_source_drops_explanation_and_refuses_rebuild_from_previous_h
         assert not await rebuild(db, s.ctx, now=now, independent=new)
 
 
+async def test_proposal_changed_in_another_conversation_fences_late_yes_and_replay(
+    scene: Scenario,
+) -> None:
+    s = scene
+    target = activity(s)
+    first, second = uuid7(), uuid7()
+    older = await _save_time(s, "Per Inglese preferisco 45 minuti", first)
+    current = await _save_time(s, "Per Inglese preferisco 30 minuti", second)
+    pending = await view(s, at=datetime.now(UTC))
+    assert not pending.entries
+    stale = await _save_time(s, "Sì", first, older)
+    async with s.factory.begin() as db:
+        row = await db.get(Turn, stale)
+        assert row
+        assert "non è più valida" in (row.answer or "")
+    assert await view(s, at=datetime.now(UTC)) == pending
+    answer = ChatSend(id=second, request=uuid7(), head=current, parent=current, question="Sì")
+    async with s.factory.begin() as db:
+        receipt, job = await admit(db, s.ctx.principal, answer, 3600, identity=s.ctx)
+        assert not job
+        assert receipt.turn
+    saved = await view(s, at=datetime.now(UTC))
+    assert saved.generation == pending.generation + 1
+    assert [(e.target, [f.minutes for f in e.fields]) for e in saved.entries] == [(target, [30])]
+    # The receipt stays bound to its own turn even after a later correction.
+    await issue(s, edit(target, saved.revision, duration(20)), datetime.now(UTC))
+    corrected = await view(s, at=datetime.now(UTC))
+    async with s.factory.begin() as db:
+        retry, job = await admit(db, s.ctx.principal, answer, 3600, identity=s.ctx)
+        assert not job
+        assert retry.turn == receipt.turn
+    assert await view(s, at=datetime.now(UTC)) == corrected
+    assert corrected.entries[0].fields[0].minutes == 20
+
+
+async def test_profile_lists_every_field_even_when_chat_summary_is_truncated(
+    scene: Scenario,
+) -> None:
+    s = scene
+    targets = [activity(s, f"Corso {i:02}") for i in range(26)]
+    now = datetime.now(UTC)
+    revision = None
+    for target in targets:
+        changes = (
+            duration(45),
+            FieldChange(weekly=False, dimension="period", operation="SET", period="evening"),
+            FieldChange(weekly=True, dimension="minutes", operation="SET", minutes=30),
+            FieldChange(weekly=True, dimension="period", operation="SET", period="morning"),
+        )
+        command = edit(target, revision, *changes).model_copy(
+            update={"week_end": expiry(now, ZONE)}
+        )
+        revision = (await issue(s, command, now)).applied
+    first = await view(s, at=now)
+    assert first.more
+    assert len(first.entries) == 25
+    cursor = MemoryQuery(cursor=first.more)
+    last = await view(s, cursor, now)
+    assert len(last.entries) == 1
+    assert not last.more
+    entries = [*first.entries, *last.entries]
+    assert [entry.target for entry in entries] == sorted(targets)
+    for entry in entries:
+        assert {(f.weekly, f.dimension, f.effective) for f in entry.fields} == {
+            (weekly, dimension, weekly)
+            for weekly in (False, True)
+            for dimension in ("minutes", "period")
+        }
+    turn = await _save_time(s, "Che preferenze hai salvato?", uuid7())
+    async with s.factory.begin() as db:
+        stored = await db.get(Turn, turn)
+        assert stored
+        assert stored.answer
+        assert stored.answer.endswith(" …")
+        assert stored.answer.count("\n- ") == 100
+        assert last.entries[0].name not in stored.answer
+    assert await view(s, cursor, now) == last
+    changed_session = replace(s.ctx, principal=replace(s.ctx.principal, auth_session_ref=uuid7()))
+    with pytest.raises(MemoryConflictError):
+        async with s.factory.begin() as db:
+            await page(db, changed_session, cursor, now)
+    with pytest.raises(MemoryConflictError):
+        await view(s, cursor, expiry(now, ZONE))
+    with pytest.raises(MemoryConflictError):
+        await view(s, MemoryQuery(scope="chat", cursor=first.more), now)
+    await issue(s, edit(activity(s, "Nuovo"), revision, duration(20)), now)
+    with pytest.raises(MemoryConflictError):
+        await view(s, cursor, now)
+
+
 async def test_pagination_refuses_stale_cursor_and_owner_rollback(scene: Scenario) -> None:
     s = scene
     revision = None
@@ -3566,6 +3762,18 @@ async def test_health_permission_routes_accept_only_the_current_self_and_notice(
     async with httpx2.AsyncClient(
         transport=httpx2.ASGITransport(app=app), base_url="https://dante.test/api/v1/memory/health/"
     ) as client:
+        for scope in ("personal", "chat"):
+            listing = await client.post(
+                "https://dante.test/api/v1/memory/list", json={"scope": scope}
+            )
+            assert listing.status_code == 200
+            assert listing.headers.get("cache-control") == "no-store"
+        pause = MemoryChange(request=uuid7(), action="PAUSE", expected=None, zone=ZONE)
+        saved = await client.post(
+            "https://dante.test/api/v1/memory/change", json=pause.model_dump(mode="json")
+        )
+        assert saved.status_code == 200
+        assert saved.headers.get("cache-control") == "no-store"
         query = {"purpose": "health_proposals"}
         first = await client.post("permission", json=query)
         assert first.status_code == 200
