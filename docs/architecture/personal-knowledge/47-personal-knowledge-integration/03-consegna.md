@@ -27,9 +27,21 @@ La [guida per Codex](04-guida-codex.md) dettaglia i punti di intervento e le evi
 | D2 · nuove famiglie | Usare i dati nativi per esiti e pratica, distinguere interesse, competenza e disponibilità | Non promuovere automaticamente nuove famiglie o dedurre possesso da un episodio |
 | D3 · rifiuto | Conservare il rifiuto globale della deduzione di fascia per tutte le attività. La persona può dichiarare una preferenza ammessa | Nessun restringimento implicito e nessuna rimozione dei divieti espliciti |
 | D4 · storico | Mantenere i contratti vigenti dei valori correnti e dei ritiri | Nessun nuovo storico senza finalità, durata, scadenze, politiche di ripristino e smaltimento delle copie |
-| D5 · categorie particolari | Verificare che un dato sanitario non entri nel profilo ordinario, anche per deduzione. Prevedere la stessa autonomia D1 per eventuali voci ammesse nel futuro percorso dedicato | Non attivare raccolta sanitaria o invio a fornitori. L’esempio della celiachia descrive il ciclo di vita, senza aprire il trattamento |
+| [D5 · salute](#d5) | Salvare le dichiarazioni personali ammesse in F08 e usare i vincoli pertinenti nelle decisioni autorizzate. Applicare D1 anche a queste voci | Nessuna deduzione sanitaria, acquisizione nel profilo ordinario, trasmissione al modello esterno o estensione ad altre categorie particolari |
 
-Per D2–D5 continuare con i comportamenti già stabiliti. I limiti operativi consentono di proseguire e non costituiscono nuove approvazioni. Una futura decisione su una famiglia non riapre D1.
+Per D2–D4 continuare con i comportamenti già stabiliti. Una futura decisione su una famiglia non riapre D1.
+
+<a id="d5"></a>
+
+### D5 · Conoscenza personale sulla salute
+
+**Decisione di prodotto del proprietario.** Dante deve poter ricordare le informazioni sanitarie dichiarate dalla persona e rispettare i vincoli pertinenti anche in una nuova chat isolata. La decisione sostituisce la sospensione della progettazione positiva. Riguarda la salute della persona, senza estensione a terzi, altre categorie particolari o diagnosi inferite. La memoria protetta è indipendente dalle sintesi. La cancellazione della chat ritira il collegamento alla fonte. La gestione e la cancellazione del dato restano disponibili dal profilo.
+
+**Scelta della persona.** In Account → Profilo → Conoscenza personale, consenso esplicito iniziale e revocabile per salvare le proprie dichiarazioni sanitarie e applicare i vincoli nelle proposte pertinenti. A parità di scopo e autorizzazione corrente, le dichiarazioni personali chiare si salvano automaticamente. I dubbi si chiariscono prima di scrivere. Per eliminare si chiede sempre conferma. In assenza di consenso, lasciare il testo modificabile con un collegamento alle autorizzazioni nel profilo. Nessun salvataggio, nessun invio al modello e nessun reinvio automatico dopo l’attivazione. L’utente sceglie se reinviare. Un nuovo scopo richiede una nuova decisione.
+
+**Condizioni di attivazione.** Prima di acquisire dati reali, qualificare finalità e base applicabile, accessi, ingresso spontaneo, conservazione, destinatari, protezione delle copie e ritiro. Verificare anche la necessità di una valutazione d’impatto e la revisione professionale prevista. La decisione di prodotto non raccoglie il consenso di alcun utente. Per i servizi soggetti al [GDPR, artt. 5–7, 9, 25, 32 e 35](https://eur-lex.europa.eu/legal-content/IT/TXT/?uri=CELEX%3A32016R0679) valutare separatamente base del trattamento e condizione per i dati sanitari. Una dichiarazione spontanea non basta a dimostrare consenso esplicito, specifico e revocabile. Finché i requisiti non sono dimostrati, sviluppare e verificare il percorso con dati sintetici. Nessun recupero retroattivo dalla cronologia.
+
+[Semantica e vincoli](../45-personal-knowledge-hld/02-decisioni.md#d5) · [Contratto dati](../46-personal-knowledge-lld/02-postgresql.md#d5) · [Casi di accettazione](../46-personal-knowledge-lld/03-accettazione.md#d5).
 
 ## Scelte di prodotto ancora aperte
 
@@ -38,9 +50,8 @@ Per D2–D5 continuare con i comportamenti già stabiliti. I limiti operativi co
 | D2 | Quali nuove famiglie rendere durevoli e con quale gesto? | Prima competenze e pratica dichiarata con salvataggio manuale o proposta esplicita. Poi interessi e disponibilità di beni solo con un uso concreto e controlli equivalenti. Un episodio raccontato resta tale | Nessuna promozione di nuove famiglie |
 | D3 | Un rifiuto di deduzione sulla fascia deve valere per attività, per famiglia o entrambi? | Conservare il controllo globale e valutare una seconda opzione mirata. In caso di conflitto prevale il divieto più ampio. Mostrare il perimetro prima del gesto | Mantenere globale. Vietata la migrazione automatica a un blocco più stretto |
 | D4 | Quanto storico desidera poter conservare la persona per ogni nuova famiglia? | Separare validità e conservazione. Esporre scelta per famiglia con default motivato, esportazione e cancellazione. Quantificare finestre di recupero e obblighi prima dell’avvio | Nessun nuovo storico senza limite approvato |
-| D5 | Quali funzioni giustificano il trattamento di categorie particolari? | Non aprire la raccolta dedicata finché finalità, accesso, ingresso spontaneo, fornitori, ritiro e valutazione professionale non sono definiti. La scelta di prodotto da sola non autorizza il trattamento | Funzione esclusa. Nessuna promessa di personalizzazione protetta |
 
-## Impatto di D1 e delle opzioni D2–D5
+## Impatto delle decisioni D1 e D5 e delle opzioni D2–D4
 
 | Oggetto | 42 · Responsabilità | 43 · Contratti | 44 · Consegna nel candidato |
 |---|---|---|---|
@@ -59,7 +70,7 @@ Il 45 governa significati e scelte di prodotto, il 46 i contratti comuni ai prop
 3. **B08 · primo percorso personale.** Attuare D1 sugli orari già ammessi. Dimostrare lettura e correzione senza chat, oblio senza cancellare la conversazione, revoca immediata senza danno ad altre voci e sopravvivenza della preferenza di attività. Vietato creare turni artificiali o nuovi obblighi di conferma. Uscita PK06–08 e varianti D1.
 4. **B08–09 · storico e ricostruzione.** Per F02/F03 solo dopo D2/D4. Predisporre tabelle tipizzate additive, revisioni, supporti, indice inverso e ritiro. Non derivare un livello da languages o migrare una frase mai ammessa. Confronto in sola lettura vecchio/nuovo per soggetto, dimensione, intervallo e permesso. Uscita PK02–04/13/24/26/28/29.
 5. **B06/B09–12 · consumatori.** Riutilizzare disponibilità e scrittori qualificati. Separare proposta da comando, verificare ordini, filtri e disaccordi. Nessun effetto di adozione da un suggerimento. Riesaminare A–F e V31–50 per i produttori toccati. Uscita PK09–15/19–21/32.
-6. **B13–14 · limite e consegna.** Dimostrare chiusura delle destinazioni non ammesse, ritiro, continuità, ripristino e controlli utente a modello spento. Per il percorso sensibile verificare soltanto l’interdizione finché D5 e le condizioni esterne restano aperte. Ricomporre A–I nella stessa revisione senza attribuire esiti reali a sostituti.
+6. **B13–14 · limite e consegna.** Dimostrare chiusura delle destinazioni non ammesse, ritiro, continuità, ripristino e controlli utente a modello spento. Per D5 dimostrare il rifiuto senza autorizzazione, il percorso positivo sintetico, l’applicazione dei vincoli e il ritiro. Tenere separata la qualificazione per dati reali. Ricomporre A–I nella stessa revisione senza attribuire esiti reali a sostituti.
 
 ## Migrazione, arresto e ritorno
 

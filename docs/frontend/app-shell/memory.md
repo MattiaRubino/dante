@@ -20,7 +20,7 @@ Per ogni attività la vista indica durata in minuti e fascia oraria, regola di b
 
 ## Dichiarazioni, deduzioni e divieti
 
-Dante valuta le nuove informazioni personali senza chiederti di attivare la raccolta. Ogni informazione personale salvata rimane nel profilo anche se elimini la chat. Il contenuto occasionale resta nella conversazione. I divieti esistenti continuano a valere. Un’eventuale disattivazione precedente delle dichiarazioni è conservata come blocco della famiglia interessata. Nessun recupero retroattivo.
+Dante valuta le nuove informazioni personali ordinarie senza chiederti di attivare la raccolta. Ogni informazione personale salvata rimane nel profilo anche se elimini la chat. Il contenuto occasionale resta nella conversazione. I divieti esistenti continuano a valere. Un’eventuale disattivazione precedente delle dichiarazioni è conservata come blocco della famiglia interessata. Nessun recupero retroattivo.
 
 **Copertura attuale.** Gli orari abituali distinguono sveglia, alzata, colazione, pranzo, cena e ora di coricarsi. Una voce può valere in generale, a casa, in ufficio o il venerdì. Sono inoltre disponibili le preferenze e le fasce escluse per attività. Il riconoscimento di altre informazioni personali, comprese le categorie sensibili, richiede il rispettivo percorso di dominio.
 
@@ -33,6 +33,12 @@ Dante valuta le nuove informazioni personali senza chiederti di attivare la racc
 Un messaggio inviato durante la pausa delle sintesi resta escluso dalle sintesi successive anche dopo la riattivazione. La pausa non rimuove le dichiarazioni personali dirette.
 
 Per consultare un messaggio serve un ramo accessibile. Per usare un dato salvato serve una voce personale valida e ammessa. «Isola chat» impedisce lo scambio di sintesi. La conoscenza personale resta disponibile anche fra due chat isolate. Ad esempio, se scrivi «In ufficio pranzo alle 12», puoi chiedere l’orario in un’altra chat. Dante controlla la voce nel profilo e usa solo l’orario pertinente. Un commento come «oggi è Capodanno» resta nella sua conversazione.
+
+## Salute e autorizzazioni
+
+**Comportamento approvato, in sviluppo.** [D5](../../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5) prevede un consenso revocabile in Account → Profilo → Conoscenza personale per salvare le tue dichiarazioni sulla salute e considerare i vincoli nelle proposte pertinenti. Se lo concedi, Dante salva le dichiarazioni chiare senza chiedertelo ogni volta. Se il significato è incerto chiede un chiarimento. Prima di eliminare una voce chiede conferma. Puoi gestirla anche dopo aver eliminato la conversazione.
+
+Senza consenso, il messaggio resta modificabile e la chat offre un collegamento alle autorizzazioni nel profilo. Se attivi la funzione, decidi tu se reinviare il messaggio. Nessuna acquisizione dalle conversazioni precedenti e nessun invio di questi dati ai modelli esterni.
 
 ## Fasce escluse per attività
 

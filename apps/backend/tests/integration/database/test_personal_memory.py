@@ -3097,3 +3097,75 @@ async def test_removing_base_keeps_the_independent_week_and_rejects_late_confirm
     assert [(r.weekly, r.period) for r in current if r.period] == [(True, "morning")]
     later = (await view(s, at=expiry(BASE, ZONE))).entries[0].fields
     assert [(r.minutes, r.period) for r in later] == [(45, None)]
+
+
+async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_profile(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    seen = scripted_replies(monkeypatch, "Le nuvole sono goccioline d'acqua.")
+    before = await view(s)
+    for question in (
+        "Sono celiaco",
+        "SoNo ce\u200bliaco. In ufficio pranzo alle 12.",
+        "I have coeliac disease.",
+        "Mia sorella è celiaca.",
+        "Ho un\u2019allergia alle noci.",
+        "I\u2019m allergic to peanuts.",
+        "Esempio: «Sono diabetico».",
+    ):
+        q = ChatSend(id=uuid7(), request=uuid7(), question=question)
+        with pytest.raises(ProblemError) as err:
+            async with s.factory.begin() as db:
+                await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert (err.value.status, err.value.code) == (422, "chat.protected_content")
+        async with s.factory.begin() as db:
+            assert await db.scalar(select(Turn).where(Turn.request_ref == q.request)) is None
+    assert not seen
+    assert await view(s) == before
+
+    key = uuid7()
+    q = ChatSend(id=key, request=uuid7(), question="Come sono fatte le nuvole?")
+    async with s.factory.begin() as db:
+        initial, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert job
+        assert initial.turn
+    await complete(s.factory, job)
+    followup = ChatSend(
+        id=key,
+        request=uuid7(),
+        head=initial.turn,
+        parent=initial.turn,
+        question="Puoi ripetere la risposta precedente?",
+    )
+    for field in ("question", "answer"):
+        async with s.factory.begin() as db:
+            row = await db.get(Turn, initial.turn)
+            assert row
+            row.question = "Sono celiaco" if field == "question" else q.question
+            row.answer = "Hai la celiachia" if field == "answer" else "Ricevuto."
+        with pytest.raises(ProblemError) as err:
+            async with s.factory.begin() as db:
+                await admit(db, s.ctx.principal, followup, 3600, identity=s.ctx)
+        assert (err.value.status, err.value.code) == (422, "chat.protected_context")
+    quote = followup.model_copy(update={"quote": initial.turn, "excerpt": "Hai la celiachia"})
+    with pytest.raises(ProblemError) as err:
+        async with s.factory.begin() as db:
+            await admit(db, s.ctx.principal, quote, 3600, identity=s.ctx)
+    assert (err.value.status, err.value.code) == (422, "chat.protected_content")
+    assert len(seen) == 1
+    assert await view(s) == before
+
+    # A previous disclosure must never make unrelated native reads unavailable.
+    local = followup.model_copy(
+        update={"request": uuid7(), "question": "Quanto ho fatto a gennaio 2026?"}
+    )
+    async with s.factory.begin() as db:
+        result, job = await admit(db, s.ctx.principal, local, 3600, identity=s.ctx)
+        assert not job
+        assert result.turn
+        stored = await db.get(Turn, result.turn)
+        assert stored
+        assert stored.read_zone == s.ctx.effective_zone_id
+    assert len(seen) == 1
+    assert await view(s) == before

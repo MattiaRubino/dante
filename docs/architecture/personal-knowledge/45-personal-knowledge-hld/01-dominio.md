@@ -31,7 +31,7 @@ Il dominio che conosce il significato di un dato ne governa identità, revisioni
 | F09 · Risorse | Persona in un ruolo preciso rispetto a un bene, dichiarazione di acquisizione, prestito, restituzione o cessione | Episodio, disponibilità per un compito e periodo, eventuali limiti di accesso | Comprare, possedere, avere con sé e poter usare sono predicati distinti |
 | F10 · Disponibilità | Persona, agenda autorizzata, vincoli e copertura Temporal | Finestra calcolata per zona, preparazione e istante della verifica | Agenda vuota o non leggibile non implica disponibilità garantita. Un buco non indica preferenza |
 
-F03, l’estensione durevole di F04 e F09 e il percorso protetto di F08 sono proposte. La classificazione funzionale non istituisce dieci archivi. Per ogni famiglia vale il [contratto di conservazione](../46-personal-knowledge-lld/02-postgresql.md). Gli usi futuri non qualificati restano fuori perimetro.
+F03 e l’estensione durevole di F04 e F09 sono proposte. Per la salute in F08 vale la [decisione D5](../47-personal-knowledge-integration/03-consegna.md#d5). La classificazione funzionale non istituisce dieci archivi. Per ogni famiglia vale il [contratto di conservazione](../46-personal-knowledge-lld/02-postgresql.md). Gli usi futuri non qualificati restano fuori perimetro.
 
 ## Dal concetto storico alla responsabilità
 

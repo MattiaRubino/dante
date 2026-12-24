@@ -50,7 +50,7 @@ Le ancore storiche nel 43 continuano a indirizzare il lettore alla regola condiv
 
 ## 3. Decisioni e dipendenze
 
-[D1 è decisa e D2–D5 restano condizionate](03-consegna.md#perimetro-operativo). Nessuna riapertura di B+C, della separazione tra profilo e sintesi o della titolarità di Temporal. I punti seguenti sono condizioni per estendere i percorsi disponibili.
+[D1 e la finalità di D5 sono decise](03-consegna.md#perimetro-operativo). L’attivazione di D5 richiede qualificazione separata. D2–D4 restano condizionate. Nessuna riapertura di B+C, della separazione tra profilo e sintesi o della titolarità di Temporal. I punti seguenti sono condizioni per estendere i percorsi disponibili.
 
 - **Periodo e conteggio.** Per «due anni» preferire un confine civile esplicito, calcolato dalla data iniziale concordata e mostrato con zona, prima e ultima occorrenza prima della conferma. Usare il contratto nativo per le date valide. Se l’anniversario non esiste, la base è incerta o manca una regola approvata, chiedere la data finale invece di inventare una convenzione. Qualificare distintamente orizzonte della chat, costo di anteprima e limiti del produttore. Non basta aumentare una costante.
 - **Significato di avanzamento.** Partire da occorrenze dovute, esiti verificabili, tempo attivo e obiettivi indipendenti. Senza criterio approvato non introdurre un punteggio unico. Per l’argomento «inglese» rendere prima dimostrabile il legame con le serie incluse. Conservare una lettura diretta della singola serie anche se manca un catalogo di argomenti.

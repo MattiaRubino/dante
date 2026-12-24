@@ -566,6 +566,8 @@ La [privacy della chat generale](../../architecture/ai/43-low-level-design/20-ac
 | Osservabilità | Escludere prompt, risposte, titoli, query, URL sensibili, segreti e dati personali da log, analisi, errori, tracciamento del browser e registrazioni di sessione |
 | Disattivazione | Consentire di interrompere gli invii a una configurazione revocata mantenendo, dove autorizzate, lettura e gestione dello storico. Nessun ripiego fuori politica |
 
+Per la salute vale il [percorso protetto D5](../../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5). Il controllo locale corrente riconosce alcune formulazioni esplicite nelle domande e nelle citazioni, anche quando il contesto selezionato contiene un vecchio messaggio. Se impedisce una richiesta al modello, non viene creato un lavoro a pagamento. L’errore di validazione lascia disponibile il testo nell’editor. Il controllo è parziale e non qualifica l’uso di dati sanitari reali. Il salvataggio nel profilo protetto richiede il percorso dedicato.
+
 ### Accessibilità e localizzazione
 
 - Con tastiera raggiungere elenco, selezione, azioni, messaggi, campo e ritorno alla Home in ordine prevedibile. Al rientro da un menu ripristinare il focus. Escape chiude prima l'elemento più interno e non cancella una generazione.

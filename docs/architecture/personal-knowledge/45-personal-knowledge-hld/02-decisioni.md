@@ -74,13 +74,15 @@ Una domanda come «Quando te l’ho detto?» richiede una provenienza ancora con
 
 «Oggi voglio correre, pranzo alle 12 e ho comprato una fotocamera» separa intenzione, orario del giorno e acquisto riferito. Nessuna ricorrenza, nuovo evento, spesa o disponibilità attuale implicita. «Era un regalo» può precisare il beneficiario dell’acquisto. «L’ho venduta» può chiudere una relazione con un bene identificato. Se ci sono due corpi macchina, non indovinare quale. Un’eventuale regola di esclusione sugli acquisti opera prima della materializzazione e impedisce di ricostruire l’informazione tramite sintesi. La frase di esempio del progetto non è un dato personale.
 
-### «Sono celiaco» · limite del percorso ordinario
+<a id="d5"></a>
 
-Lo storico richiede sia la considerazione dei vincoli pertinenti sia controlli specifici prima di trattare dati sensibili. La regola di raccolta ordinaria non risolve il secondo requisito. La frase non costituisce di per sé diagnosi verificata, consenso specifico o mandato per cambiare piani.
+### Salute e vincoli personali
 
-**Proposta sospensiva.** Vietare al percorso ordinario di promuovere la frase a profilo, creare un’etichetta sanitaria, inviare il contenuto a un secondo modello per classificarlo o ricostruire la condizione dal comportamento. Il testo già inserito, eventuali log, fornitore e conservazione della chat richiedono un’analisi propria prima dell’attivazione. Un filtro a valle non sana un invio precedente. Se l’ingresso non è qualificato, tenere chiusa la funzione sensibile e segnalare il limite prima della raccolta prevista. Non garantire di intercettare ogni divulgazione spontanea.
+La [decisione D5](../47-personal-knowledge-integration/03-consegna.md#d5) ammette il salvataggio protetto di dichiarazioni personali sulla salute, per finalità autorizzate. «Sono celiaco» è un esempio di dichiarazione diretta. Non equivale a diagnosi verificata, consenso, autorizzazione a fornitori o mandato per cambiare piani. Distinguere il fatto riferito, una possibile attestazione e il vincolo operativo. Una citazione, un’ipotesi, una preferenza alimentare o la condizione di un’altra persona non autorizzano a creare una voce. La negazione di un dato esistente richiede di distinguere una rettifica da un episodio terminato.
 
-**Se il percorso verrà autorizzato**, separare dichiarazione, eventuale attestazione e criterio operativo. Verificare prima gli scopi ammessi. Un verificatore dedicato può limitarsi a restituire compatibile, incompatibile o non valutabile al destinatario autorizzato, con motivazione minima. Anche l’esito può rivelare informazioni sensibili. In assenza di copertura o dopo revoca, sospendere le affermazioni di compatibilità dipendenti. Nessuna cancellazione automatica dell’agenda. Riesaminare i risultati interessati senza esporre la causa. Decisioni giuridiche e di prodotto in [47.3](../47-personal-knowledge-integration/03-consegna.md).
+Il controllo avviene nel dominio autorizzato prima di ordinare o presentare alternative. Un vincolo applicabile e vincolante esclude una proposta incompatibile anche se altre preferenze la favoriscono. Se mancano dati affidabili sul vincolo o sull’alternativa, sospendere il giudizio di compatibilità. Non presentare l’assenza di prove come garanzia di sicurezza. Nessuna modifica automatica di appuntamenti esistenti.
+
+Usare il minimo esito necessario nel contesto autorizzato. Anche un filtro, una motivazione o il numero di alternative possono rivelare la condizione. Nessun invio al modello esterno per classificare la dichiarazione o applicare il vincolo. Riesaminare il risultato prima della consegna quando cambiano la dichiarazione, il permesso o le prove. Una revoca ferma l’uso anche dei derivati. Valgono il [dominio Consent](../../../domain/concepts/consent.md), l’autonomia D1 e i [controlli di accesso e persistenza](../46-personal-knowledge-lld/02-postgresql.md#d5).
 
 ## Uscita e oblio
 

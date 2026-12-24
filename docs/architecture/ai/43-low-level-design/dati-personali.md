@@ -34,6 +34,8 @@ Estensione del [modello di incarichi ed effetti](incarichi-ricevute.md#dati). Qu
 
 ## 2. Acquisizione e aggiornamento per campo
 
+Per la salute prevale il [contratto protetto F08 di Personal Knowledge](../../personal-knowledge/46-personal-knowledge-lld/02-postgresql.md#d5). Il percorso ordinario non può conservare la dichiarazione, indicizzarla o applicare il vincolo come una preferenza. Ricontrollare scopo e versione anche nella composizione del contesto, alla consegna e dopo ripristino. Le [varianti D5](../../personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d5) verificano anche la divulgazione indiretta.
+
 `resolve_claims(intake, model_claims, access, basis) → Candidate[]` verifica [memory_claim_v1](09-ammissione.md#c09-02), letteralità e autore. Separare esperienza, volontà, osservazione, preferenza e comando di controllo. Valutare esplicitamente le tre domande di C09. Posso usare questo fatto nel turno? Posso conservarlo e per quanto? Posso usarlo in futuro per questa finalità? Un sì alla prima non risponde alle altre.
 
 `apply_patch(owner, expected_revision, command_key, operations) → applied | replay | conflict | denied | needs_input`. Controllare scopo, bersaglio, sovrapposizioni, restrizioni e revisione sotto protezione del proprietario. Confrontare prima l’eventuale ricevuta e poi la nuova revisione. Mantenere le semantiche di [C09-06](09-regole.md#c09-06). Non sostituire una riga intera quando il comando riguarda una sola proprietà. Nel commit salvare valori, legami, versione corrente e invalidazione delle proiezioni. L’indice può aggiornarsi dopo. Fino ad allora la consultazione esatta deve prevalere o dichiararsi incompleta.

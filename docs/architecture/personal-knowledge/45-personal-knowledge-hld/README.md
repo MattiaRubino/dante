@@ -56,4 +56,4 @@ I riferimenti di confronto puntano al candidato `codex/phase-2-ai` alla revision
 - «Ho studiato inglese per 200 ore», «credo di essere B2» e «ho superato un esame B2». Quale conclusione è giustificata in ciascun caso?
 - «Oggi mi sono alzato alle 9» e «di solito mi alzo alle 9». Cosa resta valido domani? Cosa succede dopo una correzione o il ritiro della fonte?
 - «Da lunedì passo a 30 minuti». Confrontare una serie quotidiana di Inglese già esistente, una preferenza per i piani futuri e un contesto ambiguo. Distinguere decorrenza, durata, frequenza ed effetti sull’agenda.
-- «Sono celiaco». Separare dichiarazione personale, diagnosi verificata, vincolo applicabile e autorizzazione al trattamento. Riconciliare la raccolta ordinaria con le regole specifiche sui dati sensibili prima di proporre il comportamento.
+- «Sono celiaco». Separare dichiarazione personale, diagnosi verificata, vincolo applicabile e autorizzazione al trattamento. Applicare il [percorso protetto D5](02-decisioni.md#d5) e le relative condizioni di attivazione.

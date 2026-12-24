@@ -34,9 +34,24 @@ Prima riusare i lettori dei proprietari. Aggiungere una struttura solo quando es
 | F05 | Regole di durata e fascia già disponibili | Estendere solo se una nuova dimensione ha semantica, UI e controllo autonomi. Vietato convertire la regola in modifica della serie |
 | F06 | Abitudine personale salvata da dichiarazione ammessa o inserimento diretto | Una voce corrente per U, tipo e condizione. Valore in minuti civili, revisione e generazione, eventuale spiegazione separata. [Transizione D1](#d1) |
 | F07 | Esclusione oraria su attività | Riutilizzare activity_preference per le dimensioni già abilitate. Vincoli nativi in Temporal. Per nuovi divieti dichiarare semantica di inizio, occupazione o copertura prima di accettarli |
-| F08 | Rilevazione non associata a un obiettivo e distinto episodio | Identità di Observation se compatibile con le regole del dominio. Tabella tipizzata per misura, unità, metodo e istante. Episodio separato con inizio, modalità del termine e riferimenti probatori. Percorso sensibile bloccato, nessuna migrazione proposta per attivarlo |
+| F08 | Rilevazione non associata a un obiettivo e distinto episodio | Identità di Observation se compatibile con le regole del dominio. Tabella tipizzata per misura, unità, metodo e istante. Episodio separato con inizio, modalità del termine e riferimenti probatori. Per le dichiarazioni sanitarie applicare il [contratto protetto D5](#d5) |
 | F09 | Due beni omonimi e un prestito che attraversa il giorno bersaglio | Ruolo di risorsa (U, resource_ref) legato a un’identità nativa già individuata ove disponibile, relazione (U, relation_ref, version), ruolo della persona, risorsa, intervallo e modalità. Evento di acquisizione distinto. Vietata la fusione automatica di due risorse per marca |
 | F10 | Finestra disponibile | Vista di Temporal con zona, intervallo coperto, revisione e completezza. Niente tabella personale delle finestre libere usata come verità corrente |
+
+<a id="d5"></a>
+
+## D5 · Contratto del proprietario protetto F08
+
+[Decisione e condizioni di apertura](../47-personal-knowledge-integration/03-consegna.md#d5) · [Regola di dominio](../45-personal-knowledge-hld/02-decisioni.md#d5). Contratto da verificare sul candidato. Nessuna tabella si presume disponibile prima della migrazione e del riscontro nel Dictionary.
+
+| Oggetto | Identità e controlli obbligatori |
+|---|---|
+| Autorizzazione | Persona e account verificati dal server, scopo specifico, versione dell’informativa, destinatario, stato, istante e revisione. Prova separata e minimale della scelta. Non basta il permesso di leggere la chat. Nessun recupero di dichiarazioni precedenti all’autorizzazione |
+| Dichiarazione | Chiave propria e revisione corrente per soggetto, dimensione e ambito. Distinguere autore, soggetto, istante dichiarato, periodo applicabile e termine ignoto. Valore tipizzato protetto, senza copia del turno. Legame facoltativo e ritirabile con la fonte. Nessuna cancellazione in cascata dalla chat verso il dato D1 |
+| Vincolo | Versione e dipendenza dalla dichiarazione, validità, forza, scopo, destinazione consentita e stato delle eventuali prove. Nessuna duplicazione come preferenza ordinaria. Un conflitto irrisolto impedisce l’uso positivo. Correggere una voce invalida le precedenti proiezioni |
+| Ritiro | Controllare identità, permesso, versione e generazione sotto lock prima di scrivere. Una sola ricevuta per operazione, senza testo sanitario. Alla revoca interrompere ogni uso dipendente anche in lavori pendenti e copie da ripristinare. La rimozione della singola voce e la revoca dello scopo sono operazioni diverse |
+
+Lettori e scrittori qualificati verificano lo stesso soggetto e scopo. Isolare i dati anche nei backup e nelle esportazioni. Non propagare contenuto o indizi a titoli, estratti, sintesi, ricerca ordinaria, telemetria, registri di errori, suggerimenti non autorizzati o richieste a modelli esterni. Verificare anche la risposta progettata, la cache e l’effetto dell’ordinamento. La riattivazione non autorizza il rilascio di vecchie risposte. Prima dell’apertura reale verificare il ciclo delle chiavi, la scadenza delle copie e il ripristino dopo ritiro.
 
 ## Versioni e prova
 
@@ -95,7 +110,7 @@ Alla base b57e99bcf la [registrazione](../../../../apps/backend/src/dante/module
 | F01 altezza corrente | height_cm, height_reported_at e revisione del profilo se consentito. Validare unità, precisione, soggetto e limiti del proprietario | La data di dichiarazione non dimostra l’istante della misura. Non creare uno storico F08 né modificare peso o altri campi |
 | F06 orari abituali | Proiezione corrente tipizzata sotto il proprietario Memory. Mantenere in declaration_control esclusioni, rifiuti e stato di transizione | Conservare tipo, condizione e minuto effettivo anche in assenza di chat. Non dedurre un calendario, un fuso assoluto o una regola F05 |
 | F05 preferenza adottata | activity_preference e supporti già previsti. Lasciare invariati i requisiti di adozione | Togliere i supporti conversazionali ritirati, conservare la preferenza e verificarne la validità |
-| F08 informazione sanitaria | Solo il futuro titolare qualificato con controlli D5 | Nessun ripiego su alias, note, abitudini, indici o preferenze alimentari. La sopravvivenza dopo salvataggio si applicherà anche qui |
+| F08 informazione sanitaria | Solo il proprietario F08 con [controlli D5](#d5) | Nessun ripiego su alias, note, abitudini, indici o preferenze alimentari. Applicare D1 a ogni voce salvata |
 
 ### Modello fisico proposto per F06
 

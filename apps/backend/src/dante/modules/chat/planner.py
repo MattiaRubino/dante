@@ -41,6 +41,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow
 from . import clarification
 from .context import Branch, acquisition, fingerprint
 from .contracts import ChatSend, problem
+from .protected_content import excluded, excluded_context
 from .retrieval import BranchCut
 
 
@@ -67,6 +68,8 @@ class Plan:
     stamps: tuple[tuple[UUID, bytes], ...] = field(repr=False)
 
     def verified(self) -> bool:
+        if excluded(self.question) or excluded_context(self.turn.text, self.history):
+            return False
         sources = frozenset(self.turn.source_refs)
         if self.cut and (
             self.cut.client != self.turn.scope.conversation
@@ -125,6 +128,8 @@ def prepare(
         raise problem("conflict")
     if not extracting and isinstance(native, Resolution):
         return native
+    if excluded(q.question) or excluded(q.excerpt):
+        raise problem("protected_content", 422)
     first = bool(records and FIRST.search(q.question) and records[-1].parent_ref is None)
     if first and (
         records[-1].model == "boundary"
@@ -228,6 +233,8 @@ def prepare(
     if len(selected.refs) > retrieval.max_candidates:
         raise problem("length", 422)
     history = selected.pairs
+    if excluded_context(current, history):
+        raise problem("protected_context", 422)
     turn = Turn(
         scope,
         q.request,

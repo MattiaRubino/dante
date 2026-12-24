@@ -44,6 +44,17 @@ Due account A e B, persone distinte, attività omonime con riferimenti diversi, 
 | PK32 | Correzione a catena attraverso sintesi, indice, stima e suggerimento che torna in chat | Invalidazione completa, zero auto-rinforzo e zero nuove prenotazioni. Conservare il solo eventuale effetto indipendente già autorizzato | K06, K08–09 |
 | PK33 | Dichiarazione e correzione ammesse con parser A. B non riconosce il turno o lo assegna a un tipo diverso | Leggere il valore personale corretto senza rieseguire l’estrazione. Per i vecchi puntatori verificare compatibilità prima della conversione. Nessuna acquisizione retroattiva. Ritiro sempre disponibile | K02, K04, K12 |
 
+<a id="d5"></a>
+
+## D5 · Varianti di PK16–19, PK22–25 e PK27–33
+
+Usare due account sintetici, un secondo dispositivo e un trasporto simulato ispezionabile. [Condizioni di attivazione](../47-personal-knowledge-integration/03-consegna.md#d5). Questi sono requisiti di accettazione. Registrare separatamente nel 44 le prove eseguite.
+
+1. Senza autorizzazione, verificare dichiarazione diretta, esempio, citazione, altra persona, negazione, contesto già presente e richiesta mista. Nessuna memoria ordinaria o indiretta, nessun invio al fornitore. Verificare anche titolo, ricerca, sintesi e ricevute. L’editor conserva la bozza modificabile e offre il collegamento al profilo. Aprire, chiudere o autorizzare non reinvia il testo.
+2. Dopo un solo consenso per lo scopo, reinviare volontariamente e registrare una dichiarazione personale inequivocabile senza un secondo gesto di conferma. Verificare anche una seconda voce chiara e una dubbia, che richiede chiarimento. Poi ripetere la consegna e interrompere dopo commit. Una sola voce per dichiarazione ammessa e nessuna diagnosi verificata implicita. Esempi e dichiarazioni di terzi non alimentano la voce. Account diverso e finalità estranea non ricevono indizi.
+3. Eliminare la conversazione e rileggere dal profilo e da una chat isolata autorizzata. Confrontare alternative compatibili, incompatibili e prive di prove sufficienti. Un vincolo applicabile prevale sulle preferenze. Nessuna modifica dell’agenda o esposizione della causa a destinatari estranei.
+4. Correggere la voce durante un calcolo, poi revocare il permesso prima della consegna. Bloccare gli esiti superati anche da cache e attività differite. Distinguere intervallo concluso, fine ignota e conflitto. Confermare la cancellazione personale, ripristinare una copia anteriore e verificare che la voce ritirata non ricompaia.
+
 ## Che cosa costituisce evidenza
 
 Per ogni variante associare commit, versione dello schema e della politica, attore, fixture, orologio, ramo, stato atteso, osservazione effettiva, confine esercitato e regressioni. Distinguere unità pura, integrazione PostgreSQL, browser su stack reale e dipendenza simulata. Un divieto violato blocca quel percorso anche se la qualità media è alta. Un caso non esercitabile resta aperto con prerequisito e responsabile. L’esito complessivo si decide nel 44 del candidato.
@@ -58,7 +69,7 @@ Usare due account sintetici, un secondo dispositivo e una chat nuova isolata. Os
 |---|---|
 | A salva un orario, senza conferma aggiuntiva. Elimina la chat, riavvia, chiede il valore ed esegue una correzione dal profilo | Risposta e gestione funzionano senza accesso al turno, anche senza modello. Nessun titolo, estratto, link o riferimento navigabile alla chat. B non ottiene alcun segnale |
 | Chat con tre dati ammessi. Ritirare solo il secondo da profilo, poi cancellare la chat | Prima il dialogo resta accessibile alla persona ma non rigenera il secondo dato. Dopo restano il primo e il terzo. Nessun oblio esteso accidentale |
-| Stesso fatto citato, negato, ipotetico, riferito a terzi, poi realmente dichiarato | Solo l’ultima forma può essere ammessa. Un esempio sulla salute non genera un record o una preferenza indiretta. D5 resta chiuso |
+| Stesso fatto citato, negato, ipotetico, riferito a terzi, poi realmente dichiarato | Solo l’ultima forma può essere ammessa. Un esempio sulla salute non genera un record o una preferenza indiretta. La dichiarazione sanitaria diretta segue le [prove D5](#d5) |
 | Nome e altezza già salvati nel profilo, duplicati in chat. Aggiornamento concorrente dal profilo | Nessuna seconda copia né ripristino di un valore superato. Testare l’ingresso dalla chat solo dove ammesso, indicando separatamente il limite del riconoscitore |
 | Eliminazione prima e dopo commit, annullamento immediato, doppia consegna e crash dopo commit | Prima nessuna voce tardiva. Dopo una sola voce senza origine consultabile. L’annullamento personale mirato elimina solo la versione ancora idonea. Nessuna ricevuta ridiventa fonte |
 | Obsoleto indice della chat e profilo aggiornato, poi copia anteriore a oblio personale | Escludere la citazione nella prima prova, conservare il valore aggiornato. Nella seconda escludere anche il valore. Nessuna riapertura con revoche non riconciliate |

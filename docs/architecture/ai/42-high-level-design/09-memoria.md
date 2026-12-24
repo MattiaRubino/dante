@@ -69,6 +69,8 @@ La [decisione D1](../../personal-knowledge/45-personal-knowledge-hld/02-decision
 
 La persona può gestire ciò che è stato registrato anche se non ha più la conversazione. Le ipotesi e le proposte restano distinte dalle dichiarazioni salvate e dalle regole operative adottate.
 
+**Salute.** Il [percorso protetto D5](../../personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5) ammette dichiarazioni personali per gli scopi autorizzati. Restano separate dalle preferenze ordinarie. D1 ne tutela l’indipendenza dalla chat. Il dominio valuta il vincolo pertinente prima di proporre alternative, senza comunicarlo a un modello esterno. Le condizioni di attivazione e le prove restano nel 47 e nel 46.
+
 <a id="architettura"></a>
 
 ## Componenti e proprietà dei dati
