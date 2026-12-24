@@ -31,6 +31,8 @@ export type Cursor = {
   more_moves: string | null;
 } | null;
 
+export class WatchCapacityError extends Error {}
+
 export function notificationsApi(token: string) {
   const send = createWebFetch(globalThis.fetch);
   const transport: typeof globalThis.fetch = async (input, init) => {
@@ -46,14 +48,17 @@ export function notificationsApi(token: string) {
     });
     if (!res.ok) {
       const problem: unknown = res.status === 409 ? await res.json() : null;
-      if (
-        res.status === 422 ||
-        (problem &&
-          typeof problem === 'object' &&
-          'code' in problem &&
-          problem.code === 'watch.invalid_deadline')
-      )
-        throw new Error('invalid');
+      if (res.status === 422) throw new Error('invalid');
+      if (problem && typeof problem === 'object' && 'code' in problem) {
+        if (problem.code === 'watch.invalid_deadline')
+          throw new Error('invalid');
+        if (
+          problem.code === 'watch.capacity' &&
+          'status' in problem &&
+          problem.status === 409
+        )
+          throw new WatchCapacityError();
+      }
       throw new Error('unavailable');
     }
     return res;

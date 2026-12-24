@@ -154,6 +154,8 @@ export const shell = {
       'Action unconfirmed. Check the latest status before trying again.',
     invalid:
       'Choose a valid deadline allowing another check. Avoid ambiguous or missing local times.',
+    capacityRefused:
+      'Monitoring was not activated. I can’t guarantee the requested number of checks. You won’t receive alerts for this request.',
     pending: 'Awaiting confirmation',
     confirm: 'Confirm monitoring',
     revise: 'Change deadline',

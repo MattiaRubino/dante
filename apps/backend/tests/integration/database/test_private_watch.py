@@ -1106,9 +1106,18 @@ async def test_confirmation_rechecks_source_capacity_and_live_terms(home: Scenar
     middle = await prepare(s)
     access = Access(s)
     q, clause = await offer(s)
+    from dante.modules.watches.api import ConfirmWatch, confirm
+
     access.settings = replace(ENABLED, capacity=6)
     with pytest.raises(WorkError, match="capacity"):
         await access.panel.confirm(q, clause)
+    with pytest.raises(ProblemError) as refused:
+        await confirm(ConfirmWatch(id=q.id, request=q.request, clause=clause), access.panel)
+    assert refused.value.status == 409
+    assert refused.value.code == "watch.capacity"
+    assert await counts(s) == (0, 0, 0)
+    assert await access.panel.offers() == ([], None)
+    assert not await access.panel.inventory()
     access.settings = replace(ENABLED, controls=False)
     with pytest.raises(WorkError, match="unavailable"):
         await access.panel.confirm(q, clause)

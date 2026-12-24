@@ -51,7 +51,7 @@ const stopped = {
 async function submit(
   response: () => Promise<Response>,
   language: 'it' | 'en' = 'it',
-  revised = false,
+  state: 'empty' | 'stopped' | 'revised' = 'empty',
 ) {
   await i18n.changeLanguage(language);
   const sent: unknown[] = [];
@@ -65,6 +65,12 @@ async function submit(
     if (url.endsWith('/confirm')) {
       sent.push(payload);
       return await response();
+    }
+    if (url.endsWith('/revise')) {
+      return Response.json(
+        { code: 'watch.capacity', status: 409 },
+        { status: 409 },
+      );
     }
     if (url.endsWith('/stop')) {
       stops.push(payload);
@@ -80,11 +86,11 @@ async function submit(
     calls.push(body.section);
     return Response.json({
       items:
-        body.section === 'history' && sent.length && !revised
+        body.section === 'history' && sent.length && state === 'stopped'
           ? [stopped]
           : body.section === 'monitoring' &&
               sent.length &&
-              revised &&
+              state === 'revised' &&
               !stops.length
             ? [
                 {
@@ -139,8 +145,9 @@ async function submit(
 async function confirm(
   response: () => Promise<Response>,
   language: 'it' | 'en' = 'it',
+  state: 'empty' | 'stopped' = 'empty',
 ) {
-  const { panel, sent, calls, label } = await submit(response, language);
+  const { panel, sent, calls, label } = await submit(response, language, state);
   const message = await panel.findByRole('alert');
   expect(sent).toEqual([command]);
   expect(calls.filter((s) => s === 'monitoring')).toHaveLength(2);
@@ -149,9 +156,13 @@ async function confirm(
 }
 
 it('keeps lost confirmation uncertain and retrieves the stopped mandate without a second command', async () => {
-  const { panel, sent, message } = await confirm(() => {
-    return Promise.reject(new TypeError('connection lost after commit'));
-  });
+  const { panel, sent, message } = await confirm(
+    () => {
+      return Promise.reject(new TypeError('connection lost after commit'));
+    },
+    'it',
+    'stopped',
+  );
   expect(message.textContent).toBe(
     'Operazione non confermata. Verifica lo stato aggiornato prima di riprovare.',
   );
@@ -172,7 +183,7 @@ it('rereads a corrected deadline before using a delayed confirmation and stops o
   const { panel, sent, stops, calls, button } = await submit(
     () => delayed,
     'it',
-    true,
+    'revised',
   );
   await waitFor(() => expect(sent).toEqual([command]));
   await waitFor(() => expect(button.disabled).toBe(true));
@@ -201,5 +212,92 @@ it('rereads a corrected deadline before using a delayed confirmation and stops o
   expect(target.ref).toBe(stopped.ref);
   expect(target.revision).toBe(2);
   expect(target.request).not.toBe(command.request);
+  expect(sent).toEqual([command]);
+});
+
+it.each([
+  [
+    'it',
+    'Monitoraggio non attivato. Non posso garantire il numero di controlli richiesto. Non riceverai avvisi per questa richiesta.',
+  ],
+  [
+    'en',
+    'Monitoring was not activated. I can’t guarantee the requested number of checks. You won’t receive alerts for this request.',
+  ],
+] as const)(
+  'reports a definitive capacity refusal only after explicit confirmation (%s)',
+  async (language, text) => {
+    const { panel, sent, message } = await confirm(
+      () =>
+        Promise.resolve(
+          Response.json(
+            {
+              code: 'watch.capacity',
+              status: 409,
+              detail: 'private diagnostic',
+            },
+            { status: 409 },
+          ),
+        ),
+      language,
+    );
+    expect(message.textContent).toBe(text);
+    expect(panel.queryByText(/private diagnostic/)).toBeNull();
+    fireEvent.click(
+      panel.getByRole('button', {
+        name: language === 'it' ? 'Cronologia' : 'History',
+      }),
+    );
+    await panel.findByText(
+      language === 'it' ? 'Nessun monitoraggio concluso.' : 'No past checks.',
+    );
+    expect(sent).toEqual([command]);
+  },
+);
+
+it.each([
+  [503, 'watch.capacity'],
+  [409, 'watch.revision_conflict'],
+  [409, 'capacity'],
+] as const)(
+  'leaves other failures unresolved (%s, %s)',
+  async (status, code) => {
+    const { message } = await confirm(() =>
+      Promise.resolve(Response.json({ code, status }, { status })),
+    );
+    expect(message.textContent).toBe(
+      'Operazione non confermata. Verifica lo stato aggiornato prima di riprovare.',
+    );
+  },
+);
+
+it('does not describe an existing watch as inactive if an extension exceeds capacity', async () => {
+  const { panel, sent } = await submit(
+    () =>
+      Promise.resolve(
+        Response.json({
+          watch: stopped.ref,
+          revision: 1,
+          original: 'ACCEPTED',
+          current: 'ACTIVE',
+        }),
+      ),
+    'it',
+    'revised',
+  );
+  await panel.findByText('Attivo');
+  const revise = panel.getByRole<HTMLButtonElement>('button', {
+    name: 'Modifica termine',
+  });
+  await waitFor(() => expect(revise.disabled).toBe(false));
+  fireEvent.change(panel.getByLabelText(/Nuovo termine/), {
+    target: { value: '2027-01-14T14:00' },
+  });
+  fireEvent.click(revise);
+  const alert = await panel.findByRole('alert');
+  expect(alert.textContent).toBe(
+    'Operazione non confermata. Verifica lo stato aggiornato prima di riprovare.',
+  );
+  expect(panel.getByText('Attivo')).toBeTruthy();
   expect(sent).toEqual([command]);
 });

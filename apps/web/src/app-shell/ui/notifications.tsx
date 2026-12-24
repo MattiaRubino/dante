@@ -16,6 +16,7 @@ import type {
 } from '@dante/api-client';
 import {
   notificationsApi,
+  WatchCapacityError,
   type Action,
   type Cursor,
 } from '../model/notifications';
@@ -366,9 +367,12 @@ export function NotificationCenter({ session, onOpen }: Props) {
             <div className="notice-list" aria-busy={list.isFetching || busy}>
               {command.isError && (
                 <p role="alert">
-                  {command.error.message === 'invalid'
-                    ? l.invalid
-                    : l.uncertain}
+                  {command.variables.kind === 'confirm' &&
+                  command.error instanceof WatchCapacityError
+                    ? l.capacityRefused
+                    : command.error.message === 'invalid'
+                      ? l.invalid
+                      : l.uncertain}
                 </p>
               )}
               {list.isError ? (

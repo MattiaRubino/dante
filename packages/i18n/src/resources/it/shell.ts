@@ -152,6 +152,8 @@ export const shell = {
       'Operazione non confermata. Verifica lo stato aggiornato prima di riprovare.',
     invalid:
       'Scegli un termine valido che consenta un altro controllo. Evita orari ambigui o inesistenti.',
+    capacityRefused:
+      'Monitoraggio non attivato. Non posso garantire il numero di controlli richiesto. Non riceverai avvisi per questa richiesta.',
     pending: 'Da confermare',
     confirm: 'Conferma monitoraggio',
     revise: 'Modifica termine',

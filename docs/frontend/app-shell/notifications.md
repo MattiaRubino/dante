@@ -25,6 +25,17 @@ La scheda **Spostamento confermato** mostra all’apertura data, orario conferma
 3. Solo **Conferma monitoraggio** autorizza il servizio a rivalutare condizione, proposta corrente, diritti, capacità e tempo residuo. Aprire il centro o ricaricare il turno non dà consenso. La proposta decade se il turno perde la posizione corrente o la conversazione è ritirata. Un incarico accettato è indipendente dalla chat. Per fermarlo usare Monitoraggi anche dopo aver eliminato la conversazione.
 4. La prima verifica è a 15 minuti dall’ammissione. Alle 12 con termine alle 14 sono ammessi sette controlli, dalle 12.15 alle 13.45. Una modifica del termine usa la zona dell’incarico e conserva la griglia. Un’ora ambigua o inesistente richiede correzione. La scadenza blocca nuove pubblicazioni. Un arresto non cancella una pubblicazione già conclusa.
 
+<a id="rifiuto-capacita"></a>
+
+### Rifiuto all’attivazione
+
+Se al momento della conferma mancano le risorse per eseguire il numero di controlli richiesto, il servizio rifiuta l’incarico. La lettura iniziale resta nella chat. Per il rifiuto esplicito di capacità (409 `watch.capacity`), Monitoraggi mostra il messaggio approvato nella lingua corrente.
+
+- Italiano — «Monitoraggio non attivato. Non posso garantire il numero di controlli richiesto. Non riceverai avvisi per questa richiesta.»
+- Inglese — «Monitoring was not activated. I can’t guarantee the requested number of checks. You won’t receive alerts for this request.»
+
+Una risposta persa lascia l’esito incerto e comporta una rilettura dello stato. Il rifiuto di una modifica al termine non rende inattivo il monitoraggio esistente.
+
 ## Conteggio e confini
 
 Il permesso di mostrare una scheda viene ricontrollato prima della consegna. In caso di ritiro spariscono la scheda, il riferimento nella ricevuta della chat e il contributo al contatore. Un’apertura respinta lascia invariato il dato di lettura. Il titolare ancora autorizzato al controllo può consultare lo stato storico dell’incarico. Una risposta tardiva non sostituisce la revisione corrente. Prima di ulteriori comandi il centro rilegge gli incarichi.

@@ -26,32 +26,43 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con le [risposte libere](#dialogo-esempi), il [ritiro dell’esposizione](#monitoraggio-esposizione), la [riconciliazione](#monitoraggio-riscontro), i [chiarimenti di disponibilità](#tempo-chiarimenti), l’[ingresso F08](#f08-ingresso) e l’[isolamento delle impostazioni](#profilo-isolamento), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [rifiuto di capacità](#monitoraggio-capacita), le [risposte libere](#dialogo-esempi), il [ritiro dell’esposizione](#monitoraggio-esposizione), la [riconciliazione](#monitoraggio-riscontro), i [chiarimenti di disponibilità](#tempo-chiarimenti), l’[ingresso F08](#f08-ingresso) e l’[isolamento delle impostazioni](#profilo-isolamento), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 234 | 1 | 120 | 129 | 0 |
+| [Scenari AC](#profili) | 484 | 234 | 2 | 119 | 129 | 0 |
 | [Varianti V](#varianti) | 50 | 17 | 0 | 29 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **257** | **3** | **312** | **151** | **0** |
+| **Chat AI** | **723** | **257** | **4** | **311** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 6 | 19 | 59 | 51 | 0 |
 | **Conoscenza personale** | **183** | **6** | **19** | **98** | **60** | **0** |
-| **Totale** | **906** | **263** | **22** | **410** | **211** | **0** |
+| **Totale** | **906** | **263** | **23** | **409** | **211** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 140 | 10 | 94 | 3 | 0 | 107 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 140 | 11 | 93 | 3 | 0 | 107 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **263** | **22** | **410** | **211** | **0** | **643** |
+| **Totale** | **723** | **183** | **906** | **263** | **23** | **409** | **211** | **0** | **643** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), AC09-05/45, V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="monitoraggio-capacita"></a>
+
+### Tappa 1 · Rifiuto del monitoraggio
+
+**Scarto sul candidato `11b2c23bb`.** AC05-16. Il proprietario ha approvato un messaggio bilingue specifico. Controllare il rifiuto all’ammissione quando la capacità passa da 24 a 6 su 7 verifiche da garantire. Verificare anche la risposta strutturata del gestore, distinguere indisponibilità e conflitto e preservare la lettura NO_WINDOW senza promettere verifiche future.
+
+**Esito AC05-16.** WSL Ubuntu, `11b2c23bb` più incremento, schema 229 invariato. [Notifiche](../../frontend/app-shell/notifications.md#rifiuto-capacita) · [gestore](../../../apps/backend/src/dante/modules/watches/api.py) · [client](../../../apps/web/src/app-shell/model/notifications.ts) · [componente](../../../apps/web/src/app-shell/ui/notifications.tsx). Il rifiuto specifico riguarda solo il comando di conferma. Nessuna deduzione di mancata attivazione da un altro conflitto, errore di trasporto o proroga respinta.
+
+- [PostgreSQL](../../../apps/backend/tests/integration/database/test_private_watch.py) isolato. `test_confirmation_rechecks_source_capacity_and_live_terms` verifica il conflitto 409 `watch.capacity` sul gestore con il servizio reale. Restano NO_WINDOW, zero incarichi, zero pubblicazioni e nessuna offerta valida a capacità insufficiente. Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_private_watch.py -k 'confirmation or retry_recovers or rechecks_source or calendar_geometry or deadline or card_visibility'` PASS 10, 29 esclusi (`temp/t1-capacity-db.log`). Ruff check e format --check sul test, mypy sul test e sul modulo API PASS.
+- [Client reale con HTTP simulato](../../../apps/web/src/app-shell/ui/notification-confirmation.test.tsx). Da `apps/web`, `pnpm exec vitest run src/app-shell/ui/notification-confirmation.test.tsx` FAIL 2 e PASS 5 prima (`temp/t1-notification-capacity-red.log`). Dopo, `pnpm exec vitest run src/app-shell/ui/{notification-confirmation,global-topbar}.test.tsx src/features/home/ui/ai-surface/chat-transport.test.ts` PASS 69 (`temp/t1-notification-capacity-green.log`, stessi avvisi jsdom su scrollTo). Unica conferma, assenza di incarico in cronologia, testo esatto in italiano e inglese, esclusione dei dettagli tecnici. Casi negativi con codice estraneo, 503 e modifica a incarico attivo. Dal root `pnpm --filter @dante/i18n test` PASS 6. Prettier --check sui cinque file TypeScript, ESLint e typecheck web e i18n PASS. Browser E2E e B14 NOT_RUN.
 
 <a id="dialogo-esempi"></a>
 
@@ -95,7 +106,7 @@ Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov tests/i
 - AC07-13. `test_disclosure_is_independent_of_admission_recovery` verifica con la lettura A il testo di incertezza, poi ACCEPTED e STOPPED in entrambe le lingue. In Notifiche una risposta persa porta a rilettura e Cronologia mostra «Interrotto» senza seconda conferma. Ripetuto `test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today` sul server. L’integrazione in browser reale resta da verificare.
 - AC07-14. Un turno non più visibile non viene restituito. Il ritiro della visibilità del pannello da solo lascia la lettura consentita. Vedi anche il ritiro durante la consegna sopra.
 - AC07-15. `test_unresolved_observation_profile_preserves_only_the_independent_read` distingue il dubbio sul tipo di avviso dal rifiuto del servizio. In proiezione italiana e inglese la lettura A rimane disponibile e il chiarimento non emette un mandato. Il profilo sconosciuto a canale disponibile è iniettato nel compositore.
-- AC05-16. `test_confirmation_rechecks_source_capacity_and_live_terms` verifica il rifiuto per capacità del servizio e l’assenza di incarichi. La risposta HTTP 409 `watch.capacity` confluisce ancora nell’avviso generico di esito incerto. Testo diverso in attesa del proprietario.
+- AC05-16. `test_confirmation_rechecks_source_capacity_and_live_terms` verifica il rifiuto per capacità del servizio e l’assenza di incarichi. Su quella base il rifiuto confluiva nell’avviso generico di esito incerto. [Decisione e correzione successive](#monitoraggio-capacita).
 
 **Regressioni mirate.** Da `apps/backend`, `.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_{turn_results,turn_orchestration}.py tests/integration/database/test_{private_watch,private_suggestions,protected_availability}.py` PASS 122 (`temp/t1-card-regression.log`). Ruff check, Ruff format --check e mypy sui sei file modificati PASS. Da `apps/web`, `pnpm exec vitest run src/app-shell/ui/{notification-confirmation,global-topbar}.test.tsx src/features/home/ui/ai-surface/chat-transport.test.ts` PASS 63 (`temp/t1-notification-regression.log`). Componenti reali, jsdom, apertura modale e HTTP simulati, client generato. Avvisi jsdom per scrollTo nel test della barra. ESLint e Prettier --check sul nuovo test e `pnpm typecheck` PASS. Nessuna chiamata a fornitori esterni, nessun E2E o B14.
 
@@ -680,7 +691,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC05-13](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-06 | VERIFIED | [B07](#esito-b07) · Account differente e ID inesistente indistinguibili. Correzione del termine e invalidazione della presa precedente. |
 | [AC05-14](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | VERIFIED | [B07](#centro-notifiche) · Due lettori della stessa card dopo D e nuova verifica negativa. Due sessioni web per la stessa scheda, stato di lettura condiviso e verifica manuale distinta. |
 | [AC05-15](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | IN PROGRESS | [B07](#esito-b07) · Nessuna iniziativa o apprendimento dal riscontro. Percorso facoltativo ancora escluso, verificare in B08 e B12. |
-| [AC05-16](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03 | IN PROGRESS | [Capacità insufficiente](#monitoraggio-riscontro) · NO_WINDOW conservato e zero incarichi. Resta da distinguere il rifiuto certo dalla risposta persa nel centro e qualificare la resa browser. |
+| [AC05-16](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03 | IMPLEMENTED | [Rifiuto di capacità](#monitoraggio-capacita) · NO_WINDOW conservato, HTTP 409 watch.capacity, nessun incarico. Esito esplicito nelle due lingue verificato nel componente. Resta la prova in browser reale. |
 | [AC05-17](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01 | VERIFIED | [Home e ora locale](#tempo-chiarimenti) · Inizio, fine e termine di monitoraggio nei due cambi di ora. Nessuna scelta automatica. Lettura separata conservata. |
 | [AC05-18](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05 | VERIFIED | [B07](#esito-b07) · Versione, generazione e storia non ammesse. Ripresa compatibile con una sola responsabilità. |
 | [AC05-19](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-05 | VERIFIED | [B07](#esito-b07) · Rifiuto alle 13.50, sette slot prima di D, una lacuna e nessuna ottava osservazione. |
