@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
+from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.mappings.chat import MemoryReceiptRow as Receipt
 
@@ -113,12 +114,38 @@ async def contextual(
     # the subject. Neither a generated answer nor another chat may select it.
     if parent.proposal_activity_ref and parent.proposal_revision:
         return replace(instruction, reference=parent.proposal_activity_ref)
-    if parent.parent_ref and normalized(parent.question) in YES:
-        receipt = await db.get(Receipt, (account, person, parent.turn_ref))
-        if receipt and receipt.chat_result in {"adopted", "corrected"}:
+    receipt = (
+        await db.execute(
+            select(Receipt.chat_result, Receipt.generation, Receipt.revision).where(
+                Receipt.account_ref == account,
+                Receipt.self_person_ref == person,
+                Receipt.request_ref == parent.turn_ref,
+            )
+        )
+    ).one_or_none()
+    if receipt and receipt.chat_result in {"adopted", "corrected"}:
+        if parent.parent_ref and normalized(parent.question) in YES:
             previous_turn = await db.get(Turn, parent.parent_ref)
             if previous_turn and direct_parent(previous_turn, branch):
                 return replace(instruction, reference=previous_turn.proposal_activity_ref)
+        # A direct declaration has no proposal. Follow the committed identity,
+        # never a reused title or a receipt whose personal fields were erased.
+        targets = list(
+            await db.scalars(
+                select(Rule.target_ref)
+                .where(
+                    Rule.account_ref == account,
+                    Rule.self_person_ref == person,
+                    Rule.generation == receipt.generation,
+                    Rule.revision == receipt.revision,
+                    Rule.origin == "CHAT",
+                )
+                .distinct()
+                .limit(2)
+            )
+        )
+        if len(targets) == 1:
+            return replace(instruction, reference=targets[0])
     if (match := TARGET.fullmatch(normalized(parent.question))) and match[1] not in {
         "dimentica",
         "forget",

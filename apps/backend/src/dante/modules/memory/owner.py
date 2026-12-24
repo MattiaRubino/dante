@@ -36,7 +36,15 @@ from dante.platform.database.mappings.chat import (
 )
 
 from . import bands, declarations, habit_store, habits, period_choices
-from .admission import ActivityClaim, ChatApproval, PeriodRevision, direct, paired, period_revision
+from .admission import (
+    ActivityClaim,
+    ChatApproval,
+    DirectPreference,
+    PeriodRevision,
+    direct,
+    paired,
+    period_revision,
+)
 from .rules import Band, MemoryChange, exclusions, expiry, layers, upcoming
 
 
@@ -132,7 +140,7 @@ async def period_subject(
 async def _verify_proposal(
     db: AsyncSession,
     owner: Owner,
-    approval: ChatApproval,
+    approval: ChatApproval | DirectPreference,
     command: MemoryChange,
     now: datetime,
 ) -> None:
@@ -140,9 +148,42 @@ async def _verify_proposal(
     account, person = owner.account_ref, owner.self_person_ref
     if command.scheduled_for and command.scheduled_for <= now:
         raise MemoryConflictError
-    if not approval.matches(account, person, command, now):
-        raise MemoryConflictError
     turn = approval.turn
+    if isinstance(approval, DirectPreference):
+        if (
+            command.action != "EDIT"
+            or command.request != approval.work
+            or not command.changes
+            or any(field.operation != "SET" for field in command.changes)
+            or command.confirm_erasure
+            or command.release
+            or command.inference
+            or command.effective_from
+            or command.current_since
+            or turn.owner != account
+            or turn.zone != command.zone
+            or turn.accepted != now
+        ):
+            raise MemoryConflictError
+        source_ref = approval.work
+        required = [
+            Turn.created_at == now,
+            Turn.request_ref == turn.request,
+            Turn.question == turn.text,
+            Turn.parent_ref.is_not_distinct_from(Turn.expected_head),
+            Turn.proposal_revision.is_(None),
+            Turn.proposal_activity_ref.is_(None),
+        ]
+    else:
+        if not approval.matches(account, person, command, now):
+            raise MemoryConflictError
+        source_ref = approval.parent
+        required = [
+            Turn.timeline_action.is_(None),
+            Turn.proposal_revision.is_not(None),
+            Turn.proposal_revision == command.expected,
+            Turn.proposal_activity_ref == command.target,
+        ]
     original = (
         await db.execute(
             select(
@@ -150,6 +191,7 @@ async def _verify_proposal(
                 Turn.request_ref,
                 Turn.created_at,
                 Turn.request_language,
+                Turn.timeline_action,
                 Turn.parent_ref,
                 Turn.presentation_state,
             )
@@ -158,19 +200,16 @@ async def _verify_proposal(
                 Conversation.account_ref == account,
                 Conversation.chat_ref == turn.branch,
                 Conversation.revision == turn.revision,
-                Conversation.head_ref == approval.parent,
+                Conversation.head_ref == source_ref,
                 Conversation.deleted.is_(False),
                 Conversation.archived.is_(False),
-                Turn.turn_ref == approval.parent,
+                Turn.turn_ref == source_ref,
                 Turn.status == "completed",
                 Turn.model == "boundary",
                 Turn.source_ref.is_(None),
                 Turn.quote_ref.is_(None),
                 Turn.quotation.is_(None),
-                Turn.timeline_action.is_(None),
-                Turn.proposal_revision.is_not(None),
-                Turn.proposal_revision == command.expected,
-                Turn.proposal_activity_ref == command.target,
+                *required,
                 Turn.read_zone == command.zone,
             )
         )
@@ -183,6 +222,8 @@ async def _verify_proposal(
             raise MemoryConflictError
         return
     pair = paired(original.question, original.created_at, command.zone)
+    if original.timeline_action and not pair:
+        raise MemoryConflictError
     source = prepare(
         pair.memory if pair else original.question,
         request=original.request_ref,
@@ -329,7 +370,7 @@ async def apply(
     command: MemoryChange,
     now: datetime,
     *,
-    proposal: ChatApproval | None = None,
+    proposal: ChatApproval | DirectPreference | None = None,
     chat_control: bool = False,
 ) -> MemoryResult:
     owner = await locked(db, ctx)
@@ -339,9 +380,14 @@ async def apply(
     origin = "CHAT" if proposal is not None or chat_control else "SETTINGS"
     payload = command.model_dump(exclude_none=True, mode="json")
     payload["changes"] = sorted(payload["changes"], key=lambda x: (x["weekly"], x["dimension"]))
-    digest = sha256(
-        repr((origin, proposal.parent if proposal else None, payload)).encode()
-    ).hexdigest()
+    source_ref = (
+        proposal.work
+        if isinstance(proposal, DirectPreference)
+        else proposal.parent
+        if proposal
+        else None
+    )
+    digest = sha256(repr((origin, source_ref, payload)).encode()).hexdigest()
     prior = await db.get(Receipt, (account, person, command.request))
     if prior:
         if prior.intent != digest:
@@ -537,15 +583,15 @@ async def apply(
                 origin=origin,
             )
         )
-        if proposal is not None:
+        if source_ref is not None:
             await db.flush()
             db.add(
                 Support(
                     account_ref=account,
                     self_person_ref=person,
                     field_ref=ref,
-                    turn_ref=proposal.parent,
-                    root_ref=proposal.parent,
+                    turn_ref=source_ref,
+                    root_ref=source_ref,
                     purpose="EXPLAIN_ADOPTION",
                     generation=owner.memory_generation,
                 )

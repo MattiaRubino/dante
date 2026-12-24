@@ -10,13 +10,19 @@ Per il disegno della consultazione estesa vedere [45.10](../../architecture/pers
 
 Un comando di memoria concluso segnala la rilettura con `X-Dante-Chat-Sync: memory`. Al recupero di una risposta persa vale `sync` di [chatTurnOutcome](../../architecture/ai/43-low-level-design/chat-home.md). La scheda aperta rilegge le preferenze della sessione corrente. Una modifica già avviata resta legata alla revisione, al fuso e, se necessario, alla settimana mostrati all’apertura. Un aggiornamento concorrente non sposta automaticamente la conferma sulla nuova versione.
 
+## Come funziona in chat
+
+Puoi usare Dante senza mai aprire questa pagina. Se scrivi «Per Inglese preferisco 45 minuti la sera» e l’attività è identificata, Dante tiene conto di entrambi i dati dalla prima risposta. Se poi scrivi «Preferisco studiare la mattina» nello stesso contesto, cambia solo la fascia. Con due attività omonime e nessun riferimento certo, ti chiede quale intendi. Una citazione o un comando per l’agenda non basta a creare una preferenza.
+
+Per gli orari, «Oggi mi sono alzato alle 9» riguarda un episodio. «Di solito mi sveglio alle 8» descrive un’abitudine diversa. Puoi correggerla in chat. Dante non apre finestre né invia notifiche per il salvataggio. Una deduzione da confermare, una cancellazione o un’azione sull’agenda hanno una decisione propria.
+
 ## Dove gestirla
 
 **Account → Impostazioni → Memoria** gestisce le sintesi delle altre chat. Aprire questa voce non carica l’elenco delle informazioni personali.
 
 **Account → Profilo → Conoscenza personale** mostra le informazioni della persona, le regole adottate e i comandi per correggere o rimuovere i dati. Puoi arrivarci anche dopo aver eliminato la conversazione. Le notifiche e i monitoraggi restano in [Notifiche](notifications.md).
 
-Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della conferma ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati. Una continuazione vale solo nella sessione e nella settimana della lettura iniziale. Il profilo rifiuta di unire pagine con revisioni, generazioni, fusi, scadenze settimanali o stati di pausa diversi.
+Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della registrazione ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati. Una continuazione vale solo nella sessione e nella settimana della lettura iniziale. Il profilo rifiuta di unire pagine con revisioni, generazioni, fusi, scadenze settimanali o stati di pausa diversi.
 
 Il cambio di account, di sessione o di sezione tra profilo e memoria delle chat chiude la bozza e l’eventuale conferma precedente. Una risposta tardiva della vecchia sessione non può ripopolare il nuovo editor.
 
@@ -54,15 +60,15 @@ In ogni attività, «Fascia esclusa» indica il divieto espresso in chat e quand
 
 Subito dopo una dichiarazione come «In ufficio pranzo alle 12», «Anzi, non salvare questo» ritira automaticamente quel solo dato appena salvato se è ancora intatto. Il messaggio resta nella chat. Una domanda, una citazione, un altro turno nel mezzo o una correzione da Conoscenza personale impediscono il ritiro implicito.
 
-Per una preferenza adottata, «Per Inglese non preferisco più la sera, ora preferisco la mattina» mostra sera → mattina e chiede conferma. Se non indichi una nuova fascia Dante propone di rimuovere soltanto quella di base. Durata ed eccezioni restano indipendenti.
+Per una preferenza adottata, «Per Inglese non preferisco più la sera, ora preferisco la mattina» sostituisce la sera con la mattina e mostra la variazione. Se non indichi una nuova fascia Dante propone di rimuovere soltanto quella di base. Durata ed eccezioni restano indipendenti.
 
-Se oggi confermi «Per Inglese preferisco 45 minuti la sera» e domani decidi di fare 30 minuti, puoi usare **Modifica** sulla durata e poi **Salva**, oppure scrivere «Per Inglese preferisco 30 minuti» e confermare la nuova proposta. In entrambi i casi la durata corrente diventa 30 e la sera rimane. Il valore precedente serve solo alla ricostruzione storica. Una conferma rimasta aperta prima della modifica non può ripristinarlo.
+Se oggi scrivi «Per Inglese preferisco 45 minuti la sera» e domani decidi di fare 30 minuti, puoi usare **Modifica** sulla durata e poi **Salva**, oppure scrivere «Per Inglese preferisco 30 minuti». In entrambi i casi la durata corrente diventa 30 e la sera rimane. Il valore precedente serve solo alla ricostruzione storica. Una conferma rimasta aperta prima della modifica non può ripristinarlo.
 
-Puoi anche dire «Da lunedì preferisco studiare Inglese per 30 minuti». Dopo la conferma, in **Conoscenza personale** trovi i 45 minuti attuali e i 30 minuti con la data di inizio e il fuso. Puoi usare **Modifica** o **Rimuovi** sulla voce datata. In chat puoi correggerla indicando la stessa data oppure scrivere «Annulla il cambio di durata per Inglese da lunedì». L’annullamento richiede conferma. La stessa regola vale per la fascia preferita.
+Puoi anche dire «Da lunedì preferisco studiare Inglese per 30 minuti». In **Conoscenza personale** trovi i 45 minuti attuali e i 30 minuti con la data di inizio e il fuso. Puoi usare **Modifica** o **Rimuovi** sulla voce datata. In chat puoi correggerla indicando la stessa data oppure scrivere «Annulla il cambio di durata per Inglese da lunedì». L’annullamento richiede conferma. La stessa regola vale per la fascia preferita.
 
 Se Inglese è previsto solo il martedì, la nuova durata vale dalla proposta di martedì. La data non aggiunge una lezione il lunedì e non cambia gli impegni già fissati.
 
-Se scrivi «Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina», Dante mostra un solo riepilogo. La conferma salva insieme la durata, la fascia di base e l’eccezione. Quando scade la settimana, torna la sera. Se il secondo periodo contiene una condizione non risolta, Dante non salva una parte della richiesta.
+Se scrivi «Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina», Dante applica insieme la durata, la fascia di base e l’eccezione e le riassume nella risposta. Quando scade la settimana, torna la sera. Se il secondo periodo contiene una condizione non risolta, Dante non salva una parte della richiesta.
 
 Un’eccezione «Questa settimana per Inglese preferisco al mattino» cambia solo la fascia fino al lunedì successivo escluso nel fuso dell’eccezione. Nel frattempo modificare la durata di base cambia anche quella ereditata. **Sospendi questa settimana** esclude il singolo campo fino al termine mostrato. Un campo sospeso resta privo di valore applicabile anche se esiste una base. Togliere l’eccezione riattiva l’eventuale base.
 

@@ -167,8 +167,8 @@ async def handle(
             "This information stays in this chat. Manage the restriction in Profile → Personal knowledge.",
         )
     answer, _ = say(
-        "Terrò conto di questo orario quando è pertinente. Puoi correggerlo in Profilo → Conoscenza personale.",
-        "I'll use this time when relevant. You can correct it in Profile → Personal knowledge.",
+        "Terrò conto di questo orario quando è pertinente.",
+        "I'll use this time when relevant.",
     )
     return answer, "register"
 

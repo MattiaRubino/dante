@@ -350,6 +350,14 @@ class ChatApproval:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class DirectPreference:
+    """The current self-authored turn, never an assistant proposal or a settings payload."""
+
+    turn: Intake
+    work: UUID
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class ActivityClaim:
     """Only the currently enabled self-authored activity family can survive the turn."""
 

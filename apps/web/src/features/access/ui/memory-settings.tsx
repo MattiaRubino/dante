@@ -772,7 +772,7 @@ function MemoryView({
                 {l.excludedTime} · {l[band]}
               </strong>
               <span>
-                {l.directChat} · {showDate(recorded, page.zone)}
+                {l.CHAT} · {showDate(recorded, page.zone)}
               </span>
               {!entry.retired && (
                 <div>

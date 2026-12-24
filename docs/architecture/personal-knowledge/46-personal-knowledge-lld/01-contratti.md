@@ -25,9 +25,13 @@ L’ammissione considera in ordine funzione disponibile, autorizzazione al tratt
 
 Riferimenti a fonti non tipizzate, scopi sconosciuti, payload non finiti, duplicati JSON e unità incompatibili sono rifiutati. Un hash del testo non è un identificatore sicuro di indipendenza né una tecnica sufficiente di anonimizzazione.
 
+<a id="k03"></a>
+
 ## K03 · Proposta e scrittura
 
 Il proprietario accetta soltanto un comando tipizzato. L’estrattore identifica segmenti di una versione del testo e possibili relazioni tra clausole. Il server riconvalida riferimenti, ordine, negazioni, soggetto, provenienza e compatibilità. Una risposta del modello che contiene «confermato» non costituisce un gesto dell’utente.
+
+**Dichiarazione diretta.** Per una preferenza esplicita, il turno stesso può essere la fonte e l’atto di adozione. Sotto il controllo del proprietario verificare la testa del ramo, la sessione, la versione della persona, il bersaglio univoco e la corrispondenza esatta dei campi al testo. Scrittura, ricevuta tecnica e collegamento esplicativo condividono la transazione. La ricevuta identifica la singola operazione anche dopo una correzione. Nessuna conferma sintetica. Una vecchia proposta ancora valida mantiene il legame con il successivo turno di decisione. Entrambe le prove devono appartenere al campo e alla versione esatti. Il ritiro della fonte lascia il dato personale ammesso secondo D1.
 
 | Operazione logica | Richiede | Esito |
 |---|---|---|

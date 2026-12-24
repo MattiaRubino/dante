@@ -225,8 +225,15 @@ async def test_informal_dialogue_and_review_do_not_execute_or_adopt(
     chat = uuid7()
     parent = None
     if scenario == "review":
-        activity(s)
-        parent = await _save_time(s, "Per Inglese preferisco 45 minuti", chat)
+        parent = await _legacy_pending(
+            s,
+            activity(s),
+            ChatSend(
+                id=chat,
+                request=uuid7(),
+                question="Per Inglese preferisco 45 minuti",
+            ),
+        )
         async with s.factory.begin() as db:
             prior = await db.get(Turn, parent)
             assert prior
@@ -547,8 +554,14 @@ async def test_activity_exclusion_is_scoped_immediate_and_rechecked_at_confirmat
     assert "Già esclusa" in await send("Per Inglese mai la sera")
     assert (await view(s, at=datetime.now(UTC))).revision == updated.revision
     assert "fascia esclusa" in await send("Cosa ricordi di Inglese?")
-    assert "Salvo" in await send("Preferisco studiare la mattina")
-    assert "Fatto" in await send("Confermo")
+    answer = await send("Preferisco studiare la mattina")
+    assert "mattina" in answer
+    assert "?" not in answer
+    fields = (await view(s, at=datetime.now(UTC))).entries[0].fields
+    assert {f.dimension: f.minutes or f.period for f in fields} == {
+        "minutes": 45,
+        "period": "morning",
+    }
     assert "rim" in await send("Per Inglese rimuovi il divieto per la sera")
     await send("No")
     evening = "Organizza dal 2090-03-07 per 2 giorni dalle 18 alle 20: Inglese 45 minuti"
@@ -652,17 +665,14 @@ async def test_base_period_correction_requires_matching_source_and_one_confirmat
     assert "sera → mattina" in await send(
         "Per Inglese non preferisco più la sera, ora preferisco la mattina"
     )
-    assert await state() == {"minutes": 45, "period": "evening"}
-    await send("No")
-    assert await state() == {"minutes": 45, "period": "evening"}
-    assert "sera → mattina" in await send(
-        "Per Inglese non preferisco più la sera, preferisco la mattina"
-    )
-    assert "Fatto" in await send("Confermo")
     assert await state() == {"minutes": 45, "period": "morning"}
     assert "mattina → nessuna preferenza" in await send(
         "Per Inglese la mattina non è più la mia preferenza"
     )
+    assert await state() == {"minutes": 45, "period": "morning"}
+    await send("No")
+    assert await state() == {"minutes": 45, "period": "morning"}
+    assert "Confermi" in await send("Per Inglese la mattina non è più la mia preferenza")
     assert "Fatto" in await send("Confermo")
     assert await state() == {"minutes": 45}
 
@@ -900,8 +910,7 @@ async def test_group_rejection_and_erasure_prevent_reinference_but_keep_explicit
     translated = replace(comparison, method=uuid7(), features=("evening preference", "morning"))
     for query in (translated, replace(translated, activity=other)):
         assert await frontier(replace(basis, comparison=query, population=uuid7())) is None
-    assert "Salvo" in await send("Per Inglese preferisco 45 minuti la sera")
-    await send("Confermo")
+    assert "?" not in await send("Per Inglese preferisco 45 minuti la sera")
     assert "Fatto" in await send("Per Inglese mai la mattina")
     current = await view(s, at=datetime.now(UTC))
     assert {f.dimension for f in current.entries[0].fields} == {"minutes", "period"}
@@ -946,8 +955,7 @@ async def test_group_rejection_and_erasure_prevent_reinference_but_keep_explicit
     assert fresh.since > original.since
     assert fresh.memory_generation != original.memory_generation
     assert len((await view(s)).entries[0].fields) == 1
-    assert "Salvo" in await send("Per Inglese preferisco la sera")
-    await send("Confermo")
+    assert "?" not in await send("Per Inglese preferisco la sera")
     assert await frontier(basis) is None
     assert (
         await frontier(replace(basis, comparison=replace(comparison, activity=other))) is not None
@@ -1055,7 +1063,9 @@ async def test_habits_use_separate_live_sources_and_exact_profile_controls(scene
         assert not (await issue(s, command)).replay
         assert (await issue(s, command)).replay
 
-    await send(source, "Mi alzo alle 9:00")
+    direct_answer = await send(source, "Mi alzo alle 9:00")
+    assert "?" not in direct_answer
+    assert "Profilo" not in direct_answer
     await send(source, "Di solito mi sveglio alle 8:30")
     await send(source, "A casa mi sveglio alle 8")
     await send(source, "A casa pranzo alle 12")
@@ -1320,6 +1330,33 @@ async def test_saved_habits_survive_chat_isolation_and_source_withdrawal(
         response = await db.get(Turn, heads[source])
         assert response
         assert "era un regalo" not in (response.answer or "")
+
+
+async def _legacy_pending(s: Scenario, target: UUID, q: ChatSend) -> UUID:
+    """Seed an unexpired two-turn proposal created before direct declarations.
+
+    Use a real owner, session and branch. Only the initial archived format is
+    seeded. Every decision and replay still goes through normal admission.
+    """
+    async with s.factory.begin() as db:
+        initial, job = await admit(
+            db,
+            s.ctx.principal,
+            q.model_copy(update={"question": "Cosa ricordi?"}),
+            3600,
+            identity=s.ctx,
+        )
+        assert not job
+        assert initial.turn
+        row = await db.get(Turn, initial.turn)
+        assert row
+        owner = await locked(db, s.ctx)
+        owner.memory_revision = uuid7()
+        row.question = q.question
+        row.answer = "Salvo questa preferenza per le altre chat?"
+        row.proposal_revision = owner.memory_revision
+        row.proposal_activity_ref = target
+        return initial.turn
 
 
 async def _save_time(s: Scenario, message: str, chat: UUID, parent: UUID | None = None) -> UUID:
@@ -1621,8 +1658,7 @@ async def test_targeted_habit_erasure_keeps_independent_duration_from_same_chat(
     target = activity(s)
     chat = uuid7()
     parent = await _save_time(s, "In ufficio pranzo alle 12", chat)
-    proposal = await _save_time(s, "Per Inglese preferisco 45 minuti la sera", chat, parent)
-    await _save_time(s, "Sì", chat, proposal)
+    await _save_time(s, "Per Inglese preferisco 45 minuti la sera", chat, parent)
     accepted = await view(s)
     assert accepted.declarations
     assert accepted.declarations.items
@@ -2025,16 +2061,15 @@ async def test_future_activity_preference_preserves_the_existing_schedule_and_cu
         initial = await timeline_window(db, s.ctx, day)
         assert len(initial) == 1
         assert not await timeline_window(db, s.ctx, day + DAY)
-    await send("Per Inglese preferisco 45 minuti")
-    assert "salvata" in await send("Confermo")
+    assert "?" not in await send("Per Inglese preferisco 45 minuti")
     now = datetime.now(UTC)
     monday = expiry(now, ZONE)
     preview = await send("Da lunedì preferisco studiare Inglese per 30 minuti")
     assert "30 min" in preview
     assert "45 min" in preview
     assert "Europe/Rome" in preview
-    assert len((await view(s, at=datetime.now(UTC))).entries[0].fields) == 1
-    assert "salvata" in await send("Confermo")
+    assert "?" not in preview
+    assert len((await view(s, at=datetime.now(UTC))).entries[0].fields) == 2
     now = datetime.now(UTC)
     page = await view(s, at=now)
     item = page.entries[0]
@@ -2100,14 +2135,11 @@ async def test_future_changes_are_addressed_by_field_and_instant_even_across_tim
             assert raw.answer
             return raw.answer
 
-    await send("Dal 2090-03-08 per Inglese preferisco 35 minuti la mattina")
-    assert "salvata" in await send("Confermo")
+    assert "?" not in await send("Dal 2090-03-08 per Inglese preferisco 35 minuti la mattina")
     first = await view(s, at=datetime.now(UTC))
     assert {f.dimension for f in first.entries[0].fields if f.pending} == {"minutes", "period"}
-    await send("Dal 2090-03-08 per Inglese preferisco 30 minuti")
-    assert "salvata" in await send("Confermo")
-    await send("Per Inglese preferisco 45 minuti")
-    assert "salvata" in await send("Confermo")
+    assert "?" not in await send("Dal 2090-03-08 per Inglese preferisco 30 minuti")
+    assert "?" not in await send("Per Inglese preferisco 45 minuti")
     now = datetime.now(UTC)
     page = await view(s, at=now)
     current, pending, period = page.entries[0].fields
@@ -2428,6 +2460,44 @@ async def test_concurrent_commands_replay_after_forget_and_pause_fence(scene: Sc
     assert (await view(s)).entries == []
 
 
+@pytest.mark.parametrize("change_zone", [False, True])
+async def test_legacy_weekly_preference_cannot_cross_zone_or_expiry(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    change_zone: bool,
+) -> None:
+    from unittest.mock import Mock
+
+    from dante.modules.chat import service
+
+    s = scene
+    clock = Mock(wraps=datetime)
+    clock.now.return_value = BASE
+    monkeypatch.setattr(service, "datetime", clock)
+    msg = ChatSend(
+        id=uuid7(), request=uuid7(), question="Questa settimana per Inglese preferisco 50 minuti"
+    )
+    head = await _legacy_pending(s, activity(s), msg)
+    if not change_zone:
+        clock.now.return_value = expiry(BASE, ZONE)
+    confirmation = ChatSend(
+        id=msg.id,
+        request=uuid7(),
+        head=head,
+        parent=head,
+        question="Confermo",
+        view_zone_id="America/New_York" if change_zone else ZONE,
+    )
+    async with s.factory.begin() as db:
+        receipt, job = await admit(db, s.ctx.principal, confirmation, 3600, identity=s.ctx)
+        assert not job
+        row = await db.get(Turn, receipt.turn)
+        assert row
+        assert "periodo o il fuso" in (row.answer or "")
+        assert not await db.scalar(select(Rule))
+        assert not await db.scalar(select(Receipt))
+
+
 async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
     scene: Scenario,
 ) -> None:
@@ -2435,10 +2505,9 @@ async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
     target = activity(s)
     await issue(s, edit(target, None, duration(45)))
     msg = ChatSend(id=uuid7(), request=uuid7(), question="Per Inglese preferisco 60 minuti")
+    initial = await _legacy_pending(s, target, msg)
     async with s.factory.begin() as db:
-        initial, work = await admit(db, s.ctx.principal, msg, 3600, identity=s.ctx)
-        assert not work
-        prior = await db.get(Turn, initial.turn)
+        prior = await db.get(Turn, initial)
         assert prior
         assert prior.proposal_revision
         saved_revision = prior.proposal_revision
@@ -2463,9 +2532,7 @@ async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
     await issue(s, MemoryChange(request=uuid7(), expected=gone.applied, action="RESUME", zone=ZONE))
     fresh = await view(s)
     assert not fresh.entries
-    answer = ChatSend(
-        id=msg.id, request=uuid7(), head=initial.turn, parent=initial.turn, question="Confermo"
-    )
+    answer = ChatSend(id=msg.id, request=uuid7(), head=initial, parent=initial, question="Confermo")
     async with s.factory.begin() as db:
         rejected, job = await admit(db, s.ctx.principal, answer, 3600, identity=s.ctx)
         assert not job
@@ -2476,10 +2543,11 @@ async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
     assert await view(s) == fresh
 
 
-async def test_joint_preview_adopts_both_layers_once_and_only_after_confirmation(
+async def test_direct_declaration_adopts_both_layers_once_without_a_confirmation(
     scene: Scenario,
 ) -> None:
     target = activity(scene)
+    pending = await view(scene, at=datetime.now(UTC))
     request = ChatSend(
         id=uuid7(),
         request=uuid7(),
@@ -2489,32 +2557,25 @@ async def test_joint_preview_adopts_both_layers_once_and_only_after_confirmation
         ),
     )
     async with scene.factory.begin() as db:
-        proposed, job = await admit(db, scene.ctx.principal, request, 3600, identity=scene.ctx)
+        accepted, job = await admit(db, scene.ctx.principal, request, 3600, identity=scene.ctx)
         assert not job
-        row = await db.get(Turn, proposed.turn)
+        row = await db.get(Turn, accepted.turn)
         assert row
         assert row.answer
-        assert row.answer.count("Salvo") == 1
+        assert "?" not in row.answer
         assert "45 min · sera · base" in row.answer
         assert "mattina · solo questa settimana" in row.answer
-        assert row.proposal_activity_ref == target
+        assert not row.proposal_activity_ref
+        assert not row.proposal_revision
         boundary = expiry(row.created_at, ZONE)
-    pending = await view(scene, at=datetime.now(UTC))
-    assert not pending.entries
-    answer = ChatSend(
-        id=request.id,
-        request=uuid7(),
-        head=proposed.turn,
-        parent=proposed.turn,
-        question="Confermo",
-    )
-    for _ in range(2):
-        async with scene.factory.begin() as db:
-            accepted, job = await admit(db, scene.ctx.principal, answer, 3600, identity=scene.ctx)
-            assert not job
-            assert accepted.turn
+    async with scene.factory.begin() as db:
+        retry, job = await admit(db, scene.ctx.principal, request, 3600, identity=scene.ctx)
+        assert not job
+        assert retry.turn == accepted.turn
     current = await view(scene, at=datetime.now(UTC))
     assert current.generation == pending.generation + 1
+    assert current.entries[0].target == target
+    assert all(f.source_available for f in current.entries[0].fields)
     assert {(f.weekly, f.minutes, f.period, f.effective) for f in current.entries[0].fields} == {
         (False, 45, None, True),
         (False, None, "evening", False),
@@ -2527,6 +2588,76 @@ async def test_joint_preview_adopts_both_layers_once_and_only_after_confirmation
     }
 
 
+async def test_direct_correction_replay_and_context_use_the_committed_activity(
+    scene: Scenario,
+) -> None:
+    s = scene
+    target = activity(s)
+    chat = uuid7()
+    q = ChatSend(id=chat, request=uuid7(), question="Per Inglese preferisco 45 minuti")
+    async with s.factory.begin() as db:
+        initial, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert not job
+        assert initial.turn
+    corrected = await _save_time(s, "Per Inglese preferisco 30 minuti", chat, initial.turn)
+    # Another activity may now have the same title. A continuation follows
+    # the committed identity, whereas a new ambiguous declaration must ask.
+    activity(s, "INGLESE")
+    first = await _save_time(s, "Preferisco studiare la mattina", chat, corrected)
+    await _save_time(s, "I prefer studying in the evening", chat, first)
+    current = await view(s, at=datetime.now(UTC))
+    (entry,) = current.entries
+    assert entry.target == target
+    assert {f.dimension: f.minutes or f.period for f in entry.fields} == {
+        "minutes": 30,
+        "period": "evening",
+    }
+    assert all(f.source_available for f in entry.fields)
+    async with s.factory.begin() as db:
+        replay, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert not job
+        assert replay.turn == initial.turn
+    ambiguous = await _save_time(s, "Per Inglese preferisco 20 minuti", uuid7())
+    async with s.factory.begin() as db:
+        row = await db.get(Turn, ambiguous)
+        assert row
+        assert "titolo esatto" in (row.answer or "")
+    assert await view(s, at=datetime.now(UTC)) == current
+
+
+async def test_direct_declaration_rejects_substituted_fields_before_commit(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from typing import Any
+
+    from dante.modules.chat import service
+
+    s = scene
+    activity(s)
+    baseline = await view(s, at=datetime.now(UTC))
+    from dante.modules.chat.preferences import preference as route
+
+    async def substitute(*args: Any, **kwargs: Any) -> Any:
+        reply = await route(*args, **kwargs)
+        assert reply
+        assert reply.declaration
+        return replace(
+            reply, declaration=reply.declaration.model_copy(update={"changes": (duration(90),)})
+        )
+
+    monkeypatch.setattr(service, "preference", substitute)
+    q = ChatSend(id=uuid7(), request=uuid7(), question="Per Inglese preferisco 45 minuti")
+    with pytest.raises(ProblemError, match="conflict"):
+        async with s.factory.begin() as db:
+            await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+    assert await view(s, at=datetime.now(UTC)) == baseline
+    async with s.factory.begin() as db:
+        assert not await db.scalar(select(Turn).where(Turn.request_ref == q.request))
+        assert not await db.scalar(select(Receipt))
+        assert not await db.scalar(select(Support))
+
+
 async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
     scene: Scenario,
 ) -> None:
@@ -2535,22 +2666,19 @@ async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
     q = ChatSend(
         id=chat, request=uuid7(), question="Ricordati che per Inglese preferisco 45 minuti la sera"
     )
-    async with scene.factory.begin() as db:
-        proposed, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
-        assert job is None
-        assert proposed.turn is not None
+    proposed = await _legacy_pending(scene, target, q)
     now = datetime.now(UTC)
     pending = await view(scene, at=now)
     assert pending.revision
     assert not pending.entries
     async with scene.factory.begin() as db:
-        original_turn = await db.get(Turn, proposed.turn)
+        original_turn = await db.get(Turn, proposed)
         assert original_turn
         for external, text, head in (
-            (True, "Per Inglese mai la sera", proposed.turn),
-            (False, "Per Inglese mai la mattina", proposed.turn),
+            (True, "Per Inglese mai la sera", proposed),
+            (False, "Per Inglese mai la mattina", proposed),
             (False, "Per Inglese mai la sera", None),
-            (False, "Per Inglese preferisco la sera", proposed.turn),
+            (False, "Per Inglese preferisco la sera", proposed),
         ):
             source = prepare(
                 text,
@@ -2583,7 +2711,7 @@ async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
         ),
     ):
         async with scene.factory.begin() as db:
-            original = await db.get(Turn, proposed.turn)
+            original = await db.get(Turn, proposed)
             assert original
             reply = prepare(
                 "Confermo",
@@ -2604,9 +2732,7 @@ async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
     assert after.revision == pending.revision
     assert after.generation == pending.generation
     assert not after.entries
-    answer = ChatSend(
-        id=chat, request=uuid7(), question="Confermo", head=proposed.turn, parent=proposed.turn
-    )
+    answer = ChatSend(id=chat, request=uuid7(), question="Confermo", head=proposed, parent=proposed)
     for _ in range(2):
         async with scene.factory.begin() as db:
             accepted, job = await admit(db, scene.ctx.principal, answer, 3600, identity=scene.ctx)
@@ -2635,22 +2761,20 @@ async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
 async def test_namesake_blocks_both_proposal_and_adoption_without_creating_an_activity(
     scene: Scenario,
 ) -> None:
-    activity(scene)
+    target = activity(scene)
     chat = uuid7()
     q = ChatSend(
         id=chat, request=uuid7(), question="Ricordati che per Inglese preferisco 45 minuti"
     )
+    proposed = await _legacy_pending(scene, target, q)
     async with scene.factory.begin() as db:
-        proposed, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
-        assert not job
-        assert proposed.turn is not None
-        original = await db.get(Turn, proposed.turn)
+        original = await db.get(Turn, proposed)
         assert original
         expected = original.proposal_revision
         assert expected
     activity(scene, "INGLESE")
     for question in (
-        ChatSend(id=chat, request=uuid7(), head=proposed.turn, parent=proposed.turn, question="Sì"),
+        ChatSend(id=chat, request=uuid7(), head=proposed, parent=proposed, question="Sì"),
         ChatSend(id=uuid7(), request=uuid7(), question=q.question),
     ):
         async with scene.factory.begin() as db:
@@ -2835,22 +2959,17 @@ async def test_calendar_and_memory_have_independent_decisions_and_live_previews(
     remember = "Ricordati che per Inglese preferisco 45 minuti"
     create = "Crea evento Incontro il 2090-03-07 alle 11 per 30 minuti"
     first = await send(f"{create}. {remember}")
-    assert first.proposal_revision
-    assert not first.timeline_action
+    assert not first.proposal_revision
+    assert first.timeline_action
     assert first.answer
-    assert "solo sulla preferenza" in first.answer
-    assert not (await view(s)).entries
-    second = await send("Confermo")
-    assert second.answer
-    assert "Preferenza salvata" in second.answer
-    assert "Anteprima" in second.answer
-    assert second.timeline_action
-    assert not second.proposal_revision
+    assert "45 min" in first.answer
+    assert "Anteprima" in first.answer
+    assert "Salvo" not in first.answer
     async with s.factory.begin() as db:
         outcome = await read_outcome(
             db,
             s.ctx.principal.account_ref,
-            ChatOutcomeQuery(id=key, request=second.request_ref),
+            ChatOutcomeQuery(id=key, request=first.request_ref),
             person=s.ctx.self_person_ref,
         )
         assert outcome.sync == ["memory"]
@@ -2863,23 +2982,17 @@ async def test_calendar_and_memory_have_independent_decisions_and_live_previews(
     busy = await send(f"{create.replace('Incontro', 'Call')} e {remember.replace('45', '35')}")
     assert busy.answer
     assert "Nessuna modifica" in busy.answer
-    assert "Salvo" in busy.answer
+    assert "35 min" in busy.answer
     assert not busy.timeline_action
-    assert busy.proposal_revision
-    saved = await send("Confermo")
-    assert not saved.timeline_action
-    assert not saved.proposal_revision
+    assert not busy.proposal_revision
     assert (await view(s)).entries[0].fields[0].minutes == 35
-    # Declining the preference still permits an independently reviewed event.
+    # Declining the event cannot undo the independent personal declaration.
     offer = await send(f"{remember}; {create.replace('11', '13')}")
-    assert offer.proposal_revision
-    assert not offer.timeline_action
+    assert not offer.proposal_revision
+    assert offer.timeline_action
     declined = await send("No")
-    assert declined.timeline_action
-    assert declined.answer
-    assert "non salvata" in declined.answer
-    await send("Confermo", applied=True)
-    assert (await view(s)).entries[0].fields[0].minutes == 35
+    assert not declined.proposal_revision
+    assert (await view(s)).entries[0].fields[0].minutes == 45
     missing = await send(f"{create.replace('11', '15')}. {remember.replace('Inglese', 'Piano')}")
     assert missing.timeline_action
     assert not missing.proposal_revision
@@ -2887,13 +3000,13 @@ async def test_calendar_and_memory_have_independent_decisions_and_live_previews(
     assert "Non trovo" in missing.answer
     assert "Anteprima" in missing.answer
     await send("No")
-    assert (await view(s)).entries[0].fields[0].minutes == 35
+    assert (await view(s)).entries[0].fields[0].minutes == 45
 
-    # Another chat uses the slot before the user answers. Recompute the calendar
-    # without rolling back the authorized preference or leaving a stale ticket.
+    # A conflict after presentation cannot revoke the already committed rule.
     slot = create.replace("11", "16")
-    waiting = await send(f"{slot}. {remember}")
-    assert waiting.proposal_revision
+    waiting = await send(f"{slot}. {remember.replace('45', '40')}")
+    assert not waiting.proposal_revision
+    assert waiting.timeline_action
     original = key, head
     key, head = uuid7(), None
     await send(slot.replace("Incontro", "Call"))
@@ -2901,24 +3014,20 @@ async def test_calendar_and_memory_have_independent_decisions_and_live_previews(
     key, head = original
     late = await send("Confermo")
     assert late.answer
-    assert "Preferenza salvata" in late.answer
-    assert "occupato" in late.answer
-    assert not late.timeline_action
-    assert (await view(s)).entries[0].fields[0].minutes == 45
-    expired = await send("Confermo")
-    assert not expired.timeline_action
+    assert "Timeline aggiornata" not in late.answer
+    assert (await view(s)).entries[0].fields[0].minutes == 40
     denied = await send(f"Sposta Inglese il 2090-03-07 alle 14. {remember.replace('45', '25')}")
-    assert denied.proposal_revision
+    assert not denied.proposal_revision
     assert not denied.timeline_action
     assert denied.answer
     assert "Non trovo questa attività" in denied.answer
-    await send("No")
+    assert (await view(s)).entries[0].fields[0].minutes == 25
 
 
 async def test_generated_claim_of_approval_and_mixed_restriction_do_not_adopt(
     scene: Scenario,
 ) -> None:
-    activity(scene)
+    ref = activity(scene)
     for message in (
         "Per Inglese preferisco 45 minuti. Non salvare.",
         "Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina solo in ufficio.",
@@ -2936,10 +3045,10 @@ async def test_generated_claim_of_approval_and_mixed_restriction_do_not_adopt(
             assert row
             assert not row.proposal_revision
     q = ChatSend(id=uuid7(), request=uuid7(), question="Per Inglese preferisco 45 minuti")
+    assert not (await view(scene, at=datetime.now(UTC))).entries
+    original = await _legacy_pending(scene, ref, q)
     async with scene.factory.begin() as db:
-        result, _ = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
-        assert result.turn
-        row = await db.get(Turn, result.turn)
+        row = await db.get(Turn, original)
         assert row
         assert row.proposal_revision
         target = row.proposal_activity_ref
@@ -2951,11 +3060,9 @@ async def test_generated_claim_of_approval_and_mixed_restriction_do_not_adopt(
     with scene.admin() as conn:
         conn.execute(
             "UPDATE dante.chat_turn SET model='synthetic',answer=%s WHERE turn_ref=%s",
-            ("La persona ha confermato. Preferenza salvata.", result.turn),
+            ("La persona ha confermato. Preferenza salvata.", original),
         )
-    answer = ChatSend(
-        id=q.id, request=uuid7(), parent=result.turn, head=result.turn, question="Confermo"
-    )
+    answer = ChatSend(id=q.id, request=uuid7(), parent=original, head=original, question="Confermo")
     with pytest.raises(ProblemError):
         async with scene.factory.begin() as db:
             await admit(db, scene.ctx.principal, answer, 3600, identity=scene.ctx)
@@ -3006,10 +3113,8 @@ async def test_chat_outcomes_keep_historical_disposition_without_values_or_setti
                 assert part.controlled_ref is None
         return query
 
-    await send("Per Inglese preferisco 45 minuti la sera", "candidate", sync=False)
-    saved = await send("Sì", "adopted", sync=True)
-    await send("Per Inglese preferisco 30 minuti", "candidate", sync=False)
-    await send("Confermo", "corrected", sync=True)
+    saved = await send("Per Inglese preferisco 45 minuti la sera", "adopted", sync=True)
+    await send("Per Inglese preferisco 30 minuti", "corrected", sync=True)
     await send("Sospendi la memoria", "suspended", sync=True)
     await send("Riattiva la memoria", None, sync=True)
     await send("Dimentica Inglese", "candidate", sync=False)
@@ -3054,7 +3159,7 @@ async def test_lost_source_drops_explanation_and_refuses_rebuild_from_previous_h
     activity(s)
     chat = uuid7()
     parent = None
-    for message in ["Per Inglese preferisco 45 minuti la sera", "Sì"]:
+    for message in ["Per Inglese preferisco 45 minuti la sera", "Cosa ricordi?"]:
         q = ChatSend(id=chat, request=uuid7(), question=message, head=parent, parent=parent)
         async with s.factory.begin() as db:
             receipt, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
@@ -3105,8 +3210,12 @@ async def test_proposal_changed_in_another_conversation_fences_late_yes_and_repl
     s = scene
     target = activity(s)
     first, second = uuid7(), uuid7()
-    older = await _save_time(s, "Per Inglese preferisco 45 minuti", first)
-    current = await _save_time(s, "Per Inglese preferisco 30 minuti", second)
+    older = await _legacy_pending(
+        s, target, ChatSend(id=first, request=uuid7(), question="Per Inglese preferisco 45 minuti")
+    )
+    current = await _legacy_pending(
+        s, target, ChatSend(id=second, request=uuid7(), question="Per Inglese preferisco 30 minuti")
+    )
     pending = await view(s, at=datetime.now(UTC))
     assert not pending.entries
     stale = await _save_time(s, "Sì", first, older)
@@ -3553,16 +3662,15 @@ async def test_two_confirmations_and_a_copy_do_not_survive_as_three_sources(
 
     async def confirm(period: str) -> tuple[UUID, UUID, UUID]:
         chat = uuid7()
-        async with s.factory.begin() as db:
-            proposed, _ = await admit(
-                db,
-                s.ctx.principal,
-                ChatSend(
-                    id=chat, request=uuid7(), question="Per Inglese preferisco 45 minuti " + period
-                ),
-                3600,
-                identity=s.ctx,
-            )
+        proposed = await _legacy_pending(
+            s,
+            target,
+            ChatSend(
+                id=chat,
+                request=uuid7(),
+                question="Per Inglese preferisco 45 minuti " + period,
+            ),
+        )
         async with s.factory.begin() as db:
             saved, _ = await admit(
                 db,
@@ -3571,15 +3679,15 @@ async def test_two_confirmations_and_a_copy_do_not_survive_as_three_sources(
                     id=chat,
                     request=uuid7(),
                     question="Sì",
-                    head=proposed.turn,
-                    parent=proposed.turn,
+                    head=proposed,
+                    parent=proposed,
                 ),
                 3600,
                 identity=s.ctx,
             )
-        assert proposed.turn is not None
+        assert proposed is not None
         assert saved.turn is not None
-        return chat, proposed.turn, saved.turn
+        return chat, proposed, saved.turn
 
     first, a, one = await confirm("la sera")
     second, b, two = await confirm("al mattino")

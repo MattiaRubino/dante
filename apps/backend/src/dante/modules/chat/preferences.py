@@ -1,4 +1,4 @@
-"""Confirmed choices only. Never infer a grant from chat history or a session."""
+"""Direct personal choices and explicit decisions on pending proposals."""
 
 import re
 from dataclasses import dataclass
@@ -82,6 +82,7 @@ class Reply:
     proposed: UUID | None = None
     revision: UUID | None = None
     inference: UUID | None = None
+    declaration: MemoryChange | None = None
 
 
 def literal(title: str) -> str:
@@ -369,13 +370,19 @@ async def preference(
             else:
                 prior = layers(active, now, now).get((False, "period"))
                 if prior and prior.period == instruction.band:
-                    return Reply(("Preferenza già salvata. " if it else "Already saved. ") + label)
+                    return Reply(label)
                 if prior:
                     label += (" · sostituisce " if it else " · replaces ") + _details(prior, it)
-                prompt = (
-                    "Salvo questa preferenza per l\u2019inizio dell\u2019attività?"
-                    if it
-                    else "Save this preferred start time?"
+                return Reply(
+                    label,
+                    declaration=MemoryChange(
+                        request=basis.turn,
+                        expected=owner.memory_revision,
+                        action="EDIT",
+                        target=ref,
+                        zone=ctx.effective_zone_id,
+                        changes=(instruction.choice(),),
+                    ),
                 )
             owner.memory_revision = uuid7()
             return Reply(label + "\n\n" + prompt, ref, owner.memory_revision)
@@ -420,15 +427,23 @@ async def preference(
             + (new or ("nessuna preferenza" if it else "no preference"))
         )
         if not deciding:
+            if revision.replacement:
+                return Reply(
+                    summary,
+                    declaration=MemoryChange(
+                        request=basis.turn,
+                        expected=owner.memory_revision,
+                        action="EDIT",
+                        target=ref,
+                        zone=ctx.effective_zone_id,
+                        changes=(revision.change(),),
+                    ),
+                )
             owner.memory_revision = uuid7()
             prompt = (
-                (
-                    "Confermi la sostituzione?"
-                    if new
-                    else "Confermi la rimozione di questa sola fascia?"
-                )
+                "Confermi la rimozione di questa sola fascia?"
                 if it
-                else ("Confirm this replacement?" if new else "Remove just this time preference?")
+                else "Remove just this time preference?"
             )
             return Reply(summary + "\n\n" + prompt, ref, owner.memory_revision)
         if not parent or parent.proposal_activity_ref != ref:
@@ -535,7 +550,7 @@ async def preference(
                 and field.ends_at == (until if change.weekly else None)
                 for change in choice.fields()
             ):
-                return Reply(("Preferenza già salvata. " if it else "Already saved. ") + label)
+                return Reply(label)
             replacing = [
                 _details(old, it) + (_through(old, it) if old.weekly else " · base")
                 for change in choice.fields()
@@ -544,13 +559,24 @@ async def preference(
             ]
             if replacing:
                 label += (" · sostituisce " if it else " · replaces ") + " · ".join(replacing)
-            owner.memory_revision = uuid7()
-            prompt = (
-                "Salvo questa preferenza per le altre chat? Cambieranno solo i campi indicati."
-                if it
-                else "Save this preference across chats? Only the specified fields will change."
+            if q.parent != q.head or basis.operation not in {
+                Operation.PREFERENCE,
+                Operation.CORRECT,
+            }:
+                return say("Non ho effettuato modifiche.", "No changes made.")
+            return Reply(
+                label,
+                declaration=MemoryChange(
+                    request=basis.turn,
+                    expected=owner.memory_revision,
+                    action="EDIT",
+                    target=selected.activity_ref,
+                    changes=choice.fields(),
+                    zone=ctx.effective_zone_id,
+                    week_end=until,
+                    scheduled_for=scheduled,
+                ),
             )
-            return Reply(label + "\n\n" + prompt, selected.activity_ref, owner.memory_revision)
         if parent is None:
             raise ValueError("Invalid local request state")
         if parent.proposal_activity_ref != selected.activity_ref:

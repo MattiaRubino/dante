@@ -31,6 +31,8 @@ La [guida per Codex](04-guida-codex.md) dettaglia i punti di intervento e le evi
 
 Per D2–D4 continuare con i comportamenti già stabiliti. Una futura decisione su una famiglia non riapre D1.
 
+**Interazione in Home e Profilo.** Applicare [C09-04](../../ai/43-low-level-design/09-ammissione.md#c09-04) e [K03](../46-personal-knowledge-lld/01-contratti.md#k03) insieme. Una dichiarazione autorizzata chiara non apre pannelli, notifiche o una seconda decisione. Una sola vista facoltativa di conoscenza personale raccoglie i controlli. La configurazione delle sintesi fra chat rimane separata. Il riscontro tecnico è recuperabile senza trasformarsi in un elemento della campanella. Un errore o un dubbio rilevante richiede una risposta circoscritta.
+
 <a id="d5"></a>
 
 ### D5 · Conoscenza personale sulla salute
@@ -38,6 +40,8 @@ Per D2–D4 continuare con i comportamenti già stabiliti. Una futura decisione 
 **Decisione di prodotto del proprietario.** Dante deve poter ricordare le informazioni sanitarie dichiarate dalla persona e rispettare i vincoli pertinenti anche in una nuova chat isolata. La decisione sostituisce la sospensione della progettazione positiva. Riguarda la salute della persona, senza estensione a terzi, altre categorie particolari o diagnosi inferite. La memoria protetta è indipendente dalle sintesi. La cancellazione della chat ritira il collegamento alla fonte. La gestione e la cancellazione del dato restano disponibili dal profilo.
 
 **Scelta della persona.** In Account → Profilo → Conoscenza personale, consenso esplicito iniziale e revocabile per salvare le proprie dichiarazioni sanitarie e applicare i vincoli nelle proposte pertinenti. A parità di scopo e autorizzazione corrente, le dichiarazioni personali chiare si salvano automaticamente. I dubbi si chiariscono prima di scrivere. Per eliminare si chiede sempre conferma. In assenza di consenso, lasciare il testo modificabile con un collegamento alle autorizzazioni nel profilo. Nessun salvataggio, nessun invio al modello e nessun reinvio automatico dopo l’attivazione. L’utente sceglie se reinviare. Un nuovo scopo richiede una nuova decisione.
+
+**Dopo un salvataggio ammesso** la conversazione prosegue senza avviso separato e senza copiare la dichiarazione protetta nella cronologia ordinaria. L’accesso volontario resta nella stessa vista di conoscenza personale.
 
 **Due scelte di uscita.** La pausa sospende l’uso e la nuova acquisizione. Mantiene il permesso di conservare le voci presenti e la possibilità di gestirle. La persona può riattivare l’uso senza recuperare messaggi intermedi o riabilitare vecchi lavori. La revoca completa con eliminazione definitiva richiede riepilogo e conferma esplicita. Ferma il trattamento e rimuove le voci sanitarie e i derivati dipendenti. Nessuna eliminazione dell’agenda o delle altre famiglie. Mantenere separata la minima prova del ritiro per impedire ricomparse da copie precedenti. Verificare il regime delle copie prima di dichiarare la cancellazione definitiva.
 

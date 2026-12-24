@@ -213,6 +213,8 @@ it.each(['same', 'changed'] as const)(
       expect(await screen.findByText('Attività 26')).toBeTruthy();
       expect(screen.getAllByRole('region')).toHaveLength(26);
       expect(screen.getAllByText(/45 min/)).toHaveLength(52);
+      expect(screen.getAllByText(/Indicata in chat/)).toHaveLength(104);
+      expect(screen.queryByText(/Confermata in chat/)).toBeNull();
       expect(
         screen.queryByRole('button', { name: 'Mostra altre attività' }),
       ).toBeNull();

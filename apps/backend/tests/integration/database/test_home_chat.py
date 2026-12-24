@@ -1266,9 +1266,8 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
             )
             assert "Non riesco a leggere" in await send(key, "Che cosa ho oggi?")
         assert "Quale giorno" in await send(key, "E dopo le 17?")
-        assert "Salvo" in await send(key, "Per Inglese preferisco sempre 30 minuti al mattino")
-        assert "Non ho preferenze" in await send(uuid4(), "Cosa ricordi?")
-        assert "salvata" in await send(key, "Sì")
+        assert "30 min" in await send(key, "Per Inglese preferisco sempre 30 minuti al mattino")
+        assert "30 min" in await send(uuid4(), "Cosa ricordi?")
         async with factory.begin() as db:
             page = await window(db, actor.account_ref, ChatWindow(id=key))
             await change(
@@ -1285,24 +1284,18 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
         )
         assert "30 min" not in await send(uuid4(), "Cosa ricordi?", foreign=True)
         update = await send(fresh, "Aggiorna, per Inglese preferisco 45 minuti")
-        assert "Salvo" in update
+        assert "?" not in update
         assert "sostituisce 30 min" in update
-        assert "non salvata" in await send(fresh, "No")
-        assert "Salvo" in await send(fresh, "Per Inglese preferisco 35 minuti")
-        assert "Non ho effettuato" in await send(fresh, "Sì?")
-        assert "30 min" in await send(fresh, "Preferenze per Inglese")
-        assert "30 min" in await send(fresh, "Cosa ricordi?")
-        assert "Salvo" in await send(
+        assert "45 min" in await send(fresh, "Preferenze per Inglese")
+        assert "35 min" in await send(fresh, "Per Inglese preferisco 35 minuti")
+        assert "35 min" in await send(fresh, "Cosa ricordi?")
+        assert "60 min" in await send(
             fresh, "Questa settimana per Inglese preferisco 60 minuti la sera"
         )
-        assert "salvata" in await send(fresh, "Sì")
         assert "60 min" in await send(fresh, "Cosa ricordi?")
         assert "60 min" in await send(fresh, "Quanto tempo preferisco per Inglese?")
-        assert "30 min" not in await send(fresh, "Quanto tempo preferisco per Inglese?")
-        assert "Save this preference" in await send(
-            fresh, "For Inglese I prefer 25 minutes", lang="en"
-        )
-        assert "Preference saved" in await send(fresh, "Yes", lang="en")
+        assert "35 min" not in await send(fresh, "Quanto tempo preferisco per Inglese?")
+        assert "25 min" in await send(fresh, "For Inglese I prefer 25 minutes", lang="en")
         assert "60 min" in await send(fresh, "Preferenze per Inglese")
         assert "25 min" in await send(fresh, "Cosa ricordi?")
         neutral = await send(fresh, "What do I have on 2027-03-07?", lang="en")
@@ -1322,17 +1315,18 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
             fresh, "What do I have on 2027-03-07 with my preferences?", lang="en"
         )
         different_zone = uuid4()
-        assert "Salvo" in await send(different_zone, "Per Inglese preferisco 35 minuti")
-        assert "fuso" in await send(different_zone, "Confermo", zone="America/New_York")
-        assert "35 min" not in await send(different_zone, "Cosa ricordi?")
+        assert "35 min" in await send(different_zone, "Per Inglese preferisco 35 minuti")
+        assert "35 min" in await send(different_zone, "Cosa ricordi?", zone="America/New_York")
         next_week = uuid4()
-        assert "Salvo" in await send(next_week, "Questa settimana per Inglese preferisco 50 minuti")
+        assert "50 min" in await send(
+            next_week, "Questa settimana per Inglese preferisco 50 minuti"
+        )
+        assert "50 min" in await send(next_week, "Cosa ricordi?")
         clock.now.return_value = datetime(2027, 3, 7, 23, tzinfo=UTC)
-        assert "periodo" in await send(next_week, "Confermo")
         assert "50 min" not in await send(next_week, "Cosa ricordi?")
-        assert "25 min" in await send(fresh, "Preferenze per Inglese")
+        assert "35 min" in await send(fresh, "Preferenze per Inglese")
         assert "60 min" not in await send(fresh, "Cosa ricordi?")
-        assert "25 min" not in await send(fresh, "Cosa ho ieri con le mie preferenze?")
+        assert "35 min" not in await send(fresh, "Cosa ho ieri con le mie preferenze?")
         key = uuid4()
         factual = "A che ora è Inglese il 2027-03-07?"
         scheduled = await send(uuid4(), factual)
@@ -1351,13 +1345,13 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
         assert "Inglese" in await send(key, "Cosa ho 2027-03-07?")
         assert "sospesa" in await send(fresh, "Cosa ricordi?")
         assert "riattivata" in await send(fresh, "Riattiva la memoria")
-        assert "Salvo" in await send(fresh, "Per Inglese preferisco 40 minuti")
+        assert "40 min" in await send(fresh, "Per Inglese preferisco 40 minuti")
         assert "Confermi?" in await send(key, "Dimentica Inglese")
         assert "annullata" in await send(key, "No")
-        assert "25 min" in await send(key, "Cosa ricordi?")
+        assert "40 min" in await send(key, "Cosa ricordi?")
         assert "Confermi?" in await send(key, "Dimentica Inglese")
         assert "conserverò" in await send(key, "Confermo")
-        assert "non è più valida" in await send(fresh, "Sì")
+        assert "Non ho preferenze" in await send(fresh, "Cosa ricordi?")
         async with factory.begin() as db:
             assert await db.scalar(select(ActivityPreferenceRow)) is None
         with pytest.raises(ProblemError):
@@ -2409,36 +2403,24 @@ async def test_proposal_continuation_replay_and_new_gesture_keep_distinct_author
                 question="Correggi per Inglese preferisco 45 minuti",
             )
         )
-        assert latest().operation is Operation.CORRECT
-        assert latest().origin is Origin.CONTINUATION
-        assert latest().predecessor == draft.turn
+        assert latest().operation is Operation.PREFERENCE
+        assert latest().origin is Origin.USER_COMMAND
+        assert latest().predecessor is None
         assert not corrected.timeline_changed
         from dante.platform.database.mappings.chat import ActivityPreferenceRow
 
         async with factory.begin() as db:
-            scope = select(ActivityPreferenceRow.minutes).where(
-                ActivityPreferenceRow.account_ref == actor.account_ref
+            scope = (
+                select(ActivityPreferenceRow.minutes)
+                .where(ActivityPreferenceRow.account_ref == actor.account_ref)
+                .order_by(ActivityPreferenceRow.generation)
             )
-            assert not (await db.scalars(scope)).all()
-            old = await db.get(Turn, draft.turn)
-            revised = await db.get(Turn, corrected.turn)
-            assert old
-            assert revised
-            assert old.proposal_revision != revised.proposal_revision
-            assert revised.proposal_activity_ref == old.proposal_activity_ref
-        await send(
-            ChatSend(
-                id=preference_key,
-                request=uuid4(),
-                parent=corrected.turn,
-                head=corrected.turn,
-                question="Sì",
-            )
-        )
-        assert latest().operation is Operation.SAVE
-        assert latest().predecessor == corrected.turn
-        async with factory.begin() as db:
-            assert list(await db.scalars(scope)) == [45]
+            assert list(await db.scalars(scope)) == [30, 45]
+            for ref in (draft.turn, corrected.turn):
+                row = await db.get(Turn, ref)
+                assert row
+                assert not row.proposal_revision
+                assert not row.proposal_activity_ref
     finally:
         await runtime.dispose()
 
@@ -2973,9 +2955,11 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
                     morning + timedelta(hours=11), morning + timedelta(hours=12), "Europe/Rome"
                 ),
             )
-            await course("Per Corso musica preferisco sempre 45 minuti al mattino", phone)
-            saved_choice = await course("Sì", phone)
-            assert "salvata" in saved_choice["turns"][-1]["answer"]
+            saved_choice = await course(
+                "Per Corso musica preferisco sempre 45 minuti al mattino", phone
+            )
+            assert "45 min" in saved_choice["turns"][-1]["answer"]
+            assert "?" not in saved_choice["turns"][-1]["answer"]
             with monkeypatch.context() as patch:
                 from unittest.mock import AsyncMock
 

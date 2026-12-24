@@ -23,11 +23,14 @@ from dante.modules.intelligence.application.timeline_intent import extraction, i
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan
 from dante.modules.memory import period_choices
-from dante.modules.memory.admission import Pair, direct, paired
+from dante.modules.memory.admission import DirectPreference, Pair, direct, paired
 from dante.modules.memory.owner import (
     MemoryConflictError,
     prepare_chat_transition,
     register_declaration,
+)
+from dante.modules.memory.owner import (
+    apply as apply_memory,
 )
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -938,6 +941,24 @@ async def admit(
         row.answer = plan.text
         row.status = "completed"
         row.finished_at = now
+        if reply and reply.declaration is not None:
+            if not view or not intake or q.quote or q.source or q.excerpt or q.parent != q.head:
+                raise problem("conflict")
+            # Bind provenance to the completed user turn in this same transaction.
+            # The owner re-parses the stored request, including a separate agenda clause.
+            await db.flush()
+            try:
+                await apply_memory(
+                    db,
+                    view,
+                    reply.declaration,
+                    now,
+                    proposal=DirectPreference(
+                        replace(intake, branch=c.chat_ref, revision=c.revision), turn
+                    ),
+                )
+            except MemoryConflictError as exc:
+                raise problem("conflict") from exc
         if save_declaration and view:
             try:
                 await register_declaration(db, view, row, now)

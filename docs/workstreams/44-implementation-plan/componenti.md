@@ -62,6 +62,8 @@ G06, G20 e G25 · [Richiesta e incarico](registro.md#incarico-chat). La lettura 
 
 G17–18 · [Elenco privato](registro.md#profilo-pagine). Il cursore di attività dipende anche dalla sessione. Il client confronta le basi prima di unire pagine. Lista e ricevuta sono escluse dalla cache HTTP.
 
+G06–07, G17–18 e G24 · [Preferenze dirette](registro.md#memoria-discreta). Home distingue `DirectPreference` da `ChatApproval`. Il proprietario ricostruisce i campi dal messaggio della persona prima di completare la transazione. La spiegazione collega la revisione alla ricevuta nello stesso turno oppure alla decisione successiva per le proposte. Il profilo è facoltativo. L’anteprima Temporal resta indipendente.
+
 G06–07, G18 e G24 · [Ingresso personale](registro.md#ingresso-personale). Home verifica testo ed estratto prima di instradare la richiesta, anche quando il percorso è locale. Il lettore degli orari preesistenti è separato dal riconoscitore corrente.
 
 G18 e G24 · [Autorizzazioni salute](../../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5). Il [proprietario del permesso](../../../apps/backend/src/dante/modules/memory/health_permission.py) serializza le scelte sulla persona corrente. [API](../../../apps/backend/src/dante/modules/memory/api.py) e [profilo](../../../apps/web/src/features/access/ui/memory-settings.tsx) verificano revisione e conferma della revoca. La [prova indipendente](../../../apps/backend/src/dante/modules/memory/evidence.py) copre la decisione corrente. Le revisioni 226–227 non conservano dichiarazioni sanitarie.

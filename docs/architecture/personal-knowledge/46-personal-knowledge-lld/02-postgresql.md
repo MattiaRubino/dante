@@ -19,6 +19,8 @@ Il confronto è statico su file versionati, senza interrogare cluster. I nomi PK
 | temporal_objective_observation e valutazione | La migrazione 125 collega una rilevazione tipizzata all’obiettivo, produce lo stato di valutazione e avanza la storia corrente | La valutazione resta nel dominio dell’obiettivo. Una prova superata non diventa automaticamente competenza generale |
 | temporal_constraint | constraint_ref con subject_native_ref e stati separati | Il soggetto nativo è un’attività o un evento. Non attaccare un vincolo della persona a un evento artificiale |
 
+Per F05, `confirmed_at` è il momento in cui il proprietario accetta il campo. La dichiarazione diretta ammessa può bastare. La ricevuta del medesimo turno, la versione adottata e il collegamento al campo rendono verificabile la fonte senza creare una proposta artificiale. Per la decisione su una proposta si verificano anche il legame al turno precedente e il suo bersaglio.
+
 Per una preferenza il candidato filtra per conoscenza e decorrenza, ordina tramite massimo fra decorrenza e conferma con generazione a spareggio, quindi verifica il termine del vincitore. Invertire l’ordine fra selezione e scadenza rischia di riattivare un’eccezione superata. La funzione è specifica di questa famiglia.
 
 ## Proposta di estensione minima per famiglia

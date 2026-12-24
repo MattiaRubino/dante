@@ -1039,17 +1039,17 @@ test('Personal memory shares one decision across chat and account settings', asy
     'Anteprima',
   );
   await send('Confermo', 'Timeline aggiornata');
-  await send('Per Inglese preferisco 45 minuti la sera', 'Salvo');
-  await send('Sì', 'Preferenza salvata');
+  await send('Per Inglese preferisco 45 minuti la sera', '45 min · sera');
+  await expect(chat.locator('.answer').last()).not.toContainText('Salvo');
   const panel = page.getByRole('dialog', { name: 'Impostazioni' });
   const button = (name: string) =>
     panel.getByRole('button', { name, exact: true });
   async function open() {
     await page.locator('.app-topbar-account').click();
     await page
-      .getByRole('menuitem', { name: 'Impostazioni', exact: true })
+      .getByRole('menuitem', { name: 'Modifica profilo', exact: true })
       .click();
-    await button('Memoria').click();
+    await panel.getByRole('button', { name: /Conoscenza personale/ }).click();
     await expect(panel.locator('.memory-list')).toBeVisible();
   }
   await open();
@@ -1067,8 +1067,8 @@ test('Personal memory shares one decision across chat and account settings', asy
   await expect(period).toContainText('Sera');
   await button('Chiudi').click();
   await send('Preferenze per Inglese', '30 min');
-  await send('Per Inglese preferisco 25 minuti', 'Salvo');
-  await send('Sì', 'Preferenza salvata');
+  await send('Per Inglese preferisco 25 minuti', '25 min');
+  await expect(chat.locator('.answer').last()).not.toContainText('Salvo');
   await chat.locator('.head .name').click();
   await chat.getByRole('button', { name: 'Elimina', exact: true }).click();
   await chat.getByRole('button', { name: 'Elimina definitivamente' }).click();
@@ -1088,9 +1088,16 @@ test('Personal memory shares one decision across chat and account settings', asy
     .click();
   await button('Conferma eliminazione').click();
   await expect(period).toHaveCount(1);
-  await button('Metti in pausa').click();
+  await button('Chiudi').click();
+  await send('Sospendi la memoria', 'Memoria sospesa');
+  await open();
+  await expect(duration).toContainText('25 min');
   await expect(button('Modifica')).toHaveCount(0);
+  await button('Memoria').click();
   await button('Riattiva memoria').click();
+  await expect(button('Riattiva memoria')).toHaveCount(0);
+  await button('Chiudi').click();
+  await open();
   await period.getByRole('button', { name: 'Rimuovi' }).click();
   await button('Annulla').click();
   await expect(period).toContainText('Sera');
@@ -1100,7 +1107,7 @@ test('Personal memory shares one decision across chat and account settings', asy
   await expect(duration).toContainText('25 min');
   await button('Dimentica attività').click();
   await button('Annulla').click();
-  await button('Dimentica tutta la memoria').click();
+  await button('Dimentica tutte le informazioni personali elencate').click();
   await expect(panel.getByText(/anche nelle altre pagine/)).toBeVisible();
   await button('Conferma eliminazione').click();
   await expect(panel.getByText('Nessuna preferenza salvata.')).toBeVisible();

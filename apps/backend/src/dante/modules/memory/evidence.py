@@ -85,7 +85,21 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
         .where(
             Receipt.action == "EDIT",
             confirmation.status == "completed",
-            confirmation.parent_ref == direct.root_ref,
+            (
+                (confirmation.parent_ref == direct.root_ref)
+                & root.proposal_revision.is_not(None)
+                & (root.proposal_activity_ref == Rule.target_ref)
+            )
+            | (
+                (confirmation.turn_ref == direct.root_ref)
+                & root.proposal_revision.is_(None)
+                & root.proposal_activity_ref.is_(None)
+                & (root.model == "boundary")
+                & root.source_ref.is_(None)
+                & root.quote_ref.is_(None)
+                & root.quotation.is_(None)
+                & Receipt.chat_result.in_(("adopted", "corrected"))
+            ),
             confirmation.chat_ref == root.chat_ref,
             direct.account_ref == Rule.account_ref,
             direct.self_person_ref == Rule.self_person_ref,
@@ -138,8 +152,6 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
             Conversation.account_ref == ctx.principal.account_ref,
             original.account_ref == ctx.principal.account_ref,
             basis,
-            root.proposal_revision.is_not(None),
-            root.proposal_activity_ref == Rule.target_ref,
             Support.generation == Rule.generation,
             Rule.origin == "CHAT",
         )

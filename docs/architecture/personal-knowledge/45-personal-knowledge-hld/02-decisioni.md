@@ -44,6 +44,8 @@ Per una preferenza prevale l’eccezione applicabile alla singola dimensione. Un
 
 ### D1 · Una voce personale salvata ha vita propria
 
+**Interazione ordinaria.** Si può usare Dante senza aprire alcuna vista di memoria. Dichiarazioni e correzioni personali chiare si applicano automaticamente nel rispettivo ambito ammesso. La conversazione prosegue senza notifiche di salvataggio o richieste ripetute di conferma. La vista facoltativa Account → Profilo → Conoscenza personale permette consultazione, correzione e ritiro. Evitare autorizzazioni separate per ogni tipo ordinario. Restano i divieti scelti dalla persona, le garanzie per la salute, la distinzione tra episodio, dichiarazione e ipotesi e la conferma delle cancellazioni prevista per le voci adottate.
+
 **Decisione del proprietario, 24 dicembre 2026.** La chat è un ingresso. Dal momento in cui il proprietario del dato ne conferma il salvataggio, l’informazione personale ha identità, versione e controlli propri. Vale sia per l’acquisizione automatica già ammessa sia per un inserimento manuale o una conferma richiesta da una famiglia specifica. Non occorre un gesto aggiuntivo per conservare la voce dopo la cancellazione della chat. Una dichiarazione resta un’autodichiarazione, senza acquisire il valore di una misura verificata o di un comando.
 
 | Operazione | Conseguenza per la conversazione | Conseguenza per la persona |
@@ -64,7 +66,7 @@ Una domanda come «Quando te l’ho detto?» richiede una provenienza ancora con
 
 | Situazione | Decisione | Effetto osservabile |
 |---|---|---|
-| L’utente sta correggendo una durata futura per Inglese | Ancorare il lunedì alla data locale originaria. Presentare vecchio e nuovo valore e decorrenza | Dopo conferma usare 30 nei piani pertinenti da quella data. La fascia non cambia |
+| L’utente sta correggendo una durata futura per Inglese | Ancorare il lunedì alla data locale originaria. Presentare vecchio e nuovo valore e decorrenza | Con decorrenza univoca usare 30 nei piani pertinenti da quella data. La fascia non cambia |
 | Serie quotidiana già fissata, richiesta esplicita di modifica | Rimettere a Temporal identificazione, ambito, sessioni, eccezioni e anteprima | Eventuale comando separato dopo verifica. Nessun aggiornamento implicito della preferenza |
 | Inglese previsto soltanto il martedì | Applicare la decorrenza al primo piano utile | Nessuna lezione aggiunta il lunedì |
 | Una richiesta attraversa due durate | Segmentare la risposta se il contratto supporta entrambi i segmenti, altrimenti dichiarare il limite | Vietato usare 30 o 45 su tutto il periodo per comodità |

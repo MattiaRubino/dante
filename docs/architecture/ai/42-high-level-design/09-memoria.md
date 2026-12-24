@@ -6,7 +6,7 @@
 
 **22 dicembre 2026 · Disegno.** L’indirizzo B+C e le [regole concordate](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#architettura-concordata) restano vincolanti. I criteri operativi, gli esempi di comportamento e l’attivazione per famiglie descritti qui sono proposte tecniche. Nessuna modifica delle autorizzazioni o della persistenza applicativa è stata eseguita.
 
-**Decisione di prodotto B08.** [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md) consente di gestire le stesse preferenze confermate in chat. Una modifica sostituisce il valore corrente del singolo campo nel suo ambito. Per eliminare una preferenza adottata servono un riepilogo e la conferma della persona. Il ritiro contestuale di una dichiarazione appena resa segue invece le condizioni specifiche di [C09-14](../43-low-level-design/09-controllo.md#c09-14). [Perimetro e prove](../../../workstreams/44-implementation-plan/registro.md#esito-b08).
+**Decisione di prodotto B08.** [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md) è una vista facoltativa delle stesse informazioni gestite in chat. La persona può dichiararle e correggerle conversando, senza aprire il profilo. Una modifica sostituisce il valore corrente del singolo campo nel suo ambito. Per eliminare una preferenza adottata servono un riepilogo e la conferma della persona. Il ritiro contestuale di una dichiarazione appena resa segue invece le condizioni specifiche di [C09-14](../43-low-level-design/09-controllo.md#c09-14). [Perimetro e prove](../../../workstreams/44-implementation-plan/registro.md#esito-b08).
 
 <a id="obiettivo"></a>
 
@@ -136,7 +136,7 @@ Userei tre momenti diversi. Il comando esplicito, la rettifica, la pausa e il di
 
 | Caso | Comportamento iniziale proposto | Controllo visibile |
 |---|---|---|
-| Richiesta esplicita chiara su classe abilitata a basso impatto | Applicare direttamente se l’ordine è già sufficiente e il servizio è autorizzato. | Breve ricevuta con cosa vale, fino a quando e come modificarla. |
+| Richiesta esplicita chiara su classe abilitata a basso impatto | Applicare direttamente se l’ordine è già sufficiente e il servizio è autorizzato. | Risposta naturale con il solo ambito utile. Nessun avviso di salvataggio, scheda o rinvio sistematico al profilo. |
 | Dichiarazione stabile non formulata come comando | Valutare automaticamente pertinenza e ammissione per famiglia. Salvare il dato autorizzato nel profilo senza dipendenza dal dialogo. | Distinguere il valore riferito da una regola operativa adottata. |
 | Segnale ripetuto e reversibile | Se la famiglia è attiva e le prove sono indipendenti, possibile stima debole e correggibile. | Mostrare ragione e incertezza quando incide sul consiglio. Nessun vincolo rigido implicito. |
 | Eccezione a termine | Limitare all’istanza, al lavoro o all’intervallo indicato. | Data o condizione di fine. Ritorno alla regola ancora valida. |
@@ -145,7 +145,7 @@ Userei tre momenti diversi. Il comando esplicito, la rettifica, la pausa e il di
 
 **Preferenze di fascia ricavate da scelte volontarie.** Una serie di impegni al mattino può riflettere un vincolo. Dante considera solo la scelta tra due piani equivalenti presentati insieme e ancora disponibili al momento della conferma. La [regola di proposta](../43-low-level-design/09-consolidamento.md#c09-11) richiede almeno sei scelte concordi in tre settimane distinte negli ultimi novanta giorni e la stessa preferenza a posizioni invertite. La persona può adottarla sia dalla chat su richiesta sia da Profilo → Conoscenza personale → Deduzioni. Fino alla conferma non modifica il calendario, le preferenze o l’ordine delle alternative.
 
-L’obiettivo è ridurre le conferme ripetitive conservando controllo effettivo. Il consenso generale alla memoria non equivale a una delega per modificare l’agenda. «Ricordati che corro prima di pranzo» non autorizza a prenotare la fascia, attivare notifiche o comunicare il fatto ad altri. Se la persona chiede espressamente anche una modifica dell’agenda, Dante espone gli esiti separati nella stessa risposta. L’autorizzazione, il rifiuto o l’impossibilità di una parte non determinano l’esito dell’altra.
+La dichiarazione personale chiara e la rettifica univoca autorizzate sono sufficienti. Anche quando il sistema conserva una ricevuta tecnica, non richiede un secondo assenso e non aggiunge una notifica. Il profilo resta disponibile su richiesta. Chiedere solo il dettaglio mancante se cambia il risultato. Vedi [C09-04](../43-low-level-design/09-ammissione.md#c09-04). Il consenso generale alla memoria non equivale a una delega per modificare l’agenda. «Ricordati che corro prima di pranzo» non autorizza a prenotare la fascia, attivare notifiche o comunicare il fatto ad altri. Se la persona chiede espressamente anche una modifica dell’agenda, Dante espone gli esiti separati nella stessa risposta. L’autorizzazione, il rifiuto o l’impossibilità di una parte non determinano l’esito dell’altra.
 
 <a id="scelte"></a>
 
