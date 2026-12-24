@@ -558,3 +558,105 @@ async def test_passive_course_exposure_and_silence_never_train_a_preference(sour
             assert row.version_ref == card.version
             assert row.state == "SHOWN"
             assert row.resume_at is None
+
+
+@pytest.mark.parametrize("mode", ["visit", "review", "reuse"])
+async def test_last_source_change_excludes_namesake_and_keeps_template_inert(
+    source: Source, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    from datetime import datetime
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.watches import authority
+
+    s = source.scene
+    svc = source.service()
+    svc.source.topic = INTERESTS
+    f = s.fence
+    panel = replace(source.panel, policy=WatchRuntime(source, (f,), source.service(), svc))
+    origin = frozenset({Origin.DISCOVERY})
+    await svc.switch(panel, None, origin, source.policy.revision)
+    item = replace(source.course.opportunity, topic=INTERESTS)
+    retained = Interest(item, "Inglese", "ricorda che preferisco la sera")
+    withdrawn = Interest(
+        replace(item, target=uuid7(), material=uuid7()), "Francese", "Vecchia vista"
+    )
+    inputs: list[tuple[Candidate, ...]] = []
+    compute = Coordinator.compute
+
+    async def trace(
+        self: Coordinator, owner: Owner, rows: tuple[Candidate, ...], policy: Catalog
+    ) -> tuple[tuple[Candidate, Proof], ...]:
+        assert owner == f.owner
+        inputs.append(rows)
+        return await compute(self, owner, rows, policy)
+
+    def publish_page(*rows: Candidate) -> None:
+        source.pages = {k: Snapshot(k, rows) for k in source.pages}
+
+    def counts() -> tuple[object, ...]:
+        with s.admin() as conn:
+            row = conn.execute("""SELECT
+                (SELECT count(*) FROM dante.activity_preference),
+                (SELECT count(*) FROM dante.memory_support),
+                (SELECT count(*) FROM dante.memory_receipt),
+                (SELECT count(*) FROM dante.chat_attempt),
+                (SELECT count(*) FROM dante.watch_check),
+                (SELECT count(*) FROM dante.private_watch),
+                (SELECT count(*) FROM dante.attention_entry WHERE kind <> 'PANEL')""").fetchone()
+            assert row
+            return tuple(row)
+
+    async with owner_scene(s.db, monkeypatch) as other:
+        person = other.fence.owner.person
+        assert person != f.owner.person
+        assert other.fence.owner.account != f.owner.account
+        foreign = Interest(
+            replace(item, owner=person, recipient=person, benefit=999), "Inglese", "Privato 19:45"
+        )
+        monkeypatch.setattr(Coordinator, "compute", trace)
+        before = counts()
+        publish_page(retained)
+        control = await api.suggestion_visit(panel, "interests")
+        (card,) = control.cards
+        assert card.detail == retained.detail
+        publish_page(foreign, retained)
+        assert await api.suggestion_visit(panel, "interests") == control
+        assert inputs == [(retained,), (retained,)]
+
+        publish_page(foreign, withdrawn, retained)
+        advance = mode != "visit"
+        if mode == "reuse":
+            await svc.review(s.factory, panel.policy, f, next(iter(source.pages)))
+            assert len(svc._ready[f.owner].results) == 2
+        ticks = 0
+
+        async def change_at_final_clock(db: AsyncSession) -> datetime:
+            nonlocal ticks
+            ticks += 1
+            if ticks == (3 if advance else 4):
+                publish_page(foreign, retained)
+            return await s.clock(db)
+
+        with monkeypatch.context() as clock:
+            clock.setattr(authority, "now", change_at_final_clock)
+            if advance:
+                await svc.review(s.factory, panel.policy, f, next(iter(source.pages)))
+                prepared = svc._ready.get(f.owner)
+                assert prepared
+                assert tuple(row for row, _ in prepared.results) == (retained,)
+            else:
+                assert await api.suggestion_visit(panel, "interests") == control
+        assert ticks == (3 if advance else 4)
+        assert len(inputs) == 3
+        assert set(inputs[-1]) == {retained, withdrawn}
+        assert await api.suggestion_visit(panel, "interests") == control
+        assert svc.source.counts[Signal.PUBLISHED] == 1
+        assert await panel.unread() == 0
+        assert before == counts()
+        async with s.factory.begin() as db:
+            assert await get(db, f.owner, "PANEL", withdrawn.opportunity.key) is None
+            assert await get(db, f.owner, "PANEL", foreign.opportunity.key) is None
+            assert await get(db, other.fence.owner, "PANEL", foreign.opportunity.key) is None

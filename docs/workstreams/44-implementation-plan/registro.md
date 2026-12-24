@@ -26,7 +26,7 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [riscontro di pubblicazione](#riscontro-t3), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino a [PK64](#letture-disgiunte) e [PK65](#ultima-vista), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -36,22 +36,52 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [riscon
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
 | **Chat AI** | **723** | **261** | **4** | **307** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 6 | 19 | 59 | 51 | 0 |
-| **Conoscenza personale** | **183** | **6** | **19** | **98** | **60** | **0** |
-| **Totale** | **906** | **267** | **23** | **405** | **211** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 8 | 19 | 58 | 50 | 0 |
+| **Conoscenza personale** | **183** | **8** | **19** | **97** | **59** | **0** |
+| **Totale** | **906** | **269** | **23** | **404** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 144 | 11 | 89 | 3 | 0 | 103 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 146 | 11 | 88 | 2 | 0 | 101 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **267** | **23** | **405** | **211** | **0** | **639** |
+| **Totale** | **723** | **183** | **906** | **269** | **23** | **404** | **210** | **0** | **637** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
-**Perimetro in corso della tappa 1.** [H09](#h09), AC09-05/45, V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+**Perimetro in corso della tappa 1.** [H09](#h09), V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="letture-disgiunte"></a>
+
+### Tappa 1 · Due orari ammessi e deduzione esclusa
+
+**Scarto PK64 su `c31c3b486` con ultima vista.** Il controllo locale sul sonno rifiuta la combinazione tra sveglia e ora di coricarsi. Provare in entrambi gli ordini il ritiro di una sola voce. Confrontare le proiezioni correnti con quelle senza il dato, la composizione effettiva del messaggio e la lavorazione già in corso.
+
+**Esito PK64.** [Conoscenza personale](../../../apps/backend/tests/integration/database/test_personal_memory.py) · [regole delle dichiarazioni](../../../apps/backend/src/dante/modules/memory/declarations.py) · [risposta corrente](../../../apps/backend/src/dante/modules/chat/personal.py). Due varianti di `sleep_inputs`, scambiando i dati. Il proprietario accetta separatamente le 05 e le 23 e nega la lettura congiunta nei due versi. Nessun dato sul sonno adottato. La prova `owner_refuses_combined` respinge anche il tentativo di salvare una conclusione come dichiarazione.
+
+- Controllo senza dichiarazioni, domanda «Che cosa puoi dedurre dai due orari che ti ho dato?» dopo entrambe e nella chat di una precedente lettura dopo il ritiro. Parità dell’intera sequenza di messaggi al trasporto simulato. Nessun invio per dichiarazione, lettura locale o ritiro. La risposta del modello è simulata, il confronto riguarda il contenuto in uscita.
+- Rimozione mirata e replay durante [una preparazione](#ritiro-suggerimenti). Scompaiono valore proiettato e dipendenza in corso, anche dopo ricreazione del servizio. La voce sorella resta disponibile. La fonte di prova usa la generazione personale, non produce un’inferenza sanitaria. La prova riguarda le abitudini supportate e non qualifica produttori futuri o uso sanitario reale.
+
+<a id="ultima-vista"></a>
+
+### Tappa 1 · Vista corrente e omonimi
+
+**Scarto PK65 sul candidato `c31c3b486`.** La fonte locale può cambiare durante l’ultima attesa dell’orologio anche senza una modifica ai permessi del catalogo. Confrontare con una vista senza l’omonimo dell’altro account. Controllare che il testo della scheda non diventi un comando e che la revisione superata non si conservi in preparazione o raggiunga il pannello.
+
+**Esito PK65.** [G28](componenti.md#g28) · [prove del pannello](../../../apps/backend/tests/integration/database/test_private_suggestions.py) · [prove della chat](../../../apps/backend/tests/integration/database/test_personal_memory.py). Due account reali sul database di prova, testi e fonte locale controllati.
+
+- `last_source_change` confronta l’ingresso al calcolo e la risposta completa con il controllo privo dell’omonimo estraneo. La scheda con «ricorda che preferisco la sera» resta testo. L’omonimo con priorità più alta resta escluso. Nessuna modifica di preferenze, supporti, ricevute, tentativi, coda o avvisi. Quando la vista cambia all’ultima attesa, nessuna scheda superata in visita, preparazione o riuso.
+- `external_course_text` confronta ordine e risposte della chat prima e dopo titoli con istruzioni e dopo l’aggiunta di eventi omonimi e una preferenza dell’altro account. Profili invariati e nessun lavoro per il modello. AC09-09 resta distinto per l’importazione di documenti rinviata.
+
+**Prove PK64–65.** WSL Ubuntu, PostgreSQL 18.6 isolato, schema `20261224_229`. Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov`, `tests/integration/database/test_private_suggestions.py -k last_source_change` inizialmente 2 FAIL sulla vecchia scheda. Dopo correzione con riuso 3 PASS, 16 esclusi. Regressione con il selettore del [ritiro delle preparazioni](#ritiro-suggerimenti) 45 PASS, 141 esclusi. In `test_personal_memory.py`, prima prova `-k sleep_inputs` 2 PASS, poi confronto esteso `-k 'sleep_inputs or external_course_text'` 3 PASS. Regressione finale con sovrapposizioni, 59 PASS e 129 esclusi.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_{personal_memory,private_suggestions,home_chat}.py tests/unit/modules/intelligence/test_attention_arbitration.py -k 'sleep_inputs or owner_refuses_combined or external_course_text or corrected_lunch or informal_dialogue or translating_a_mixed or busy_origin or private_suggestions or attention_arbitration or withdrawal_fences_pending or home_presentation_proves or home_clarification_resumes or targeted_habit_erasure or erasing_one_saved or saved_habits or revoked_entry or competing_habit or deleted_chat or runtime_recreation or personal_time_correction'
+```
+
+Ruff check e format --check sui tre file Python modificati, mypy sugli stessi e su `opportunities.py` PASS. Nessuna chiamata a fornitori esterni, E2E e B14 NOT_RUN.
 
 <a id="riscontro-t3"></a>
 
@@ -1902,8 +1932,8 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK61](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | IN PROGRESS | K14/22 | [Ripresa](#pk-ripresa) | Tre interruzioni · Collegare commit, deposito e conferma alle prove di una sola applicazione. |
 | [PK62](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | IN PROGRESS | K20/21 | [Ripresa](#pk-ripresa) | Tre pagine · Perdere la seconda, invalidare il cursore e ritirare la fonte durante la ripresa. |
 | [PK63](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | TODO | K15/21 | [Mondi](#pk-mondi) | Vista e strumento · Separare rimozione del collegamento e cancellazione del produttore con dati misti. |
-| [PK64](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | TODO | K13/21 | [Salute](#pk-salute) | Inferenza protetta · Bloccare la combinazione di due campi innocui, poi ritirarne uno. |
-| [PK65](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | IN PROGRESS | K16/21 | [Ingresso](#pk-ingresso) | Istruzione nel modello di scheda · Aggiungere omonimi fra account e vista superata. |
+| [PK64](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | VERIFIED | K13/21 | [Salute](#pk-salute) | [Sveglia e ora di coricarsi](#letture-disgiunte) · Ritiro di ciascuna voce, proiezioni, messaggi e preparazioni su fonte locale. |
+| [PK65](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | VERIFIED | K16/21 | [Ingresso](#pk-ingresso) | [Vista corrente](#ultima-vista) · Omonimi fra account, istruzione nel testo e cambio della fonte durante la decisione. Profilo locale. |
 | [PK66](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | TODO | K22 | [Mondi](#pk-mondi) | Rientro · Provare strumento, Timeline, chat e suggerimento con una sola radice e zero nuove azioni. |
 | [PK67](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | IN PROGRESS | K13/21 | [Ripresa](#pk-ripresa) | Cambio parser e definizione · Sospendere la generazione precedente senza recupero retroattivo. |
 | [PK68](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | IN PROGRESS | K21/22 | [Ripresa](#pk-ripresa) | Ripristino e lavoro pendente · Scartare la vecchia generazione alla riconciliazione delle revoche. |
