@@ -6193,7 +6193,7 @@
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
       "purpose": "Prove private work ownership, bounded consumption, lease fencing and historical receipt recovery on isolated PostgreSQL.",
-      "invariant": "Only authorized current generations may advance. Replay and competing deliveries cannot duplicate a reservation or publication. A late monetary proof after retirement cannot reactivate work.",
+      "invariant": "Only authorized current generations may advance. Replay and competing deliveries cannot duplicate a reservation or publication. Loss of the T3 acknowledgement requires definitive recovery before a new observation. A late monetary proof after retirement cannot reactivate work.",
       "status": "QUALIFIED"
     },
     {

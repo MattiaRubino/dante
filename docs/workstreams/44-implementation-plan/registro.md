@@ -26,32 +26,46 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [ritiro delle preparazioni](#ritiro-suggerimenti), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [riscontro di pubblicazione](#riscontro-t3), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 237 | 2 | 116 | 129 | 0 |
+| [Scenari AC](#profili) | 484 | 238 | 2 | 115 | 129 | 0 |
 | [Varianti V](#varianti) | 50 | 17 | 0 | 29 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **260** | **4** | **308** | **151** | **0** |
+| **Chat AI** | **723** | **261** | **4** | **307** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 6 | 19 | 59 | 51 | 0 |
 | **Conoscenza personale** | **183** | **6** | **19** | **98** | **60** | **0** |
-| **Totale** | **906** | **266** | **23** | **406** | **211** | **0** |
+| **Totale** | **906** | **267** | **23** | **405** | **211** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 143 | 11 | 90 | 3 | 0 | 104 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 144 | 11 | 89 | 3 | 0 | 103 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **266** | **23** | **406** | **211** | **0** | **640** |
+| **Totale** | **723** | **183** | **906** | **267** | **23** | **405** | **211** | **0** | **639** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), AC09-05/45, V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="riscontro-t3"></a>
+
+### Tappa 1 · Riscontro della pubblicazione
+
+**Scarto AC05-12 sul candidato `15785e231`.** La violazione del vincolo prova l’annullamento prima del commit. Verificare anche la perdita del riscontro sulla connessione di T3, la finestra ancora indecisa con presa scaduta, l’esito pubblicato e l’annullamento con osservazione aggiornata.
+
+**Esito AC05-12.** WSL Ubuntu, PostgreSQL 18.6 isolato, schema `20261224_229`. [Prova di recupero](../../../apps/backend/tests/integration/database/test_durable_work.py) · [T3](../../../apps/backend/src/dante/modules/watches/worker.py) · [preflight](../../../apps/backend/src/dante/modules/watches/recovery.py) · [ricevuta](../../../apps/backend/src/dante/modules/watches/receipts.py). Sul candidato con la prova aggiunta, disconnessione della singola connessione psycopg su chiamata di commit, prima o dopo l’effettivo commit PostgreSQL. Errore di riscontro iniettato nel driver, nessuna interruzione della rete dell’host.
+
+- Prima della decisione T3, la seconda connessione vede zero schede. A presa scaduta, lettura della ricevuta e riavvio restano bloccati fino al timeout locale del lock. Una lettura vuota non autorizza una nuova emissione.
+- Commit riuscito, recupero dello stesso identificatore con permesso di esposizione, zero nuove osservazioni. Connessione chiusa prima del commit, nessuna osservazione persistita. Nuova generazione sulla stessa prenotazione, osservazione un minuto dopo e intervallo diverso. In entrambi i casi una scheda, un solo addebito di capacità, vecchia presa respinta.
+- Il controllo dell’incarico può vedere PUBLISHED senza identificatore della scheda. L’asserzione storica in `two_workers_expiry_and_publication` presupponeva l’esposizione senza permesso. Corretta verificando entrambi i profili, senza modifiche applicative.
+
+**Prove da `apps/backend`.** `.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_durable_work.py` con `-k lost_publication_acknowledgement` ha dato due FAIL sulla visibilità, con `-k two_workers_expiry_and_publication` un FAIL sullo stesso assunto. Dopo la correzione, con entrambi i selettori in OR, 3 PASS, 14 esclusi. Ruff check e format --check sul modulo dopo formattazione, mypy includendo i tre moduli sorgente PASS. Il solo percorso test in mypy non risolveva i tipi del pacchetto sorgente. Regressione `.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_{durable_work,private_watch}.py` 56 PASS. E2E e B14 NOT_RUN.
 
 <a id="ritiro-suggerimenti"></a>
 
@@ -707,7 +721,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC05-09](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04, C05-06 | VERIFIED | [B07](#esito-b07) · Entrambi gli ordini T3/T4 e ricevuta di pubblicazione già conclusa. |
 | [AC05-10](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05, C05-06 | VERIFIED | [B07](#esito-b07) · Osservazione alle 13.59, decisione alle 14.00, stato EXPIRED senza card. |
 | [AC05-11](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05, C05-06 | VERIFIED | [B07](#esito-b07) · Ripresa alle 13.07 dopo presa delle 12.15, tre scadenze saltate e seguito alle 13.15. |
-| [AC05-12](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-06 | IN PROGRESS | [B07](#esito-b07) · Rollback della scrittura e lettura della prova mancante o presente. Guasto di rete sul commit T3 da qualificare. |
+| [AC05-12](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-06 | VERIFIED | [Perdita del riscontro T3](#riscontro-t3) · Disconnessione ai due lati del commit. Esito indeciso, recupero e nuova lettura dopo annullamento. |
 | [AC05-13](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-06 | VERIFIED | [B07](#esito-b07) · Account differente e ID inesistente indistinguibili. Correzione del termine e invalidazione della presa precedente. |
 | [AC05-14](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | VERIFIED | [B07](#centro-notifiche) · Due lettori della stessa card dopo D e nuova verifica negativa. Due sessioni web per la stessa scheda, stato di lettura condiviso e verifica manuale distinta. |
 | [AC05-15](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | VERIFIED | [Esposizione e silenzio](#ritiro-suggerimenti) · Nessuna preferenza o deduzione implicita. |
