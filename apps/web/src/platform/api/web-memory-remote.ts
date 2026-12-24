@@ -1,4 +1,8 @@
 import {
+  HealthPermissionState,
+  type HealthPermissionChoice,
+  healthPermissionRead,
+  healthPermissionDecide,
   MemoryPage,
   MemoryResult,
   memoryList,
@@ -6,6 +10,17 @@ import {
   type MemoryChange,
 } from '@dante/api-client';
 import { createWebFetch } from './web-fetch';
+
+function readPermission(data: unknown) {
+  const value = HealthPermissionState.parse(data);
+  if (
+    (value.revision === null) !== (value.changed_at === null) ||
+    ((value.granted || value.paused) && !value.revision) ||
+    (value.granted && value.paused)
+  )
+    throw new Error('unavailable');
+  return value;
+}
 
 export function memoryApi(token: string) {
   const send = createWebFetch(globalThis.fetch);
@@ -25,6 +40,42 @@ export function memoryApi(token: string) {
     return response;
   };
   return {
+    async permission(this: void, signal: AbortSignal) {
+      const result = await healthPermissionRead(
+        { purpose: 'health_proposals' },
+        { signal },
+        transport,
+      );
+      return readPermission(result.data);
+    },
+    async decidePermission(
+      this: void,
+      expected: HealthPermissionState['revision'],
+      decision: HealthPermissionChoice['decision'],
+      request: string,
+    ) {
+      const result = await healthPermissionDecide(
+        {
+          expected,
+          decision,
+          confirm_erasure: decision === 'revoke',
+          request,
+          purpose: 'health_proposals',
+          notice_version: 1,
+        },
+        {},
+        transport,
+      );
+      const value = readPermission(result.data);
+      if (
+        !value.revision ||
+        value.revision === expected ||
+        value.granted !== (decision === 'grant' || decision === 'resume') ||
+        value.paused !== (decision === 'pause')
+      )
+        throw new Error('unavailable');
+      return value;
+    },
     async list(
       scope: 'personal' | 'chat',
       cursor: MemoryPage['more'],

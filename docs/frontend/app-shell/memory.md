@@ -36,9 +36,13 @@ Per consultare un messaggio serve un ramo accessibile. Per usare un dato salvato
 
 ## Salute e autorizzazioni
 
-**Comportamento approvato, in sviluppo.** [D5](../../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5) prevede un consenso revocabile in Account → Profilo → Conoscenza personale per salvare le tue dichiarazioni sulla salute e considerare i vincoli nelle proposte pertinenti. Se lo concedi, Dante salva le dichiarazioni chiare senza chiedertelo ogni volta. Se il significato è incerto chiede un chiarimento. Prima di eliminare una voce chiede conferma. Puoi gestirla anche dopo aver eliminato la conversazione.
+**Disponibile sul candidato.** «Autorizzazioni salute» registra il consenso, la sospensione dell’uso, la riattivazione e la revoca confermata. La pagina rilegge la scelta dal server dopo la modifica. Se la versione è cambiata, ricaricare prima di decidere di nuovo. Il permesso non contiene dati sanitari. In questa versione non inserire dati sanitari reali.
+
+**Salvataggio delle informazioni, in sviluppo.** [D5](../../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5) prevede un consenso revocabile in Account → Profilo → Conoscenza personale per salvare le tue dichiarazioni sulla salute e considerare i vincoli nelle proposte pertinenti. Se lo concedi, Dante salva le dichiarazioni chiare senza chiedertelo ogni volta. Se il significato è incerto chiede un chiarimento. Prima di eliminare una voce chiede conferma. Puoi gestirla anche dopo aver eliminato la conversazione.
 
 Senza consenso, il messaggio resta modificabile e la chat offre un collegamento alle autorizzazioni nel profilo. Se attivi la funzione, decidi tu se reinviare il messaggio. Nessuna acquisizione dalle conversazioni precedenti e nessun invio di questi dati ai modelli esterni.
+
+In «Autorizzazioni salute» puoi sospendere l’uso mantenendo le voci già salvate. Durante la pausa Dante non aggiunge informazioni e non le usa per le proposte. Puoi riattivare l’uso in seguito. Se scegli la revoca con eliminazione definitiva, Dante ti mostra l’ambito prima di chiederti conferma. La scelta riguarda solo la conoscenza sanitaria.
 
 ## Fasce escluse per attività
 

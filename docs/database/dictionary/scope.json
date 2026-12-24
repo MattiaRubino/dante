@@ -123,21 +123,23 @@
       "AI-CHAT-SUMMARIES",
       "AI-DECLARATIONS",
       "AI-ACTIVITY-EXCLUSIONS",
-      "AI-PERSONAL-HABITS"
+      "AI-PERSONAL-HABITS",
+      "AI-HEALTH-PERMISSION",
+      "AI-HEALTH-PAUSE"
     ],
     "standalone_entries": {
-      "tables": 271,
+      "tables": 272,
       "views": 5,
       "routines": 281,
-      "total": 557
+      "total": 558
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 567
+      "physical_indexes": 568
     },
     "constraints": {
-      "foreign_keys": 484,
-      "check_constraints": 682
+      "foreign_keys": 485,
+      "check_constraints": 684
     }
   },
   "technical_foundation": {

@@ -1,5 +1,9 @@
 import { useEffect } from 'react';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   memoryApi,
   type MemoryPage,
@@ -69,4 +73,22 @@ export function useMemory(
     return () => window.clearTimeout(id);
   }, [scope, data, query.dataUpdatedAt, refetch]);
   return { query, apply: api.apply };
+}
+
+export function useHealthPermission(session: WebAuthenticatedSession) {
+  const api = memoryApi(session.csrf_token);
+  const query = useQuery({
+    queryKey: [
+      'auth',
+      'health-permission',
+      session.account_ref,
+      session.auth_session_ref,
+    ],
+    queryFn: ({ signal }) => api.permission(signal),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+  return { query, decide: api.decidePermission };
 }

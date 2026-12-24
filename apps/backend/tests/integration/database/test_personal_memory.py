@@ -3169,3 +3169,230 @@ async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_prof
         assert stored.read_zone == s.ctx.effective_zone_id
     assert len(seen) == 1
     assert await view(s) == before
+
+
+async def test_health_permission_is_explicit_purpose_bound_and_fences_old_work(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic import ValidationError
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.memory import health_permission as permissions
+    from dante.platform.database.mappings.chat import MemoryHealthPermissionRow as Permission
+
+    s = scene
+
+    async def decide(
+        command: permissions.HealthPermissionChoice,
+    ) -> permissions.HealthPermissionState:
+        async with s.factory.begin() as db:
+            return await permissions.decide(db, s.ctx, command, BASE)
+
+    async with s.factory.begin() as db:
+        initial = await permissions.state(db, s.ctx)
+        assert not initial.granted
+        assert initial.revision is None
+        assert initial.changed_at is None
+        with pytest.raises(MemoryConflictError):
+            await permissions.require_grant(db, s.ctx, uuid7())
+    grant = permissions.HealthPermissionChoice(
+        request=uuid7(),
+        expected=None,
+        purpose="health_proposals",
+        notice_version=1,
+        decision="grant",
+        confirm_erasure=False,
+    )
+    for wrong in (
+        {"purpose": "model"},
+        {"notice_version": 2},
+        {"confirm_erasure": "true"},
+        {"decision": "save_all"},
+        {"account": uuid7()},
+    ):
+        with pytest.raises(ValidationError):
+            permissions.HealthPermissionChoice.model_validate({**grant.model_dump(), **wrong})
+    with pytest.raises(MemoryConflictError):
+        await decide(grant.model_copy(update={"decision": "pause"}))
+    first, duplicate = await asyncio.gather(decide(grant), decide(grant))
+    assert first == duplicate
+    assert first.granted
+    assert first.revision
+    assert first.changed_at == BASE
+    async with s.factory.begin() as db:
+        await permissions.require_grant(db, s.ctx, first.revision)
+        row = await db.get(Permission, (s.ctx.principal.account_ref, s.ctx.self_person_ref))
+        assert row
+        snapshot = {
+            c.name: getattr(row, c.name) for c in Permission.__table__.columns if not c.primary_key
+        }
+    async with owner_scene(s.db, monkeypatch) as other, other.factory.begin() as db:
+        assert await permissions.state(db, other.ctx) == initial
+        with pytest.raises(MemoryConflictError):
+            await permissions.require_grant(db, other.ctx, first.revision)
+    with pytest.raises(MemoryConflictError):
+        await decide(grant.model_copy(update={"request": uuid7()}))
+    with pytest.raises(MemoryConflictError):
+        await decide(grant.model_copy(update={"decision": "pause", "expected": first.revision}))
+    withdraw = grant.model_copy(
+        update={
+            "request": uuid7(),
+            "expected": first.revision,
+            "decision": "revoke",
+            "confirm_erasure": True,
+        }
+    )
+    with pytest.raises(MemoryConflictError):
+        await decide(withdraw.model_copy(update={"confirm_erasure": False}))
+    second = await decide(withdraw)
+    assert not second.paused
+    assert not second.granted
+    assert second.revision != first.revision
+    assert await decide(withdraw) == second
+    with pytest.raises(MemoryConflictError):
+        await decide(grant)
+    current = await view(s)
+    async with s.factory.begin() as db:
+        with pytest.raises(MemoryConflictError):
+            await permissions.require_grant(db, s.ctx, first.revision)
+        trusted = Checkpoint(
+            s.ctx.principal.account_ref,
+            s.ctx.self_person_ref,
+            current.generation,
+            current.revision,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+        await rebuild(db, s.ctx, now=BASE, independent=trusted)
+    # Recreate an older permission in a transaction which is never committed.
+    async with s.factory.begin() as db:
+        row = await db.get(Permission, (s.ctx.principal.account_ref, s.ctx.self_person_ref))
+        assert row
+        for key, value in snapshot.items():
+            setattr(row, key, value)
+        await db.flush()
+        assert (await permissions.state(db, s.ctx)).granted
+        with pytest.raises(MemoryConflictError):
+            await rebuild(db, s.ctx, now=BASE, independent=trusted)
+        await db.rollback()
+    renewed = await decide(
+        grant.model_copy(update={"request": uuid7(), "expected": second.revision})
+    )
+    assert renewed.granted
+    assert renewed.revision != first.revision
+    async with s.factory.begin() as db:
+        with pytest.raises(MemoryConflictError):
+            await permissions.require_grant(db, s.ctx, first.revision)
+    with pytest.raises(MemoryConflictError):
+        await decide(withdraw)
+    assert renewed.revision
+    pause = grant.model_copy(
+        update={"request": uuid7(), "decision": "pause", "expected": renewed.revision}
+    )
+    paused = await decide(pause)
+    assert paused.paused
+    assert not paused.granted
+    assert paused.revision
+    assert await decide(pause) == paused
+    async with s.factory.begin() as db:
+        with pytest.raises(MemoryConflictError):
+            await permissions.require_grant(db, s.ctx, paused.revision)
+    with pytest.raises(MemoryConflictError):
+        await decide(grant.model_copy(update={"request": uuid7(), "expected": paused.revision}))
+    resume = grant.model_copy(
+        update={"request": uuid7(), "decision": "resume", "expected": paused.revision}
+    )
+    active = await decide(resume)
+    assert active.granted
+    assert not active.paused
+    with pytest.raises(MemoryConflictError):
+        await decide(pause)
+    async with s.factory.begin() as db:
+        with pytest.raises(MemoryConflictError):
+            await permissions.require_grant(db, s.ctx, renewed.revision)
+    paused_again = await decide(
+        pause.model_copy(update={"request": uuid7(), "expected": active.revision})
+    )
+    revoked = await decide(
+        withdraw.model_copy(update={"request": uuid7(), "expected": paused_again.revision})
+    )
+    assert not revoked.paused
+    assert not revoked.granted
+    with pytest.raises(MemoryConflictError):
+        await decide(resume.model_copy(update={"request": uuid7(), "expected": revoked.revision}))
+
+
+async def test_health_permission_routes_accept_only_the_current_self_and_notice(
+    scene: Scenario,
+) -> None:
+    from types import SimpleNamespace
+
+    import httpx2
+    from fastapi import FastAPI
+
+    from dante.context.dependencies import require_mutating_dante_context
+    from dante.modules.memory import api
+    from dante.platform.config.settings import Environment
+    from dante.platform.http.problem import install_problem_handlers
+
+    s = scene
+    app = FastAPI()
+    install_problem_handlers(app)
+    app.include_router(api.router)
+    app.state.settings = SimpleNamespace(env=Environment.UAT)
+    app.state.database_runtime = SimpleNamespace(session_factory=s.factory)
+    app.state.auth_runtime = SimpleNamespace(service=SimpleNamespace(session_idle_seconds=3600))
+    app.dependency_overrides[require_mutating_dante_context] = lambda: s.ctx
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="https://dante.test/api/v1/memory/health/"
+    ) as client:
+        query = {"purpose": "health_proposals"}
+        first = await client.post("permission", json=query)
+        assert first.status_code == 200
+        assert first.headers["cache-control"] == "no-store"
+        assert first.json() == {
+            "granted": False,
+            "paused": False,
+            "revision": None,
+            "changed_at": None,
+        }
+        grant = {
+            **query,
+            "expected": None,
+            "decision": "grant",
+            "confirm_erasure": False,
+            "request": str(uuid7()),
+            "notice_version": 1,
+        }
+        malformed: list[dict[str, object]] = [
+            {"notice_version": 2},
+            {"confirm_erasure": "true"},
+            {"purpose": "external_model"},
+            {"account_ref": str(uuid7())},
+            {"question": "private-synthetic"},
+        ]
+        for invalid in malformed:
+            response = await client.post("permission/decide", json={**grant, **invalid})
+            assert response.status_code == 422
+            assert "private-synthetic" not in response.text
+        accepted = await client.post("permission/decide", json=grant)
+        assert accepted.status_code == 200
+        assert accepted.headers["cache-control"] == "no-store"
+        assert accepted.json()["granted"]
+        assert accepted.json() == (await client.post("permission/decide", json=grant)).json()
+        withdraw = {
+            **grant,
+            "expected": accepted.json()["revision"],
+            "request": str(uuid7()),
+            "decision": "revoke",
+            "confirm_erasure": True,
+        }
+        denied = await client.post("permission/decide", json=withdraw)
+        assert denied.status_code == 200
+        assert not denied.json()["granted"]
+        assert denied.json() == (await client.post("permission", json=query)).json()
+        assert (await client.post("permission/decide", json=grant)).status_code == 409
+        stale = replace(s.ctx, principal=replace(s.ctx.principal, auth_session_ref=uuid7()))
+        app.dependency_overrides[require_mutating_dante_context] = lambda: stale
+        assert (await client.post("permission", json=query)).status_code == 403
+        assert (await client.post("permission/decide", json=withdraw)).status_code == 403

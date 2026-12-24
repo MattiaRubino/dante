@@ -47,14 +47,30 @@ export function GlobalTopbar() {
   const { data: session } = useAuthSessionQuery();
   const settings = useAccountSettings();
   const language = settings.data?.preferences.ui_locale;
-  const [panel, setPanel] = useState<SettingsSection | null>(null);
+  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const healthTrigger = useRef<HTMLElement | null>(null);
+  const [panel, setPanel] = useState<SettingsSection | 'health' | null>(null);
+  useEffect(() => {
+    if (!session?.authenticated) return;
+    const openHealth = () => {
+      if (document.querySelector('dialog[open]')) return;
+      healthTrigger.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setOpenMenu(null);
+      setPanel('health');
+    };
+    window.addEventListener('dante:open-health-permissions', openHealth);
+    return () =>
+      window.removeEventListener('dante:open-health-permissions', openHealth);
+  }, [session?.authenticated]);
   useEffect(() => {
     if (language !== undefined)
       void i18n.changeLanguage(language ?? resolvePreferredLocale());
   }, [language, i18n]);
 
   const [searchOpen, setSearchOpen] = useState(false);
-  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const createTriggerRef = useRef<HTMLButtonElement>(null);
   const launcherTriggerRef = useRef<HTMLButtonElement>(null);
@@ -289,10 +305,16 @@ export function GlobalTopbar() {
         <AccountSettingsDialog
           key={session.account_ref}
           session={session}
-          initial={panel}
+          initial={panel === 'health' ? 'profile' : panel}
+          openHealth={panel === 'health'}
           onClose={() => {
             setPanel(null);
-            requestAnimationFrame(() => accountTriggerRef.current?.focus());
+            const target = panel === 'health' ? healthTrigger.current : null;
+            healthTrigger.current = null;
+            requestAnimationFrame(() => {
+              if (target?.isConnected) target.focus();
+              else accountTriggerRef.current?.focus();
+            });
           }}
         />
       )}

@@ -42,7 +42,7 @@ Prima riusare i lettori dei proprietari. Aggiungere una struttura solo quando es
 
 ## D5 · Contratto del proprietario protetto F08
 
-[Decisione e condizioni di apertura](../47-personal-knowledge-integration/03-consegna.md#d5) · [Regola di dominio](../45-personal-knowledge-hld/02-decisioni.md#d5). Contratto da verificare sul candidato. Nessuna tabella si presume disponibile prima della migrazione e del riscontro nel Dictionary.
+[Decisione e condizioni di apertura](../47-personal-knowledge-integration/03-consegna.md#d5) · [Regola di dominio](../45-personal-knowledge-hld/02-decisioni.md#d5). La scelta corrente è in [memory_health_permission](../../../database/dictionary/tables/memory_health_permission.json), revisioni 226–227. Nessuna autorizzazione iniziale implicita. La revisione è assegnata dal server. Ogni richiesta deve corrispondere alla versione precedente. Il riinvio dell’ultima operazione identica restituisce lo stesso risultato. La sospensione conserva le voci e nega l’uso, la riattivazione richiede la revisione sospesa, la revoca con eliminazione richiede conferma esplicita. Il controllo della versione impedisce di riaprire un lavoro anteriore a una pausa. Dichiarazioni e vincoli richiedono persistenza e qualificazione separate.
 
 | Oggetto | Identità e controlli obbligatori |
 |---|---|

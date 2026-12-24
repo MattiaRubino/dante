@@ -7,11 +7,12 @@ import type {
   MemoryField,
   FieldChange,
 } from '../application/memory';
-import { useMemory } from '../application/memory';
+import { useMemory, useHealthPermission } from '../application/memory';
 import type { WebAuthenticatedSession } from '../application/account-settings';
 
 type Props = {
   scope: 'chat' | 'personal';
+  openHealth?: boolean;
   session: WebAuthenticatedSession;
   onBusy: (value: boolean) => void;
   onDirty: (value: boolean) => void;
@@ -53,6 +54,7 @@ type Draft =
 
 export function MemorySettings({
   scope,
+  openHealth = false,
   session,
   onBusy,
   onDirty,
@@ -65,6 +67,8 @@ export function MemorySettings({
     returnObjects: true,
   });
   const { query, apply } = useMemory(session, scope);
+  const [health, showHealth] = useState(openHealth);
+  const [changingHealth, setChangingHealth] = useState(false);
   const [draft, setDraft] = useState<Draft>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<'conflict' | 'error'>();
@@ -478,7 +482,31 @@ export function MemorySettings({
     );
   }
   return (
-    <fieldset className="memory-list" disabled={busy} aria-busy={busy}>
+    <fieldset
+      className="memory-list"
+      disabled={busy || changingHealth}
+      aria-busy={busy || changingHealth}
+    >
+      <section>
+        <button
+          type="button"
+          className="settings-manage"
+          aria-expanded={health}
+          disabled={changingHealth}
+          onClick={() => showHealth(!health)}
+        >
+          {l.health}
+        </button>
+        {health && (
+          <HealthPermission
+            session={session}
+            onBusy={(v) => {
+              onBusy(v);
+              setChangingHealth(v);
+            }}
+          />
+        )}
+      </section>
       <p>{l.intro}</p>
       {declarations && (
         <>
@@ -828,5 +856,107 @@ export function MemorySettings({
         </button>
       )}
     </fieldset>
+  );
+}
+
+function HealthPermission({
+  session,
+  onBusy,
+}: Pick<Props, 'session' | 'onBusy'>) {
+  const { t } = useTranslation('common');
+  const l = t(($) => $.common.shell.memory, { returnObjects: true });
+  const labels = t(($) => $.common.shell.account.preferences, {
+    returnObjects: true,
+  });
+  const { query, decide } = useHealthPermission(session);
+  const [failure, setFailure] = useState(false);
+  const [review, setReview] = useState<string>();
+  const current = query.data;
+  async function change(decision: Parameters<typeof decide>[1]) {
+    if (
+      !current ||
+      query.isFetching ||
+      (decision === 'revoke' && review !== current.revision)
+    )
+      return;
+    onBusy(true);
+    setReview(undefined);
+    try {
+      const changed = await decide(
+        current.revision,
+        decision,
+        crypto.randomUUID(),
+      );
+      const fresh = await query.refetch({ throwOnError: true });
+      if (changed.revision !== fresh.data?.revision) setFailure(true);
+    } catch {
+      setFailure(true);
+    } finally {
+      onBusy(false);
+    }
+  }
+  if (failure || query.isError)
+    return (
+      <div role="alert">
+        {l.error}{' '}
+        <button
+          type="button"
+          onClick={() => {
+            setFailure(false);
+            setReview(undefined);
+            void query.refetch();
+          }}
+        >
+          {l.reload}
+        </button>
+      </div>
+    );
+  if (!current || query.isFetching)
+    return <p role="status">{labels.loading}</p>;
+  return (
+    <>
+      <p>{l.healthAvailability}</p>
+      {!current.granted && !current.paused ? (
+        <button
+          className="settings-manage"
+          type="button"
+          onClick={() => void change('grant')}
+        >
+          {l.healthGrant}
+        </button>
+      ) : (
+        <>
+          <p role="status">
+            {current.paused ? l.healthPaused : l.healthActive}
+          </p>
+          {review && review === current.revision ? (
+            <>
+              <p>{l.healthScope}</p>
+              <button type="button" onClick={() => setReview(undefined)}>
+                {labels.cancel}
+              </button>
+              <button type="button" onClick={() => void change('revoke')}>
+                {l.healthErase}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => void change(current.paused ? 'resume' : 'pause')}
+              >
+                {current.paused ? l.healthResume : l.healthPause}
+              </button>
+              <button
+                type="button"
+                onClick={() => setReview(current.revision ?? undefined)}
+              >
+                {l.healthRevoke}
+              </button>
+            </>
+          )}
+        </>
+      )}
+    </>
   );
 }

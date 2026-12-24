@@ -121,6 +121,14 @@ function useProblem(code: string) {
   const copy: Record<string, string> = {
     deadline: invalid,
     validation: invalid,
+    health: t(
+      'Messaggio non salvato. Puoi modificarlo o verificare le autorizzazioni nel profilo.',
+      'Message not saved. You can edit it or check permissions in your profile.',
+    ),
+    healthContext: t(
+      'Il contesto contiene informazioni che non posso inviare al modello esterno.',
+      'The context includes information I cannot send to the external model.',
+    ),
     disabled: t(
       'Risposte AI non disponibili per questo account.',
       'AI replies are unavailable for this account.',
@@ -852,6 +860,19 @@ function Workspace({
           {status && (
             <div role="alert" className="notice">
               {problem}
+              {status === 'health' && (
+                <button
+                  className="link"
+                  type="button"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new Event('dante:open-health-permissions'),
+                    )
+                  }
+                >
+                  {t('Autorizzazioni salute', 'Health permissions')}
+                </button>
+              )}
               {result.isError && (
                 <button onClick={refresh}>{t('Riprova', 'Retry')}</button>
               )}

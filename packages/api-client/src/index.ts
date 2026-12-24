@@ -1,6 +1,8 @@
 export * from './generated/model';
 export * from './runtime/client';
 export {
+  healthPermissionRead,
+  healthPermissionDecide,
   memoryList,
   memoryApply,
   suggestionVisit,

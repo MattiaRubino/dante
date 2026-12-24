@@ -1,0 +1,118 @@
+"""Versioned permission for the owner's private proposal purpose only.
+
+This record is neither a clinical assertion nor authority to send data to a
+provider. The owner lock is shared with withdrawal and recovery. No chat
+message, photo, model output or information about a condition belongs here.
+"""
+
+from datetime import datetime
+from typing import Literal
+from uuid import UUID, uuid7
+
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.context.contracts import DanteContext
+from dante.platform.database.mappings.chat import MemoryHealthPermissionRow as Permission
+
+from .owner import MemoryConflictError, locked
+
+
+class HealthPermissionChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    purpose: Literal["health_proposals"]
+    notice_version: StrictInt = Field(ge=1, le=1)
+    decision: Literal["grant", "pause", "resume", "revoke"]
+    confirm_erasure: StrictBool
+    expected: UUID | None
+    request: UUID
+
+
+class HealthPermissionState(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    revision: UUID | None
+    granted: bool
+    paused: bool
+    changed_at: datetime | None
+
+
+async def _current(db: AsyncSession, ctx: DanteContext) -> Permission | None:
+    owner = await locked(db, ctx)
+    row: Permission | None = await db.scalar(
+        select(Permission)
+        .where(
+            Permission.account_ref == owner.account_ref,
+            Permission.self_person_ref == owner.self_person_ref,
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return row
+
+
+def _project(row: Permission | None) -> HealthPermissionState:
+    if row is None:
+        return HealthPermissionState(revision=None, granted=False, paused=False, changed_at=None)
+    if row.notice_version != 1 or row.purpose != "health_proposals":
+        raise MemoryConflictError
+    return HealthPermissionState(
+        revision=row.revision,
+        granted=row.granted,
+        paused=row.decision == "pause",
+        changed_at=row.changed_at,
+    )
+
+
+async def state(db: AsyncSession, ctx: DanteContext) -> HealthPermissionState:
+    return _project(await _current(db, ctx))
+
+
+async def require_grant(db: AsyncSession, ctx: DanteContext, revision: UUID) -> None:
+    """Check again at use and publication. Re-grant never revives older work."""
+    current = await state(db, ctx)
+    if not current.granted or current.revision != revision:
+        raise MemoryConflictError
+
+
+async def decide(
+    db: AsyncSession, ctx: DanteContext, command: HealthPermissionChoice, now: datetime
+) -> HealthPermissionState:
+    row = await _current(db, ctx)
+    current = _project(row)
+    if command.confirm_erasure != (command.decision == "revoke"):
+        raise MemoryConflictError
+    if row is not None and row.request_ref == command.request:
+        if (row.previous, row.decision, row.purpose, row.notice_version) != (
+            command.expected,
+            command.decision,
+            command.purpose,
+            command.notice_version,
+        ):
+            raise MemoryConflictError
+        return current
+    allowed = (
+        {"pause", "revoke"}
+        if current.granted
+        else {"resume", "revoke"}
+        if current.paused
+        else {"grant"}
+    )
+    if current.revision != command.expected or command.decision not in allowed:
+        raise MemoryConflictError
+    if row is None:
+        row = Permission(
+            account_ref=ctx.principal.account_ref,
+            self_person_ref=ctx.self_person_ref,
+            purpose=command.purpose,
+        )
+        db.add(row)
+    row.previous = command.expected
+    row.request_ref = command.request
+    row.revision = uuid7()
+    row.notice_version = command.notice_version
+    row.decision = command.decision
+    row.granted = command.decision in {"grant", "resume"}
+    row.changed_at = now
+    await db.flush()
+    return _project(row)

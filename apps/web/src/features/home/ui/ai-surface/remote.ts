@@ -104,6 +104,8 @@ function problem(operation: Operation, status: number, body: unknown) {
     body && typeof body === 'object' && 'code' in body ? body.code : undefined;
   const send = operation === 'send';
   if (status === 422) {
+    if (send && code === 'chat.protected_content') return 'health';
+    if (send && code === 'chat.protected_context') return 'healthContext';
     if (send && code === 'watch.invalid_deadline') return 'deadline';
     if (
       send &&

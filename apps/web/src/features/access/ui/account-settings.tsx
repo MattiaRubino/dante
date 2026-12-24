@@ -526,17 +526,21 @@ function Security({
 
 export function AccountSettingsDialog({
   initial,
+  openHealth = false,
   session,
   onClose,
 }: {
   initial: SettingsSection;
+  openHealth?: boolean;
   session: WebAuthenticatedSession;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState(initial);
-  const [knowledge, setKnowledge] = useState(false);
+  const [knowledge, setKnowledge] = useState(
+    initial === 'profile' && openHealth,
+  );
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -705,7 +709,11 @@ export function AccountSettingsDialog({
                   : knowledgeLabel + ' →'}
               </button>
               {knowledge ? (
-                <MemorySettings scope="personal" {...edit} />
+                <MemorySettings
+                  scope="personal"
+                  openHealth={openHealth}
+                  {...edit}
+                />
               ) : (
                 <EditProfile {...edit} />
               )}

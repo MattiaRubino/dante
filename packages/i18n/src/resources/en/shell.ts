@@ -16,6 +16,19 @@ export const shell = {
     account: 'Account',
   },
   memory: {
+    health: 'Health permissions',
+    healthGrant:
+      'I consent to storing my health statements and using them for relevant suggestions',
+    healthRevoke: 'Withdraw consent',
+    healthPause: 'Pause use',
+    healthResume: 'Resume use',
+    healthErase: 'Delete permanently',
+    healthPaused: 'Use is paused. Existing entries remain in your profile.',
+    healthActive: 'Consent is active.',
+    healthScope:
+      'Withdrawing consent deletes all saved health information and related constraints. Other information and your calendar stay unchanged.',
+    healthAvailability:
+      'This version records only your choice. Saving health data is not yet enabled. Do not enter real health information in chat yet.',
     knowledge: 'Personal knowledge',
     statements: 'Statements',
     deductions: 'Inferences',

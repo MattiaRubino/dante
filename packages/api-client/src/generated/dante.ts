@@ -110,6 +110,9 @@ import type {
   GoogleAuthenticationBegunResponse,
   GoogleAuthenticationCompleteRequest,
   HTTPValidationError,
+  HealthPermissionChoice,
+  HealthPermissionQuery,
+  HealthPermissionState,
   LifeAreaAssignmentResponse,
   LifeAreaMutationResponse,
   LifeAreaReorderResponse,
@@ -4939,6 +4942,134 @@ export const memoryApply = async (
     status: res.status,
     headers: res.headers,
   } as memoryApplyResponse;
+};
+
+export type healthPermissionReadResponse200 = {
+  data: HealthPermissionState;
+  status: 200;
+};
+
+export type healthPermissionReadResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type healthPermissionReadResponseSuccess =
+  healthPermissionReadResponse200 & {
+    headers: Headers;
+  };
+export type healthPermissionReadResponseError =
+  healthPermissionReadResponse422 & {
+    headers: Headers;
+  };
+
+export type healthPermissionReadResponse =
+  healthPermissionReadResponseSuccess | healthPermissionReadResponseError;
+
+export const getHealthPermissionReadUrl = () => {
+  return `/api/v1/memory/health/permission`;
+};
+
+/**
+ * @summary Health Permission Read
+ */
+export const healthPermissionRead = async (
+  healthPermissionQuery: HealthPermissionQuery,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<healthPermissionReadResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getHealthPermissionReadUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(healthPermissionQuery),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: healthPermissionReadResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as healthPermissionReadResponse;
+};
+
+export type healthPermissionDecideResponse200 = {
+  data: HealthPermissionState;
+  status: 200;
+};
+
+export type healthPermissionDecideResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type healthPermissionDecideResponseSuccess =
+  healthPermissionDecideResponse200 & {
+    headers: Headers;
+  };
+export type healthPermissionDecideResponseError =
+  healthPermissionDecideResponse422 & {
+    headers: Headers;
+  };
+
+export type healthPermissionDecideResponse =
+  healthPermissionDecideResponseSuccess | healthPermissionDecideResponseError;
+
+export const getHealthPermissionDecideUrl = () => {
+  return `/api/v1/memory/health/permission/decide`;
+};
+
+/**
+ * @summary Health Permission Decide
+ */
+export const healthPermissionDecide = async (
+  healthPermissionChoice: HealthPermissionChoice,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<healthPermissionDecideResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getHealthPermissionDecideUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(healthPermissionChoice),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: healthPermissionDecideResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as healthPermissionDecideResponse;
 };
 
 export type memoryListResponse200 = {

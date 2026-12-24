@@ -9809,6 +9809,111 @@
         "enum": ["lunch", "rise", "wake", "breakfast", "dinner", "bedtime"],
         "type": "string"
       },
+      "HealthPermissionChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_erasure": {
+            "title": "Confirm Erasure",
+            "type": "boolean"
+          },
+          "decision": {
+            "enum": ["grant", "pause", "resume", "revoke"],
+            "title": "Decision",
+            "type": "string"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "notice_version": {
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Notice Version",
+            "type": "integer"
+          },
+          "purpose": {
+            "const": "health_proposals",
+            "title": "Purpose",
+            "type": "string"
+          },
+          "request": {
+            "format": "uuid",
+            "title": "Request",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "notice_version",
+          "decision",
+          "confirm_erasure",
+          "expected",
+          "request"
+        ],
+        "title": "HealthPermissionChoice",
+        "type": "object"
+      },
+      "HealthPermissionQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "purpose": {
+            "const": "health_proposals",
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": ["purpose"],
+        "title": "HealthPermissionQuery",
+        "type": "object"
+      },
+      "HealthPermissionState": {
+        "additionalProperties": false,
+        "properties": {
+          "changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "required": ["revision", "granted", "paused", "changed_at"],
+        "title": "HealthPermissionState",
+        "type": "object"
+      },
       "HomeSuggestion": {
         "properties": {
           "deadline": {
@@ -35512,6 +35617,84 @@
           }
         },
         "summary": "Change",
+        "tags": ["memory"]
+      }
+    },
+    "/api/v1/memory/health/permission": {
+      "post": {
+        "operationId": "healthPermissionRead",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthPermissionQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthPermissionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Health Permission Read",
+        "tags": ["memory"]
+      }
+    },
+    "/api/v1/memory/health/permission/decide": {
+      "post": {
+        "operationId": "healthPermissionDecide",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthPermissionChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthPermissionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Health Permission Decide",
         "tags": ["memory"]
       }
     },

@@ -6,7 +6,7 @@ from hashlib import sha256
 from typing import Annotated, Literal, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -17,7 +17,7 @@ from dante.modules.chat.access import require_interactive
 from dante.platform.http.problem import ProblemError
 
 from . import declarations as personal
-from . import period_choices
+from . import health_permission, period_choices
 from .evidence import explanations
 from .owner import MemoryConflictError, MemoryResult, apply, inventory, locked, selected_rules
 from .rules import Band, MemoryChange, exclusions, expiry, layers, resolve, upcoming
@@ -222,6 +222,45 @@ async def change(q: MemoryChange, request: Request, ctx: Context) -> MemoryResul
             await locked(db, ctx)
             await require_interactive(db, ctx, idle, lock=True)
             result = await apply(db, ctx, q, datetime.now(UTC))
+            await require_interactive(db, ctx, idle, lock=True)
+            return result
+    except MemoryConflictError:
+        raise conflict() from None
+
+
+class HealthPermissionQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    purpose: Literal["health_proposals"]
+
+
+@router.post("/health/permission", operation_id="healthPermissionRead")
+async def health_permission_read(
+    q: HealthPermissionQuery, request: Request, response: Response, ctx: Context
+) -> health_permission.HealthPermissionState:
+    response.headers["Cache-Control"] = "no-store"
+    idle = get_auth_service(request).session_idle_seconds
+    try:
+        async with factory(request).begin() as db:
+            await require_interactive(db, ctx, idle)
+            result = await health_permission.state(db, ctx)
+            await require_interactive(db, ctx, idle, lock=True)
+            return result
+    except MemoryConflictError:
+        raise conflict() from None
+
+
+@router.post("/health/permission/decide", operation_id="healthPermissionDecide")
+async def health_permission_decide(
+    q: health_permission.HealthPermissionChoice, request: Request, response: Response, ctx: Context
+) -> health_permission.HealthPermissionState:
+    response.headers["Cache-Control"] = "no-store"
+    idle = get_auth_service(request).session_idle_seconds
+    try:
+        async with factory(request).begin() as db:
+            await require_interactive(db, ctx, idle)
+            await locked(db, ctx)
+            await require_interactive(db, ctx, idle, lock=True)
+            result = await health_permission.decide(db, ctx, q, datetime.now(UTC))
             await require_interactive(db, ctx, idle, lock=True)
             return result
     except MemoryConflictError:

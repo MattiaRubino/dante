@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261224_225` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261224_227` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -18,6 +18,10 @@
 Revision `20261223_224` extends the value constraint on [activity_preference](dictionary/tables/activity_preference.json). A permanent EXCLUDE row has its own dimension per civil band. Duration, preferred start, weekly overrides and their source links remain independent. Owner revisions, the activity availability trigger and existing privileges still apply. The schema counts do not change. Drain old readers before enabling writes. Deploy the forward migration and matching readers together. Downgrading would lose the meaning of existing restrictions.
 
 ## Personal times and optional origin
+
+Revision `20261224_227` separates retention while paused from withdrawal. Both deny active use. Previous grants and denials retain their exact scope, with no automatic resume. Deploy the new writers with the schema, as earlier writers cannot represent pause or resume.
+
+Revision `20261224_226` adds [purpose-specific permission](dictionary/tables/memory_health_permission.json) without backfill. Absence denies access. One current decision per account and self person, including a withdrawal revision, is bound to the independent recovery manifest. No medical value or conversation text belongs here. Stop older workers before upgrade and reconcile permission state before restoring service. The migration alone never enables collection. See [D5](../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5).
 
 Revision `20261224_225` introduces [current times](dictionary/tables/memory_habit.json) and [optional origins](dictionary/tables/memory_habit_origin.json). Stop old writers and readers before cutover. Apply the forward revision before Home traffic. Under the owner lock convert only verified pointers, including corrections. Roll back on contention and retry. The v5 policy records inaccessible counts without retaining pointer values. A conversation withdrawal removes explanation only. Personal erasure removes both rows. Reconcile the independent recovery manifest before reopening. Never downgrade to a reader that depends on a turn.
 

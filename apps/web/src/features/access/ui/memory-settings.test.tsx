@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { i18n } from '../../../bootstrap/i18n';
+import { memoryApi } from '../../../platform/api/web-memory-remote';
 import { AccountSettingsDialog } from './account-settings';
 import { MemorySettings } from './memory-settings';
 
@@ -760,3 +761,141 @@ it.each([
     });
   },
 );
+
+it('binds a purpose-specific decision to the prior revision without sending draft or account data', async () => {
+  const read = {
+    granted: false,
+    paused: false,
+    revision: null,
+    changed_at: null,
+  };
+  const consent = {
+    granted: true,
+    paused: false,
+    revision: crypto.randomUUID(),
+    changed_at: '2026-12-24T11:00:00Z',
+  };
+  const request = crypto.randomUUID();
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(read))
+    .mockResolvedValueOnce(Response.json(consent))
+    .mockResolvedValueOnce(Response.json({ ...read, granted: true }))
+    .mockResolvedValueOnce(Response.json(consent))
+    .mockResolvedValueOnce(Response.json({}, { status: 409 }));
+  vi.stubGlobal('fetch', fetcher);
+  const api = memoryApi('session-token');
+  const controller = new AbortController();
+  const previous = await api.permission(controller.signal);
+  expect(previous).toEqual(read);
+  expect(
+    await api.decidePermission(previous.revision, 'grant', request),
+  ).toEqual(consent);
+  const [url, init] = fetcher.mock.calls[1]!;
+  if (typeof init?.body !== 'string') throw new Error('Expected request body');
+  expect(url instanceof Request ? url.url : url.toString()).toContain(
+    '/api/v1/memory/health/permission/decide',
+  );
+  expect(new Headers(init?.headers).get('X-Dante-CSRF')).toBe('session-token');
+  expect(init?.cache).toBe('no-store');
+  expect(init?.redirect).toBe('error');
+  expect(JSON.parse(init.body)).toEqual({
+    expected: null,
+    request,
+    decision: 'grant',
+    confirm_erasure: false,
+    purpose: 'health_proposals',
+    notice_version: 1,
+  });
+  await expect(api.permission(controller.signal)).rejects.toThrow(
+    'unavailable',
+  );
+  await expect(
+    api.decidePermission(consent.revision, 'pause', crypto.randomUUID()),
+  ).rejects.toThrow('unavailable');
+  await expect(
+    api.decidePermission(consent.revision, 'pause', crypto.randomUUID()),
+  ).rejects.toThrow('conflict');
+  expect(fetcher).toHaveBeenCalledTimes(5);
+});
+
+it('keeps retention on pause, permits resumption, and requires review before withdrawal', async () => {
+  await i18n.changeLanguage('it');
+  const page = {
+    revision: null,
+    generation: 1,
+    paused: false,
+    zone: 'Europe/Rome',
+    week_end: '2027-01-17T23:00:00Z',
+    more: null,
+    entries: [],
+  };
+  const empty = {
+    revision: null,
+    granted: false,
+    paused: false,
+    changed_at: null,
+  };
+  const decisions = ['grant', 'pause', 'resume', 'revoke'];
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(page))
+    .mockResolvedValueOnce(Response.json(empty));
+  const revisions = decisions.map(() => crypto.randomUUID());
+  decisions.forEach((op, index) => {
+    const next = {
+      revision: revisions[index],
+      granted: op === 'grant' || op === 'resume',
+      paused: op === 'pause',
+      changed_at: '2026-12-24T11:00:00Z',
+    };
+    fetcher
+      .mockResolvedValueOnce(Response.json(next))
+      .mockResolvedValueOnce(Response.json(next));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const session = {
+    authenticated: true as const,
+    account_ref: crypto.randomUUID(),
+    auth_session_ref: crypto.randomUUID(),
+    recent_auth_at: '2026-09-02T07:30:00Z',
+    expires_at: '2026-10-02T07:30:00Z',
+    csrf_token: 'synthetic',
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemorySettings
+        scope="personal"
+        openHealth
+        session={session}
+        onSaved={vi.fn()}
+        onBusy={vi.fn()}
+        onDirty={vi.fn()}
+        cancel={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  const click = async (name: string | RegExp) =>
+    fireEvent.click(await screen.findByRole('button', { name }));
+  await click(/Acconsento a salvare/);
+  await click('Disattiva l’uso');
+  await click('Riattiva l’uso');
+  await click('Revoca consenso');
+  await click('Annulla');
+  expect(fetcher).toHaveBeenCalledTimes(8);
+  await click('Revoca consenso');
+  await click('Elimina definitivamente');
+  expect(
+    await screen.findByRole('button', { name: /Acconsento a salvare/ }),
+  ).toBeTruthy();
+  expect(fetcher).toHaveBeenCalledTimes(10);
+  decisions.forEach((decision, index) => {
+    const body = fetcher.mock.calls[index * 2 + 2]?.[1]?.body;
+    if (typeof body !== 'string') throw new Error('Expected request body');
+    expect(JSON.parse(body)).toMatchObject({
+      expected: revisions[index - 1] ?? null,
+      decision,
+      confirm_erasure: decision === 'revoke',
+    });
+  });
+});

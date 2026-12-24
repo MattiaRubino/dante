@@ -376,3 +376,38 @@ class MemoryHabitOriginRow(Base):
     revision: Mapped[UUID]
     chat_ref: Mapped[UUID]
     turn_ref: Mapped[UUID]
+
+
+class MemoryHealthPermissionRow(Base):
+    """Only the current self permission for the versioned health proposal purpose."""
+
+    __tablename__ = "memory_health_permission"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref"],
+            [
+                "dante.account_application_context.account_ref",
+                "dante.account_application_context.self_person_ref",
+            ],
+            name="fk_memory_health_permission_owner",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "(decision IN ('grant','resume') AND granted) OR (decision IN ('pause','revoke') AND NOT granted)",
+            name="decision",
+        ),
+        CheckConstraint(
+            "purpose = 'health_proposals' AND notice_version = 1 AND isfinite(changed_at) AND uuid_extract_version(revision) IS NOT DISTINCT FROM 7 AND (previous IS NULL OR (uuid_extract_version(previous) IS NOT DISTINCT FROM 7 AND previous <> revision)) AND (granted OR previous IS NOT NULL)",
+            name="value",
+        ),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[UUID]
+    request_ref: Mapped[UUID]
+    previous: Mapped[UUID | None]
+    purpose: Mapped[str] = mapped_column(Text)
+    notice_version: Mapped[int]
+    granted: Mapped[bool]
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decision: Mapped[str] = mapped_column(Text)

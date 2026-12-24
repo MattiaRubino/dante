@@ -397,6 +397,8 @@ describe('chat problem details', () => {
   it.each([
     ['watch.invalid_deadline', 422, 'deadline'],
     ['chat.zone', 422, 'validation'],
+    ['chat.protected_content', 422, 'health'],
+    ['chat.protected_context', 422, 'healthContext'],
     ['request.validation_failed', 422, 'validation'],
     ['chat.length', 422, 'length'],
     ['chat.budget', 429, 'budget'],
@@ -667,4 +669,59 @@ describe('private receipt recovery', () => {
       expect(fetcher).toHaveBeenCalledTimes(2);
     },
   );
+});
+
+it('leaves protected text editable and opens permissions without forwarding the draft or resending', async () => {
+  await i18n.changeLanguage('it');
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const { fetcher } = transport({ code: 'chat.protected_content' }, 422);
+  const open = vi.fn();
+  const key = 'dante.chat.' + session.auth_session_ref;
+  const previous = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    'scrollTo',
+  );
+  HTMLElement.prototype.scrollTo = vi.fn();
+  window.addEventListener('dante:open-health-permissions', open);
+  try {
+    const view = render(
+      createElement(Conversation, {
+        session,
+        collapsed: false,
+        wide: true,
+        onResize: vi.fn(),
+        onToggleCollapsed: vi.fn(),
+      }),
+    );
+    const input = view.getByRole('textbox');
+    const question = 'Sono celiaco';
+    fireEvent.change(input, { target: { value: question } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    const go = await view.findByRole('button', {
+      name: 'Autorizzazioni salute',
+    });
+    expect(view.getByDisplayValue(question)).toBe(input);
+    expect(input.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(go);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls[0]?.[0]).not.toHaveProperty('detail');
+    expect(sessionStorage.getItem(key) ?? '').not.toContain(question);
+    expect(fetcher).toHaveBeenCalledOnce();
+    fireEvent.change(input, { target: { value: 'Altra domanda' } });
+    expect(view.getByDisplayValue('Altra domanda')).toBe(input);
+  } finally {
+    cleanup();
+    if (previous)
+      Object.defineProperty(HTMLElement.prototype, 'scrollTo', previous);
+    else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+    window.removeEventListener('dante:open-health-permissions', open);
+    sessionStorage.removeItem(key);
+  }
 });

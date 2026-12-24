@@ -29,6 +29,7 @@ from dante.platform.database.mappings.chat import (
 )
 from dante.platform.database.mappings.chat import MemoryHabitOriginRow as HabitOrigin
 from dante.platform.database.mappings.chat import MemoryHabitRow as HabitValue
+from dante.platform.database.mappings.chat import MemoryHealthPermissionRow as HealthPermission
 from dante.platform.database.mappings.chat import (
     MemoryReceiptRow as Receipt,
 )
@@ -231,6 +232,7 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
     async for row in turns:
         feed("chat_turn", *row[:-1], bytes(row[-1]).hex())
     for model, order in (
+        (HealthPermission, (HealthPermission.account_ref,)),
         (HabitValue, (HabitValue.entry_ref,)),
         (HabitOrigin, (HabitOrigin.entry_ref,)),
         (Rule, (Rule.field_ref,)),

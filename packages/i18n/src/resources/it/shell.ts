@@ -14,6 +14,19 @@ export const shell = {
     account: 'Account',
   },
   memory: {
+    health: 'Autorizzazioni salute',
+    healthGrant:
+      'Acconsento a salvare le mie dichiarazioni sulla salute e a usarle per le proposte pertinenti',
+    healthRevoke: 'Revoca consenso',
+    healthPause: 'Disattiva l’uso',
+    healthResume: 'Riattiva l’uso',
+    healthErase: 'Elimina definitivamente',
+    healthPaused: 'L’uso è sospeso. Le voci già salvate restano nel profilo.',
+    healthActive: 'Il consenso è attivo.',
+    healthScope:
+      'La revoca elimina tutte le informazioni sanitarie salvate e i vincoli che ne derivano. Le altre informazioni e l’agenda restano invariate.',
+    healthAvailability:
+      'Questa versione registra solo la tua scelta. Il salvataggio dei dati sanitari non è ancora attivo. Per ora non inserire dati sanitari reali nella chat.',
     knowledge: 'Conoscenza personale',
     statements: 'Dichiarazioni',
     deductions: 'Deduzioni',
