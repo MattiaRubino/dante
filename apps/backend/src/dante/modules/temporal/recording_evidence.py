@@ -33,7 +33,9 @@ class Recordings:
     skipped: frozenset[UUID]
 
 
-async def recordings(db: AsyncSession, ctx: DanteContext, refs: frozenset[UUID]) -> Recordings:
+async def recordings(
+    db: AsyncSession, ctx: DanteContext, refs: frozenset[UUID], *, max_attempts: int | None = None
+) -> Recordings:
     """One current cut including empty targets, pauses, revisions and withdrawals."""
     person = ctx.self_person_ref
     (root,) = await lock_roots(db, person)
@@ -70,12 +72,14 @@ async def recordings(db: AsyncSession, ctx: DanteContext, refs: frozenset[UUID])
         text("""
         SELECT ref, s.* FROM unnest(CAST(:refs AS uuid[])) AS ref
         CROSS JOIN LATERAL dante.list_self_activity_session_editor_attempts(:actor,ref) AS s
-        ORDER BY ref, s.started_at, s.session_ref
+        ORDER BY ref, s.started_at, s.session_ref LIMIT CAST(:bound AS integer)
     """),
-        args,
+        dict(args, bound=None if max_attempts is None else max_attempts + 1),
     )
     attempts: dict[UUID, list[Attempt]] = {ref: [] for ref in owned}
-    for r in rows:
+    for n, r in enumerate(rows, 1):
+        if max_attempts is not None and n > max_attempts:
+            raise ValueError("unverified recording coverage")
         active = []
         if r.ended_at is not None:
             cursor = r.started_at
@@ -100,3 +104,40 @@ async def recordings(db: AsyncSession, ctx: DanteContext, refs: frozenset[UUID])
             )
         )
     return Recordings(root, tuple(versions.tuples()), attempts, skipped)
+
+
+@dataclass(frozen=True)
+class TimeSlice:
+    intervals: tuple[tuple[datetime, datetime], ...]
+    closed: int
+    opened: int
+
+
+def measure(cut: Recordings, start: datetime, end: datetime, now: datetime) -> TimeSlice:
+    """Clip by execution time, verifying each native attempt before union."""
+    if start.tzinfo is None or end.tzinfo is None or not start < end <= now:
+        raise ValueError("invalid measurement window")
+    seen: dict[UUID, tuple[UUID, Attempt]] = {}
+    spans: list[tuple[datetime, datetime]] = []
+    opened = closed = 0
+    for ref, attempts in cut.attempts.items():
+        for attempt in attempts:
+            if attempt.session in seen:
+                if seen[attempt.session] != (ref, attempt):
+                    raise ValueError("conflicting attempt")
+                continue
+            seen[attempt.session] = (ref, attempt)
+            if attempt.start >= end or (attempt.end and attempt.end <= start):
+                continue
+            if not attempt.end:
+                opened += 1
+                continue
+            if attempt.end <= attempt.start or attempt.end > now:
+                raise ValueError("invalid recording interval")
+            closed += 1
+            spans.extend(
+                (max(left, start), min(right, end))
+                for left, right in attempt.active
+                if left < end and right > start
+            )
+    return TimeSlice(tuple(spans), closed, opened)

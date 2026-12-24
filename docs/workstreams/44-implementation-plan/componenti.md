@@ -526,6 +526,8 @@ Nessun servizio di monitoraggio autonomo identificato. L’outbox email appartie
 
 **Perimetro** — `C/ask.py, timeline_checks.py, T/execution_window.py, session_panel_api.py, session_runtime.py, schedule.py, occurrence.py e inventario scrittori`
 
+Per le [letture mirate](registro.md#consuntivo-routine) `C/facts.py` e `C/activity_time.py` distinguono attività e routine. `T/series_progress.py` confronta le coordinate attese con l’inventario nativo e mantiene le date senza attività. `T/recording_evidence.py` fornisce sessioni e segmenti attivi per la misura personale. Il totale mensile generale delle sessioni conserva una semantica distinta.
+
 Letture giornaliere e di sessione, controlli locali su orari e occupazioni. La modalità joined_serializable verifica isolamento del padre. Non dimostra copertura di ogni scrittore.
 
 **Intervento** — Assess del dominio con WINDOW, NO_WINDOW, UNKNOWN, DENIED. Radice per persona, appartenenza, base ed epoca. Proteggere tutti gli scrittori equivalenti prima di promettere disponibilità.
@@ -561,6 +563,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [B06](blocchi.md#b06) · [B11](blocchi.md#b11)
 
 **Perimetro** — `C/actions.py, changes.py, calendar_changes.py, series_changes.py, recording_changes.py, plan_changes.py, temporal_gateway.py, week.py, T/personal_plan.py, personal_changes.py`
+
+Per le [serie finite](registro.md#serie-native) `C/series_windows.py` usa il valutatore di Temporal per l’anteprima. La creazione su una sola sorgente verifica versione e coordinate di ogni finestra prima dell’esito applicato. La connessione dei produttori viene acquisita entro il punto di ripristino del gruppo.
 
 Ticket, Bundle, conferma su ramo e revisione, transazione serializzabile, passi e verifica delle ricevute. Parte della composizione operativa vive in Chat.
 

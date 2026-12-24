@@ -54,6 +54,7 @@ class Question:
     title: str = ""
     historical: bool = False
     selection: str = ""
+    routine: bool = False
 
 
 def month_number(name: str) -> int | None:
@@ -70,8 +71,12 @@ def recognize(text: str, today: date) -> Question | None:
     )
     if activity and (month := month_number(activity[2])):
         year = int(activity[3] or 0)
+        routine = re.fullmatch(r"(?:(?:la|the) )?routine (.+)", activity[1])
         return Question(
-            ReadOperation.SESSIONS, date(year, month, 1) if 1 < year < 9999 else None, activity[1]
+            ReadOperation.SESSIONS,
+            date(year, month, 1) if 1 < year < 9999 else None,
+            routine[1] if routine else activity[1],
+            routine=bool(routine),
         )
     match = re.fullmatch(
         r"(quanto ho fatto|quanto risulta adesso|quanto risultava allora|quanto tempo ho registrato|"
@@ -110,7 +115,12 @@ def complete_date(previous: str, reply: str, today: date) -> Question | None:
     if not original or original.day or original.historical:
         return None
     joined = recognize(previous.rstrip(" .!?") + " " + reply, today)
-    if not joined or joined.operation != original.operation or joined.title != original.title:
+    if (
+        not joined
+        or joined.operation != original.operation
+        or joined.title != original.title
+        or joined.routine != original.routine
+    ):
         return None
     return joined
 

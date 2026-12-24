@@ -63,6 +63,17 @@ La misura riguarda il tempo attivo della persona su quell’attività. Il lettor
 
 Alla richiesta di anno puoi rispondere «2026». Alla richiesta di giorno puoi rispondere «2027-03-07». Il completamento usa soltanto la domanda precedente dello stesso ramo e dello stesso fuso, senza ripescare vecchie risposte. Se l’ora locale si ripete, Dante evita di scegliere autonomamente lo scarto da UTC.
 
+### Tempo registrato per una routine
+
+«Quanto tempo ho registrato per la routine Inglese a gennaio 2026?» richiede una routine attiva identificabile per titolo. La parola «routine» distingue la serie da un’attività singola omonima. La lettura non crea date né attività e non avvia sessioni. In una nuova chat, anche isolata, l’accesso dipende dai dati nativi ancora disponibili.
+
+Il riepilogo distingue due periodi di riferimento.
+
+- Per data di esecuzione mostra il tempo attivo delle sessioni concluse che ricadono nel mese, ritagliato ai confini locali, con le sovrapposizioni contate una sola volta. Le sessioni aperte restano separate.
+- Per data originaria indica quante occorrenze dovute hanno almeno una registrazione conclusa. Due tentativi nello stesso giorno possono riferirsi alla stessa occorrenza. Un esito «non svolta» su una parte non chiude l’intera attività. Le date saltate sono escluse e le istanze mancanti restano da verificare.
+
+Se correggi una sessione di gennaio spostandola a febbraio, cambia il mese a cui sono attribuiti i minuti. La sua occorrenza conserva la data originaria. Una serie aperta non ha un totale finale noto. Con inventario incompleto, versioni incompatibili o riferimenti ambigui Dante non espone un totale esatto. Il tempo registrato non certifica il raggiungimento di obiettivi o competenze.
+
 ### Creare una serie finita
 
 «Crea routine Inglese ogni lunedì dal 2027-01-04 alle 18 per due anni» e «Crea routine Inglese ogni lunedì dal 2027-01-04 alle 18 fino al 2029-01-04 escluso» descrivono lo stesso intervallo. Nel fuso Europe/Rome sono 105 lunedì dal 4 gennaio 2027 al 1° gennaio 2029. Se l’anniversario manca, come per il 29 febbraio dell’anno successivo, serve una data finale esplicita. Il giorno della settimana indicato deve corrispondere alla partenza.

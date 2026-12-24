@@ -1,4 +1,4 @@
-"""One owned Activity, never a topic, series, or sum of namesakes."""
+"""Keep one Activity and one Routine distinct. Never total namesakes."""
 
 import re
 from datetime import date, datetime, timedelta
@@ -12,8 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.estimates import Span, minutes
+from dante.modules.temporal import series_progress
 from dante.modules.temporal.availability_guard import lock_roots
-from dante.modules.temporal.recording_evidence import recordings
+from dante.modules.temporal.occurrence import (
+    OccurrenceCheckpointLimitError,
+    OccurrencePersistenceError,
+    OccurrenceSourceNotFoundError,
+)
+from dante.modules.temporal.recording_evidence import measure, recordings
+from dante.modules.temporal.recurring_series_reconciliation import MAX_SERIES_INVENTORY
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.time import local_day_utc_bounds
 
@@ -28,6 +35,7 @@ class Scope(BaseModel):
     targets: tuple[UUID, ...]
     basis: str
     chosen: UUID | None
+    routine: bool = False
 
 
 def clarification(it: bool) -> str:
@@ -139,10 +147,23 @@ async def matching(db: AsyncSession, ctx: DanteContext, title: str) -> tuple[UUI
     )
 
 
-async def resolve(db: AsyncSession, ctx: DanteContext, month: date, title: str) -> Scope | None:
+async def resolve(
+    db: AsyncSession, ctx: DanteContext, month: date, title: str, *, routine: bool = False
+) -> Scope | None:
     await lock_roots(db, ctx.self_person_ref)
     if title in {"quella", "quello", "that", "that one", "questa", "this one"}:
         return None
+    if routine:
+        identified = await series_progress.identify(db, ctx, title=title)
+        if not identified:
+            return None
+        return Scope(
+            month=month,
+            targets=(identified[0],),
+            chosen=identified[0],
+            basis=sha256(repr(identified).encode()).hexdigest(),
+            routine=True,
+        )
     refs = await matching(db, ctx, title)
     fresh = await options(db, ctx, refs)
     if not fresh:
@@ -173,6 +194,45 @@ async def project(
     db: AsyncSession, ctx: DanteContext, scope: Scope, it: bool, now: datetime
 ) -> tuple[str, list[str] | None]:
     await lock_roots(db, ctx.self_person_ref)
+    zone = ctx.effective_zone_id
+    month = scope.month
+    start, _ = local_day_utc_bounds(month, zone)
+    stop = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+    end, _ = local_day_utc_bounds(stop, zone)
+    end = min(end, now)
+    if start >= end:
+        return unavailable(it), None
+    if scope.routine:
+        if not scope.chosen or scope.targets != (scope.chosen,):
+            return unavailable(it), None
+        current = await series_progress.identify(db, ctx, source=scope.chosen)
+        if not current or sha256(repr(current).encode()).hexdigest() != scope.basis:
+            return unavailable(it), None
+        try:
+            async with db.begin_nested():
+                report = await series_progress.report(
+                    db,
+                    ctx,
+                    scope.chosen,
+                    month,
+                    stop,
+                    start,
+                    end,
+                    now,
+                )
+        except (
+            PermissionError,
+            ValueError,
+            OccurrencePersistenceError,
+            OccurrenceSourceNotFoundError,
+            OccurrenceCheckpointLimitError,
+        ):
+            return (
+                "Non posso verificare tutte le date della routine."
+                if it
+                else "I can't verify every date of the routine."
+            ), None
+        return progress_text(report, month, zone, it), None
     fresh = await options(db, ctx, scope.targets)
     if not fresh or fresh[0] != scope.basis:
         return unavailable(it), None
@@ -182,36 +242,16 @@ async def project(
         return clarification(it), sorted(fresh[1].values())
     if scope.chosen not in scope.targets:
         return unavailable(it), None
-    zone = ctx.effective_zone_id
-    month = scope.month
-    start, _ = local_day_utc_bounds(month, zone)
-    end, _ = local_day_utc_bounds((month.replace(day=28) + timedelta(days=4)).replace(day=1), zone)
-    end = min(end, now)
-    if start >= end:
-        return unavailable(it), None
     try:
-        cut = await recordings(db, ctx, frozenset({scope.chosen}))
+        cut = await recordings(
+            db, ctx, frozenset({scope.chosen}), max_attempts=MAX_SERIES_INVENTORY
+        )
+        measured = measure(cut, start, end, now)
     except PermissionError, ValueError:
         return unavailable(it), None
-    attempts = cut.attempts[scope.chosen]
-    active: list[Span] = []
-    opened = 0
-    completed = set()
-    for attempt in attempts:
-        if attempt.start >= end or (attempt.end and attempt.end <= start):
-            continue
-        if not attempt.end:
-            opened += 1
-            continue
-        if attempt.end <= attempt.start:
-            return unavailable(it), None
-        completed.add(attempt.session)
-        active.extend(
-            Span(max(left, start), min(right, end))
-            for left, right in attempt.active
-            if left < end and right > start
-        )
-    total, seconds = divmod(int(minutes(tuple(active)) * 60), 60)
+    opened = measured.opened
+    completed = measured.closed
+    total, seconds = elapsed(measured.intervals)
     period = f"{month:%Y-%m} · {zone}"
     if not completed:
         message = "Nessuna sessione conclusa registrata" if it else "No completed sessions recorded"
@@ -222,3 +262,65 @@ async def project(
     return f"{period} · {message}. " + (
         f"Sessioni aperte escluse {opened}." if it else f"Open sessions excluded {opened}."
     ), None
+
+
+def elapsed(intervals: tuple[tuple[datetime, datetime], ...]) -> tuple[int, int]:
+    return divmod(int(minutes(tuple(Span(a, b) for a, b in intervals)) * 60), 60)
+
+
+def progress_text(report: series_progress.Progress, month: date, zone: str, it: bool) -> str:
+    total, seconds = elapsed(report.time.intervals)
+    duration = f"{total} min" + (f" {seconds} s" if seconds else "")
+
+    def say(italian: str, english: str) -> str:
+        return italian if it else english
+
+    heading = f"{month:%Y-%m} · {zone}"
+    if report.open_series:
+        heading += say(
+            " · Serie aperta, totale finale sconosciuto", " · Open series, final count unknown"
+        )
+    if report.due:
+        dates = say(
+            f"Per data originaria, {report.with_recording} su {report.due} occorrenze con almeno una sessione conclusa, {report.missed} non svolte e {report.unresolved} da verificare.",
+            f"By original date, {report.with_recording} of {report.due} occurrences with a completed session, {report.missed} marked not performed and {report.unresolved} unverified.",
+        )
+    else:
+        dates = say("Nessuna data dovuta nel periodo.", "No occurrences due in this period.")
+    if report.missing_instance:
+        dates += say(
+            f" Tra quelle da verificare, {report.missing_instance} senza attività collegata.",
+            f" Of those, {report.missing_instance} without a linked activity.",
+        )
+    if report.skipped:
+        dates += say(
+            f" Date saltate escluse dal conteggio · {report.skipped}.",
+            f" Skipped dates excluded · {report.skipped}.",
+        )
+    if report.partial_marks:
+        dates += say(
+            f" Occorrenze con singole parti segnate come non svolte · {report.partial_marks}.",
+            f" Occurrences with individual parts marked not performed · {report.partial_marks}.",
+        )
+    n = report.time.closed
+    if n:
+        label = (
+            say("1 sessione conclusa", "1 completed session")
+            if n == 1
+            else say(f"{n} sessioni concluse", f"{n} completed sessions")
+        )
+        actual = say(
+            f"Nel mese hai registrato **{duration}** di tempo attivo in {label}, al netto di pause e sovrapposizioni.",
+            f"This month you recorded **{duration}** of active time in {label}, excluding pauses and overlaps.",
+        )
+    else:
+        actual = say(
+            "Nessuna sessione conclusa registrata nel mese.",
+            "No completed sessions recorded this month.",
+        )
+    if report.time.opened:
+        actual += say(
+            f" Sessioni aperte escluse · {report.time.opened}.",
+            f" Open sessions excluded · {report.time.opened}.",
+        )
+    return f"{heading}\n\n{actual}\n\n{dates}"

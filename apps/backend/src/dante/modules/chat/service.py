@@ -601,7 +601,9 @@ async def admit(
                     if not activity_scope:
                         activity_scope = offered_times
                 elif fact.operation is ReadOperation.SESSIONS and fact.title and fact.day:
-                    activity_scope = await activity_time.resolve(db, view, fact.day, fact.title)
+                    activity_scope = await activity_time.resolve(
+                        db, view, fact.day, fact.title, routine=fact.routine
+                    )
                 if activity_scope:
                     # Only persist a fallback. The authorized window projects the fresh answer.
                     reply = Reply(activity_time.unavailable(q.language == "it"))

@@ -502,3 +502,267 @@ async def test_named_activity_never_uses_an_obsolete_choice_or_an_unrelated_tota
     page = await time_window(s, key)
     assert "Non posso verificare" in (page.turns[-1].answer or "")
     assert not page.turns[-1].activity_options
+
+
+async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
+    scene: Scenario,
+) -> None:
+    from datetime import date
+
+    from dante.modules.chat.series_windows import rule
+    from dante.modules.intelligence.application.change_intent import Change
+    from dante.modules.temporal.occurrence import OccurrenceApplication
+    from dante.modules.temporal.recurring_authoring import (
+        RecurringAuthoringApplication,
+        RoutineAuthoringPolicy,
+    )
+    from dante.modules.temporal.routine_occurrence_materialization import (
+        RoutineOccurrenceMaterializationApplication,
+    )
+
+    s = scene
+    actor = s.ctx.self_person_ref
+    first = date(2026, 1, 1)
+    sessions = SessionApplication(s.factory)
+    unrelated = await create(s, "one-off")
+    await sessions.write_editor(
+        self_person_ref=actor,
+        operation_id="separate",
+        activity_ref=unrelated,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[],
+    )
+    spec = rule(
+        Change(
+            kind="routine", title="Focus", day=first, value="daily", minute=600, occurrence_count=30
+        ),
+        "Europe/Rome",
+    )
+    receipt = await RecurringAuthoringApplication(s.factory).create_routine(
+        self_person_ref=actor,
+        operation_id="routine:create",
+        title="Focus",
+        life_area_intent=None,
+        recurrence=spec,
+        policy=RoutineAuthoringPolicy(
+            duration_minutes=60,
+            reminder_lead_minutes=None,
+            activity_template={
+                "version": 1,
+                "placement_kind": "timed",
+                "root_window": {"start_offset_minutes": 0, "duration_minutes": 60},
+                "session_capture_mode": "record_and_live",
+                "child_guard_mode": "none",
+                "reality_mode": "manual",
+                "objectives": [],
+                "activity_intervals": [],
+                "planned_slices": [{"name": "Step", "time_enabled": False}],
+                "children": [],
+            },
+        ),
+    )
+
+    async def refs() -> list[NativeRef]:
+        async with s.factory.begin() as db:
+            rows = await db.scalars(
+                text("""SELECT a.activity_ref
+                FROM dante.activity_intention a
+                JOIN LATERAL dante.get_self_occurrence(:actor,dante.get_self_materialized_activity_occurrence(:actor,a.activity_ref)) o ON true
+                WHERE a.self_person_ref=:actor AND o.source_native_ref=:source ORDER BY o.generated_date"""),
+                {"actor": actor, "source": receipt.source_ref},
+            )
+            return [NativeRef(value) for value in rows]
+
+    key = uuid7()
+    question = "Quanto tempo ho registrato per la routine Focus a gennaio 2026?"
+    await ask_time(s, key, question)
+    assert not await refs()
+    page = await time_window(s, key)
+    assert "min" not in (page.turns[-1].answer or "")
+    async with s.factory.begin() as db:
+        await change(
+            db,
+            s.ctx.principal.account_ref,
+            ChatChange(id=key, action="isolate", revision=page.item.revision),
+        )
+    materializer = RoutineOccurrenceMaterializationApplication(s.factory)
+
+    async def generate(start: date, end: date) -> None:
+        await materializer.checkpoint_window(
+            self_person_ref=actor,
+            operation_id=f"materialize:{start}",
+            start_date=start,
+            end_date_exclusive=end,
+            effective_zone_id="Europe/Rome",
+        )
+
+    await generate(first, date(2026, 1, 30))
+    items = await refs()
+    assert len(items) == 29
+    attempts = []
+    for i, ref in enumerate(items[:24]):
+        base = datetime(2026, 1, i + 1, 9, tzinfo=UTC)
+        for offset, duration in [(0, 20), (25, 25)] if i == 0 else [(0, 45)]:
+            attempts.append(
+                await sessions.record_manual(
+                    self_person_ref=actor,
+                    operation_id=f"attempt:{i}:{offset}",
+                    activity_ref=ref,
+                    started_at=base + offset * MIN,
+                    ended_at=base + (offset + duration) * MIN,
+                )
+            )
+    for i, ref in enumerate(items[24:28]):
+        await sessions.write_editor_batch(
+            self_person_ref=actor,
+            activity_ref=ref,
+            commands=(),
+            outcome_operation_id=f"missed:{i}",
+            not_performed=(None,),
+        )
+    async with s.factory.begin() as db:
+        planned = await db.scalar(
+            text("""SELECT schedule_ref FROM dante.get_self_activity_schedule_roles(
+            :actor,CAST(ARRAY[:activity] AS uuid[])) WHERE role_code='planned'"""),
+            {"actor": actor, "activity": items[-1]},
+        )
+        assert planned is not None
+    await sessions.write_editor_batch(
+        self_person_ref=actor,
+        activity_ref=items[-1],
+        commands=(),
+        outcome_operation_id="part-only",
+        not_performed=(ScopedRecordRef(planned),),
+    )
+    from dante.modules.temporal.recording_evidence import recordings
+
+    async with s.factory.begin() as db:
+        with pytest.raises(ValueError, match="unverified recording coverage"):
+            await recordings(db, s.ctx, frozenset({items[0]}), max_attempts=1)
+    incomplete = await time_window(s, key)
+    assert "1080" not in (incomplete.turns[-1].answer or "")
+    assert await refs() == items
+    await OccurrenceApplication(s.factory).checkpoint(
+        owner="routine",
+        self_person_ref=actor,
+        source_ref=receipt.source_ref,
+        operation_id="only-date",
+        start_date=date(2026, 1, 30),
+        end_date_exclusive=date(2026, 1, 31),
+        effective_zone_id="Europe/Rome",
+    )
+    partial = await time_window(s, key)
+    assert "1 senza attività collegata" in (partial.turns[-1].answer or "")
+    assert await refs() == items
+    await generate(date(2026, 1, 30), date(2026, 1, 31))
+    complete = await time_window(s, key)
+    assert complete.item.isolated
+    answer = complete.turns[-1].answer or ""
+    assert "1080 min" in answer, answer
+    assert "24 su 30" in answer
+    assert "25 sessioni concluse" in answer
+    assert "4 non svolte" in answer
+    assert "2 da verificare" in answer
+    assert "B1" not in answer
+    assert len(await refs()) == 30
+
+    assert "senza attività collegata" not in answer
+    assert "parti segnate come non svolte · 1" in answer
+    corrected = datetime(2026, 2, 2, 9, tzinfo=UTC)
+    await sessions.write_editor(
+        self_person_ref=actor,
+        operation_id="moved-recording",
+        activity_ref=items[1],
+        session_ref=attempts[2].session_ref,
+        expected_material_state_ref=attempts[2].timing_material_state_ref,
+        planned_schedule_ref=None,
+        started_at=corrected,
+        ended_at=corrected + 45 * MIN,
+        pause_ranges=[],
+    )
+    updated = await time_window(s, key)
+    assert "1035 min" in (updated.turns[-1].answer or "")
+    assert "24 su 30" in (updated.turns[-1].answer or "")
+    assert "1080 min" not in updated.model_dump_json()
+    another = uuid7()
+    await ask_time(s, another, question.replace("gennaio", "febbraio"))
+    february = await time_window(s, another)
+    assert "45 min" in (february.turns[-1].answer or "")
+    await RecurringAuthoringApplication(s.factory).create_routine(
+        self_person_ref=actor,
+        operation_id="other-same-title",
+        title="Focus",
+        life_area_intent=None,
+        recurrence=spec,
+    )
+    assert "1035 min" not in (await time_window(s, key)).model_dump_json()
+
+
+async def test_open_routine_reports_only_the_proven_month_without_creating_activities(
+    scene: Scenario,
+) -> None:
+    from datetime import date
+
+    from dante.modules.chat.series_windows import rule
+    from dante.modules.intelligence.application.change_intent import Change
+    from dante.modules.temporal.occurrence import OccurrenceApplication
+    from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
+
+    s = scene
+    actor = s.ctx.self_person_ref
+    start = date(2026, 1, 1)
+    spec = rule(
+        Change(
+            kind="routine",
+            title="Chitarra",
+            day=start,
+            value="daily",
+            minute=600,
+            occurrence_count=31,
+        ),
+        "Europe/Rome",
+    )
+    receipt = await RecurringAuthoringApplication(s.factory).create_routine(
+        self_person_ref=actor,
+        operation_id="routine:open",
+        title="Chitarra",
+        life_area_intent=None,
+        recurrence=replace(spec, range_kind="open", expected_occurrence_count=None),
+    )
+    native = OccurrenceApplication(s.factory)
+    result = await native.checkpoint(
+        owner="routine",
+        self_person_ref=actor,
+        source_ref=receipt.source_ref,
+        operation_id="open:jan",
+        start_date=start,
+        end_date_exclusive=date(2026, 2, 1),
+        effective_zone_id="Europe/Rome",
+    )
+    assert len(result.occurrences) == 31
+    key = uuid7()
+    await ask_time(s, key, "Quanto tempo ho registrato per la routine Chitarra a gennaio 2026?")
+    page = await time_window(s, key)
+    answer = page.turns[-1].answer or ""
+    assert "Serie aperta" in answer, answer
+    assert "31 da verificare" in answer
+    assert "0 min" not in answer
+    await native.skip(
+        self_person_ref=actor,
+        occurrence_ref=result.occurrences[0].occurrence_ref,
+        operation_id="open:skip",
+        reason="Cancelled",
+    )
+    updated = await time_window(s, key)
+    answer = updated.turns[-1].answer or ""
+    assert "30 da verificare" in answer, answer
+    assert "Date saltate escluse dal conteggio · 1" in answer
+    async with s.factory.begin() as db:
+        assert not await db.scalar(
+            text("SELECT count(*) FROM dante.activity_intention WHERE self_person_ref=:actor"),
+            {"actor": actor},
+        )
