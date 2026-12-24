@@ -4325,6 +4325,239 @@ async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_prof
     assert await view(s) == before
 
 
+async def test_protected_constraint_windows_require_current_self_and_grant(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.context.contracts import DanteContext
+    from dante.modules.memory import health_constraints as policy
+    from dante.modules.memory import health_permission as permissions
+
+    s = scene
+    start = BASE + 120 * DAY
+    end = start + timedelta(hours=1)
+    probe = policy.Proposal(uuid7(), uuid7(), uuid7(), start, end)
+    original = policy.Snapshot(
+        s.ctx.principal.account_ref,
+        s.ctx.self_person_ref,
+        probe,
+        True,
+        (),
+    )
+    reads = 0
+
+    async def check(
+        request: policy.Proposal,
+        snapshot: policy.Snapshot | None,
+        *,
+        actor: Scenario = s,
+        purpose: str = "health_proposals",
+        recipient: str = "self",
+    ) -> policy.Result:
+        async def read(
+            db: AsyncSession, ctx: DanteContext, proposal: policy.Proposal
+        ) -> policy.Snapshot | None:
+            nonlocal reads
+            assert db.in_transaction()
+            assert ctx == actor.ctx
+            assert proposal == request
+            reads += 1
+            return snapshot
+
+        async with actor.factory.begin() as db:
+            return await policy.assess(
+                db,
+                actor.ctx,
+                3600,
+                request,
+                purpose=purpose,
+                recipient=recipient,
+                read=read,
+            )
+
+    with pytest.raises(MemoryConflictError):
+        await check(probe, original)
+    assert reads == 0
+    grant = permissions.HealthPermissionChoice(
+        request=uuid7(),
+        expected=None,
+        purpose="health_proposals",
+        notice_version=1,
+        decision="grant",
+        confirm_erasure=False,
+    )
+    async with s.factory.begin() as db:
+        active = await permissions.decide(db, s.ctx, grant, BASE)
+    assert active.revision
+    probe = replace(probe, permission=active.revision)
+    original = replace(original, proposal=probe)
+    for destination in ("provider", "shared", "notification", "search"):
+        assert await check(probe, original, recipient=destination) == "RESTRICTED"
+        assert await check(probe, None, recipient=destination) == "RESTRICTED"
+    assert await check(probe, original, purpose="ranking") == "RESTRICTED"
+    async with owner_scene(s.db, monkeypatch) as other:
+        async with other.factory.begin() as db:
+            await permissions.decide(db, other.ctx, grant, BASE)
+        with pytest.raises(MemoryConflictError):
+            await check(probe, original, actor=other)
+    assert reads == 0
+    assert await check(probe, None) == "UNAVAILABLE"
+    assert await check(probe, replace(original, complete=False)) == "UNAVAILABLE"
+    assert await check(probe, replace(original, person=uuid7())) == "RESTRICTED"
+    assert await check(probe, replace(original, account=uuid7())) == "RESTRICTED"
+    assert await check(replace(probe, evidence_revision=uuid7()), original) == "STALE"
+    assert await check(replace(probe, proposal_revision=uuid7()), original) == "STALE"
+
+    async def evaluate(*episodes: policy.Episode) -> policy.Result:
+        return await check(probe, replace(original, episodes=episodes))
+
+    past = policy.Episode("bounded", start - DAY, start, "incompatible")
+    point = policy.Episode("point", start, None, "incompatible")
+    future = policy.Episode("continuous", end, None, "incompatible")
+    ongoing = policy.Episode("continuous", start - DAY, None, "incompatible")
+    unknown = policy.Episode("unknown_end", start - DAY, None, "incompatible")
+    pulse = policy.Episode("intermittent", start - DAY, start, "incompatible")
+    next_pulse = replace(pulse, start=end, end=end + DAY)
+    assert await evaluate(past, point, future) == "NO_APPLICABLE_RULE"
+    assert await evaluate(past, point, ongoing) == "EXCLUDE"
+    assert await evaluate(unknown, past) == "UNKNOWN"
+    assert await evaluate(pulse, next_pulse) == "NO_APPLICABLE_RULE"
+    assert await evaluate(replace(pulse, end=start + timedelta(minutes=1))) == "EXCLUDE"
+    compatible = replace(ongoing, effect="compatible")
+    assert await evaluate(compatible) == "NO_CONFLICT"
+    assert await evaluate(replace(compatible, effect="conflict")) == "CONFLICT"
+    assert await evaluate(compatible, unknown) == "UNKNOWN"
+    assert await evaluate(compatible, ongoing) == "EXCLUDE"
+    assert await evaluate(ongoing, compatible) == "EXCLUDE"
+    with pytest.raises(ValueError, match="invalid_bounds"):
+        replace(pulse, end=None)
+    with pytest.raises(ValueError, match="unresolved_instant"):
+        replace(point, start=start.replace(tzinfo=None))
+    first = datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo("Europe/Rome"))
+    later = first.replace(fold=1)
+    folded = replace(probe, start=first, end=later)
+    folded_snapshot = replace(original, proposal=folded, episodes=(replace(ongoing, start=later),))
+    assert await check(folded, folded_snapshot) == "NO_APPLICABLE_RULE"
+    assert await check(replace(folded, end=later + timedelta(hours=1)), folded_snapshot) == "STALE"
+
+    calls = reads
+    async with s.factory.begin() as db:
+        paused = await permissions.decide(
+            db,
+            s.ctx,
+            grant.model_copy(
+                update={
+                    "request": uuid7(),
+                    "expected": active.revision,
+                    "decision": "pause",
+                }
+            ),
+            BASE + DAY,
+        )
+    with pytest.raises(MemoryConflictError):
+        await check(probe, original)
+    async with s.factory.begin() as db:
+        renewed = await permissions.decide(
+            db,
+            s.ctx,
+            grant.model_copy(
+                update={
+                    "request": uuid7(),
+                    "expected": paused.revision,
+                    "decision": "resume",
+                }
+            ),
+            BASE + 2 * DAY,
+        )
+    with pytest.raises(MemoryConflictError):
+        await check(probe, original)
+    assert renewed.revision
+    renewed_probe = replace(probe, permission=renewed.revision)
+    async with s.factory.begin() as db:
+        await permissions.decide(
+            db,
+            s.ctx,
+            grant.model_copy(
+                update={
+                    "request": uuid7(),
+                    "expected": renewed.revision,
+                    "decision": "revoke",
+                    "confirm_erasure": True,
+                }
+            ),
+            BASE + 3 * DAY,
+        )
+    with pytest.raises(MemoryConflictError):
+        await check(renewed_probe, replace(original, proposal=renewed_probe))
+    assert reads == calls
+
+
+async def test_protected_constraint_session_must_survive_until_delivery(scene: Scenario) -> None:
+    from sqlalchemy import update
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from dante.context.contracts import DanteContext
+    from dante.modules.memory import health_constraints as policy
+    from dante.modules.memory import health_permission as permissions
+    from dante.platform.database.mappings.auth import AuthSessionRow
+
+    s = scene
+    async with s.factory.begin() as db:
+        active = await permissions.decide(
+            db,
+            s.ctx,
+            permissions.HealthPermissionChoice(
+                request=uuid7(),
+                expected=None,
+                purpose="health_proposals",
+                notice_version=1,
+                decision="grant",
+                confirm_erasure=False,
+            ),
+            BASE,
+        )
+    assert active.revision
+    proposal = policy.Proposal(active.revision, uuid7(), uuid7(), BASE + DAY, BASE + 2 * DAY)
+    reads = 0
+
+    async def logout_during_read(
+        db: AsyncSession, ctx: DanteContext, request: policy.Proposal
+    ) -> policy.Snapshot:
+        nonlocal reads
+        reads += 1
+        async with asyncio.timeout(5), s.factory.begin() as other:
+            await other.execute(
+                update(AuthSessionRow)
+                .where(AuthSessionRow.auth_session_ref == ctx.principal.auth_session_ref)
+                .values(revoked_at=datetime.now(UTC), revocation_reason_code="logout")
+            )
+        return policy.Snapshot(
+            ctx.principal.account_ref,
+            ctx.self_person_ref,
+            request,
+            True,
+            (policy.Episode("continuous", BASE, None, "incompatible"),),
+        )
+
+    for _ in range(2):
+        async with s.factory.begin() as db:
+            with pytest.raises(ProblemError, match="session"):
+                await policy.assess(
+                    db,
+                    s.ctx,
+                    3600,
+                    proposal,
+                    purpose="health_proposals",
+                    recipient="self",
+                    read=logout_during_read,
+                )
+    assert reads == 1
+
+
 async def test_health_permission_is_explicit_purpose_bound_and_fences_old_work(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:

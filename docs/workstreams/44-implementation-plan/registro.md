@@ -36,22 +36,35 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con le [prove d
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
 | **Chat AI** | **723** | **250** | **2** | **320** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 6 | 17 | 59 | 53 | 0 |
-| **Conoscenza personale** | **183** | **6** | **17** | **98** | **62** | **0** |
-| **Totale** | **906** | **256** | **19** | **418** | **213** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 6 | 17 | 61 | 51 | 0 |
+| **Conoscenza personale** | **183** | **6** | **17** | **100** | **60** | **0** |
+| **Totale** | **906** | **256** | **19** | **420** | **211** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 133 | 7 | 102 | 5 | 0 | 114 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 133 | 7 | 104 | 3 | 0 | 114 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **256** | **19** | **418** | **213** | **0** | **650** |
+| **Totale** | **723** | **183** | **906** | **256** | **19** | **420** | **211** | **0** | **650** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), AC09-05/45, V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="f08-tempo"></a>
+
+### Tappa 1 · D5 e lettura temporale di PK16–19
+
+**Scarto sulla base `a116df15e`.** Il controllo di consenso esiste, ma manca la distinzione tra misura, episodio risolto, continuità dichiarata, intermittenza e termine incerto per una proposta. Esercitare il contratto con un produttore sintetico su permesso PostgreSQL effettivo, due titolari, una controprova e cambio di permesso. Dimostrare che per destinatario o scopo non ammesso non si interroga neppure la fonte. Nessuna attivazione di raccolta, classificazione o consegna di dati reali.
+
+**Esito sulla base `a116df15e` più modifiche locali, schema 228.** Il [controllo F08](../../../apps/backend/src/dante/modules/memory/health_constraints.py) usa una transazione e il permesso reale su PostgreSQL temporaneo. Il produttore delle proiezioni è sintetico e resta nei [test](../../../apps/backend/tests/integration/database/test_personal_memory.py). Valuta una finestra già risolta, senza ricevere testo o formulare diagnosi. Prima e dopo la lettura verifica identità e permesso. Cambiando versione di proposta o prova esclude il risultato. Termini esclusivi e confronto UTC distinguono le due 02:15 del 31 ottobre 2027 a Roma.
+
+- `test_protected_constraint_windows_require_current_self_and_grant` usa due persone sintetiche, una proposta a 120 giorni e dati a supporto controllati. Nessun accesso alla proiezione con destinatario esterno, scopo diverso, altro titolare, permesso assente o superato da pausa, riattivazione o revoca. Risultato incerto per una fine ignota e conflitto distinto. Un solo minuto di sovrapposizione con un vincolo incompatibile esclude la proposta indipendentemente dall’ordine. Le misure isolate non diventano vincoli continuativi.
+- `test_protected_constraint_session_must_survive_until_delivery` revoca la sessione da una seconda transazione durante la lettura. Primo esito trattenuto, secondo tentativo respinto prima di interrogare la fonte.
+- In `apps/backend` su WSL, primo controllo 12 PASS (`temp/t1-health-time.log`). Dopo la prova di disconnessione, PASS 100, 72 deselezionati, in 59,13 s con `.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_{personal_memory,current_catalog,database_current_catalog}.py tests/unit/modules/intelligence/test_{memory_rules,private_read_policy}.py -k 'not test_personal_memory or protected_constraint or health_permission or protected_declaration or protected_input'` (`temp/t1-health-regression.log`). Ruff check e format --check, mypy sui due file Python, nomi dei test e integrità del registro PASS. Corretto anche lo stadio ACL di `memory_habit` nel Dictionary per la 228. Nessuna nuova migrazione.
+- **Limite.** Mancano ancora il produttore persistente protetto, il salvataggio ammesso e la proiezione qualificata nelle proposte con ritiro end-to-end. Nessuna raccolta reale, nessun fornitore, E2E e B14 NOT_RUN. PK17–18 passano da TODO a IN PROGRESS, senza ulteriori VERIFIED. Tappa 1 a 133/247, totale 256/906.
 
 <a id="saldo-228"></a>
 
@@ -1577,8 +1590,8 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [K01](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Identità e ammissione | [Accesso](#pk-accesso) | Sessione e persona verificate. Portare il vincolo fino a lavoro differito e risposta al destinatario. |
 | [K02](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Busta della fonte | [Ingresso](#pk-ingresso) | Turno e fonte nativa distinti. Unificare identità, versione, modalità e facoltà sui tre ingressi. |
 | [K03](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Proposta e scrittura | [Regole](#pk-regole) | [Scrittura diretta](#memoria-discreta) per orari e preferenze. Restano da verificare le singole clausole nel percorso protetto, con e senza permesso. |
-| [K04](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Lettura per scopo | [Accesso](#pk-accesso) | Separare autorizzazione alla ricerca, al calcolo, all’invio e alla visualizzazione di ogni derivato. |
-| [K05](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Tempo e sovrapposizioni | [Regole](#pk-regole) | Base, settimana e decorrenza esistono. Dimostrare conoscenza al tempo K e correzione di intervallo oltre le preferenze. |
+| [K04](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Lettura per scopo | [Accesso](#pk-accesso) | [D5 sintetico](#f08-tempo) · Scopo e sessione fino al consumo nel contratto interno. Restano i derivati e la verifica delle destinazioni effettive. |
+| [K05](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Tempo e sovrapposizioni | [Regole](#pk-regole) | [D5 sintetico](#f08-tempo) · Intervalli ed episodi distinti. Restano rettifiche storiche, risoluzione a K e integrazione con le altre famiglie. |
 | [K06](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 3 | IN PROGRESS | Prove e indipendenza | [Prove](#pk-prove) | Ricostruire i sostegni alternativi fra fonti miste. Escludere copie anche quando una fonte rientra da una sintesi. |
 | [K07](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Concorrenza e ripetizione | [Orari](#pk-orari) | Ricevute e serializzazione per persona. Provare collisioni, replay e risposta persa fra profilo e chat su tutte le scritture. |
 | [K08](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 4 | IN PROGRESS | Dipendenze e copie | [Ripresa](#pk-ripresa) | Collegare ogni derivato a generazioni e dipendenze. Verificare cache, esportazione e perdita di invalidazione. |
@@ -1681,10 +1694,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK13](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K04–05, K09 | [Regole](#pk-regole) | Rettifica · Confrontare la conoscenza di martedì con mercoledì e impedire recupero dopo il ritiro. |
 | [PK14](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | IN PROGRESS | K06 | [Scelte](#pk-scelte) | Sei scelte · Comporre inversione, giorni duplicati e alternativa invisibile fino alla decisione di adozione. |
 | [PK15](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | IN PROGRESS | K03, K09 | [Scelte](#pk-scelte) | Rifiuto · Ripetere con copia, traduzione e dichiarazione successiva distinguendo i due blocchi. |
-| [PK16](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K01, K04 | [Salute](#pk-salute) | Dichiarazione protetta · Aggiungere scrittura sintetica autorizzata e prova discordante al rifiuto già osservato. |
-| [PK17](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | TODO | K05 | [Salute](#pk-salute) | Episodio chiuso · Collegare misura puntuale, episodio continuativo e cessazione senza interpolazioni. |
-| [PK18](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | TODO | K04–05 | [Salute](#pk-salute) | Fine ignota · Distinguere intermittenza e irrilevanza senza introdurre un limite permanente. |
-| [PK19](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K01, K04 | [Accesso](#pk-accesso) | Nuovo scopo · Provare l’assenza del dato anche da ordine, conteggi e richiesta al modello. |
+| [PK16](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K01, K04 | [Salute](#pk-salute) | [D5 sintetico](#f08-tempo) · Controprova e rifiuto esercitati. Restano scrittura persistente e applicazione qualificata. |
+| [PK17](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K05 | [Salute](#pk-salute) | [D5 sintetico](#f08-tempo) · Misura, episodio risolto e continuo distinti. Collegare il produttore protetto e l’uso finale. |
+| [PK18](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K04–05 | [Salute](#pk-salute) | [D5 sintetico](#f08-tempo) · Fine ignota, intermittenza e irrilevanza distinte. Mancano persistenza e proiezione finale. |
+| [PK19](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K01, K04 | [Accesso](#pk-accesso) | [D5 sintetico](#f08-tempo) · Altro scopo e destinatario bloccano la lettura. Completare controllo su ordine, conteggi e modello nel percorso integrato. |
 | [PK20](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | IN PROGRESS | K02–05 | [Famiglie](#pk-famiglie) | Fotocamera · Regalo già distinto. Esercitare due esemplari, prestito e vendita senza promozione indebita. |
 | [PK21](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K04, K07 | [Tempi](#pk-tempi) | Disponibilità parziale · Cambiare una sessione dopo l’anteprima e verificare zero scritture sulla serie. |
 | [PK22](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K07, K11 | [Regole](#pk-regole) | [Prova locale](#ingresso-personale) · Ricevuta e conflitto provati per gli orari. Estendere al percorso D5. |

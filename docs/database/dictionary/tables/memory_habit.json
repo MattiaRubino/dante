@@ -40,7 +40,7 @@
       "module": "dante.platform.database.mappings.chat",
       "symbol": "MemoryHabitRow"
     },
-    "runtime_acl_stage": "AI-PERSONAL-HABITS"
+    "runtime_acl_stage": "AI-HABIT-CORRECTION"
   },
   "structure": {
     "columns": [
