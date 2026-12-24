@@ -110,7 +110,7 @@ Restituire alla persona il valore consentito, la natura della fonte, la data, l�
 
 ## K11 · Paginazione e sincronizzazione
 
-Cursore opaco legato a soggetto, scopo, ordinamento stabile, ultima chiave, revisione ed esclusioni. Se cambia la base chiedere ricaricamento senza fondere pagine incompatibili. Il segnale Home invita alla rilettura autenticata. Un editor già aperto resta ancorato alla versione iniziale. Il cambio account svuota stato, cursori e bozze pertinenti. Una risposta tardiva della vecchia sessione non aggiorna la nuova.
+Cursore opaco legato a soggetto, scopo, ordinamento stabile, ultima chiave, revisione ed esclusioni. Se cambia la base chiedere ricaricamento senza fondere pagine incompatibili. Il segnale Home invita alla rilettura autenticata. Se la prima pagina è ancora in volo al momento del segnale, interrompere quella lettura e ricominciare. Nessuna risposta superata può riempire la cache dopo la nuova lettura. Un editor già aperto resta ancorato alla versione iniziale. Il cambio account svuota stato, cursori e bozze pertinenti. Una risposta tardiva della vecchia sessione non aggiorna la nuova.
 
 ## K12 · Ripresa
 

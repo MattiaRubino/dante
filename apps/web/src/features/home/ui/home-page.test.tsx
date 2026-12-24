@@ -24,6 +24,7 @@ import {
   fetchRequestBody,
   fetchRequestUrl,
 } from '../../../test-support/fetch-request';
+import { MemorySettings } from '../../access/ui/memory-settings';
 import { HomePage } from './home-page';
 
 // jsdom has no layout or element scrolling. Real scrolling stays covered in Playwright.
@@ -344,6 +345,148 @@ describe('Home organization ownership', () => {
 });
 
 describe('private Home session', () => {
+  it('refreshes the open profile from Home and the current chat channel without replaying drafts', async () => {
+    const session = {
+      authenticated: true as const,
+      account_ref: crypto.randomUUID(),
+      auth_session_ref: crypto.randomUUID(),
+      recent_auth_at: '2026-09-02T07:30:00Z',
+      expires_at: '2026-10-02T07:30:00Z',
+      csrf_token: 'synthetic',
+    };
+    const previous = window.BroadcastChannel;
+    const posted = vi.fn();
+    const key = 'dante.chat.' + session.auth_session_ref;
+    const channels = new Set<Channel>();
+    class Channel {
+      onmessage?: (message: MessageEvent<unknown>) => void;
+      constructor(readonly name: string) {
+        if (name === key) channels.add(this);
+      }
+      postMessage(value: unknown) {
+        if (this.name === key) posted(value);
+      }
+      close() {
+        channels.delete(this);
+      }
+    }
+    vi.stubGlobal('BroadcastChannel', Channel);
+    let reads = 0;
+    const calls = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (url, init) => {
+        const path = fetchRequestUrl(url);
+        if (path === '/api/v1/memory/list') {
+          reads++;
+          return Response.json({
+            revision: crypto.randomUUID(),
+            generation: reads,
+            paused: false,
+            zone: 'Europe/Rome',
+            week_end: '2090-03-12T23:00:00Z',
+            more: null,
+            entries: [],
+            declarations: {
+              purchases: false,
+              blocked: false,
+              restrictions: [],
+              periods_blocked: false,
+              periods_rejected: false,
+              habits_blocked: false,
+              rejected: false,
+              common_minute: null,
+              items: [
+                {
+                  minute: reads === 1 ? 720 : reads === 2 ? 840 : 900,
+                  habit: 'lunch',
+                  condition: 'office',
+                  recorded: '2026-12-22T11:00:00Z',
+                  source: 'Fonte privata',
+                  corrected: reads > 1,
+                },
+              ],
+            },
+          });
+        }
+        if (path !== '/api/v1/chat/send')
+          return new Promise<Response>(() => {});
+        const { id } = JSON.parse(fetchRequestBody(init?.body)) as {
+          id: string;
+        };
+        return Response.json(
+          {
+            id,
+            turn: crypto.randomUUID(),
+            state: 'completed',
+            timeline_changed: false,
+          },
+          { headers: { 'X-Dante-Chat-Sync': 'memory' } },
+        );
+      });
+    try {
+      const client = new QueryClient();
+      render(
+        <QueryClientProvider client={client}>
+          <HomePage chatSession={session} />
+          <aside aria-label="Profilo personale">
+            <MemorySettings
+              scope="personal"
+              session={session}
+              onBusy={vi.fn()}
+              onDirty={vi.fn()}
+              onSaved={vi.fn()}
+              cancel={vi.fn()}
+            />
+          </aside>
+        </QueryClientProvider>,
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Correggi orario' }),
+      );
+      fireEvent.change(screen.getByLabelText('Pranzo in ufficio'), {
+        target: { value: '13:15' },
+      });
+      const question = await screen.findByLabelText(
+        'Scrivi a DANTE',
+        {},
+        { timeout: 4000 },
+      );
+      fireEvent.change(question, {
+        target: { value: 'In ufficio pranzo alle 14' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Invia' }));
+      const reload = await screen.findByRole('button', {
+        name: 'Ricarica memoria',
+      });
+      expect(screen.queryByDisplayValue('13:15')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull();
+      fireEvent.click(reload);
+      const profile = within(screen.getByLabelText('Profilo personale'));
+      expect(await profile.findByText(/14:00/)).toBeTruthy();
+      expect(reads).toBe(2);
+      expect(posted).toHaveBeenCalledWith('memory');
+      expect(channels.size).toBe(1);
+      const [active] = channels;
+      expect(active?.name).toBe(key);
+      act(() =>
+        active?.onmessage?.(new MessageEvent('message', { data: 'memory' })),
+      );
+      expect(await profile.findByText(/15:00/)).toBeTruthy();
+      expect(reads).toBe(3);
+      expect(
+        posted.mock.calls.filter(([value]) => value === 'memory'),
+      ).toHaveLength(1);
+      expect(
+        calls.mock.calls.filter(
+          ([url]) => fetchRequestUrl(url) === '/api/v1/memory/change',
+        ),
+      ).toHaveLength(0);
+    } finally {
+      calls.mockRestore();
+      vi.stubGlobal('BroadcastChannel', previous);
+    }
+  });
+
   it('discards a delayed admission after changing accounts, including its invalidations', async () => {
     const identity = () => ({
       account_ref: crypto.randomUUID(),

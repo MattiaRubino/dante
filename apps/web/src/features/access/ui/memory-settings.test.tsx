@@ -187,6 +187,92 @@ it('searches only the current personal view and discards late results and privat
   expect(fetcher).toHaveBeenCalledTimes(7);
 });
 
+it('restarts an unfinished first read when Home reports a committed change', async () => {
+  await i18n.changeLanguage('it');
+  const session = {
+    authenticated: true as const,
+    account_ref: crypto.randomUUID(),
+    auth_session_ref: crypto.randomUUID(),
+    recent_auth_at: '2026-09-02T07:30:00Z',
+    expires_at: '2026-10-02T07:30:00Z',
+    csrf_token: 'current',
+  };
+  const page = (generation: number, name: string) => ({
+    revision: crypto.randomUUID(),
+    generation,
+    paused: false,
+    zone: 'Europe/Rome',
+    week_end: '2090-03-12T23:00:00Z',
+    more: null,
+    entries: [
+      {
+        name,
+        target: crypto.randomUUID(),
+        retired: false,
+        fields: [],
+        exclusions: [],
+      },
+    ],
+  });
+  let resolveFirst!: (response: Response) => void;
+  const first = new Promise<Response>((resolve) => {
+    resolveFirst = resolve;
+  });
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(first)
+    .mockResolvedValueOnce(Response.json(page(2, 'Corso attuale')))
+    .mockResolvedValueOnce(Response.json(page(3, 'Corso al rientro')))
+    .mockResolvedValueOnce(Response.json(page(4, 'Corso alla riconnessione')));
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <MemorySettings
+        scope="personal"
+        session={session}
+        onSaved={vi.fn()}
+        onBusy={vi.fn()}
+        onDirty={vi.fn()}
+        cancel={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  act(() => {
+    window.dispatchEvent(new Event('dante:memory-changed'));
+  });
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  expect(await screen.findByText('Corso attuale')).toBeTruthy();
+  await act(async () => {
+    resolveFirst(Response.json(page(1, 'Corso ritirato')));
+    await first;
+  });
+  expect(screen.queryByText('Corso ritirato')).toBeNull();
+  expect(screen.getByText('Corso attuale')).toBeTruthy();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(
+    JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((q) => q.state.data),
+    ),
+  ).not.toContain('Corso ritirato');
+  // Simulate a change on another device. No cross-tab hint arrives.
+  act(() => {
+    window.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(await screen.findByText('Corso al rientro')).toBeTruthy();
+  act(() => {
+    window.dispatchEvent(new Event('offline'));
+    window.dispatchEvent(new Event('online'));
+  });
+  expect(await screen.findByText('Corso alla riconnessione')).toBeTruthy();
+  expect(fetcher).toHaveBeenCalledTimes(4);
+});
+
 it.each(['account', 'session', 'revision', 'withdrawal'] as const)(
   'drops a private editor and ignores the old response on %s change',
   async (change) => {

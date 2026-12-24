@@ -10,6 +10,8 @@ Per il disegno della consultazione estesa vedere [45.10](../../architecture/pers
 
 Un comando di memoria concluso segnala la rilettura con `X-Dante-Chat-Sync: memory`. Al recupero di una risposta persa vale `sync` di [chatTurnOutcome](../../architecture/ai/43-low-level-design/chat-home.md). La scheda aperta rilegge le preferenze della sessione corrente. Una modifica già avviata resta legata alla revisione, al fuso e, se necessario, alla settimana mostrati all’apertura. Se durante la modifica cambia la versione, il fuso, la settimana o l’efficacia del campo selezionato, la vecchia bozza non può essere inviata. «Ricarica memoria» riporta alla vista aggiornata, dove puoi scegliere di nuovo la voce se è ancora disponibile.
 
+Quando la chat segnala una modifica durante il primo caricamento, il Profilo interrompe la lettura precedente. Nelle altre schede con Home attiva nella stessa sessione, il canale della chat trasmette solo il segnale `memory`. Il destinatario rilegge i dati autorizzati senza ritrasmettere il segnale. La vista aperta aggiorna i dati anche quando torna visibile o si riconnette. Il confronto delle revisioni sul server rimane necessario anche se un segnale non arriva.
+
 ## Come funziona in chat
 
 Puoi usare Dante senza mai aprire questa pagina. Se scrivi «Per Inglese preferisco 45 minuti la sera» e l’attività è identificata, Dante tiene conto di entrambi i dati dalla prima risposta. Se poi scrivi «Preferisco studiare la mattina» nello stesso contesto, cambia solo la fascia. Con due attività omonime e nessun riferimento certo, ti chiede quale intendi. Una citazione o un comando per l’agenda non basta a creare una preferenza.

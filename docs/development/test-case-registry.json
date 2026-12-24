@@ -527,7 +527,7 @@
       "path": "apps/web/src/features/access/ui/memory-settings.test.tsx",
       "suite": "web-unit-component",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Fence delayed health permission changes at the dialog session boundary. Compare visible search results with and without a matching source label. Reject stale edits before dispatch after a chat sync changes or removes a field. Verify personal search text stays out of URLs and cache keys, label matching, focus and delayed responses. Verify cancellation and isolation of a late second page on account switch. Verify health permission transport, revision, scope, pause, resumption, confirmed withdrawal and rejection of contradictory state. Verify origin-free personal time review and removal after chat deletion. Describe chat provenance without implying a separate confirmation on all 104 fields. Verify projection refresh at activation without an owner revision change, a dated preference edit and a confirmed cancellation scoped to one future date. Check review and explicit adoption of an inferred time using the exact server basis. Verify separate chat and personal knowledge views and request scopes, a single confirmed time restriction removal, individual correction and deletion, separate group restrictions on habitual times and activity periods and summary preferences in account settings with the real generated client, session CSRF and a controlled HTTP boundary. Confirm the fresh revision after saving.",
+      "purpose": "Supersede in-flight initial reads after Home synchronization and ignore late data from the old version. Fence delayed health permission changes at the dialog session boundary. Compare visible search results with and without a matching source label. Reject stale edits before dispatch after a chat sync changes or removes a field. Verify personal search text stays out of URLs and cache keys, label matching, focus and delayed responses. Verify cancellation and isolation of a late second page on account switch. Verify health permission transport, revision, scope, pause, resumption, confirmed withdrawal and rejection of contradictory state. Verify origin-free personal time review and removal after chat deletion. Describe chat provenance without implying a separate confirmation on all 104 fields. Verify projection refresh at activation without an owner revision change, a dated preference edit and a confirmed cancellation scoped to one future date. Check review and explicit adoption of an inferred time using the exact server basis. Verify separate chat and personal knowledge views and request scopes, a single confirmed time restriction removal, individual correction and deletion, separate group restrictions on habitual times and activity periods and summary preferences in account settings with the real generated client, session CSRF and a controlled HTTP boundary. Confirm the fresh revision after saving.",
       "invariant": "Removing a restriction requires confirmation for exactly one activity and band. A general pause prevents enabling summaries. Opt-out remains available. Only a fresh response can confirm the saved state. Changing account or session drops the previous editor, including draft values and source names, even if a refresh arrives late. Reject incompatible pages before rendering a combined inventory.",
       "status": "QUALIFIED"
     },
@@ -3588,7 +3588,7 @@
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",
       "candidate_behavior": "home page",
-      "purpose": "Check the Da registrare label and Session surface. Exercise initial production organization ownership with window replies held. Check Home region ownership and keyboard focus on chat collapse. Discard delayed receipts and refresh hints from a previous identity.",
+      "purpose": "Exercise Home-to-Profile synchronization after a chat change, including the second-tab signal and a superseded editor. Check the Da registrare label and Session surface. Exercise initial production organization ownership with window replies held. Check Home region ownership and keyboard focus on chat collapse. Discard delayed receipts and refresh hints from a previous identity.",
       "invariant": "The dedicated Session queue remains independent of Objective work. Timeline and Context Rail start only one Areas request before the first window resolves. Unmount cancels it.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof. 2026-12-14 Objectives candidate. Updated cases NOT_RUN on this revision."
@@ -6250,6 +6250,14 @@
       "contract_id": "AI-CONNECTOR",
       "purpose": "Exercise checkpoint restart, overlapping channels, version-bound technical evidence, mirror retirement and effect reconciliation under the PostgreSQL owner lock. Local retirement cannot attest remote erasure.",
       "invariant": "Only complete generations publish. Revocation and opaque echoes cannot authorize new calls or duplicate an admitted effect.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
+      "suite": "postgresql",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise authenticated Home and Profile writes on two sessions through the application with lost delivery, changed bodies, a stale editor, correction, receipt replay and a simulated dialogue. An opt-in probe additionally verifies a single bounded real OpenAI dispatch after local memory handling.",
+      "invariant": "One logical command takes effect once. An old request can retrieve a receipt but cannot revert a newer correction, disclose saved values or dispatch the provider twice.",
       "status": "QUALIFIED"
     },
     {
