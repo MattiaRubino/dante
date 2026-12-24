@@ -1,6 +1,8 @@
 """Private memory on disposable PostgreSQL. Only seeding uses the administrator."""
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from secrets import token_bytes
@@ -1848,6 +1850,131 @@ async def test_targeted_habit_erasure_keeps_independent_duration_from_same_chat(
     assert any(field.minutes == 30 for field in (await view(s)).entries[0].fields)
 
 
+@asynccontextmanager
+async def _suggestion_across_withdrawal(
+    s: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[None]:
+    """One prepared card, then a different revision processing during both withdrawals."""
+    from dante.modules.intelligence.application.attention import Opportunity, Origin
+    from dante.modules.intelligence.application.automation import Cause
+    from dante.modules.watches.attention_budget import get
+    from dante.modules.watches.authority import Fence, Owner
+    from dante.modules.watches.availability import Profile
+    from dante.modules.watches.opportunities import (
+        INTERESTS,
+        Candidate,
+        Catalog,
+        Coordinator,
+        Interest,
+        Proof,
+        Snapshot,
+    )
+    from dante.modules.watches.panel import Panel
+    from dante.modules.watches.suggestions import Suggestions
+
+    class LocalPolicy:
+        def current(self, owner: Owner, epoch: int) -> Fence | None:
+            return s.current(owner, epoch)
+
+        def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+            assert fence == s.fence
+            return Profile(15, 24, controls=True, expose=True, publish=True, source="AVAILABLE")
+
+    # The watch owner uses the controlled January clock. Keep the synthetic
+    # interactive session valid across both clocks, as in the watch fixture.
+    with s.admin() as conn:
+        conn.execute(
+            "UPDATE dante.auth_session SET expires_at=%s WHERE auth_session_ref=%s",
+            (BASE + DAY, s.ctx.principal.auth_session_ref),
+        )
+    policy = LocalPolicy()
+    panel = Panel(s.factory, policy, s.ctx, 100_000_000)
+    person = s.ctx.self_person_ref
+    src = uuid7()
+    origin = Origin.DISCOVERY
+    generation = (await view(s)).generation
+    catalog = Catalog(
+        uuid7(),
+        BASE + DAY,
+        frozenset({src}),
+        frozenset({origin}),
+        1,
+        1,
+        1,
+        memory_generation=generation,
+    )
+    occasion = Opportunity(
+        person,
+        person,
+        INTERESTS,
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        origin,
+        Cause.EXTERNAL_CHANGE,
+        uuid7(),
+        BASE + DAY,
+        1,
+    )
+    item = Interest(occasion, "Laboratorio", "Prima proposta")
+    calls = []
+
+    def read(fence: Fence, ref: UUID, origins: frozenset[Origin]) -> Snapshot:
+        assert fence == s.fence
+        assert origins == catalog.origins
+        calls.append(ref)
+        return Snapshot(ref, (item,))
+
+    svc = Suggestions(
+        Coordinator(lambda grant: catalog if grant == s.fence else None, read, INTERESTS)
+    )
+    await svc.switch(panel, None, catalog.origins, catalog.revision)
+    await svc.review(s.factory, policy, s.fence, src)
+    assert svc._ready[s.fence.owner].results == ((item, item),)
+    item = replace(
+        item, opportunity=replace(occasion, material=uuid7()), detail="Proposta aggiornata"
+    )
+    waiting, release = asyncio.Event(), asyncio.Event()
+    real = Coordinator.compute
+
+    async def hold(
+        self: Coordinator, owner: Owner, rows: tuple[Candidate, ...], policy: Catalog
+    ) -> tuple[tuple[Candidate, Proof], ...]:
+        computed = await real(self, owner, rows, policy)
+        assert computed == ((item, item),)
+        waiting.set()
+        await release.wait()
+        return computed
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Coordinator, "compute", hold)
+        task = asyncio.create_task(svc.review(s.factory, policy, s.fence, src))
+        try:
+            await asyncio.wait_for(waiting.wait(), 5)
+            calls.clear()
+            yield
+        finally:
+            release.set()
+            await asyncio.wait_for(task, 5)
+    assert s.fence.owner not in svc._ready
+    assert (await view(s)).generation > generation
+    assert not (await svc.visit(panel)).cards
+    assert not (await Suggestions(svc.source).visit(panel)).cards
+    assert not calls
+    async with s.factory.begin() as db:
+        assert await get(db, s.fence.owner, "PANEL", occasion.key) is None
+    # Without the withdrawn dependency a fresh independent opportunity may be considered.
+    item = replace(
+        item,
+        opportunity=replace(occasion, target=uuid7(), material=uuid7(), cause_ref=uuid7()),
+        detail="Proposta indipendente",
+    )
+    catalog = replace(catalog, memory_generation=None)
+    (card,) = (await svc.visit(panel)).cards
+    assert card.ref == item.opportunity.key
+    assert card.ref != occasion.key
+
+
 @pytest.mark.parametrize("erase_first", [False, True])
 @pytest.mark.parametrize("adopted", [False, True])
 async def test_withdrawal_fences_pending_and_orphan_evidence_but_preserves_event(
@@ -1927,19 +2054,20 @@ async def test_withdrawal_fences_pending_and_orphan_evidence_but_preserves_event
         assert surviving([proof], roots | {answer}) == {proposal}
         assert estimate(cohort, BASE, observations, withdrawn=frozenset()).typical == Fraction(45)
 
-    if erase_first:
-        await _edit_lunch(s, None)
-        assert "12:00" not in await _office_question(s)
+    async with _suggestion_across_withdrawal(s, monkeypatch):
+        if erase_first:
+            await _edit_lunch(s, None)
+            assert "12:00" not in await _office_question(s)
+            async with s.factory.begin() as db:
+                assert not await withdrawn_basis(db, s.ctx, chat, roots)
+        await _change_origin(s, chat, "delete")
+        late = ChatSend(id=chat, head=proposal, parent=proposal, request=uuid7(), question="Sì")
         async with s.factory.begin() as db:
-            assert not await withdrawn_basis(db, s.ctx, chat, roots)
-    await _change_origin(s, chat, "delete")
-    late = ChatSend(id=chat, head=proposal, parent=proposal, request=uuid7(), question="Sì")
-    async with s.factory.begin() as db:
-        with pytest.raises(ProblemError, match="missing"):
-            await admit(db, s.ctx.principal, late, 3600, identity=s.ctx)
-    if not erase_first:
-        assert "12:00" in await _office_question(s)
-        await _edit_lunch(s, None)
+            with pytest.raises(ProblemError, match="missing"):
+                await admit(db, s.ctx.principal, late, 3600, identity=s.ctx)
+        if not erase_first:
+            assert "12:00" in await _office_question(s)
+            await _edit_lunch(s, None)
 
     async with s.factory.begin() as db:
         missing = await withdrawn_basis(db, s.ctx, chat, roots)

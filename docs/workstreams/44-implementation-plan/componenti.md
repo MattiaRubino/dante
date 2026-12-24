@@ -682,6 +682,8 @@ Un risultato di disponibilità e un promemoria nativo non autorizzano iniziativa
 
 **Limite di rientro** — Spegnere iniziativa facoltativa, preservare obblighi e ricevute.
 
+G28 · [Ricalcolo e ritiro](registro.md#ritiro-suggerimenti). [Suggestions.review](../../../apps/backend/src/dante/modules/watches/suggestions.py) rimuove la preparazione precedente prima della nuova lettura. Può recuperarla se lo stesso titolare, la stessa autorizzazione, la stessa revisione e le stesse righe sono ancora valide. Una nuova prova richiede una verifica finale di autorizzazione e politica. La sola esposizione o scadenza non alimenta le preferenze.
+
 <a id="g29"></a>
 
 ## 29 · Connettori e integrazioni · NEW

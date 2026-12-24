@@ -102,13 +102,13 @@ class Prepared:
     fence: Fence
     version: UUID
     policy: Catalog
-    results: tuple[tuple[Candidate, Proof], ...]
+    results: tuple[tuple[Candidate, Proof], ...] = field(repr=False)
 
 
 @dataclass(slots=True)
 class Suggestions:
     source: Coordinator
-    _ready: dict[Owner, Prepared] = field(default_factory=dict, init=False)
+    _ready: dict[Owner, Prepared] = field(default_factory=dict, init=False, repr=False)
 
     def clear(self) -> None:
         self._ready.clear()
@@ -207,16 +207,21 @@ class Suggestions:
                 return
             version = settings.version
             if not catalog.origins - {Origin.VISIT}:
+                self._ready.pop(f.owner, None)
                 return
+            # A replacement may be cancelled, denied or yield no proof. Retire
+            # its predecessor before touching the source, not on successful return.
+            saved = self._ready.pop(f.owner, None)
             rows = await self._unsuppressed(db, f, catalog, now, advance=True)
-            saved = self._ready.get(f.owner)
             if (
                 saved
                 and (saved.fence, saved.policy, saved.version) == (f, catalog, version)
                 and tuple(r for r, _ in saved.results) == rows
             ):
+                self._ready[f.owner] = saved
                 self.source.counts[Signal.DUPLICATE] += 1
                 return
+            del saved
         proofs = await self.source.compute(f.owner, rows, catalog)
         if not proofs:
             return
@@ -224,13 +229,15 @@ class Suggestions:
             root = await guard(db, f)
             await lock_owner(db, f.owner)
             now = await authorized(db, policy, f, root)
-            settings, live = await effective(
-                self.source.topic, db, f.owner, allowed(policy, self.source, f, now)
-            )
+            allowed_at_start = allowed(policy, self.source, f, now)
+            settings, live = await effective(self.source.topic, db, f.owner, allowed_at_start)
             if settings.version == version and now < root.ends_at and live == catalog:
                 remaining = set(await self._unsuppressed(db, f, catalog, now, advance=True))
                 valid = tuple((row, witness) for row, witness in proofs if row in remaining)
                 if valid:
+                    at = await authorized(db, policy, f, root)
+                    if allowed(policy, self.source, f, at) != allowed_at_start:
+                        return
                     self._ready[f.owner] = Prepared(f, version, catalog, valid)
 
     async def switch(

@@ -510,3 +510,51 @@ async def test_indexed_suggestion_and_summary_cannot_become_independent_support(
             (SELECT count(*) FROM dante.memory_support),(SELECT count(*) FROM dante.memory_receipt),
             (SELECT count(*) FROM dante.attention_entry WHERE kind='PANEL'),
             (SELECT count(*) FROM dante.private_watch)""").fetchone() == (0, 0, 0, 1, 0)
+
+
+async def test_passive_course_exposure_and_silence_never_train_a_preference(source: Source) -> None:
+    s = source.scene
+    svc = source.service()
+    origin = frozenset({Origin.DISCOVERY})
+    await svc.switch(source.panel, None, origin, source.policy.revision)
+    second = replace(source.course, target=uuid7(), cause_ref=uuid7())
+    for key in source.pages:
+        source.pages[key] = Snapshot(key, (source.course, second))
+
+    def personal_state() -> tuple[object, ...]:
+        with s.admin() as conn:
+            row = conn.execute(
+                """SELECT memory_revision, memory_generation,
+                (SELECT count(*) FROM dante.activity_preference),
+                (SELECT count(*) FROM dante.memory_support),
+                (SELECT count(*) FROM dante.memory_receipt),
+                (SELECT count(*) FROM dante.private_watch),
+                (SELECT count(*) FROM dante.chat_attempt)
+                FROM dante.account_application_context WHERE account_ref=%s""",
+                (s.fence.owner.account,),
+            ).fetchone()
+            assert row
+            return tuple(row)
+
+    before = personal_state()
+    await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
+    assert personal_state() == before
+    published = await svc.visit(source.panel)
+    assert len(published.cards) == 2
+    assert svc.source.counts[Signal.PUBLISHED] == 2
+    assert personal_state() == before
+    # No opening, dismissal or snooze. Repeated visits and expiry are not decisions.
+    s.at += 10 * MIN
+    assert await source.service().visit(source.panel) == published
+    s.at = source.course.until
+    assert not (await svc.visit(source.panel)).cards
+    assert await source.panel.unread() == 0
+    assert personal_state() == before
+    assert (await svc.preferences(source.panel)).origins == tuple(origin)
+    async with s.factory.begin() as db:
+        for card in published.cards:
+            row = await get(db, s.fence.owner, "PANEL", card.ref)
+            assert row
+            assert row.version_ref == card.version
+            assert row.state == "SHOWN"
+            assert row.resume_at is None
