@@ -125,7 +125,8 @@
       "AI-ACTIVITY-EXCLUSIONS",
       "AI-PERSONAL-HABITS",
       "AI-HEALTH-PERMISSION",
-      "AI-HEALTH-PAUSE"
+      "AI-HEALTH-PAUSE",
+      "AI-HABIT-CORRECTION"
     ],
     "standalone_entries": {
       "tables": 272,

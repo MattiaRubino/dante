@@ -12,6 +12,7 @@ from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
+from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.mappings.chat import MemoryHabitRow as HabitValue
 
 from . import habit_store, habits
@@ -203,8 +204,9 @@ async def load(db: AsyncSession, owner: Owner) -> Policy:
     if not revision:
         raise InvalidDecisionError
     unavailable = 0
-    for item in policy.pointers:
-        legacy = await _legacy_source(db, owner, item)
+    # Validate the whole batch before writing, even if a caller handles contention.
+    checked = [(item, await _legacy_source(db, owner, item)) for item in policy.pointers]
+    for item, legacy in checked:
         if legacy is None:
             unavailable += 1
             continue
@@ -271,18 +273,7 @@ async def change(
     if op == "REMOVE":
         await habit_store.forget(db, owner, item)
     elif op == "CORRECT" and command.minute is not None:
-        await habit_store.save(
-            db,
-            owner,
-            habit=habit,
-            condition=command.situation,
-            minute=command.minute,
-            revision=revision,
-            saved=now,
-            corrected=True,
-            previous=item,
-            source=await habit_store.origin(db, item),
-        )
+        await habit_store.correct(db, owner, item, command.minute, revision, now)
     else:
         raise InvalidDecisionError
     return policy
@@ -321,6 +312,11 @@ async def _legacy_source(db: AsyncSession, owner: Owner, item: Pointer) -> _Lega
         # Contention must roll back conversion rather than retire a valid pointer.
         raise InvalidDecisionError
     if not source or not source.head_ref:
+        return None
+    candidate = select(Turn.turn_ref).where(Turn.chat_ref == item.chat, Turn.turn_ref == item.turn)
+    if not await db.scalar(candidate.with_for_update(read=True, skip_locked=True)):
+        if await db.scalar(candidate):
+            raise InvalidDecisionError
         return None
     row = (
         await db.execute(

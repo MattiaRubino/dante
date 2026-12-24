@@ -10,6 +10,11 @@ export const memoryListBodyCursorOneMin = 64;
 export const memoryListBodyCursorOneMax = 64;
 
 export const memoryListBodyScopeDefault = `personal`;
+export const memoryListBodySearchDefault = ``;
+export const memoryListBodySearchMax = 120;
+
+export const memoryListBodySearchRegExp = new RegExp('^[^\\x00]*$');
+
 export const MemoryListBody = /*#__PURE__*/ zod.object({
   cursor: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
@@ -23,6 +28,13 @@ export const MemoryListBody = /*#__PURE__*/ zod.object({
   scope: /*#__PURE__*/ zod._default(
     /*#__PURE__*/ zod.enum(['chat', 'personal']),
     memoryListBodyScopeDefault,
+  ),
+  search: /*#__PURE__*/ zod._default(
+    /*#__PURE__*/ zod
+      .string()
+      .check(/*#__PURE__*/ zod.maxLength(memoryListBodySearchMax))
+      .check(/*#__PURE__*/ zod.regex(memoryListBodySearchRegExp)),
+    memoryListBodySearchDefault,
   ),
 });
 

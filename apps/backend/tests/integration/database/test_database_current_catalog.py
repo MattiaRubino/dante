@@ -19,7 +19,7 @@ from dante.platform.database.metadata import Base
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_REVISION = "20261224_227"
+_CURRENT_REVISION = "20261224_228"
 _CURRENT_TOPOLOGY = (272, 5, 281, 222, 568, 485, 684, 0, 0, 0)
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DICTIONARY_ROOT = _REPO_ROOT / "docs" / "database" / "dictionary"
@@ -275,6 +275,7 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
         "AI-PERSONAL-HABITS",
         "AI-HEALTH-PERMISSION",
         "AI-HEALTH-PAUSE",
+        "AI-HABIT-CORRECTION",
     ]
     assert current["standalone_entries"] == {
         "tables": 272,

@@ -325,6 +325,69 @@ async def test_independent_read_survives_withdrawal_or_missing_deadline(
     assert await counts(s) == (0, 0, 0)
 
 
+@pytest.mark.parametrize("conditional", [False, True])
+async def test_incomplete_coverage_keeps_only_the_requested_branches(
+    home: Scenario, conditional: bool
+) -> None:
+    s = home
+    access = Access(s)
+    await TemporalActivityApplication(s.factory).create_activity_with_schedule(
+        self_person_ref=s.ctx.self_person_ref,
+        life_area_ref=ensure_test_life_area(s.db, s.ctx.self_person_ref),
+        operation_id="panel:incomplete",
+        title="Day",
+        placement=DateSpanPlacement(BASE.date(), BASE.date() + timedelta(days=1)),
+    )
+    q = await ask(s, 15, ASK if conditional else ASK.split(". ")[0] + ".")
+    async with s.factory.begin() as db:
+        history = await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+        read, *rest = history.parts
+        assert isinstance(read, ReadPart)
+        assert read.result == "UNKNOWN"
+        assert not read.window
+        if conditional:
+            (watch,) = rest
+            assert isinstance(watch, WatchPart)
+            assert watch.admission == "UNRESOLVED"
+            assert not watch.current
+        else:
+            assert not rest
+        turn = await db.get(Turn, history.turn)
+        assert turn
+        assert turn.answer
+        assert "Non riesco a verificare tutta la fascia" in turn.answer
+    assert await access.panel.offers() == ([], None)
+    assert await counts(s) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("known", [True, False])
+async def test_window_discharges_only_the_resolved_condition(home: Scenario, known: bool) -> None:
+    s = home
+    access = Access(s)
+    await prepare(s, "B")
+    text = ASK.replace(" prima delle 14", "")
+    q = await ask(s, 15, text if known else text.replace("Se ora", "Se domani"))
+    async with s.factory.begin() as db:
+        history = await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+        read, watch = history.parts
+        assert isinstance(read, ReadPart)
+        assert read.result == "WINDOW"
+        assert read.window
+        assert read.window.start == SPEC.starts + 30 * MIN
+        assert read.window.end == SPEC.starts + 75 * MIN
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == ("CONDITION_FALSE" if known else "UNRESOLVED")
+        assert not watch.current
+        turn = await db.get(Turn, history.turn)
+        assert turn
+        assert turn.answer
+        assert "Fino a che ora" not in turn.answer
+        assert ("In quale caso" in turn.answer) is not known
+        assert ("lo spazio c'è già" in turn.answer) is known
+    assert await access.panel.offers() == ([], None)
+    assert await counts(s) == (0, 0, 0)
+
+
 async def test_competing_deadlines_preserve_one_watch_and_one_publication(home: Scenario) -> None:
     s = home
     access = Access(s)
@@ -797,6 +860,73 @@ async def test_confirmation_rechecks_source_capacity_and_live_terms(home: Scenar
         assert isinstance(original.parts[0], ReadPart)
         assert original.parts[0].result == "NO_WINDOW"
     assert await counts(s) == (0, 0, 0)
+
+
+async def test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today(
+    home: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.chat import availability as answers
+
+    s = home
+    middle = await prepare(s)
+    access = Access(s)
+    q, clause = await offer(s)
+    panel = access.panel
+    # The caller loses the response after commit. A second client stops the
+    # only accepted watch, then changes the original calendar independently.
+    await panel.confirm(q, clause)
+    (accepted,) = await panel.inventory(active=True)
+    await panel.control(uuid7(), Control(accepted.ref, accepted.revision))
+    await open_slot(s, middle)
+    s.at = BASE + timedelta(days=1)
+    # The original authority proof expires after five hours. A renewed
+    # attestation of the same history permits control reads, never new work.
+    async with s.factory.begin() as db:
+        with pytest.raises(ProblemError, match="unavailable"):
+            await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+    s.fence = replace(s.fence, valid_until=s.at + 15 * MIN)
+
+    async def forbidden(*args: object, **kwargs: object) -> None:
+        pytest.fail("A replay must not read today's calendar")
+
+    monkeypatch.setattr(answers, "assess", forbidden)
+    original = ChatSend(id=q.id, request=q.request, question=ASK)
+    async with s.factory.begin() as db:
+        replay, job = await service.admit(
+            db, s.ctx.principal, original, IDLE, identity=s.ctx, watch_cadence=15
+        )
+        assert job is None
+        restored = await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+        assert replay.turn == restored.turn
+        reading, watch = restored.parts
+        assert isinstance(reading, ReadPart)
+        assert reading.as_of == BASE
+        assert reading.result == "NO_WINDOW"
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == "ACCEPTED"
+        assert watch.current
+        assert watch.current.ref == accepted.ref
+        assert watch.current.state == "STOPPED"
+        assert watch.current.deadline == SPEC.deadline
+    changed = original.model_copy(update={"question": ASK.replace("45 minuti", "30 minuti")})
+    async with s.factory.begin() as db:
+        with pytest.raises(ProblemError, match="conflict"):
+            await service.admit(
+                db, s.ctx.principal, changed, IDLE, identity=s.ctx, watch_cadence=15
+            )
+    receipt = await panel.confirm(q, clause)
+    assert receipt.watch == accepted.ref
+    assert receipt.original == "ACCEPTED"
+    assert receipt.current == "STOPPED"
+    assert not await panel.inventory(active=True)
+    assert await counts(s) == (1, 0, 0)
+    async with s.factory.begin() as db:
+        assert (
+            await db.scalar(
+                select(func.count()).select_from(Turn).where(Turn.request_ref == q.request)
+            )
+            == 1
+        )
 
 
 async def test_replay_after_stop_and_broken_source_cannot_create_new_work(home: Scenario) -> None:

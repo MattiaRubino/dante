@@ -26,6 +26,7 @@ type Continuation = Pick<
 export function useMemory(
   session: WebAuthenticatedSession,
   scope: 'personal' | 'chat',
+  search: { term: string; key: string },
 ) {
   const api = memoryApi(session.csrf_token);
   const client = useQueryClient();
@@ -49,10 +50,17 @@ export function useMemory(
       session.account_ref,
       session.auth_session_ref,
       scope,
+      // Do not put personal search text in the shared query key.
+      search.key,
     ],
     initialPageParam: null as Continuation | null,
     queryFn: async ({ signal, pageParam }) => {
-      const page = await api.list(scope, pageParam?.cursor ?? null, signal);
+      const page = await api.list(
+        scope,
+        pageParam?.cursor ?? null,
+        signal,
+        search.term,
+      );
       // The server authenticates every cursor. Check the returned cut too:
       // never append fields from a different owner revision or civil week.
       if (

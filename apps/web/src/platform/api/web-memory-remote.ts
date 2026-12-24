@@ -80,9 +80,16 @@ export function memoryApi(token: string) {
       scope: 'personal' | 'chat',
       cursor: MemoryPage['more'],
       signal: AbortSignal,
+      search = '',
     ) {
       return MemoryPage.parse(
-        (await memoryList({ cursor, scope }, { signal }, transport)).data,
+        (
+          await memoryList(
+            { cursor, scope, ...(search ? { search } : {}) },
+            { signal },
+            transport,
+          )
+        ).data,
       );
     },
     async apply(this: void, command: MemoryChange) {

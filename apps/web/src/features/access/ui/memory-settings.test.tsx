@@ -18,7 +18,165 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it.each(['account', 'session'] as const)(
+it('searches only the current personal view and discards late results and private terms', async () => {
+  await i18n.changeLanguage('it');
+  const session = {
+    authenticated: true as const,
+    account_ref: crypto.randomUUID(),
+    auth_session_ref: crypto.randomUUID(),
+    recent_auth_at: '2026-09-02T07:30:00Z',
+    expires_at: '2026-10-02T07:30:00Z',
+    csrf_token: 'first',
+  };
+  const page = {
+    revision: crypto.randomUUID(),
+    generation: 1,
+    paused: false,
+    zone: 'Europe/Rome',
+    week_end: '2090-03-12T23:00:00Z',
+    more: null,
+    entries: [],
+    declarations: {
+      purchases: false,
+      blocked: false,
+      restrictions: [],
+      periods_blocked: false,
+      periods_rejected: false,
+      habits_blocked: false,
+      rejected: false,
+      common_minute: null,
+      items: [
+        {
+          minute: 720,
+          habit: 'lunch',
+          condition: 'office',
+          recorded: '2026-12-22T11:00:00Z',
+          source: 'Privata Alfa',
+          corrected: false,
+        },
+      ],
+    },
+  };
+  const empty = { ...page, declarations: { ...page.declarations, items: [] } };
+  const found = {
+    ...empty,
+    entries: [
+      {
+        name: 'Inglese',
+        target: crypto.randomUUID(),
+        retired: false,
+        fields: [],
+        exclusions: [],
+      },
+    ],
+  };
+  let deliver!: (response: Response) => void;
+  let previous!: (response: Response) => void;
+  const late = new Promise<Response>((resolve) => {
+    deliver = resolve;
+  });
+  const old = new Promise<Response>((resolve) => {
+    previous = resolve;
+  });
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(page))
+    .mockReturnValueOnce(late)
+    .mockResolvedValueOnce(Response.json(page))
+    .mockResolvedValueOnce(Response.json(page))
+    .mockReturnValueOnce(old)
+    .mockResolvedValueOnce(Response.json(empty));
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient();
+  const renderFor = (actor: typeof session) => (
+    <QueryClientProvider client={client}>
+      <MemorySettings
+        scope="personal"
+        session={actor}
+        onSaved={vi.fn()}
+        onBusy={vi.fn()}
+        onDirty={vi.fn()}
+        cancel={vi.fn()}
+      />
+    </QueryClientProvider>
+  );
+  const view = render(renderFor(session));
+  expect(await screen.findByText(/Privata Alfa/)).toBeTruthy();
+  const input = screen.getByRole('searchbox', { name: 'Cerca' });
+  input.focus();
+  const enter = (value: string) =>
+    fireEvent.change(input, { target: { value } });
+  enter('Inglese');
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText(/Privata Alfa/)).toBeNull();
+  enter('  Pranzo  in ufficio  ');
+  expect(await screen.findByText(/Pranzo in ufficio/)).toBeTruthy();
+  expect(document.activeElement).toBe(input);
+  await act(async () => {
+    deliver(Response.json(found));
+    await late;
+  });
+  expect(screen.queryByRole('region', { name: 'Inglese' })).toBeNull();
+  expect(fetcher.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
+  function requestBody(index: number) {
+    const body = fetcher.mock.calls[index]?.[1]?.body;
+    if (typeof body !== 'string')
+      throw new Error('Expected private list request');
+    return JSON.parse(body) as unknown;
+  }
+  expect(requestBody(2)).toEqual({
+    scope: 'personal',
+    cursor: null,
+    search: 'Pranzo in ufficio',
+  });
+  expect(
+    JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((q) => q.queryKey),
+    ),
+  ).not.toContain('Pranzo');
+  enter('Privata Alfa');
+  expect(await screen.findByText('Nessun risultato')).toBeTruthy();
+  expect(screen.queryByText(/12:00/)).toBeNull();
+  expect(
+    fetcher.mock.calls.every(
+      ([url]) =>
+        !(
+          typeof url === 'string'
+            ? url
+            : url instanceof URL
+              ? url.href
+              : url.url
+        ).includes('Privata'),
+    ),
+  ).toBe(true);
+  enter('Inglese');
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(5));
+  view.rerender(
+    renderFor({
+      ...session,
+      account_ref: crypto.randomUUID(),
+      auth_session_ref: crypto.randomUUID(),
+      csrf_token: 'second',
+    }),
+  );
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(6));
+  await act(async () => {
+    previous(Response.json(found));
+    await old;
+  });
+  expect(screen.queryByDisplayValue('Inglese')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Inglese' })).toBeNull();
+  expect(screen.queryByText(/Privata Alfa/)).toBeNull();
+  expect(requestBody(5)).toEqual({
+    scope: 'personal',
+    cursor: null,
+  });
+});
+
+it.each(['account', 'session', 'revision', 'withdrawal'] as const)(
   'drops a private editor and ignores the old response on %s change',
   async (change) => {
     await i18n.changeLanguage('it');
@@ -115,6 +273,49 @@ it.each(['account', 'session'] as const)(
       window.dispatchEvent(new Event('dante:memory-changed'));
     });
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    if (change === 'revision' || change === 'withdrawal') {
+      const updated = {
+        ...page,
+        revision: crypto.randomUUID(),
+        generation: 2,
+        declarations: {
+          ...page.declarations,
+          items:
+            change === 'withdrawal'
+              ? []
+              : [
+                  {
+                    ...page.declarations.items[0],
+                    minute: 840,
+                    source: 'Fonte aggiornata',
+                  },
+                ],
+        },
+      };
+      await act(async () => {
+        deliver(Response.json(updated));
+        await late;
+      });
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(screen.queryByDisplayValue('13:15')).toBeNull();
+      expect(screen.queryByText(/Fonte privata A/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Ricarica memoria' }));
+      if (change === 'revision') {
+        expect(await screen.findByText(/14:00/)).toBeTruthy();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Correggi orario' }),
+        );
+        expect(screen.getByDisplayValue('14:00')).toBeTruthy();
+      } else {
+        expect(
+          screen.queryByRole('button', { name: 'Correggi orario' }),
+        ).toBeNull();
+      }
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(onSaved).not.toHaveBeenCalled();
+      return;
+    }
     display.rerender(renderFor(next));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
     await act(async () => {
@@ -129,7 +330,7 @@ it.each(['account', 'session'] as const)(
   },
 );
 
-it.each(['same', 'changed'] as const)(
+it.each(['same', 'changed', 'account'] as const)(
   'keeps the complete inventory on one revision when the second page is %s',
   async (version) => {
     await i18n.changeLanguage('it');
@@ -183,30 +384,74 @@ it.each(['same', 'changed'] as const)(
         ? { revision: crypto.randomUUID(), generation: 27 }
         : {}),
     };
+    let deliver!: (response: Response) => void;
+    const late = new Promise<Response>((resolve) => {
+      deliver = resolve;
+    });
     const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json(first))
-      .mockResolvedValueOnce(Response.json(second));
+      .mockReturnValueOnce(
+        version === 'account' ? late : Promise.resolve(Response.json(second)),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          ...first,
+          revision: crypto.randomUUID(),
+          more: null,
+          entries: [
+            { ...entries[0], target: crypto.randomUUID(), name: 'Corso B' },
+          ],
+        }),
+      );
     vi.stubGlobal('fetch', fetcher);
-    render(
-      <QueryClientProvider client={new QueryClient()}>
+    const client = new QueryClient();
+    const renderFor = (actor: typeof session) => (
+      <QueryClientProvider client={client}>
         <MemorySettings
           scope="personal"
-          session={session}
+          session={actor}
           onSaved={vi.fn()}
           onBusy={vi.fn()}
           onDirty={vi.fn()}
           cancel={vi.fn()}
         />
-      </QueryClientProvider>,
+      </QueryClientProvider>
     );
+    const display = render(renderFor(session));
     const more = await screen.findByRole('button', {
       name: 'Mostra altre attività',
     });
     expect(screen.getAllByRole('region')).toHaveLength(25);
     expect(screen.queryByText('Attività 26')).toBeNull();
     fireEvent.click(more);
-    if (version === 'changed') {
+    if (version === 'account') {
+      await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+      display.rerender(
+        renderFor({
+          ...session,
+          account_ref: crypto.randomUUID(),
+          auth_session_ref: crypto.randomUUID(),
+          csrf_token: 'second',
+        }),
+      );
+      expect(screen.queryByText(/^Attività /)).toBeNull();
+      expect(
+        await screen.findByRole('region', { name: 'Corso B' }),
+      ).toBeTruthy();
+      await act(async () => {
+        deliver(Response.json(second));
+        await late;
+      });
+      expect(screen.getAllByRole('region')).toHaveLength(1);
+      expect(screen.getByText('Corso B')).toBeTruthy();
+      expect(screen.queryByText(/^Attività /)).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Mostra altre attività' }),
+      ).toBeNull();
+      expect(fetcher.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
+    } else if (version === 'changed') {
       expect(await screen.findByRole('alert')).toBeTruthy();
       expect(screen.queryAllByRole('region')).toHaveLength(0);
     } else {
@@ -223,7 +468,7 @@ it.each(['same', 'changed'] as const)(
     if (typeof body !== 'string')
       throw new Error('Expected private list request');
     expect(JSON.parse(body)).toEqual({ scope: 'personal', cursor });
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(version === 'account' ? 3 : 2);
   },
 );
 

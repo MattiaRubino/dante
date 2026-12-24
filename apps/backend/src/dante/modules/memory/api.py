@@ -19,7 +19,15 @@ from dante.platform.http.problem import ProblemError
 from . import declarations as personal
 from . import health_permission, period_choices
 from .evidence import explanations
-from .owner import MemoryConflictError, MemoryResult, apply, inventory, locked, selected_rules
+from .owner import (
+    MemoryConflictError,
+    MemoryResult,
+    apply,
+    inventory,
+    inventory_boundary,
+    locked,
+    selected_rules,
+)
 from .rules import Band, MemoryChange, exclusions, expiry, layers, resolve, upcoming
 
 router = APIRouter(prefix="/api/v1/memory", tags=["memory"])
@@ -27,7 +35,13 @@ Context = Annotated[DanteContext, Depends(require_mutating_dante_context)]
 
 
 def _cursor(
-    after: UUID, ctx: DanteContext, revision: UUID | None, generation: int, week: datetime
+    after: UUID,
+    ctx: DanteContext,
+    revision: UUID | None,
+    generation: int,
+    week: datetime,
+    boundary: datetime | None,
+    search: str,
 ) -> str:
     # A position, never a capability. Authenticate and recheck inventory on
     # every page. Bind the fixed sort order, owner, scope and view to this cut.
@@ -35,7 +49,7 @@ def _cursor(
         map(
             str,
             (
-                "memory-target-asc-v2",
+                "memory-target-asc-v4",
                 after,
                 ctx.principal.account_ref,
                 ctx.principal.auth_session_ref,
@@ -44,6 +58,8 @@ def _cursor(
                 generation,
                 ctx.effective_zone_id,
                 week.isoformat(),
+                boundary.astimezone(UTC).isoformat() if boundary else None,
+                search,
             ),
         )
     )
@@ -54,6 +70,7 @@ class MemoryQuery(BaseModel):
     scope: Literal["chat", "personal"] = "personal"
     model_config = ConfigDict(extra="forbid")
     cursor: str | None = Field(default=None, min_length=64, max_length=64)
+    search: str = Field(default="", max_length=120, pattern=r"^[^\x00]*$")
 
 
 class MemoryField(BaseModel):
@@ -120,7 +137,7 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
     zone = ctx.effective_zone_id
     week = expiry(now, zone)
     if q.scope == "chat":
-        if q.cursor is not None:
+        if q.cursor is not None or q.search:
             raise MemoryConflictError
         await db.refresh(owner, ["chat_summaries"])
         return MemoryPage(
@@ -133,17 +150,20 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
             entries=[],
             more=None,
         )
+    search = " ".join(q.search.lower().split())
     after = None
+    boundary = None
     if q.cursor is not None:
         try:
             after = UUID(bytes=b64decode(q.cursor, altchars=b"-_", validate=True)[:16])
         except ValueError:
             raise MemoryConflictError from None
+        boundary = await inventory_boundary(db, owner, now, search)
         if q.cursor != _cursor(
-            after, ctx, owner.memory_revision, owner.memory_generation, week
-        ) or not await inventory(db, owner, now, target=after):
+            after, ctx, owner.memory_revision, owner.memory_generation, week, boundary, search
+        ) or not await inventory(db, owner, now, target=after, search=search):
             raise MemoryConflictError
-    targets = await inventory(db, owner, now, after=after, limit=26)
+    targets = await inventory(db, owner, now, after=after, limit=26, search=search)
     rows = await selected_rules(db, owner, [t[0] for t in targets[:25]], now, inspect=True)
     links = await explanations(db, ctx, rows)
     entries = []
@@ -182,8 +202,18 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
                 target=ref, name=name, retired=retired, fields=fields, exclusions=constraints
             )
         )
+    if after is None and len(targets) > 25:
+        boundary = await inventory_boundary(db, owner, now, search)
     more = (
-        _cursor(targets[24][0], ctx, owner.memory_revision, owner.memory_generation, week)
+        _cursor(
+            targets[24][0],
+            ctx,
+            owner.memory_revision,
+            owner.memory_generation,
+            week,
+            boundary,
+            search,
+        )
         if len(targets) > 25
         else None
     )

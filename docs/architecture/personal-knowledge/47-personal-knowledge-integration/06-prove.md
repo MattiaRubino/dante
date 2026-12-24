@@ -66,6 +66,8 @@
 
 ## Controllo · contratto, interfaccia e ritiro
 
+**Applicabilità corrente.** Per [decisione del proprietario](../45-personal-knowledge-hld/10-gestione.md) la ricerca nel profilo è singola. Esercitare PK111–114 e PK118–119 sulla vista personale disponibile. Mantenere separati i casi futuri sui filtri per stato di PK112 e sulla selezione multipla di PK115. Il rinvio non vale come verifica.
+
 | Caso | Preparazione e azione | Risultato osservabile | Contratto |
 |---|---|---|---|
 | PK110 | 26 attività disponibili e più di 100 campi complessivi nella variante estesa | Prima pagina di 25, seconda di una. Riepilogo chat limitato e segnalazione del seguito. Nessuna perdita di accesso dal profilo | K39 |

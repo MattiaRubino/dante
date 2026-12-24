@@ -354,6 +354,7 @@ class MemoryHabitOriginRow(Base):
                 "dante.memory_habit.revision",
             ],
             name="fk_habit_source_value",
+            onupdate="CASCADE",
             ondelete="CASCADE",
         ),
         ForeignKeyConstraint(

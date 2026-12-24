@@ -19,7 +19,9 @@ Spiegazione da mostrare accanto all’isolamento della chat — «Questa chat no
 | «Voglio eliminare le vecchie preferenze» | Anche sospese, passate, future, prive di fonte accessibile o legate ad attività ritirate, se ancora gestibili | Anteprima dell’ambito |
 | «Non voglio ripeterlo» | Divieti e deduzioni disattivate con estensione esplicita | Verificare che cosa resta escluso |
 
-La prima pagina proposta contiene ricerca, filtri attivi visibili, voci da chiarire e accesso a tutte le informazioni gestibili. Evitare dieci pannelli vuoti per famiglie non attive. Valori numerosi, come migliaia di misure, si presentano per serie con periodo, unità, copertura e accesso alle singole registrazioni autorizzate. Una vista generale non importa tutti i record degli strumenti. Separare le unità dei conteggi. Un riepilogo di cinque attività non equivale a cinque informazioni personali.
+**Decisione attuale del proprietario.** In Conoscenza personale offrire un solo campo «Cerca». Lasciare invariate le chat. La persona può cercare per nome dell’attività e ritrovare gli orari e le deduzioni dalle loro etichette visibili. Le fonti di conversazione non alimentano la ricerca. Filtri aggiuntivi e selezione multipla sono rinviati. I riferimenti a questi strumenti nel disegno esteso descrivono possibilità future.
+
+La prima pagina mantiene l’accesso a tutte le informazioni gestibili. Evitare dieci pannelli vuoti per famiglie non attive. Valori numerosi, come migliaia di misure, si presentano per serie con periodo, unità, copertura e accesso alle singole registrazioni autorizzate. Una vista generale non importa tutti i record degli strumenti. Separare le unità dei conteggi. Un riepilogo di cinque attività non equivale a cinque informazioni personali.
 
 ## Anatomia di un dettaglio
 

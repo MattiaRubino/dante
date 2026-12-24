@@ -10773,6 +10773,13 @@
             "enum": ["chat", "personal"],
             "title": "Scope",
             "type": "string"
+          },
+          "search": {
+            "default": "",
+            "maxLength": 120,
+            "pattern": "^[^\\x00]*$",
+            "title": "Search",
+            "type": "string"
           }
         },
         "title": "MemoryQuery",

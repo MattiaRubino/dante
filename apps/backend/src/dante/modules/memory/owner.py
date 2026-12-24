@@ -9,6 +9,7 @@ from uuid import UUID, uuid7
 from pydantic import BaseModel
 from sqlalchemy import delete, func, insert, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
@@ -798,6 +799,36 @@ async def selected_rules(
     return list(await db.scalars(query))
 
 
+def _title_matches(search: str) -> ColumnElement[bool]:
+    # Only the authorized activity name is searchable. A literal substring
+    # never grants access to source titles, excerpts or other chat data.
+    title = func.regexp_replace(Activity.title, "[[:space:]]+", " ", "g")
+    return func.strpos(func.lower(title), search) > 0
+
+
+async def inventory_boundary(
+    db: AsyncSession, owner: Owner, now: datetime, search: str
+) -> datetime | None:
+    """Next change to this owner's visible fields without a write, including other zones."""
+    start = func.min(Rule.since_at).filter(Rule.since_at > now)
+    end = func.min(Rule.ends_at).filter(Rule.ends_at > now)
+    query = (
+        select(start, end)
+        .join_from(Rule, Activity, Activity.activity_ref == Rule.target_ref)
+        .where(
+            Rule.account_ref == owner.account_ref,
+            Rule.self_person_ref == owner.self_person_ref,
+            Activity.self_person_ref == owner.self_person_ref,
+            Rule.generation <= owner.memory_generation,
+            Rule.confirmed_at <= now,
+        )
+    )
+    if search:
+        query = query.where(_title_matches(search))
+    row = (await db.execute(query)).one()
+    return min((instant for instant in row if instant is not None), default=None)
+
+
 async def inventory(
     db: AsyncSession,
     owner: Owner,
@@ -806,6 +837,7 @@ async def inventory(
     after: UUID | None = None,
     target: UUID | None = None,
     limit: int = 50,
+    search: str = "",
 ) -> list[tuple[UUID, str, bool]]:
     if not 1 <= limit <= 101:
         raise ValueError("invalid_page")
@@ -822,6 +854,8 @@ async def inventory(
         )
         .exists(),
     )
+    if search:
+        query = query.where(_title_matches(search))
     if target:
         query = query.where(Activity.activity_ref == target)
     if after:

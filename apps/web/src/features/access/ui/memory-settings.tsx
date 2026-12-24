@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   MemoryChange,
@@ -90,7 +96,18 @@ function MemoryView({
     returnObjects: true,
   });
   const active = useLiveView();
-  const { query, apply } = useMemory(session, scope);
+  const [input, setInput] = useState('');
+  const term = input.trim().replace(/\s+/gu, ' ');
+  const [search, setSearch] = useState({ term: '', key: '' });
+  useEffect(() => {
+    if (term === search.term) return;
+    const timeout = window.setTimeout(
+      () => setSearch({ term, key: crypto.randomUUID() }),
+      250,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [term, search.term]);
+  const { query, apply } = useMemory(session, scope, search);
   const [health, showHealth] = useState(openHealth);
   const [changingHealth, setChangingHealth] = useState(false);
   const [draft, setDraft] = useState<Draft>();
@@ -99,19 +116,54 @@ function MemoryView({
   const page = query.data?.pages[0];
   const [basis, setBasis] =
     useState<
-      Pick<NonNullable<typeof page>, 'revision' | 'zone' | 'week_end'>
+      Pick<
+        NonNullable<typeof page>,
+        'revision' | 'generation' | 'zone' | 'week_end'
+      >
     >();
   function choose(next?: Draft) {
     onDirty(!!next);
     setBasis(
       next && page
-        ? { revision: page.revision, zone: page.zone, week_end: page.week_end }
+        ? {
+            revision: page.revision,
+            generation: page.generation,
+            zone: page.zone,
+            week_end: page.week_end,
+          }
         : undefined,
     );
     setDraft(next);
   }
+  // Never rebase an open review onto a newer projection, including a
+  // scheduled change that becomes effective without a new owner revision.
+  const stale =
+    !!basis &&
+    !!page &&
+    (basis.revision !== page.revision ||
+      basis.generation !== page.generation ||
+      basis.zone !== page.zone ||
+      basis.week_end !== page.week_end ||
+      (draft &&
+        'entry' in draft &&
+        !query.data?.pages.some((p) =>
+          p.entries.some(
+            (entry) =>
+              entry.target === draft.entry.target &&
+              entry.retired === draft.entry.retired &&
+              (!('field' in draft) ||
+                entry.fields.some(
+                  (f) =>
+                    f.dimension === draft.field.dimension &&
+                    f.weekly === draft.field.weekly &&
+                    f.since === draft.field.since &&
+                    f.pending === draft.field.pending &&
+                    f.effective === draft.field.effective,
+                )),
+          ),
+        )));
   async function save(change: Action) {
-    if (!page || saving || query.isFetching || error) return;
+    if (!page || saving || stale || query.isFetching || error) return;
     setSaving(true);
     onBusy(true);
     try {
@@ -153,16 +205,51 @@ function MemoryView({
       : query.isError
         ? 'error'
         : undefined);
-  if (failure)
+  function withSearch(content: ReactNode) {
+    if (scope !== 'personal') return content;
+    const label = t(($) => $.common.shell.topbar.search);
     return (
+      <>
+        <input
+          type="search"
+          aria-label={label}
+          placeholder={label}
+          maxLength={120}
+          autoComplete="off"
+          spellCheck={false}
+          disabled={saving || changingHealth}
+          value={input}
+          onChange={(event) => setInput(event.currentTarget.value)}
+        />
+        {content}
+      </>
+    );
+  }
+  if (term !== search.term)
+    return withSearch(<p role="status">{labels.loading}</p>);
+  if (failure)
+    return withSearch(
       <div role="alert" className="settings-error">
         {l[failure]}{' '}
         <button type="button" onClick={cancel}>
           {l.reload}
         </button>
+      </div>,
+    );
+  if (!page) return withSearch(<p role="status">{labels.loading}</p>);
+  if (stale && !saving)
+    return (
+      <div role="alert" className="settings-error">
+        {l.conflict}{' '}
+        <button
+          type="button"
+          disabled={query.isFetching}
+          onClick={() => choose()}
+        >
+          {l.reload}
+        </button>
       </div>
     );
-  if (!page) return <p role="status">{labels.loading}</p>;
   const entries = query.data?.pages.flatMap((p) => p.entries) ?? [];
   const busy = saving || query.isFetching;
   const showDate = (date: string, zone: string) =>
@@ -508,249 +595,281 @@ function MemoryView({
       </form>
     );
   }
-  return (
+  // These two small projections are already authorized and complete on
+  // page one. Search localized labels, never chat titles or excerpts.
+  const matches = (label: string) =>
+    label
+      .toLocaleLowerCase(i18n.language)
+      .includes(term.toLocaleLowerCase(i18n.language));
+  const statements =
+    declarations?.items.filter((item) =>
+      matches(statementName(item) + ' ' + time(item.minute)),
+    ) ?? [];
+  const deductions =
+    page.deductions?.filter((offer) =>
+      matches(offer.name + ' ' + l[offer.period]),
+    ) ?? [];
+  const common = declarations?.common_minute;
+  const showCommon = common != null && matches(l.common + ' ' + time(common));
+  return withSearch(
     <fieldset
       className="memory-list"
       disabled={busy || changingHealth}
       aria-busy={busy || changingHealth}
     >
-      <section>
-        <button
-          type="button"
-          className="settings-manage"
-          aria-expanded={health}
-          disabled={changingHealth}
-          onClick={() => showHealth(!health)}
-        >
-          {l.health}
-        </button>
-        {health && (
-          <HealthPermission
-            session={session}
-            onBusy={(v) => {
-              onBusy(v);
-              setChangingHealth(v);
-            }}
-          />
-        )}
-      </section>
-      <p>{l.intro}</p>
+      {!term && (
+        <section>
+          <button
+            type="button"
+            className="settings-manage"
+            aria-expanded={health}
+            disabled={changingHealth}
+            onClick={() => showHealth(!health)}
+          >
+            {l.health}
+          </button>
+          {health && (
+            <HealthPermission
+              session={session}
+              onBusy={(v) => {
+                onBusy(v);
+                setChangingHealth(v);
+              }}
+            />
+          )}
+        </section>
+      )}
+      {!term && <p>{l.intro}</p>}
       {declarations && (
         <>
-          <section>
-            <h3>{l.statements}</h3>
-            {!declarations.items.length && <p>{l.nothing}</p>}
-            {declarations.items.map((item) => (
-              <div
-                className="memory-field"
-                key={item.habit + ':' + item.condition}
-              >
-                <strong>
-                  {statementName(item)} · {time(item.minute)}
-                </strong>
-                <span>
-                  {item.source ? `${l.CHAT} · ${item.source}` : l.lost} ·{' '}
-                  {showDate(item.recorded, page.zone)}
-                </span>
-                {item.corrected && <span>{l.corrected}</span>}
-                <div className="memory-actions">
-                  {!declarations.restrictions.includes(item.habit) && (
+          {(!term || statements.length > 0) && (
+            <section>
+              <h3>{l.statements}</h3>
+              {!declarations.items.length && <p>{l.nothing}</p>}
+              {statements.map((item) => (
+                <div
+                  className="memory-field"
+                  key={item.habit + ':' + item.condition}
+                >
+                  <strong>
+                    {statementName(item)} · {time(item.minute)}
+                  </strong>
+                  <span>
+                    {item.source ? `${l.CHAT} · ${item.source}` : l.lost} ·{' '}
+                    {showDate(item.recorded, page.zone)}
+                  </span>
+                  {item.corrected && <span>{l.corrected}</span>}
+                  <div className="memory-actions">
+                    {!declarations.restrictions.includes(item.habit) && (
+                      <button
+                        type="button"
+                        className="settings-manage"
+                        onClick={() =>
+                          choose({
+                            kind: 'decision',
+                            operation: 'CORRECT',
+                            item,
+                          })
+                        }
+                      >
+                        {l.CORRECT}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="settings-manage"
                       onClick={() =>
-                        choose({ kind: 'decision', operation: 'CORRECT', item })
+                        choose({ kind: 'decision', operation: 'REMOVE', item })
                       }
                     >
-                      {l.CORRECT}
+                      {l.REMOVE}
                     </button>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+          {(!term || deductions.length > 0 || showCommon) && (
+            <section>
+              <h3>{l.deductions}</h3>
+              {deductions.map((offer) => (
+                <div key={offer.basis} className="memory-field">
+                  <strong>
+                    {offer.name} · {l[offer.period]}
+                  </strong>
+                  <span>
+                    {l.planChoices} · {offer.count}
+                  </span>
+                  <button
+                    type="button"
+                    className="settings-manage"
+                    disabled={busy}
+                    aria-label={l.adoptPeriod + ' · ' + offer.name}
+                    onClick={() => choose({ kind: 'adopt', offer })}
+                  >
+                    {l.adoptPeriod}
+                  </button>
+                </div>
+              ))}
+              {showCommon ? (
+                <p>
+                  {l.common} · {time(common)}
+                </p>
+              ) : (
+                !term && <p>{l.noCommon}</p>
+              )}
+              {!term && (
+                <button
+                  type="button"
+                  className="settings-manage"
+
+                  onClick={() =>
+                    choose({
+                      kind: 'decision',
+                      operation: declarations.rejected
+                        ? 'ALLOW_INFERENCE'
+                        : 'REJECT',
+                    })
+                  }
+                >
+                  {declarations.rejected ? l.ALLOW_INFERENCE : l.REJECT}
+                </button>
+              )}
+            </section>
+          )}
+          {!term && (
+            <section>
+              <h3>{l.restrictions}</h3>
+              <div className="memory-field">
+                <strong>
+                  {l.habitGroup}
+                  {declarations.habits_blocked && ' · ' + l.blocked}
+                </strong>
+                {!declarations.habits_blocked &&
+                  declarations.restrictions.length > 0 && (
+                    <span>
+                      {l.blocked} ·{' '}
+                      {declarations.restrictions.map((h) => l[h]).join(', ')}
+                    </span>
                   )}
+                {!declarations.habits_blocked && (
+                  <button
+                    type="button"
+                    className="settings-manage"
+                    aria-label={l.habitGroup + ' · ' + l.BLOCK_HABITS}
+                    onClick={() =>
+                      choose({
+                        kind: 'decision',
+                        group: 'habitGroup',
+                        operation: 'BLOCK_HABITS',
+                      })
+                    }
+                  >
+                    {l.BLOCK_HABITS}
+                  </button>
+                )}
+                {declarations.restrictions.length > 0 && (
                   <button
                     type="button"
                     className="settings-manage"
                     onClick={() =>
-                      choose({ kind: 'decision', operation: 'REMOVE', item })
+                      choose({
+                        kind: 'decision',
+                        group: 'habitGroup',
+                        operation: 'UNBLOCK_HABITS',
+                      })
                     }
                   >
-                    {l.REMOVE}
+                    {l.UNBLOCK_HABITS}
+                  </button>
+                )}
+              </div>
+              <div className="memory-field">
+                <strong>
+                  {l.periodGroup}
+                  {declarations.periods_blocked && ' · ' + l.blocked}
+                </strong>
+                <div className="memory-actions">
+                  <button
+                    type="button"
+                    className="settings-manage"
+                    aria-label={
+                      l.periodGroup +
+                      ' · ' +
+                      (declarations.periods_rejected
+                        ? l.ALLOW_PERIODS
+                        : l.REJECT_PERIODS)
+                    }
+                    onClick={() =>
+                      choose({
+                        kind: 'decision',
+                        group: 'periodGroup',
+                        operation: declarations.periods_rejected
+                          ? 'ALLOW_PERIODS'
+                          : 'REJECT_PERIODS',
+                      })
+                    }
+                  >
+                    {declarations.periods_rejected
+                      ? l.ALLOW_PERIODS
+                      : l.REJECT_PERIODS}
+                  </button>
+                  <button
+                    type="button"
+                    className="settings-manage"
+                    aria-label={
+                      l.periodGroup +
+                      ' · ' +
+                      (declarations.periods_blocked
+                        ? l.UNBLOCK_PERIODS
+                        : l.BLOCK_PERIODS)
+                    }
+                    onClick={() =>
+                      choose({
+                        kind: 'decision',
+                        group: 'periodGroup',
+                        operation: declarations.periods_blocked
+                          ? 'UNBLOCK_PERIODS'
+                          : 'BLOCK_PERIODS',
+                      })
+                    }
+                  >
+                    {declarations.periods_blocked
+                      ? l.UNBLOCK_PERIODS
+                      : l.BLOCK_PERIODS}
                   </button>
                 </div>
               </div>
-            ))}
-          </section>
-          <section>
-            <h3>{l.deductions}</h3>
-            {page.deductions?.map((offer) => (
-              <div key={offer.basis} className="memory-field">
+              <div className="memory-field">
                 <strong>
-                  {offer.name} · {l[offer.period]}
+                  {l.purchases}
+                  {declarations.purchases && ' · ' + l.blocked}
                 </strong>
-                <span>
-                  {l.planChoices} · {offer.count}
-                </span>
                 <button
                   type="button"
                   className="settings-manage"
-                  disabled={busy}
-                  aria-label={l.adoptPeriod + ' · ' + offer.name}
-                  onClick={() => choose({ kind: 'adopt', offer })}
+
+                  onClick={() =>
+                    declarations.purchases
+                      ? choose({
+                          kind: 'decision',
+                          operation: 'UNBLOCK_PURCHASE',
+                        })
+                      : decide({ operation: 'BLOCK_PURCHASE' })
+                  }
                 >
-                  {l.adoptPeriod}
+                  {declarations.purchases
+                    ? l.UNBLOCK_PURCHASE
+                    : l.BLOCK_PURCHASE}
                 </button>
               </div>
-            ))}
-            {declarations.common_minute != null ? (
-              <p>
-                {l.common} · {time(declarations.common_minute)}
-              </p>
-            ) : (
-              <p>{l.noCommon}</p>
-            )}
-            <button
-              type="button"
-              className="settings-manage"
-
-              onClick={() =>
-                choose({
-                  kind: 'decision',
-                  operation: declarations.rejected
-                    ? 'ALLOW_INFERENCE'
-                    : 'REJECT',
-                })
-              }
-            >
-              {declarations.rejected ? l.ALLOW_INFERENCE : l.REJECT}
-            </button>
-          </section>
-          <section>
-            <h3>{l.restrictions}</h3>
-            <div className="memory-field">
-              <strong>
-                {l.habitGroup}
-                {declarations.habits_blocked && ' · ' + l.blocked}
-              </strong>
-              {!declarations.habits_blocked &&
-                declarations.restrictions.length > 0 && (
-                  <span>
-                    {l.blocked} ·{' '}
-                    {declarations.restrictions.map((h) => l[h]).join(', ')}
-                  </span>
-                )}
-              {!declarations.habits_blocked && (
-                <button
-                  type="button"
-                  className="settings-manage"
-                  aria-label={l.habitGroup + ' · ' + l.BLOCK_HABITS}
-                  onClick={() =>
-                    choose({
-                      kind: 'decision',
-                      group: 'habitGroup',
-                      operation: 'BLOCK_HABITS',
-                    })
-                  }
-                >
-                  {l.BLOCK_HABITS}
-                </button>
-              )}
-              {declarations.restrictions.length > 0 && (
-                <button
-                  type="button"
-                  className="settings-manage"
-                  onClick={() =>
-                    choose({
-                      kind: 'decision',
-                      group: 'habitGroup',
-                      operation: 'UNBLOCK_HABITS',
-                    })
-                  }
-                >
-                  {l.UNBLOCK_HABITS}
-                </button>
-              )}
-            </div>
-            <div className="memory-field">
-              <strong>
-                {l.periodGroup}
-                {declarations.periods_blocked && ' · ' + l.blocked}
-              </strong>
-              <div className="memory-actions">
-                <button
-                  type="button"
-                  className="settings-manage"
-                  aria-label={
-                    l.periodGroup +
-                    ' · ' +
-                    (declarations.periods_rejected
-                      ? l.ALLOW_PERIODS
-                      : l.REJECT_PERIODS)
-                  }
-                  onClick={() =>
-                    choose({
-                      kind: 'decision',
-                      group: 'periodGroup',
-                      operation: declarations.periods_rejected
-                        ? 'ALLOW_PERIODS'
-                        : 'REJECT_PERIODS',
-                    })
-                  }
-                >
-                  {declarations.periods_rejected
-                    ? l.ALLOW_PERIODS
-                    : l.REJECT_PERIODS}
-                </button>
-                <button
-                  type="button"
-                  className="settings-manage"
-                  aria-label={
-                    l.periodGroup +
-                    ' · ' +
-                    (declarations.periods_blocked
-                      ? l.UNBLOCK_PERIODS
-                      : l.BLOCK_PERIODS)
-                  }
-                  onClick={() =>
-                    choose({
-                      kind: 'decision',
-                      group: 'periodGroup',
-                      operation: declarations.periods_blocked
-                        ? 'UNBLOCK_PERIODS'
-                        : 'BLOCK_PERIODS',
-                    })
-                  }
-                >
-                  {declarations.periods_blocked
-                    ? l.UNBLOCK_PERIODS
-                    : l.BLOCK_PERIODS}
-                </button>
-              </div>
-            </div>
-            <div className="memory-field">
-              <strong>
-                {l.purchases}
-                {declarations.purchases && ' · ' + l.blocked}
-              </strong>
-              <button
-                type="button"
-                className="settings-manage"
-
-                onClick={() =>
-                  declarations.purchases
-                    ? choose({
-                        kind: 'decision',
-                        operation: 'UNBLOCK_PURCHASE',
-                      })
-                    : decide({ operation: 'BLOCK_PURCHASE' })
-                }
-              >
-                {declarations.purchases ? l.UNBLOCK_PURCHASE : l.BLOCK_PURCHASE}
-              </button>
-            </div>
-          </section>
+            </section>
+          )}
         </>
       )}
 
       <div className="memory-actions">
-        {(!!entries.length || !!declarations?.items.length) && (
+        {!term && (!!entries.length || !!declarations?.items.length) && (
           <button
             type="button"
             className="settings-manage"
@@ -760,7 +879,12 @@ function MemoryView({
           </button>
         )}
       </div>
-      {!entries.length && <p role="status">{l.empty}</p>}
+      {!entries.length && !term && <p role="status">{l.empty}</p>}
+      {term &&
+        !entries.length &&
+        !statements.length &&
+        !deductions.length &&
+        !showCommon && <p role="status">{labels.notFound}</p>}
       {entries.map((entry) => (
         <section key={entry.target} aria-label={entry.name}>
           <h3>
@@ -882,7 +1006,7 @@ function MemoryView({
           {l.more}
         </button>
       )}
-    </fieldset>
+    </fieldset>,
   );
 }
 

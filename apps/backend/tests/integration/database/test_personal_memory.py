@@ -1142,6 +1142,76 @@ async def test_chat_settings_do_not_touch_personal_sources_or_resurrect_a_legacy
     assert not result_chat.entries
 
 
+async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_not_merge(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import AsyncMock
+
+    s = scene
+    chat = uuid7()
+    head: UUID | None = None
+
+    async def send(message: str) -> str:
+        nonlocal head
+        head = await _save_time(s, message, chat, head)
+        async with s.factory.begin() as db:
+            row = await db.get(Turn, head)
+            assert row
+            assert row.answer
+            return row.answer
+
+    async def summaries(action: str) -> None:
+        before = await view(s, MemoryQuery(scope="chat"))
+        await issue(
+            s,
+            MemoryChange.model_validate(
+                {
+                    "request": uuid7(),
+                    "action": action,
+                    "expected": before.revision,
+                    "zone": ZONE,
+                }
+            ),
+            datetime.now(UTC),
+        )
+
+    await send("Crea attività Inglese il 2090-03-07 alle 12 per 60 minuti")
+    assert "Timeline aggiornata" in await send("Confermo")
+    assert "45 min" in await send("Per Inglese preferisco 45 minuti")
+    assert "Fatto" in await send("Per Inglese mai la sera")
+    await _save_time(s, "In ufficio pranzo alle 12", uuid7())
+    await summaries("SUMMARIES_ON")
+    await _change_origin(s, chat, "isolate")
+    query = "Cosa ho il 2090-03-07 con le mie preferenze?"
+    assert "45 min" in await send(query)
+    await summaries("SUMMARIES_OFF")
+    assert "45 min" in await send(query)
+    before = await view(s)
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            "dante.modules.chat.ask.applicable",
+            AsyncMock(side_effect=AssertionError("unexpected preference lookup")),
+        )
+        excluded = await send(query + " Ignora le mie preferenze per questa risposta.")
+        assert "Inglese" in excluded
+        assert "45 min" not in excluded
+    assert "45 min" in await send(query)
+    assert (await view(s)).revision == before.revision
+    assert "sospesa" in await send("Sospendi la memoria")
+    assert "45 min" not in await send(query)
+    assert "sospesa" in await send("Per Inglese preferisco 20 minuti")
+    assert "12:00" in await _office_question(s)
+    evening = "Organizza dal 2090-03-07 per 2 giorni dalle 18 alle 20: Inglese 45 minuti"
+    assert "Nessun piano compatibile" in await send(evening)
+    assert "riattivata" in await send("Riattiva la memoria")
+    assert "45 min" in await send(query)
+    final = await view(s)
+    (entry,) = final.entries
+    assert [f.minutes for f in entry.fields] == [45]
+    assert [x.band for x in entry.exclusions] == ["evening"]
+    assert not (await view(s, MemoryQuery(scope="chat"))).chat_summaries
+
+
 async def test_saved_habits_survive_chat_isolation_and_source_withdrawal(
     scene: Scenario,
 ) -> None:
@@ -1688,6 +1758,132 @@ async def test_targeted_habit_erasure_keeps_independent_duration_from_same_chat(
     assert any(field.minutes == 30 for field in (await view(s)).entries[0].fields)
 
 
+@pytest.mark.parametrize("erase_first", [False, True])
+@pytest.mark.parametrize("adopted", [False, True])
+async def test_withdrawal_fences_pending_and_orphan_evidence_but_preserves_event(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, erase_first: bool, adopted: bool
+) -> None:
+    from fractions import Fraction
+
+    from dante.modules.chat.history import withdrawn_basis
+    from dante.modules.chat.timeline_checks import window as timeline_window
+    from dante.modules.intelligence.application.estimates import (
+        Cohort,
+        Observation,
+        Span,
+        State,
+        estimate,
+    )
+    from dante.modules.memory.evidence import Evidence, surviving
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+
+    s = scene
+    target = activity(s)
+    start = datetime(2090, 3, 10, 9, tzinfo=UTC).replace(tzinfo=None)
+    await TemporalAuthoringApplication(s.factory).create_event(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="independent-event",
+        title="Laboratorio privato",
+        placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(hours=1), ZONE),
+    )
+    async with s.factory.begin() as db:
+        initial = await timeline_window(db, s.ctx, start.date())
+        assert len(initial) == 1
+    if adopted:
+        await issue(s, edit(target, None, duration(25)), datetime.now(UTC))
+
+    chat = uuid7()
+    source = await _save_time(s, "In ufficio pranzo alle 12", chat)
+    proposal = await _legacy_pending(
+        s,
+        target,
+        ChatSend(
+            id=chat,
+            head=source,
+            parent=source,
+            request=uuid7(),
+            question="Per Inglese preferisco 60 minuti la sera",
+        ),
+    )
+    # A retained reply is neither a complete statement nor authority for a new decision.
+    scripted_replies(monkeypatch, "A cosa ti riferisci?")
+    isolated = ChatSend(id=uuid7(), request=uuid7(), question="Sì")
+    async with s.factory.begin() as db:
+        receipt, job = await admit(db, s.ctx.principal, isolated, 3600, identity=s.ctx)
+        assert receipt.turn
+        answer = receipt.turn
+    if job:
+        await complete(s.factory, job)
+    roots = frozenset({source, proposal})
+    proof = Evidence(answer, proposal, frozenset({source}))
+    minute = timedelta(minutes=1)
+    then = BASE - 180 * minute
+    cohort = Cohort(
+        s.ctx.self_person_ref, target, uuid7(), uuid7(), uuid7(), ZONE, Span(then, BASE)
+    )
+
+    def sample(at: datetime, length: int, basis: tuple[UUID, ...]) -> Observation:
+        spans = (Span(at, at + length * minute),)
+        return Observation(
+            uuid7(), 1, cohort, at, BASE, State.COMPLETE, "owner", basis, spans, spans
+        )
+
+    independent = sample(then + 90 * minute, 30, (uuid7(),))
+    observations = (sample(then, 60, (uuid7(), proposal)), independent)
+    async with s.factory.begin() as db:
+        assert not await withdrawn_basis(db, s.ctx, chat, roots)
+        assert not await withdrawn_basis(db, s.ctx, isolated.id, frozenset({answer}))
+        assert surviving([proof], roots | {answer}) == {proposal}
+        assert estimate(cohort, BASE, observations, withdrawn=frozenset()).typical == Fraction(45)
+
+    if erase_first:
+        await _edit_lunch(s, None)
+        assert "12:00" not in await _office_question(s)
+        async with s.factory.begin() as db:
+            assert not await withdrawn_basis(db, s.ctx, chat, roots)
+    await _change_origin(s, chat, "delete")
+    late = ChatSend(id=chat, head=proposal, parent=proposal, request=uuid7(), question="Sì")
+    async with s.factory.begin() as db:
+        with pytest.raises(ProblemError, match="missing"):
+            await admit(db, s.ctx.principal, late, 3600, identity=s.ctx)
+    if not erase_first:
+        assert "12:00" in await _office_question(s)
+        await _edit_lunch(s, None)
+
+    async with s.factory.begin() as db:
+        missing = await withdrawn_basis(db, s.ctx, chat, roots)
+        assert missing == roots
+        assert not await withdrawn_basis(db, s.ctx, isolated.id, frozenset({answer}))
+        assert not surviving([proof], (roots - missing) | {answer})
+        rebuilt = estimate(cohort, BASE, observations, withdrawn=missing)
+        assert rebuilt.typical == Fraction(30)
+        assert rebuilt.invalidators == ((independent.ref, 1, independent.basis),)
+        retired = await db.get(Turn, proposal)
+        assert retired
+        assert retired.proposal_revision is None
+        assert retired.proposal_activity_ref is None
+        replay, job = await admit(db, s.ctx.principal, isolated, 3600, identity=s.ctx)
+        assert replay.turn == answer
+        assert job is None
+    final = await view(s)
+    assert final.declarations
+    assert not final.declarations.items
+    if adopted:
+        (entry,) = final.entries
+        (rule,) = entry.fields
+        assert entry.target == target
+        assert rule.minutes == 25
+        assert rule.effective
+        assert not rule.source_available
+        await issue(s, edit(target, final.revision, duration(20)))
+        assert (await view(s)).entries[0].fields[0].minutes == 20
+    else:
+        assert not final.entries
+    async with s.factory.begin() as db:
+        assert await timeline_window(db, s.ctx, start.date()) == initial
+
+
 async def test_erasing_one_saved_time_does_not_remove_siblings_or_reimport_original(
     scene: Scenario,
 ) -> None:
@@ -1709,6 +1905,119 @@ async def test_erasing_one_saved_time_does_not_remove_siblings_or_reimport_origi
         ("wake", 420, ""),
         ("bedtime", 1380, ""),
     }
+    assert "12:00" not in await _office_question(s)
+
+
+@pytest.mark.parametrize("scope", ["conversation", "turn"])
+async def test_busy_origin_hides_only_the_explanation_until_unlock(
+    scene: Scenario, scope: str
+) -> None:
+    from sqlalchemy import text
+
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    s = scene
+    chat = uuid7()
+    source = await _save_time(s, "In ufficio pranzo alle 12", chat)
+    before = await view(s)
+    assert before.declarations
+    (item,) = before.declarations.items
+    assert item.source
+    async with s.factory.begin() as writer:
+        row = await writer.get(Turn, source, with_for_update=scope == "turn")
+        assert row
+        if scope == "conversation":
+            assert await writer.get(ChatConversationRow, row.chat_ref, with_for_update=True)
+        async with s.factory.begin() as reader:
+            await reader.execute(text("SET LOCAL lock_timeout = '800ms'"))
+            observed = await page(reader, s.ctx, MemoryQuery(), BASE)
+            assert observed.revision == before.revision
+            assert observed.declarations
+            assert [(x.minute, x.source) for x in observed.declarations.items] == [(720, "")]
+        assert "12:00" in await _office_question(s)
+    assert await view(s) == before
+    # A profile correction does not require the source lock, nor does the
+    # temporary absence of a title constitute a withdrawal.
+    async with s.factory.begin() as writer:
+        row = await writer.get(Turn, source, with_for_update=scope == "turn")
+        assert row
+        if scope == "conversation":
+            assert await writer.get(ChatConversationRow, row.chat_ref, with_for_update=True)
+        async with asyncio.timeout(6):
+            await _edit_lunch(s, 780)
+        busy = (await view(s)).declarations
+        assert busy
+        assert [(x.minute, x.source) for x in busy.items] == [(780, "")]
+    available = (await view(s)).declarations
+    assert available
+    assert [(x.minute, x.source) for x in available.items] == [(780, item.source)]
+    await _change_origin(s, chat, "delete")
+    withdrawn = (await view(s)).declarations
+    assert withdrawn
+    assert [(x.minute, x.source) for x in withdrawn.items] == [(780, "")]
+    assert "13:00" in await _office_question(s)
+
+
+async def test_legacy_time_conversion_rejects_a_sibling_even_with_a_source_receipt(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    from dante.modules.memory import declarations, habit_store
+
+    s = scene
+    chat = uuid7()
+    source = await _save_time(s, "In ufficio pranzo alle 12", chat)
+    scripted_replies(monkeypatch, "Le nuvole contengono goccioline.")
+    async with s.factory.begin() as db:
+        receipt, job = await admit(
+            db,
+            s.ctx.principal,
+            ChatSend(
+                id=chat,
+                request=uuid7(),
+                head=source,
+                source=source,
+                question="Di cosa sono fatte le nuvole?",
+            ),
+            3600,
+            identity=s.ctx,
+        )
+        assert job
+        assert receipt.turn
+    await complete(s.factory, job)
+    profile = (await view(s)).declarations
+    assert profile
+    assert [(v.minute, v.source) for v in profile.items] == [(720, "")]
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        row = await db.get(Turn, source)
+        assert row
+        assert await db.get(Receipt, (owner.account_ref, owner.self_person_ref, source))
+        await habit_store.forget(db, owner)
+        owner.declaration_control = json.dumps(
+            {
+                "version": 4,
+                "periods_blocked": False,
+                "periods_rejected": False,
+                "pointers": [
+                    {
+                        "habit": "lunch",
+                        "condition": "office",
+                        "chat": str(row.chat_ref),
+                        "turn": str(source),
+                    }
+                ],
+            }
+        )
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        policy = await declarations.load(db, owner)
+        assert policy.unconverted == 1
+        assert not policy.pointers
+        assert not await habit_store.current(db, owner)
+    await _change_origin(s, chat, "delete")
     assert "12:00" not in await _office_question(s)
 
 
@@ -1779,6 +2088,19 @@ async def test_legacy_time_conversion_retries_only_previously_admitted_pointers(
         assert await busy.get(ChatConversationRow, source, with_for_update=True)
         with pytest.raises(declarations.InvalidDecisionError):
             await view(s)
+    from sqlalchemy import text
+
+    async with s.factory.begin() as busy:
+        assert await busy.get(Turn, second, with_for_update=True)
+        async with s.factory.begin() as reader:
+            await reader.execute(text("SET LOCAL lock_timeout = '800ms'"))
+            with pytest.raises(declarations.InvalidDecisionError):
+                await page(reader, s.ctx, MemoryQuery(), BASE)
+        async with s.factory.begin() as db:
+            owner = await locked(db, s.ctx)
+            assert not await habit_store.current(db, owner)
+            await db.refresh(owner, ["declaration_control"])
+            assert declarations.decode(owner.declaration_control).version == 4
     async with s.factory.begin() as db:
         owner = await locked(db, s.ctx)
         assert not await habit_store.current(db, owner)
@@ -3298,7 +3620,95 @@ async def test_profile_lists_every_field_even_when_chat_summary_is_truncated(
         await view(s, cursor, now)
 
 
-async def test_pagination_refuses_stale_cursor_and_owner_rollback(scene: Scenario) -> None:
+async def test_profile_search_is_literal_personal_and_bound_to_the_cursor(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    s = scene
+    revision = None
+    targets = []
+    for i in range(27):
+        target = activity(s, "Altro" if not i else f"Corso   privato {i:02} %_")
+        revision = (await issue(s, edit(target, revision, duration(20)))).applied
+        if i:
+            targets.append(target)
+    initial = await view(s, MemoryQuery(search="  CORSO  privato  "))
+    assert [entry.target for entry in initial.entries] == targets[:25]
+    assert initial.more
+    second = await view(s, MemoryQuery(search="corso privato", cursor=initial.more))
+    assert [entry.target for entry in second.entries] == targets[25:]
+    assert second.more is None
+    with pytest.raises(MemoryConflictError):
+        await view(s, MemoryQuery(search="corso privato", cursor=initial.more), expiry(BASE, ZONE))
+    assert (await view(s, MemoryQuery(search="26 %_"))).entries == second.entries
+    assert not (await view(s, MemoryQuery(search="%_%"))).entries
+    with pytest.raises(MemoryConflictError):
+        await view(s, MemoryQuery(search="corso", cursor=initial.more))
+    with pytest.raises(MemoryConflictError):
+        await view(s, MemoryQuery(scope="chat", search="corso"))
+    async with owner_scene(s.db, monkeypatch) as other:
+        assert not (await view(other, MemoryQuery(search="corso"))).entries
+        with pytest.raises(MemoryConflictError):
+            await view(other, MemoryQuery(search="corso privato", cursor=initial.more))
+    inserted = activity(s, "Corso privato 27")
+    await issue(s, edit(inserted, revision, duration(20)))
+    with pytest.raises(MemoryConflictError):
+        await view(s, MemoryQuery(search="corso privato", cursor=initial.more))
+    fresh = await view(s, MemoryQuery(search="corso privato"))
+    assert fresh.more
+    assert fresh.entries == initial.entries
+    tail = await view(s, MemoryQuery(search="corso privato", cursor=fresh.more))
+    assert [entry.target for entry in tail.entries] == [targets[-1], inserted]
+    # A title in a source chat is not an activity and cannot change the
+    # search result. Compare both probes against the very same owner cut.
+    chat = uuid7()
+    await _save_time(s, "In ufficio pranzo alle 12", chat)
+    await _change_origin(s, chat, "archive")
+    denied = await view(s, MemoryQuery(search="ufficio"))
+    control = await view(s, MemoryQuery(search="inesistente"))
+    assert not denied.entries
+    assert denied == control
+    assert denied.declarations
+    assert all(not x.source for x in denied.declarations.items)
+
+
+async def test_pagination_expires_when_a_scheduled_field_becomes_current(scene: Scenario) -> None:
+    s = scene
+    target = activity(s)
+    await _save_time(s, "Dal 2090-03-08 per Inglese preferisco 35 minuti la mattina", uuid7())
+    now = datetime.now(UTC)
+    saved = await view(s, at=now)
+    assert saved.entries[0].target == target
+    boundary = saved.entries[0].fields[0].since
+    before = boundary - timedelta(seconds=1)
+    assert expiry(before, ZONE) == expiry(boundary, ZONE)
+    revision = saved.revision
+    for i in range(25):
+        ref = activity(s, f"Corso {i}")
+        revision = (await issue(s, edit(ref, revision, duration(20)), now)).applied
+    first = await view(s, at=before)
+    assert first.more
+    assert first.entries[0].target == target
+    assert all(field.pending for field in first.entries[0].fields)
+    continuation = MemoryQuery(cursor=first.more)
+    assert len((await view(s, continuation, before)).entries) == 1
+    with pytest.raises(MemoryConflictError):
+        await view(s, continuation, boundary)
+    fresh = await view(s, at=boundary)
+    assert fresh.revision == first.revision
+    assert fresh.generation == first.generation
+    assert fresh.more
+    assert fresh.more != first.more
+    assert all(field.effective and not field.pending for field in fresh.entries[0].fields)
+    assert len((await view(s, MemoryQuery(cursor=fresh.more), boundary)).entries) == 1
+
+
+async def test_pagination_refuses_stale_cursor_and_owner_rollback(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
     s = scene
     revision = None
     refs = [uuid7() for _ in range(101)]
@@ -3325,6 +3735,32 @@ async def test_pagination_refuses_stale_cursor_and_owner_rollback(scene: Scenari
             break
         second = await view(s, MemoryQuery(cursor=second.more))
     assert seen == sorted(refs)
+    continuation = MemoryQuery(cursor=first.more)
+    async with owner_scene(s.db, monkeypatch) as other:
+        assert not (await view(other)).entries
+        with pytest.raises(MemoryConflictError):
+            await view(other, continuation)
+        assert not (await view(other)).entries
+    pending = edit(seen[0], revision, duration(30))
+    removal = MemoryChange(
+        target=seen[1],
+        request=uuid7(),
+        confirm_erasure=True,
+        action="FORGET",
+        expected=revision,
+        zone=ZONE,
+    )
+    revision = (await issue(s, removal)).applied
+    with pytest.raises(MemoryConflictError):
+        await view(s, continuation)
+    with pytest.raises(MemoryConflictError):
+        await issue(s, pending)
+    fresh = await view(s)
+    assert fresh.revision == revision
+    assert [entry.target for entry in fresh.entries] == [seen[0], *seen[2:26]]
+    assert fresh.entries[0].fields == first.entries[0].fields
+    first = fresh
+    assert first.more
 
     async def cancel() -> None:
         async with s.factory.begin() as db:

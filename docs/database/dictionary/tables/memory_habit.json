@@ -326,7 +326,7 @@
     "material_state_behavior": null,
     "current_binding": "Account and self person under context serialization.",
     "chronology": "Generation of the canonical mutation.",
-    "immutability_policy": "No runtime update of recorded evidence."
+    "immutability_policy": "Only the current personal time and correction metadata can change. Identity, scope and semantic version remain fixed."
   },
   "lifecycle": {
     "retention": "Current self-reported civil time per habit and situation, independent of chat retention.",
@@ -348,6 +348,18 @@
         "grantee": "dante_runtime",
         "privilege": "INSERT",
         "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "revision",
+          "minute",
+          "generation",
+          "saved_at",
+          "corrected"
+        ],
         "grant_option": false
       },
       {

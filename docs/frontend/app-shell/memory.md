@@ -2,13 +2,13 @@
 
 **Orari salvati · D1.** [Separazione fra chat e dati personali](../../architecture/personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1). La cancellazione di una chat lascia gestibili tutte le informazioni già salvate. Quando manca la fonte, il profilo indica «Chat di origine non disponibile». La correzione e la rimozione restano accessibili. [Verifiche richieste](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d1). Le indicazioni seguenti descrivono il comportamento di destinazione salvo dove indicato.
 
-Per il disegno della consultazione estesa vedere [45.10](../../architecture/personal-knowledge/45-personal-knowledge-hld/10-gestione.md) e [K39–42](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md). Le nuove viste e le operazioni massive rimangono proposte. Questa pagina descrive il comportamento del candidato.
+Per il disegno della consultazione estesa vedere [45.10](../../architecture/personal-knowledge/45-personal-knowledge-hld/10-gestione.md) e [K39–42](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md). I filtri aggiuntivi e la selezione multipla sono rinviati per scelta del proprietario. Questa pagina descrive il comportamento del candidato.
 
 [Home e chat](../home/chat.md) · [Controlli della memoria](../../architecture/ai/43-low-level-design/09-controllo.md#c09-13) · [Stato H09](../../workstreams/44-implementation-plan/registro.md#memoria-h09)
 
 ## Sincronizzazione con la chat
 
-Un comando di memoria concluso segnala la rilettura con `X-Dante-Chat-Sync: memory`. Al recupero di una risposta persa vale `sync` di [chatTurnOutcome](../../architecture/ai/43-low-level-design/chat-home.md). La scheda aperta rilegge le preferenze della sessione corrente. Una modifica già avviata resta legata alla revisione, al fuso e, se necessario, alla settimana mostrati all’apertura. Un aggiornamento concorrente non sposta automaticamente la conferma sulla nuova versione.
+Un comando di memoria concluso segnala la rilettura con `X-Dante-Chat-Sync: memory`. Al recupero di una risposta persa vale `sync` di [chatTurnOutcome](../../architecture/ai/43-low-level-design/chat-home.md). La scheda aperta rilegge le preferenze della sessione corrente. Una modifica già avviata resta legata alla revisione, al fuso e, se necessario, alla settimana mostrati all’apertura. Se durante la modifica cambia la versione, il fuso, la settimana o l’efficacia del campo selezionato, la vecchia bozza non può essere inviata. «Ricarica memoria» riporta alla vista aggiornata, dove puoi scegliere di nuovo la voce se è ancora disponibile.
 
 ## Come funziona in chat
 
@@ -22,7 +22,9 @@ Per gli orari, «Oggi mi sono alzato alle 9» riguarda un episodio. «Di solito 
 
 **Account → Profilo → Conoscenza personale** mostra le informazioni della persona, le regole adottate e i comandi per correggere o rimuovere i dati. Puoi arrivarci anche dopo aver eliminato la conversazione. Le notifiche e i monitoraggi restano in [Notifiche](notifications.md).
 
-Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della registrazione ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati. Una continuazione vale solo nella sessione e nella settimana della lettura iniziale. Il profilo rifiuta di unire pagine con revisioni, generazioni, fusi, scadenze settimanali o stati di pausa diversi.
+In **Account → Profilo → Conoscenza personale**, «Cerca» trova le attività per nome anche oltre la pagina visibile. Puoi anche cercare l’etichetta di un orario, la sua condizione, l’ora o il nome di una deduzione. Titoli e messaggi delle chat non partecipano alla ricerca. Svuota il campo per tornare alla lista completa e ai comandi generali. La ricerca rimane separata da Impostazioni → Memoria e dalla chat.
+
+Per ogni attività la vista indica durata in minuti e fascia oraria, regola di base o eccezione, stato d’uso, origine, momento della registrazione ed eventuale scadenza con fuso. Una chat eliminata non è più disponibile come fonte. Un’attività ritirata resta identificabile per la rimozione e non partecipa alla personalizzazione. L’elenco mostra 25 attività per pagina e permette di caricare le successive. La chat riassume fino a 100 campi, con indicazione di altri risultati. Una continuazione vale solo nella sessione e nella settimana della lettura iniziale. Se nel frattempo entra in vigore una preferenza o scade un’eccezione, anche in un altro fuso, il server richiede di rileggere dalla prima pagina. Il profilo rifiuta di unire pagine con revisioni, generazioni, fusi, scadenze settimanali o stati di pausa diversi.
 
 Il cambio di account, di sessione o di sezione tra profilo e memoria delle chat chiude la bozza e l’eventuale conferma precedente. Una risposta tardiva della vecchia sessione non può ripopolare il nuovo editor.
 

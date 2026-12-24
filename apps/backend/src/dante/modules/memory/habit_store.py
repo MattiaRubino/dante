@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid7
 
-from sqlalchemy import delete, insert, select, text
+from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.platform.database.mappings.application_context import (
@@ -61,8 +61,10 @@ async def title(db: AsyncSession, value: Value) -> str:
           SELECT c.chat_ref,c.head_ref,c.title,o.turn_ref
           FROM dante.memory_habit_origin o
           JOIN dante.chat_conversation c USING(account_ref,chat_ref)
+          JOIN dante.chat_turn original ON original.chat_ref=o.chat_ref AND original.turn_ref=o.turn_ref
           WHERE o.account_ref=:account AND o.self_person_ref=:person
             AND o.entry_ref=:entry AND o.revision=:revision AND NOT c.deleted AND NOT c.archived
+          FOR SHARE OF c,original SKIP LOCKED
         ), lineage AS (
           SELECT t.chat_ref,t.turn_ref,t.parent_ref,t.status FROM dante.chat_turn t
           JOIN source s ON s.chat_ref=t.chat_ref AND s.head_ref=t.turn_ref
@@ -103,6 +105,33 @@ async def unlink(db: AsyncSession, owner: Owner, chat: UUID) -> None:
             Origin.chat_ref == chat,
         )
     )
+
+
+async def correct(
+    db: AsyncSession, owner: Owner, value: Value, minute: int, revision: UUID, saved: datetime
+) -> None:
+    """Keep the original link if present. Never reacquire its chat during profile edits."""
+    changed = await db.scalar(
+        update(Value)
+        .where(
+            Value.account_ref == owner.account_ref,
+            Value.self_person_ref == owner.self_person_ref,
+            Value.entry_ref == value.entry_ref,
+            Value.revision == value.revision,
+            Value.semantic_version == 1,
+            Value.generation <= owner.memory_generation,
+        )
+        .values(
+            minute=minute,
+            revision=revision,
+            generation=owner.memory_generation,
+            saved_at=saved,
+            corrected=True,
+        )
+        .returning(Value.entry_ref)
+    )
+    if changed != value.entry_ref:
+        raise ValueError("stale_habit")
 
 
 async def save(

@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261224_227` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261224_228` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -18,6 +18,8 @@
 Revision `20261223_224` extends the value constraint on [activity_preference](dictionary/tables/activity_preference.json). A permanent EXCLUDE row has its own dimension per civil band. Duration, preferred start, weekly overrides and their source links remain independent. Owner revisions, the activity availability trigger and existing privileges still apply. The schema counts do not change. Drain old readers before enabling writes. Deploy the forward migration and matching readers together. Downgrading would lose the meaning of existing restrictions.
 
 ## Personal times and optional origin
+
+Revision `20261224_228` lets the owner correct [a saved time](dictionary/tables/memory_habit.json) without waiting on the original conversation or turn. Apply before enabling the new writer. The runtime can update only the current minute, revision, generation, timestamp and correction flag. The [optional link](dictionary/tables/memory_habit_origin.json) follows the revision by foreign key cascade. It cannot be edited directly or recreated by correction. The upgrade retains existing rows and validates the new constraint in the same transaction. Allow for the table locks during deployment. Object counts are unchanged.
 
 Revision `20261224_227` separates retention while paused from withdrawal. Both deny active use. Previous grants and denials retain their exact scope, with no automatic resume. Deploy the new writers with the schema, as earlier writers cannot represent pause or resume.
 

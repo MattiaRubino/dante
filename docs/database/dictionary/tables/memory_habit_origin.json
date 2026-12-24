@@ -149,7 +149,7 @@
           ]
         },
         "on_delete": "CASCADE",
-        "on_update": "NO ACTION",
+        "on_update": "CASCADE",
         "match_type": "SIMPLE",
         "deferrable": false,
         "initially": "NOT DEFERRABLE",
@@ -278,7 +278,7 @@
     "material_state_behavior": null,
     "current_binding": "Account and self person under context serialization.",
     "chronology": "Generation of the canonical mutation.",
-    "immutability_policy": "No runtime update of recorded evidence."
+    "immutability_policy": "No direct runtime update. The parent revision follows a profile correction by cascade. A missing link is never recreated."
   },
   "lifecycle": {
     "retention": "Optional private explanation for one exact habit version. Never a source of personal values.",
