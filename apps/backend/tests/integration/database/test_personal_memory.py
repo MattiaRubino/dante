@@ -1301,7 +1301,41 @@ async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_
 ) -> None:
     from unittest.mock import AsyncMock
 
+    from dante.modules.memory import health_constraints as policy
+
     s = scene
+    second = await _second_session(s)
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    grant = await _health_choice(s, "grant", None)
+    version = await _persist(s, _protected_change(grant), keys)
+    proposal = policy.Proposal(grant, uuid7(), uuid7(), BASE, BASE + DAY, version)
+
+    async def assess(query: policy.Proposal) -> policy.Result:
+        async with second.factory.begin() as db:
+            return await store.assess(
+                db,
+                second.ctx,
+                3600,
+                query,
+                keys=keys,
+                purpose="health_proposals",
+                recipient="self",
+                comparison=store.Comparison(query, True, (store.Finding(version, "incompatible"),)),
+            )
+
+    async def recall(title: str) -> str:
+        key = uuid7()
+        await _save_time(second, f'Riassumi la chat "{title}"', key)
+        async with second.factory.begin() as db:
+            projected = await window(
+                db,
+                second.ctx.principal.account_ref,
+                ChatWindow(id=key),
+                session=second.ctx.principal.auth_session_ref,
+                ctx=second.ctx,
+            )
+            return projected.turns[-1].answer or ""
+
     chat = uuid7()
     head: UUID | None = None
 
@@ -1334,11 +1368,40 @@ async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_
     assert "45 min" in await send("Per Inglese preferisco 45 minuti")
     assert "Fatto" in await send("Per Inglese mai la sera")
     await _save_time(s, "In ufficio pranzo alle 12", uuid7())
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+
+    for day in (10, 11):
+        start = datetime(2090, 3, day, 9, tzinfo=UTC).replace(tzinfo=None)
+        await TemporalAuthoringApplication(s.factory).create_event(
+            self_person_ref=s.ctx.self_person_ref,
+            operation_id=f"course-{day}",
+            title="Laboratorio privato",
+            placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(hours=1), ZONE),
+        )
+    allowed = "Quali corsi ho il 2090-03-10?"
+    paused = "Quali corsi ho il 2090-03-11?"
     await summaries("SUMMARIES_ON")
+    await _save_time(s, allowed, uuid7())
+    assert "corsi e lezioni" in await recall(allowed)
     await _change_origin(s, chat, "isolate")
     query = "Cosa ho il 2090-03-07 con le mie preferenze?"
     assert "45 min" in await send(query)
+    assert "corsi e lezioni" not in await send(f'Riassumi la chat "{allowed}"')
+    assert head
+    async with s.factory.begin() as db:
+        isolated = await window(
+            db,
+            s.ctx.principal.account_ref,
+            ChatWindow(id=chat),
+            session=s.ctx.principal.auth_session_ref,
+            ctx=s.ctx,
+        )
+        assert isolated.item.isolated
+        assert "corsi e lezioni" not in (isolated.turns[-1].answer or "")
     await summaries("SUMMARIES_OFF")
+    assert "corsi e lezioni" not in await recall(allowed)
+    assert await assess(proposal) == "EXCLUDE"
     assert "45 min" in await send(query)
     before = await view(s)
     with monkeypatch.context() as patch:
@@ -1354,7 +1417,12 @@ async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_
     assert "sospesa" in await send("Sospendi la memoria")
     assert "45 min" not in await send(query)
     assert "sospesa" in await send("Per Inglese preferisco 20 minuti")
-    assert "12:00" in await _office_question(s)
+    paused_turn = await _save_time(second, paused, uuid7())
+    async with s.factory.begin() as db:
+        blocked = await db.get(Turn, paused_turn)
+        assert blocked
+        assert "course_list" in (blocked.timeline_action or "")
+    assert "12:00" in await _office_question(second)
     evening = "Organizza dal 2090-03-07 per 2 giorni dalle 18 alle 20: Inglese 45 minuti"
     assert "Nessun piano compatibile" in await send(evening)
     assert "riattivata" in await send("Riattiva la memoria")
@@ -1364,6 +1432,32 @@ async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_
     assert [f.minutes for f in entry.fields] == [45]
     assert [x.band for x in entry.exclusions] == ["evening"]
     assert not (await view(s, MemoryQuery(scope="chat"))).chat_summaries
+    await summaries("SUMMARIES_ON")
+    assert "corsi e lezioni" not in await recall(paused)
+    assert "corsi e lezioni" in await recall(allowed)
+    frozen = await _health_choice(s, "pause", grant)
+    with pytest.raises(MemoryConflictError):
+        await assess(proposal)
+    assert "45 min" in await send(query)
+    assert "Nessun piano compatibile" in await send(evening)
+    active = await _health_choice(s, "resume", frozen)
+    with pytest.raises(MemoryConflictError):
+        await assess(proposal)
+    assert await assess(replace(proposal, permission=active)) == "EXCLUDE"
+
+    seen = scripted_replies(monkeypatch, "Le nuvole contengono goccioline.")
+    request = ChatSend(
+        id=chat, request=uuid7(), head=head, parent=head, question="Di cosa sono fatte le nuvole?"
+    )
+    async with s.factory.begin() as db:
+        _, job = await admit(db, s.ctx.principal, request, 3600, identity=s.ctx)
+        assert job
+    await complete(s.factory, job)
+    (packet,) = seen
+    assert [m.content for m in packet.messages if m.role == "user"] == [request.question]
+    assert "20 minuti" not in str(packet)
+    assert str(version) not in str(packet)
+    assert [f.minutes for f in (await view(second)).entries[0].fields] == [45]
 
 
 async def test_saved_habits_survive_chat_isolation_and_source_withdrawal(
@@ -2818,6 +2912,29 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
         assert not raw.timeline_action
     from dante.modules.chat.history import withdrawn_basis
     from dante.platform.database.mappings.chat import ChatConversationRow
+
+    async with s.factory.begin() as reader:
+        prior_dest = await reader.scalar(
+            select(ChatConversationRow).where(ChatConversationRow.client_ref == dest)
+        )
+        assert prior_dest
+        revision = prior_dest.revision
+        await control(dest, "archive")
+        archived = await window(
+            reader, owner, ChatWindow(id=dest), session=s.ctx.principal.auth_session_ref, ctx=s.ctx
+        )
+        assert archived.item.archived
+        assert archived.item.revision > revision
+        assert "corsi e lezioni" not in (archived.turns[-1].answer or "")
+        with pytest.raises(ProblemError, match="conflict"):
+            await change(
+                reader,
+                owner,
+                ChatChange(id=dest, action="pin", revision=revision, turn=heads[dest]),
+            )
+    await control(dest, "restore")
+    await send(dest, request)
+    assert "corsi e lezioni" in await show()
 
     first = heads[source]
     async with s.factory.begin() as reader:

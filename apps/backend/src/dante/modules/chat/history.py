@@ -60,6 +60,9 @@ async def owned(db: AsyncSession, owner: UUID, key: UUID) -> Conversation | None
         await db.scalars(
             select(Conversation)
             .where(Conversation.account_ref == owner, Conversation.client_ref == key)
+            # A preflight lookup can predate an archive, withdrawal or branch
+            # change. Use the revision actually locked for both reads and writes.
+            .execution_options(populate_existing=True)
             .with_for_update()
         )
     ).one_or_none()

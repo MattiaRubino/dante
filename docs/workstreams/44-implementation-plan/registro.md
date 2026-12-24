@@ -26,7 +26,7 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alla [verifica dello scopo](#ordine-pk19), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino ai [permessi dei lettori di Home](#lettori-pk30), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -36,22 +36,43 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alla [veri
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
 | **Chat AI** | **723** | **265** | **4** | **303** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 9 | 19 | 57 | 50 | 0 |
-| **Conoscenza personale** | **183** | **9** | **19** | **96** | **59** | **0** |
-| **Totale** | **906** | **274** | **23** | **399** | **210** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 9 | 20 | 56 | 50 | 0 |
+| **Conoscenza personale** | **183** | **9** | **20** | **95** | **59** | **0** |
+| **Totale** | **906** | **274** | **24** | **398** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 151 | 11 | 83 | 2 | 0 | 96 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 151 | 12 | 82 | 2 | 0 | 96 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **274** | **23** | **399** | **210** | **0** | **632** |
+| **Totale** | **723** | **183** | **906** | **274** | **24** | **398** | **210** | **0** | **632** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="lettori-pk30"></a>
+
+### Tappa 1 · Permessi dei lettori di Home
+
+**Scarto su `3d909f63d` · PK30 e AC08-08.** Il blocco sulla conversazione di destinazione non richiede esplicitamente di aggiornare l’identità già caricata nella sessione. Archiviare da una seconda connessione, controllare stato e sintesi visibili, rifiutare un comando emesso sulla revisione precedente. Nello scenario PK30 confrontare nella stessa sequenza il piano, la lettura delle preferenze, il dato personale ammesso, le sintesi, la richiesta al modello e il confronto protetto locale.
+
+**Esito AC08-08.** [Cronologia](../../../apps/backend/src/dante/modules/chat/history.py) · `test_topic_summary_requires_bilateral_access_and_live_source`. Il lettore conservava la revisione precedente anche dopo l’acquisizione del lock. Nella stessa sessione che aveva precaricato la destinazione ora compaiono archivio e revisione aggiornata. La sintesi non viene proiettata e il tentativo di fissare la chat sulla vecchia revisione riceve conflitto. Dopo il ripristino, una nuova richiesta ammessa presenta di nuovo gli argomenti.
+
+**Esito PK30 lato servizi.** [Prova su PostgreSQL](../../../apps/backend/tests/integration/database/test_personal_memory.py) `test_isolation_summary_pause_single_exclusion_and_preference_pause_do_not_merge`. Due sessioni dello stesso titolare, due giornate con un laboratorio ciascuna. Sintesi ammessa fuori dalla chat isolata e assente al suo interno, poi disabilitata anche fuori. Esclusione della preferenza per una sola domanda senza lettura del campo, 45 minuti alla domanda seguente. In pausa, orario personale delle 12 e divieto serale efficaci, preferenza dei 20 minuti respinta. Alla ripresa tornano i 45 minuti. Solo dopo l’abilitazione separata delle sintesi torna la giornata ammessa. Quella chiesta in pausa resta esclusa, pur essendo una lettura effettiva di corsi.
+
+Il confronto sintetico protetto resta utilizzabile a sintesi spente. Una pausa della salute blocca il riuso e conserva la preferenza di durata e il divieto del piano. La riattivazione esige la nuova revisione del permesso. Il trasporto simulato riceve soltanto la domanda ordinaria come messaggio utente, senza il valore escluso o la revisione protetta. PK30 passa a IMPLEMENTED. Restano le [varianti trasversali D1](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d1) e il controllo sui dispositivi effettivi. H08, H09, G09 e le famiglie F06/F08 della conoscenza personale conservano il proprio perimetro aperto. Nessun nuovo requisito o riapertura residua. Prossima prova PK22 sul canale applicativo di Home e Profilo con risposta persa, rettifica da seconda sessione e riinvio.
+
+**Prove su `3d909f63d` più modifiche locali.** WSL Ubuntu, PostgreSQL 18.6 isolato, schema `20261224_229`. Da `apps/backend` primo comando inizialmente 2 FAIL, uno sullo stato archiviato, l’altro per la mancanza di un corso nella fixture. Dopo correzione e controllo positivo dei corsi 2 PASS, 105 esclusi. Secondo comando 26 PASS, 139 esclusi. Nessun errore nelle regressioni di ramo, ammissione, isolamento, ritiro e protezione.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py -k 'isolation_summary_pause or topic_summary_requires'
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_{personal_memory,home_chat}.py -k 'isolation_summary_pause or topic_summary_requires or protected_intake_checks_branch or protected_store_serializes or protected_store_two_sessions or live_day_and_confirmed_memory or loss_of_read_basis or history_pressure or proposal_continuation_replay or clarification_resumes or active_session or revoked_entry or withdrawal_fences_pending or profile_requires_live_provenance or corrected_lunch or recovered_search or competing_habit or protected_source_cannot_change or outcome_scopes_request or chat_settings or pending_claim or personal_time_survives'
+```
+
+Ruff check, format --check e mypy su cronologia, sintesi e test della memoria PASS. E2E e B14 NOT_RUN.
 
 <a id="ordine-pk19"></a>
 
@@ -1996,7 +2017,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK27](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 4 | IN PROGRESS | K01, K10 | [Accesso](#pk-accesso) | [D5 sintetico](#f08-persistenza) · Secondo account respinto dal servizio. Restano log, worker e ruolo proprietario. |
 | [PK28](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 4 | IN PROGRESS | K07–09 | [Ripresa](#pk-ripresa) | Indice obsoleto · Unire invalidazione persa, interruzione dopo commit e doppia consegna. |
 | [PK29](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 4 | IN PROGRESS | K12 | [Ripresa](#pk-ripresa) | [D5 sintetico](#f08-persistenza) · Reinserimento di una voce ritirata rifiutato. Provare la riapertura con autorità indipendente ripristinata. |
-| [PK30](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K01, K04, K09 | [Orari](#pk-orari) | [Ingresso F08](#f08-ingresso) · [Cinque condizioni](#cinque-condizioni), conferma del permesso, chat isolata e pausa F08. Resta prova combinata con i lettori finali. |
+| [PK30](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K01, K04, K09 | [Orari](#pk-orari) | [Lettori di Home](#lettori-pk30) · [Cinque condizioni](#cinque-condizioni) e [pausa F08](#f08-ingresso), nessun recupero retroattivo osservato. Restano le varianti D1 sui dispositivi. |
 | [PK31](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 4 | TODO | K09–10, K12 | [Ripresa](#pk-ripresa) | Esportazione · Dimostrare interdizione locale e copia esterna pendente senza dichiarare la bonifica conclusa. |
 | [PK32](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 4 | IN PROGRESS | K06, K08–09 | [Prove](#pk-prove) | Correzione in catena · Seguire sintesi, indice, stima, suggerimento e rientro senza nuovi voti. |
 | [PK33](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K02, K04, K12 | [Orari](#pk-orari) | [Ingresso F08](#f08-ingresso) · [Compatibilità v4](#ingresso-personale) e riinvio F08 senza riestrazione anche dopo rettifica e oblio. Resta la qualificazione dei produttori effettivi. |
