@@ -7,7 +7,12 @@ from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
-from dante.modules.memory.owner import chat_result, withdraw_chat
+from dante.modules.memory.owner import (
+    MemoryConflictError,
+    chat_result,
+    prepare_chat_transition,
+    withdraw_chat,
+)
 from dante.modules.watches.authority import Authority, WorkError
 from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
@@ -474,13 +479,20 @@ async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
             raise problem("title", 422)
         c.title = m.title
     elif m.action in ("archive", "restore"):
+        try:
+            await prepare_chat_transition(db, owner)
+        except MemoryConflictError as exc:
+            raise problem("conflict") from exc
         c.archived = m.action == "archive"
     elif m.action in ("pin", "unpin"):
         c.pinned = m.action == "pin"
     elif m.action in ("isolate", "unisolate"):
         c.isolated = m.action == "isolate"
     elif m.action == "delete":
-        await withdraw_chat(db, owner, c.chat_ref, datetime.now(UTC))
+        try:
+            await withdraw_chat(db, owner, c.chat_ref, datetime.now(UTC))
+        except MemoryConflictError as exc:
+            raise problem("conflict") from exc
         c.deleted = True
         c.title = ""
         c.head_ref = c.read_ref = None

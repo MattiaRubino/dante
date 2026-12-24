@@ -75,7 +75,7 @@ export const shell = {
       'Su richiesta, mostra gli argomenti della parte accessibile di una chat. Le chat isolate non ricevono né forniscono sintesi. La pausa sospende anche questa funzione.',
     title: 'Memoria',
     intro:
-      'Qui puoi consultare e correggere le informazioni personali che Dante usa nelle tue chat. Le dichiarazioni restano legate alla fonte. Puoi rifiutare le deduzioni e vietare nuovi salvataggi per tipo di informazione.',
+      'Qui puoi consultare e correggere le informazioni personali che Dante usa nelle tue chat. Gli orari salvati restano disponibili anche se elimini la chat. Puoi rifiutare le deduzioni e vietare nuovi salvataggi per tipo di informazione.',
     paused:
       'La memoria è in pausa. Puoi consultare o rimuovere le preferenze. I divieti orari restano attivi nei piani settimanali.',
     pause: 'Metti in pausa',

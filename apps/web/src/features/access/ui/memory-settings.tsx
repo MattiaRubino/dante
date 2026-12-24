@@ -288,7 +288,8 @@ export function MemorySettings({
         {group && <p>{l[group]}</p>}
         {item && (
           <p>
-            {statementName(item)} · {time(item.minute)} · {item.source}
+            {statementName(item)} · {time(item.minute)} ·{' '}
+            {item.source || l.lost}
           </p>
         )}
         {operation === 'CORRECT' && item ? (
@@ -493,7 +494,7 @@ export function MemorySettings({
                   {statementName(item)} · {time(item.minute)}
                 </strong>
                 <span>
-                  {l.CHAT} · {item.source} ·{' '}
+                  {item.source ? `${l.CHAT} · ${item.source}` : l.lost} ·{' '}
                   {showDate(item.recorded, page.zone)}
                 </span>
                 {item.corrected && <span>{l.corrected}</span>}

@@ -1,0 +1,326 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.memory_habit_origin",
+    "type": "table",
+    "schema": "dante",
+    "name": "memory_habit_origin",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Optional private explanation for one exact habit version. Never a source of personal values.",
+  "classification": {
+    "persistence_role": "memory_habit_origin",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/09-regole.md",
+      "docs/architecture/ai/43-low-level-design/09-controllo.md",
+      "docs/architecture/ai/43-low-level-design/dati-personali.md",
+      "docs/architecture/personal-knowledge/46-personal-knowledge-lld/02-postgresql.md#d1"
+    ],
+    "domain_concepts": [
+      "Account",
+      "Person",
+      "Provenance"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-PERSONAL-HABITS",
+    "alembic_revision": "20261224_225",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.chat",
+      "symbol": "MemoryHabitOriginRow"
+    },
+    "runtime_acl_stage": "AI-PERSONAL-HABITS"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Account holding the personal context.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Person bound to this account.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "entry_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable identity until erasure. Never reused after removal.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "revision",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exact owner revision for this entry.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "chat_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Optional conversation provenance, never required for reuse.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "turn_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original admitted turn in this conversation.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_memory_habit_origin",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "entry_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_habit_source_value",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "entry_ref",
+          "revision"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "memory_habit",
+          "columns": [
+            "account_ref",
+            "self_person_ref",
+            "entry_ref",
+            "revision"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      },
+      {
+        "name": "fk_habit_source_chat",
+        "columns": [
+          "account_ref",
+          "chat_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "chat_conversation",
+          "columns": [
+            "account_ref",
+            "chat_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      },
+      {
+        "name": "fk_habit_source_turn",
+        "columns": [
+          "chat_ref",
+          "turn_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "chat_turn",
+          "columns": [
+            "chat_ref",
+            "turn_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_memory_habit_source",
+        "columns": [
+          "account_ref",
+          "chat_ref",
+          "turn_ref"
+        ],
+        "reason": "One explanation per source and lookup on withdrawal.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [],
+    "indexes": [
+      {
+        "name": "pk_memory_habit_origin",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "entry_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "One identity within account and self person.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_memory_habit_source",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "chat_ref",
+          "turn_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "One explanation per source and lookup on withdrawal.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Account and self person under context serialization.",
+    "chronology": "Generation of the canonical mutation.",
+    "immutability_policy": "No runtime update of recorded evidence."
+  },
+  "lifecycle": {
+    "retention": "Optional private explanation for one exact habit version. Never a source of personal values.",
+    "redaction": "No transcript, title, prompt or free text.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Remove on chat or personal withdrawal."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "DELETE",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Verify D1 survival, origin withdrawal, owner binding, migration and irrevocable personal erasure."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_personal_memory.py",
+      "apps/backend/tests/integration/database/test_home_chat.py"
+    ],
+    "staged_evidence": []
+  }
+}

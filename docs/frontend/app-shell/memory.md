@@ -1,6 +1,6 @@
 # Conoscenza personale e memoria delle chat
 
-**Decisione D1 da implementare.** [Separazione fra chat e dati personali](../../architecture/personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1). La cancellazione di una chat lascia gestibili tutte le informazioni già salvate. Il candidato precedente usa ancora il turno per gli orari. [Verifiche richieste](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d1). Le indicazioni seguenti descrivono il comportamento di destinazione salvo dove indicato.
+**Orari salvati · D1.** [Separazione fra chat e dati personali](../../architecture/personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1). La cancellazione di una chat lascia gestibili tutte le informazioni già salvate. Quando manca la fonte, il profilo indica «Chat di origine non disponibile». La correzione e la rimozione restano accessibili. [Verifiche richieste](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d1). Le indicazioni seguenti descrivono il comportamento di destinazione salvo dove indicato.
 
 Per il disegno della consultazione estesa vedere [45.10](../../architecture/personal-knowledge/45-personal-knowledge-hld/10-gestione.md) e [K39–42](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md). Le nuove viste e le operazioni massive rimangono proposte. Questa pagina descrive il comportamento del candidato.
 

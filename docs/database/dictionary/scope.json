@@ -122,21 +122,22 @@
       "AI-PRESENTATION",
       "AI-CHAT-SUMMARIES",
       "AI-DECLARATIONS",
-      "AI-ACTIVITY-EXCLUSIONS"
+      "AI-ACTIVITY-EXCLUSIONS",
+      "AI-PERSONAL-HABITS"
     ],
     "standalone_entries": {
-      "tables": 269,
+      "tables": 271,
       "views": 5,
       "routines": 281,
-      "total": 555
+      "total": 557
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 561
+      "physical_indexes": 567
     },
     "constraints": {
-      "foreign_keys": 480,
-      "check_constraints": 681
+      "foreign_keys": 484,
+      "check_constraints": 682
     }
   },
   "technical_foundation": {

@@ -77,7 +77,7 @@ export const shell = {
       'On request, show topics from the accessible part of a chat. Isolated chats neither provide nor receive summaries. Pausing memory also pauses this feature.',
     title: 'Memory',
     intro:
-      'Review and correct personal information Dante uses across your chats. Statements remain linked to their source. You can reject inferences and prevent new information of a given type from being saved.',
+      'Review and correct personal information Dante uses across your chats. Saved times remain available even if you delete the chat. You can reject inferences and prevent new information of a given type from being saved.',
     paused:
       'Memory is paused. You can review or remove preferences. Time restrictions remain active in weekly plans.',
     pause: 'Pause memory',

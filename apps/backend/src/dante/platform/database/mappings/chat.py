@@ -29,6 +29,7 @@ class ChatConversationRow(Base):
             name="metadata",
         ),
         UniqueConstraint("account_ref", "client_ref"),
+        UniqueConstraint("account_ref", "chat_ref", name="uq_chat_owner_origin"),
         Index("ix_chat_library", "account_ref", "archived", "pinned", "updated_at"),
     )
 
@@ -295,3 +296,83 @@ class MemorySupportRow(Base):
     root_ref: Mapped[UUID]
     purpose: Mapped[str] = mapped_column(Text)
     generation: Mapped[int] = mapped_column(BigInteger)
+
+
+class MemoryHabitRow(Base):
+    """One current personal value per civil habit and situation."""
+
+    __tablename__ = "memory_habit"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref"],
+            [
+                "dante.account_application_context.account_ref",
+                "dante.account_application_context.self_person_ref",
+            ],
+            name="fk_memory_habit_owner",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint(
+            "account_ref", "self_person_ref", "habit", "condition", name="uq_memory_habit_scope"
+        ),
+        UniqueConstraint(
+            "account_ref",
+            "self_person_ref",
+            "entry_ref",
+            "revision",
+            name="uq_memory_habit_version",
+        ),
+        CheckConstraint(
+            "habit IN ('wake','rise','breakfast','lunch','dinner','bedtime') AND condition IN ('usual','office','home','friday') AND minute BETWEEN 0 AND 1439 AND generation > 0 AND semantic_version = 1 AND isfinite(saved_at) AND uuid_extract_version(entry_ref) IS NOT DISTINCT FROM 7 AND uuid_extract_version(revision) IS NOT DISTINCT FROM 7",
+            name="value",
+        ),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    entry_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[UUID]
+    habit: Mapped[str] = mapped_column(Text)
+    condition: Mapped[str] = mapped_column(Text)
+    minute: Mapped[int]
+    generation: Mapped[int] = mapped_column(BigInteger)
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    corrected: Mapped[bool]
+    semantic_version: Mapped[int]
+
+
+class MemoryHabitOriginRow(Base):
+    """Optional explanation of one exact revision. Never owns the value."""
+
+    __tablename__ = "memory_habit_origin"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref", "entry_ref", "revision"],
+            [
+                "dante.memory_habit.account_ref",
+                "dante.memory_habit.self_person_ref",
+                "dante.memory_habit.entry_ref",
+                "dante.memory_habit.revision",
+            ],
+            name="fk_habit_source_value",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["account_ref", "chat_ref"],
+            ["dante.chat_conversation.account_ref", "dante.chat_conversation.chat_ref"],
+            name="fk_habit_source_chat",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["chat_ref", "turn_ref"],
+            ["dante.chat_turn.chat_ref", "dante.chat_turn.turn_ref"],
+            name="fk_habit_source_turn",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("account_ref", "chat_ref", "turn_ref", name="uq_memory_habit_source"),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    entry_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[UUID]
+    chat_ref: Mapped[UUID]
+    turn_ref: Mapped[UUID]

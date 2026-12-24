@@ -231,6 +231,17 @@
         "deferrable": false,
         "initially": "NOT DEFERRABLE",
         "enforced": true
+      },
+      {
+        "name": "uq_chat_owner_origin",
+        "columns": [
+          "account_ref",
+          "chat_ref"
+        ],
+        "reason": "Prove the account of the optional personal origin.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
       }
     ],
     "check_constraints": [
@@ -297,6 +308,22 @@
         "include": [],
         "source": "explicit_index",
         "reason": "Support bounded lookup and concurrency.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_chat_owner_origin",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "chat_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Prove the account of the optional personal origin.",
         "valid": true,
         "ready": true,
         "live": true

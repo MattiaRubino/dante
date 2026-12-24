@@ -1,0 +1,374 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.memory_habit",
+    "type": "table",
+    "schema": "dante",
+    "name": "memory_habit",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Current self-reported civil time per habit and situation, independent of chat retention.",
+  "classification": {
+    "persistence_role": "memory_habit",
+    "canonicality": "canonical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/09-regole.md",
+      "docs/architecture/ai/43-low-level-design/09-controllo.md",
+      "docs/architecture/ai/43-low-level-design/dati-personali.md",
+      "docs/architecture/personal-knowledge/46-personal-knowledge-lld/02-postgresql.md#d1"
+    ],
+    "domain_concepts": [
+      "Account",
+      "Person",
+      "Provenance"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-PERSONAL-HABITS",
+    "alembic_revision": "20261224_225",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.chat",
+      "symbol": "MemoryHabitRow"
+    },
+    "runtime_acl_stage": "AI-PERSONAL-HABITS"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Account holding the personal context.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Person bound to this account.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "entry_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable identity until erasure. Never reused after removal.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "revision",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exact owner revision for this entry.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "habit",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Closed personal time family.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "condition",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "One normalized situation, usual when unqualified.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "minute",
+        "postgres_type": "integer",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Civil minute from midnight in the range 0–1439.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "generation",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Owner generation at write or migration.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "saved_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Owner save instant or validated declaration time at conversion.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "corrected",
+        "postgres_type": "boolean",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "True when the person corrected this value.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      },
+      {
+        "name": "semantic_version",
+        "postgres_type": "integer",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Civil time interpretation version 1.",
+        "semantic_type": null,
+        "value_contract": "Exact typed owner and revision binding under D1."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_memory_habit",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "entry_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_memory_habit_owner",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_memory_habit_scope",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "habit",
+          "condition"
+        ],
+        "reason": "Single current value per personal scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      },
+      {
+        "name": "uq_memory_habit_version",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "entry_ref",
+          "revision"
+        ],
+        "reason": "Bind origin to the exact saved revision.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_memory_habit_value",
+        "expression_contract": "habit IN ('wake','rise','breakfast','lunch','dinner','bedtime') AND condition IN ('usual','office','home','friday') AND minute BETWEEN 0 AND 1439 AND generation > 0 AND semantic_version = 1 AND isfinite(saved_at) AND uuid_extract_version(entry_ref) IS NOT DISTINCT FROM 7 AND uuid_extract_version(revision) IS NOT DISTINCT FROM 7",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_memory_habit",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "entry_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "One identity within account and self person.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_memory_habit_scope",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "habit",
+          "condition"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Single current value per personal scope.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_memory_habit_version",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "entry_ref",
+          "revision"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Bind origin to the exact saved revision.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Account and self person under context serialization.",
+    "chronology": "Generation of the canonical mutation.",
+    "immutability_policy": "No runtime update of recorded evidence."
+  },
+  "lifecycle": {
+    "retention": "Current self-reported civil time per habit and situation, independent of chat retention.",
+    "redaction": "No transcript, title, prompt or free text.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Replace under owner lock. Remove on personal withdrawal or owner deletion."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "DELETE",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Verify D1 survival, origin withdrawal, owner binding, migration and irrevocable personal erasure."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_personal_memory.py",
+      "apps/backend/tests/integration/database/test_home_chat.py"
+    ],
+    "staged_evidence": []
+  }
+}

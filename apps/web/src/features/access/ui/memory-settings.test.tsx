@@ -667,7 +667,7 @@ it.each([
             habit,
             condition: 'office',
             recorded: '2026-12-22T11:00:00Z',
-            source: 'Agenda di dicembre',
+            source: habit === 'wake' ? '' : 'Agenda di dicembre',
             corrected: false,
           },
         ],
@@ -710,7 +710,17 @@ it.each([
     const requestBody = fetcher.mock.calls[0]?.[1]?.body;
     if (typeof requestBody !== 'string') throw new Error('Expected JSON body');
     expect(JSON.parse(requestBody)).toMatchObject({ scope: 'personal' });
+    if (habit === 'wake') {
+      expect(screen.getByText(/Chat di origine non disponibile/)).toBeTruthy();
+      expect(screen.queryByText(/Agenda di dicembre/)).toBeNull();
+    }
     fireEvent.click(control);
+    if (habit === 'wake') {
+      expect(
+        screen.getByText(/Sveglia .*12:00 .*Chat di origine non disponibile/),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Agenda di dicembre/)).toBeNull();
+    }
     const erase =
       operation === 'REMOVE' ||
       operation === 'BLOCK_HABITS' ||

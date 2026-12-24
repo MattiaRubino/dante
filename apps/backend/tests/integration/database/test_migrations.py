@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261223_222"
+_CURRENT_HEAD = "20261224_225"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -289,10 +289,28 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve chat presentation evidence"):
+    with pytest.raises(RuntimeError, match="Independent personal values"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+
+
+@pytest.mark.parametrize(
+    ("revision", "message"),
+    [
+        ("20261223_221", "Preserve chat presentation evidence"),
+        ("20261223_222", "Preserve conversation isolation"),
+        ("20261223_223", "Preserve owner exclusions"),
+        ("20261223_224", "Cannot discard explicit activity constraints"),
+    ],
+)
+def test_personal_context_migrations_still_refuse_downgrade(
+    provisioned_database: Any, alembic_config: Config, revision: str, message: str
+) -> None:
+    command.upgrade(alembic_config, revision)
+    with pytest.raises(RuntimeError, match=message):
+        command.downgrade(alembic_config, "-1")
+    assert _current_revisions(provisioned_database) == {revision}
 
 
 def test_memory_chat_outcomes_still_refuse_downgrade(

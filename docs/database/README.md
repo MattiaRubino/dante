@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261223_224` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261224_225` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -17,7 +17,11 @@
 
 Revision `20261223_224` extends the value constraint on [activity_preference](dictionary/tables/activity_preference.json). A permanent EXCLUDE row has its own dimension per civil band. Duration, preferred start, weekly overrides and their source links remain independent. Owner revisions, the activity availability trigger and existing privileges still apply. The schema counts do not change. Drain old readers before enabling writes. Deploy the forward migration and matching readers together. Downgrading would lose the meaning of existing restrictions.
 
-## Source-dependent declarations
+## Personal times and optional origin
+
+Revision `20261224_225` introduces [current times](dictionary/tables/memory_habit.json) and [optional origins](dictionary/tables/memory_habit_origin.json). Stop old writers and readers before cutover. Apply the forward revision before Home traffic. Under the owner lock convert only verified pointers, including corrections. Roll back on contention and retry. The v5 policy records inaccessible counts without retaining pointer values. A conversation withdrawal removes explanation only. Personal erasure removes both rows. Reconcile the independent recovery manifest before reopening. Never downgrade to a reader that depends on a turn.
+
+## Historical source-dependent declarations
 
 Revision `20261223_223` adds a nullable [owner control](dictionary/tables/account_application_context.json) and column-level runtime UPDATE. The v4 reader evaluates new eligible declarations when the column is NULL. It maps v1 and v2 pointers and denials to their original lunch scope, including disabled v1 consent. No transcript backfill. Drain older readers and writers before enabling v4 writes. Preserve v3 partial denials. The bounded document stores group controls, a lower bound for future time preference evidence, live source pointers by habit and condition, and optional manual corrections. A unique source turn cannot fill two slots. [Receipts](dictionary/tables/memory_receipt.json) distinguish source registration from settings commands. Counts are unchanged. Apply the forward revision before serving these reads or accepting commands. Reconcile the new recovery manifest before reopening restored data.
 

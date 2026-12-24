@@ -27,6 +27,8 @@ from dante.platform.database.mappings.chat import (
 from dante.platform.database.mappings.chat import (
     ChatTurnRow as Turn,
 )
+from dante.platform.database.mappings.chat import MemoryHabitOriginRow as HabitOrigin
+from dante.platform.database.mappings.chat import MemoryHabitRow as HabitValue
 from dante.platform.database.mappings.chat import (
     MemoryReceiptRow as Receipt,
 )
@@ -179,7 +181,7 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
 
     await db.refresh(owner, ["chat_summaries", "declaration_control"])
     feed(
-        "personal-memory-v5",
+        "personal-memory-v6",
         owner.declaration_control,
         owner.chat_summaries,
         account,
@@ -229,6 +231,8 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
     async for row in turns:
         feed("chat_turn", *row[:-1], bytes(row[-1]).hex())
     for model, order in (
+        (HabitValue, (HabitValue.entry_ref,)),
+        (HabitOrigin, (HabitOrigin.entry_ref,)),
         (Rule, (Rule.field_ref,)),
         (Support, (Support.field_ref, Support.turn_ref)),
         (Receipt, (Receipt.generation,)),

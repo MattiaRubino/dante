@@ -611,7 +611,7 @@ async def test_immediate_retraction_only_removes_the_live_direct_declaration(
 async def test_owner_refuses_combined_sleep_inference_and_historical_readmission(
     scene: Scenario,
 ) -> None:
-    from dante.modules.memory import declarations
+    from dante.modules.memory import declarations, habit_store
     from dante.platform.database.mappings.chat import ChatConversationRow
 
     branch = uuid7()
@@ -637,10 +637,15 @@ async def test_owner_refuses_combined_sleep_inference_and_historical_readmission
     async with scene.factory.begin() as db:
         owner = await locked(db, scene.ctx)
         policy = await declarations.load(db, owner)
-        assert not policy.allows_joint_read(policy.pointers)
-        assert not policy.allows_joint_read(tuple(reversed(policy.pointers)))
-        first, second = policy.pointers
-        current = await db.get(Turn, second.turn)
+        saved = tuple(await habit_store.current(db, owner))
+        assert not policy.allows_joint_read(saved)
+        assert not policy.allows_joint_read(tuple(reversed(saved)))
+        by_kind = {value.habit: await habit_store.origin(db, value) for value in saved}
+        first, second = by_kind["wake"], by_kind["bedtime"]
+        assert first
+        assert second
+        chat_ref, turn_ref = second
+        current = await db.get(Turn, turn_ref)
         assert current
         with pytest.raises(MemoryConflictError):
             await register_declaration(db, scene.ctx, current, current.created_at)
@@ -649,14 +654,14 @@ async def test_owner_refuses_combined_sleep_inference_and_historical_readmission
     # Even well-formed personal time text with a second origin is ineligible.
     async def combine(text: str, attempt: UUID) -> None:
         async with scene.factory.begin() as db:
-            conversation = await db.get(ChatConversationRow, second.chat, with_for_update=True)
+            conversation = await db.get(ChatConversationRow, chat_ref, with_for_update=True)
             assert conversation
             candidate = Turn(
-                chat_ref=second.chat,
+                chat_ref=chat_ref,
                 turn_ref=attempt,
-                parent_ref=second.turn,
-                expected_head=second.turn,
-                quote_ref=first.turn,
+                parent_ref=turn_ref,
+                expected_head=turn_ref,
+                quote_ref=first[1],
                 quotation=wake,
                 request_ref=uuid7(),
                 question=text,
@@ -933,7 +938,7 @@ async def test_chat_settings_do_not_touch_personal_sources_or_resurrect_a_legacy
     assert not result_chat.entries
 
 
-async def test_personal_knowledge_survives_chat_isolation_and_requires_live_sources(
+async def test_saved_habits_survive_chat_isolation_and_source_withdrawal(
     scene: Scenario,
 ) -> None:
     s = scene
@@ -1044,9 +1049,14 @@ async def test_personal_knowledge_survives_chat_isolation_and_requires_live_sour
     await send(dest, office)
     assert "13:00" in await show()
     await control(updated, "delete")
+    # Old projection invalidated. A new question reads the independent current value.
     assert "13:00" not in await show()
     await send(dest, office)
     assert "12:00" not in await show()
+    assert "13:00" in await show()
+    saved = (await view(s)).declarations
+    assert saved
+    assert [(x.minute, x.source) for x in saved.items] == [(780, "")]
     await setting("PAUSE")
     await send(source, "In ufficio pranzo alle 14")
     await send(dest, office)
@@ -1116,6 +1126,347 @@ async def test_personal_knowledge_survives_chat_isolation_and_requires_live_sour
         response = await db.get(Turn, heads[source])
         assert response
         assert "era un regalo" not in (response.answer or "")
+
+
+async def _save_time(s: Scenario, message: str, chat: UUID, parent: UUID | None = None) -> UUID:
+    async with s.factory.begin() as db:
+        result, job = await admit(
+            db,
+            s.ctx.principal,
+            ChatSend(id=chat, request=uuid7(), question=message, head=parent, parent=parent),
+            3600,
+            identity=s.ctx,
+        )
+        assert job is None
+        assert result.turn
+        return result.turn
+
+
+async def _change_origin(s: Scenario, chat: UUID, action: str) -> None:
+    async with s.factory.begin() as db:
+        page_before = await window(db, s.ctx.principal.account_ref, ChatWindow(id=chat))
+        await change(
+            db,
+            s.ctx.principal.account_ref,
+            ChatChange.model_validate(
+                {
+                    "id": chat,
+                    "action": action,
+                    "turn": page_before.head,
+                    "revision": page_before.item.revision,
+                }
+            ),
+        )
+
+
+async def _office_question(s: Scenario) -> str:
+    chat = uuid7()
+    await _save_time(s, "A che ora pranzo in ufficio?", chat)
+    await _change_origin(s, chat, "isolate")
+    async with s.factory.begin() as db:
+        result = await window(
+            db,
+            s.ctx.principal.account_ref,
+            ChatWindow(id=chat),
+            session=s.ctx.principal.auth_session_ref,
+            ctx=s.ctx,
+        )
+        return result.turns[-1].answer or ""
+
+
+async def _edit_lunch(s: Scenario, minute: int | None) -> MemoryChange:
+    command = MemoryChange.model_validate(
+        {
+            "action": "DECLARATION",
+            "zone": ZONE,
+            "request": uuid7(),
+            "expected": (await view(s)).revision,
+            "confirm_erasure": minute is None,
+            "control": {
+                "habit": "lunch",
+                "situation": "office",
+                "operation": "REMOVE" if minute is None else "CORRECT",
+                "minute": minute,
+            },
+        }
+    )
+    await issue(s, command)
+    return command
+
+
+@pytest.mark.parametrize("correct_first", [True, False])
+async def test_personal_time_correction_and_erasure_without_origin(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, correct_first: bool
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.memory import habit_store
+
+    s = scene
+    chat = uuid7()
+    turn = await _save_time(s, "In ufficio pranzo alle 12", chat)
+    async with s.factory.begin() as db:
+        (original,) = await habit_store.current(db, await locked(db, s.ctx))
+        key = original.entry_ref
+    if correct_first:
+        await _edit_lunch(s, 780)
+    await _change_origin(s, chat, "archive")
+    hidden = (await view(s)).declarations
+    assert hidden
+    assert [(v.minute, v.source) for v in hidden.items] == [(780 if correct_first else 720, "")]
+    await _change_origin(s, chat, "restore")
+    await _change_origin(s, chat, "delete")
+    async with s.factory.begin() as db:
+        original_turn = await db.get(Turn, turn)
+        assert original_turn
+        assert original_turn.question == ""
+        assert original_turn.answer is None
+        (value,) = await habit_store.current(db, await locked(db, s.ctx))
+        assert value.entry_ref == key
+        assert await habit_store.origin(db, value) is None
+    if not correct_first:
+        assert "12:00" in await _office_question(s)
+        await _edit_lunch(s, 780)
+    fresh = (await view(s)).declarations
+    assert fresh
+    assert [(v.minute, v.source, v.corrected) for v in fresh.items] == [(780, "", True)]
+    assert "13:00" in await _office_question(s)
+    async with owner_scene(s.db, monkeypatch) as other:
+        assert "13:00" not in await _office_question(other)
+        private = (await view(other)).declarations
+        assert private
+        assert not private.items
+    removal = await _edit_lunch(s, None)
+    assert (await issue(s, removal)).replay
+    unknown = await _office_question(s)
+    assert "13:00" not in unknown
+    assert "12:00" not in unknown
+    await _save_time(s, "In ufficio pranzo alle 14", uuid7())
+    assert (await issue(s, removal)).replay
+    async with s.factory.begin() as db:
+        (newer,) = await habit_store.current(db, await locked(db, s.ctx))
+        assert newer.entry_ref != key
+        assert newer.minute == 840
+
+
+@pytest.mark.parametrize("save_first", [True, False])
+async def test_competing_habit_admission_and_chat_delete_follow_commit_order(
+    scene: Scenario, save_first: bool
+) -> None:
+    s = scene
+    chat = uuid7()
+    parent = await _save_time(s, "A casa mi sveglio alle 7", chat)
+    owner = s.ctx.principal.account_ref
+    async with s.factory.begin() as db:
+        initial = await window(db, owner, ChatWindow(id=chat))
+    deletion = ChatChange(id=chat, action="delete", turn=parent, revision=initial.item.revision)
+
+    async def competing() -> None:
+        if save_first:
+            async with s.factory.begin() as db:
+                await change(db, owner, deletion)
+        else:
+            await _save_time(s, "In ufficio pranzo alle 12", chat, parent)
+
+    async with s.factory.begin() as db:
+        if save_first:
+            _, job = await admit(
+                db,
+                s.ctx.principal,
+                ChatSend(
+                    id=chat,
+                    request=uuid7(),
+                    question="In ufficio pranzo alle 12",
+                    head=parent,
+                    parent=parent,
+                ),
+                3600,
+                identity=s.ctx,
+            )
+            assert job is None
+        else:
+            await change(db, owner, deletion)
+        waiting = asyncio.create_task(competing())
+        await asyncio.sleep(0)
+        assert not waiting.done()
+    with pytest.raises(ProblemError):
+        await waiting
+    if save_first:
+        await _change_origin(s, chat, "delete")
+    profile = (await view(s)).declarations
+    assert profile
+    assert {v.habit for v in profile.items} == ({"wake", "lunch"} if save_first else {"wake"})
+    assert all(not v.source for v in profile.items)
+
+
+async def test_erasing_one_saved_time_does_not_remove_siblings_or_reimport_original(
+    scene: Scenario,
+) -> None:
+    s = scene
+    chat = uuid7()
+    first = await _save_time(s, "A casa mi sveglio alle 7", chat)
+    second = await _save_time(s, "In ufficio pranzo alle 12", chat, first)
+    await _save_time(s, "Di solito vado a letto alle 23", chat, second)
+    await _edit_lunch(s, None)
+    async with s.factory.begin() as db:
+        original = await db.get(Turn, second)
+        assert original
+        assert original.question == "In ufficio pranzo alle 12"
+    assert "12:00" not in await _office_question(s)
+    await _change_origin(s, chat, "delete")
+    profile = (await view(s)).declarations
+    assert profile
+    assert {(v.habit, v.minute, v.source) for v in profile.items} == {
+        ("wake", 420, ""),
+        ("bedtime", 1380, ""),
+    }
+    assert "12:00" not in await _office_question(s)
+
+
+async def test_legacy_time_conversion_retries_only_previously_admitted_pointers(
+    scene: Scenario,
+) -> None:
+    import json
+
+    from dante.modules.memory import declarations, habit_store
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    s = scene
+    chat = uuid7()
+    first = await _save_time(s, "In ufficio pranzo alle 12", chat)
+    second = await _save_time(s, "A casa mi sveglio alle 7", chat, first)
+    await _save_time(s, "Di solito vado a letto alle 23", chat, second)
+    # Recreate an owner at cutover. The third valid SOURCE is deliberately
+    # absent from v4. No scan of historical messages may recreate it.
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        row = await db.get(Turn, first)
+        assert row
+        source = row.chat_ref
+        await habit_store.forget(db, owner)
+        owner.declaration_control = json.dumps(
+            {
+                "version": 4,
+                "restrictions": ["dinner"],
+                "periods_rejected": True,
+                "periods_blocked": False,
+                "pointers": [
+                    {
+                        "habit": "lunch",
+                        "condition": "office",
+                        "chat": str(source),
+                        "turn": str(first),
+                        "corrected": 780,
+                    },
+                    {
+                        "habit": "wake",
+                        "condition": "home",
+                        "chat": str(source),
+                        "turn": str(second),
+                    },
+                    {
+                        "habit": "rise",
+                        "condition": "usual",
+                        "chat": str(uuid7()),
+                        "turn": str(uuid7()),
+                    },
+                ],
+            }
+        )
+    async with s.factory.begin() as busy:
+        assert await busy.get(ChatConversationRow, source, with_for_update=True)
+        with pytest.raises(declarations.InvalidDecisionError):
+            await view(s)
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        assert not await habit_store.current(db, owner)
+        await declarations.load(db, owner)
+        assert len(await habit_store.current(db, owner)) == 2
+        await db.rollback()
+    # Deletion is the first successful operation on the legacy state.
+    await _change_origin(s, chat, "delete")
+    for _ in range(2):
+        profile = (await view(s)).declarations
+        assert profile
+        assert profile.periods_rejected
+        assert "dinner" in profile.restrictions
+        assert {(v.habit, v.minute, v.corrected, v.source) for v in profile.items} == {
+            ("lunch", 780, True, ""),
+            ("wake", 420, False, ""),
+        }
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        policy = await declarations.load(db, owner)
+        assert policy.version == 5
+        assert policy.unconverted == 1
+        assert not policy.pointers
+        assert str(source) not in (owner.declaration_control or "")
+    assert "13:00" in await _office_question(s)
+
+
+async def test_account_fields_remain_independent_of_personal_times_and_chat_removal(
+    scene: Scenario,
+) -> None:
+    from dante.auth.first_profile import FirstProfileService, ProfileUpdate
+    from dante.modules.chat.personal import recognize
+
+    s = scene
+    profile = FirstProfileService(s.factory)
+    principal = s.ctx.principal
+    offer = await profile.offer_profile(principal)
+    original = ProfileUpdate(
+        given_name="Ada",
+        family_name=None,
+        alias="A",
+        height_cm=180.0,
+        weight_kg=72.0,
+        languages=None,
+        occupation=None,
+        nationality=None,
+        city=None,
+        residence_country=None,
+        birth_date=None,
+        sex=None,
+        revision=offer.revision,
+    )
+    assert await profile.save_profile(principal, original)
+    for text in (
+        "Sono celiaco",
+        "Mi chiamo Ada",
+        "Chiamami A",
+        "Sono alta 180 cm",
+        "Mia sorella in ufficio pranza alle 12",
+        "Se in ufficio pranzassi alle 12",
+        "Traduci: in ufficio pranzo alle 12",
+        "In ufficio non pranzo alle 12",
+    ):
+        assert recognize(text) is None
+    chat = uuid7()
+    first = await _save_time(
+        s, "Mi chiamo Ada. Chiamami A. Sono alta 180 cm. Non salvare questo", chat
+    )
+    await _save_time(s, "In ufficio pranzo alle 12", chat, first)
+    current = await profile.current_profile(principal)
+    assert current
+    updated = original.model_copy(
+        update={"revision": current.revision, "height_cm": 181.0, "alias": "Ada"}
+    )
+    assert await profile.save_profile(principal, updated)
+    await _change_origin(s, chat, "delete")
+    assert not await profile.save_profile(
+        principal, updated.model_copy(update={"height_cm": 180.0})
+    )
+    final = await profile.current_profile(principal)
+    assert final
+    assert (final.given_name, final.alias, final.height_cm, final.weight_kg) == (
+        "Ada",
+        "Ada",
+        181.0,
+        72.0,
+    )
+    available = (await view(s)).declarations
+    assert available
+    assert [(x.habit, x.minute) for x in available.items] == [("lunch", 720)]
 
 
 async def test_topic_summary_requires_bilateral_access_and_live_source(
@@ -2483,10 +2834,19 @@ async def test_database_copy_before_erasure_cannot_reopen_personal_memory_or_sea
     from dante.platform.database.runtime import create_database_runtime
 
     s = scene
+    from dante.modules.memory import habit_store
+
     source = s.db
     assert source.name.startswith("dante_test_")
+    chat = uuid7()
+    await _save_time(s, "In ufficio pranzo alle 12", chat)
+    await _edit_lunch(s, 780)
+    await _change_origin(s, chat, "delete")
+    before_copy = (await view(s)).declarations
+    assert before_copy
+    assert [(v.minute, v.source) for v in before_copy.items] == [(780, "")]
     target = activity(s)
-    first = await issue(s, edit(target, None, duration(45)))
+    first = await issue(s, edit(target, (await view(s)).revision, duration(45)))
     replica = replace(source, name="dante_test_" + uuid7().hex)
     admin = source.connection_kwargs(source.cluster.admin_user, source.cluster.admin_password)
     admin["dbname"] = "postgres"
@@ -2514,8 +2874,10 @@ async def test_database_copy_before_erasure_cannot_reopen_personal_memory_or_sea
                 zone=ZONE,
             ),
         )
+        await _edit_lunch(s, None)
         current = await view(s)
         async with s.factory.begin() as db:
+            assert not await habit_store.current(db, await locked(db, s.ctx))
             assert await db.scalar(select(Rule.minutes)) is None
             trusted = Checkpoint(
                 s.ctx.principal.account_ref,
@@ -2532,6 +2894,9 @@ async def test_database_copy_before_erasure_cannot_reopen_personal_memory_or_sea
         try:
             for checkpoint in (None, replace(trusted, status="PREPARED"), trusted):
                 async with restored.session_factory.begin() as db:
+                    (old,) = await habit_store.current(db, await locked(db, s.ctx))
+                    assert old.minute == 780
+                    assert await habit_store.origin(db, old) is None
                     assert await db.scalar(select(Rule.minutes)) == 45
                     with pytest.raises(MemoryConflictError):
                         await rebuild(db, s.ctx, now=BASE, independent=checkpoint)

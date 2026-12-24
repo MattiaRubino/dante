@@ -24,7 +24,11 @@ from dante.modules.intelligence.application.turn_graph import prepare as prepare
 from dante.modules.intelligence.application.turn_policy import home_plan
 from dante.modules.memory import period_choices
 from dante.modules.memory.admission import Pair, direct, paired
-from dante.modules.memory.owner import MemoryConflictError, register_declaration
+from dante.modules.memory.owner import (
+    MemoryConflictError,
+    prepare_chat_transition,
+    register_declaration,
+)
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -397,6 +401,11 @@ async def admit(
         return receipt, None
     if c.archived or c.head_ref != q.head:
         raise problem("conflict")
+    if q.parent != c.head_ref:
+        try:
+            await prepare_chat_transition(db, account)
+        except MemoryConflictError as exc:
+            raise problem("conflict") from exc
     turn = candidate_work or new_native_ref()
     parent = (
         await db.scalar(

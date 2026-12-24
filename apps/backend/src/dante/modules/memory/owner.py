@@ -26,6 +26,8 @@ from dante.platform.database.mappings.chat import (
 from dante.platform.database.mappings.chat import (
     ChatTurnRow as Turn,
 )
+from dante.platform.database.mappings.chat import MemoryHabitOriginRow as HabitOrigin
+from dante.platform.database.mappings.chat import MemoryHabitRow as HabitValue
 from dante.platform.database.mappings.chat import (
     MemoryReceiptRow as Receipt,
 )
@@ -33,7 +35,7 @@ from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
 
-from . import bands, declarations, habits, period_choices
+from . import bands, declarations, habit_store, habits, period_choices
 from .admission import ActivityClaim, ChatApproval, PeriodRevision, direct, paired, period_revision
 from .rules import Band, MemoryChange, exclusions, expiry, layers, upcoming
 
@@ -451,33 +453,28 @@ async def apply(
             result = "corrected" if replaced or command.release else "adopted"
         else:
             raise MemoryConflictError
-    if command.control or command.action == "FORGET_ALL":
+    controls = command.control is not None or command.action == "FORGET_ALL"
+    if controls:
         try:
             policy = await declarations.load(db, owner)
+        except declarations.InvalidDecisionError as exc:
+            raise MemoryConflictError from exc
+    revision = await _record(db, owner, command.request, digest, command.action, now, result)
+    if controls:
+        try:
             if command.control:
-                if command.control.operation == "CORRECT":
-                    pointer = next(
-                        (
-                            x
-                            for x in policy.pointers
-                            if x.condition == command.control.situation
-                            and x.habit == (command.control.habit or "lunch")
-                        ),
-                        None,
-                    )
-                    if not pointer or not await declarations.read_item(db, owner, pointer):
-                        raise MemoryConflictError
-                policy = declarations.change(policy, command.control)
+                policy = await declarations.change(
+                    db, owner, policy, command.control, revision, now
+                )
                 if command.control.operation in {"UNBLOCK_PERIODS", "ALLOW_PERIODS"}:
                     policy = policy.model_copy(
                         update={"periods_since": max(policy.periods_since or now, now)}
                     )
             else:
-                policy = policy.model_copy(update={"pointers": ()})
+                await habit_store.forget(db, owner)
             declarations.store(owner, policy)
         except declarations.InvalidDecisionError as exc:
             raise MemoryConflictError from exc
-    revision = await _record(db, owner, command.request, digest, command.action, now, result)
     if command.action in {"SUMMARIES_ON", "SUMMARIES_OFF"}:
         if command.action == "SUMMARIES_ON" and owner.memory_paused:
             raise MemoryConflictError
@@ -599,12 +596,25 @@ async def register_declaration(
     prior = await db.get(Receipt, (owner.account_ref, owner.self_person_ref, turn))
     if policy.excludes(claim.habit) or prior is not None:
         raise MemoryConflictError
-    pointer = declarations.Pointer(
-        habit=claim.habit, condition=claim.condition, chat=chat, turn=turn
-    )
+    existing = await habit_store.current(db, owner, claim.habit)
+    previous = next((x for x in existing if x.condition == claim.condition), None)
     if claim.variable_home:
-        policy = policy.without(claim.habit, "home")
-    await _record_source(db, owner, turn, policy.revise(pointer), now)
+        for value in existing:
+            if value.condition == "home":
+                await habit_store.forget(db, owner, value)
+    revision = await _record_source(db, owner, turn, policy, now)
+    await habit_store.save(
+        db,
+        owner,
+        habit=claim.habit,
+        condition=claim.condition,
+        minute=claim.minute,
+        revision=revision,
+        saved=now,
+        corrected=False,
+        source=(chat, turn),
+        previous=previous,
+    )
 
 
 async def restrict_purchases(db: AsyncSession, owner: Owner, turn: UUID, now: datetime) -> None:
@@ -615,11 +625,12 @@ async def restrict_purchases(db: AsyncSession, owner: Owner, turn: UUID, now: da
 
 async def _record_source(
     db: AsyncSession, owner: Owner, turn: UUID, policy: declarations.Policy, now: datetime
-) -> None:
+) -> UUID:
     """The unique admitted turn is replayed by Home before reaching this point."""
     declarations.store(owner, policy)
-    await _record(db, owner, turn, sha256(turn.bytes).hexdigest(), "SOURCE", now)
+    revision = await _record(db, owner, turn, sha256(turn.bytes).hexdigest(), "SOURCE", now)
     await db.flush()
+    return revision
 
 
 async def retract_last_declaration(
@@ -635,22 +646,44 @@ async def retract_last_declaration(
     ):
         return False
     policy = await declarations.load(db, owner)
-    pointer = next(
-        (
-            p
-            for p in policy.pointers
-            if p.chat == chat.chat_ref and p.turn == parent.turn_ref and p.corrected is None
-        ),
-        None,
-    )
-    if not pointer or not await declarations.read_item(db, owner, pointer):
-        return False
-    receipt = await db.get(Receipt, (owner.account_ref, owner.self_person_ref, pointer.turn))
+    receipt = await db.get(Receipt, (owner.account_ref, owner.self_person_ref, parent.turn_ref))
     if not receipt or receipt.action != "SOURCE":
         return False
-    remaining = tuple(p for p in policy.pointers if p != pointer)
-    await _record_source(db, owner, turn, policy.model_copy(update={"pointers": remaining}), now)
+    value = await db.scalar(
+        select(HabitValue)
+        .join_from(HabitValue, HabitOrigin)
+        .where(
+            HabitValue.account_ref == owner.account_ref,
+            HabitValue.self_person_ref == owner.self_person_ref,
+            HabitValue.revision == receipt.revision,
+            ~HabitValue.corrected,
+            HabitOrigin.chat_ref == chat.chat_ref,
+            HabitOrigin.turn_ref == parent.turn_ref,
+        )
+    )
+    if not value:
+        return False
+    await habit_store.forget(db, owner, value)
+    await _record_source(db, owner, turn, policy, now)
     return True
+
+
+async def prepare_chat_transition(db: AsyncSession, account: UUID) -> Owner | None:
+    """Finish owner conversion before an archive, branch change or withdrawal."""
+    owner = await db.scalar(
+        select(Owner)
+        .where(Owner.account_ref == account)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if owner is not None and await db.scalar(
+        text("SELECT to_regclass('dante.memory_habit') IS NOT NULL")
+    ):
+        try:
+            await declarations.load(db, owner)
+        except declarations.InvalidDecisionError as exc:
+            raise MemoryConflictError from exc
+    return owner
 
 
 async def chat_result(
@@ -675,25 +708,12 @@ async def chat_result(
 
 
 async def withdraw_chat(db: AsyncSession, account: UUID, chat: UUID, now: datetime) -> None:
-    """Remove pointers to the conversation and copies rooted in it, without removing an adoption."""
-    owner = await db.scalar(
-        select(Owner)
-        .where(Owner.account_ref == account)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
+    """Remove explanations without withdrawing personal facts or adoptions."""
+    owner = await prepare_chat_transition(db, account)
     if not owner:
         return
-    # The upgrade fixture also exercises chat deletion before this column exists.
-    if await db.scalar(
-        text("""SELECT EXISTS (SELECT FROM pg_catalog.pg_attribute
-        WHERE attrelid='dante.account_application_context'::regclass
-        AND attname='declaration_control' AND NOT attisdropped)""")
-    ):
-        policy = await declarations.load(db, owner)
-        updated = policy.forget_chat(chat)
-        if updated != policy:
-            declarations.store(owner, updated)
+    if await db.scalar(text("SELECT to_regclass('dante.memory_habit_origin') IS NOT NULL")):
+        await habit_store.unlink(db, owner, chat)
     turns = select(Turn.turn_ref).where(Turn.chat_ref == chat)
     await db.execute(
         delete(Support)

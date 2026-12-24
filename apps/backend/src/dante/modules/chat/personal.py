@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
-from dante.modules.memory import declarations, habits, narrative
+from dante.modules.memory import declarations, habit_store, habits, narrative
 from dante.modules.memory.admission import normalized
 from dante.modules.memory.owner import locked, restrict_purchases, retract_last_declaration
 from dante.modules.memory.rules import Habit, Situation
@@ -148,7 +148,7 @@ async def handle(
             "I won't add this clarification to memory.",
         )
     # Chat isolation fences conversational material and summaries. Personal
-    # declarations have their own account consent and live-source checks.
+    # values are governed by the owner even when their explanation is absent.
     policy = await declarations.load(db, owner)
     if request.kind == "block_purchase":
         if not policy.purchases:
@@ -167,8 +167,8 @@ async def handle(
             "This information stays in this chat. Manage the restriction in Profile → Personal knowledge.",
         )
     answer, _ = say(
-        "Terrò conto di questo orario quando è pertinente e la chat è disponibile. Puoi correggerlo in Profilo → Conoscenza personale.",
-        "I'll use this time when relevant while this chat is available. You can correct it in Profile → Personal knowledge.",
+        "Terrò conto di questo orario quando è pertinente. Puoi correggerlo in Profilo → Conoscenza personale.",
+        "I'll use this time when relevant. You can correct it in Profile → Personal knowledge.",
     )
     return answer, "register"
 
@@ -207,7 +207,10 @@ async def project(
         selected.add(req.condition)
     if req.friday:
         selected.add("friday")
-    available = {p.condition: p for p in policy.pointers if p.habit == req.habit}
+    requested: set[Situation] = selected or (
+        {"usual", "office", "home"} if req.habit == "lunch" else {"usual"}
+    )
+    available = {p.condition: p for p in await habit_store.current(db, owner, req.habit, requested)}
     wanted = selected.intersection(available)
     if not selected and "usual" in available:
         wanted.add("usual")
@@ -217,11 +220,7 @@ async def project(
         return None
     if len(wanted) > 1 and not policy.allows_joint_read(tuple(available[k] for k in wanted)):
         return None
-    times: dict[Situation, int] = {}
-    for key in wanted:
-        if not (row := await declarations.read_item(db, owner, available[key])):
-            return None
-        times[key] = row.minute
+    times = {key: available[key].minute for key in wanted}
     if len(set(times.values())) != 1:
         if not req.friday:
             return None
