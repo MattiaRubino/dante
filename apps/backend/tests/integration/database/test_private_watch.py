@@ -5,7 +5,7 @@ import secrets
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, tzinfo
 from fractions import Fraction
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4, uuid7
 
 import pytest
@@ -18,7 +18,14 @@ from tests.integration.temporal.support.life_area import ensure_test_life_area
 from dante.auth.contracts import Principal
 from dante.context.service import DanteContextService
 from dante.modules.chat import service
-from dante.modules.chat.contracts import ChatChange, ChatOutcomeQuery, ChatSend, ReadPart, WatchPart
+from dante.modules.chat.contracts import (
+    ChatChange,
+    ChatOutcomeQuery,
+    ChatSend,
+    LimitPart,
+    ReadPart,
+    WatchPart,
+)
 from dante.modules.chat.history import change, outcome
 from dante.modules.temporal import availability
 from dante.modules.temporal.activity import TemporalActivityApplication
@@ -323,6 +330,167 @@ async def test_independent_read_survives_withdrawal_or_missing_deadline(
         assert await lock_roots(db, s.ctx.self_person_ref) == initial
     assert await access.panel.offers() == ([], None)
     assert await counts(s) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("language", "question", "expected"),
+    [
+        (
+            "it",
+            "Controlla se oggi tra le 15 e le 18 ho uno spazio libero.",
+            "Quanti minuti consecutivi ti servono?",
+        ),
+        (
+            "en",
+            "Check if today between 15 and 18 I have a free slot.",
+            "How many consecutive minutes do you need?",
+        ),
+    ],
+)
+async def test_duration_after_quoted_example(
+    home: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    language: Literal["it", "en"],
+    question: str,
+    expected: str,
+) -> None:
+    from dante.modules.intelligence.application.dispatch import Resolution
+
+    example = f"«{ASK}»"
+    dialogues = []
+
+    def answer_example(request: ChatSend, *_: object) -> Resolution:
+        dialogues.append(request.question)
+        return Resolution("native", "45 minuti")
+
+    monkeypatch.setattr(service, "prepare", answer_example)
+    async with home.factory.begin() as db:
+        initial = await lock_roots(db, home.ctx.self_person_ref)
+        quoted = ChatSend(id=uuid4(), request=uuid4(), question=example)
+        first, job = await service.admit(
+            db, home.ctx.principal, quoted, IDLE, identity=home.ctx, watch_cadence=15
+        )
+        assert not job
+        assert first.turn
+        assert not first.timeline_changed
+        assert dialogues == [example]
+        row = await db.get(Turn, first.turn)
+        assert row
+        assert row.availability_receipt is None
+    direct = ChatSend(
+        id=quoted.id,
+        parent=first.turn,
+        head=first.turn,
+        request=uuid4(),
+        question=question,
+        language=language,
+    )
+    async with home.factory.begin() as db:
+        result, job = await service.admit(
+            db, home.ctx.principal, direct, IDLE, identity=home.ctx, watch_cadence=15
+        )
+        assert not job
+        assert not result.timeline_changed
+        assert result.state == "completed"
+        assert dialogues == [example]
+    async with home.factory.begin() as db:
+        saved = await outcome(
+            db,
+            home.ctx.principal.account_ref,
+            ChatOutcomeQuery(id=direct.id, request=direct.request),
+        )
+        (part,) = saved.parts
+        assert isinstance(part, LimitPart)
+        assert part.reason == "needs_input"
+        row = await db.get(Turn, saved.turn)
+        assert row
+        assert row.answer == expected
+        assert await lock_roots(db, home.ctx.self_person_ref) == initial
+    assert await Access(home).panel.offers() == ([], None)
+    assert await counts(home) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("month", "day", "it", "en"),
+    [
+        (
+            3,
+            28,
+            "Con il cambio dell\u2019ora, questo orario non esiste. Quale altro orario vuoi usare?",
+            "The clock change skips this time. What other time would you like to use?",
+        ),
+        (
+            10,
+            31,
+            "Con il cambio dell\u2019ora, questo orario si verifica due volte. Intendi la prima o la seconda?",
+            "This time occurs twice when the clocks change. Do you mean the first or the second?",
+        ),
+    ],
+)
+async def test_clock_change_clarification(
+    home: Scenario,
+    month: int,
+    day: int,
+    it: str,
+    en: str,
+) -> None:
+    home.at = datetime(2027, month, day, 0, 0, tzinfo=UTC) - 240 * MIN
+    occupied = datetime(2027, month, day, 14, tzinfo=UTC)
+    await TemporalActivityApplication(home.factory).create_activity_with_schedule(
+        self_person_ref=home.ctx.self_person_ref,
+        life_area_ref=ensure_test_life_area(home.db, home.ctx.self_person_ref),
+        operation_id=f"panel:{uuid7()}",
+        title="Private activity",
+        placement=AbsoluteIntervalPlacement(occupied, occupied + 30 * MIN),
+    )
+    async with home.factory.begin() as db:
+        initial = await lock_roots(db, home.ctx.self_person_ref)
+    for question, expected in (
+        (ASK.replace("oggi tra le 15 e le 18", "domani tra le 02:30 e le 05"), it),
+        ("Check if tomorrow between 00:30 and 02:30 I have 45 minutes consecutive.", en),
+        (
+            ASK.replace("oggi", "domani")
+            .replace("45 minuti", "180 minuti")
+            .replace("prima delle 14", "prima delle 02:30"),
+            it,
+        ),
+    ):
+        q = ChatSend(
+            id=uuid4(),
+            request=uuid4(),
+            question=question,
+            language="it" if expected == it else "en",
+        )
+        async with home.factory.begin() as db:
+            result, job = await service.admit(
+                db, home.ctx.principal, q, IDLE, identity=home.ctx, watch_cadence=15
+            )
+            assert not job
+            assert not result.timeline_changed
+            assert result.state == "completed"
+        async with home.factory.begin() as db:
+            saved = await outcome(
+                db, home.ctx.principal.account_ref, ChatOutcomeQuery(id=q.id, request=q.request)
+            )
+            row = await db.get(Turn, saved.turn)
+            assert row
+            assert row.answer
+            if "prima delle 02:30" in question:
+                reading, watch = saved.parts
+                assert isinstance(reading, ReadPart)
+                assert reading.result == "NO_WINDOW"
+                assert isinstance(watch, WatchPart)
+                assert watch.admission == "UNRESOLVED"
+                assert watch.current is None
+                assert row.answer.endswith(expected)
+            else:
+                (part,) = saved.parts
+                assert isinstance(part, LimitPart)
+                assert part.reason == "needs_input"
+                assert row.answer == expected
+            assert await lock_roots(db, home.ctx.self_person_ref) == initial
+    assert await Access(home).panel.offers() == ([], None)
+    assert await counts(home) == (0, 0, 0)
 
 
 @pytest.mark.parametrize("conditional", [False, True])

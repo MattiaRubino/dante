@@ -284,6 +284,8 @@ Parser IT/EN per forme circoscritte, rifiuto di alcuni incompleti, estrazione di
 
 **Limite di rientro** — In assenza di copertura chiedere il dato indispensabile o limitarsi all’esito ammesso.
 
+[Durata e ora locale](registro.md#tempo-chiarimenti) · H05. La risoluzione temporale di piattaforma distingue ora mancante e ripetuta per fascia e termine. La risposta conserva la lettura indipendente.
+
 <a id="g08"></a>
 
 ## 08 · Prompt e interpretazione strutturata · REPLACE

@@ -116,6 +116,15 @@ Per una lezione di routine già presente in agenda, indica esplicitamente la sin
 
 **Avviso condizionale · [B07](../../workstreams/44-implementation-plan/registro.md#centro-notifiche).** La chat interpreta la richiesta, mostra l’esito iniziale e indirizza al [centro Notifiche globale](../app-shell/notifications.md) per confermare e gestire il monitoraggio. Ricaricare il turno ripresenta la lettura storica. Eliminarlo ritira la proposta ancora da confermare e la proiezione della lettura. Un incarico già accettato rimane gestibile nel centro.
 
+<a id="disponibilita-chiarimenti"></a>
+
+**Chiarimenti sulla disponibilità.** Se la richiesta diretta non specifica la durata indispensabile, Dante chiede «Quanti minuti consecutivi ti servono?» («How many consecutive minutes do you need?»). Una durata citata in un esempio precedente non vale come istruzione. Il giorno è quello dell’agenda. Quando il cambio dell’ora rende incerto un estremo della fascia, la chat conserva il turno senza selezionare un istante.
+
+- Ora inesistente — «Con il cambio dell’ora, questo orario non esiste. Quale altro orario vuoi usare?» («The clock change skips this time. What other time would you like to use?»).
+- Ora ripetuta — «Con il cambio dell’ora, questo orario si verifica due volte. Intendi la prima o la seconda?» («This time occurs twice when the clocks change. Do you mean the first or the second?»).
+
+Se il problema riguarda solo il termine del monitoraggio, la lettura indipendente resta disponibile. Quando manca lo spazio richiesto, il chiarimento sostituisce la proposta di attivazione. Nessun controllo parte da un termine irrisolto.
+
 **Disponibilità · [B06](../../workstreams/44-implementation-plan/registro.md#esito-b06).** La lettura personale usa il calendario completo verificato da Temporal. Solo le fasce occupate arrivano al compositore. Un giorno con cambio d’ora mantiene il limite della vista Home. Senza una politica di occupazione qualificata, con una ricorrenza incompleta o durante un checkpoint interrotto, Home non può confermare una fascia libera. La risposta non prenota tempo e non attiva avvisi.
 
 **Ricevute autonome · [B05](../../workstreams/44-implementation-plan/registro.md#esito-b05).** Se esiste un comando di avviso privato collegato al turno e l’autorità è verificabile, la lettura v1 espone l’ammissione originaria e lo stato corrente separati. Una pubblicazione richiede riscontro e osservazione coerenti. Prova assente o generazione non verificabile rendono la lettura indisponibile. I turni storici restano leggibili senza dedurre impegni dal testo. Il server non apre nuovi incarichi da Home in questo blocco.

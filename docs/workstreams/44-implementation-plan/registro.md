@@ -26,32 +26,44 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con l’[ingresso F08](#f08-ingresso) e l’[isolamento delle impostazioni](#profilo-isolamento), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con i [chiarimenti di disponibilità](#tempo-chiarimenti), l’[ingresso F08](#f08-ingresso) e l’[isolamento delle impostazioni](#profilo-isolamento), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 227 | 0 | 128 | 129 | 0 |
+| [Scenari AC](#profili) | 484 | 229 | 0 | 126 | 129 | 0 |
 | [Varianti V](#varianti) | 50 | 17 | 0 | 29 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **250** | **2** | **320** | **151** | **0** |
+| **Chat AI** | **723** | **252** | **2** | **318** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 6 | 19 | 59 | 51 | 0 |
 | **Conoscenza personale** | **183** | **6** | **19** | **98** | **60** | **0** |
-| **Totale** | **906** | **256** | **21** | **418** | **211** | **0** |
+| **Totale** | **906** | **258** | **21** | **416** | **211** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 133 | 9 | 102 | 3 | 0 | 114 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 135 | 9 | 100 | 3 | 0 | 112 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **256** | **21** | **418** | **211** | **0** | **650** |
+| **Totale** | **723** | **183** | **906** | **258** | **21** | **416** | **211** | **0** | **648** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), AC09-05/45, V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="tempo-chiarimenti"></a>
+
+### Tappa 1 · Durata e ora locale in Home
+
+**Scarto sul candidato `f3ee5bad0`.** [AC05-02 e AC05-17](../../architecture/ai/43-low-level-design/05-accettazione.md). L’interpretazione distingue la durata omessa, ma la risposta è generica. La risoluzione locale unifica ora mancante e ripetuta. Verificare su PostgreSQL due turni della stessa chat con esempio citato e durata assente, entrambi gli estremi della fascia e il termine separato di controllo. Le due lingue devono usare i testi approvati, senza selezionare un istante né proporre un mandato ambiguo. Conservare la lettura indipendente.
+
+**Esito AC05-02 e AC05-17.** Base `f3ee5bad0` più incremento, WSL Ubuntu, PostgreSQL isolato, schema 229, fuso Europe/Rome. [Interpretazione](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py) con risoluzione di piattaforma in modalità di rifiuto, [risposta](../../../apps/backend/src/dante/modules/chat/projection.py), [test](../../../apps/backend/tests/integration/database/test_private_watch.py) e [decisione sui testi](../../frontend/home/chat.md#disponibilita-chiarimenti).
+
+- `test_duration_after_quoted_example` passa il turno completo come esempio al dialogo simulato, verifica che non generi una ricevuta di disponibilità e invia la richiesta diretta sullo stesso ramo. Nessun altro passaggio al dialogo. Il limite storico chiede la durata nella lingua del turno, senza ereditare i 45 minuti.
+- `test_clock_change_clarification` usa il 28 marzo e il 31 ottobre 2027. Inizio alle 02.30 in italiano e fine alle 02.30 in inglese producono chiarimenti distinti. Se solo il termine è irrisolto, il calendario con impegno reale di prova dà NO_WINDOW e la condizione resta UNRESOLVED. Nessuna proposta, modifica dell’agenda, attivazione, verifica futura o pubblicazione. Provata la domanda iniziale. La risposta breve «la seconda» senza ripetere l’intervallo non è qualificata.
+- Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov`, `tests/integration/database/test_private_watch.py -k 'duration_after_quoted or clock_change_clarification'`, prima FAIL 4 (`temp/t1-times-red.log`, il riferimento di ottobre cadeva già nella giornata del cambio). Corretto anche il riferimento a «domani» in ora locale. Dopo PASS 4 (`temp/t1-times-green.log`). Regressione inclusiva `tests/integration/database/test_private_watch.py tests/unit/modules/intelligence/test_{turn_orchestration,turn_results}.py tests/unit/platform/test_time.py` PASS 99 (`temp/t1-times-regression.log`). Ruff e mypy sui tre file modificati PASS. Nessun E2E, B14 o provider esterno.
 
 <a id="profilo-isolamento"></a>
 
@@ -608,7 +620,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C05-05 · Proprietà e stati](../../architecture/ai/43-low-level-design/05-esecuzione.md#c05-05) | [G25](componenti.md#g25) | IN PROGRESS | [B07](#centro-notifiche) · Home, controllo e pubblicazione in Notifiche sul profilo locale. Limiti ed esercizio nella matrice. |
 | [C05-06 · Transazioni e protezione dai risultati tardivi](../../architecture/ai/43-low-level-design/05-esecuzione.md#concorrenza) | [G25](componenti.md#g25) | IN PROGRESS | [B07](#centro-notifiche) · Home, controllo e pubblicazione in Notifiche sul profilo locale. Limiti ed esercizio nella matrice. |
 | [AC05-01](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01, C05-02 | VERIFIED | [B07](#esito-b07) · B e D producono 15.30–16.15 e CONDITION_FALSE, senza incarico. |
-| [AC05-02](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01 | IN PROGRESS | [B07](#esito-b07) · Citazione informativa e durata necessaria distinta. Testo di chiarimento specifico da approvare. |
+| [AC05-02](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01 | VERIFIED | [Home IT/EN](#tempo-chiarimenti) · Esempio citato da 45 minuti, poi richiesta diretta nella stessa chat. Solo domanda sulla durata, nessun incarico. |
 | [AC05-03](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-06 | VERIFIED | [B07](#centro-notifiche) · Replay concorrente della conferma. Conflitto su intento diverso e lettura della ricevuta. Perdita del riscontro T1 in tre browser, rilettura di un solo incarico. |
 | [AC05-04](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-02, C05-04 | VERIFIED | [B07](#esito-b07) · Copertura parziale prima e dopo T1. Nessuna prova negativa né avanzamento della lettura valida. |
 | [AC05-05](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-02, C05-06 | VERIFIED | [B07](#esito-b07) · Passaggio B → C dopo il primo controllo, nessuna card sulla base precedente. |
@@ -623,7 +635,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC05-14](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | VERIFIED | [B07](#centro-notifiche) · Due lettori della stessa card dopo D e nuova verifica negativa. Due sessioni web per la stessa scheda, stato di lettura condiviso e verifica manuale distinta. |
 | [AC05-15](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | IN PROGRESS | [B07](#esito-b07) · Nessuna iniziativa o apprendimento dal riscontro. Percorso facoltativo ancora escluso, verificare in B08 e B12. |
 | [AC05-16](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03 | IN PROGRESS | [B07](#esito-b07) · Capacità insufficiente. Nessun incarico e NO_WINDOW storico conservato. Resta da qualificare la resa del rifiuto per capacità nel percorso browser. |
-| [AC05-17](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01 | IN PROGRESS | [B07](#esito-b07) · Ore civili ambigue e inesistenti rifiutate da Temporal. La modifica del termine segnala l’errore. Resta la prova del chiarimento iniziale in chat. |
+| [AC05-17](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01 | VERIFIED | [Home e ora locale](#tempo-chiarimenti) · Inizio, fine e termine di monitoraggio nei due cambi di ora. Nessuna scelta automatica. Lettura separata conservata. |
 | [AC05-18](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05 | VERIFIED | [B07](#esito-b07) · Versione, generazione e storia non ammesse. Ripresa compatibile con una sola responsabilità. |
 | [AC05-19](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-05 | VERIFIED | [B07](#esito-b07) · Rifiuto alle 13.50, sette slot prima di D, una lacuna e nessuna ottava osservazione. |
 | [AC05-20](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-06 | VERIFIED | [B07](#esito-b07) · Conferma ripetuta dopo stop, ACCEPTED e STOPPED con la stessa identità. |

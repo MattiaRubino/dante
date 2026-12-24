@@ -8,6 +8,12 @@ from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from dante.platform.time import (
+    AmbiguousLocalTimeError,
+    NonexistentLocalTimeError,
+    resolve_local_time,
+)
+
 from . import change_intent, timeline_intent, week_intent
 from .interpretation import Anchor, Candidate, ProposalError
 from .interpretation_profiles import Profile
@@ -113,7 +119,10 @@ _RANGE = (
     rf"(?P<window_start>(?:tra le|fra le|between) {_CLOCK}) (?P<window_end>(?:e le|and) {_CLOCK}) "
 )
 _INCOMPLETE = re.compile(
-    _RANGE + r"(?:ho |i have |for )?(?:minuti|minutes)(?: consecutivi| consecutive)?", re.I
+    _RANGE + r"(?:(?:ho |i have |for )?(?:minuti|minutes)(?: consecutivi| consecutive)?"
+    r"|(?:ho |c[\u2019']è )(?:uno spazio|uno slot|un intervallo|tempo) libero"
+    r"|(?:i have |there is |for )(?:a free slot|a free window|free time))",
+    re.I,
 )
 _QUERY = re.compile(
     _RANGE
@@ -174,11 +183,9 @@ def _civil(value: str, base: datetime, zone: str) -> datetime:
             raise ValueError("clock")
         hour = hour % 12 + 12 * (suffix == "pm")
     local = base.astimezone(ZoneInfo(zone)).replace(
-        hour=hour, minute=int(m or 0), second=0, microsecond=0, fold=0
+        tzinfo=None, hour=hour, minute=int(m or 0), second=0, microsecond=0, fold=0
     )
-    if local.utcoffset() != local.replace(fold=1).utcoffset():
-        raise ValueError("ambiguous_or_missing")
-    return local
+    return resolve_local_time(local, zone).astimezone(ZoneInfo(zone))
 
 
 def _check(
@@ -251,6 +258,10 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
             minutes=duration
         ):
             raise ValueError("duration")
+    except NonexistentLocalTimeError:
+        return _single(t, "availability", State.NEEDS_INPUT, "missing_time")
+    except AmbiguousLocalTimeError:
+        return _single(t, "availability", State.NEEDS_INPUT, "repeated_time")
     except ValueError:
         return _single(t, "availability", State.NEEDS_INPUT, "interval")
     constraints = ["no_calendar_mutation", "no_external_delivery"]
@@ -292,6 +303,10 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
                     else:
                         monitor = Monitoring(deadline)
                         status, reason = State.READY, "conditional"
+                except NonexistentLocalTimeError:
+                    reason = "missing_time"
+                except AmbiguousLocalTimeError:
+                    reason = "repeated_time"
                 except ValueError:
                     reason = "deadline"
         w = _node(t, tuple(wrefs + bans), "watch", status, reason, *constraints)
