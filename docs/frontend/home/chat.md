@@ -63,6 +63,14 @@ La misura riguarda il tempo attivo della persona su quell’attività. Il lettor
 
 Alla richiesta di anno puoi rispondere «2026». Alla richiesta di giorno puoi rispondere «2027-03-07». Il completamento usa soltanto la domanda precedente dello stesso ramo e dello stesso fuso, senza ripescare vecchie risposte. Se l’ora locale si ripete, Dante evita di scegliere autonomamente lo scarto da UTC.
 
+### Creare una serie finita
+
+«Crea routine Inglese ogni lunedì dal 2027-01-04 alle 18 per due anni» e «Crea routine Inglese ogni lunedì dal 2027-01-04 alle 18 fino al 2029-01-04 escluso» descrivono lo stesso intervallo. Nel fuso Europe/Rome sono 105 lunedì dal 4 gennaio 2027 al 1° gennaio 2029. Se l’anniversario manca, come per il 29 febbraio dell’anno successivo, serve una data finale esplicita. Il giorno della settimana indicato deve corrispondere alla partenza.
+
+Per un conteggio esplicito, ad esempio «Crea evento ricorrente Visita ogni settimana da 2027-03-21 alle 02:30 per 3 volte», si applica il limite di Temporal di 730 occorrenze. Con il salto dell’ora del 28 marzo in Europe/Rome si ottengono il 21 marzo, il 4 e l’11 aprile. Con termine al 5 aprile escluso rimangono le prime due date. Per l’ora autunnale ripetuta si usa il primo istante.
+
+L’anteprima riporta il conteggio effettivo, la prima e l’ultima data, l’ora, il fuso e l’eventuale termine esclusivo. Con «Confermo serie» la creazione riguarda un’unica serie, anche quando il calendario genera le date in più finestre. Con «No» la proposta viene scartata. Queste forme giornaliere e settimanali non prenotano una durata e non registrano lavoro svolto.
+
 <a id="piano-condizionato"></a>
 
 ## Pianificare conservando un orario

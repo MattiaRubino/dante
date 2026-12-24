@@ -126,8 +126,10 @@ def key(turn: UUID, index: int) -> str:
 
 
 async def commit(run: Run, bundle: Bundle, turn: UUID) -> Bundle:
+    applied = []
     for index, step in enumerate(bundle.steps):
-        await process(replace(run, expected=step, operation=key(turn, index)), step.change)
+        result = await process(replace(run, expected=step, operation=key(turn, index)), step.change)
+        applied.append(result if step.change.kind == "routine" else step)
     inverse = None
     first = bundle.steps[0]
     if len(bundle.steps) == 1 and first.previous and first.slot:
@@ -151,6 +153,7 @@ async def commit(run: Run, bundle: Bundle, turn: UUID) -> Bundle:
     return bundle.model_copy(
         update={
             "state": "applied",
+            "steps": tuple(applied),
             "inverse": inverse,
             "applied_turn": turn,
             "revision": bundle.revision + 1,

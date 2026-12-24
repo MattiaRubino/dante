@@ -350,6 +350,19 @@ async def handle(
         raise ValueError("Unbound Home command")
     answer = decision(q.question)
     today = now.astimezone(ZoneInfo(ctx.effective_zone_id)).date()
+
+    async def bind_run() -> Run:
+        # SQLAlchemy acquires a nested transaction lazily. Bind the producer
+        # only inside it, so its released savepoints still roll back as a group.
+        connection = await db.connection()
+        return Run(
+            db,
+            async_sessionmaker(connection, join_transaction_mode="create_savepoint"),
+            ctx,
+            now,
+            it,
+        )
+
     req = interpreted or parse(q.question, today)
     saved = parent.timeline_action if parent else None
     pending = _saved.validate_json(saved) if saved else None
@@ -453,15 +466,9 @@ async def handle(
                 "Invia la richiesta sul ramo attivo senza citazioni.",
                 "Send your request on the active branch without quotes.",
             )
-        run = Run(
-            db,
-            async_sessionmaker(await db.connection(), join_transaction_mode="create_savepoint"),
-            ctx,
-            now,
-            it,
-        )
         try:
             async with db.begin_nested():
+                run = await bind_run()
                 if planning:
                     message, offer = await week.preview(
                         run, q.question, revision, conversation=basis.conversation, turn=turn
@@ -573,15 +580,9 @@ async def handle(
                 "Invia un messaggio senza citazioni sul ramo attivo.",
                 "Send an unquoted message on the active branch.",
             )
-        run = Run(
-            db,
-            async_sessionmaker(await db.connection(), join_transaction_mode="create_savepoint"),
-            ctx,
-            now,
-            it,
-        )
         try:
             async with db.begin_nested():
+                run = await bind_run()
                 if proposal:
                     simulate, commands = proposal
                     expected = HomeOperation.SIMULATE if simulate else HomeOperation.PROPOSE

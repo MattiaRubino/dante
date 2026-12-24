@@ -1,6 +1,5 @@
 """Distinguish a source, its generating rule, and a single occurrence."""
 
-from datetime import datetime, time, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -15,9 +14,10 @@ from dante.modules.temporal.recurrence import CalendarRecurrence, RecurrenceAppl
 from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
 from dante.modules.temporal.routine import RoutineApplication, RoutineMutationKind
 
+from . import series_windows
 from .change_basis import Run, Step, require, unique
 from .preferences import literal
-from .timeline_checks import validate_clock, window
+from .timeline_checks import window
 
 
 async def series(run: Run, c: Change) -> Step:
@@ -182,44 +182,26 @@ async def series(run: Run, c: Change) -> Step:
         if x.title.casefold() == c.title.casefold()
     ]
     if c.kind == "routine":
-        if not c.day or c.minute is None or not c.minutes or matches:
-            raise ProtectedPlanError
-        start = datetime.combine(c.day, time.min) + timedelta(minutes=c.minute)
-        validate_clock(start, start + timedelta(seconds=1), run.zone, run.now)
-        daily = c.value.lower() in ("ogni giorno", "daily")
-        spec = CalendarRecurrence(
-            family_code="calendar_wall_clock",
-            range_kind="expected_count",
-            expected_occurrence_count=c.minutes,
-            effective_from=c.day,
-            effective_until=None,
-            pattern_code="daily" if daily else "weekly_weekdays",
-            interval_count=1,
-            clock_basis_code="named_zone",
-            zone_id=run.zone,
-            pattern_anchor_date=None,
-            wall_times=(start.time(),),
-            weekdays=() if daily else (c.day.isoweekday(),),
-            month_days=(),
-            ordinal_weekdays=(),
-            year_month_days=(),
-            nonexistent_local_time_policy="skip_civil_candidate",
-            ambiguous_local_time_policy="earlier",
-        )
-        last = c.day + timedelta(days=(c.minutes - 1) * (1 if daily else 7))
+        require(not matches)
+        spec = series_windows.rule(c, run.zone)
+        until = spec.effective_until
+        windows = series_windows.preview(spec, run.now, run.zone)
+        series_dates = [coordinate.generated_date for w in windows for coordinate in w.coordinates]
+        require(until or len(series_dates) == c.occurrence_count)
+        boundary = run.say(f" · Fine esclusa {until}", f" · Exclusive end {until}") if until else ""
         summary = (
             (
                 run.say("Crea serie evento", "Create event series")
                 if c.event
                 else run.say("Crea routine", "Create routine")
             )
-            + f" · {literal(c.title)} · {c.value} x {c.minutes} · {c.day} → {last} · {start:%H:%M}"
+            + f" · {literal(c.title)} · {c.value} x {len(series_dates)} · {series_dates[0]} → {series_dates[-1]} · {spec.wall_times[0]:%H:%M}{boundary}"
             + run.say(
                 " · Nessuna durata prenotata. Al cambio d'ora salta gli orari inesistenti e usa la prima ora ripetuta.",
                 " · No duration reserved. Skip missing times and use the first repeated time.",
             )
         )
-        step = run.check(c, None, spec, summary)
+        step = run.check(c, None, (spec, windows), summary)
         if op:
             create = RecurringAuthoringApplication(run.factory)
             result = await (create.create_event if c.event else create.create_routine)(
@@ -232,17 +214,19 @@ async def series(run: Run, c: Change) -> Step:
             stored = await rules.get(
                 owner=result.owner_kind, self_person_ref=actor, owner_ref=result.source_ref
             )
-            require(stored and stored.recurrence == spec)
-            checkpoint = await occurrences.checkpoint(
-                owner=result.owner_kind,
-                self_person_ref=actor,
-                source_ref=result.source_ref,
-                operation_id=op + ":occ",
-                start_date=c.day,
-                end_date_exclusive=last + timedelta(days=1),
-                effective_zone_id=run.zone,
+            require(
+                result.owner_kind == ("event" if c.event else "routine")
+                and stored
+                and stored.recurrence == spec
+                and stored.material_state_ref == result.recurrence_material_state_ref
             )
-            require(len(checkpoint.occurrences) == c.minutes)
+            await series_windows.materialize(run, op, result, windows)
+            return step.model_copy(
+                update={
+                    "subject": result.source_ref,
+                    "recurrence_state": result.recurrence_material_state_ref,
+                }
+            )
         return step
     routine = unique(matches)
     rule = await rules.get(owner="routine", self_person_ref=actor, owner_ref=routine.routine_ref)

@@ -50,6 +50,9 @@ class Change(BaseModel):
     target: date | None = None
     minute: int | None = None
     minutes: int | None = None
+    occurrence_count: int | None = None
+    until_exclusive: date | None = None
+    calendar_years: int | None = None
     value: str = ""
     dependent: str = ""
 
@@ -64,6 +67,27 @@ _SESSION = r"(?:la |the )?(?:sessione|session) (?:di |per |for )?"
 _REAL = r"(?:la |the )?(?:registrazione|sessione|recording|session) (?:di |per |for )?"
 _SERIES = r"(?:la |the )?(?:routine|serie|series) "
 _EDGE = _NAME + r' "(?P<value>[^";<>]{1,160})" (?:prima di|before) "(?P<dependent>[^";<>]{1,160})"'
+_WEEKDAYS = (
+    "lunedì",
+    "martedì",
+    "mercoledì",
+    "giovedì",
+    "venerdì",
+    "sabato",
+    "domenica",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+)
+_FREQUENCY = (
+    r"(?P<value>ogni giorno|ogni settimana|daily|weekly|(?:ogni|every) (?P<weekday>"
+    + "|".join(_WEEKDAYS)
+    + r"))"
+)
 _RULES: tuple[tuple[Kind, str], ...] = (
     ("link", r"(?:aggiungi dipendenza nel piano|add dependency in plan) " + _EDGE),
     ("unlink", r"(?:rimuovi dipendenza nel piano|remove dependency in plan) " + _EDGE),
@@ -135,11 +159,15 @@ _RULES: tuple[tuple[Kind, str], ...] = (
         "routine",
         r"(?:crea|create) (?:routine|(?P<noun>evento|event) (?:ricorrente|series)) "
         + _NAME
-        + r" (?P<value>ogni giorno|ogni settimana|daily|weekly) (?:da|from) (?P<day>"
+        + " "
+        + _FREQUENCY
+        + r" (?:da|dal|from) (?P<day>"
         + _DAY
         + r")"
         + _AT
-        + r" (?:per|for) (?P<minutes>\d{1,3}) (?:volte|times)",
+        + r" (?:(?:per|for) (?P<count>\d{1,5}) (?:volt[ae]|times?)"
+        r"|(?:fino al|al|until) (?P<until>\d{4}-\d\d-\d\d) (?:escluso|exclusive)"
+        r"|(?:per|for) (?P<years>\d{1,4}|un|due|one|two) (?:anno|anni|years?))",
     ),
     (
         "delete_occurrence",
@@ -188,6 +216,12 @@ _SUBJECT = re.compile(
 def incomplete_change(text: str) -> bool:
     """Keep ambiguous sensitive requests local while ordinary discussion stays conversational."""
     line = _PREFIX.sub("", text.strip())
+    if re.match(
+        r"^(?:(?:simula|simulate|anteprima|preview) (?:di )?)?(?:crea(?:re)?|create) (?:routine|evento ricorrente|event series)\b",
+        line,
+        re.I,
+    ):
+        return True
     return bool(_DIRECT.match(line) and (_SUBJECT.search(line) or re.search(_DAY, line, re.I))) or (
         ";" in line and bool(re.match(r"^(?:sposta|crea|move|create|add|reschedule) ", line, re.I))
     )
@@ -247,18 +281,30 @@ def parse_one(line: str, today: date) -> Change | None:
         ):
             return None
         try:
+            until = date.fromisoformat(parts["until"]) if parts.get("until") else None
             day = as_day(parts["day"], today) if parts.get("day") else None
             target = as_day(parts["target"], today) if parts.get("target") else None
         except ValueError, OverflowError:
             return None
         if any(x and (x.year < 2 or x.year >= 9999) for x in (day, target)):
             return None
+        count = int(parts["count"]) if parts.get("count") else None
+        years = None
+        if word := parts.get("years"):
+            years = int(word) if word.isdigit() else 1 if word.lower() in ("un", "one") else 2
+        if kind == "routine":
+            if not day or (until and not day < until < date(9999, 1, 1)) or years == 0:
+                return None
+            if (weekday := parts.get("weekday")) and day.weekday() != _WEEKDAYS.index(
+                weekday.lower()
+            ) % 7:
+                return None
         minute = minute_value(parts["clock"]) if parts.get("clock") else None
         n = int(parts["minutes"]) if parts.get("minutes") else None
         if minute is not None and parts.get("end"):
             n = minute_value(parts["end"]) - minute
         if n is not None and not (0 if kind == "remind" else 1) <= n <= (
-            10080 if kind == "remind" else 100 if kind == "routine" else 1439
+            10080 if kind == "remind" else 1439
         ):
             return None
         return Change(
@@ -269,6 +315,9 @@ def parse_one(line: str, today: date) -> Change | None:
             target=target,
             minute=minute,
             minutes=n,
+            occurrence_count=count,
+            until_exclusive=until,
+            calendar_years=years,
             value=(parts.get("value") or "").strip(),
             dependent=(parts.get("dependent") or "").strip(),
         )

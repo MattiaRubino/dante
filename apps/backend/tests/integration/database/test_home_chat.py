@@ -1688,6 +1688,11 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
         "week_conditional_unknown",
         "week_limits",
         "event_series",
+        "long_series",
+        "civil_series",
+        "count_series",
+        "rollback_series",
+        "stale_series",
         "event",
         "schedule",
         "details",
@@ -1999,6 +2004,121 @@ async def test_calendar_edits_verify_every_receipt(
                 await apply("Segna come non svolta Studio il 2023-02-10", "Confermo registrazione")
                 await apply("Riapri attività Studio il 2023-02-10", "Confermo registrazione")
                 assert await recordings() == 0
+            return
+        if case in {
+            "long_series",
+            "rollback_series",
+            "civil_series",
+            "count_series",
+            "stale_series",
+        }:
+            from dante.modules.chat.change_basis import Bundle
+            from dante.modules.temporal.occurrence import (
+                OccurrenceApplication,
+                OccurrenceCheckpoint,
+            )
+            from dante.modules.temporal.routine import RoutineApplication
+
+            series_start, count = date(2090, 3, 7), 10
+            if case == "civil_series":
+                series_start, count = date(2094, 1, 4), 105
+                request = "Crea routine Lingua ogni lunedì dal 2094-01-04 alle 18 per due anni"
+            else:
+                if case == "count_series":
+                    count = 730
+                request = (
+                    f"Crea routine Lingua ogni settimana da 2090-03-07 alle 12 per {count} volte"
+                )
+            last = series_start + timedelta(days=(count - 1) * 7)
+            credentials = migrated_database.connection_kwargs(
+                migrated_database.cluster.admin_user, migrated_database.cluster.admin_password
+            )
+
+            def inventory() -> tuple[int, ...]:
+                with psycopg.connect(**credentials) as conn:
+                    row = conn.execute("""SELECT (SELECT count(*) FROM dante.routine),
+                        (SELECT count(*) FROM dante.occurrence_generation),
+                        (SELECT count(*) FROM dante.occurrence_checkpoint_operation),
+                        (SELECT count(*) FROM dante.session)""").fetchone()
+                    assert row
+                    return tuple(row)
+
+            before = inventory()
+            if case == "count_series":
+                assert "Nessuna modifica" in await send(request.replace("730 volte", "731 volte"))
+                assert inventory() == before
+            if case == "civil_series":
+                assert "anniversario" in await send(
+                    "Crea routine Lingua ogni settimana dal 2092-02-29 alle 18 per un anno"
+                )
+                assert inventory() == before
+            preview = await send(request)
+            assert str(last) in preview, preview
+            assert f"x {count} " in preview
+            if case == "civil_series":
+                assert "Fine esclusa 2096-01-04" in preview
+            assert inventory() == before
+            if case == "stale_series":
+                old_key, old_parent = key, parent
+                key, parent = uuid4(), None
+                await apply(request.replace("10 volte", "3 volte"), "Confermo serie")
+                current = inventory()
+                key, parent = old_key, old_parent
+                assert "Nessuna modifica" in await send("Confermo serie")
+                assert inventory() == current
+                return
+            if case == "rollback_series":
+                native = OccurrenceApplication.checkpoint
+                invocations = []
+
+                async def fail_second(
+                    self: OccurrenceApplication, **kwargs: Any
+                ) -> OccurrenceCheckpoint:
+                    result = await native(self, **kwargs)
+                    invocations.append(result.start_date)
+                    if len(invocations) == 2:
+                        raise RuntimeError("interrupted after second native write")
+                    return result
+
+                with monkeypatch.context() as patch:
+                    patch.setattr(OccurrenceApplication, "checkpoint", fail_second)
+                    assert "Nessuna modifica" in await send("Confermo serie")
+                assert len(invocations) == 2
+                assert inventory() == before
+                assert not any(
+                    x.title == "Lingua"
+                    for x in await RoutineApplication(factory).list(
+                        self_person_ref=user.self_person_ref
+                    )
+                )
+                return
+            assert "Timeline aggiornata" in await send("Confermo serie", changed=True)
+            assert parent is not None
+            async with factory.begin() as db:
+                row = await db.get(Turn, parent)
+                assert row
+                assert row.timeline_action
+                applied = Bundle.model_validate_json(row.timeline_action)
+                assert applied.state == "applied"
+                step = applied.steps[0]
+                assert step.subject is not None
+                assert step.recurrence_state is not None
+            with psycopg.connect(**credentials) as conn:
+                rows = conn.execute(
+                    """SELECT g.governing_recurrence_state_ref,c.generated_date
+                    FROM dante.occurrence_generation g JOIN dante.occurrence_generation_calendar c USING(occurrence_ref)
+                    WHERE g.source_native_ref=%s ORDER BY c.generated_date""",
+                    (step.subject,),
+                ).fetchall()
+                assert rows == [
+                    (step.recurrence_state, series_start + timedelta(days=7 * i))
+                    for i in range(count)
+                ]
+            days = 730 if case == "civil_series" else (last - series_start).days + 1
+            expected = (before[0] + 1, before[1] + count, before[2] + (days + 61) // 62, before[3])
+            assert inventory() == expected
+            assert "Nessuna" in await send("Confermo serie")
+            assert inventory() == expected
             return
         if case == "event_series":
             await apply(

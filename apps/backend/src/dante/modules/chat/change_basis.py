@@ -21,6 +21,7 @@ class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     change: Change
     subject: UUID | None
+    recurrence_state: UUID | None = None
     stamp: str
     summary: str
     slot: tuple[datetime, datetime] | None = None

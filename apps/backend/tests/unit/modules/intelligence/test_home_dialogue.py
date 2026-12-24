@@ -3,6 +3,7 @@
 import asyncio
 import json
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from typing import Literal
 from uuid import UUID, uuid4, uuid7
 
@@ -789,6 +790,87 @@ def test_precise_timeline_changes_preserve_scope_and_reject_partial_commands() -
         assert incomplete_change(line)
     assert not incomplete_change("Come funziona una registrazione?")
     assert not incomplete_change("Elimina la mia preferenza per Inglese")
+
+
+@pytest.mark.parametrize(
+    ("cadence", "count", "sizes"),
+    [
+        ("ogni giorno", 62, [62]),
+        ("ogni giorno", 63, [62, 1]),
+        ("ogni settimana", 9, [9]),
+        ("ogni settimana", 10, [9, 1]),
+        ("ogni settimana", 100, None),
+        ("ogni settimana", 101, None),
+        ("ogni settimana", 150, None),
+        ("ogni giorno", 730, None),
+    ],
+)
+def test_counted_calendar_uses_native_windows(
+    cadence: str, count: int, sizes: list[int] | None
+) -> None:
+    from dante.modules.chat.series_windows import preview, rule
+    from dante.modules.intelligence.application.change_intent import changes
+
+    now = datetime(2027, 1, 1, tzinfo=UTC)
+    command = changes(
+        f"Crea routine Inglese {cadence} dal 2027-01-04 alle 18 per {count} volte", now.date()
+    )
+    assert command
+    item = command[1][0]
+    assert item.minutes is None
+    assert item.occurrence_count == count
+    windows = preview(rule(item, "Europe/Rome"), now, "Europe/Rome")
+    assert len({c for w in windows for c in w.coordinates}) == count
+    assert all(1 <= (w.end - w.start).days <= 62 for w in windows)
+    assert all(a.end == b.start for a, b in pairwise(windows))
+    if sizes:
+        assert [len(w.coordinates) for w in windows] == sizes
+
+
+def test_series_uses_civil_anniversary_and_native_dst_without_extra_sessions() -> None:
+    from dante.modules.chat.series_windows import preview, rule
+    from dante.modules.chat.timeline_checks import RefusalError
+    from dante.modules.intelligence.application.change_intent import changes
+    from dante.modules.temporal.occurrence import CalendarCoordinate
+    from dante.modules.temporal.recurrence import RecurrenceInputError
+
+    now = datetime(2027, 1, 1, tzinfo=UTC)
+    zone = "Europe/Rome"
+
+    def dates(text: str) -> list[CalendarCoordinate]:
+        command = changes(text, now.date())
+        assert command
+        spec = rule(command[1][0], zone)
+        return [c for w in preview(spec, now, zone) for c in w.coordinates]
+
+    base = "Crea routine Inglese ogni lunedì dal 2027-01-04 alle 18 "
+    result = dates(base + "per due anni")
+    assert len(result) == 105
+    assert result == dates(base + "fino al 2029-01-04 escluso")
+    assert result == dates(
+        "Create routine English every Monday from 2027-01-04 at 18 until 2029-01-04 exclusive"
+    )
+    assert str(result[0].generated_date) == "2027-01-04"
+    assert str(result[-1].generated_date) == "2029-01-01"
+    spring = "Crea routine Inglese ogni domenica dal 2027-03-21 alle 02:30 "
+    skipped = dates(spring + "per 3 volte")
+    assert [str(c.generated_date) for c in skipped] == ["2027-03-21", "2027-04-04", "2027-04-11"]
+    assert dates(spring + "al 2027-04-05 escluso") == skipped[:2]
+    (single,) = dates(
+        "Crea evento ricorrente Visita ogni settimana dal 2027-10-31 alle 02:30 per 1 volta"
+    )
+    assert single.resolved_at == datetime(2027, 10, 31, 0, 30, tzinfo=UTC)
+    with pytest.raises(RecurrenceInputError):
+        dates(base + "per 731 volte")
+    with pytest.raises(RefusalError):
+        dates("Crea routine Inglese ogni giorno dal 2028-02-29 alle 18 per un anno")
+    for invalid in [
+        base + "per 2 anni e 30 minuti",
+        base + "al 2029-01-04",
+        base.replace("lunedì", "martedì") + "per 2 anni",
+        base + "per 3 volte fino al 2029-01-04 escluso",
+    ]:
+        assert changes(invalid, now.date()) is None
 
 
 def test_weekly_intent_is_explicit_and_never_ignores_qualifiers() -> None:
