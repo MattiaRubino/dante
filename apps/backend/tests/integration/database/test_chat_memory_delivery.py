@@ -21,7 +21,7 @@ from dante.modules.chat.contracts import ChatReceipt, ChatSend
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, ChatResponse
 from dante.modules.memory.api import MemoryPage
-from dante.modules.memory.rules import FieldChange, MemoryChange
+from dante.modules.memory.rules import DeclarationControl, FieldChange, MemoryChange
 from dante.platform.database.mappings.chat import ChatAttemptRow, ChatTurnRow, MemoryReceiptRow
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
@@ -189,6 +189,78 @@ async def test_lost_confirmation_and_profile_correction_preserve_only_current_pr
             )
             assert actual.turn_ref == original.turn
             assert not await db.scalar(select(ChatAttemptRow))
+
+
+async def test_profile_draft_cannot_overwrite_chat_time_or_restore_a_removed_statement(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unexpected(*args: object) -> None:
+        raise AssertionError("a profile conflict cannot dispatch the model")
+
+    monkeypatch.setattr(home, "exchange", unexpected)
+    async with clients(scene) as (a, b):
+
+        async def change_in_chat(hour: int) -> None:
+            send = ChatSend(id=uuid7(), request=uuid7(), question=f"In ufficio pranzo alle {hour}")
+            response = await a.post("chat/send", json=send.model_dump(mode="json"))
+            assert response.status_code == 200
+            assert response.headers["X-Dante-Chat-Sync"] == "memory"
+            assert ChatReceipt.model_validate(response.json()).state == "completed"
+
+        await change_in_chat(12)
+        initial = await profile(b)
+        assert initial.declarations
+        assert initial.revision
+        assert [v.minute for v in initial.declarations.items] == [720]
+        draft = MemoryChange(
+            request=uuid7(),
+            expected=initial.revision,
+            zone=initial.zone,
+            action="DECLARATION",
+            control=DeclarationControl(operation="CORRECT", situation="office", minute=795),
+        )
+
+        await change_in_chat(14)
+        # The editor submits before seeing the second hint. The conflict
+        # itself must not disclose what changed or grant a fresh revision.
+        stale = draft.model_dump(mode="json", exclude_unset=True)
+        refused = await b.post("memory/change", json=stale)
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "memory.conflict"
+        assert not any(
+            token in refused.text for token in ("office", "pranzo", "13:15", "14:00", "minute")
+        )
+        current = await profile(b)
+        assert current.declarations
+        assert current.revision != initial.revision
+        assert str(current.revision) not in refused.text
+        (item,) = current.declarations.items
+        assert (item.habit, item.condition, item.minute) == ("lunch", "office", 840)
+        assert await profile(a) == current
+
+        remove = MemoryChange(
+            request=uuid7(),
+            expected=current.revision,
+            zone=current.zone,
+            action="DECLARATION",
+            confirm_erasure=True,
+            control=DeclarationControl(operation="REMOVE", situation="office"),
+        )
+        deleted = await a.post(
+            "memory/change", json=remove.model_dump(mode="json", exclude_unset=True)
+        )
+        assert deleted.status_code == 200
+        assert (await b.post("memory/change", json=stale)).status_code == 409
+        final = await profile(b)
+        assert final.revision != current.revision
+        assert final.declarations
+        assert not final.declarations.items
+        assert await profile(a) == final
+        async with scene.factory.begin() as db:
+            assert not await db.scalar(select(ChatAttemptRow))
+            assert not await db.scalar(
+                select(MemoryReceiptRow).where(MemoryReceiptRow.request_ref == draft.request)
+            )
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:

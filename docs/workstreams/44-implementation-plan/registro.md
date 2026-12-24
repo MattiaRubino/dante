@@ -26,7 +26,7 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [ricevute tra Home e Profilo](#consegna-pk22), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [confronto in Profilo](#confronto-pk114), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -36,22 +36,46 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [rice
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
 | **Chat AI** | **723** | **265** | **4** | **303** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 9 | 20 | 56 | 50 | 0 |
-| **Conoscenza personale** | **183** | **9** | **20** | **95** | **59** | **0** |
-| **Totale** | **906** | **274** | **24** | **398** | **210** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 9 | 21 | 55 | 50 | 0 |
+| **Conoscenza personale** | **183** | **9** | **21** | **94** | **59** | **0** |
+| **Totale** | **906** | **274** | **25** | **397** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 151 | 12 | 82 | 2 | 0 | 96 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 151 | 13 | 81 | 2 | 0 | 96 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **274** | **24** | **398** | **210** | **0** | **632** |
+| **Totale** | **723** | **183** | **906** | **274** | **25** | **397** | **210** | **0** | **632** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="confronto-pk114"></a>
+
+### Tappa 1 · PK114 · Confronto della bozza nel Profilo
+
+**Scarto sulla base `ee307a69e`.** Il Profilo blocca una bozza superata ma non mostra la differenza autorizzata. Se la scrittura riceve 409 prima del segnale, manca anche la rilettura. Decisione del titolare per K41, nello stesso avviso mostrare «La tua modifica» e «Ora salvato» e richiedere una nuova scelta dopo la ricarica. Se la voce manca, nascondere entrambi.
+
+**Prove previste.** Riprodurre il conflitto da Home e direttamente al salvataggio, includere ritiro, identità cambiata, errore di rilettura e ambito della modifica. Verificare che nessuna bozza venga inviata automaticamente. Prove mirate, senza E2E né B14.
+
+**Riscontro sul server da eseguire.** Ripetere gli orari della prova Home con due sessioni autenticate. Verificare che il 409 non riporti valori, che la rilettura mostri solo le 14 e che una nuova rimozione confermata impedisca di ricreare la voce con una richiesta superata.
+
+**Esito sul candidato.** [Editor](../../../apps/web/src/features/access/ui/memory-settings.tsx) · [prove del Profilo](../../../apps/web/src/features/access/ui/memory-settings.test.tsx) · [prova Home](../../../apps/web/src/features/home/ui/home-page.test.tsx) · [due sessioni HTTP](../../../apps/backend/tests/integration/database/test_chat_memory_delivery.py).
+
+- Prima della correzione quattro fallimenti su otto casi mirati del Profilo, per confronto assente o rilettura mancante. Ora l’avviso mostra «La tua modifica: 13:15» e «Ora salvato: 14:00» dopo il segnale di Home o il rifiuto della scrittura. Nessun secondo invio. «Ricarica memoria» elimina la bozza, poi si può riaprire la voce sulle 14. Verificata anche la scomparsa di entrambi i valori dopo il ritiro durante il confronto. Identità e contesto differenti, lettura fallita, campo rimosso, altra attività con lo stesso nome e cambio programmato per un’altra data non espongono il confronto. Durata e fascia sono confrontate sulla stessa data. Il controllo della bozza dopo ricarica è circoscritto al Profilo perché la Timeline mostra anche le 13:15 sul proprio asse.
+- Sul server ASGI e PostgreSQL isolato 18.6, schema `20261224_229`, due sessioni autenticate dello stesso account sintetico. La chat dichiara le 12, poi le 14 in un’altra conversazione. La bozza delle 13:15 riceve 409 senza valori o nuova revisione. La rilettura mostra le 14 in entrambe le sessioni. Rimozione confermata, stesso reinvio respinto e inventario vuoto in entrambe. Nessuna ricevuta per la bozza né tentativo di modello. Questa operazione è locale. Per il dialogo esterno vedere le [due prove reali](#consegna-pk22).
+- PK114 passa a IMPLEMENTED. Le prove React in jsdom con HTTP simulato e quelle API con PostgreSQL sono separate. Restano il browser reale, il controllo assistivo e le altre operazioni di K41. E2E e B14 NOT_RUN.
+
+**Regressioni mirate.** Da `apps/backend` 23 PASS e 149 esclusi. Da `apps/web` 105 PASS, avviso di jsdom per Canvas senza verifica grafica. Da `packages/i18n` 6 PASS. Ruff, formattazione, mypy con `MYPYPATH=src`, TypeScript, ESLint, Prettier e controllo dipendenze su 1.523 moduli PASS. Log locali `temp/t1-pk114-{red,http,reg,reg-backend}.log`.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_{chat_memory_delivery,home_chat,personal_memory}.py tests/integration/auth/test_signin_session.py -k 'chat_memory_delivery or test_signin_session or lost_ack or corrected_lunch or profile_requires_live_provenance or proposal_changed or chat_outcomes or chat_adoption or direct_correction or protected_intake_corrects or protected_store_two_sessions or proposal_continuation_replay or turn_outcome or confirmation_requires or base_period_correction or health_permission_routes or personal_time_correction_and_erasure'
+node_modules/.bin/vitest run src/features/home/ui/home-page.test.tsx src/features/access/ui/memory-settings.test.tsx src/features/home/ui/ai-surface/chat-transport.test.ts
+../../node_modules/.bin/vitest run src/index.test.ts
+```
 
 <a id="consegna-pk22"></a>
 
@@ -441,7 +465,7 @@ Da `apps/web`, Vitest con jsdom, client generato e HTTP simulato. Prima della co
 
 **Scarto da provare.** Durante una modifica in Profilo, aggiornare la stessa voce tramite sincronizzazione dalla chat. Il server respinge il comando superato ma il client mantiene la vecchia voce disponibile fino all’invio. Verificare che non parta alcuna scrittura, che la nuova lettura non mostri la vecchia fonte e che occorra scegliere di nuovo.
 
-**Esito client.** Due fallimenti iniziali su quattro per cambio di revisione o rimozione durante la modifica dell’orario. Il profilo usa ora il conflitto esistente, impedisce il salvataggio prima dell’invio e richiede una nuova scelta sulla versione corrente. La prova di componente verifica che la bozza delle 13:15 sparisca, che restino le 14 se disponibili e che nessuna correzione parta da sola. Resta la prova integrata fra chat, confronto autorizzato e profilo reale. Log `temp/t1-editor-{red,web}.log`.
+**Esito client.** Due fallimenti iniziali su quattro per cambio di revisione o rimozione durante la modifica dell’orario. Il profilo usa ora il conflitto esistente, impedisce il salvataggio prima dell’invio e richiede una nuova scelta sulla versione corrente. La prova di componente verifica che la bozza delle 13:15 sparisca, che restino le 14 se disponibili e che nessuna correzione parta da sola. Il [confronto autorizzato](#confronto-pk114) completa questa prima prova sul componente. La prova in browser resta distinta. Log `temp/t1-editor-{red,web}.log`.
 
 <a id="ricerca-profilo"></a>
 
@@ -2002,7 +2026,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | --- | ---: | --- | --- | --- | --- |
 | [K39](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md) | 1 | IN PROGRESS | Separare inventario, dettaglio e spiegazione | [Profilo](#pk-profilo) | Distinguere inventario, dettaglio e origine per ogni famiglia. Verificare accesso oltre il riepilogo chat. |
 | [K40](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md) | 1 | IN PROGRESS | Ricerca, ordinamento e scala | [Profilo](#pk-profilo) | [Cerca](#ricerca-profilo) · Termine, ordine nativo, visibilità e confini temporali. Resta la qualificazione della vista estesa e della scala. |
-| [K41](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md) | 1 | IN PROGRESS | Modifica singola e operazioni estese | [Profilo](#pk-profilo) | [Editor](#base-editor) · Invio obsoleto bloccato. Resta la pulizia differita. Selezione multipla rinviata. |
+| [K41](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md) | 1 | IN PROGRESS | Modifica singola e operazioni estese | [Profilo](#pk-profilo) | [Editor](#base-editor) e [confronto](#confronto-pk114) · Resta la pulizia differita. Selezione multipla rinviata. |
 | [K42](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md) | 1 | IN PROGRESS | Stati dell’interfaccia e accessibilità | [Profilo](#pk-profilo) | [Cambio sessione](#profilo-isolamento) · Comandi del contenitore ripristinati. Verificare stati parziali, ripresa, tastiera e focus su dispositivo. |
 
 #### K43 · Scambi
@@ -2152,7 +2176,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK111](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IMPLEMENTED | K40 | [Profilo](#pk-profilo) | [Ricerca](#ricerca-profilo) · Parità e inserimento su ordine nativo. Rimane il controllo assistivo sul browser. |
 | [PK112](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IN PROGRESS | K40 | [Profilo](#pk-profilo) | [Pagine](#confini-pagine) · Scadenza per settimana e attivazione nella stessa settimana. Filtro per stato rinviato. |
 | [PK113](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IMPLEMENTED | K40 | [Accesso](#pk-accesso) | [Ricerche equivalenti](#profilo-isolamento) · Confronto server e componente. Rimane il controllo assistivo sul browser. |
-| [PK114](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IN PROGRESS | K41 | [Profilo](#pk-profilo) | [Editor](#base-editor) e [Home](#consegna-pk22) · Bozza superata bloccata, valore corrente dopo ricarica. Completare il confronto ammesso e la verifica su browser. |
+| [PK114](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IMPLEMENTED | K41 | [Profilo](#pk-profilo) | [Confronto](#confronto-pk114) e [Home](#consegna-pk22) · Prove su componente e HTTP con PostgreSQL. Resta il browser reale. |
 | [PK115](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | TODO | K41 | [Profilo](#pk-profilo) | [Rinvio del proprietario](#ricerca-profilo) · Nessuna selezione multipla. All’attivazione vincolare anteprima e revisione all’insieme originario. |
 | [PK116](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 4 | IN PROGRESS | K41 | [Ripresa](#pk-ripresa) | Pulizia interrotta · Dimostrare interdizione immediata, ripresa e stato pendente osservabile. |
 | [PK117](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 4 | TODO | K41 | [Profilo](#pk-profilo) | Esportazione · Invalidare il pacchetto preparato prima del ritiro e ricostruire solo contenuti leciti. |

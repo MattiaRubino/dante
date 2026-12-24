@@ -134,6 +134,8 @@ export const shell = {
     error: 'Verifica le preferenze aggiornate prima di riprovare.',
     reload: 'Ricarica memoria',
     conflict: 'La memoria è cambiata. Ricarica prima di decidere di nuovo.',
+    draftValue: 'La tua modifica',
+    savedValue: 'Ora salvato',
   },
   notifications: {
     moveConfirmed: 'Spostamento confermato',

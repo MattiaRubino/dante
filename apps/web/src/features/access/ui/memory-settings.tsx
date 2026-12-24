@@ -58,6 +58,40 @@ type Draft =
   | { kind: 'forget'; entry: MemoryEntry }
   | { kind: 'all' };
 
+function currentForReview(
+  draft: Draft | undefined,
+  page: MemoryPage,
+  entries: MemoryEntry[],
+) {
+  if (draft?.kind === 'decision' && draft.operation === 'CORRECT') {
+    const { item } = draft;
+    const d = page.declarations;
+    if (!item || !d || d.habits_blocked || d.restrictions.includes(item.habit))
+      return;
+    return d.items.find(
+      (row) => row.habit === item.habit && row.condition === item.condition,
+    );
+  }
+  if (draft?.kind !== 'edit' || page.paused) return;
+  const { field } = draft;
+  const entry = entries.find(
+    (e) => e.target === draft.entry.target && !e.retired,
+  );
+  if (field.dimension === 'period' && page.declarations?.periods_blocked)
+    return;
+  return entry?.fields.find(
+    (f) =>
+      !f.masked &&
+      f.dimension === field.dimension &&
+      f.zone === field.zone &&
+      f.weekly === field.weekly &&
+      f.pending === field.pending &&
+      f.effective === field.effective &&
+      (!field.pending || f.since === field.since) &&
+      (!field.weekly || f.until === field.until),
+  );
+}
+
 export function MemorySettings(props: Props) {
   // A query key fences server data, but cannot clear an editor's local
   // draft, confirmation, old source labels or the permission review.
@@ -111,6 +145,8 @@ function MemoryView({
   const [health, showHealth] = useState(openHealth);
   const [changingHealth, setChangingHealth] = useState(false);
   const [draft, setDraft] = useState<Draft>();
+  const [proposal, setProposal] = useState<string>();
+  const [rejected, setRejected] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<'conflict' | 'error'>();
   const page = query.data?.pages[0];
@@ -123,6 +159,8 @@ function MemoryView({
     >();
   function choose(next?: Draft) {
     onDirty(!!next);
+    setProposal(undefined);
+    setRejected(false);
     setBasis(
       next && page
         ? {
@@ -140,7 +178,8 @@ function MemoryView({
   const stale =
     !!basis &&
     !!page &&
-    (basis.revision !== page.revision ||
+    (rejected ||
+      basis.revision !== page.revision ||
       basis.generation !== page.generation ||
       basis.zone !== page.zone ||
       basis.week_end !== page.week_end ||
@@ -166,6 +205,7 @@ function MemoryView({
     if (!page || saving || stale || query.isFetching || error) return;
     setSaving(true);
     onBusy(true);
+    let review = false;
     try {
       const command: MemoryChange = {
         ...change,
@@ -187,13 +227,28 @@ function MemoryView({
       onSaved();
     } catch (e) {
       if (!active.current) return;
+      const conflict = e instanceof Error && e.message === 'conflict';
+      if (conflict && draft && basis) {
+        // A 409 may beat the Home hint. Never compare with the cached page
+        // or retry the mutation, even when the owner revision is unchanged.
+        setRejected(true);
+        const fresh = await query
+          .refetch({ throwOnError: true })
+          .catch(() => undefined);
+        if (!active.current) return;
+        if (fresh?.data?.pages[0]) {
+          review = true;
+          return;
+        }
+      }
       onDirty(false);
-      setError(
-        e instanceof Error && e.message === 'conflict' ? 'conflict' : 'error',
-      );
+      setError(conflict ? 'conflict' : 'error');
     } finally {
-      setBasis(undefined);
-      setDraft(undefined);
+      if (!review) {
+        setBasis(undefined);
+        setDraft(undefined);
+        setProposal(undefined);
+      }
       if (active.current) onBusy(false);
       setSaving(false);
     }
@@ -236,20 +291,8 @@ function MemoryView({
         </button>
       </div>,
     );
+  if (rejected && saving) return <p role="status">{labels.loading}</p>;
   if (!page) return withSearch(<p role="status">{labels.loading}</p>);
-  if (stale && !saving)
-    return (
-      <div role="alert" className="settings-error">
-        {l.conflict}{' '}
-        <button
-          type="button"
-          disabled={query.isFetching}
-          onClick={() => choose()}
-        >
-          {l.reload}
-        </button>
-      </div>
-    );
   const entries = query.data?.pages.flatMap((p) => p.entries) ?? [];
   const busy = saving || query.isFetching;
   const showDate = (date: string, zone: string) =>
@@ -329,6 +372,49 @@ function MemoryView({
     [Math.floor(minute / 60), minute % 60]
       .map((n) => String(n).padStart(2, '0'))
       .join(':');
+  if (stale && !saving) {
+    const current =
+      basis.zone === page.zone && basis.week_end === page.week_end
+        ? currentForReview(draft, page, entries)
+        : undefined;
+    // Once the item disappears, a later item with the same label cannot
+    // restore this comparison.
+    if (!query.isFetching && !current && proposal) setProposal(undefined);
+    const saved =
+      current && ('minute' in current ? time(current.minute) : value(current));
+    const proposed =
+      draft?.kind === 'edit' && proposal
+        ? draft.field.dimension === 'minutes'
+          ? proposal + ' min'
+          : proposal === 'morning' ||
+              proposal === 'afternoon' ||
+              proposal === 'evening'
+            ? l[proposal]
+            : undefined
+        : proposal;
+    return (
+      <div role="alert" className="settings-error">
+        {l.conflict}{' '}
+        {!query.isFetching && proposed && saved && (
+          <div>
+            <div>
+              {l.draftValue}: {proposed}
+            </div>
+            <div>
+              {l.savedValue}: {saved}
+            </div>
+          </div>
+        )}
+        <button
+          type="button"
+          disabled={query.isFetching}
+          onClick={() => choose()}
+        >
+          {l.reload}
+        </button>
+      </div>
+    );
+  }
   function decide(control: Decision, confirm = false) {
     void save({ action: 'DECLARATION', control, confirm_erasure: confirm });
   }
@@ -418,6 +504,9 @@ function MemoryView({
               type="time"
               name="time"
               defaultValue={time(item.minute)}
+              onChange={({ currentTarget: input }) =>
+                setProposal(input.validity.valid ? input.value : undefined)
+              }
             />
           </label>
         ) : (
@@ -543,12 +632,20 @@ function MemoryView({
                 min={1}
                 max={1440}
                 defaultValue={draft.field.minutes ?? ''}
+                onChange={({ currentTarget: input }) =>
+                  setProposal(
+                    input.validity.valid
+                      ? String(input.valueAsNumber)
+                      : undefined,
+                  )
+                }
               />
             ) : (
               <select
                 name="value"
                 required
                 defaultValue={draft.field.period ?? ''}
+                onChange={(event) => setProposal(event.currentTarget.value)}
               >
                 <option value="" disabled>
                   {labels.select}

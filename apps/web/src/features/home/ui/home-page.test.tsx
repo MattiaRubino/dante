@@ -460,8 +460,11 @@ describe('private Home session', () => {
       });
       expect(screen.queryByDisplayValue('13:15')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull();
+      expect(screen.getByText('La tua modifica: 13:15')).toBeTruthy();
+      expect(screen.getByText('Ora salvato: 14:00')).toBeTruthy();
       fireEvent.click(reload);
       const profile = within(screen.getByLabelText('Profilo personale'));
+      expect(profile.queryByText(/13:15/)).toBeNull();
       expect(await profile.findByText(/14:00/)).toBeTruthy();
       expect(reads).toBe(2);
       expect(posted).toHaveBeenCalledWith('memory');

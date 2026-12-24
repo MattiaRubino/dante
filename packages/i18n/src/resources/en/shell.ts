@@ -136,6 +136,8 @@ export const shell = {
     error: 'Check the latest preferences before trying again.',
     reload: 'Reload memory',
     conflict: 'Memory has changed. Reload before deciding again.',
+    draftValue: 'Your change',
+    savedValue: 'Currently saved',
   },
   notifications: {
     moveConfirmed: 'Move confirmed',
