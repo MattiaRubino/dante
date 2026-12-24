@@ -1,8 +1,8 @@
 # 44 · Piano di implementazione Dante AI
 
-**Ripresa per Codex** · [Completamento congiunto di Chat AI e conoscenza personale](chiusura-ai-conoscenza.md). Partire da [D1](chiusura-ai-conoscenza.md#d1) e mantenere il [registro](registro.md#completamento) come unica fonte di avanzamento.
+**Ripresa per Codex** · [Completamento congiunto di Chat AI e conoscenza personale](chiusura-ai-conoscenza.md). Seguire le [cinque tappe](chiusura-ai-conoscenza.md#tappe) a partire dal [ciclo personale D1 e D5](chiusura-ai-conoscenza.md#d1) e mantenere il [registro](registro.md#completamento) come unica fonte di avanzamento.
 
-**Conoscenza personale · [indice 45–47](../../architecture/personal-knowledge/README.md) · [riesame e lacune](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md).** Nel completamento integrato conservare le chiavi C09 e la [matrice AC09](../../architecture/personal-knowledge/47-personal-knowledge-integration/02-raccordo.md). Usare gli scenari PK come requisiti aggiuntivi per il percorso autorizzato. Il loro inserimento documentale non aggiorna i conteggi o la qualifica del registro.
+**Conoscenza personale · [indice 45–47](../../architecture/personal-knowledge/README.md) · [riesame e lacune](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md).** Nel completamento integrato conservare le chiavi C09 e la [matrice AC09](../../architecture/personal-knowledge/47-personal-knowledge-integration/02-raccordo.md). Usare gli scenari PK come requisiti aggiuntivi per il percorso autorizzato. Le [righe K e PK](registro.md#registro-pk) riportano tappa, stato e residuo. [Ricalcolare le due tabelle](chiusura-ai-conoscenza.md#ricalcolo) dopo ogni incremento.
 
 > **[Completamento integrato in corso](registro.md#completamento) · B00–B14 restano evidenze locali. Validazione finale rinviata.** [Stato e handoff](b00.md) · [Mappa di implementazione](componenti.md) · [Confronto dei 180 contratti](contratti-b00.md) · [Produttori](produttori.md) · [Roadmap esecutiva e transizione](transizione.md) · [Riscontri](riscontri-b00.md). Aggiornare questo piano temporaneo e l’handoff a ogni blocco. Le schede conservano la sequenza e le condizioni del 44 di origine. I collegamenti B00 portano ai riscontri sul candidato.
 
@@ -12,7 +12,7 @@
 
 ## Dove iniziare
 
-Aprire il [registro di avanzamento](registro.md#blocchi) insieme all’[handoff B00](b00.md). Il [piano operativo B01](blocchi.md#piano-b01) dettaglia la prima consegna. Per riprendere leggere gli esiti di [B01](registro.md#esito-b01), [B02](registro.md#esito-b02), [B03](registro.md#esito-b03), [B04](registro.md#esito-b04), [B05](registro.md#esito-b05) e [B06](registro.md#esito-b06), poi le [prove locali B07](registro.md#centro-notifiche) e la [scheda B08](blocchi.md#b08). Aggiornare gli stati nello stesso registro per tutta la durata del 44. Le righe di B00 conservano i risultati dell’audit iniziale.
+Aprire il [registro di avanzamento](registro.md#completamento) insieme all’[handoff B00](b00.md). Il [piano operativo B01](blocchi.md#piano-b01) dettaglia la prima consegna storica. Per ricostruire il primo ciclo consultare gli esiti di [B01](registro.md#esito-b01), [B02](registro.md#esito-b02), [B03](registro.md#esito-b03), [B04](registro.md#esito-b04), [B05](registro.md#esito-b05) e [B06](registro.md#esito-b06), poi le [prove locali B07](registro.md#centro-notifiche) e la [scheda B08](blocchi.md#b08). Aggiornare gli stati nello stesso registro per tutta la durata del 44. Le righe di B00 conservano i risultati dell’audit iniziale.
 
 1. [Compatibilità e prerequisiti](compatibilita.md). Riconciliare la versione corrente di main e il candidato con il lavoro già integrato.
 2. [Inventario delle differenze](inventario.md). Individuare dipendenze da mantenere, adattare, rigenerare o lasciare separate.
@@ -21,7 +21,9 @@ Aprire il [registro di avanzamento](registro.md#blocchi) insieme all’[handoff 
 5. [Verifiche e passaggio di consegne](verifiche.md). Registrare prove, limiti, rientro e prossima operazione sicura per una nuova sessione.
 6. [Cicli fra automazioni](cicli-automazioni.md). Censire i produttori già in B00, proteggere il primo incarico e verificare i passaggi fra lavori durante ciascun blocco.
 
-## Sequenza proposta
+<a id="sequenza-proposta"></a>
+
+## Sequenza B00–B14 del primo ciclo
 
 | Blocco | Dipende da | Capitoli interessati |
 |---|---|---|
@@ -56,4 +58,4 @@ In caso di errore verificare prima se la specifica è violata, una fonte è inco
 
 ## Istruzione di avvio per Codex
 
-> Leggi il 44 alla revisione documentale concordata. Parti dal primo blocco non chiuso e verifica il suo stato sul codice reale con AGENTS.md e lo standard di test vigente. Se non c’è un handoff affidabile inizia da B00. Usa il 42 per responsabilità e invarianti, il 43 per contratti e casi. Per ogni produttore di lavoro applica anche la scheda cicli-automazioni.md del 44 e le varianti pertinenti V31–V50. Non sostituire i comportamenti nativi con ricostruzioni dall’output del modello. Prima di ogni cambio individua il test proprietario e la regressione richiesta. A fine blocco registra ciò che hai verificato, le prove mancanti e il prossimo passaggio sicuro secondo il modello in verifiche.md. Non estendere il perimetro di prodotto per risolvere una lacuna tecnica.
+> Leggi il 44 alla revisione documentale concordata. Parti dalla tappa attiva del registro e verifica il suo stato sul codice reale con AGENTS.md e lo standard di test vigente. Se non c’è un handoff affidabile inizia da B00. Usa il 42 per responsabilità e invarianti, il 43 per contratti e casi, il 45–47 per la conoscenza personale e la sua integrazione. Per ogni produttore di lavoro applica anche la scheda cicli-automazioni.md del 44 e le varianti pertinenti V31–V50. Non sostituire i comportamenti nativi con ricostruzioni dall’output del modello. Prima di ogni cambio individua il test proprietario e la regressione richiesta. A fine blocco registra ciò che hai verificato, le prove mancanti e il prossimo passaggio sicuro secondo il modello in verifiche.md. Non estendere il perimetro di prodotto per risolvere una lacuna tecnica.

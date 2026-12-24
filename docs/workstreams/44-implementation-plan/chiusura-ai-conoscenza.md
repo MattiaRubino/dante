@@ -13,7 +13,11 @@ Questa pagina è parte del 44. Ordina il lavoro fra i due domini e fornisce crit
 3. Per ogni incremento registrare **prima** la differenza osservabile sul candidato e l’asserzione che la rileva. Se il comportamento esiste, provare e riusare il percorso attuale. Se manca, intervenire sul titolare. Se è condizionato, registrare condizione, parte realizzabile e primo impedimento. Un rinvio circoscritto non blocca le altre righe.
 4. Dopo ogni incremento aggiornare nel 44 le sole righe toccate, indicando requisito e caso, file e nome della prova, ambiente e sostituti, revisione, comando, risultato, primo residuo e condizione di ripresa. Per gli ID K e PK usare riferimenti nella medesima evidenza del caso AI collegato, oppure una voce dedicata nel registro quando manca un equivalente. Non creare un secondo stato per lo stesso lavoro.
 
-### Controllo della base documentale
+<a id="controllo-della-base-documentale"></a>
+
+### Base storica precedente a D1
+
+Per lo stato corrente leggere il [censimento congiunto](registro.md#completamento). Il [ricalcolo](#ricalcolo) comprende anche le righe riaperte e i contratti K e scenari PK.
 
 Al riferimento sopra, il conteggio delle righe operative del registro dà il quadro seguente. È una fotografia delle evidenze registrate, da ricalcolare alla ripresa. Le percentuali storiche nel registro riguardano altre revisioni.
 
@@ -31,16 +35,18 @@ I 48 contratti K e i 135 casi PK ampliano la copertura da dimostrare. Le specifi
 
 <a id="d1"></a>
 
-## 2. Primo incremento · conservare il dato dopo la cancellazione della chat
+## 2. Tappa 1 · conservare il dato dopo la cancellazione della chat
 
-**Prima priorità.** [D1](../../architecture/personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1) è approvata. Attuare il [contratto di persistenza e migrazione](../../architecture/personal-knowledge/46-personal-knowledge-lld/02-postgresql.md#d1) con i [casi di accettazione](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d1). Alla base della tabella precedente la semantica era diversa. Per il nuovo requisito il registro riapre AC09-05 e AC09-45. Il conteggio storico non è trasferibile.
+**Riesame della tappa 1.** Riprendere dalle [prove D1 sugli orari](registro.md#prove-orari-autonomi), dalle [sessioni](registro.md#sessione-reale) e dal [permesso D5](registro.md#permesso-d5). Preservare i risultati già osservati ed estendere le verifiche alle altre famiglie applicabili. [D1](../../architecture/personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1) è approvata. Attuare il [contratto di persistenza e migrazione](../../architecture/personal-knowledge/46-personal-knowledge-lld/02-postgresql.md#d1) con i [casi di accettazione](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d1). Alla base della tabella precedente la semantica era diversa. Per il nuovo requisito il registro riapre AC09-05 e AC09-45. Il conteggio storico non è trasferibile.
 
-1. Seguire [Home](../../../apps/backend/src/dante/modules/chat/history.py) → [Memory](../../../apps/backend/src/dante/modules/memory/owner.py) → [puntatori v4](../../../apps/backend/src/dante/modules/memory/declarations.py), lettori e [profilo](../../frontend/app-shell/memory.md). Cercare tutti gli usi di register_declaration, retract_last_declaration, withdraw_chat e forget_chat. Il produttore possiede la voce. La chat resta una provenienza facoltativa dopo il salvataggio.
-2. Caratterizzare in [test_personal_memory.py](../../../apps/backend/tests/integration/database/test_personal_memory.py) il caso test_personal_knowledge_survives_chat_isolation_and_requires_live_sources. Controllare separatamente il testo di una vecchia risposta e il valore ottenuto con una nuova domanda. L’assenza di «12» non dimostra la presenza di «13». Conservare le garanzie di ritiro della fonte, esclusioni, rettifica, blocco e isolamento. Applicare la procedura del repository per i test superati dal nuovo requisito.
+1. Seguire [Home](../../../apps/backend/src/dante/modules/chat/history.py) → [Memory](../../../apps/backend/src/dante/modules/memory/owner.py) → [conversione dei puntatori v4](../../../apps/backend/src/dante/modules/memory/declarations.py) e [orari personali](../../../apps/backend/src/dante/modules/memory/habit_store.py), lettori e [profilo](../../frontend/app-shell/memory.md). Cercare tutti gli usi di register_declaration, retract_last_declaration, withdraw_chat e forget_chat. Il produttore possiede la voce. La chat resta una provenienza facoltativa dopo il salvataggio.
+2. Riprendere in [test_personal_memory.py](../../../apps/backend/tests/integration/database/test_personal_memory.py) i casi `test_saved_habits_survive_chat_isolation_and_source_withdrawal` e `test_personal_time_correction_and_erasure_without_origin`. Controllare separatamente il testo di una vecchia risposta e il valore ottenuto con una nuova domanda. L’assenza di «12» non dimostra la presenza di «13». Conservare le garanzie di ritiro della fonte, esclusioni, rettifica, blocco e isolamento. Applicare la procedura del repository per i test superati dal nuovo requisito.
 3. Provare «in ufficio pranzo alle 12», correzione a 13, eliminazione della conversazione, nuova chat e lettura dal profilo anche senza modello. Entrambi leggono 13 senza testo originario. Dopo oblio della voce nessuna ora. Invertire l’ordine ed eseguire anche senza correzione. Dimostrare l’esito di competizione tra salvataggio e ritiro, la ripresa da copia e la migrazione di un proprietario senza recupero retroattivo.
 4. Per nome, appellativo e altezza seguire Account e distinguere dato già salvato, ingresso effettivamente supportato e conflitto con dati esistenti. Non dichiarare disponibile un riconoscitore generale per analogia. La [decisione D5](../../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5) richiede il percorso protetto F08. Provare le varianti positive con dati sintetici e qualificare separatamente l’apertura reale. Controllare A, D, V11, C09-03/04/10/13/14/16/17, AC09-05/45 e i casi PK collegati prima di aggiornare gli esiti.
 
-### Secondo incremento · una sessione reale
+### Raccordo tra le tappe 1 e 2 · una sessione reale
+
+Ripartire dalle [prove della sessione](registro.md#sessione-reale), delle [serie](registro.md#serie-native) e del [consuntivo](registro.md#consuntivo-routine). Verificare le combinazioni residue sul candidato corrente.
 
 Riprendere C09-01–04 e 09–12 con un caso che attraversa Home e Temporal. Usare [47.4 §4](../../architecture/personal-knowledge/47-personal-knowledge-integration/04-guida-codex.md), [47.5 §3](../../architecture/personal-knowledge/47-personal-knowledge-integration/05-guida-integrata.md) e [K43–48](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md). Il risultato minimo è una domanda precisa su una singola attività registrata. Questo percorso non dipende dalla creazione di nuovi strumenti o dal completamento delle ricorrenze in chat.
 
@@ -57,16 +63,31 @@ Ispezionare [chat/facts.py](../../../apps/backend/src/dante/modules/chat/facts.p
 
 <a id="sequenza"></a>
 
-## 3. Proseguire fino alla chiusura del perimetro applicabile
+<a id="tappe"></a>
 
-| Ordine e profili | Lavoro osservabile | Uscita e dipendenze |
-|---|---|---|
-| 1 · H05–09, H15–16 | Completare D1 e il percorso della sessione, verificare ricezione, lingua, vincoli e autorità per parte. Prima della conferma cambiare l’oggetto o un qualificatore. Ripetere dopo risposta persa | C09-01–04 e 10, K01–04, K07, K43–45. Una sola ricevuta valida, nessun effetto residuo da testo riportato, nessuna preferenza da un comando di calendario. Percorsi A/B/D |
-| 2 · H08–10, H19–20, H24 | Unificare nel proprietario controlli di ammissione, gestione del profilo, regole datate, letture in chat e ritiro. Verificare anche la consegna differita e il cambio di generazione mentre il lavoro è pendente | C09-05–08 e 13–17, K05–12, K31–34 e K39–42. Applicare divieti alla ricerca, al calcolo, all’invio e alla pubblicazione. Provare stato prima e dopo riapertura. Percorsi A/D/G/H |
-| 3 · H06–10, H12–13, H15–16 | Estendere la **lettura** a serie, sottosessioni e risultati. Separatamente estendere il **comando** di ricorrenza per termine civile. Usare la regola del dominio e la stessa conferma della serie | K46–48 e PK123–135. Conteggio, data finale e durata della singola seduta distinti. Nessun frazionamento artificiale per aggirare il limite del parser. Nessuna ripianificazione implicita. Percorsi B/D/E |
-| 4 · H09–14 | Completare C09-09–12 su basi miste. Separare pratica, esito di obiettivo, deduzione da scelte libere, adozione e adattamento. Riesaminare il comportamento dopo correzione, divieto o perdita di prova | K06, K18–22, K35–38. Un orario imposto non produce un voto. Una preferenza nuova non modifica una serie già accettata. Nessun ciclo da una proposta che rientra tra le prove. Percorsi C/D/E |
-| 5 · H17–24 | Collegare controllo del destinatario, autorizzazione al modello, costo, quota, capacità, ripresa e diagnostica. Provare perdita di risposta, arresto, eventi fuori ordine e ricostruzione dopo revoca | Nessun nuovo invio a fronte di esito incerto senza riconciliazione. Vietata la riapertura su una versione anteriore a un ritiro non riconciliato. Separare infrastruttura locale, simulazione ed esercizio. Percorsi B/C/F/G/H |
-| 6 · H01–04, H25–26 e verifica di tutti i profili | Ricomporre [requisiti](registro.md#requisiti), [famiglie](registro.md#famiglie), [componenti](registro.md#componenti), [profili](registro.md#profili), [varianti](registro.md#varianti), [percorsi](registro.md#percorsi) e casi PK sulla stessa base. Rivedere le regressioni dipendenti e il ritorno alla versione precedente | Chiudere solo il perimetro dimostrato. Dichiarare stati e differenze osservabili di A–I, regressioni, limiti di misurazione e funzionalità condizionate. Nessuna attivazione di produzione per effetto del completamento locale |
+<a id="3-proseguire-fino-alla-chiusura-del-perimetro-applicabile"></a>
+
+## 3. Cinque tappe per completare il perimetro applicabile
+
+[Stati e quantità per tappa](registro.md#completamento) · [Contratti K](registro.md#contratti-k) · [Scenari PK](registro.md#scenari-pk) · [Controllo dei totali](#ricalcolo)
+
+Ogni riga ha una sola tappa principale per il conteggio. C e AC seguono il profilo nella prima colonna, V la propria origine AC, K e PK la tappa esplicita nel registro. I nove percorsi A–I vengono riesaminati a ogni consegna che li tocca e contati nella quinta. Le dipendenze si anticipano quando servono. In particolare la prima tappa usa già H10, H15–16, H19–20 e H24 per il controllo delle letture, della sessione, dei diritti, della consegna e della ripresa.
+
+| Tappa e profili principali | Lavoro osservabile | Condizioni di uscita e controlli trasversali |
+| --- | --- | --- |
+| 1 · Chat, profilo e autorizzazioni · H05–09 | Completare D1 e D5 nei percorsi ammessi di Home e Profilo. Controllare ricezione, lingua, vincoli e autorità per parte. Verificare una sessione reale. Cambiare l’oggetto o un qualificatore prima della conferma. Ripetere dopo risposta persa. Unificare ammissione, gestione, regole datate, letture e ritiro nel proprietario competente. | C09-01–08, 10, 13–17, K01–05, 07, 09, 11, 39–44. Una sola ricevuta valida. Escludere effetti da testo riportato e preferenze ricavate da comandi di calendario. Provare isolamento, correzione senza chat, sospensione e cancellazione, cambio di generazione durante un lavoro e riapertura. Controllare i divieti prima di ricerca, calcolo, invio e pubblicazione. A/B/D/G/H. |
+| 2 · Agenda, sessioni e letture · H10, H15–16 | Estendere la lettura a serie, sottosessioni e risultati. Separatamente estendere il comando di ricorrenza per termine civile con le stesse regole native dell’agenda e la conferma della serie. Dimostrare letture alla data richiesta, ricerca per scopo, mandato e ripetizione del comando. | K17, 31–34, 45–48, PK123–135. Distinguere conteggio, data finale e durata della singola seduta. Verificare anniversari, fusi, omonimi, pagine, rettifiche, eccezioni e consegna differita. Nessun frazionamento per aggirare il parser, nessuna ripianificazione implicita. B/D/E. |
+| 3 · Fonti, apprendimento e proposte · H11–14 | Completare C09-09–12 su basi miste. Comporre ingressi, schemi versionati e identità riconciliate. Separare pratica, esito di obiettivo, deduzione da scelte libere, adozione e adattamento. Controllare stime, piani e iniziativa proattiva dopo correzione, divieto o perdita di prova. | K06, 13–22, 23–30, 35–38. Un orario imposto non produce un voto. Una preferenza nuova lascia invariata la serie accettata. Impedire che una proposta rientri tra le proprie prove. Confrontare alternative a parità di informazioni e verificare la separazione fra proposte, avvisi richiesti e risposte. C/D/E. |
+| 4 · Sicurezza, esecuzione e ripristino · H17–24 | Collegare controllo del destinatario, autorizzazione al modello, costo, quota, capacità, ripresa e diagnostica. Provare perdita di risposta, concorrenza, arresto, eventi fuori ordine e ricostruzione dopo revoca. | K08, 10, 12, 21–22. Riconciliare un esito incerto prima del nuovo invio. Impedire la riapertura su una versione anteriore a un ritiro non riconciliato. Distinguere infrastruttura locale, simulazione ed esercizio. B/C/F/G/H. |
+| 5 · Revisione integrata e consegna · H01–04, H25–26 | Ricomporre [requisiti](registro.md#requisiti), [famiglie](registro.md#famiglie), [componenti](registro.md#componenti), [profili](registro.md#profili), [varianti](registro.md#varianti), [percorsi](registro.md#percorsi), K e PK sulla stessa base. Rivedere percorsi raggiungibili, compatibilità, migrazioni, regressioni e ritorno alla versione precedente. | K38 e riesame di F01–F10 e A–I. Distinguere evidenze riproducibili, simulazioni, limiti di misurazione, esclusioni e residui. Preparare il candidato e fermarsi prima della validazione globale B14. Dopo il via esplicito seguire la [consegna](#uscita). Nessun rilascio o merge automatico. |
+
+### Controllo a ogni incremento
+
+1. **Prima** fissare revisione, perimetro, effetti attesi e vietati. Partire dalle righe della tappa e includere i produttori e i consumatori toccati anche se assegnati altrove. Le chiavi nella colonna di uscita indicano incroci da riesaminare. Per l’elenco integrale valgono tutte le righe assegnate nel registro.
+2. **Durante** verificare il caso ammesso, quello negato e, quando applicabile, il cambio di condizioni fra richiesta e consegna e la ripetizione dopo risposta persa. Eseguire prove mirate e regressioni dei percorsi dipendenti secondo lo standard. Registrare ambiente, dati, comando, esito, esclusioni e revisione. Riaprire le verifiche invalidate nelle tappe precedenti.
+3. **Nella stessa modifica** allineare le fonti interessate. Decisioni e responsabilità nel 42/45, contratti e varianti nel 43/46, raccordi e condizioni nel 47, procedure ed evidenze nel 44. Aggiornare dove coinvolti Dominio, Dictionary, migrazioni, specifica API e client generato, interfaccia, registro dei test, mappa e handoff. Se cambia una decisione correggere i riferimenti attivi e conservare la portata storica delle prove. Chiedere prima di introdurre comportamenti di prodotto non approvati.
+4. **Alla consegna** confrontare il conteggio prima e dopo per Chat AI, conoscenza personale e insieme. Esplicitare ID chiusi, riaperti, aggiunti, impedimenti, lavoro indipendente e prima prova successiva. Controllare anche le dimensioni trasversali AI-REQ, famiglie, G, H, F01–F10 e decisioni D1–D5. Non sommarle agli ID già censiti. C09/AC09 comuni valgono una volta. Richiami e varianti interne a un ID sono condizioni cumulative.
+5. **Per chiudere** occorrono evidenze per tutte le righe applicabili e per le dipendenze riesaminate. Se una parte è rinviata, mantenere ID, decisione, motivo, condizione di rientro e residuo visibili. Procedere sui lavori indipendenti lasciando aperta la tappa interessata. Dichiarare separatamente completamento del perimetro approvato e validazione globale. Un requisito ancora applicabile senza prova impedisce di dichiarare il 100%.
 
 L’ordine governa le dipendenze. I rischi di accesso, perdita di dati, doppio effetto o ripristino di un divieto si correggono appena emergono. Valgono sempre [il controllo dei cicli](cicli-automazioni.md) e le garanzie dell’intero 42/43.
 
@@ -75,7 +96,7 @@ Prima di ampliare il riconoscimento delle ricorrenze controllare [K45/K47](../..
 ### Controllo puntuale degli scoperti
 
 - **H09.** AC09-09/29/43/44 includono dipendenze da importazioni documentali rinviate. Dimostrare le parti locali con fonti reali disponibili e mantenere aperto il resto. AC09-12 riguarda la modalità temporanea rinviata. AC09-50 richiede custodia indipendente e ripristino operativo con H19/H20/H24. La simulazione locale non ha quel valore probatorio.
-- **Altri contratti.** Alla base esaminata le 18 righe C in TODO sono C10-06, C13-07, C15-04/06/07, C19-07/08, C20-04/08, C21-07, C23-02/05/07, C24-08/09, C25-03/05 e C26-07. Leggere ogni riga con il contratto completo. Prima di rimandare una prova operativa, implementare e verificare quanto possibile localmente. Non trascurare i contratti in corso o i casi che richiedono correzioni trasversali.
+- **Altri contratti.** Alla base storica le 18 righe C in TODO sono C10-06, C13-07, C15-04/06/07, C19-07/08, C20-04/08, C21-07, C23-02/05/07, C24-08/09, C25-03/05 e C26-07. Leggere ogni riga con il contratto completo. Prima di rimandare una prova operativa, implementare e verificare quanto possibile localmente. Non trascurare i contratti in corso o i casi che richiedono correzioni trasversali.
 - **Confini esterni.** Conservare i rinvii già deliberati, inclusi voce e documenti ove indicato nel registro. Gli strumenti dei Mondi restano futuri produttori. Qualificare gli adattatori con dati sintetici senza rivendicare la disponibilità dello strumento reale. Le azioni a pagamento, gli ambienti esterni, le prove distruttive e la validazione finale rinviata richiedono i rispettivi presupposti.
 
 <a id="copertura-pk"></a>
@@ -111,6 +132,96 @@ Ogni numero ha una riga di ingresso nella tabella. Leggere sempre il caso comple
 | 133–135 | K47–48 | [test_context_contracts.py](../../../apps/backend/tests/unit/modules/intelligence/test_context_contracts.py), controlli di lettura e browser. Confrontare risposta locale, proiezione autorizzata, revoca e taglio del budget |
 
 Per i casi sulle strutture future si può provare ora l’interdizione di una promozione indebita o l’interfaccia con dati sintetici. Registrare separatamente il residuo in condizioni reali. Un adattatore futuro non giustifica un nuovo servizio in produzione. Per una famiglia attiva coprire sempre l’uso positivo e il divieto, il riuso e il ritiro.
+
+<a id="ricalcolo"></a>
+
+### Ricalcolo locale del registro
+
+Dalla radice del progetto eseguire il blocco con Python 3 senza ottimizzazioni. Legge soltanto Markdown. Controlla unicità e corrispondenza delle chiavi C/AC del 43, K/PK delle tabelle e sezioni titolari del 46/47, intervallo V, presenza A–I, stati, assegnazioni e somme delle due tabelle. Le prove e l’applicabilità di ogni voce richiedono comunque il riesame umano. Se una specifica introduce nuovi identificativi, aggiornare contestualmente intervalli e fonti dopo averli riconciliati.
+
+<details>
+<summary>Mostra il controllo di copertura e dei totali</summary>
+
+```python
+from collections import Counter
+from pathlib import Path
+import re
+
+base = Path("docs/workstreams/44-implementation-plan")
+root = base.parents[1] / "architecture/personal-knowledge"
+text = (base / "registro.md").read_text(encoding="utf-8")
+states = ("VERIFIED", "IMPLEMENTED", "IN PROGRESS", "TODO", "BLOCKED")
+by_id = {}
+def stage(h):
+    if 5 <= h <= 9: return 1
+    if h in (10, 15, 16): return 2
+    if 11 <= h <= 14: return 3
+    if 17 <= h <= 24: return 4
+    if h in (1, 2, 3, 4, 25, 26): return 5
+    raise ValueError(h)
+
+def rows(start, stop):
+    chunk = text.split(f'<a id="{start}"></a>', 1)[1].split(f'<a id="{stop}"></a>', 1)[0]
+    for line in chunk.splitlines():
+        if line.startswith("| "):
+            plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", line)
+            yield [x.strip() for x in plain.strip("|").split("|")]
+
+def add(key, kind, n, s):
+    if key in by_id or n not in range(1, 6) or s not in states:
+        raise ValueError((key, n, s))
+    by_id[key] = (kind, n, s)
+
+for c in rows("profili", "varianti"):
+    if m := re.match(r"^(AC|C)(\d\d)-\d+\b", c[0]):
+        add(m[0], m[1], stage(int(m[2])), c[2])
+for c in rows("varianti", "percorsi"):
+    if re.fullmatch(r"V\d\d", c[0]):
+        add(c[0], "V", by_id[c[1]][1], c[3])
+for c in rows("percorsi", "registro-pk"):
+    if re.match(r"^[A-I] · ", c[0]):
+        add(c[0][0], "A–I", 5, c[1])
+for c in rows("registro-pk", "evidenze"):
+    if m := re.fullmatch(r"(PK|K)\d{2,3}", c[0]):
+        add(c[0], m[1], int(c[1]), c[2])
+
+sources = []
+for pattern in ("46-*/01-*", "46-*/04-*", "46-*/0[7-9]-*", "46-*/1[015]-*",
+                "46-*/03-*", "46-*/06-*", "47-*/06-*", "47-*/07-*"):
+    for file in root.glob(pattern + ".md"):
+        sources += re.findall(r"^(?:## |\| )(P?K\d{2,3})\b", file.read_text(encoding="utf-8"), re.M)
+expected = {f"K{i:02}" for i in range(1,49)} | {f"PK{i:02}" for i in range(1,136)}
+assert Counter(sources) == Counter(expected)
+assert {q for q in by_id if q.startswith(("K","PK"))} == expected
+assert Counter(v[0] for v in by_id.values()) == {"C":180,"AC":484,"V":50,"A–I":9,"K":48,"PK":135}
+ai = base.parents[1] / "architecture/ai/43-low-level-design"
+contracts = Counter(key for f in ai.glob("*.md") for key in
+                    re.findall(r"^(?:## |\| )(A?C\d\d-\d+)\b", f.read_text(encoding="utf-8"), re.M))
+assert contracts == Counter(q for q,(k,_,_) in by_id.items() if k in ("C","AC"))
+assert {q for q in by_id if q.startswith("V")} == {f"V{i:02}" for i in range(1,51)}
+assert set("ABCDEFGHI") <= by_id.keys()
+
+def totals(subset):
+    counts = Counter(s for _, _, s in subset)
+    return [sum(counts.values()), *(counts[s] for s in states)]
+
+summary = [[int(x.strip("*")) for x in c[1:]]
+           for c in rows("completamento", "memoria-h09") if c[1].strip("*").isdigit()]
+assert len(summary) == 15
+for i, kinds in enumerate(("C","AC","V","A–I","C AC V A–I","K","PK","K PK","C AC V A–I K PK")):
+    actual = totals(v for v in by_id.values() if v[0] in kinds.split())
+    print(kinds, *actual)
+    assert summary[i] == actual, (kinds, summary[i], actual)
+for i in range(1,7):
+    batch = [v for v in by_id.values() if i == 6 or v[1] == i]
+    pk = sum(k in ("K", "PK") for k, _, _ in batch)
+    t = totals(batch)
+    actual = [len(batch)-pk, pk, *t, t[0]-t[1]]
+    print(i if i < 6 else "Totale", *actual)
+    assert summary[i+8] == actual, (i, summary[i+8], actual)
+```
+
+</details>
 
 <a id="uscita"></a>
 
