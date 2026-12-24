@@ -3,6 +3,8 @@
 import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from secrets import token_bytes
+from typing import Literal
 from uuid import UUID, uuid7
 
 import pytest
@@ -24,6 +26,8 @@ from dante.modules.chat.service import admit, complete
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, ChatResponse
 from dante.modules.intelligence.application.turn_graph import prepare
+from dante.modules.memory import health_permission as permissions
+from dante.modules.memory import health_store as store
 from dante.modules.memory.admission import ChatApproval
 from dante.modules.memory.api import MemoryPage, MemoryQuery, page
 from dante.modules.memory.evidence import Checkpoint, manifest, rebuild
@@ -43,6 +47,8 @@ from dante.platform.database.mappings.chat import (
 from dante.platform.database.mappings.chat import (
     ChatTurnRow as Turn,
 )
+from dante.platform.database.mappings.chat import MemoryHealthReceiptRow as HealthReceipt
+from dante.platform.database.mappings.chat import MemoryHealthStatementRow as HealthStatement
 from dante.platform.database.mappings.chat import (
     MemoryReceiptRow as Receipt,
 )
@@ -4325,6 +4331,407 @@ async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_prof
     assert await view(s) == before
 
 
+async def _health_choice(
+    s: Scenario, decision: Literal["grant", "pause", "resume", "revoke"], expected: UUID | None
+) -> UUID:
+    async with s.factory.begin() as db:
+        state = await permissions.decide(
+            db,
+            s.ctx,
+            permissions.HealthPermissionChoice(
+                purpose="health_proposals",
+                notice_version=1,
+                decision=decision,
+                request=uuid7(),
+                expected=expected,
+                confirm_erasure=decision == "revoke",
+            ),
+            BASE,
+        )
+        assert state.revision
+        return state.revision
+
+
+def _protected_change(permission: UUID) -> store.Change:
+    return store.Change(
+        permission=permission,
+        request=uuid7(),
+        target=None,
+        expected=None,
+        confirm_erasure=False,
+        declaration=store.Declaration(
+            dimension=uuid7(),
+            scope=uuid7(),
+            value=uuid7(),
+            declared_at=BASE,
+            mode="continuous",
+            start=BASE,
+            end=None,
+        ),
+    )
+
+
+async def _persist(s: Scenario, command: store.Change, keys: store.Keys) -> UUID:
+    async with s.factory.begin() as db:
+        return await store.apply(db, s.ctx, 3600, command, keys)
+
+
+async def _retained(s: Scenario, permission: UUID, keys: store.Keys) -> store.Collection:
+    async with s.factory.begin() as db:
+        return await store.review(db, s.ctx, 3600, permission, keys)
+
+
+async def test_protected_store_serializes_replays_corrections_and_independent_erasure(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic import ValidationError
+    from tests.integration.database.watch_support import owner_scene
+
+    s = scene
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    with pytest.raises(MemoryConflictError):
+        await _persist(s, _protected_change(uuid7()), keys)
+    chat = uuid7()
+    await _save_time(s, "In ufficio pranzo alle 12", chat)
+    grant = await _health_choice(s, "grant", None)
+    before = await view(s)
+    create = _protected_change(grant)
+    assert create.declaration
+    assert str(create.declaration.value) not in repr(create)
+    first, duplicate = await asyncio.gather(_persist(s, create, keys), _persist(s, create, keys))
+    assert first == duplicate
+    assert await view(s) == before
+    saved = await _retained(s, grant, keys)
+    (item,) = saved.entries
+    assert saved.revision == item.revision == first
+    assert item.declaration == create.declaration
+    with pytest.raises(MemoryConflictError):
+        await _persist(s, create.model_copy(update={"request": uuid7(), "expected": first}), keys)
+    with pytest.raises(MemoryConflictError):
+        await _persist(
+            s, create.model_copy(update={"declaration": _protected_change(grant).declaration}), keys
+        )
+    async with owner_scene(s.db, monkeypatch) as other:
+        other_grant = await _health_choice(other, "grant", None)
+        assert not (await _retained(other, other_grant, keys)).entries
+        with pytest.raises(MemoryConflictError):
+            await _retained(other, grant, keys)
+        with pytest.raises(MemoryConflictError):
+            await _persist(other, create, keys)
+    await _change_origin(s, chat, "delete")
+    assert await _retained(s, grant, keys) == saved
+    edits = [
+        create.model_copy(
+            update={
+                "request": uuid7(),
+                "expected": first,
+                "target": item.ref,
+                "declaration": item.declaration.model_copy(update={"value": uuid7()}),
+            }
+        )
+        for _ in range(2)
+    ]
+    results = await asyncio.gather(*(_persist(s, x, keys) for x in edits), return_exceptions=True)
+    assert sum(isinstance(x, MemoryConflictError) for x in results) == 1
+    (winner,) = [i for i, x in enumerate(results) if isinstance(x, UUID)]
+    current = await _retained(s, grant, keys)
+    (updated,) = current.entries
+    assert updated.ref == item.ref
+    assert updated.revision == current.revision == results[winner]
+    assert updated.declaration == edits[winner].declaration
+    assert await _persist(s, create, keys) == first
+    assert await _retained(s, grant, keys) == current
+    second = _protected_change(grant).model_copy(update={"expected": current.revision})
+    head = await _persist(s, second, keys)
+    paused = await _health_choice(s, "pause", grant)
+    assert len((await _retained(s, paused, keys)).entries) == 2
+    with pytest.raises(MemoryConflictError):
+        await _persist(s, _protected_change(paused).model_copy(update={"expected": head}), keys)
+    with pytest.raises(MemoryConflictError):
+        await _retained(s, grant, keys)
+    erase = store.Change(
+        request=uuid7(),
+        permission=paused,
+        expected=head,
+        target=item.ref,
+        declaration=None,
+        confirm_erasure=True,
+    )
+    with pytest.raises(ValidationError):
+        await _persist(s, erase.model_copy(update={"confirm_erasure": False}), keys)
+    erased = await _persist(s, erase, keys)
+    assert await _persist(s, erase, keys) == erased
+    (remaining,) = (await _retained(s, paused, keys)).entries
+    assert remaining.declaration == second.declaration
+    resumed = await _health_choice(s, "resume", paused)
+    assert (await _retained(s, resumed, keys)).entries == (remaining,)
+    with pytest.raises(MemoryConflictError):
+        await _persist(s, create, keys)
+    ordinary = await view(s)
+    revoked = await _health_choice(s, "revoke", resumed)
+    assert await view(s) == ordinary
+    with pytest.raises(MemoryConflictError):
+        await _retained(s, revoked, keys)
+    async with s.factory.begin() as db:
+        for model in (HealthStatement, HealthReceipt):
+            assert not (
+                await db.scalars(
+                    select(model).where(model.account_ref == s.ctx.principal.account_ref)
+                )
+            ).all()
+    new = await _health_choice(s, "grant", revoked)
+    assert await _retained(s, new, keys) == store.Collection(None, ())
+    with pytest.raises(MemoryConflictError):
+        await _persist(s, second, keys)
+
+
+async def test_protected_store_two_sessions_fence_replay_and_pending_correction(
+    scene: Scenario,
+) -> None:
+    from sqlalchemy import text
+
+    from dante.context.service import DanteContextService
+
+    a = scene
+    other = replace(a.ctx.principal, auth_session_ref=uuid7())
+    with a.admin() as conn:
+        conn.execute(
+            """INSERT INTO dante.auth_session
+                (auth_session_ref, account_ref, secret_verifier, created_at, authenticated_at,
+                 recent_auth_at, last_user_activity_at, expires_at)
+                SELECT %s,account_ref,%s,created_at,authenticated_at,recent_auth_at,
+                       last_user_activity_at,expires_at
+                FROM dante.auth_session WHERE auth_session_ref=%s""",
+            (other.auth_session_ref, token_bytes(32), a.ctx.principal.auth_session_ref),
+        )
+    b = replace(
+        a, ctx=await DanteContextService(a.factory).resolve(principal=other, device_zone_id=ZONE)
+    )
+    assert b.ctx.self_person_ref == a.ctx.self_person_ref
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    grant = await _health_choice(a, "grant", None)
+    create = _protected_change(grant)
+    version = await _persist(a, create, keys)
+    first = await _retained(a, grant, keys)
+    assert first == await _retained(b, grant, keys)
+    (entry,) = first.entries
+    change = create.model_copy(
+        update={
+            "request": uuid7(),
+            "expected": version,
+            "target": entry.ref,
+            "declaration": entry.declaration.model_copy(update={"value": uuid7()}),
+        }
+    )
+    # A loses its reply after commit. B corrects the value before A reconnects.
+    await _persist(a, change, keys)
+    observed = await _retained(b, grant, keys)
+    assert observed.revision != version
+    revised = change.model_copy(
+        update={
+            "request": uuid7(),
+            "expected": observed.revision,
+            "declaration": entry.declaration.model_copy(update={"value": uuid7()}),
+        }
+    )
+    latest = await _persist(b, revised, keys)
+    assert await _persist(a, change, keys) == observed.revision
+    with pytest.raises(MemoryConflictError):
+        await _persist(a, change.model_copy(update={"declaration": revised.declaration}), keys)
+    with pytest.raises(MemoryConflictError):
+        await _persist(a, change.model_copy(update={"request": uuid7()}), keys)
+    current = await _retained(a, grant, keys)
+    assert current.revision == latest
+    assert current.entries[0].declaration == revised.declaration
+    pending = change.model_copy(update={"request": uuid7(), "expected": latest})
+    withdrawal = permissions.HealthPermissionChoice(
+        purpose="health_proposals",
+        notice_version=1,
+        request=uuid7(),
+        decision="revoke",
+        confirm_erasure=True,
+        expected=grant,
+    )
+    async with b.factory.begin() as db:
+        await permissions.decide(db, b.ctx, withdrawal, BASE)
+        await db.rollback()
+    assert await _retained(a, grant, keys) == current
+
+    async def writer() -> UUID:
+        async with a.factory.begin() as client:
+            pid = await client.scalar(text("SELECT pg_backend_pid()"))
+            assert isinstance(pid, int)
+            ready.set_result(pid)
+            return await store.apply(client, a.ctx, 3600, pending, keys)
+
+    # Prove that the pending writer is actually blocked by the withdrawal.
+    ready: asyncio.Future[int] = asyncio.get_running_loop().create_future()
+    async with asyncio.timeout(10):
+        async with b.factory.begin() as db:
+            blocker = await db.scalar(text("SELECT pg_backend_pid()"))
+            await permissions.decide(db, b.ctx, withdrawal, BASE)
+            waiting = asyncio.create_task(writer())
+            pid = await ready
+            while not await db.scalar(
+                text("SELECT :blocker = ANY(pg_blocking_pids(:pid))"),
+                {"blocker": blocker, "pid": pid},
+            ):
+                if waiting.done():
+                    pytest.fail("correction did not wait for withdrawal")
+                await asyncio.sleep(0.01)
+        with pytest.raises(MemoryConflictError):
+            await waiting
+    async with a.factory.begin() as db:
+        assert not await db.scalar(
+            select(HealthStatement).where(
+                HealthStatement.account_ref == a.ctx.principal.account_ref
+            )
+        )
+        assert not await db.scalar(
+            select(HealthReceipt).where(HealthReceipt.account_ref == a.ctx.principal.account_ref)
+        )
+
+
+async def test_protected_store_binds_proposal_proofs_and_current_intervals(scene: Scenario) -> None:
+    from dante.modules.memory import health_constraints as policy
+
+    s = scene
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    grant = await _health_choice(s, "grant", None)
+    create = _protected_change(grant)
+    assert create.declaration
+    value = create.declaration.model_copy(
+        update={
+            "mode": "intermittent",
+            "end": BASE + DAY,
+            "subsequent": ((BASE + 2 * DAY, BASE + 3 * DAY),),
+        }
+    )
+    version = await _persist(s, create.model_copy(update={"declaration": value}), keys)
+    proposal = policy.Proposal(grant, uuid7(), uuid7(), BASE, BASE + DAY, version)
+    yes = store.Finding(version, "compatible")
+    no = store.Finding(version, "incompatible")
+
+    async def evaluate(
+        query: policy.Proposal,
+        *proofs: store.Finding,
+        other: policy.Proposal | None = None,
+        complete: bool = True,
+        recipient: str = "self",
+        purpose: str = "health_proposals",
+    ) -> policy.Result:
+        async with s.factory.begin() as db:
+            return await store.assess(
+                db,
+                s.ctx,
+                3600,
+                query,
+                keys=keys,
+                purpose=purpose,
+                recipient=recipient,
+                comparison=store.Comparison(other or query, complete, proofs),
+            )
+
+    assert await evaluate(proposal, no) == "EXCLUDE"
+    assert await evaluate(proposal, yes) == "NO_CONFLICT"
+    assert await evaluate(proposal, no, yes) == "CONFLICT"
+    assert await evaluate(proposal) == "UNKNOWN"
+    assert await evaluate(proposal, yes, complete=False) == "UNAVAILABLE"
+    assert await evaluate(proposal, store.Finding(uuid7(), "compatible")) == "UNAVAILABLE"
+    assert await evaluate(proposal, no, recipient="model") == "RESTRICTED"
+    assert await evaluate(proposal, no, purpose="search") == "RESTRICTED"
+    gap = replace(proposal, start=BASE + DAY, end=BASE + 2 * DAY)
+    assert await evaluate(gap, no, other=proposal) == "STALE"
+    assert await evaluate(gap, no) == "NO_APPLICABLE_RULE"
+    assert await evaluate(replace(gap, end=gap.end + timedelta(seconds=1)), no) == "EXCLUDE"
+    (saved,) = (await _retained(s, grant, keys)).entries
+    correction = create.model_copy(
+        update={
+            "request": uuid7(),
+            "expected": version,
+            "target": saved.ref,
+            "declaration": create.declaration.model_copy(update={"mode": "unknown_end"}),
+        }
+    )
+    updated = await _persist(s, correction, keys)
+    assert await evaluate(proposal, yes) == "STALE"
+    fresh = replace(proposal, knowledge_revision=updated)
+    assert await evaluate(fresh, yes) == "UNAVAILABLE"
+    assert await evaluate(fresh, store.Finding(updated, "compatible")) == "UNKNOWN"
+    paused = await _health_choice(s, "pause", grant)
+    with pytest.raises(MemoryConflictError):
+        await evaluate(replace(fresh, permission=paused), yes)
+    resumed = await _health_choice(s, "resume", paused)
+    with pytest.raises(MemoryConflictError):
+        await evaluate(fresh, yes)
+    await _health_choice(s, "revoke", resumed)
+    with pytest.raises(MemoryConflictError):
+        await evaluate(replace(fresh, permission=resumed), yes)
+
+
+async def test_protected_store_rejects_mixed_restore_and_unreadable_envelopes(
+    scene: Scenario,
+) -> None:
+    from sqlalchemy import delete, insert
+
+    s = scene
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    grant = await _health_choice(s, "grant", None)
+    create = _protected_change(grant)
+    version = await _persist(s, create, keys)
+    (entry,) = (await _retained(s, grant, keys)).entries
+    account = s.ctx.principal.account_ref
+    async with s.factory.begin() as db:
+        row = (
+            (
+                await db.execute(
+                    select(HealthStatement.__table__).where(HealthStatement.account_ref == account)
+                )
+            )
+            .mappings()
+            .one()
+        )
+        assert str(entry.declaration.value).encode() not in row["sealed"]
+        assert entry.declaration.value.bytes not in row["sealed"]
+        first_cut = await manifest(db, s.ctx)
+    for wrong in (
+        store.Keys(token_bytes(32), keys.authentication),
+        store.Keys(keys.sealing, token_bytes(32)),
+    ):
+        with pytest.raises(MemoryConflictError):
+            await _retained(s, grant, wrong)
+    async with s.factory.begin() as db:
+        await db.execute(delete(HealthStatement).where(HealthStatement.account_ref == account))
+        with pytest.raises(MemoryConflictError):
+            await store.review(db, s.ctx, 3600, grant, keys)
+        await db.rollback()
+    erase = store.Change(
+        request=uuid7(),
+        permission=grant,
+        expected=version,
+        target=entry.ref,
+        declaration=None,
+        confirm_erasure=True,
+    )
+    await _persist(s, erase, keys)
+    page_now = await view(s)
+    async with s.factory.begin() as db:
+        cut = await manifest(db, s.ctx)
+        assert cut != first_cut
+        trusted = Checkpoint(
+            account, s.ctx.self_person_ref, page_now.generation, page_now.revision, "COMMITTED", cut
+        )
+        await rebuild(db, s.ctx, now=BASE, independent=trusted)
+        # Reintroduce a perfectly authentic but retired envelope from an older copy.
+        await db.execute(insert(HealthStatement).values(**dict(row)))
+        with pytest.raises(MemoryConflictError):
+            await store.review(db, s.ctx, 3600, grant, keys)
+        with pytest.raises(MemoryConflictError):
+            await rebuild(db, s.ctx, now=BASE, independent=trusted)
+        await db.rollback()
+    assert not (await _retained(s, grant, keys)).entries
+
+
 async def test_protected_constraint_windows_require_current_self_and_grant(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -4335,7 +4742,6 @@ async def test_protected_constraint_windows_require_current_self_and_grant(
 
     from dante.context.contracts import DanteContext
     from dante.modules.memory import health_constraints as policy
-    from dante.modules.memory import health_permission as permissions
 
     s = scene
     start = BASE + 120 * DAY
@@ -4502,7 +4908,6 @@ async def test_protected_constraint_session_must_survive_until_delivery(scene: S
 
     from dante.context.contracts import DanteContext
     from dante.modules.memory import health_constraints as policy
-    from dante.modules.memory import health_permission as permissions
     from dante.platform.database.mappings.auth import AuthSessionRow
 
     s = scene
@@ -4564,7 +4969,6 @@ async def test_health_permission_is_explicit_purpose_bound_and_fences_old_work(
     from pydantic import ValidationError
     from tests.integration.database.watch_support import owner_scene
 
-    from dante.modules.memory import health_permission as permissions
     from dante.platform.database.mappings.chat import MemoryHealthPermissionRow as Permission
 
     s = scene
@@ -4711,6 +5115,7 @@ async def test_health_permission_is_explicit_purpose_bound_and_fences_old_work(
 
 async def test_health_permission_routes_accept_only_the_current_self_and_notice(
     scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from types import SimpleNamespace
 
@@ -4779,6 +5184,44 @@ async def test_health_permission_routes_accept_only_the_current_self_and_notice(
         assert accepted.headers["cache-control"] == "no-store"
         assert accepted.json()["granted"]
         assert accepted.json() == (await client.post("permission/decide", json=grant)).json()
+        owner_revision = UUID(accepted.json()["revision"])
+        path = "https://dante.test/api/v1/memory/list"
+        ordinary = (await client.post(path, json={"scope": "personal"})).json()
+        keys = store.Keys(token_bytes(32), token_bytes(32))
+        declaration = _protected_change(owner_revision)
+        protected_revision = await _persist(s, declaration, keys)
+        assert (await client.post(path, json={"scope": "personal"})).json() == ordinary
+        assert (await client.post("permission", json=query)).json() == accepted.json()
+        seen = scripted_replies(monkeypatch, "Le nuvole sono goccioline d'acqua.")
+        message = ChatSend(id=uuid7(), request=uuid7(), question="Sono celiaco")
+        async with s.factory.begin() as db:
+            with pytest.raises(ProblemError) as err:
+                await admit(db, s.ctx.principal, message, 3600, identity=s.ctx)
+            assert err.value.code == "chat.protected_content"
+            assert await db.scalar(select(Turn).where(Turn.request_ref == message.request)) is None
+        assert not seen
+        question = ChatSend(id=uuid7(), request=uuid7(), question="Come sono fatte le nuvole?")
+        async with s.factory.begin() as db:
+            _, job = await admit(db, s.ctx.principal, question, 3600, identity=s.ctx)
+            assert job
+        await complete(s.factory, job)
+        (request,) = seen
+        assert [msg.content for msg in request.messages if msg.role == "user"] == [
+            question.question
+        ]
+        current = await _retained(s, owner_revision, keys)
+        (item,) = current.entries
+        for marker in (
+            owner_revision,
+            protected_revision,
+            item.ref,
+            item.declaration.dimension,
+            item.declaration.scope,
+            item.declaration.value,
+        ):
+            assert str(marker) not in str(request)
+            assert all(str(marker) not in msg.content for msg in request.messages)
+        assert current.revision == protected_revision
         withdraw = {
             **grant,
             "expected": accepted.json()["revision"],
@@ -4786,7 +5229,22 @@ async def test_health_permission_routes_accept_only_the_current_self_and_notice(
             "decision": "revoke",
             "confirm_erasure": True,
         }
+        assert (
+            await client.post("permission/decide", json={**withdraw, "confirm_erasure": False})
+        ).status_code == 409
+        assert await _retained(s, owner_revision, keys) == current
         denied = await client.post("permission/decide", json=withdraw)
+        async with s.factory.begin() as db:
+            assert not await db.scalar(
+                select(HealthStatement).where(
+                    HealthStatement.account_ref == s.ctx.principal.account_ref
+                )
+            )
+            assert not await db.scalar(
+                select(HealthReceipt).where(
+                    HealthReceipt.account_ref == s.ctx.principal.account_ref
+                )
+            )
         assert denied.status_code == 200
         assert not denied.json()["granted"]
         assert denied.json() == (await client.post("permission", json=query)).json()

@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261224_228"
+_CURRENT_HEAD = "20261224_229"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -279,6 +279,55 @@ def test_availability_routing_is_forward_only(
     assert _current_revisions(provisioned_database) == {"20261222_210"}
 
 
+def test_protected_storage_upgrade_preserves_permission_without_backfill(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, "20261224_228")
+    db = provisioned_database
+    credentials = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    with psycopg.connect(**credentials) as conn:
+        for decision in (None, "grant", "pause", "resume", "revoke"):
+            account = uuid7()
+            conn.execute(
+                "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
+                (account,),
+            )
+            row = conn.execute(
+                "SELECT self_person_ref FROM dante.ensure_account_application_context(%s,%s)",
+                (account, uuid7()),
+            ).fetchone()
+            assert row
+            if decision is not None:
+                conn.execute(
+                    """INSERT INTO dante.memory_health_permission
+                    (account_ref, self_person_ref, revision, request_ref, previous, purpose,
+                     notice_version, granted, changed_at, decision)
+                    VALUES (%s,%s,%s,%s,%s,'health_proposals',1,%s,now(),%s)""",
+                    (
+                        account,
+                        row[0],
+                        uuid7(),
+                        uuid7(),
+                        None if decision == "grant" else uuid7(),
+                        decision in {"grant", "resume"},
+                        decision,
+                    ),
+                )
+        before = conn.execute(
+            "SELECT * FROM dante.memory_health_permission ORDER BY account_ref"
+        ).fetchall()
+        assert len(before) == 4
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**credentials) as conn:
+        after = conn.execute("""SELECT account_ref,self_person_ref,revision,request_ref,previous,
+            purpose,notice_version,granted,changed_at,decision,store_head
+            FROM dante.memory_health_permission ORDER BY account_ref""").fetchall()
+        assert after == [(*original, None) for original in before]
+        assert conn.execute("SELECT count(*) FROM dante.memory_health_statement").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM dante.memory_health_receipt").fetchone() == (0,)
+
+
 def test_current_repository_head_refuses_downgrade_by_design(
     provisioned_database: Any,
     alembic_config: Config,
@@ -289,7 +338,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve independent personal time corrections"):
+    with pytest.raises(RuntimeError, match="Preserve protected personal withdrawals"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
@@ -305,6 +354,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20261224_225", "Independent personal values"),
         ("20261224_226", "Preserve personal permission withdrawals"),
         ("20261224_227", "Preserve independent health pauses"),
+        ("20261224_228", "Preserve independent personal time corrections"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(

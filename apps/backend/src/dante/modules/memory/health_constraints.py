@@ -47,6 +47,7 @@ class Proposal:
     evidence_revision: UUID
     start: datetime
     end: datetime
+    knowledge_revision: UUID | None = None
 
     def __post_init__(self) -> None:
         # Comparing equal-zone datetimes directly can collapse the two folds.

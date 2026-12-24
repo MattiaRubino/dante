@@ -77,6 +77,8 @@ MAPPED_TABLES: tuple[Table, ...] = cast(
         chat.MemoryReceiptRow.__table__,
         chat.MemorySupportRow.__table__,
         chat.MemoryHealthPermissionRow.__table__,
+        chat.MemoryHealthReceiptRow.__table__,
+        chat.MemoryHealthStatementRow.__table__,
         chat.MemoryHabitRow.__table__,
         chat.MemoryHabitOriginRow.__table__,
         chat.ChatAttemptRow.__table__,
