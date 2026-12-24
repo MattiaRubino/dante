@@ -51,7 +51,15 @@ function projectWindow(q: ChatWindow, page: ChatPage) {
     throw new ChatFault('conflict');
   for (const [index, turn] of turns.entries()) {
     if (
-      (turn.instance_decision &&
+      (turn.activity_options &&
+        (turn.instance_decision ||
+          turn.activity_options.length !== 2 ||
+          new Set(turn.activity_options).size !== 2 ||
+          turn.activity_options.some(
+            (value) =>
+              !/^\d{4}-\d{2}-\d{2} · (?:[01]\d|2[0-3]):[0-5]\d$/.test(value),
+          ))) ||
+      ((turn.instance_decision || turn.activity_options) &&
         (page.item.archived ||
           page.item.pending ||
           turn.status !== 'completed' ||

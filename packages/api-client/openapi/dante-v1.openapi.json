@@ -4978,6 +4978,22 @@
       },
       "ChatExchange": {
         "properties": {
+          "activity_options": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Options"
+          },
           "answer": {
             "anyOf": [
               {

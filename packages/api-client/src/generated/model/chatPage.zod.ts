@@ -11,6 +11,9 @@ export const chatPagePresentationOneOrderedOptionsMax = 2;
 
 export const chatPagePresentationOneRevisionExclusiveMin = 0;
 
+export const chatPageTurnsItemActivityOptionsOneMin = 2;
+export const chatPageTurnsItemActivityOptionsOneMax = 2;
+
 export const chatPageTurnsItemInstanceDecisionDefault = false;
 export const ChatPage = /*#__PURE__*/ zod.object({
   head: /*#__PURE__*/ zod.uuid(),
@@ -77,6 +80,23 @@ export const ChatPage = /*#__PURE__*/ zod.object({
   tip: /*#__PURE__*/ zod.uuid(),
   turns: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
+      activity_options: /*#__PURE__*/ zod.optional(
+        /*#__PURE__*/ zod.union([
+          /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.minLength(
+                chatPageTurnsItemActivityOptionsOneMin,
+              ),
+            )
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                chatPageTurnsItemActivityOptionsOneMax,
+              ),
+            ),
+          /*#__PURE__*/ zod.null(),
+        ]),
+      ),
       answer: /*#__PURE__*/ zod.union([
         /*#__PURE__*/ zod.string(),
         /*#__PURE__*/ zod.null(),

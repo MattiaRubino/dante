@@ -53,18 +53,33 @@ class Question:
     day: date | None
     title: str = ""
     historical: bool = False
+    selection: str = ""
+
+
+def month_number(name: str) -> int | None:
+    names = _IT + _EN
+    return names.index(name) % 12 + 1 if name in names else None
 
 
 def recognize(text: str, today: date) -> Question | None:
     value = " ".join(text.casefold().split()).rstrip("?.!")
+    activity = re.fullmatch(
+        r"(?:quanto (?:tempo )?ho registrato per|quanto tempo ho dedicato a|how much time did i record for) "
+        r"([\wÀ-ÿ'\u2019 -]{1,80}?) (?:a|ad|nel|in) ([a-z]+)(?: (?:del )?(\d{4}))?",
+        value,
+    )
+    if activity and (month := month_number(activity[2])):
+        year = int(activity[3] or 0)
+        return Question(
+            ReadOperation.SESSIONS, date(year, month, 1) if 1 < year < 9999 else None, activity[1]
+        )
     match = re.fullmatch(
         r"(quanto ho fatto|quanto risulta adesso|quanto risultava allora|quanto tempo ho registrato|"
         r"how much time did i record|how much had i recorded) (?:a |ad |in |per |nel )?"
         r"([a-z]+)(?: (?:del )?(\d{4}))?",
         value,
     )
-    if match and match[2] in _IT + _EN:
-        month = (_IT + _EN).index(match[2]) % 12 + 1
+    if match and (month := month_number(match[2])):
         year = int(match[3] or 0)
         return Question(
             ReadOperation.SESSIONS,
@@ -111,6 +126,8 @@ async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now
     if q.operation is ReadOperation.SESSIONS:
         if not q.day:
             return "Di quale anno?" if it else "Which year?"
+        if q.title:
+            raise ValueError("activity scope cannot fall back to the full calendar")
         following = (q.day.replace(day=28) + timedelta(days=4)).replace(day=1)
         left, _ = local_day_utc_bounds(q.day, zone)
         right, _ = local_day_utc_bounds(following, zone)

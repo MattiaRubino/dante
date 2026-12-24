@@ -120,6 +120,7 @@ async def read_chat(q: ChatWindow, request: Request, ctx: Context) -> ChatPage:
                 session=ctx.principal.auth_session_ref,
                 ctx=ctx,
                 surface=_surface(request),
+                idle=idle,
             )
 
 

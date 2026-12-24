@@ -7,6 +7,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.memory.owner import (
     MemoryConflictError,
     chat_result,
@@ -18,7 +19,8 @@ from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
-from . import move_receipt, occurrence_move, personal, presentation, summaries, week
+from . import activity_time, move_receipt, occurrence_move, personal, presentation, summaries, week
+from .access import private_read
 from .actions import Ticket, instance_button, saved_action
 from .availability import Historical
 from .contracts import (
@@ -369,6 +371,7 @@ async def window(
     session: UUID | None = None,
     ctx: DanteContext | None = None,
     surface: UUID | None = None,
+    idle: int | None = None,
 ) -> ChatPage:
     c = await owned(db, owner, q.id)
     if not c or c.deleted or not c.head_ref:
@@ -400,6 +403,7 @@ async def window(
         raise problem("missing", 404)
     await db.refresh(c, ["isolated"])
     brief = None
+    activity_options = None
     if (
         ctx
         and ctx.principal.account_ref == owner
@@ -409,6 +413,22 @@ async def window(
         brief = await summaries.project(db, ctx, c, head)
         if brief is None:
             brief = await personal.project(db, ctx, c, head)
+        if (
+            idle is not None
+            and not c.archived
+            and not brief
+            and head.model == "boundary"
+            and head.status == "completed"
+            and head.read_zone == ctx.effective_zone_id
+            and not (head.quote_ref or head.quotation or head.source_ref)
+        ):
+            await db.refresh(head, ["presentation_state"])
+            scope = presentation.stored(head.presentation_state).activity_time
+            if scope:
+                async with private_read(db, ctx, idle, head.turn_ref, ReadOperation.SESSIONS):
+                    brief, activity_options = await activity_time.project(
+                        db, ctx, scope, head.request_language == "it", datetime.now(UTC)
+                    )
     page = ChatPage(
         item=item(c, head.status),
         head=c.head_ref,
@@ -427,6 +447,7 @@ async def window(
                 status=r.status,
                 quote=r.quote_ref,
                 excerpt=r.quotation,
+                activity_options=activity_options if r.turn_ref == c.head_ref else None,
                 instance_decision=bool(
                     not c.archived
                     and r.status == "completed"

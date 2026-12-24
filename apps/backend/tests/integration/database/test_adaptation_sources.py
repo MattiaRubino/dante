@@ -3,11 +3,11 @@
 import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy import text
-from tests.integration.database.watch_support import Scenario
+from tests.integration.database.watch_support import Scenario, owner_scene
 from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.chat.adaptation import (
@@ -17,12 +17,16 @@ from dante.modules.chat.adaptation import (
     describe_recordings,
     recheck,
 )
+from dante.modules.chat.contracts import ChatChange, ChatPage, ChatSend, ChatWindow
+from dante.modules.chat.history import change, window
+from dante.modules.chat.service import admit
 from dante.modules.intelligence.application.choices import Comparison, Frontier
 from dante.modules.intelligence.application.estimates import Cohort, Guidance, Span
 from dante.modules.memory.owner import apply, locked, selected_rules
 from dante.modules.memory.rules import DeclarationControl, FieldChange, MemoryChange, resolve
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
+from dante.modules.temporal.session_recording_deletion import SessionRecordingDeletions
 from dante.modules.temporal.session_runtime import SessionApplication
 from dante.platform.database.references import NativeRef, ScopedRecordRef
 
@@ -33,12 +37,12 @@ END = START + 60 * MIN
 DAY = timedelta(days=1)
 
 
-async def create(s: Scenario, op: str) -> NativeRef:
+async def create(s: Scenario, op: str, start: datetime = START) -> NativeRef:
     result = await TemporalAuthoringApplication(s.factory).create_activity(
         self_person_ref=s.ctx.self_person_ref,
         operation_id=op,
         title="Focus",
-        placement=AbsoluteIntervalPlacement(starts_at=START, ends_at=END),
+        placement=AbsoluteIntervalPlacement(starts_at=start, ends_at=start + 60 * MIN),
         planned_slices=(None,),
         planned_slice_names=("Part",),
         session_capture_mode="record_and_live",
@@ -337,3 +341,164 @@ async def test_resume_cannot_revive_old_order_or_grant_an_unapproved_family(
             )
             is None
         )
+
+
+async def ask_time(s: Scenario, key: UUID, question: str, parent: UUID | None = None) -> None:
+    async with s.factory.begin() as db:
+        receipt, job = await admit(
+            db,
+            s.ctx.principal,
+            ChatSend(id=key, request=uuid7(), question=question, head=parent, parent=parent),
+            3600,
+            identity=s.ctx,
+        )
+        assert job is None
+        assert receipt.turn
+
+
+async def time_window(s: Scenario, key: UUID) -> ChatPage:
+    async with s.factory.begin() as db:
+        return await window(
+            db,
+            s.ctx.principal.account_ref,
+            ChatWindow(id=key),
+            session=s.ctx.principal.auth_session_ref,
+            ctx=s.ctx,
+            idle=3600,
+        )
+
+
+async def test_named_activity_time_choices_correction_and_withdrawal(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    actor = s.ctx.self_person_ref
+    ref = await create(s, "measure:a")
+    await create(s, "measure:b", START + DAY)
+    async with owner_scene(s.db, monkeypatch) as other:
+        await create(other, "measure:c", START + 2 * DAY)
+    sessions = SessionApplication(s.factory)
+    async with s.factory.begin() as db:
+        planned = await db.scalar(
+            text("""SELECT schedule_ref FROM dante.get_self_activity_schedule_roles(
+            :actor,CAST(ARRAY[:activity] AS uuid[])) WHERE role_code='planned'"""),
+            {"actor": actor, "activity": ref},
+        )
+        assert planned is not None
+    main = await sessions.write_editor(
+        self_person_ref=actor,
+        operation_id="m:main",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=START + 45 * MIN,
+        pause_ranges=[(START + 15 * MIN, START + 25 * MIN)],
+    )
+    child = await sessions.write_editor(
+        self_person_ref=actor,
+        operation_id="m:part",
+        activity_ref=ref,
+        planned_schedule_ref=ScopedRecordRef(planned),
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=START + 10 * MIN,
+        pause_ranges=[],
+    )
+    question = "Quanto tempo ho registrato per Focus a gennaio 2026?"
+    key = uuid7()
+    await ask_time(s, key, question)
+    page = await time_window(s, key)
+    choices = page.turns[-1].activity_options
+    assert choices == ["2026-01-07 · 10:00", "2026-01-08 · 10:00"]
+    assert "min" not in (page.turns[-1].answer or "")
+    await ask_time(s, key, choices[0], page.head)
+    page = await time_window(s, key)
+    assert "35 min" in (page.turns[-1].answer or "")
+    assert not any(t.activity_options for t in page.turns)
+    await sessions.write_editor(
+        self_person_ref=actor,
+        operation_id="m:fix",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=main.session_ref,
+        expected_material_state_ref=main.timing_material_state_ref,
+        started_at=START,
+        ended_at=START + 45 * MIN,
+        pause_ranges=[(START + 15 * MIN, START + 20 * MIN)],
+    )
+    page = await time_window(s, key)
+    assert "40 min" in (page.turns[-1].answer or "")
+    async with s.factory.begin() as db:
+        await change(
+            db,
+            s.ctx.principal.account_ref,
+            ChatChange(id=key, action="delete", revision=page.item.revision, turn=page.head),
+        )
+    for day, expected in (("08", "Nessuna sessione"), ("07", "40 min")):
+        key = uuid7()
+        await ask_time(s, key, question)
+        page = await time_window(s, key)
+        async with s.factory.begin() as db:
+            await change(
+                db,
+                s.ctx.principal.account_ref,
+                ChatChange(id=key, action="isolate", revision=page.item.revision),
+            )
+        await ask_time(s, key, "quella", page.head)
+        page = await time_window(s, key)
+        assert page.item.isolated
+        assert page.turns[-1].activity_options == choices
+        await ask_time(s, key, f"quella del {day} gennaio alle 10", page.head)
+        page = await time_window(s, key)
+        assert expected in (page.turns[-1].answer or "")
+    async with s.factory.begin() as db:
+        fingerprint = await db.scalar(
+            text("SELECT dante.get_self_activity_recording_impact_hash(:actor,:ref)"),
+            {"actor": actor, "ref": ref},
+        )
+        assert fingerprint is not None
+    await sessions.write_editor_batch(
+        self_person_ref=actor,
+        activity_ref=ref,
+        commands=(),
+        outcome_operation_id="m:withdraw",
+        deletions=SessionRecordingDeletions(
+            expected_fingerprint=fingerprint, session_refs=[main.session_ref, child.session_ref]
+        ),
+    )
+    page = await time_window(s, key)
+    assert "Nessuna sessione" in (page.turns[-1].answer or "")
+    assert "40 min" not in page.model_dump_json()
+
+
+async def test_named_activity_never_uses_an_obsolete_choice_or_an_unrelated_total(
+    scene: Scenario,
+) -> None:
+    s = scene
+    key = uuid7()
+    question = "Quanto tempo ho registrato per Focus a gennaio?"
+    await create(s, "measure:single")
+    await ask_time(s, key, question)
+    page = await time_window(s, key)
+    assert "anno" in (page.turns[-1].answer or "")
+    await ask_time(s, key, "2026", page.head)
+    page = await time_window(s, key)
+    assert "Nessuna sessione" in (page.turns[-1].answer or "")
+    await create(s, "measure:second", START + DAY)
+    page = await time_window(s, key)
+    assert "Non posso verificare" in (page.turns[-1].answer or "")
+    await ask_time(s, key, question[:-1] + " 2026?", page.head)
+    page = await time_window(s, key)
+    options = page.turns[-1].activity_options
+    assert options
+    await ask_time(s, key, "il 9 gennaio alle 11", page.head)
+    page = await time_window(s, key)
+    assert page.turns[-1].activity_options == options
+    await create(s, "measure:third", START + 2 * DAY)
+    await ask_time(s, key, options[0], page.head)
+    page = await time_window(s, key)
+    assert "Non posso verificare" in (page.turns[-1].answer or "")
+    assert not page.turns[-1].activity_options

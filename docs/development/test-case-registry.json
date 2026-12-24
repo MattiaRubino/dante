@@ -535,7 +535,7 @@
       "path": "apps/web/src/features/home/ui/ai-surface/chat-transport.test.ts",
       "suite": "web-unit-component",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check bilateral isolation controls and rendered course order, partial pages and repeated visibility. Check literal citation ambiguity. Separate authenticated presentation events from window reads and sends, rejecting duplicate options and mismatched surfaces. Validate operation-specific problems, outcome shapes, memory sync on completed sends, version and identity, authenticated recovery and fallback. Exercise the generated chat window transport with deterministic responses, including adaptive reads of an active tip, revocation, unfinished text and invalid ancestry.",
+      "purpose": "Render and submit verified Activity choices only for an unlocked current reply. Check bilateral isolation controls and rendered course order, partial pages and repeated visibility. Check literal citation ambiguity. Separate authenticated presentation events from window reads and sends, rejecting duplicate options and mismatched surfaces. Validate operation-specific problems, outcome shapes, memory sync on completed sends, version and identity, authenticated recovery and fallback. Exercise the generated chat window transport with deterministic responses, including adaptive reads of an active tip, revocation, unfinished text and invalid ancestry.",
       "invariant": "The web cache receives only a window for the requested conversation and path. Incomplete answers never become visible. Authentication failures expire the view without retry.",
       "status": "QUALIFIED"
     },
@@ -6216,7 +6216,7 @@
       "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
       "suite": "postgresql",
       "contract_id": "AI-ADAPTATION",
-      "purpose": "Verify interleaved withdrawal, pause and resume before deferred delivery, authenticated PostgreSQL recording projections before and after timing revisions, parent and child overlap, explicit non-performance and a memory stop.",
+      "purpose": "Read named Activity time across owners, isolation, disambiguation, corrections and withdrawal. Verify interleaved withdrawal, pause and resume before deferred delivery, authenticated PostgreSQL recording projections before and after timing revisions, parent and child overlap, explicit non-performance and a memory stop.",
       "invariant": "Rejecting period inference leaves independent counts available. Incomplete units have no duration, cascaded absence is one decision, and stale or unauthorized projections cannot be delivered.",
       "status": "QUALIFIED"
     },

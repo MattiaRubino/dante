@@ -155,6 +155,24 @@ const Exchange = memo(function Exchange({
                     : t('Risposta incompleta.', 'Incomplete reply.')}
           </p>
         )}
+        {turn.activity_options && turn.answer && (
+          <div
+            className="instance-decision"
+            role="group"
+            aria-label={t('Scegli attività', 'Choose activity')}
+          >
+            {turn.activity_options.map((option) => (
+              <button
+                type="button"
+                disabled={locked}
+                key={option}
+                onClick={() => ops.decide(turn.id, option)}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        )}
         {turn.instance_decision && turn.answer && (
           <div
             className="instance-decision"

@@ -39,6 +39,7 @@ from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
 from . import (
     actions,
+    activity_time,
     availability,
     course_types,
     courses,
@@ -214,6 +215,8 @@ async def admit(
     summary_key = None
     course = None
     fact = None
+    activity_scope = None
+    offered_times = None
     reading = None
     if view and not (existing and existing.replay):
         intake = prepare_intake(
@@ -293,6 +296,29 @@ async def admit(
                         if course:
                             route = "courses"
             if fact:
+                route = "fact"
+        if (
+            existing
+            and q.parent
+            and q.parent == q.head
+            and not (q.source or q.quote or q.excerpt)
+            and (token_time := activity_time.choice(q.question))
+        ):
+            state = await db.scalar(
+                select(Turn.presentation_state).where(
+                    Turn.chat_ref == existing.chat_ref,
+                    Turn.turn_ref == q.parent,
+                    Turn.model == "boundary",
+                    Turn.status == "completed",
+                    Turn.read_zone == view.effective_zone_id,
+                )
+            )
+            offered_times = presentation.stored(state).activity_time
+            if offered_times and not offered_times.chosen:
+                fact = facts.Question(
+                    ReadOperation.SESSIONS, offered_times.month, selection=token_time
+                )
+                course = reading = None
                 route = "fact"
         if not (q.source or q.quote) and q.parent == q.head:
             summary = summaries.recognize(q.question)
@@ -560,7 +586,29 @@ async def admit(
                 reply = Reply(message)
         elif fact:
             async with private_read(db, view, idle, turn, fact.operation):
-                reply = Reply(await facts.answer(db, view, fact, q.language == "it", now))
+                if fact.selection and offered_times:
+                    if not parent or parent.turn_ref != c.head_ref:
+                        raise problem("conflict")
+                    await db.refresh(parent, ["presentation_state"])
+                    if (
+                        presentation.stored(parent.presentation_state).activity_time
+                        != offered_times
+                    ):
+                        raise problem("conflict")
+                    activity_scope = await activity_time.select_option(
+                        db, view, offered_times, fact.selection
+                    )
+                    if not activity_scope:
+                        activity_scope = offered_times
+                elif fact.operation is ReadOperation.SESSIONS and fact.title and fact.day:
+                    activity_scope = await activity_time.resolve(db, view, fact.day, fact.title)
+                if activity_scope:
+                    # Only persist a fallback. The authorized window projects the fresh answer.
+                    reply = Reply(activity_time.unavailable(q.language == "it"))
+                elif fact.operation is ReadOperation.SESSIONS and fact.title and fact.day:
+                    reply = Reply(activity_time.clarification(q.language == "it"))
+                else:
+                    reply = Reply(await facts.answer(db, view, fact, q.language == "it", now))
         elif reading:
             if parent and parent.timeline_day:
                 kind = reading.kind
@@ -812,6 +860,7 @@ async def admit(
         ):
             period_review = step.subject
     display = presentation.Record(
+        activity_time=activity_scope,
         period_review=period_review,
         inference=reply.inference if reply else None,
         reply_to=q.presentation_ref,
@@ -834,6 +883,7 @@ async def admit(
         presentation_state=(
             display.model_dump_json()
             if display.reply_to
+            or display.activity_time
             or display.inference
             or display.lists
             or display.summary_key

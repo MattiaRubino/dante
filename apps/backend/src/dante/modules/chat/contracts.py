@@ -67,6 +67,7 @@ class ChatExchange(BaseModel):
     quote: UUID | None
     excerpt: str | None
     instance_decision: bool = False
+    activity_options: list[str] | None = Field(default=None, min_length=2, max_length=2)
     variants: list[UUID]
     created: datetime
     finished: datetime | None

@@ -6,8 +6,20 @@
  */
 import * as zod from 'zod/mini';
 
+export const chatExchangeActivityOptionsOneMin = 2;
+export const chatExchangeActivityOptionsOneMax = 2;
+
 export const chatExchangeInstanceDecisionDefault = false;
 export const ChatExchange = /*#__PURE__*/ zod.object({
+  activity_options: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod
+        .array(/*#__PURE__*/ zod.string())
+        .check(/*#__PURE__*/ zod.minLength(chatExchangeActivityOptionsOneMin))
+        .check(/*#__PURE__*/ zod.maxLength(chatExchangeActivityOptionsOneMax)),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
   answer: /*#__PURE__*/ zod.union([
     /*#__PURE__*/ zod.string(),
     /*#__PURE__*/ zod.null(),

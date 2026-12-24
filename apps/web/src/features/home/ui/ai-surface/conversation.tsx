@@ -37,6 +37,7 @@ import { useOptionalTemporalTimelineRuntime } from '../../../temporal/timeline-r
 import {
   invalidateTemporalPlanningRead,
   invalidateTemporalTimelineRead,
+  subscribeTemporalTimelineInvalidation,
 } from '../../../temporal/timeline-invalidation';
 import { canQuote, ChatFault, nextRead, remote } from './remote';
 import { Icon, Library, Options, useLabels } from './controls';
@@ -303,6 +304,15 @@ function Workspace({
   const refresh = useCallback(() => {
     void cache.invalidateQueries();
   }, [cache]);
+  // The head may project current recordings. Drop a superseded response,
+  // including an in-flight read, before retrieving the corrected window.
+  useEffect(
+    () =>
+      subscribeTemporalTimelineInvalidation(() => {
+        void cache.resetQueries({ queryKey: ['thread'] });
+      }),
+    [cache],
+  );
   const changed = useCallback(() => {
     refresh();
     channel.current?.postMessage({ id });
@@ -663,7 +673,7 @@ function Workspace({
         page?.head === ref &&
         page.tip === ref &&
         last?.id === ref &&
-        last.instance_decision
+        (last.instance_decision || last.activity_options?.includes(text))
       )
         void send({ text });
     },

@@ -1,7 +1,16 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { createElement } from 'react';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+  act,
+} from '@testing-library/react';
 import { i18n } from '../../../../bootstrap/i18n';
+import Conversation from './conversation';
+import { invalidateTemporalTimelineRead } from '../../../temporal/timeline-invalidation';
+import { Thread } from './thread';
 import { Options } from './controls';
 import ResponseText from './markdown';
 import { canQuote, nextRead, remote } from './remote';
@@ -181,6 +190,141 @@ describe('authenticated chat windows', () => {
     expect(nextRead({ ...page, head: turn }, null, now)).toBe(1100);
     expect(nextRead(page, Error('offline'), now)).toBe(false);
   });
+  it('offers the two verified times only on the current reply and sends the selected label', async () => {
+    const body = fixture();
+    const labels = ['2026-01-07 · 10:00', '2026-01-08 · 10:00'];
+    Object.assign(body.turns[1]!, { activity_options: labels });
+    const page = await transport(body).read();
+    const decide = vi.fn();
+    const display = (locked: boolean) =>
+      createElement(Thread, {
+        page,
+        locked,
+        active: false,
+        position: id,
+        positions: new Map(),
+        scroll: { current: null },
+        hit: undefined,
+        older: vi.fn(),
+        newer: vi.fn(),
+        local: undefined,
+        loading: false,
+        read: vi.fn(),
+        setAway: vi.fn(),
+        ops: {
+          presented: vi.fn(),
+          edit: vi.fn(),
+          quote: vi.fn(),
+          again: vi.fn(),
+          branch: vi.fn(),
+          decide,
+        },
+      });
+    const view = render(display(false));
+    for (const name of labels) {
+      fireEvent.click(view.getByRole('button', { name }));
+      expect(decide).toHaveBeenLastCalledWith(head, name);
+    }
+    view.rerender(display(true));
+    fireEvent.click(view.getByRole('button', { name: labels[0]! }));
+    expect(decide).toHaveBeenCalledTimes(2);
+    for (const options of [
+      [labels[0], labels[0]],
+      [labels[0], 'Confirm'],
+      [labels[0]],
+      [...labels, 'other'],
+    ]) {
+      Object.assign(body.turns[1]!, { activity_options: options });
+      await expect(transport(body).read()).rejects.toThrow();
+    }
+    Object.assign(body.turns[1]!, {
+      activity_options: labels,
+      instance_decision: true,
+    });
+    await expect(transport(body).read()).rejects.toThrow('conflict');
+    Object.assign(body.turns[1]!, { instance_decision: false });
+    Object.assign(body.turns[0]!, { activity_options: labels });
+    await expect(transport(body).read()).rejects.toThrow('conflict');
+  });
+  it.each(['2026-01-08 · 10:00', 'quella del 7 gennaio alle 10'])(
+    'keeps the composer available for %s and invalidates a retired projection',
+    async (answer) => {
+      const storage = 'dante.chat.' + session.auth_session_ref;
+      const previous = Object.getOwnPropertyDescriptor(
+        HTMLElement.prototype,
+        'scrollTo',
+      );
+      sessionStorage.setItem(storage, id);
+      HTMLElement.prototype.scrollTo = vi.fn();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe() {}
+          disconnect() {}
+        },
+      );
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      try {
+        const body = fixture();
+        body.item.unread = false;
+        const labels = ['2026-01-07 · 10:00', '2026-01-08 · 10:00'];
+        Object.assign(body.turns[1]!, { activity_options: labels });
+        const { fetcher } = transport(body);
+        const view = render(
+          createElement(Conversation, {
+            session,
+            collapsed: false,
+            wide: true,
+            onResize: vi.fn(),
+            onToggleCollapsed: vi.fn(),
+          }),
+        );
+        const button = await view.findByRole('button', { name: labels[1]! });
+        const field = view.getByRole('textbox');
+        expect(field.hasAttribute('disabled')).toBe(false);
+        fetcher.mockResolvedValueOnce(
+          Response.json({
+            id,
+            turn: crypto.randomUUID(),
+            state: 'completed',
+            timeline_changed: false,
+          }),
+        );
+        const projected = fixture();
+        projected.turns[1]!.answer = '35 min';
+        fetcher.mockResolvedValueOnce(Response.json(projected));
+        if (labels.includes(answer)) fireEvent.click(button);
+        else {
+          fireEvent.change(field, { target: { value: answer } });
+          fireEvent.keyDown(field, { key: 'Enter' });
+        }
+        await waitFor(() =>
+          expect(fetcher.mock.calls.length).toBeGreaterThan(1),
+        );
+        const payload = fetcher.mock.calls[1]?.[1]?.body;
+        if (typeof payload !== 'string') throw new Error('Expected JSON body');
+        expect(JSON.parse(payload)).toMatchObject({
+          id,
+          head,
+          parent: head,
+          question: answer,
+        });
+        await view.findByText('35 min');
+        projected.turns[1]!.answer = '40 min';
+        fetcher.mockResolvedValueOnce(Response.json(projected));
+        act(() => invalidateTemporalTimelineRead());
+        await view.findByText('40 min');
+        expect(view.queryByText('35 min')).toBeNull();
+        expect(view.queryByRole('button', { name: labels[1]! })).toBeNull();
+      } finally {
+        cleanup();
+        sessionStorage.removeItem(storage);
+        if (previous)
+          Object.defineProperty(HTMLElement.prototype, 'scrollTo', previous);
+        else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+      }
+    },
+  );
   it('allows a decision only on the active completed head', async () => {
     const page = fixture();
     page.turns[1]!.instance_decision = true;

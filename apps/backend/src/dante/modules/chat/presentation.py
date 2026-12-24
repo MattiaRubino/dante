@@ -19,6 +19,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from . import week
 from .access import require_interactive
+from .activity_time import Scope as ActivityTimeScope
 from .contracts import PresentationV1, problem
 from .course_types import CoursePage
 
@@ -34,6 +35,7 @@ class Record(BaseModel):
     period_review: UUID | None = None
     inference: UUID | None = None
     declaration_revision: UUID | None = None
+    activity_time: ActivityTimeScope | None = None
     daily_generation: int | None = None
     # Branch-local evidence only, never raw text or instructions.
     lists: tuple[UUID, UUID] | None = None
