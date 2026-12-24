@@ -1356,3 +1356,76 @@ async def test_deleted_unconfirmed_turn_never_becomes_a_monitor(home: Scenario) 
     with pytest.raises(WorkError, match="missing"):
         await access.panel.confirm(q, clause)
     assert await counts(home) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("language", "question", "expected"),
+    [
+        ("it", "Controlla soltanto se puoi anche avvisarmi.", "Non posso attivare il controllo."),
+        (
+            "it",
+            ASK.split(". ")[0] + ", solo se puoi avvisarmi.",
+            "Non posso attivare il controllo.",
+        ),
+        (
+            "en",
+            "Check today between 3 pm and 6 pm for 45 minutes straight. Check only if you can also notify me.",
+            "I cannot start monitoring.",
+        ),
+    ],
+)
+async def test_excluded_alert_prerequisite_never_opens_calendar_even_on_replay(
+    home: Scenario,
+    language: Literal["it", "en"],
+    question: str,
+    expected: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.chat import availability as availability_chat
+
+    def unexpected(*args: object, **kwargs: object) -> None:
+        pytest.fail(
+            "No private read, calendar query, or provider allowed for a failed prerequisite"
+        )
+
+    request = ChatSend(id=uuid4(), request=uuid4(), question=question, language=language)
+    s = home
+    await prepare(s)
+    with monkeypatch.context() as blocked:
+        blocked.setattr(availability_chat, "private_read", unexpected)
+        blocked.setattr(availability_chat, "assess", unexpected)
+        blocked.setattr(service, "prepare", unexpected)
+        for cadence in (None, 15):
+            async with s.factory.begin() as db:
+                receipt, job = await service.admit(
+                    db, s.ctx.principal, request, IDLE, identity=s.ctx, watch_cadence=cadence
+                )
+                assert not job
+                assert not receipt.timeline_changed
+                assert receipt.state == "completed"
+            async with s.factory.begin() as db:
+                saved = await outcome(
+                    db,
+                    s.ctx.principal.account_ref,
+                    ChatOutcomeQuery(id=request.id, request=request.request),
+                )
+                (part,) = saved.parts
+                assert isinstance(part, LimitPart)
+                assert part.reason == "unavailable"
+                assert saved.turn == receipt.turn
+                row = await db.get(Turn, saved.turn)
+                assert row
+                assert row.answer == expected
+    assert await Access(s).panel.offers() == ([], None)
+    assert await counts(s) == (0, 0, 0)
+    # A separate, unconditional read still succeeds under the same channel restriction.
+    independent = await ask(s, None, ASK)
+    async with s.factory.begin() as db:
+        history = await outcome(db, s.ctx.principal.account_ref, independent)
+        reading, watch = history.parts
+        assert isinstance(reading, ReadPart)
+        assert reading.result == "NO_WINDOW"
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == "REFUSED"
+        assert watch.current is None
+    assert await counts(s) == (0, 0, 0)

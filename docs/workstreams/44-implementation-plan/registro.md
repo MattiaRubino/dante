@@ -26,32 +26,49 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino a [PK64](#letture-disgiunte) e [PK65](#ultima-vista), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [vincolo sull’avviso](#avviso-indispensabile), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 238 | 2 | 115 | 129 | 0 |
+| [Scenari AC](#profili) | 484 | 239 | 2 | 114 | 129 | 0 |
 | [Varianti V](#varianti) | 50 | 17 | 0 | 29 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **261** | **4** | **307** | **151** | **0** |
+| **Chat AI** | **723** | **262** | **4** | **306** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 8 | 19 | 58 | 50 | 0 |
 | **Conoscenza personale** | **183** | **8** | **19** | **97** | **59** | **0** |
-| **Totale** | **906** | **269** | **23** | **404** | **210** | **0** |
+| **Totale** | **906** | **270** | **23** | **403** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 146 | 11 | 88 | 2 | 0 | 101 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 147 | 11 | 87 | 2 | 0 | 100 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **269** | **23** | **404** | **210** | **0** | **637** |
+| **Totale** | **723** | **183** | **906** | **270** | **23** | **403** | **210** | **0** | **636** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), V11, K01–04/07/09/44 e PK07–08/16–19/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="avviso-indispensabile"></a>
+
+### Tappa 1 · Avviso indispensabile alla lettura
+
+**Scarto AC06-07 su `8590f03e0`.** Il vincolo «soltanto se puoi anche avvisarmi» può ricadere nel chiarimento generico o nella conversazione. Separare il limite del canale dalla negazione di accesso al calendario. Verificare che un cambio di capacità durante la ripetizione della medesima richiesta non abiliti una lettura tardiva.
+
+**Esito AC06-07.** [Regia](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py) · [composizione](../../../apps/backend/src/dante/modules/intelligence/application/turn_results.py) · [accesso](../../../apps/backend/src/dante/modules/chat/availability.py) · [proiezione](../../../apps/backend/src/dante/modules/chat/projection.py) · [Home](../../frontend/home/chat.md#avviso-indispensabile). Le forme dirette IT/EN supportate, da sole, in una clausola distinta o come suffisso di una richiesta completa, separano il limite del servizio dalla lettura indipendente. Senza canale verificato nessuna apertura della lettura privata. Sessione ancora verificata. La ripetizione con profilo tornato disponibile mantiene la ricevuta originale. Nessuna autorizzazione ricavata da una citazione o dal solo canale attivo.
+
+**Prove su `8590f03e0` più incremento.** WSL Ubuntu, PostgreSQL 18.6 isolato, schema 229 invariato. Orologio e profilo controllati. [Unità](../../../apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py) `test_alert_prerequisite_is_not_an_independent_read` e [integrazione](../../../apps/backend/tests/integration/database/test_private_watch.py) `test_excluded_alert_prerequisite_never_opens_calendar_even_on_replay`. Sentinelle su lettura, calendario e modello. Controprova indipendente NO_WINDOW con rifiuto del solo avviso. Da `apps/backend` primo comando 7 FAIL, poi 7 PASS e 77 esclusi. Secondo comando 143 PASS compresi i sette casi, dopo restrizione alle clausole riconosciute.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_private_watch.py tests/unit/modules/intelligence/test_turn_orchestration.py -k alert_prerequisite
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_private_watch.py tests/unit/modules/intelligence/test_{turn_orchestration,turn_results,interpretation_contract}.py
+```
+
+Ruff check, format --check e mypy sui sei file Python toccati PASS. Nessuna chiamata a fornitori. E2E e B14 NOT_RUN.
 
 <a id="letture-disgiunte"></a>
 
@@ -780,7 +797,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC06-04](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | VERIFIED | [Discussione Home](#dialogo-esempi) · Esempio testuale con giorno e ora, divieto rispettato. Nessuna lettura del calendario. |
 | [AC06-05](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · Ritiro esplicito su A, lettura valida e avviso inattivo. Nessuna creazione. |
 | [AC06-06](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | VERIFIED | [Chat e incarichi](#incarico-chat) · Termine assente su A, lettura valida e domanda sul termine, nessuna offerta. |
-| [AC06-07](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
+| [AC06-07](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-02, C06-03 | VERIFIED | [Lettura subordinata all’avviso](#avviso-indispensabile) · Canale escluso e replay IT/EN. Nessun accesso alla fascia. |
 | [AC06-08](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02, C06-03 | VERIFIED | [B03](#esito-b03) · Normalizzazione IT/EN con divieto mantenuto, consultazione sintetica. |
 | [AC06-09](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04 | VERIFIED | [Seconda opzione della vista originale](#ritiro-suggerimenti) · Venerdì rivalutato senza conferma ereditata. |
 | [AC06-10](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04 | VERIFIED | [B03](#esito-b03) · Due viste plausibili e seconda opzione mai mostrata impediscono la selezione automatica. |

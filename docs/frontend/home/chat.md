@@ -116,6 +116,10 @@ Per una lezione di routine già presente in agenda, indica esplicitamente la sin
 
 **Avviso condizionale · [B07](../../workstreams/44-implementation-plan/registro.md#centro-notifiche).** La chat interpreta la richiesta, mostra l’esito iniziale e indirizza al [centro Notifiche globale](../app-shell/notifications.md) per confermare e gestire il monitoraggio. Ricaricare il turno ripresenta la lettura storica. Eliminarlo ritira la proposta ancora da confermare e la proiezione della lettura. Un incarico già accettato rimane gestibile nel centro.
 
+<a id="avviso-indispensabile"></a>
+
+**Lettura subordinata all’avviso.** Se la persona specifica «Controlla soltanto se puoi anche avvisarmi» e il canale è indisponibile, Dante risponde «Non posso attivare il controllo.» senza leggere la fascia. Ripetere la stessa richiesta tecnica dopo il ripristino del canale conserva l’esito originale. La disponibilità del canale da sola non definisce l’incarico. Una domanda di disponibilità indipendente mantiene invece la propria lettura anche se l’avviso viene rifiutato.
+
 <a id="disponibilita-chiarimenti"></a>
 
 **Chiarimenti sulla disponibilità.** Se la richiesta diretta non specifica la durata indispensabile, Dante chiede «Quanti minuti consecutivi ti servono?» («How many consecutive minutes do you need?»). Una durata citata in un esempio precedente non vale come istruzione. Il giorno è quello dell’agenda. Quando il cambio dell’ora rende incerto un estremo della fascia, la chat conserva il turno senza selezionare un istante.

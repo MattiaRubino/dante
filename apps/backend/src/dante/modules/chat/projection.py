@@ -142,10 +142,12 @@ def present(
                 kind="limit",
                 clause=query.ref,
                 as_of=now,
-                reason="needs_input" if not intent else "unavailable",
+                reason="unavailable" if intent or d.alert_unavailable else "needs_input",
             )
         )
-        if not intent and query.reason in _QUERY_LIMITS:
+        if d.alert_unavailable:
+            lines.append(_WATCH["access"][en])
+        elif not intent and query.reason in _QUERY_LIMITS:
             lines.append(_QUERY_LIMITS[query.reason][en])
         else:
             lines.append(

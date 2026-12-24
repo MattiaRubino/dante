@@ -98,6 +98,8 @@ G08, G12–14. [Home](../../../apps/backend/src/dante/modules/intelligence/home_
 
 ## Aggiornamento B03 · Regia senza effetti
 
+G06 · [Avviso indispensabile](registro.md#avviso-indispensabile). La regia mantiene il vincolo sulla lettura. Se manca il canale, la [risposta di disponibilità](../../../apps/backend/src/dante/modules/chat/availability.py) verifica l’identità e restituisce il limite di servizio senza aprire una lettura privata. Nessuna deduzione sul permesso di accesso all’agenda.
+
 G06 raccoglie i [segmenti e le dipendenze](../../../apps/backend/src/dante/modules/intelligence/application/turn_graph.py) prima del [matching](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py). Home recupera prima le richieste già ammesse. G07–08 separano [profili](../../../apps/backend/src/dante/modules/intelligence/application/interpretation_profiles.py), [decodifica](../../../apps/backend/src/dante/modules/intelligence/contracts/bounded_json.py), [legame con la fonte](../../../apps/backend/src/dante/modules/intelligence/application/interpretation.py) e controllo semantico. G09 usa ContextPlan e InformationNeed per le [prove sintetiche](../../../apps/backend/src/dante/modules/intelligence/application/turn_results.py). La [proiezione Chat](../../../apps/backend/src/dante/modules/chat/projection.py) compone gli esiti IT/EN senza modificare il router. G27 limita [radici e archi](../../../apps/backend/src/dante/modules/intelligence/application/automation.py). Restano separati gateway, persistenza, disponibilità reale e conferma della vista. [Riscontri e limiti](registro.md#esito-b03).
 
 ## Aggiornamento B02 · Recupero Home

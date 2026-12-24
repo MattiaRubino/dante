@@ -628,3 +628,36 @@ def test_direct_query_with_missing_duration_never_borrows_a_number_from_a_quote(
     assert plan.graph.parts[0].state is State.NEEDS_INPUT
     assert partition(t, Scope(15, True, True)).intent is None
     assert home_plan(make(f"«{text}»"), lambda *_: None, quoted=False).route == "discussion"
+
+
+@pytest.mark.parametrize(
+    ("text", "locale"),
+    [
+        ("Controlla soltanto se puoi anche avvisarmi.", "it"),
+        ("Verifica solo se puoi avvisarmi.", "it"),
+        ("Check only if you can also notify me.", "en"),
+        ("Only check if you can alert me.", "en"),
+    ],
+)
+def test_alert_prerequisite_is_not_an_independent_read(text: str, locale: str) -> None:
+    direct = make(text, locale)
+    route = home_plan(direct, lambda q, d: parse_ask(q, d, None), quoted=False)
+    assert route.route == "availability"
+    for turn in (
+        direct,
+        make("Controlla se oggi tra le 15 e le 18 ho 45 minuti consecutivi. " + text, locale),
+    ):
+        outcome = partition(turn, Scope(None, own_calendar=True, panel=False))
+        assert not outcome.intent
+        (part,) = outcome.graph.parts
+        assert part.state is State.BLOCKED
+        assert part.reason == "alert_required"
+        assert not outcome.graph.ordered()
+        # A usable channel alone cannot define the monitoring mandate.
+        available = partition(turn, Scope(15, own_calendar=True, panel=True))
+        assert available.graph.parts[0].state is State.NEEDS_INPUT
+        assert not available.intent
+    mixed = make(text + " Traduci la parola rosso.", locale)
+    assert not partition(mixed, Scope()).alert_unavailable
+    for reported in (make(f"«{text}»", locale), make(text, locale, external=True)):
+        assert partition(reported, Scope()).graph.parts[0].state is State.INFORMATION_ONLY

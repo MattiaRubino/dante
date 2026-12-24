@@ -96,6 +96,16 @@ class Decision:
     condition_known: bool = False
     cadence_minutes: int | None = None
 
+    @property
+    def alert_unavailable(self) -> bool:
+        query = self.part("availability")
+        return (
+            self.intent is None
+            and query is not None
+            and query.state is State.BLOCKED
+            and query.reason == "alert_required"
+        )
+
     def part(self, goal: str) -> Part | None:
         return next((p for p in self.graph.parts if p.goal == goal), None)
 
@@ -127,6 +137,16 @@ _INCOMPLETE = re.compile(
 _QUERY = re.compile(
     _RANGE
     + r"(?:ho |i have |for )?(?P<duration>[0-9]{1,4} (?:minuti|minutes)) (?P<continuous>consecutivi|di fila|straight|in a row|consecutive)",
+    re.I,
+)
+_ALERT_REQUIRED = re.compile(
+    r"(?:(?:controlla|verifica) (?:soltanto|solo) se puoi (?:anche )?avvisarmi"
+    r"|(?:check only|only check) if you can (?:also )?(?:notify|alert) me)",
+    re.I,
+)
+_ALERT_SUFFIX = re.compile(
+    r",? (?:(?:soltanto|solo) se puoi (?:anche )?avvisarmi"
+    r"|only if you can (?:also )?(?:notify|alert) me)",
     re.I,
 )
 _FOLLOW_UP = (
@@ -206,7 +226,29 @@ def _anchors(match: re.Match[str], ref: str, start: int, scope: str) -> set[Anch
     }
 
 
+def _requires_alert(turn: Intake) -> bool:
+    """The alert is a prerequisite, never a stand-alone grant to start monitoring."""
+    required = False
+    for segment in turn.segments:
+        text = segment.text.strip(" \t\r\n.?!;")
+        if _ALERT_REQUIRED.fullmatch(text):
+            required = True
+            continue
+        if _BAN.fullmatch(text) or _WATCH.fullmatch(text) or _QUERY.fullmatch(text):
+            continue
+        query = _QUERY.match(text)
+        if not query or not _ALERT_SUFFIX.fullmatch(text, query.end()):
+            return False
+        required = True
+    return required
+
+
 def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
+    if _requires_alert(t):
+        if not scope.panel:
+            return _single(t, "availability", State.BLOCKED, "alert_required")
+        # A channel by itself supplies neither terms nor an authorized mandate.
+        return _single(t, "availability", State.NEEDS_INPUT, "scope")
     expected: set[Anchor] = set()
     query = None
     watch = None
@@ -500,6 +542,8 @@ def home_plan[T](
         return result("clarify", State.NEEDS_INPUT)
     if quoted:
         return result("dialogue", State.INFORMATION_ONLY)
+    if _requires_alert(turn):
+        return NativePlan(partition(turn, Scope()).graph)
     day = turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
     if week_intent.looks_like(text):
         try:
