@@ -8,7 +8,7 @@
 
 ## Una frase con più informazioni
 
-«Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica» può portare alla domanda se cercare uno spazio prima di pranzo. Il turno lascia invariati agenda, spese e preferenze. L’acquisto non dimostra che la fotocamera sia ancora disponibile. La precisazione immediata «Era un regalo» riguarda solo la conversazione. Il divieto sugli acquisti in [Conoscenza personale](../app-shell/memory.md) impedisce di ricavare l’episodio anche in questo caso. La cronologia resta separata.
+Per un’intenzione di oggi e un orario di pranzo esplicito, Dante può chiederti se vuoi cercare uno spazio prima del pasto. L’attività è quella che hai indicato. Valgono sia «Pranzo alle 13:27, oggi voglio dipingere» sia «Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica». Il turno lascia invariati agenda, spese e preferenze. L’acquisto non dimostra che la fotocamera sia ancora disponibile. La precisazione immediata «Era un regalo» riguarda solo la conversazione. Il divieto sugli acquisti in [Conoscenza personale](../app-shell/memory.md) impedisce di ricavare l’episodio anche in questo caso. La cronologia resta separata.
 
 «Il venerdì pranzo alle 12» indica un’abitudine. L’indicazione di un singolo venerdì non basta per stabilirla. Se scrivi una frase come esempio da tradurre, Dante risponde alla richiesta di traduzione.
 
@@ -24,12 +24,18 @@ Home rende l’intero documento Markdown, verifica nell’ordine le intestazioni
 
 ### Chiarimenti nella conversazione
 
-- Se «Preferisco la seconda» può riferirsi a due elenchi testuali, Dante chiede quale dei due intendi. Per esempio, «Intendi la seconda proposta per il corso o quella per la palestra?». I temi devono essere distinti e riconoscibili nelle tue domande. Altrimenti Dante chiede una citazione.
-- Se rispondi subito «Quella del corso», Dante cerca i due elenchi nello stesso ramo. Può riportare la voce come citazione storica quando trova un solo elenco numerato completo e breve. In caso di dubbio chiede di citare la proposta. La risposta lascia invariata l’agenda.
+- Se «Preferisco la seconda» può riferirsi a elenchi diversi, Dante chiede quale intendi. Quando riconosce due temi distinti che può nominare, può chiederti «Intendi la seconda proposta per il corso o quella per la palestra?». Negli altri casi chiede quale elenco intendi senza anticipare titoli privati.
+- Puoi rispondere subito indicando il tema che avevi scritto, per esempio «Quella della stampa 3D». Per «Preferisco la proposta 8» Dante cerca l’ottava voce. Può citare una voce breve se il tema identifica un solo elenco numerato completo nello stesso ramo. Se mancano elementi o hai aggiunto condizioni che la citazione da sola non risolverebbe, chiede un riferimento più preciso. La citazione lascia l’agenda invariata.
 - Per un piano settimanale attivo, «Preferisco la seconda» indica una preferenza. Dante controlla l’ordine presentato nella scheda, il calendario e i vincoli. Se l’ordine è incerto ripresenta le opzioni verificabili senza attribuire una scelta. Per applicare il piano serve la conferma numerata sulla nuova anteprima.
 - Se un impegno occupa davvero uno degli intervalli scelti, Dante chiede se cercare un’alternativa simile. «Sì» richiede una nuova ricerca con i vincoli originali, «No» chiude la domanda. Una revisione superata senza sovrapposizione accertata richiede una nuova anteprima senza dichiarare occupato l’orario. Un riferimento relativo che ha cambiato giorno richiede una nuova richiesta.
 
 Il chiarimento usa i messaggi della chat. Nessuna nuova azione grafica, notifica o modifica automatica.
+
+### Ricerca per titolo nella Timeline
+
+Se specifichi attività, livello, luogo e giorno corrente, Dante cerca questi elementi nei titoli della tua agenda. Per esempio, «Posso fare arrampicata per principianti a Trento oggi?» può recuperare «Arrampicata principianti Trento». Un altro sport nella stessa città non basta. La ricerca è letterale. Se cerchi «Linea 3» al livello 3, la cifra nel nome da sola non basta a confermare il livello nel titolo. Il nome di un’attività non deve appartenere a un elenco predefinito. Il risultato non certifica l’idoneità personale né la disponibilità di posti.
+
+Se chiedi «Posso seguire un corso B2 oggi a Torino?», Dante cerca il livello e la città nei titoli dei corsi di oggi nel fuso dell’agenda. Mostra gli eventuali orari identificabili e chiede «Che livello hai e dove ti trovi oggi?». La lingua che hai indicato nel Profilo non certifica il tuo livello. La città del Profilo non dice dove sei oggi. La domanda non aggiorna il profilo, non avvia una prenotazione e non autorizza spostamenti. La ricerca riguarda la tua Timeline, senza catalogo esterno.
 
 ### Corsi nella Timeline
 
@@ -37,7 +43,7 @@ Il chiarimento usa i messaggi della chat. Nessuna nuova azione grafica, notifica
 
 Modificare la domanda per ottenere una lista datata in una variante crea un elenco distinto. Se riprendi il ramo precedente, puoi citare soltanto le liste di quel percorso. I cambiamenti reali in agenda restano visibili da entrambi i rami.
 
-Il riferimento serve solo al confronto. Dante ricontrolla la Timeline, indica eventuali sovrapposizioni e chiede i dati mancanti. Una lezione omonima in un’altra data richiede un legame verificabile. «30 solo questa volta» confronta i minuti con la durata attuale. Le preferenze, gli appuntamenti e le prenotazioni restano invariati. La Timeline non dimostra posti liberi o prezzi.
+Il riferimento serve solo al confronto. Una posizione seguita da un giorno della settimana richiede una vista di corsi pertinente per essere interpretata come scelta di una lezione. Dante ricontrolla la Timeline, indica eventuali sovrapposizioni e chiede i dati mancanti. Una lezione omonima in un’altra data richiede un legame verificabile. «30 solo questa volta» e «Solo questa volta, 30 minuti» confrontano i minuti con la durata attuale. Durante la correzione di un’anteprima di calendario la durata vale invece per quella proposta e l’anteprima aggiornata richiede una nuova conferma. Le preferenze, gli appuntamenti e le prenotazioni restano invariati. La Timeline non dimostra posti liberi o prezzi.
 
 <a id="preferenze-singola-risposta"></a>
 
@@ -127,6 +133,8 @@ Per una lezione di routine già presente in agenda, indica esplicitamente la sin
 **Lettura subordinata all’avviso.** Se la persona specifica «Controlla soltanto se puoi anche avvisarmi» e il canale è indisponibile, Dante risponde «Non posso attivare il controllo.» senza leggere la fascia. Ripetere la stessa richiesta tecnica dopo il ripristino del canale conserva l’esito originale. La disponibilità del canale da sola non definisce l’incarico. Una domanda di disponibilità indipendente mantiene invece la propria lettura anche se l’avviso viene rifiutato.
 
 <a id="disponibilita-chiarimenti"></a>
+
+Per una ricerca di tempo libero puoi indicare in ordine diverso la richiesta di controllo, oggi o domani, la fascia completa e la durata consecutiva. «Domani, verifica se ho 37 minuti di fila fra le 9:15 e le 12» mantiene insieme i due estremi. Due durate diverse nella stessa richiesta lasciano il controllo irrisolto.
 
 **Chiarimenti sulla disponibilità.** Se la richiesta diretta non specifica la durata indispensabile, Dante chiede «Quanti minuti consecutivi ti servono?» («How many consecutive minutes do you need?»). Una durata citata in un esempio precedente non vale come istruzione. Il giorno è quello dell’agenda. Quando il cambio dell’ora rende incerto un estremo della fascia, la chat conserva il turno senza selezionare un istante.
 

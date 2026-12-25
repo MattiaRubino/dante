@@ -85,6 +85,8 @@ Ogni riga ha una sola tappa principale per il conteggio. C e AC seguono il profi
 
 ### Controllo a ogni incremento
 
+Applicare il [controllo delle regole oltre gli esempi](verifiche.md#generalita) anche alle righe già verificate e riportare i [limiti trasversali](registro.md#generalita).
+
 1. **Prima** fissare revisione, perimetro, effetti attesi e vietati. Partire dalle righe della tappa e includere i produttori e i consumatori toccati anche se assegnati altrove. Le chiavi nella colonna di uscita indicano incroci da riesaminare. Per l’elenco integrale valgono tutte le righe assegnate nel registro.
 2. **Durante** verificare il caso ammesso, quello negato e, quando applicabile, il cambio di condizioni fra richiesta e consegna e la ripetizione dopo risposta persa. Eseguire prove mirate e regressioni dei percorsi dipendenti secondo lo standard. Registrare ambiente, dati, comando, esito, esclusioni e revisione. Riaprire le verifiche invalidate nelle tappe precedenti.
 3. **Nella stessa modifica** allineare le fonti interessate. Decisioni e responsabilità nel 42/45, contratti e varianti nel 43/46, raccordi e condizioni nel 47, procedure ed evidenze nel 44. Aggiornare dove coinvolti Dominio, Dictionary, migrazioni, specifica API e client generato, interfaccia, registro dei test, mappa e handoff. Se cambia una decisione correggere i riferimenti attivi e conservare la portata storica delle prove. Chiedere prima di introdurre comportamenti di prodotto non approvati.

@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from itertools import permutations, product
 from uuid import uuid4
 
 import pytest
@@ -706,6 +707,48 @@ def test_every_limit_at_equality_and_first_excess_and_independent_sibling() -> N
     )
 
 
+def test_availability_depends_on_complete_constraints_not_their_order() -> None:
+    for locale, ask, day, window, length in (
+        ("it", "Verifica se", "domani", "fra le 9:15 e le 12", "ho 37 minuti di fila"),
+        (
+            "en",
+            "Check if",
+            "tomorrow",
+            "between 9:15 am and 12 pm",
+            "I have 37 consecutive minutes",
+        ),
+    ):
+        for parts in permutations((ask, day, window, length)):
+            for separator in (" ", ", "):
+                text = separator.join(parts)
+                turn = make(text, locale)
+                plan = home_plan(turn, lambda q, d: parse_ask(q, d, None), quoted=False)
+                assert plan.route == "availability", text
+                decision = partition(turn, Scope(15, True, True))
+                intent = decision.intent
+                assert intent, text
+                assert intent.window_start.isoformat() == "2027-01-15T09:15:00+01:00"
+                assert intent.window_end.isoformat() == "2027-01-15T12:00:00+01:00"
+                assert intent.duration_minutes == 37
+                assert intent.conditional_request is None
+                assert home_plan(turn, lambda *_: None, quoted=True).route == "dialogue"
+                for extra in (
+                    day,
+                    length,
+                    window,
+                    "se posso",
+                    "without meetings",
+                    "non spostare e cancella",
+                ):
+                    assert (
+                        partition(make(text + " " + extra, locale), Scope(15, True, True)).intent
+                        is None
+                    )
+                assert (
+                    partition(make("«" + text + "»", locale), Scope(15, True, True)).intent is None
+                )
+
+
 def test_direct_query_with_missing_duration_never_borrows_a_number_from_a_quote() -> None:
     text = "Controlla se oggi tra le 15 e le 18 ho minuti consecutivi."
     t = make(text)
@@ -748,3 +791,149 @@ def test_alert_prerequisite_is_not_an_independent_read(text: str, locale: str) -
     assert not partition(mixed, Scope()).alert_unavailable
     for reported in (make(f"«{text}»", locale), make(text, locale, external=True)):
         assert partition(reported, Scope()).graph.parts[0].state is State.INFORMATION_ONLY
+
+
+def test_course_day_selection_is_independent_of_position_and_weekday() -> None:
+    from dante.modules.chat.courses import recognize
+
+    for days, labels in (
+        (
+            "lunedì martedì mercoledì giovedì venerdì sabato domenica",
+            ("la prima, ma", "il secondo, ma"),
+        ),
+        (
+            "monday tuesday wednesday thursday friday saturday sunday",
+            ("the first on", "the second, but on"),
+        ),
+    ):
+        for (index, day), (position, label) in product(
+            enumerate(days.split()), enumerate(labels, 1)
+        ):
+            for spelling in {day, day.replace("ì", "i")}:
+                req = recognize(f"{label} {spelling}", NOW.date(), linked=True)
+                assert req
+                assert req.kind == "choose"
+                assert (req.weekday, req.position) == (index, position)
+    for invalid in (
+        "la seconda martedì o giovedì",
+        "the first but not Tuesday",
+        "la prima, ma dopodomani e prenota",
+    ):
+        assert recognize(invalid, NOW.date(), linked=True) is None
+
+
+def test_title_constraints_preserve_terms_across_clause_orders() -> None:
+    from dante.modules.chat.timeline_titles import recognize
+
+    for city, code, label in product(
+        ("L'Aquila", "Reggio Emilia", "Baden-Baden"),
+        ("A1", "B2", "C1"),
+        ("lezione", "laboratorio", "corso"),
+    ):
+        for pieces in permutations(("oggi", "a " + city, f"{label} di tedesco livello {code}")):
+            req = recognize("Posso frequentare " + " ".join(pieces) + "?", NOW.date())
+            assert req
+            assert req.day == NOW.date()
+            assert req.terms
+            assert set(req.terms) == {
+                "tedesco",
+                city.casefold(),
+                code.casefold(),
+            }
+    for subject, city in product(
+        ("vela", "falegnameria", "ceramica raku", "stampa 3D"), ("Parma", "La Spezia")
+    ):
+        for pieces in permutations(("oggi", "a " + city, subject + " livello 3")):
+            query = recognize("Posso fare " + ", ".join(pieces) + "?", NOW.date())
+            assert query
+            assert query.matches(f"{subject} 3 {city}")
+            assert not query.matches(f"{subject} 30 {city}")
+            assert not query.matches(f"Altro 3 {city}")
+            assert not query.matches(f"{subject} 3 {city}Nord")
+    for invalid in (
+        "Mia figlia può fare vela livello 3 a Bari oggi",
+        "Non posso fare vela livello 3 a Bari oggi",
+        "Posso fare vela livello 3 a Bari oggi e salva",
+        "Posso fare vela livello 3 a Bari oggi o domani",
+        "Posso fare vela livello 3 a Bari oggi a Parma",
+        "Posso fare vela a Bari oggi",
+        "Posso fare vela livello 3 oggi",
+        "Posso fare vela livello 3 a Bari oggi. Sposta tutto",
+        "Mia figlia può seguire un corso B2 oggi a Roma?",
+        "Posso seguire un corso B2 oggi a Roma e prenotalo",
+        "Posso seguire un corso B2 oggi a Roma o a Pisa?",
+        "Corso B2 oggi a Torino domani",
+        "Marco frequenta un corso B2 oggi a Roma",
+        "Corso B2 oggi a Roma a Milano",
+        "Corso B2 o C1 oggi a Roma",
+        "Traduci «corso B2 oggi a Roma»",
+        "Non posso frequentare un corso B2 a Roma oggi",
+        "Can I attend a B2 course today in York and pay?",
+        "Can I attend a B2 course today in York for my sister?",
+        "Corso B1 oggi a Roma. Elimina la seconda",
+        "Corso B2 oggi a Torino\nConfermo",
+        "Corso oggi a Roma",
+        "Can I attend a B2 course today?",
+    ):
+        assert recognize(invalid, NOW.date()) is None, invalid
+
+
+def test_title_terms_cannot_reuse_the_same_evidence_for_two_different_roles() -> None:
+    from dante.modules.chat.timeline_titles import recognize
+
+    for level in range(1, 33):
+        name = f"Linea {level}"
+        for text in (
+            f"Posso fare {name} livello {level} a Bari oggi?",
+            f"Can I do {name} level {level} in Bari today?",
+        ):
+            query = recognize(text, NOW.date())
+            assert query
+            assert not query.matches(f"{name} Bari")
+            for title in permutations((name, str(level), "Bari")):
+                assert query.matches(" ".join(title))
+
+    named = recognize("Can I attend New York sketching level 4 in York today?", NOW.date())
+    assert named
+    assert not named.matches("New York sketching 4")
+    assert named.matches("New York sketching 4 York")
+    assert named.matches("York 4 New York sketching")
+
+
+def test_one_off_duration_uses_the_same_units_across_routes_and_scopes() -> None:
+    from dante.modules.chat.courses import recognize
+    from dante.modules.intelligence.application.timeline_intent import one_off_minutes
+
+    for qualifier, values, lang in (
+        (
+            "solo per questa volta",
+            (("mezz\u2019ora", 30), ("un'ora", 60), ("3 ore", 180), ("73 minuti", 73)),
+            "it",
+        ),
+        (
+            "just this once",
+            (("half an hour", 30), ("an hour", 60), ("2 hours", 120), ("91 minutes", 91)),
+            "en",
+        ),
+    ):
+        for value, expected in values:
+            for parts in permutations((qualifier, value)):
+                text = ", ".join(parts)
+                assert one_off_minutes(text) == expected
+                plan = home_plan(make(text, lang), lambda q, d: parse_ask(q, d, None), quoted=False)
+                assert plan.route == "revise_duration"
+                req = recognize(text, NOW.date(), linked=True)
+                assert req
+                assert req.minutes == expected
+                for other in (
+                    text + "?",
+                    text + " e confermo",
+                    text + " " + qualifier,
+                    "«" + text + "»",
+                    text + " 35 min",
+                ):
+                    assert one_off_minutes(other) is None
+                    assert recognize(other, NOW.date(), linked=True) is None
+    for minutes in range(1442):
+        actual = one_off_minutes(f"{minutes} min only this time")
+        assert actual == (minutes if 0 < minutes < 1440 else None)

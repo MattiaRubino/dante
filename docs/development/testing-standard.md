@@ -23,6 +23,17 @@ This is the **canonical operational testing policy**. It is introduced from the 
 
 Quality is **risk- and boundary-based**. Do not impose an arbitrary number of tests or a coverage percentage that rewards meaningless assertions. Do not skip, delete, mark xfail, weaken an assertion, or mock away the authoritative system merely to improve a gate summary.
 
+<a id="rule-coverage"></a>
+
+### Rule coverage beyond examples
+
+For every capability, including fixes to earlier work, state the invariant, supported input space, authoritative sources, entry points and effects before selecting examples. Derive decisions from domain values and current evidence. A literal from a scenario may constrain production only when it is itself a contractual value. Inspect existing callers for the same shortcut.
+
+- Vary independent dimensions in combination. Include unseen values, equivalent rewordings or orderings, boundaries and missing information. Use generated or parameterized checks where practical. Exhaust small finite decision tables.
+- Change a decisive fact by itself and verify the corresponding change in outcome. Change irrelevant facts and verify the result stays stable. Exercise ambiguity, conflicting evidence and prohibited effects at the boundary that can actually produce them.
+- For natural language, assess recognition separately from domain behavior. Check the real route, including fallback, across supported languages, scope, subjects, references and compound turns. An unrecognized qualification must never silently widen authority.
+- Report the exercised combinations and remaining gaps. A passing example alone cannot close a general requirement. Reopen any invalidated claim and keep the original evidence scoped to its actual scenario.
+
 ## 2. Where tests belong (layout contract)
 
 | Test boundary / owner | Canonical or current location | Responsibility |

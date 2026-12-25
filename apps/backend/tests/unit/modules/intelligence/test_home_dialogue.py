@@ -356,6 +356,13 @@ def test_clarification_requires_one_complete_list_and_a_plain_topic() -> None:
         assert "quote" in reply.text
     pair = (Source(first, 2, "Course", "1. A\n2. B"), gym)
     assert follow_up("the gym, confirm", "The second", pair, (first, other), False) is None
+    assert follow_up("A new question", "The second", pair, (first, other), False) is None
+    private = Source(first, 2, "Course", "1. A\n2. I have asthma")
+    for original, source in (("The second", (private, gym)), ("The second but on Friday", pair)):
+        refusal = follow_up("the course", original, source, (first, other), False)
+        assert refusal
+        assert refusal.text
+        assert "quote" in refusal.text
     missing = follow_up("the gym", "The second", pair[:1], (first, other), False)
     assert missing
     assert missing.text
@@ -973,3 +980,86 @@ def test_chat_outcome_requires_consistent_versioned_parts() -> None:
     ):
         with pytest.raises(ValidationError):
             ChatOutcomeV1.model_validate_json(json.dumps({**data, "parts": parts}))
+
+
+def test_prior_compositions_remain_identifiable_only_for_historical_receipts() -> None:
+    from dante.modules.intelligence import home_gateway
+
+    previous = {
+        "gpt-6-luna": "a90784ee25867df5eff64873cd20586ce871fa145bb0aeeabb0ac4cb9425b9aa",
+        "gpt-6.1-terra": "a9b8cbd6b8f8bcc97d81e4657082ffd966234f553eeee46b99b9766f797ae5b5",
+        "gpt-6.2-sol": "3196cdd3311395fee1d4a51a3dc252bfe15b4e097dd0d4d480883f8f960cbc88",
+    }
+    resolve = home_gateway.historical_profile
+    for route in home_gateway.catalogue():
+        old = previous[route.model]
+        assert route.policy == "home-bilingual-7"
+        assert route.digest not in previous.values()
+        assert resolve("home-bilingual-6", old, route.model, route.tariff.version)
+        assert not resolve(route.policy, old, route.model, route.tariff.version)
+        assert not resolve("home-bilingual-6", route.digest, route.model, route.tariff.version)
+        assert not resolve("home-bilingual-6", old, route.model, "other")
+
+
+@pytest.mark.parametrize(
+    ("topic", "reply"),
+    [
+        ("ceramica raku", "Quella della ceramica raku"),
+        ("robotica", "Quella per la robotica"),
+        ("bird watching", "the one for bird watching"),
+        ("stampa 3D", "intendo stampa 3D"),
+    ],
+)
+def test_unlisted_topics_are_resolved_by_their_own_branch_evidence(topic: str, reply: str) -> None:
+    from dante.modules.chat.clarification import ListQuestion, follow_up
+    from dante.modules.intelligence.application.conversation import Source
+
+    first = Source(uuid7(), 23, f"Idee per {topic}?", "1. Alfa\n2. Beta")
+    sources = (
+        first,
+        Source(uuid7(), 2, "Opzioni per il ricamo?", "1. Zeta\n2. Eta"),
+        Source(uuid7(), 1, "Opzioni per yoga?", "1. Gamma\n2. Delta"),
+    )
+    ask = "Preferisco la proposta 2"
+    plan = _projection(ask, *[(s.question, s.answer) for s in sources])
+    assert isinstance(plan, ListQuestion)
+    assert len(plan.lists) == 3
+    assert plan.text
+    assert topic not in plan.text
+    refs = tuple(s.ref for s in sources)
+    result = follow_up(reply, ask, sources, refs, True)
+    assert result
+    assert result.text
+    assert "Beta" in result.text
+    assert "Delta" not in result.text
+    # Dropping a competing source or repeating a topic cannot establish uniqueness.
+    for uncertain in (
+        sources[:2],
+        (first, Source(refs[1], 2, topic, "1. Zeta\n2. Eta"), sources[2]),
+    ):
+        blocked = follow_up(reply, ask, uncertain, refs, True)
+        assert blocked
+        assert blocked.text
+        assert "Beta" not in blocked.text
+    assert follow_up(reply + ", confermo", ask, sources, refs, True) is None
+
+
+def test_numbered_lists_use_the_requested_position_and_never_grant_a_course_reference() -> None:
+    from datetime import date
+
+    from dante.modules.chat.courses import recognize
+    from dante.modules.intelligence.application.conversation import choice_position
+
+    for day in ("lunedì", "giovedì", "venerdì", "domenica"):
+        assert recognize(f"La seconda, ma {day}", date(2027, 1, 1), linked=False) is None
+    for pos in (5, 9, 10, 12, 24):
+        question = f"Preferisco la proposta {pos}"
+        assert choice_position(question) == pos
+        items = "\n".join(f"{n}. Valore {n}" for n in range(1, pos + 1))
+        assert isinstance(_projection(question, ("Diverse soluzioni", items)), Plan)
+        assert isinstance(
+            _projection(question, ("Diverse soluzioni", items.rsplit("\n", 1)[0])), Resolution
+        )
+    assert isinstance(_projection("La seconda", ("Alternative", "1. A\n2. B\n5. E")), Resolution)
+    assert choice_position("la proposta 2 e la proposta 6") is None
+    assert choice_position("il 2027-01-30") is None

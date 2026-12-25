@@ -39,6 +39,8 @@ Revision `20261223_223` adds a nullable [owner control](dictionary/tables/accoun
 
 ## Cross-chat summaries on the candidate
 
+The [conversation mapping](../../apps/backend/src/dante/platform/database/mappings/chat.py) defers the isolation flag and disables eager loading of server defaults on insert. This lets the upgrade fixture persist an earlier conversation on revision 217 without selecting a future column. The nullable flag and isolation checks still require revision 222 or later. Daily episode handling explicitly reloads the flag, including after the initial flush. An unloaded attribute is never evidence of a non-isolated conversation.
+
 `20261223_222` adds nullable [account permission](dictionary/tables/account_application_context.json) and [chat isolation](dictionary/tables/chat_conversation.json), with column UPDATE for the runtime. Only explicit account opt-in enables the projection. The existing [receipt constraint](dictionary/tables/memory_receipt.json) includes both decisions. No additional relations or constraint counts. The current turn stores a content-free version binding, never another chat’s messages or summary. Apply the forward revision before exposing the new API. No deployment implied.
 
 ## Home plan presentation on the candidate

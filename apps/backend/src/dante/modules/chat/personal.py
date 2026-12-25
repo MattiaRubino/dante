@@ -27,7 +27,7 @@ class Request:
     kind: Literal["declare", "recall", "block_purchase", "exclude", "retract", "daily", "gift"]
     condition: Situation | None = None
     habit: Habit = "lunch"
-    running: bool = False
+    activity: str | None = None
     friday: bool = False
 
 
@@ -64,12 +64,17 @@ def recognize(question: str) -> Request | None:
     query = habits.recall(question)
     if query:
         return Request("recall", query.condition, query.habit, friday=query.friday)
-    run = re.fullmatch(
-        r"domani sarò (in ufficio|a casa)[.,] (?:trovami un posto per la corsa|vorrei correre) prima di pranzo",
-        value,
-    )
-    if run:
-        return Request("recall", "office" if run[1] == "in ufficio" else "home", running=True)
+    if not any(ch in question for ch in "?\n\r;"):
+        follow = re.fullmatch(
+            r"(?:domani sarò|tomorrow i(?: will|'ll) be) (in ufficio|a casa|at the office|at home)[.,] "
+            r"(?:trovami un posto per|vorrei|find time for|i(?: want to|'d like to)) (.+) (?:prima di pranzo|before lunch)",
+            value,
+        )
+        if follow and (subject := narrative.activity(follow[2])):
+            context: Situation = (
+                "office" if follow[1] in ("in ufficio", "at the office") else "home"
+            )
+            return Request("recall", context, activity=subject)
     return None
 
 
@@ -87,7 +92,6 @@ async def handle(
     turn: UUID,
     now: datetime,
     it: bool,
-    creating: bool,
     question: str,
     parent: Turn | None,
 ) -> tuple[str, UUID | int | Literal["register"] | None]:
@@ -99,8 +103,6 @@ async def handle(
             "Non aggiungo questo messaggio alla memoria. Resta nella chat.",
             "I won't add this message to memory. It stays in the chat.",
         )
-    if not creating:
-        await db.refresh(chat, ["isolated"])
     if request.kind == "retract":
         if parent and await retract_last_declaration(db, owner, chat, parent, turn, now):
             return say(
@@ -112,6 +114,9 @@ async def handle(
             "I couldn't identify an unchanged statement just saved. Nothing changed.",
         )
     if request.kind in ("daily", "gift"):
+        # Also on the first turn. Isolation is server-owned and deferred
+        # so legacy writes never need columns introduced in a later revision.
+        await db.refresh(chat, ["isolated"])
         protected = (
             bool(chat.isolated or owner.memory_paused)
             or (await declarations.load(db, owner)).purchases
@@ -122,10 +127,10 @@ async def handle(
                 raise ValueError("unresolved_daily_intent")
             clock = f"{today.lunch_minute // 60:02}:{today.lunch_minute % 60:02}"
             answer, _ = say(
-                f"Vuoi che cerchi uno spazio per correre oggi prima del pranzo delle {clock}?",
-                f"Would you like me to look for time to run today before lunch at {clock}?",
+                f"Vuoi che cerchi uno spazio per {today.activity} oggi prima del pranzo delle {clock}?",
+                f"Would you like me to look for time to {today.activity} today before lunch at {clock}?",
             )
-            return answer, owner.memory_generation if not protected else None
+            return answer, owner.memory_generation if today.purchase_reported else None
         if not protected and parent:
             await db.refresh(parent, ["presentation_state"])
         if (
@@ -255,9 +260,18 @@ async def project(
         "bedtime": ("vai a letto", "go to bed"),
     }[req.habit]
     if it:
-        return f"Hai indicato che {scope[0]} {verb[0]} alle {clock}." + (
-            " Quanti minuti vuoi dedicare alla corsa?" if req.running else ""
-        )
+        question = ""
+        if req.activity:
+            subject = (
+                "alla " + req.activity[3:]
+                if req.activity.startswith("la ")
+                else "a " + req.activity
+            )
+            question = f" Quanti minuti vuoi dedicare {subject}?"
+        return f"Hai indicato che {scope[0]} {verb[0]} alle {clock}." + question
+    question = (
+        f" How many minutes do you want to set aside for {req.activity}?" if req.activity else ""
+    )
     if "usual" in times:
-        return f"You said you usually {verb[1]} at {clock}."
-    return f"You said you {verb[1]} at {clock} {scope[1]}."
+        return f"You said you usually {verb[1]} at {clock}." + question
+    return f"You said you {verb[1]} at {clock} {scope[1]}." + question

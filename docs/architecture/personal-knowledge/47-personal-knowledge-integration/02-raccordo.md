@@ -4,6 +4,14 @@
 
 Il confronto storico usa lo studio di origine. Per il lavoro corrente seguire il [registro del candidato](../../../workstreams/44-implementation-plan/registro.md). Nel confronto usare i documenti del candidato per le decisioni successive esplicite. Un esempio superato non modifica per implicito un requisito storico. Una proposta del 45 non modifica il contratto di implementazione finché non viene accettata.
 
+## Raccordo applicativo per le letture della chat
+
+Nel percorso [PK02](../46-personal-knowledge-lld/03-accettazione.md), la [ricerca per titolo](../../../../apps/backend/src/dante/modules/chat/timeline_titles.py) chiede al calendario personale orari verificabili. Ogni filtro richiede un riscontro distinto nello stesso titolo. Il titolo non attesta competenza, presenza o diritto di partecipare. Il [confronto dei corsi](../../../../apps/backend/src/dante/modules/chat/courses.py) conserva la responsabilità della sua vista operativa. Una lettura letterale non genera quella vista.
+
+La [ripresa di un elenco](../../../../apps/backend/src/dante/modules/chat/clarification.py) può citare una proposta testuale del ramo corrente. Il [racconto di oggi](../../../../apps/backend/src/dante/modules/memory/narrative.py) può fornire un’intenzione e un orario per il turno. In entrambi i percorsi occorre una base ulteriore per costruire un dato personale stabile o eseguire un’azione. La precisazione di un regalo dipende dal permesso di usare l’episodio precedente. Resta separata dalla gestione generale del possesso in PK20.
+
+[Prove e limiti correnti nel 44](../../../workstreams/44-implementation-plan/registro.md#verifiche-trasversali). La matrice e l’indice seguenti conservano la base di confronto dello studio.
+
 ## Matrice richiesta dal mandato
 
 | Fonte, contratto e caso | Candidato e conseguenza per la persona | Divergenza o limite | Disposizione proposta e prova attesa |

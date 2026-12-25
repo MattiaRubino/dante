@@ -5,7 +5,7 @@ import secrets
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from itertools import pairwise
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4, uuid7
 
 import psycopg
@@ -2292,6 +2292,37 @@ async def test_availability_excludes_private_material_before_rendering(
             assert "VisitaPrivata" not in row.answer
         (record,) = render.call_args.args[0].records
         assert {field.name for field in record.fields} == {"form", "start", "end"}
+
+        from dante.modules.chat.availability import Historical
+        from dante.modules.chat.contracts import ReadPart
+
+        monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+        locale: Literal["it", "en"]
+        for text, locale in (
+            ("Domani, verifica se ho 37 minuti di fila tra le 9:15 e le 12.", "it"),
+            ("Check if I have 37 consecutive minutes between 9:15 am and 12 pm tomorrow.", "en"),
+        ):
+            cmd = ChatSend(id=uuid4(), request=uuid4(), question=text, language=locale)
+            async with factory.begin() as db:
+                receipt, job = await admit(db, actor, cmd, 3600, identity=ctx)
+                assert job is None
+                assert receipt.turn
+                assert not receipt.timeline_changed
+            async with factory.begin() as db:
+                assert await admit(db, actor, cmd, 3600, identity=ctx) == (receipt, None)
+                row = await db.get(Turn, receipt.turn)
+                assert row
+                assert not row.timeline_action
+                assert row.charge == 0
+                assert row.availability_receipt
+                historical = Historical.load(row.availability_receipt)
+                assert not historical.offer
+                assert not historical.conditional
+                assert isinstance(historical.reading, ReadPart)
+                assert historical.reading.window
+                span = historical.reading.window
+                assert span.zone == "Europe/Rome"
+                assert span.end - span.start >= timedelta(minutes=37)
     finally:
         await runtime.dispose()
 
@@ -2546,8 +2577,9 @@ async def test_dispatch_requires_current_scope_and_late_receipt_cannot_publish(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("novel", "extra_lists"), [(False, 0), (True, 0), (True, 11)])
 async def test_home_clarification_resumes_only_the_two_active_branch_lists(
-    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, novel: bool, extra_lists: int
 ) -> None:
     from dante.context.service import DanteContextService
     from dante.platform.database.mappings.chat import ChatConversationRow
@@ -2557,7 +2589,24 @@ async def test_home_clarification_resumes_only_the_two_active_branch_lists(
     actor = _principal(migrated_database, monkeypatch)
     user = await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
     key, chat, root, first, gym = uuid4(), uuid7(), uuid7(), uuid7(), uuid7()
-    tail = [gym, *(uuid7() for _ in range(25))]
+    exchange: tuple[tuple[str, str], ...]
+    if novel:
+        options = ("Idee per la stampa 3D?", "\n".join(f"{n}. Oggetto {n}" for n in range(1, 9)))
+        other = ("Idee per il vetro?", "\n".join(f"{n}. Vaso {n}" for n in range(1, 9)))
+        exchange = (
+            ("Preferisco la proposta 8", "A quale elenco"),
+            ("Quella della stampa 3D", "Oggetto 8"),
+        )
+    else:
+        options = ("Alternative per il corso?", "1. Individuale\n2. Laboratorio")
+        other = ("Proposte per la palestra?", "1. Mattino\n2. Sera")
+        exchange = (
+            ("Preferisco la seconda", "la seconda proposta per il corso o quella per la palestra?"),
+            ("Quella del corso", "Laboratorio"),
+        )
+    if extra_lists:
+        exchange = (("Preferisco la proposta 8", "Non posso verificare tutti i vincoli"),)
+    tail = [gym, *(uuid7() for _ in range(25 + extra_lists))]
     head = tail[-1]
     now = datetime.now(UTC)
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
@@ -2580,10 +2629,15 @@ async def test_home_clarification_resumes_only_the_two_active_branch_lists(
             await db.flush()
             for ref, parent, question, answer in (
                 (root, None, "Iniziamo", "Va bene"),
-                (first, root, "Alternative per il corso?", "1. Individuale\n2. Laboratorio"),
+                (first, root, *options),
                 (uuid7(), first, "Idee per il viaggio?", "1. Londra\n2. Berlino"),
-                (gym, first, "Proposte per la palestra?", "1. Mattino\n2. Sera"),
-                *((child, previous, "Pausa", "OK") for previous, child in pairwise(tail)),
+                (gym, first, *other),
+                *(
+                    (child, previous, f"Alternativa {n}", "1. Alfa\n2. Beta")
+                    if n < extra_lists
+                    else (child, previous, "Pausa", "OK")
+                    for n, (previous, child) in enumerate(pairwise(tail))
+                ),
             ):
                 db.add(
                     Turn(
@@ -2602,10 +2656,7 @@ async def test_home_clarification_resumes_only_the_two_active_branch_lists(
                     )
                 )
                 await db.flush()
-        for message, expected in (
-            ("Preferisco la seconda", "la seconda proposta per il corso o quella per la palestra?"),
-            ("Quella del corso", "Laboratorio"),
-        ):
+        for message, expected in exchange:
             cmd = ChatSend(id=key, request=uuid4(), parent=head, head=head, question=message)
             async with factory.begin() as db:
                 receipt, job = await admit(db, actor, cmd, 3600, identity=user)
@@ -2623,6 +2674,10 @@ async def test_home_clarification_resumes_only_the_two_active_branch_lists(
                 assert expected in row.answer
                 assert "Berlino" not in row.answer
                 assert "Sera" not in row.answer
+                assert "Vaso" not in row.answer
+                if message == exchange[0][0]:
+                    assert "Oggetto" not in row.answer
+                    assert "stampa" not in row.answer
     finally:
         await runtime.dispose()
 
@@ -2842,6 +2897,24 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
                     assert "Nessuna prenotazione" in answer
                     duration = await course("30 solo questa volta", phone)
                     assert "60 minuti" in duration["turns"][-1]["answer"]
+
+            # The selection keeps its original identity across all weekdays.
+            for weekday, expected_text in (
+                ("giovedì", "15:00"),
+                ("sabato", "2090-03-11"),
+                ("lunedì", "Quale lunedì"),
+            ):
+                offer_course = await course("Quali corsi ho il 2090-03-09?", phone)
+                display_course = offer_course["presentation"]
+                assert (
+                    await client.post("presented", json=display_course, headers=phone)
+                ).status_code == 204
+                selected_course = await course(
+                    f"La seconda, ma {weekday}", phone, display_course["turn"]
+                )
+                selected_answer = selected_course["turns"][-1]["answer"]
+                assert expected_text in selected_answer
+                assert "Corso musica" not in selected_answer
 
             # AC08-L. Two presentations, an unrelated question, then a late conflict.
             async def place(hour: int, minutes: int, title: str) -> None:

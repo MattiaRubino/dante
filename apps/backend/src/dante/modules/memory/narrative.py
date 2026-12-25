@@ -5,51 +5,84 @@ from dataclasses import dataclass
 
 from .admission import normalized
 
-# Match the daily request separately. No object or third-party slot is extracted
-# while routing, before the personal control has been read.
-_DAY = re.compile(
-    r"(?:oggi (?:voglio|vorrei) (?:andare a )?correre, (?:mangio|pranzo) alle|"
-    r"today i (?:want to|would like to) (?:go for a run|run), i eat at) "
-    r"([01]?\d|2[0-3])(?:[:.]([0-5]\d))?"
-    r"(?: (?:e ho (?:comprato|acquistato)|and i bought) [\w '-]{1,120})?"
+# A subject has no authority. Keep it separate from the time and never
+# reconstruct an object, recipient, or event from the report.
+_GOAL = re.compile(
+    r"(?:oggi (?:voglio|vorrei) (?:andare a )?|today i (?:want to|would like to) )(?P<activity>.+)"
 )
-_REPORT = re.compile(r" (?:e ho (?:comprato|acquistato)|and i bought) ")
+_MEAL = re.compile(
+    r"(?:(?:mangio|pranzo) alle|i (?:eat|have lunch) at) ([01]?[0-9]|2[0-3])(?:[:.]([0-5][0-9]))?"
+)
+_CLAIM = r" (?:e ho (?:comprato|acquistato)|and i bought) "
+_REPORT = re.compile(_CLAIM)
+_DAY = re.compile(r"([^,]+), ([^,]+?)(?:" + _CLAIM + r"[\w '-]{1,120})?")
+_RESIDUAL = re.compile(
+    r"\b(?:non|ricorda(?:ti|re)?|salva(?:re)?|save|remember|don't|never|not|ma|but|poi|then|"
+    r"cancella(?:re)?|prenota(?:re)?|sposta(?:re)?|elimina(?:re)?|aggiung[io]|delete|book|move|"
+    r"confermo|confirm|se|if|oppure|invece|domani|tomorrow|ieri|yesterday|o|or)\b"
+)
+
+
+def activity(value: str) -> str | None:
+    if (
+        len(value) > 96
+        or not re.fullmatch(r"[^\W\d_][^\W_]*(?:[ '\-][^\W_]+)*", value)
+        or _RESIDUAL.search(value)
+        or re.search(
+            r"\b(?:e|and|oggi|today|alle|at|before|prima|dopo|after|io|lei|lui|she|he)\b", value
+        )
+    ):
+        return None
+    return value
+
+
+def _intent(text: str) -> tuple[str, int] | None:
+    if len(text) > 350 or any(ch in text for ch in "?\n\r;"):
+        return None
+    value = normalized(text)
+    if _RESIDUAL.search(value):
+        return None
+    clauses = _DAY.fullmatch(value)
+    if not clauses:
+        return None
+    for goal, meal in ((clauses[1], clauses[2]), (clauses[2], clauses[1])):
+        intent = _GOAL.fullmatch(goal)
+        clock = _MEAL.fullmatch(meal)
+        if intent and clock and (subject := activity(intent["activity"])):
+            return subject, int(clock[1]) * 60 + int(clock[2] or 0)
+    return None
 
 
 def matches(text: str) -> bool:
-    if "?" in text or "\n" in text or len(text) > 350:
-        return False
-    value = normalized(text)
-    if re.search(
-        r"\b(?:non|ricorda(?:ti)?|salva|save|remember|don't|never|not|ma|but|poi|then)\b", value
-    ):
-        return False
-    return bool(_DAY.fullmatch(value))
+    return _intent(text) is not None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
-class DailyRun:
+class DailyIntent:
     lunch_minute: int
     purchase_reported: bool
+    activity: str
 
 
-def plan(text: str, *, exclude_purchases: bool) -> DailyRun | None:
-    if not matches(text):
+def plan(text: str, *, exclude_purchases: bool) -> DailyIntent | None:
+    parts = _intent(text)
+    if not parts:
         return None
-    value = normalized(text)
-    match = _DAY.fullmatch(value)
-    if not match:
-        return None
-    return DailyRun(
-        int(match[1]) * 60 + int(match[2] or 0),
-        not exclude_purchases and bool(_REPORT.search(value)),
+    subject, minute = parts
+    return DailyIntent(
+        minute, not exclude_purchases and bool(_REPORT.search(normalized(text))), subject
     )
 
 
 def gift(text: str) -> bool:
-    return "?" not in text and bool(
-        re.fullmatch(
-            r"(?:era un regalo(?: per [\w '-]{1,60})?|it was a gift(?: for [\w '-]{1,60})?)",
-            normalized(text),
+    value = normalized(text)
+    return (
+        not any(ch in text for ch in "?\n\r;")
+        and not _RESIDUAL.search(value)
+        and bool(
+            re.fullmatch(
+                r"(?:era un regalo(?: per [\w '-]{1,60})?|it was a gift(?: for [\w '-]{1,60})?)",
+                value,
+            )
         )
     )

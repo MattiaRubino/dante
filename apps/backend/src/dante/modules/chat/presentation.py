@@ -40,7 +40,7 @@ class Record(BaseModel):
     recorded_month: date | None = Field(default=None, exclude_if=lambda value: value is None)
     daily_generation: int | None = None
     # Branch-local evidence only, never raw text or instructions.
-    lists: tuple[UUID, UUID] | None = None
+    lists: tuple[UUID, ...] | None = None
     events: tuple[PresentationV1, ...] = ()
 
 

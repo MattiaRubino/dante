@@ -23,6 +23,9 @@ from dante.platform.database.metadata import Base
 
 class ChatConversationRow(Base):
     __tablename__ = "chat_conversation"
+    # The isolation flag is explicitly loaded by summary readers. The legacy
+    # move writer must not request it via INSERT RETURNING before revision 222.
+    __mapper_args__ = {"eager_defaults": False}  # noqa: RUF012 - SQLAlchemy mapper configuration
     __table_args__ = (
         CheckConstraint("uuid_extract_version(chat_ref) IS NOT DISTINCT FROM 7", name="uuidv7"),
         CheckConstraint(

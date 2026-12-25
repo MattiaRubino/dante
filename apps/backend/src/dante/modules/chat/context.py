@@ -39,7 +39,7 @@ _STATE = r"\m(?:" + "|".join(RULES.values()) + r")\M"
 # Do not let ordinary temporal expressions (e.g. "today") displace a
 # distant prohibition. More than the protected capacity requires refocusing.
 _PROTECTED = r"\m(?:" + CHALLENGE + r")\M"
-_OPTIONS = r"(\m[1-4A-D][.):]\s.*\m[2-4B-D][.):]\s|\m(option|opzione|proposta) [2-4B-D]\M)"
+_OPTIONS = r"(\m([1-9][0-9]{0,4}|[A-Z])[.):]\s.*\m([1-9][0-9]{0,4}|[A-Z])[.):]\s|\m(option|opzione|proposta) ([1-9][0-9]{0,4}|[A-Z])\M)"
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,7 +81,7 @@ class Branch:
     dependencies: tuple[Turn, ...] = field(default=(), repr=False)
     cut: BranchCut | None = field(default=None, repr=False)
     acquisition: Acquisition | None = None
-    lists: tuple[UUID, UUID] | None = field(default=None, repr=False)
+    lists: tuple[UUID, ...] | None = field(default=None, repr=False)
 
 
 def fingerprint(row: Turn) -> bytes:
@@ -158,7 +158,8 @@ WITH RECURSIVE chain AS (
     UNION SELECT depth FROM (SELECT min(depth) AS depth FROM scored
         WHERE :review GROUP BY depth/16 ORDER BY depth LIMIT 12) samples
 )
-SELECT c.turn_ref,c.depth,(SELECT count(*) FROM protected WHERE priority=3) AS markers
+SELECT c.turn_ref,c.depth,(SELECT count(*) FROM protected WHERE priority=3) AS markers,
+       (SELECT count(*) FROM scored WHERE choices) AS list_count
 FROM chain c WHERE c.parent_ref IS NULL OR c.turn_ref=CAST(:quote AS uuid)
  OR c.turn_ref=ANY(CAST(:lists AS uuid[]))
  OR c.depth IN (SELECT depth FROM selected)
@@ -178,7 +179,7 @@ async def context(
     cut = await capture(db, owner, q.id, chat, q.parent)
     rows = await path(db, chat, q.parent, limit=RECENT)
     depths = {r.turn_ref: j for j, r in enumerate(rows)}
-    # An immediate answer can name just the topic. Recover its two sources
+    # An immediate answer can name just the topic. Recover its candidate sources
     # inside the same ancestor query even if neither is still recent.
     lists = None
     if (
@@ -216,8 +217,10 @@ async def context(
             },
         )
         extra = {}
-        for ref, depth, marks in found:
-            overflow = marks > MAX_SIGNALS
+        for ref, depth, marks, list_count in found:
+            # The retrieval window cannot prove uniqueness if some competing
+            # lists were omitted by the hits limit.
+            overflow = marks > MAX_SIGNALS or list_count > 12
             if ref not in depths:
                 extra[ref] = depth
         if extra:

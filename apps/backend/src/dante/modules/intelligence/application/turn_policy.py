@@ -124,21 +124,57 @@ def _single(turn: Intake, goal: str, state: State, reason: str) -> Decision:
 
 
 _CLOCK = r"(?:[01]?[0-9]|2[0-3])(?:[:.][0-5][0-9])?(?: [ap]m)?"
-_RANGE = (
-    rf"(?P<ask>controlla se|verifica se|check(?: if)?) (?P<day>oggi|today|domani|tomorrow) "
-    rf"(?P<window_start>(?:tra le|fra le|between) {_CLOCK}) (?P<window_end>(?:e le|and) {_CLOCK}) "
+_ASK = r"(?P<ask>controlla se|verifica se|check(?: if)?)"
+_DAY = r"(?P<day>oggi|today|domani|tomorrow)"
+_WINDOW = (
+    rf"(?P<window_start>(?:tra le|fra le|between) {_CLOCK}) (?P<window_end>(?:e le|and) {_CLOCK})"
 )
-_INCOMPLETE = re.compile(
-    _RANGE + r"(?:(?:ho |i have |for )?(?:minuti|minutes)(?: consecutivi| consecutive)?"
+_LENGTH = r"(?:ho |i have |for )?(?P<duration>[0-9]{1,4} (?:minuti|minutes)) (?P<continuous>consecutivi|di fila|straight|in a row|consecutive)"
+_EN_LENGTH = r"(?:i have |for )?(?P<duration>[0-9]{1,4}) (?P<continuous>consecutive) minutes"
+_NO_LENGTH = (
+    r"(?:(?:ho |i have |for )?(?:minuti|minutes)(?: consecutivi| consecutive)?"
     r"|(?:ho |c[\u2019']è )(?:uno spazio|uno slot|un intervallo|tempo) libero"
-    r"|(?:i have |there is |for )(?:a free slot|a free window|free time))",
-    re.I,
+    r"|(?:i have |there is |for )(?:a free slot|a free window|free time))"
 )
-_QUERY = re.compile(
-    _RANGE
-    + r"(?:ho |i have |for )?(?P<duration>[0-9]{1,4} (?:minuti|minutes)) (?P<continuous>consecutivi|di fila|straight|in a row|consecutive)",
-    re.I,
+_BLOCKS = tuple(
+    re.compile(rf"(?:{pattern})(?=$|[, ])", re.I)
+    for pattern in (_ASK, _DAY, _WINDOW, _LENGTH, _EN_LENGTH, _NO_LENGTH)
 )
+_DELIMITER = re.compile(r"(?:, *| +)")
+_QUERY_HINT = re.compile(rf"\b{_ASK}\b", re.I)
+_WINDOW_HINT = re.compile(rf"\b{_WINDOW}\b", re.I)
+
+
+def _query(text: str, ref: str, start: int) -> dict[str, Anchor] | None:
+    """Consume four complete blocks, retaining original spans and paired endpoints.
+
+    There is no ordering assumption between blocks. Within a block no
+    endpoint or qualifier may be detached from its governing phrase.
+    """
+    parts: dict[str, Anchor] = {}
+    offset = 0
+    for index in range(4):
+        if index:
+            separator = _DELIMITER.match(text, offset)
+            if not separator:
+                return None
+            offset = separator.end()
+        for pattern in _BLOCKS:
+            match = pattern.match(text, offset)
+            if match:
+                break
+        else:
+            return None
+        anchors = _anchors(match, ref, start, "query")
+        if any(a.role in parts for a in anchors):
+            return None
+        parts.update((a.role, a) for a in anchors)
+        offset = match.end()
+    if offset != len(text) or not {"ask", "day", "window_start", "window_end"} <= parts.keys():
+        return None
+    return parts
+
+
 _ALERT_REQUIRED = re.compile(
     r"(?:(?:controlla|verifica) (?:soltanto|solo) se puoi (?:anche )?avvisarmi"
     r"|(?:check only|only check) if you can (?:also )?(?:notify|alert) me)",
@@ -234,12 +270,14 @@ def _requires_alert(turn: Intake) -> bool:
         if _ALERT_REQUIRED.fullmatch(text):
             required = True
             continue
-        if _BAN.fullmatch(text) or _WATCH.fullmatch(text) or _QUERY.fullmatch(text):
+        if _BAN.fullmatch(text) or _WATCH.fullmatch(text):
             continue
-        query = _QUERY.match(text)
-        if not query or not _ALERT_SUFFIX.fullmatch(text, query.end()):
+        suffix = _ALERT_SUFFIX.search(text)
+        if suffix and suffix.end() == len(text):
+            required = True
+            text = text[: suffix.start()]
+        if not _query(text, segment.ref, segment.start):
             return False
-        required = True
     return required
 
 
@@ -259,14 +297,14 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
     for segment in t.segments:
         text = segment.text.strip(" \t\r\n.?!;")
         start = segment.start + segment.text.find(text)
-        if _INCOMPLETE.fullmatch(text):
-            return _single(t, "availability", State.NEEDS_INPUT, "duration")
-        if m := _QUERY.fullmatch(text):
+        if parts_here := _query(text, segment.ref, start):
             if query or wrefs:
                 return _single(t, "availability", State.NEEDS_INPUT, "scope")
-            query = m
+            if "duration" not in parts_here:
+                return _single(t, "availability", State.NEEDS_INPUT, "duration")
+            query = {key: a.quote for key, a in parts_here.items()}
             qrefs.append(segment.ref)
-            expected.update(_anchors(m, segment.ref, start, "query"))
+            expected.update(parts_here.values())
         elif m := _BAN.fullmatch(text):
             bans.append(segment.ref)
             expected.update(_anchors(m, segment.ref, start, "both"))
@@ -569,8 +607,7 @@ def home_plan[T](
     if batch:
         return result("simulate" if batch[0] else "propose")
     if (
-        _QUERY.match(text)
-        or _INCOMPLETE.match(text)
+        (_QUERY_HINT.search(text) and _WINDOW_HINT.search(text))
         or _MOVE.match(text)
         or re.match(
             r"^(?:non controllare|do not check|controlla (?:soltanto |solo )?se|check only if)\b",

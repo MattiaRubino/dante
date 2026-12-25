@@ -6,6 +6,8 @@
 
 ## Completamento integrato · [stato e prove](registro.md#completamento)
 
+G06–08. [Lettura per titolo](../../../apps/backend/src/dante/modules/chat/timeline_titles.py) e [confronto dei corsi](../../../apps/backend/src/dante/modules/chat/courses.py) condividono la verifica degli orari. Solo il confronto produce la vista operativa. [Chiarimento](../../../apps/backend/src/dante/modules/chat/clarification.py) recupera invece elenchi di testo sul ramo corrente. [Disponibilità](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py) verifica gli intervalli e la durata conservando le ancore. La [prova PK02 e V06](registro.md#corso-e-autorita) separa l’interpretazione dalla facoltà di agire.
+
 [Notifiche e Profilo in Chromium](registro.md#controlli-browser) usano i componenti dell’applicazione con trasporto controllato. Le conferme restano locali alla vista, la ricevuta e la revisione provengono dal titolare. [Navigazione nel Profilo](../../frontend/app-shell/memory.md).
 
 G04, G23 e G25. [Home](../../../apps/backend/src/dante/modules/chat/history.py) distingue la proposta storica dalla conferma della singola occorrenza. La ricevuta del titolare deve coincidere per turno, proposta e stato materiale. Una discordanza dà `uncertain`. Il riscontro non conferma, non pubblica e non segna la scheda come letta. [Invio](../../../apps/backend/src/dante/modules/chat/api.py) e [recupero](produttori.md#piano-b11) condividono la decisione di pubblicazione.

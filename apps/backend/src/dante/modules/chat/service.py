@@ -55,6 +55,7 @@ from . import (
     protected_content,
     protected_intake,
     summaries,
+    timeline_titles,
     week,
 )
 from .access import private_read, require_interactive
@@ -257,6 +258,7 @@ async def admit(
     daily_generation = None
     summary_key = None
     course = None
+    title_query = None
     fact = None
     month_change = None
     recorded_month = None
@@ -298,6 +300,10 @@ async def admit(
                     actions.saved_action(raw), (course_types.CoursePage, course_types.Review)
                 ):
                     course = contextual
+        if route == "dialogue" and not (course or q.source or q.quote or q.excerpt):
+            title_query = timeline_titles.recognize(q.question, day)
+        if title_query:
+            route = "titles"
         if course:
             route = "courses"
             reading = None
@@ -541,7 +547,7 @@ async def admit(
             "retract": Operation.CONTROL,
             "declare": Operation.PREFERENCE,
         }.get(personal_request.kind, Operation.DIALOGUE)
-    elif reading or fact or course or summary or month_change:
+    elif reading or fact or course or title_query or summary or month_change:
         requested = Operation.READ
     elif route == "revise_duration":
         requested = Operation.REVISE
@@ -607,7 +613,6 @@ async def admit(
                 turn,
                 now,
                 q.language == "it",
-                creating,
                 q.question,
                 parent,
             )
@@ -624,6 +629,11 @@ async def admit(
                     db, view, c, summary, q.language == "it"
                 )
                 reply = Reply(message)
+        elif title_query and route == "titles":
+            async with private_read(db, view, idle, turn, ReadOperation.DAY):
+                reply = Reply(
+                    await timeline_titles.answer(db, view, title_query, q.language == "it")
+                )
         elif course:
             async with (
                 private_read(db, view, idle, turn, ReadOperation.HISTORY),

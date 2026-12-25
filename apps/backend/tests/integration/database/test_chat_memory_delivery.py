@@ -8,6 +8,7 @@ import httpx2
 import pytest
 from sqlalchemy import select
 from tests.integration.database.chat_delivery_support import (
+    EVIDENCE_QUESTION,
     QUESTION,
     clients,
     lose_response,
@@ -289,8 +290,190 @@ def message(question: str, prior: ChatReceipt | None = None) -> ChatSend:
     )
 
 
-async def test_one_off_duration_replaces_only_the_open_preview_and_requires_new_consent(
+async def test_course_level_and_presence_do_not_follow_from_account_fields(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime, timedelta, tzinfo
+
+    from dante.auth.first_profile import FirstProfileService, ProfileUpdate
+    from dante.modules.chat import service
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+
+    class Clock:
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return datetime(2090, 3, 16, 23, 15, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(service, "datetime", Clock)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    person = scene.ctx.principal
+    accounts = FirstProfileService(scene.factory)
+    profile_in = ProfileUpdate(
+        given_name="Ada",
+        family_name=None,
+        alias=None,
+        height_cm=None,
+        weight_kg=None,
+        languages="Inglese",
+        occupation=None,
+        nationality=None,
+        city="Torino",
+        residence_country=None,
+        birth_date=None,
+        sex=None,
+        revision=(await accounts.offer_profile(person)).revision,
+    )
+    assert await accounts.save_profile(person, profile_in)
+    original = await accounts.current_profile(person)
+    assert original
+    assert original.city == "Torino"
+    assert original.languages == "Inglese"
+    author = TemporalAuthoringApplication(scene.factory)
+    for hour, title in enumerate(
+        (
+            "Corso B2 Torino",
+            "Corso B2 Roma",
+            "Corso C1 Torino",
+            "Corso B20 Torino",
+            "Corso B2 Torinola",
+            "Laboratorio ceramica principianti Reggio Emilia",
+            "Workshop advanced pottery San Francisco",
+            "Lezione tedesco C1 L\u2019Aquila",
+            "Lezione spagnolo C1 L\u2019Aquila",
+            "Lezione musica C1 L\u2019Aquila",
+            "Arrampicata principianti Trento",
+            "Canyoning principianti Trento",
+            "Chess advanced Bristol",
+            "Orienteering 3 Como",
+            "Arrampicata avanzato Trento",
+            "Linea 3 Bari",
+            "Linea 3 Bari 3",
+        ),
+        start=6,
+    ):
+        left = datetime.fromisoformat(f"2090-03-17T{hour:02}:00")
+        await author.create_event(
+            self_person_ref=scene.ctx.self_person_ref,
+            operation_id=f"course-level-{hour}",
+            title=title,
+            placement=NamedZoneLocalIntervalPlacement(
+                left, left + timedelta(hours=1), "Europe/Rome"
+            ),
+        )
+    async with clients(scene) as (a, b):
+        saved = await profile(b)
+        q = message("Posso seguire un corso B2 oggi a Torino?")
+        receipt, answer = await exchange_turn(a, q)
+        prompt = "Che livello hai e dove ti trovi oggi?"
+        assert answer.endswith(prompt)
+        assert "2090-03-17" in answer
+        assert "Corso B2 Torino" in answer
+        assert all(other not in answer for other in ("Roma", "C1", "B20", "Torinola"))
+        assert "Solo voci riconosciute dal titolo" in answer
+        assert (await exchange_turn(a, q)) == (receipt, answer)
+        assert await accounts.current_profile(person) == original
+        assert await accounts.save_profile(
+            person,
+            profile_in.model_copy(
+                update={"revision": original.revision, "languages": None, "city": None}
+            ),
+        )
+        assert (await exchange_turn(b, message(q.question)))[1] == answer
+        assert (await exchange_turn(a, message("Posso seguire un corso A1 oggi a Roma?")))[
+            1
+        ] == prompt
+        english = message("Can I attend a B2 course today in Turin?").model_copy(
+            update={"language": "en"}
+        )
+        assert (await exchange_turn(a, english))[1] == "What is your level and where are you today?"
+        en_match = english.model_copy(
+            update={
+                "id": uuid7(),
+                "request": uuid7(),
+                "question": "Can I take a B2 course today in Torino?",
+            }
+        )
+        english_answer = (await exchange_turn(b, en_match))[1]
+        assert "Corso B2 Torino" in english_answer
+        assert english_answer.endswith("What is your level and where are you today?")
+        many, matches = await exchange_turn(
+            a, message("Oggi posso seguire una lezione C1 a L'Aquila?")
+        )
+        assert matches.count("Lezione ") == 3
+        assert matches.endswith(prompt)
+        async with scene.factory.begin() as db:
+            listing = await db.get(ChatTurnRow, many.turn)
+            assert listing
+            assert not listing.timeline_action
+        for question, lang, match in (
+            (
+                "Oggi a Reggio Emilia posso frequentare un laboratorio di ceramica per principianti?",
+                "it",
+                "Laboratorio ceramica principianti Reggio Emilia",
+            ),
+            (
+                "Can I attend an advanced pottery workshop in San Francisco today?",
+                "en",
+                "Workshop advanced pottery San Francisco",
+            ),
+            (
+                "Posso seguire a L'Aquila oggi una lezione di tedesco livello C1?",
+                "it",
+                "Lezione tedesco C1 L\u2019Aquila",
+            ),
+            (
+                "Posso fare arrampicata per principianti a Trento oggi?",
+                "it",
+                "Arrampicata principianti Trento",
+            ),
+            ("Can I attend advanced chess in Bristol today?", "en", "Chess advanced Bristol"),
+            ("Mostrami oggi orienteering livello 3 a Como", "it", "Orienteering 3 Como"),
+        ):
+            query = message(question).model_copy(update={"language": lang})
+            result, reply = await exchange_turn(b, query)
+            assert match in reply
+            assert "spagnolo" not in reply
+            assert "Canyoning" not in reply
+            assert "Arrampicata avanzato" not in reply
+            if match.startswith(("Arrampicata", "Chess", "Orienteering")):
+                assert "Corso" not in reply
+                assert "Course" not in reply
+            assert reply.endswith(
+                prompt if lang == "it" else "What is your level and where are you today?"
+            )
+            assert (await exchange_turn(a, query)) == (result, reply)
+            async with scene.factory.begin() as db:
+                current = await db.get(ChatTurnRow, result.turn)
+                assert current
+                assert not current.timeline_action
+        _, distinct = await exchange_turn(a, message("Posso fare Linea 3 livello 3 oggi a Bari?"))
+        assert distinct.count("Linea 3 Bari") == 1
+        assert "Linea 3 Bari 3" in distinct
+        assert distinct.endswith(prompt)
+        assert await profile(b) == saved
+        async with scene.factory.begin() as db:
+            assert not await db.scalar(select(ChatAttemptRow))
+            assert not await db.scalar(select(MemoryReceiptRow))
+            turn = await db.get(ChatTurnRow, receipt.turn)
+            assert turn
+            assert not turn.timeline_action
+
+
+@pytest.mark.parametrize(
+    ("revision_text", "minutes", "end_time"),
+    [
+        ("Anzi 30, solo questa volta", 30, "10:30"),
+        ("Solo per questa volta, un\u2019ora", 60, "11:00"),
+        ("73 minutes, just this once", 73, "11:13"),
+    ],
+)
+async def test_one_off_duration_replaces_only_the_open_preview_and_requires_new_consent(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    revision_text: str,
+    minutes: int,
+    end_time: str,
 ) -> None:
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
     async with clients(scene) as (a, b):
@@ -316,14 +499,14 @@ async def test_one_off_duration_replaces_only_the_open_preview_and_requires_new_
         )
         assert "10:00-10:45" in text
         stale = message("Confermo", original)
-        correction = message("Anzi 30, solo questa volta", original)
+        correction = message(revision_text, original)
         payload = correction.model_dump(mode="json")
         await lose_response(a, "chat/send", payload)
         revised, text = await exchange_turn(a, correction)
         assert revised.turn != original.turn
         assert "Anteprima" in text
-        assert "10:00-10:30" in text
-        assert "30 min" in text
+        assert f"10:00-{end_time}" in text
+        assert f"{minutes} min" in text
         assert "Confermo" in text
         assert (
             await a.post("chat/send", json={**payload, "question": "Anzi 20, solo questa volta"})
@@ -338,7 +521,7 @@ async def test_one_off_duration_replaces_only_the_open_preview_and_requires_new_
         assert replay == accepted
         _, after = await exchange_turn(a, message(agenda))
         assert after.count("Inglese") == 1
-        assert "10:00-10:30" in after
+        assert f"10:00-{end_time}" in after
         assert "10:00-10:45" not in after
         assert (await exchange_turn(a, message(series_day)))[1] == recurring
         assert "10:00-10:45" in (await exchange_turn(a, message("Cosa ho il 2090-03-06?")))[1]
@@ -427,23 +610,25 @@ async def test_one_off_duration_checks_occupancy_again_at_revision_and_confirmat
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "transport_mode" not in metafunc.fixturenames:
         return
-    modes = ["simulated"]
+    modes = [("simulated", False), ("simulated", True)]
     if metafunc.config.getoption("--home-delivery-openai-usd", default=None) == "0.10":
-        modes.append("openai")
-    metafunc.parametrize("transport_mode", modes)
+        modes.append(("openai", metafunc.config.getoption("--home-delivery-probe") == "evidence"))
+    metafunc.parametrize(("transport_mode", "evidence"), modes)
 
 
 async def test_dialogue_after_personal_write_replays_without_another_dispatch(
     scene: Scenario,
     monkeypatch: pytest.MonkeyPatch,
     transport_mode: str,
+    evidence: bool,
 ) -> None:
+    query = EVIDENCE_QUESTION if evidence else QUESTION
     packets: list[ChatRequest] = []
     actual = home.exchange
 
     async def exchange(packet: ChatRequest) -> ChatResponse:
         # No fallback dispatch, private history, free-form input or unbounded cost.
-        if packets or home.payload(packet)["input"] != [{"role": "user", "content": QUESTION}]:
+        if packets or home.payload(packet)["input"] != [{"role": "user", "content": query}]:
             pytest.fail("unexpected second dispatch or unapproved context")
         if home.rate(packet.model).ceiling(home.INPUT, home.OUTPUT) > Decimal("0.10"):
             pytest.fail("unapproved Home estimate")
@@ -459,7 +644,9 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
                     {
                         "type": "message",
                         "role": "assistant",
-                        "content": [{"type": "output_text", "text": "Viola"}],
+                        "content": [
+                            {"type": "output_text", "text": "Beta" if evidence else "Viola"}
+                        ],
                     }
                 ],
                 "usage": {
@@ -507,7 +694,13 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
         assert "2026-10" in total
         assert october.turn
         assert not packets
-        attempt = await replay_dialogue(scene, a, first.id, october.turn)
+        course, answer = await exchange_turn(
+            a, message("Posso seguire un corso B2 oggi a Torino?", october)
+        )
+        assert course.turn
+        assert answer.endswith("Che livello hai e dove ti trovi oggi?")
+        assert not packets
+        attempt = await replay_dialogue(scene, a, first.id, course.turn, evidence=evidence)
         if transport_mode == "openai":
             print(  # noqa: T201 - manual probe metrics only
                 "HOME_DELIVERY",
@@ -517,6 +710,6 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
                 attempt.charge,
             )
         (packet,) = packets
-        assert [m.content for m in packet.messages if m.role == "user"] == [QUESTION]
+        assert [m.content for m in packet.messages if m.role == "user"] == [query]
         assert "pranzo" not in str(packet).lower()
         assert await profile(b) == saved

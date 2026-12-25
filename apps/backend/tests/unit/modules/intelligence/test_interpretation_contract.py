@@ -111,6 +111,30 @@ def propose(t: Intake, payload: str, profile: Profile = Profile.AVAILABILITY) ->
     )
 
 
+def test_reordered_availability_is_resolved_from_independent_source_roles() -> None:
+    turn = intake("Domani, verifica se ho 37 minuti di fila fra le 9:15 e le 12.")
+    parts = [
+        {"segment": "a", "quote": quote, "role": role, "applies_to": "query"}
+        for role, quote in (
+            ("duration", "37 minuti"),
+            ("day", "Domani"),
+            ("continuous", "di fila"),
+            ("window_end", "e le 12"),
+            ("window_start", "fra le 9:15"),
+            ("ask", "verifica se"),
+        )
+    ]
+    doc = {"profile": Profile.AVAILABILITY, "parts": parts}
+    decision = partition(turn, SCOPE, propose(turn, json.dumps(doc)))
+    assert decision.intent
+    assert decision.intent.duration_minutes == 37
+    assert decision.intent.window_start.minute == 15
+    for role in ("duration", "day", "continuous", "window_start", "window_end", "ask"):
+        altered = [dict(p, applies_to="watch") if p["role"] == role else p for p in parts]
+        with pytest.raises(ProposalError, match="semantic_coverage"):
+            partition(turn, SCOPE, propose(turn, json.dumps({**doc, "parts": altered})))
+
+
 def test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence() -> None:
     from dante.modules.intelligence.application.turn_results import (
         interpreter_projection,
@@ -344,6 +368,35 @@ def test_explicit_preview_overrides_proposal_and_drops_panel_followup() -> None:
     assert partition(t, replace(scope, occurrences=scope.occurrences * 2), c).preview is None
     with pytest.raises(ProposalError):
         propose(t, MOVEMENT.replace('"parts":', '"approved":true,"parts":'), Profile.MOVE)
+
+
+@pytest.mark.parametrize("field", ["approved", "occurrence_id", "operation_id", "proposal_id"])
+@pytest.mark.parametrize("nested", [False, True])
+def test_move_authority_is_rejected_before_partition_even_for_a_known_occurrence(
+    field: str, nested: bool
+) -> None:
+    turn = intake(MOVE)
+    occurrence = Occurrence(
+        "solo la lezione di sabato",
+        uuid4(),
+        uuid4(),
+        uuid4(),
+        NOW.replace(day=16, hour=9),
+        NOW.replace(day=16, hour=10, minute=10),
+    )
+    scope = Scope(own_calendar=True, occurrences=(occurrence,))
+    control = partition(turn, scope, propose(turn, MOVEMENT, Profile.MOVE))
+    assert control.preview
+    assert control.preview.basis == occurrence
+    assert "requires_confirmation" in control.graph.parts[0].constraints
+    assert control.graph.parts[1].state is State.BLOCKED
+
+    wire = json.loads(MOVEMENT)
+    target = wire["parts"][1] if nested else wire
+    target[field] = True if field == "approved" else str(occurrence.ref)
+    with pytest.raises(ProposalError) as rejected:
+        propose(turn, json.dumps(wire), Profile.MOVE)
+    assert str(rejected.value) == "additional_property_forbidden"
 
 
 def test_claim_links_do_not_transfer_authority_to_exception() -> None:

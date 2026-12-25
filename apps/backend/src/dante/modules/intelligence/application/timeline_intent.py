@@ -60,19 +60,36 @@ def length(value: str) -> int:
     return int(amount) * (1 if unit.startswith("min") else 60)
 
 
+_ONCE = re.compile(
+    r"(?<!\S)(?:solo (?:per )?questa volta|just this once|only this time|"
+    r"questa volta(?= ne faccio ))(?=,? |$)"
+)
+
+
 def one_off_minutes(text: str) -> int | None:
-    """Parse only the delta. Its unit needs a single, already displayed duration."""
+    """Require one exception scope and consume the complete duration delta."""
     if len(text) > 160 or any(ch in text for ch in "\r\n;"):
         return None
-    line = " ".join(text.casefold().split()).removesuffix(".")
-    match = re.fullmatch(
-        r"(?:anzi,? |actually,? )?([1-9][0-9]{0,3})(?: minuti| minutes| min)?,? "
-        r"(?:solo (?:per )?questa volta|just this once|only this time)",
-        line,
-    )
-    if not match:
-        match = re.fullmatch(r"questa volta ne faccio ([1-9][0-9]{0,3})(?: minuti| min)?", line)
-    return int(match[1]) if match else None
+    line = " ".join(text.casefold().replace("\u2019", "'").split()).removesuffix(".")
+    line = re.sub(r"^(?:anzi|actually),? ", "", line)
+    scopes = list(_ONCE.finditer(line))
+    if len(scopes) != 1:
+        return None
+    scope = scopes[0]
+    if scope.start() == 0:
+        value = line[scope.end() :].removeprefix(",").strip()
+    elif scope.end() == len(line):
+        value = line[: scope.start()].rstrip().removesuffix(",")
+    else:
+        return None
+    value = value.removeprefix("ne faccio ")
+    if re.fullmatch(r"[1-9][0-9]{0,3}", value):
+        minutes = int(value)
+    elif re.fullmatch(_DURATION, value) and not value.startswith("0"):
+        minutes = length(value)
+    else:
+        return None
+    return minutes if 0 < minutes < 1440 else None
 
 
 def incomplete(text: str) -> bool:

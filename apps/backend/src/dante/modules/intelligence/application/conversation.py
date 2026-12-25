@@ -35,10 +35,13 @@ FIRST = re.compile(
     re.I,
 )
 CHOICE = re.compile(
-    r"\b(?:la|il|quell[oa]|opzione|proposta|the|keep|option|use|choose|take) (prim[oa]|second[oa]|terz[oa]|quart[oa]|first|second|third|fourth|[1-4])\b(?! (?:volta|time|guerra|world war|parte della giornata|payment|instalments?|installments?|rata|pagamento|spesa)\b)",
+    r"\b(?:(?:la |l['\u2019])?(?:opzione|proposta)|(?:the )?option|la|il|quell[oa]|the|keep|use|choose|take) (prim[oa]|second[oa]|terz[oa]|quart[oa]|first|second|third|fourth|[1-4]|(?:(?<=opzione )|(?<=proposta )|(?<=option ))[1-9][0-9]{0,4})\b(?! (?:volta|time|guerra|world war|parte della giornata|payment|instalments?|installments?|rata|pagamento|spesa)\b)",
     re.I,
 )
-OPTIONS = re.compile(r"(?:\b(?:[1-4]|[A-D])[.):]\s|\b(?:option|opzione|proposta) [1-4A-D]\b)", re.I)
+OPTIONS = re.compile(
+    r"(?:\b([1-9][0-9]{0,4}|[A-Z])[.):]\s|\b(?:option|opzione|proposta) ([1-9][0-9]{0,4}|[A-Z])\b)",
+    re.I,
+)
 _ORDINALS = (
     {"prima", "primo", "first", "1"},
     {"seconda", "secondo", "second", "2"},
@@ -53,31 +56,39 @@ _INLINE = re.compile(r"(?:^|[:,;])\s*([A-D])\s+(?=\w)")
 
 
 def _labels(text: str) -> set[str]:
-    labels = {m.group().strip().rstrip(".:)")[-1].upper() for m in OPTIONS.finditer(text)}
+    labels = {(m[1] or m[2]).upper() for m in OPTIONS.finditer(text)}
     return labels | set(_INLINE.findall(text))
 
 
+def _positions(question: str) -> list[int]:
+    positions = []
+    for match in CHOICE.finditer(question):
+        term = match[1].casefold()
+        if term.isdecimal():
+            positions.append(int(term))
+        else:
+            positions.extend(n for n, names in enumerate(_ORDINALS, 1) if term in names)
+    return positions
+
+
 def choice_position(question: str) -> int | None:
-    positions = [
-        index
-        for match in CHOICE.finditer(question)
-        for index, terms in enumerate(_ORDINALS, 1)
-        if match[1].casefold() in terms
-    ]
+    positions = _positions(question)
     return positions[0] if len(positions) == 1 else None
 
 
 def _covers_choices(question: str, text: str) -> bool:
-    # Count distinct markers. A repeated "option 1" does not establish a second item.
+    # Do not combine positions from two different numbering systems.
     labels = _labels(text)
-    if len(labels) < 2:
+    positions = _positions(question)
+    if not positions:
         return False
-    return all(
-        str(index + 1) in labels or "ABCD"[index] in labels
-        for match in CHOICE.finditer(question)
-        for index, words_for_index in enumerate(_ORDINALS)
-        if match[1].casefold() in words_for_index
-    )
+    last = max(2, *positions)
+    if last > len(labels):
+        return False
+    numeric = {int(label) for label in labels if label.isdecimal()}
+    letters = {ord(label) - 64 for label in labels if len(label) == 1 and "A" <= label <= "Z"}
+    # A missing entry anywhere can indicate a truncated or merged list.
+    return any(len(group) >= last and max(group) == len(group) for group in (numeric, letters))
 
 
 RECALL = re.compile(

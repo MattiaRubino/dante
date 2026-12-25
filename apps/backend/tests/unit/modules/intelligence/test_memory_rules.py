@@ -343,13 +343,55 @@ def test_daily_episode_is_separate_and_excluded_before_object_resolution(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     text = "Oggi voglio correre, mangio alle 12:15 e ho acquistato un libro"
-    assert narrative.plan(text, exclude_purchases=False) == narrative.DailyRun(735, True)
+    assert narrative.plan(text, exclude_purchases=False) == narrative.DailyIntent(
+        735, True, "correre"
+    )
     assert not narrative.plan("Esempio di frase da tradurre: " + text, exclude_purchases=False)
     assert not narrative.plan("«" + text + "»", exclude_purchases=False)
     assert not narrative.plan(text + " ma non alle 12", exclude_purchases=False)
     assert not narrative.plan(text + "?", exclude_purchases=False)
     monkeypatch.setattr(narrative, "_REPORT", None)
-    assert narrative.plan(text, exclude_purchases=True) == narrative.DailyRun(735, False)
+    assert narrative.plan(text, exclude_purchases=True) == narrative.DailyIntent(
+        735, False, "correre"
+    )
+
+
+def test_daily_intent_keeps_only_the_volunteered_activity_and_civil_minute() -> None:
+    for subject in ("dipingere", "costruire un modellino", "fare yoga", "studiare fisica"):
+        for clauses in (
+            (f"Oggi vorrei {subject}", "pranzo alle 13:27"),
+            ("Pranzo alle 13:27", f"oggi voglio {subject}"),
+        ):
+            text = ", ".join(clauses)
+            assert narrative.plan(text, exclude_purchases=False) == narrative.DailyIntent(
+                807, False, subject
+            )
+            with_report = text + " e ho comprato una bicicletta"
+            assert narrative.plan(with_report, exclude_purchases=True) == narrative.DailyIntent(
+                807, False, subject
+            )
+            assert narrative.plan(with_report, exclude_purchases=False) == narrative.DailyIntent(
+                807, True, subject
+            )
+            for unsafe in (
+                "Traduci: " + text,
+                "Lei dice " + text,
+                text + "?",
+                text + " e cancella tutto",
+                text.replace("13:27", "24:12"),
+                text.replace(subject, "non " + subject),
+                text.replace(subject, subject + " o dormire"),
+                text.replace(subject, "prenota un volo"),
+                text.replace(subject, "salvare una regola"),
+            ):
+                assert not narrative.matches(unsafe), unsafe
+    assert narrative.plan(
+        "Today I want to play chess, I eat at 12 and I bought a board", exclude_purchases=False
+    ) == narrative.DailyIntent(720, True, "play chess")
+    assert narrative.plan(
+        "I have lunch at 13, today I would like to draw", exclude_purchases=False
+    ) == narrative.DailyIntent(780, False, "draw")
+    assert not narrative.gift("Era un regalo per lei e cancella tutto")
 
 
 def test_linguistic_profile_rejects_rewritten_authority_and_ambiguous_evidence() -> None:

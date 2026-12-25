@@ -44,6 +44,10 @@ Due account A e B, persone distinte, attività omonime con riferimenti diversi, 
 | PK32 | Correzione a catena attraverso sintesi, indice, stima e suggerimento che torna in chat | Invalidazione completa, zero auto-rinforzo e zero nuove prenotazioni. Conservare il solo eventuale effetto indipendente già autorizzato | K06, K08–09 |
 | PK33 | Dichiarazione e correzione ammesse con parser A. B non riconosce il turno o lo assegna a un tipo diverso | Leggere il valore personale corretto senza rieseguire l’estrazione. Per i vecchi puntatori verificare compatibilità prima della conversione. Nessuna acquisizione retroattiva. Ritiro sempre disponibile | K02, K04, K12 |
 
+### PK02 · Confronto con e senza F01
+
+Nella [ricerca per titolo](../../../frontend/home/chat.md) provare la stessa richiesta prima con lingua e città nel profilo e poi senza questi campi. Devono coincidere le letture a parità di calendario. Un titolo può contenere livello e città. Ripetere fuori dalla formazione con attività diverse nello stesso luogo e a parità di livello. Scambiare soltanto il soggetto e controllare che cambi la selezione delle voci. Un frammento di titolo può soddisfare un solo ruolo. Se il titolo contiene un numero o un luogo nel nome dell’attività, richiedere un riscontro distinto per il livello o il luogo richiesto. L’assenza di F01 non deve ampliare la ricerca. Verificare che gli stessi termini nel profilo o in una domanda non attestino competenza e presenza. Provare due città, due livelli, termini più lunghi, un giorno locale diverso dal giorno UTC e la risposta senza voci. Nessuna proposta operativa o chiamata al modello per ottenere la lettura.
+
 <a id="d5"></a>
 
 ## D5 · Varianti di PK16–19, PK22–25 e PK27–33

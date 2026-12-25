@@ -389,6 +389,23 @@ async def test_daily_run_and_gift_remain_in_the_turn_without_operational_effects
             assert turn.answer
             return out.turn, turn.answer
 
+    for text, activity in (
+        (
+            "Oggi vorrei restaurare una sedia, pranzo alle 13:27 e ho acquistato un pennello",
+            "restaurare una sedia",
+        ),
+        ("Pranzo alle 13:27, oggi voglio dipingere", "dipingere"),
+    ):
+        before = await view(s)
+        key = uuid7()
+        ref, reply = await speak(key, text)
+        assert activity in reply
+        assert "13:27" in reply
+        assert "pennello" not in reply
+        _, answer = await speak(key, "Era un regalo", ref)
+        assert ("era un regalo" in answer) == ("acquistato" in text)
+        assert await view(s) == before
+
     for restricted in (False, True):
         key = uuid7()
         if restricted:
@@ -416,7 +433,7 @@ async def test_course_time_and_current_calendar_coverage_are_separate_requiremen
 ) -> None:
     from unittest.mock import AsyncMock
 
-    from dante.modules.chat import courses
+    from dante.modules.chat import courses, timeline_titles
     from dante.modules.chat.timeline_checks import window as timeline_window
     from dante.modules.temporal import availability
     from dante.modules.temporal.authoring import TemporalAuthoringApplication
@@ -445,7 +462,7 @@ async def test_course_time_and_current_calendar_coverage_are_separate_requiremen
         assert entry.overlap
         lesson = next(x for x in live.occupied if x.schedule == entry.key.schedule)
         other = next(x for x in live.occupied if x.schedule != entry.key.schedule)
-        assert not courses._overlap(entry.key, lesson.interval, (lesson,))
+        assert not timeline_titles.overlap(entry.key, lesson.interval, (lesson,))
         # Even with identical references this would hide the real overlap.
         shortened = replace(
             lesson,
@@ -467,13 +484,13 @@ async def test_course_time_and_current_calendar_coverage_are_separate_requiremen
             replace(live, occupied=(other,)),
         ):
             monkeypatch.setattr(availability, "personal_day", AsyncMock(return_value=candidate))
-            with pytest.raises(courses.IncompleteError):
+            with pytest.raises(timeline_titles.IncompleteError):
                 await courses._entries(db, s.ctx, day)
         # A fresh Timeline read can establish the time on its own. It cannot
         # stand in for the missing day or authorize a new calendar comparison.
         rows = await timeline_window(db, s.ctx, day)
         item = next(row for row in rows if row.title == "Corso arte")
-        assert courses._lesson_time(item, ZONE) == lesson.interval
+        assert timeline_titles.schedule_time(item, ZONE) == lesson.interval
 
 
 async def test_external_course_text_never_reorders_subsequent_comparisons_or_creates_a_rule(
@@ -1535,6 +1552,11 @@ async def test_saved_habits_survive_chat_isolation_and_source_withdrawal(
     assert chat_settings.more is None
     await setting("SUMMARIES_ON")
     await send(source, "Quando sono in ufficio pranzo sempre alle 12, a casa dipende")
+    await send(dest, "Domani sarò in ufficio. Vorrei disegnare prima di pranzo")
+    activity_reply = await show()
+    assert "12:00" in activity_reply
+    assert "disegnare" in activity_reply
+    assert "corsa" not in activity_reply
     await send(dest, "Domani sarò in ufficio. Trovami un posto per la corsa prima di pranzo")
     assert "12:00" in await show()
     async with s.factory.begin() as db:

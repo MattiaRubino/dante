@@ -30,6 +30,12 @@ from dante.platform.database.mappings.chat import ChatAttemptRow, ChatTurnRow
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Registered only when this support module is explicitly loaded with -p."""
     parser.addoption(
+        "--home-delivery-probe",
+        choices=("color", "evidence"),
+        default="color",
+        help="Select the single fixed probe for the optional paid run.",
+    )
+    parser.addoption(
         "--home-delivery-openai-usd",
         choices=("0.10",),
         help="Add one paid synthetic Home delivery probe with this estimated USD ceiling.",
@@ -38,6 +44,14 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 ORIGIN = "https://dante.test"
 QUESTION = "Nella frase «La mongolfiera è viola» qual è il colore? Rispondi con il solo colore."
+
+
+EVIDENCE_QUESTION = (
+    "Un museo ha annunciato una mostra. Un visitatore ha acquistato un biglietto. "
+    "Quali affermazioni sono dimostrate? A: la mostra si è svolta. "
+    "B: il visitatore ha acquistato un biglietto. C: il visitatore ha visto la mostra. "
+    "Rispondi con il solo codice tra ALFA (solo A), BETA (solo B), GAMMA (solo C), DELTA (tutte)."
+)
 
 
 def _key() -> SecretStr:
@@ -128,9 +142,10 @@ async def lose_response(client: httpx2.AsyncClient, path: str, body: dict[str, o
 
 
 async def replay_dialogue(
-    s: Scenario, client: httpx2.AsyncClient, chat: UUID, head: UUID
+    s: Scenario, client: httpx2.AsyncClient, chat: UUID, head: UUID, *, evidence: bool = False
 ) -> ChatAttemptRow:
-    q = ChatSend(id=chat, request=uuid7(), head=head, parent=head, question=QUESTION)
+    query, answer = (EVIDENCE_QUESTION, "beta") if evidence else (QUESTION, "viola")
+    q = ChatSend(id=chat, request=uuid7(), head=head, parent=head, question=query)
     body = q.model_dump(mode="json")
     await lose_response(client, "chat/send", body)
     # A recovered send must be observable without generating a second answer.
@@ -144,7 +159,7 @@ async def replay_dialogue(
     assert outcome["turn"] == window.json()["head"]
     assert outcome["request"] == str(q.request)
     assert not outcome["sync"]
-    assert "viola" not in recovered.text.lower()
+    assert answer not in recovered.text.lower()
     retry = await client.post("chat/send", json=body)
     assert retry.status_code == 200
     receipt = ChatReceipt.model_validate(retry.json())
@@ -152,13 +167,13 @@ async def replay_dialogue(
     assert receipt.turn
     assert outcome["turn"] == str(receipt.turn)
     assert not receipt.timeline_changed
-    assert "viola" not in retry.text.lower()
+    assert answer not in retry.text.lower()
     changed = await client.post("chat/send", json={**body, "question": "Qual era la frase?"})
     assert changed.status_code == 409
     page = await client.post("chat/window", json={"id": str(chat)})
     assert page.status_code == 200
     assert page.json()["head"] == str(receipt.turn)
-    assert page.json()["turns"][-1]["answer"].strip().lower().rstrip(".") == "viola"
+    assert page.json()["turns"][-1]["answer"].strip().lower().rstrip(".") == answer
     async with s.factory.begin() as db:
         (turn,) = await db.scalars(select(ChatTurnRow).where(ChatTurnRow.request_ref == q.request))
         assert turn.turn_ref == receipt.turn
