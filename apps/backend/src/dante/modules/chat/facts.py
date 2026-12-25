@@ -62,6 +62,33 @@ def month_number(name: str) -> int | None:
     return names.index(name) % 12 + 1 if name in names else None
 
 
+@dataclass(frozen=True, slots=True)
+class MonthChange:
+    month: int
+    year: int | None
+
+    def apply(self, previous: date) -> date:
+        return date(self.year or previous.year, self.month, 1)
+
+
+def month_change(text: str) -> MonthChange | None:
+    """A correction needs an existing scope. It cannot start a calendar-wide read."""
+    if len(text) > 160 or any(ch in text for ch in "\r\n;"):
+        return None
+    match = re.fullmatch(
+        r"(?:correggi il totale (?:a|ad|per)|il totale (?:però |pero )?era di|"
+        r"(?:correct|change) the total to|(?:actually,? )?the total was for) "
+        r"([a-z]+)(?: (?:del )?([0-9]{4}))?",
+        " ".join(text.casefold().split()).removesuffix("."),
+    )
+    if not match or not (month := month_number(match[1])):
+        return None
+    year = int(match[2]) if match[2] else None
+    if year is not None and not 1 < year < 9999:
+        return None
+    return MonthChange(month, year)
+
+
 def recognize(text: str, today: date) -> Question | None:
     value = " ".join(text.casefold().split()).rstrip("?.!")
     activity = re.fullmatch(

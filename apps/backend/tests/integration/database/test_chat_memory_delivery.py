@@ -502,7 +502,12 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
         assert "10:00-10:30" in answer
         assert revised.turn
         assert not packets
-        attempt = await replay_dialogue(scene, a, first.id, revised.turn)
+        september, _ = await exchange_turn(a, message("Quanto ho fatto a settembre 2026?", revised))
+        october, total = await exchange_turn(a, message("Correggi il totale a ottobre", september))
+        assert "2026-10" in total
+        assert october.turn
+        assert not packets
+        attempt = await replay_dialogue(scene, a, first.id, october.turn)
         if transport_mode == "openai":
             print(  # noqa: T201 - manual probe metrics only
                 "HOME_DELIVERY",

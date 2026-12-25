@@ -1337,6 +1337,11 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
         period_chat = uuid4()
         assert "anno" in await send(period_chat, "Quanto ho fatto a ottobre?")
         assert "2026-10" in await send(period_chat, "2026")
+        assert "2026-09" in await send(period_chat, "Correggi il totale a settembre")
+        assert "2026-" not in await send(uuid4(), "Correggi il totale a settembre")
+        assert "2026-" not in await send(
+            period_chat, "Correggi il totale a ottobre", zone="America/New_York"
+        )
         time_chat = uuid4()
         assert "giorno" in await send(time_chat, "A che ora è Inglese?")
         assert await send(time_chat, "2027-03-07") == scheduled
@@ -1934,15 +1939,24 @@ async def test_calendar_edits_verify_every_receipt(
             await apply("Segna come non svolta Palestra il 2026-10-11", "Confermo registrazione")
             await apply("Registra Studio il 2026-10-10 dalle 10 alle 11", "Confermo registrazione")
             assert "· 60 min 0 s" in await send(total)
+            assert "· 0 min 0 s" in await send("Quanto ho fatto a settembre 2026?")
+            october = await send("Correggi il totale a ottobre")
+            assert "2026-10" in october
+            assert "· 60 min 0 s" in october
+            assert "· 0 min 0 s" in await send("Change the total to September", english=True)
+            assert "· 60 min 0 s" in await send("Il totale però era di ottobre")
             await apply(
                 "Correggi registrazione Studio il 2026-10-10 dalle 09 alle 09:30",
                 "Confermo registrazione",
             )
             revised = await send(total)
             assert "· 30 min 0 s" in revised
+            assert "· 0 min 0 s" in await send("Correggi il totale a ottobre 2025")
+            assert await send("Correggi il totale a ottobre 2026") == revised
             historical = await send("Quanto risultava allora a ottobre 2026?")
             assert "noto allora" in historical
             assert "30 min" not in historical
+            assert "30 min" not in await send("Correggi il totale a ottobre")
             await apply("Elimina registrazione Studio il 2026-10-10", "Confermo eliminazione")
             assert "· 0 min 0 s" in await send(total)
             return
@@ -2867,6 +2881,12 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             ).status_code == 204
             october = await course("Quanto ho fatto a ottobre 2026?", phone)
             assert "0 min" in october["turns"][-1]["answer"]
+            september = await course("Correggi il totale a settembre", phone)
+            assert "2026-09" in september["turns"][-1]["answer"]
+            corrected = await course("Il totale però era di ottobre", phone)
+            assert corrected["turns"][-1]["answer"] == october["turns"][-1]["answer"]
+            assert not corrected.get("presentation")
+            assert "Laboratorio pittura" not in corrected["turns"][-1]["answer"]
             indirect = await course("Quella dopo il turno del pomeriggio", phone, event["turn"])
             assert "16:00" in indirect["turns"][-1]["answer"]
             # Edit the original list into a separate variant, then resume

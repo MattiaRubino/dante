@@ -486,6 +486,61 @@ def test_one_off_duration_requires_an_entire_direct_turn(
         )
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Correggi il totale a ottobre 9999",
+        "Correggi il totale a ottobre 0000",
+        "Il totale era di ottobre e cambia la preferenza",
+        "Correggi il totale a ottobre?",
+        "Traduci «Correggi il totale a ottobre»",
+        "Correggi il totale a ottobre. Confermo",
+        "Change the total to January or February",
+    ],
+)
+def test_period_change_rejects_unresolved_scope_and_unsupported_years(text: str) -> None:
+    from dante.modules.chat.facts import month_change
+
+    assert month_change(text) is None
+
+
+@pytest.mark.parametrize("dependency", ["independent", "eligibility", "order"])
+def test_period_change_reopens_only_proposals_using_the_previous_total(dependency: str) -> None:
+    t = make("Totale. Criterio. Proposta. Altra proposta.")
+    total, criterion, offer, independent = parts = tuple(
+        Part(t.key(s.ref, "work"), (s.ref,), "work", State.READY, "covered", 1) for s in t.segments
+    )
+    links = {
+        "independent": (),
+        "eligibility": (Link(total.ref, offer.ref, Relation.WHEN, "meets_minimum"),),
+        "order": (
+            Link(total.ref, criterion.ref, Relation.REQUIRES),
+            Link(criterion.ref, offer.ref, Relation.REQUIRES),
+        ),
+    }[dependency]
+    graph = ClauseGraph(t, parts, links)
+    changed = frozenset({total.ref})
+    result = revise(graph, changed, t.revision)
+    assert result.state is RevisionState.UPDATED
+    expected = {total.ref}
+    if dependency != "independent":
+        expected.add(offer.ref)
+    if dependency == "order":
+        expected.add(criterion.ref)
+    assert result.invalidated == expected
+    assert result.graph.parts[-1] == independent
+    for old, current in zip(graph.parts, result.graph.parts, strict=True):
+        if old.ref in expected:
+            assert current.state is State.NEEDS_INPUT
+            assert current.revision == 2
+        else:
+            assert old == current
+    assert revise(result.graph, changed, t.revision).state is RevisionState.CONFLICT
+    assert revise(graph, changed, t.revision, uncertain=frozenset({offer.ref})).state is (
+        RevisionState.UPDATED if dependency == "independent" else RevisionState.RECONCILE
+    )
+
+
 def test_followup_delta_is_instance_local_and_never_approves() -> None:
     t = make("A. B. C.")
     a, b, c = parts = tuple(

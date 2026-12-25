@@ -1,10 +1,10 @@
 """One unchanged Home page. A technical display event never grants consent."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Literal
 from uuid import UUID, uuid5
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +36,8 @@ class Record(BaseModel):
     inference: UUID | None = None
     declaration_revision: UUID | None = None
     activity_time: ActivityTimeScope | None = None
+    # Only for a monthly read across the owner's sessions. Never the total.
+    recorded_month: date | None = Field(default=None, exclude_if=lambda value: value is None)
     daily_generation: int | None = None
     # Branch-local evidence only, never raw text or instructions.
     lists: tuple[UUID, UUID] | None = None

@@ -453,6 +453,14 @@ async def test_named_activity_time_choices_correction_and_withdrawal(
     )
     page = await time_window(s, key)
     assert "40 min" in (page.turns[-1].answer or "")
+    # An activity selected among homonyms stays scoped after a period correction.
+    await ask_time(s, key, "Correggi il totale a febbraio", page.head)
+    page = await time_window(s, key)
+    assert "Nessuna sessione" in (page.turns[-1].answer or "")
+    await ask_time(s, key, "Il totale però era di gennaio", page.head)
+    page = await time_window(s, key)
+    assert "40 min" in (page.turns[-1].answer or "")
+    assert not page.turns[-1].activity_options
     async with s.factory.begin() as db:
         await change(
             db,
@@ -516,6 +524,11 @@ async def test_named_activity_never_uses_an_obsolete_choice_or_an_unrelated_tota
     page = await time_window(s, key)
     options = page.turns[-1].activity_options
     assert options
+    # Changing the period cannot pick one of two equal titles.
+    await ask_time(s, key, "Correggi il totale a febbraio", page.head)
+    page = await time_window(s, key)
+    assert page.turns[-1].activity_options == options
+    assert "min" not in (page.turns[-1].answer or "")
     await ask_time(s, key, "il 9 gennaio alle 11", page.head)
     page = await time_window(s, key)
     assert page.turns[-1].activity_options == options
@@ -714,6 +727,10 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
     await ask_time(s, another, question.replace("gennaio", "febbraio"))
     february = await time_window(s, another)
     assert "45 min" in (february.turns[-1].answer or "")
+    await ask_time(s, another, "Correggi il totale a gennaio", february.head)
+    january = await time_window(s, another)
+    assert "1035 min" in (january.turns[-1].answer or "")
+    assert "24 su 30" in (january.turns[-1].answer or "")
     await RecurringAuthoringApplication(s.factory).create_routine(
         self_person_ref=actor,
         operation_id="other-same-title",
@@ -722,6 +739,7 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
         recurrence=spec,
     )
     assert "1035 min" not in (await time_window(s, key)).model_dump_json()
+    assert "1035 min" not in (await time_window(s, another)).model_dump_json()
 
 
 async def test_open_routine_reports_only_the_proven_month_without_creating_activities(

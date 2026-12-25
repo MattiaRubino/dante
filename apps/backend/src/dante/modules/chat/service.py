@@ -258,6 +258,8 @@ async def admit(
     summary_key = None
     course = None
     fact = None
+    month_change = None
+    recorded_month = None
     activity_scope = None
     offered_times = None
     reading = None
@@ -338,7 +340,9 @@ async def admit(
                         )
                         if course:
                             route = "courses"
-            if fact:
+            if not fact and not course and route == "dialogue":
+                month_change = facts.month_change(q.question)
+            if fact or month_change:
                 route = "fact"
         if (
             existing
@@ -537,7 +541,7 @@ async def admit(
             "retract": Operation.CONTROL,
             "declare": Operation.PREFERENCE,
         }.get(personal_request.kind, Operation.DIALOGUE)
-    elif reading or fact or course or summary:
+    elif reading or fact or course or summary or month_change:
         requested = Operation.READ
     elif route == "revise_duration":
         requested = Operation.REVISE
@@ -629,6 +633,38 @@ async def admit(
                     db, view, idle, c, q, parent, surface, course, now
                 )
                 reply = Reply(message)
+        elif month_change:
+            # Resolve only the immediate server-side read under the current head
+            # lock. Neither a title nor a previous answer establishes scope.
+            async with private_read(db, view, idle, turn, ReadOperation.SESSIONS):
+                anchor = presentation.Record()
+                if (
+                    parent
+                    and parent.turn_ref == c.head_ref
+                    and parent.model == "boundary"
+                    and parent.read_zone == view.effective_zone_id
+                    and not (
+                        parent.source_ref
+                        or parent.quote_ref
+                        or parent.quotation
+                        or parent.timeline_action
+                    )
+                ):
+                    await db.refresh(parent, ["presentation_state"])
+                    anchor = presentation.stored(parent.presentation_state)
+                if anchor.activity_time and not anchor.recorded_month:
+                    activity_scope = anchor.activity_time.model_copy(
+                        update={"month": month_change.apply(anchor.activity_time.month)}
+                    )
+                    # As for the initial question, the window rechecks identity
+                    # and current evidence, including homonyms and withdrawals.
+                    reply = Reply(activity_time.unavailable(q.language == "it"))
+                elif anchor.recorded_month and not anchor.activity_time:
+                    recorded_month = month_change.apply(anchor.recorded_month)
+                    corrected = facts.Question(ReadOperation.SESSIONS, recorded_month)
+                    reply = Reply(await facts.answer(db, view, corrected, q.language == "it", now))
+                else:
+                    limited = True
         elif fact:
             async with private_read(db, view, idle, turn, fact.operation):
                 if fact.selection and offered_times:
@@ -656,6 +692,10 @@ async def admit(
                     reply = Reply(activity_time.clarification(q.language == "it"))
                 else:
                     reply = Reply(await facts.answer(db, view, fact, q.language == "it", now))
+                    if fact.operation is ReadOperation.SESSIONS and not (
+                        fact.title or fact.selection or fact.historical
+                    ):
+                        recorded_month = fact.day
         elif reading:
             if parent and parent.timeline_day:
                 kind = reading.kind
@@ -908,6 +948,7 @@ async def admit(
             period_review = step.subject
     display = presentation.Record(
         activity_time=activity_scope,
+        recorded_month=recorded_month,
         period_review=period_review,
         inference=reply.inference if reply else None,
         reply_to=q.presentation_ref,
@@ -931,6 +972,7 @@ async def admit(
             display.model_dump_json()
             if display.reply_to
             or display.activity_time
+            or display.recorded_month
             or display.inference
             or display.lists
             or display.summary_key

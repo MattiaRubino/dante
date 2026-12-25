@@ -74,6 +74,8 @@ Per scritture locali applicare [C09-10](14-consolidamento-ritiro.md#c09-10). Il 
 
 ## K46 · Instradare una lettura per domanda
 
+Nella [rettifica del mese in Home](../../../frontend/home/chat.md#orario-e-tempo-registrato) il mese civile di un totale generale e l’ambito di una singola attività o routine sono alternative distinte. Per quest’ultimo cambiare solo il periodo, mantenere identificativi, base della scelta e ambiguità residue e ricontrollare la fonte alla consegna. Per un totale generale eseguire una nuova lettura delle registrazioni. La proiezione della conversazione non conserva il valore calcolato come premessa riutilizzabile. Se il riferimento manca, è incompatibile o è stato ritirato non ripiegare sull’intera agenda.
+
 Specializzare K04 con una richiesta interna che indica esattamente **che cosa** misurare. Il server stabilisce la vista autorizzata. Le espressioni in linguaggio naturale e i riferimenti interni provengono da percorsi distinti.
 
 | Campo logico | Vincolo |
