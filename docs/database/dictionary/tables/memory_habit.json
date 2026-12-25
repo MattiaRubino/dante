@@ -112,7 +112,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "One normalized situation, usual when unqualified.",
+        "meaning": "One habitual situation. Usual, home, office or a recurring weekday. Revision 20261225_230 admits all seven weekdays. A single date does not qualify.",
         "semantic_type": null,
         "value_contract": "Exact typed owner and revision binding under D1."
       },
@@ -247,7 +247,7 @@
     "check_constraints": [
       {
         "name": "ck_memory_habit_value",
-        "expression_contract": "habit IN ('wake','rise','breakfast','lunch','dinner','bedtime') AND condition IN ('usual','office','home','friday') AND minute BETWEEN 0 AND 1439 AND generation > 0 AND semantic_version = 1 AND isfinite(saved_at) AND uuid_extract_version(entry_ref) IS NOT DISTINCT FROM 7 AND uuid_extract_version(revision) IS NOT DISTINCT FROM 7",
+        "expression_contract": "habit IN ('wake','rise','breakfast','lunch','dinner','bedtime') AND condition IN ('usual','office','home','monday','tuesday','wednesday','thursday','friday','saturday','sunday') AND minute BETWEEN 0 AND 1439 AND generation > 0 AND semantic_version = 1 AND isfinite(saved_at) AND uuid_extract_version(entry_ref) IS NOT DISTINCT FROM 7 AND uuid_extract_version(revision) IS NOT DISTINCT FROM 7",
         "reason": "Reject structurally invalid or impossible persisted state.",
         "enforced": true,
         "validated": true,

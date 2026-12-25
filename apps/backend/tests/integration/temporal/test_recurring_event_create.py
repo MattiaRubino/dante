@@ -38,6 +38,9 @@ from dante.modules.temporal.placement_lock import (
     PlacementLockApplication,
     PlacementLockNotFoundError,
 )
+from dante.modules.temporal.reality_objective_api import (
+    apply_event_occurrence_objective_edits_in_session,
+)
 from dante.modules.temporal.recurrence import CalendarRecurrence, RecurrenceApplication
 from dante.modules.temporal.recurring_authoring import (
     EventAuthoringPolicy,
@@ -65,7 +68,8 @@ pytestmark = pytest.mark.postgres
 
 @pytest.mark.asyncio
 async def test_event_occurrence_local_structure_is_versioned_and_does_not_mutate_source(
-    migrated_database: Any, monkeypatch: pytest.MonkeyPatch,
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     alice = _seed_self(migrated_database)
     runtime = create_database_runtime(migrated_database.runtime_settings())
@@ -282,17 +286,14 @@ async def test_event_occurrence_local_structure_is_versioned_and_does_not_mutate
             )
         # Force PostgreSQL to abort after the native writes. The next attempt
         # must recheck the original command and leave just one effect.
-        apply_edits = occurrence_api.apply_event_occurrence_objective_edits_in_session
         attempts = 0
 
         async def abort_first(session: AsyncSession, **kwargs: Any) -> None:
             nonlocal attempts
             attempts += 1
-            await apply_edits(session, **kwargs)
+            await apply_event_occurrence_objective_edits_in_session(session, **kwargs)
             if attempts == 1:
-                await session.execute(
-                    text("DO $$ BEGIN RAISE SQLSTATE '40001'; END $$")
-                )
+                await session.execute(text("DO $$ BEGIN RAISE SQLSTATE '40001'; END $$"))
 
         with monkeypatch.context() as scoped:
             scoped.setattr(

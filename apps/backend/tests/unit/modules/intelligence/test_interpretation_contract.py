@@ -465,3 +465,45 @@ def test_bilingual_coverage_uses_authoritative_clock_and_preserves_the_ban() -> 
     assert result.intent.window_end.hour == 18
     assert result.intent.conditional_request is None
     assert "explicit_no_move" in result.graph.parts[0].constraints
+
+
+@pytest.mark.parametrize(
+    ("profile", "text", "doc"),
+    [
+        (Profile.AVAILABILITY, TEXT, QUERY),
+        (Profile.MOVE, MOVE, MOVEMENT),
+        (
+            Profile.MEMORY,
+            "Ricordati che per inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina",
+            MEMORY,
+        ),
+    ],
+)
+def test_three_profiles_reject_substituted_scope_after_first_turn(
+    profile: Profile, text: str, doc: str
+) -> None:
+    original = intake(text)
+    bound = original.bind_new_turn(uuid4(), 3)
+    proposal = propose(bound, doc, profile)
+    assert proposal.intake == bound
+    with pytest.raises(ValueError, match="not_fresh_intake"):
+        bound.bind_new_turn(bound.branch, 4)
+    assert all(s.revision == 1 for s in original.segments)
+    for wrong in Profile:
+        if wrong != profile:
+            with pytest.raises(ProposalError):
+                propose(bound, doc, wrong)
+    for other in (
+        original,
+        replace(bound, owner=uuid4()),
+        replace(bound, branch=uuid4()),
+        original.bind_new_turn(bound.branch, 4),
+    ):
+        with pytest.raises(ProposalError, match="stale"):
+            partition(other, SCOPE, proposal)
+    with pytest.raises(ProposalError, match="exposure"):
+        prepare_view(
+            replace(bound, segments=original.segments), profile, uuid4(), LIMITS, allowed=True
+        )
+    with pytest.raises(ProposalError, match="exposure"):
+        prepare_view(bound, profile, uuid4(), LIMITS, allowed=False)

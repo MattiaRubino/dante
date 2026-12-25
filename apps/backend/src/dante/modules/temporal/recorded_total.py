@@ -64,7 +64,7 @@ async def recorded_total(
         return None
     await lock_roots(db, ctx.self_person_ref)
     await prepare_home_read(db)
-    rows = []
+    rows: list[SessionPanelVisual] = []
     left = start
     # A local month can exceed the routine's 31-day absolute bound across DST.
     while left < end:

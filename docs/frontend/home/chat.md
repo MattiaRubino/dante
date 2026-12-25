@@ -10,7 +10,7 @@
 
 Per un’intenzione di oggi e un orario di pranzo esplicito, Dante può chiederti se vuoi cercare uno spazio prima del pasto. L’attività è quella che hai indicato. Valgono sia «Pranzo alle 13:27, oggi voglio dipingere» sia «Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica». Il turno lascia invariati agenda, spese e preferenze. L’acquisto non dimostra che la fotocamera sia ancora disponibile. La precisazione immediata «Era un regalo» riguarda solo la conversazione. Il divieto sugli acquisti in [Conoscenza personale](../app-shell/memory.md) impedisce di ricavare l’episodio anche in questo caso. La cronologia resta separata.
 
-«Il venerdì pranzo alle 12» indica un’abitudine. L’indicazione di un singolo venerdì non basta per stabilirla. Se scrivi una frase come esempio da tradurre, Dante risponde alla richiesta di traduzione.
+«Ogni martedì pranzo alle 13» indica un’abitudine. «Martedì pranzo alle 13» può riferirsi a una sola giornata. La distinzione vale per tutti i giorni della settimana e per i sei [orari abituali](../app-shell/memory.md). Se chiedi un orario per un giorno e un luogo, Dante confronta le due informazioni. Se una manca chiede l’orario, se sono diverse chiede quale usare. Se scrivi una frase come esempio da tradurre, Dante risponde alla richiesta di traduzione.
 
 <a id="presentazione-piani"></a>
 

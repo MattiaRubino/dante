@@ -53,7 +53,8 @@ class FieldChange(BaseModel):
 
 
 type Habit = Literal["lunch", "rise", "wake", "breakfast", "dinner", "bedtime"]
-type Situation = Literal["office", "home", "friday", "usual"]
+type Weekday = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+type Situation = Literal["office", "home", Weekday, "usual"]
 
 
 class DeclarationControl(BaseModel):

@@ -674,3 +674,74 @@ def test_erasure_always_requires_an_explicit_confirmation(operation: str) -> Non
     with pytest.raises(ValidationError, match="confirm_exact_erasure"):
         MemoryChange.model_validate(data)
     assert MemoryChange.model_validate({**data, "confirm_erasure": True}).confirm_erasure
+
+
+@pytest.mark.parametrize(
+    ("it", "en"),
+    [
+        ("lunedì", "monday"),
+        ("martedì", "tuesday"),
+        ("mercoledì", "wednesday"),
+        ("giovedì", "thursday"),
+        ("venerdì", "friday"),
+        ("sabato", "saturday"),
+        ("domenica", "sunday"),
+    ],
+)
+def test_weekday_habit_requires_recurrence_and_preserves_legacy(it: str, en: str) -> None:
+    article = "la" if it == "domenica" else "il"
+    for verb, english in (
+        ("mi alzo", "get up"),
+        ("mi sveglio", "wake up"),
+        ("faccio colazione", "have breakfast"),
+        ("pranzo", "have lunch"),
+        ("ceno", "have dinner"),
+        ("vado a letto", "go to bed"),
+    ):
+        for text in (
+            f"Ogni {it} {verb} alle 13",
+            f"{verb} ogni {it} alle 13",
+            f"I {english} every {en} at 1 pm",
+            f"{verb} alle 13 {article} {it}",
+            f"Every {en} I {english} at 1 pm",
+            f"I {english} at 13:00 on {en}s",
+        ):
+            value = habits.statement(text)
+            assert value, text
+            assert value.condition == en, text
+            assert value.minute == 780, text
+            if en != "friday":
+                assert habits.statement_v1(text) is None
+        for query in (f"A che ora {verb} {article} {it}?", f"When do I {english} on {en}s?"):
+            found = habits.recall(query)
+            assert found
+            assert found.condition == en
+        for single in (
+            f"{it} {verb} alle 13",
+            f"I {english} at 1 pm on {en}",
+            f"Every {en} I {english} at 1",
+            f"Every {en} I {english} at 13:00 every day",
+            f"Ogni giorno {verb} alle 13 {article} {it}",
+            f"Ogni {it} {verb} alle 13 a casa",
+        ):
+            assert habits.statement(single) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Kayak unless it rains",
+        "Arrampicata purché sia aperto",
+        "Prove eccetto festivi",
+        "Lettura se possibile",
+    ],
+)
+def test_scoped_subject_cannot_be_saved_as_unconditional_preference(title: str) -> None:
+    claim = f"Ricordati che per {title} preferisco 45 minuti"
+    assert not anchored(source(claim))
+    assert not ActivityClaim.from_source(source(f"Dimentica {title}"))
+    assert not ActivityClaim.from_source(source(claim))
+    assert not period_revision(f"Per {title} non preferisco più la sera")
+    assert not paired(
+        f"{claim}; Crea evento Festa domani alle 10 per 30 minuti", START, "Europe/Rome"
+    )

@@ -810,6 +810,7 @@ def test_precise_timeline_changes_preserve_scope_and_reject_partial_commands() -
         ("ogni settimana", 101, None),
         ("ogni settimana", 150, None),
         ("ogni giorno", 730, None),
+        ("ogni settimana", 730, None),
     ],
 )
 def test_counted_calendar_uses_native_windows(
@@ -1063,3 +1064,75 @@ def test_numbered_lists_use_the_requested_position_and_never_grant_a_course_refe
     assert isinstance(_projection("La seconda", ("Alternative", "1. A\n2. B\n5. E")), Resolution)
     assert choice_position("la proposta 2 e la proposta 6") is None
     assert choice_position("il 2027-01-30") is None
+
+
+@pytest.mark.parametrize(
+    ("question", "title", "wrong"),
+    [
+        (
+            "Could you add an activity The Observatory tomorrow at 14:30 for 45 minutes?",
+            "The Observatory",
+            ("Observatory", "activity The Observatory", "The"),
+        ),
+        (
+            "Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata Piano A?",
+            "Piano A",
+            ("Piano", "A", "chiamata Piano A"),
+        ),
+        (
+            "Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata Inglese tecnico?",
+            "Inglese tecnico",
+            ("Inglese", "tecnico", "attività", "aggiungi", "chiamata Inglese tecnico"),
+        ),
+        (
+            "Can you add an activity named Advanced chess tomorrow at 14:30 for 45 minutes?",
+            "Advanced chess",
+            ("chess", "Advanced", "activity", "add", "named Advanced chess"),
+        ),
+    ],
+)
+def test_extraction_preserves_complete_subject(
+    question: str, title: str, wrong: tuple[str, ...]
+) -> None:
+    from dante.modules.intelligence.application.timeline_intent import extraction
+
+    frame = extraction(question, datetime(2090, 3, 1, tzinfo=UTC).date())
+    assert frame
+    for candidate in (title, *wrong):
+        result = frame.resolve(json.dumps({"operation": "activity", "title": candidate}))
+        assert bool(result) == (candidate == title), candidate
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "Create event Kayak unless it rains tomorrow at 10 for 30 minutes",
+        "Crea evento Mostra purché sia aperta domani alle 10 per 30 minuti",
+        "Sposta solo Ceramica domani alle 10",
+        "Move only Chess tomorrow at 10",
+        "Crea attività Nuoto eccetto festivi domani alle 10 per 30 minuti",
+    ],
+)
+def test_qualifier_cannot_become_a_calendar_title(command: str) -> None:
+    from dante.modules.intelligence.application.change_intent import changes
+    from dante.modules.intelligence.application.timeline_intent import extraction, parse
+    from dante.modules.memory.admission import paired
+
+    now = datetime(2027, 1, 1, tzinfo=UTC)
+    assert parse(command, now.date()) is None
+    assert extraction(command, now.date()) is None
+    assert changes(command, now.date()) is None
+    assert (
+        paired("Ricordati che per Inglese preferisco 45 minuti; " + command, now, "Europe/Rome")
+        is None
+    )
+
+
+def test_scope_word_in_delimited_name_does_not_change_action() -> None:
+    from dante.modules.intelligence.application.timeline_intent import parse
+
+    today = datetime(2027, 1, 1, tzinfo=UTC).date()
+    named = parse("Crea attività «Solo Jazz» domani alle 10 per 30 minuti", today)
+    assert named
+    assert named.title == "Solo Jazz"
+    assert parse("Crea attività «Jazz» solo domani alle 10 per 30 minuti", today) is None

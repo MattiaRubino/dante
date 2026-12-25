@@ -71,6 +71,7 @@ Usare due account sintetici, un secondo dispositivo e una chat nuova isolata. Os
 
 | Scenario | Risultato da dimostrare |
 |---|---|
+| Per ciascuno dei sei tipi variare giorno ricorrente, posizione nella frase e lingua. Ripetere con una sola data. Correggere e poi rimuovere un solo giorno | La data singola non diventa un’abitudine. La rettifica e la rimozione conservano gli altri giorni e i luoghi. Per una domanda su giorno e luogo provare accordo, conflitto e ciascuna fonte mancante. Nessuna sostituzione implicita |
 | A salva un orario, senza conferma aggiuntiva. Elimina la chat, riavvia, chiede il valore ed esegue una correzione dal profilo | Risposta e gestione funzionano senza accesso al turno, anche senza modello. Nessun titolo, estratto, link o riferimento navigabile alla chat. B non ottiene alcun segnale |
 | Chat con tre dati ammessi. Ritirare solo il secondo da profilo, poi cancellare la chat | Prima il dialogo resta accessibile alla persona ma non rigenera il secondo dato. Dopo restano il primo e il terzo. Nessun oblio esteso accidentale |
 | Stesso fatto citato, negato, ipotetico, riferito a terzi, poi realmente dichiarato | Solo l’ultima forma può essere ammessa. Un esempio sulla salute non genera un record o una preferenza indiretta. La dichiarazione sanitaria diretta segue le [prove D5](#d5) |

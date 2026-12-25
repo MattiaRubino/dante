@@ -12,7 +12,7 @@ from dante.context.contracts import DanteContext
 from dante.modules.memory import declarations, habit_store, habits, narrative
 from dante.modules.memory.admission import normalized
 from dante.modules.memory.owner import locked, restrict_purchases, retract_last_declaration
-from dante.modules.memory.rules import Habit, Situation
+from dante.modules.memory.rules import Habit, Situation, Weekday
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -28,7 +28,7 @@ class Request:
     condition: Situation | None = None
     habit: Habit = "lunch"
     activity: str | None = None
-    friday: bool = False
+    weekday: Weekday | None = None
 
 
 def recognize(question: str) -> Request | None:
@@ -63,7 +63,7 @@ def recognize(question: str) -> Request | None:
         return Request("declare", claim.condition, claim.habit)
     query = habits.recall(question)
     if query:
-        return Request("recall", query.condition, query.habit, friday=query.friday)
+        return Request("recall", query.condition, query.habit, weekday=query.weekday)
     if not any(ch in question for ch in "?\n\r;"):
         follow = re.fullmatch(
             r"(?:domani sarò|tomorrow i(?: will|'ll) be) (in ufficio|a casa|at the office|at home)[.,] "
@@ -210,13 +210,14 @@ async def project(
     selected: set[Situation] = set()
     if req.condition:
         selected.add(req.condition)
-    if req.friday:
-        selected.add("friday")
+    if req.weekday:
+        selected.add(req.weekday)
     requested: set[Situation] = selected or (
         {"usual", "office", "home"} if req.habit == "lunch" else {"usual"}
     )
     available = {p.condition: p for p in await habit_store.current(db, owner, req.habit, requested)}
-    wanted = selected.intersection(available)
+    # Do not silently drop a missing day or location from a joint question.
+    wanted = selected.copy()
     if not selected and "usual" in available:
         wanted.add("usual")
     if not wanted and not selected and req.habit == "lunch":
@@ -227,29 +228,24 @@ async def project(
         return None
     times = {key: available[key].minute for key in wanted}
     if len(set(times.values())) != 1:
-        if not req.friday:
+        if not req.weekday:
             return None
         return (
-            "Quale orario devo usare, quello del venerdì o quello del luogo?"
+            f"Quale orario devo usare, quello {'della' if req.weekday == 'sunday' else 'del'} {habits.WEEKDAYS[req.weekday]} o quello del luogo?"
             if it
-            else "Which time should I use, Friday's or the one for that location?"
+            else f"Which time should I use, {req.weekday.title()}'s or the one for that location?"
         )
     minute = next(iter(times.values()))
     clock = f"{minute // 60:02}:{minute % 60:02}"
-    scope = {
+    scopes: dict[Situation | None, tuple[str, str]] = {
         "office": ("in ufficio", "at the office"),
         "home": ("a casa", "at home"),
-        "friday": ("il venerdì", "on Fridays"),
         "usual": ("di solito", "usually"),
         None: ("a casa e in ufficio", "at home and at the office"),
-    }[
-        req.condition
-        if req.condition in times
-        else "usual"
-        if "usual" in times
-        else "friday"
-        if req.friday
-        else None
+    }
+    scopes.update(habits.DAY_LABELS.items())
+    scope = scopes[
+        req.condition if req.condition in times else "usual" if "usual" in times else req.weekday
     ]
     verb = {
         "lunch": ("pranzi", "have lunch"),

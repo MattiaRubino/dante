@@ -53,7 +53,7 @@ class OptInPolicy(BaseModel):
 class Pointer(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     habit: Habit
-    condition: Situation
+    condition: Literal["office", "home", "friday", "usual"]
     chat: UUID
     turn: UUID
     corrected: int | None = Field(default=None, ge=0, lt=1440, strict=True)
@@ -113,7 +113,9 @@ class Policy(BaseModel):
         conditions = {first.condition, second.condition}
         if conditions == {"office", "home"}:
             return first.habit == "lunch" and not self.rejected
-        return conditions in ({"office", "friday"}, {"home", "friday"})
+        return bool(conditions & {"office", "home"}) and bool(
+            conditions.intersection(habits.WEEKDAYS)
+        )
 
 
 class DeclarationView(BaseModel):

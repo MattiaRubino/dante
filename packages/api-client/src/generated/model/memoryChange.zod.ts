@@ -118,7 +118,18 @@ export const MemoryChange = /*#__PURE__*/ zod.object({
         ]),
         situation: /*#__PURE__*/ zod.optional(
           /*#__PURE__*/ zod.union([
-            /*#__PURE__*/ zod.enum(['office', 'home', 'friday', 'usual']),
+            /*#__PURE__*/ zod.enum([
+              'office',
+              'home',
+              'monday',
+              'tuesday',
+              'wednesday',
+              'thursday',
+              'friday',
+              'saturday',
+              'sunday',
+              'usual',
+            ]),
             /*#__PURE__*/ zod.null(),
           ]),
         ),

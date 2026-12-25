@@ -54,6 +54,24 @@ it('searches only the current personal view and discards late results and privat
           source: 'Privata Alfa',
           corrected: false,
         },
+        ...(
+          [
+            'monday',
+            'tuesday',
+            'wednesday',
+            'thursday',
+            'friday',
+            'saturday',
+            'sunday',
+          ] as const
+        ).map((condition, index) => ({
+          minute: 780 + index,
+          habit: 'lunch' as const,
+          condition,
+          recorded: '2026-12-22T11:00:00Z',
+          source: '',
+          corrected: false,
+        })),
       ],
     },
   };
@@ -103,6 +121,19 @@ it('searches only the current personal view and discards late results and privat
   );
   const view = render(renderFor(session));
   expect(await screen.findByText(/Privata Alfa/)).toBeTruthy();
+  for (const day of [
+    'lunedì',
+    'martedì',
+    'mercoledì',
+    'giovedì',
+    'venerdì',
+    'sabato',
+    'domenica',
+  ]) {
+    expect(
+      screen.getByText(new RegExp('Pranzo del(?:la)? ' + day)),
+    ).toBeTruthy();
+  }
   const input = screen.getByRole('searchbox', { name: 'Cerca' });
   input.focus();
   const enter = (value: string) =>

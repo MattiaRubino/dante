@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from .timeline_intent import qualified
+
 Span = tuple[int, int]
 _DATE = r"(?:\d{4}-\d\d-\d\d|oggi|domani|today|tomorrow)"
 _CLOCK = r"(?:[01]?\d|2[0-3])(?::[0-5]\d)?"
@@ -173,10 +175,14 @@ def parse_item(
     else:
         raise ValueError("Unknown planning clause")
     title = title.strip()
-    if not title or re.search(
-        r"\b(?:se|if|non|not|escludi|tranne|senza|sposta|elimina|move|delete|only|solo|prima|dopo|after|before|alle|at|ogni|every|except|unless|domani|oggi|today|tomorrow)\b",
-        title,
-        re.I,
+    if (
+        not title
+        or qualified(title)
+        or re.search(
+            r"\b(?:se|if|non|not|escludi|tranne|senza|sposta|elimina|move|delete|only|solo|prima|dopo|after|before|alle|at|ogni|every|except|unless|domani|oggi|today|tomorrow)\b",
+            title,
+            re.I,
+        )
     ):
         raise ValueError("Ambiguous title")
     flags: dict[str, str] = {}

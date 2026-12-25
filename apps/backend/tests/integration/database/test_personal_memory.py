@@ -1615,6 +1615,37 @@ async def test_saved_habits_survive_chat_isolation_and_source_withdrawal(
     await send(source, "A casa pranzo alle 12:30")
     await send(dest, "A che ora pranzo?")
     assert "12:30" in await show()
+    for index, name in enumerate(
+        ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
+    ):
+        await send(source, f"Ogni {name} pranzo alle 13:{index:02d}")
+        await send(dest, f"A che ora pranzo ogni {name}?")
+        assert f"13:{index:02d}" in await show()
+    items = (await view(s)).declarations
+    assert items
+    assert {item.condition for item in items.items} == {
+        "office",
+        "home",
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    }
+    await decide("CORRECT", situation="tuesday", minute=856)
+    await send(dest, "When do I have lunch on Tuesdays?")
+    assert "14:16" in await show()
+    await send(dest, "A che ora pranzo a casa la domenica?")
+    assert "Quale orario" in await show()
+    await decide("REMOVE", situation="tuesday", confirm=True)
+    await send(dest, "A che ora pranzo il martedì?")
+    assert "14:16" not in await show()
+    await send(dest, "A che ora pranzo il martedì in ufficio?")
+    assert "12:30" not in await show()
+    await send(dest, "A che ora pranzo il lunedì?")
+    assert "13:00" in await show()
     await send(source, "Il venerdì pranzo alle 13")
     friday = "A che ora pranzo venerdì in ufficio?"
     await send(dest, friday)

@@ -937,3 +937,45 @@ def test_one_off_duration_uses_the_same_units_across_routes_and_scopes() -> None
     for minutes in range(1442):
         actual = one_off_minutes(f"{minutes} min only this time")
         assert actual == (minutes if 0 < minutes < 1440 else None)
+
+
+def test_partial_display_keeps_local_rank_after_permission_change(playback: PlaybackPlan) -> None:
+    options = tuple(uuid4() for _ in range(5))
+    view = replace(playback.view, options=options)
+    for flags in product((False, True), repeat=len(options)):
+        shown = tuple(o for o, visible in zip(options, flags, strict=True) if visible)
+        ack = DisplayAck(view, shown)
+        for hidden in options:
+            permitted = frozenset(options) - {hidden}
+            for position in range(1, len(options) + 1):
+                expected = shown[position - 1] if position <= len(shown) else None
+                assert ordinal(view, (ack,), position, NOW, permitted=permitted) == (
+                    expected if expected != hidden else None
+                )
+        if len(shown) > 1:
+            assert (
+                ordinal(
+                    view, (DisplayAck(view, shown[::-1]),), 1, NOW, permitted=frozenset(options)
+                )
+                is None
+            )
+
+
+@pytest.mark.parametrize(
+    ("day", "command", "start"),
+    [
+        ((3, 28), "Sposta solo Ceramica del 2027-03-29 alle 02:30", "2027-03-29T02:30"),
+        ((10, 31), "Move only Chess on 2027-11-01 to 02:30", "2027-11-01T02:30"),
+        ((3, 27), "Sposta solo Ceramica del 2027-03-28 alle 02:30", "2027-03-28T02:30"),
+        ((10, 30), "Move only Chess on 2027-10-31 to 2:30 am", "2027-10-31T02:30"),
+    ],
+)
+def test_occurrence_clock_belongs_to_requested_day(
+    day: tuple[int, int], command: str, start: str
+) -> None:
+    from dante.modules.intelligence.application.turn_policy import instance_request
+
+    turn = replace(make(command), accepted=datetime(2027, *day, 12, tzinfo=UTC))
+    parsed = instance_request(turn)
+    assert parsed
+    assert parsed.start.isoformat(timespec="minutes") == start

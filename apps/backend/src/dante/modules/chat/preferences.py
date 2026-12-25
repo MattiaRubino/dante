@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.timeline_intent import qualified
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.modules.memory import bands, declarations, period_choices
 from dante.modules.memory.admission import (
@@ -182,6 +183,8 @@ async def preference(
         previous = TARGET.fullmatch(normalized(parent.question))
         if previous and previous[1] in ("dimentica", "forget"):
             target = previous
+    if target and target[1] in ("dimentica", "forget") and qualified(target[2]):
+        return say("Non ho effettuato modifiche.", "No changes made.")
     forgetting = bool(target and target[1] in ("dimentica", "forget"))
     if (deciding or forgetting or action in {"pause", "resume"}) and "?" in q.question:
         return say("Non ho effettuato modifiche.", "No changes made.")

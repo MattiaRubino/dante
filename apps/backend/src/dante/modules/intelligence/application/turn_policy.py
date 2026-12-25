@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -227,7 +227,7 @@ _PREVIEW = re.compile(
 )
 
 
-def _civil(value: str, base: datetime, zone: str) -> datetime:
+def _clock_time(value: str) -> time:
     raw = re.search(_CLOCK + r"$", value, re.I)
     if not raw:
         raise ValueError("clock")
@@ -238,9 +238,11 @@ def _civil(value: str, base: datetime, zone: str) -> datetime:
         if not 1 <= hour <= 12:
             raise ValueError("clock")
         hour = hour % 12 + 12 * (suffix == "pm")
-    local = base.astimezone(ZoneInfo(zone)).replace(
-        tzinfo=None, hour=hour, minute=int(m or 0), second=0, microsecond=0, fold=0
-    )
+    return time(hour, int(m or 0))
+
+
+def _civil(value: str, base: datetime, zone: str) -> datetime:
+    local = datetime.combine(base.astimezone(ZoneInfo(zone)).date(), _clock_time(value))
     return resolve_local_time(local, zone).astimezone(ZoneInfo(zone))
 
 
@@ -524,7 +526,7 @@ def instance_request(turn: Intake) -> InstanceRequest | None:
         match["target"],
         re.I,
     )
-    if not name:
+    if not name or timeline_intent.qualified(name[1]):
         return None
     today = turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
     token = name[2].lower()
@@ -534,8 +536,8 @@ def instance_request(turn: Intake) -> InstanceRequest | None:
             if token[0].isdigit()
             else today + timedelta(days=int(token in ("domani", "tomorrow")))
         )
-        clock = _civil(match["new_start"], turn.accepted, turn.zone)
-        start = datetime.combine(day, clock.time())
+        # Temporal validates both ends on the requested date, not the intake date.
+        start = datetime.combine(day, _clock_time(match["new_start"]))
     except ValueError, OverflowError:
         return None
     simulation = "preview_only" in part.constraints

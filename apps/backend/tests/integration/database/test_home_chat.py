@@ -1549,11 +1549,12 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
         await service.resolve(
             principal=_principal(migrated_database, monkeypatch), device_zone_id="Europe/Rome"
         )
-        for _ in range(3)
+        for _ in range(4)
     ]
     outputs = [
         '{"operation":"activity","title":"Inventato"}',
         '{"operation":"activity","title":"Inglese","approved":true}',
+        '{"operation":"activity","title":"Inglese"}',
         '{"operation":"activity","title":"Inglese"}',
     ]
 
@@ -1580,7 +1581,9 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
             q = ChatSend(
                 id=key,
                 request=uuid4(),
-                question="Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata Inglese?",
+                question="Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata Inglese tecnico?"
+                if index == 2
+                else "Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata Inglese?",
             )
             async with factory.begin() as db:
                 receipt, job = await admit(db, user.principal, q, 3600, identity=user)
@@ -1594,8 +1597,8 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
                 assert row.answer
                 assert row.charge > 0
                 assert len(await attempts(db, row)) == 1
-                assert ("Anteprima" in row.answer) == (index == 2), row.answer
-                assert bool(row.timeline_action) == (index == 2)
+                assert ("Anteprima" in row.answer) == (index == 3), row.answer
+                assert bool(row.timeline_action) == (index == 3)
                 follow = ChatSend(
                     id=key,
                     request=uuid4(),
@@ -1624,7 +1627,7 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
                 assert empty
                 assert empty.answer
                 assert "Inglese" not in empty.answer
-            if index < 2:
+            if index < 3:
                 continue
 
             async def confirm(command: ChatSend) -> bool:
@@ -2293,16 +2296,30 @@ async def test_availability_excludes_private_material_before_rendering(
         (record,) = render.call_args.args[0].records
         assert {field.name for field in record.fields} == {"form", "start", "end"}
 
+        from unittest.mock import AsyncMock
+
+        from dante.modules.chat import availability
         from dante.modules.chat.availability import Historical
         from dante.modules.chat.contracts import ReadPart
+        from dante.platform.database.mappings.chat import ChatConversationRow
 
+        answer = AsyncMock(wraps=availability.answer)
+        monkeypatch.setattr(availability, "answer", answer)
         monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
         locale: Literal["it", "en"]
         for text, locale in (
             ("Domani, verifica se ho 37 minuti di fila tra le 9:15 e le 12.", "it"),
             ("Check if I have 37 consecutive minutes between 9:15 am and 12 pm tomorrow.", "en"),
         ):
-            cmd = ChatSend(id=uuid4(), request=uuid4(), question=text, language=locale)
+            answer.reset_mock()
+            cmd = ChatSend(
+                id=q.id,
+                request=uuid4(),
+                question=text,
+                language=locale,
+                head=receipt.turn,
+                parent=receipt.turn,
+            )
             async with factory.begin() as db:
                 receipt, job = await admit(db, actor, cmd, 3600, identity=ctx)
                 assert job is None
@@ -2315,6 +2332,14 @@ async def test_availability_excludes_private_material_before_rendering(
                 assert not row.timeline_action
                 assert row.charge == 0
                 assert row.availability_receipt
+                answer.assert_awaited_once()
+                assert answer.await_args is not None
+                intake = answer.await_args.args[4]
+                owner = await db.get(ChatConversationRow, row.chat_ref)
+                assert owner
+                assert owner.revision > 1
+                assert (intake.branch, intake.revision) == (row.chat_ref, owner.revision)
+                assert {part.revision for part in intake.segments} == {owner.revision}
                 historical = Historical.load(row.availability_receipt)
                 assert not historical.offer
                 assert not historical.conditional

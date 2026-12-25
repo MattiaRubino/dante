@@ -9,7 +9,13 @@ import * as zod from 'zod/mini';
 export const Situation = /*#__PURE__*/ zod.enum([
   'office',
   'home',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
   'friday',
+  'saturday',
+  'sunday',
   'usual',
 ]);
 

@@ -265,6 +265,7 @@ async def admit(
     activity_scope = None
     offered_times = None
     reading = None
+    intake = None
     if view and not (existing and existing.replay):
         intake = prepare_intake(
             q.question,
@@ -569,6 +570,8 @@ async def admit(
     if creating:
         db.add(c)
         await db.flush()
+    if intake is not None:
+        intake = intake.bind_new_turn(c.chat_ref, c.revision + int(c.head_ref is not None))
     if c.head_ref:
         current = await db.get(Turn, c.head_ref)
         if not current or current.status == "running":
@@ -753,9 +756,7 @@ async def admit(
                     c.revision + int(c.head_ref is not None),
                     turn,
                     basis,
-                    intake=replace(
-                        intake, branch=c.chat_ref, revision=c.revision + int(c.head_ref is not None)
-                    ),
+                    intake=intake,
                     idle=idle,
                     notices_available=notices_available,
                     shown=shown,
@@ -871,9 +872,9 @@ async def admit(
         else None
     )
     historical = None
-    if route == "availability" and view and not q.source and not q.quote:
+    if route == "availability" and view and intake and not q.source and not q.quote:
         message, historical = await availability.answer(
-            db, view, idle, turn, replace(intake, branch=c.chat_ref), cadence=watch_cadence
+            db, view, idle, turn, intake, cadence=watch_cadence
         )
         reply = Reply(message)
     elif limited:
@@ -1041,9 +1042,7 @@ async def admit(
                     view,
                     reply.declaration,
                     now,
-                    proposal=DirectPreference(
-                        replace(intake, branch=c.chat_ref, revision=c.revision), turn
-                    ),
+                    proposal=DirectPreference(intake, turn),
                 )
             except MemoryConflictError as exc:
                 raise problem("conflict") from exc
@@ -1138,7 +1137,12 @@ async def complete(factory: Factory, job: Job) -> None:
             row.answer = answer.text
             if job.extraction:
                 ctx, frame = job.extraction
-                interpreted = frame.resolve(answer.text)
+                local_day = row.created_at.astimezone(ZoneInfo(ctx.effective_zone_id)).date()
+                interpreted = (
+                    frame.resolve(answer.text)
+                    if extraction(row.question, local_day) == frame
+                    else None
+                )
                 # The provider has no operation ID, approval or direct execution path.
                 # Preserve actual provider identity and costs in the attempt ledger.
                 row.read_zone = ctx.effective_zone_id

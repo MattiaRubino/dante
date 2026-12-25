@@ -608,11 +608,16 @@ async def test_one_off_duration_checks_occupancy_again_at_revision_and_confirmat
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    paid = metafunc.config.getoption("--home-delivery-openai-usd", default=None) == "0.10"
+    probe = metafunc.config.getoption("--home-delivery-probe", default=None)
+    if "live_title" in metafunc.fixturenames:
+        metafunc.parametrize("live_title", [False, True] if paid and probe == "title" else [False])
+        return
     if "transport_mode" not in metafunc.fixturenames:
         return
     modes = [("simulated", False), ("simulated", True)]
-    if metafunc.config.getoption("--home-delivery-openai-usd", default=None) == "0.10":
-        modes.append(("openai", metafunc.config.getoption("--home-delivery-probe") == "evidence"))
+    if paid and probe != "title":
+        modes.append(("openai", probe == "evidence"))
     metafunc.parametrize(("transport_mode", "evidence"), modes)
 
 
@@ -713,3 +718,137 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
         assert [m.content for m in packet.messages if m.role == "user"] == [query]
         assert "pranzo" not in str(packet).lower()
         assert await profile(b) == saved
+
+
+async def test_masked_subject_only_proposes_and_replays_once(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, live_title: bool
+) -> None:
+    from datetime import date
+
+    from dante.modules.intelligence.application.timeline_intent import extraction
+
+    query = "Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata Officina lunare?"
+    frame = extraction(query, date(2027, 1, 1))
+    assert frame
+    assert (
+        frame.utterance
+        == "Mi aggiungi per [DATE] [TIME] una attività di [DURATION] chiamata Officina lunare"
+    )
+    packets: list[ChatRequest] = []
+    actual = home.exchange
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        if packets or home.payload(packet)["input"] != [
+            {"role": "user", "content": frame.prompt()}
+        ]:
+            pytest.fail("unapproved context or second dispatch")
+        if home.rate(packet.model).ceiling(home.INPUT, home.OUTPUT) > Decimal("0.10"):
+            pytest.fail("unapproved estimate")
+        packets.append(packet)
+        if live_title:
+            return await actual(packet)
+        return home.parse_response(
+            {
+                "model": packet.model,
+                "service_tier": "default",
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "text": '{"operation":"activity","title":"Officina lunare"}',
+                            }
+                        ],
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 60,
+                    "output_tokens": 30,
+                    "total_tokens": 90,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens_details": {"reasoning_tokens": 2},
+                },
+            },
+            packet.model,
+        )
+
+    monkeypatch.setattr(home, "exchange", exchange)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    if live_title:
+        monkeypatch.setenv(
+            "DANTE_UAT_CHAT_KEY_FILE", str(Path.home() / ".config/dante/secrets/openai-api-key")
+        )
+    else:
+        monkeypatch.setattr(home, "credential", lambda: "unused")
+    async with clients(scene) as (client, other):
+        prior, _ = await exchange_turn(client, message("Ogni martedì pranzo alle 13"))
+        saved = await profile(other)
+        assert saved.declarations
+        assert [x.condition for x in saved.declarations.items] == ["tuesday"]
+        assert not packets
+        cmd = message(query, prior)
+        await lose_response(client, "chat/send", cmd.model_dump(mode="json"))
+        receipt, answer = await exchange_turn(client, cmd)
+        assert "Anteprima" in answer
+        assert "Officina lunare" in answer
+        assert "14:30" in answer
+        assert "15:15" in answer
+        assert await exchange_turn(client, cmd) == (receipt, answer)
+        assert len(packets) == 1
+        assert await profile(other) == saved
+        async with scene.factory.begin() as db:
+            (attempt,) = await db.scalars(
+                select(ChatAttemptRow).where(ChatAttemptRow.turn_ref == receipt.turn)
+            )
+            assert attempt.outcome == "completed"
+            assert attempt.charge > 0
+            if live_title:
+                print(  # noqa: T201 - manual probe metrics only
+                    "HOME_TITLE",
+                    attempt.model,
+                    attempt.input_tokens,
+                    attempt.output_tokens,
+                    attempt.charge,
+                )
+
+
+@pytest.mark.parametrize("enabled", ["0", "1"])
+async def test_unresolved_availability_has_no_delegation_or_implicit_read(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, enabled: str
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from dante.modules.chat import availability
+    from dante.modules.chat.contracts import LimitPart
+    from dante.modules.temporal.availability import assess as assess_window
+
+    assess = AsyncMock(wraps=assess_window)
+    transport = AsyncMock(side_effect=AssertionError("unqualified destination"))
+    monkeypatch.setattr(availability, "assess", assess)
+    monkeypatch.setattr(home, "exchange", transport)
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", enabled)
+    async with clients(scene) as (client, _):
+        query = "Controlla se domani tra le 15 e le 18 ho 45 minuti consecutivi"
+        for condition in ("solo se il laboratorio apre", "solo se il laboratorio non apre"):
+            cmd = message(f"{query} {condition}. Non spostare niente.")
+            receipt, answer = await exchange_turn(client, cmd)
+            assert "Non posso verificare" in answer
+            assert await exchange_turn(client, cmd) == (receipt, answer)
+            async with scene.factory.begin() as db:
+                row = await db.get(ChatTurnRow, receipt.turn)
+                assert row
+                assert not row.timeline_action
+                assert row.charge == 0
+                assert row.availability_receipt
+                detail = availability.Historical.load(row.availability_receipt)
+                assert isinstance(detail.reading, LimitPart)
+                assert detail.reading.reason == "needs_input"
+                assert not detail.offer
+        assess.assert_not_awaited()
+        await exchange_turn(client, message(query + ". Non spostare niente."))
+        assess.assert_awaited_once()
+        transport.assert_not_awaited()
