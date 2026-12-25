@@ -31,7 +31,7 @@ from dante.modules.intelligence.application.interpretation_routes import (
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
-from dante.modules.intelligence.application.turn_policy import home_plan
+from dante.modules.intelligence.application.turn_policy import home_plan, memory_exclusion
 from dante.modules.memory import period_choices
 from dante.modules.memory.admission import DirectPreference, Pair, direct, paired
 from dante.modules.memory.owner import (
@@ -277,9 +277,11 @@ async def admit(
     offered_times = None
     reading = None
     intake = None
+    agenda_only = None
     if view and not (existing and existing.replay):
+        agenda_only = memory_exclusion(q.question)
         intake = prepare_intake(
-            q.question,
+            agenda_only or q.question,
             request=q.request,
             owner=account,
             branch=existing.chat_ref if existing else q.id,
@@ -295,6 +297,21 @@ async def admit(
         )
         reading = native.reading
         route = native.route
+        if agenda_only is not None:
+            # Never convert a veto into consent, a lasting group control,
+            # a personal fact or a generic dialogue/extraction request.
+            reading = None
+            if (
+                not agenda_only
+                or route not in {"simulate", "propose"}
+                or q.parent != q.head
+                or q.quote
+                or q.source
+                or q.excerpt
+                or q.presentation_ref
+            ):
+                route = "clarify"
+    if view and intake and agenda_only is None:
         # A fresh dated list can start a variant. A continuation must
         # resolve against its own leaf, verified under the chat lock below.
         course = courses.recognize(q.question, day, linked=False)
@@ -407,6 +424,7 @@ async def admit(
         and not writing
         and q.parent == q.head
         and not (q.source or q.quote or q.excerpt or q.presentation_ref)
+        and agenda_only is None
         and (candidate_view := project_interpretation(intake))
         and (route != "propose" or candidate_view.profile is Profile.MOVE)
     ):
@@ -624,7 +642,7 @@ async def admit(
     resolved_day = None
     ticket: actions.Saved | None = None
     owner = None
-    summary_excluded = False
+    summary_excluded = agenda_only is not None
     if view and identity and not limited:
         owner = await db.scalar(
             select(Owner)
@@ -633,7 +651,7 @@ async def admit(
         )
         if not owner:
             raise problem("session", 403)
-        summary_excluded = owner.memory_paused is True
+        summary_excluded = summary_excluded or owner.memory_paused is True
     pending = None
     masked_payload = None
     destination = None
@@ -812,7 +830,7 @@ async def admit(
                 else await actions.handle(
                     db,
                     view,
-                    q,
+                    q.model_copy(update={"question": agenda_only}) if agenda_only else q,
                     parent,
                     now,
                     c.revision + int(c.head_ref is not None),
@@ -829,6 +847,9 @@ async def admit(
                 ticket = action.ticket
                 if ticket and requested is Operation.SIMULATE:
                     raise problem("conflict")
+            elif agenda_only is not None:
+                # A local veto cannot fall through to a personal write or a model.
+                raise problem("conflict")
             else:
                 memory = q.model_copy(update={"question": pair.memory}) if pair else q
                 try:
@@ -1026,6 +1047,7 @@ async def admit(
             and offered.equivalent
             and step.change.kind == "move"
             and step.subject
+            and await week.permits_learning(db, parent, offered)
             and await period_choices.enabled(db, owner)
         ):
             period_review = step.subject

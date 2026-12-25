@@ -18,6 +18,10 @@ Il chiamante dichiara operazione e scopo. Il server ricava persona, account, dir
 
 Per la chat distinguere una richiesta di comando da un contributo. «Metti Inglese ogni lunedì» produce una possibile operazione Temporal. «Per Inglese preferisco la mattina» produce un possibile campo personale. Se le due parti sono condizionate l’una all’altra, C06 governa la dipendenza. Una conferma relativa al calendario non adotta anche una preferenza. Se la serie viene creata, il suo riferimento proviene dalla ricevuta del produttore o da una rilettura autorizzata. La frase non certifica l’esito.
 
+**Durate e rifiuto circoscritto.** Il contributo conserva per il lavoro corrente la radice del produttore e la revisione. Nel testo diretto bastano i riferimenti ai segmenti e all’eventuale attività risolta. Un intervallo prenotato resta pianificato. Un tentativo aperto resta privo di totale definitivo. Per il tempo registrato, unire solo gli intervalli attivi attestati dalle sessioni chiuse. Due revisioni della stessa radice richiedono una rilettura. Il campo simulato è vincolato a persona, account, lavoro, generazione, definizione e versione. Anche quando documenta una quantità svolta, da solo non aggiunge una sessione né abilita una scrittura personale.
+
+Se una persona rifiuta la memoria facoltativa per il turno, valutare il comando completo indipendente con i normali controlli e conservare il rifiuto quando si rilegge l’origine dopo una revisione del piano. Escludere la scelta fra alternative dall’apprendimento. Nessuna modifica delle impostazioni permanenti. In caso di dipendenza irrisolta, sospendere l’azione.
+
 <a id="k44"></a>
 
 ## K44 · Classificazione, autorizzazione e destinazione

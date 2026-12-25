@@ -20,7 +20,7 @@ from dante.modules.intelligence.application.estimates import (
     utc,
 )
 from dante.modules.intelligence.application.evidence import EvidenceBundle
-from dante.modules.memory import declarations
+from dante.modules.memory import contributions, declarations
 from dante.modules.memory.owner import locked, selected_rules
 from dante.modules.memory.rules import Resolution, resolve
 from dante.modules.temporal.availability_guard import Root
@@ -88,9 +88,17 @@ class Description:
 
 
 def _read(
-    source: Recordings, request: Review, ref: UUID, expected: datetime, now: datetime
+    source: Recordings,
+    request: Review,
+    ref: UUID,
+    expected: datetime,
+    now: datetime,
+    scope: contributions.Scope,
 ) -> Observation:
-    rows = source.attempts[ref]
+    evidence = contributions.sessions(scope, source, ref)
+    rows = [
+        item.origin.attempt for item in evidence if isinstance(item.origin, contributions.Session)
+    ]
     if ref in source.skipped and rows:
         raise ValueError("inconsistent attempt")
     main = [r for r in rows if r.schedule is None]
@@ -107,7 +115,7 @@ def _read(
         elif main:
             # Named parts alone never attest completion of the main opportunity.
             state = State.COMPLETE
-            active = tuple(Span(a, b) for r in rows for a, b in r.active)
+            active = contributions.practice(scope, evidence)
             occupied = tuple(Span(r.start, r.end) for r in rows if r.end is not None)
     return Observation(
         ref,
@@ -176,7 +184,10 @@ async def describe_recordings(
         source.root,
         source.versions,
     )
-    rows = tuple(_read(source, request, ref, at, now) for ref, at in request.opportunities)
+    scope = contributions.Scope(
+        owner.account_ref, ctx.self_person_ref, owner.memory_generation, grant.decision
+    )
+    rows = tuple(_read(source, request, ref, at, now, scope) for ref, at in request.opportunities)
     # A proof including another window, a retired member or a unit that has
     # moved cannot close the denominator of this projection.
     live = frozenset(

@@ -552,6 +552,43 @@ def instance_request(turn: Intake) -> InstanceRequest | None:
     )
 
 
+# A turn-local exclusion never grants an operation and never changes account
+# settings. It is removable only as a complete, independent clause at an edge.
+_MEMORY_VETO = re.compile(
+    r"\b(?:(?:(?:non (?:salvare|memorizzare|ricordare|registrare)|senza (?:salvare|memorizzare|registrare))"
+    r" (?:le (?:mie )?preferenze|questa preferenza|alcuna preferenza|nulla in memoria))"
+    r"|(?:(?:(?:do not|don['\u2019]t) (?:save|store|remember|record)|without (?:saving|storing|recording))"
+    r" (?:my preferences|any preferences|this preference|anything in memory)))\b",
+    re.I,
+)
+_BEFORE_VETO = re.compile(r"(?:[.;,]\s*(?:(?:ma|but|e|and)\s+)?|\s+(?:ma|but|e|and)\s+)$", re.I)
+_AFTER_VETO = re.compile(r"^[.;,:]\s*(?:(?:ma|but|e|and)\s+)?", re.I)
+
+
+def memory_exclusion(text: str) -> str | None:
+    """None means absent. An empty string withholds a dependent or unclear request."""
+    matches = list(_MEMORY_VETO.finditer(text))
+    if not matches:
+        return None
+    if len(matches) != 1 or re.search(r"""[?!«»“”"\x60\r\n]|(?:^|\s)['\u2018]""", text):
+        return ""
+    if re.search(
+        r"\b(?:se|purché|a condizione che|a meno che|if|unless|provided that)\b", text, re.I
+    ):
+        return ""
+    match = matches[0]
+    left = text[: match.start()].lstrip()
+    right = text[match.end() :].strip().removesuffix(".").rstrip()
+    if left and not right:
+        if sep := _BEFORE_VETO.search(left):
+            return left[: sep.start()].strip()
+        if match[0].casefold().startswith(("senza ", "without ")):
+            return left.rstrip()
+    if right and not left and (sep := _AFTER_VETO.match(right)):
+        return right[sep.end() :].strip()
+    return ""
+
+
 @dataclass(frozen=True, slots=True)
 class NativePlan[T]:
     graph: ClauseGraph

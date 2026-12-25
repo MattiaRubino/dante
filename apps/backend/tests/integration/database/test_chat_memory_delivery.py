@@ -1225,3 +1225,155 @@ async def test_structured_delivery(
         if case == "move":
             await exchange_turn(client, message("Confermo", receipt), changed=True)
             assert len(packets) == 1
+
+
+@pytest.mark.parametrize(
+    ("directive", "veto", "connector", "approve", "title"),
+    [
+        (
+            "Crea attività Tessitura il 2090-03-07 alle 10 per 38 minuti",
+            "non salvare le mie preferenze",
+            ", ma ",
+            "Confermo",
+            "Tessitura",
+        ),
+        (
+            "Create event Orchid on 2090-03-07 at 14 for 46 minutes",
+            "do not store my preferences",
+            " but ",
+            "Confirm",
+            "Orchid",
+        ),
+        (
+            "Crea routine Incisione ogni giorno da 2090-03-08 alle 11 per 3 volte",
+            "Non memorizzare le mie preferenze",
+            ". ",
+            "Confermo serie",
+            "Incisione",
+        ),
+    ],
+)
+async def test_independent_calendar_command_with_local_memory_veto(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    directive: str,
+    veto: str,
+    connector: str,
+    approve: str,
+    title: str,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    transport = AsyncMock(side_effect=AssertionError("unexpected external transfer"))
+    monkeypatch.setattr(home, "exchange", transport)
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    lang = "en" if approve == "Confirm" else "it"
+
+    def cmd(text: str, prior: ChatReceipt | None = None) -> ChatSend:
+        return message(text, prior).model_copy(update={"language": lang})
+
+    async with clients(scene) as (client, other):
+        before = await profile(other)
+        ordinary, standard = await exchange_turn(client, cmd(directive))
+        assert title in standard
+        assert not ordinary.timeline_changed
+        reversed_turn, reverse = await exchange_turn(client, cmd(veto + ". " + directive))
+        assert reverse == standard
+        await exchange_turn(client, cmd("No", reversed_turn))
+        for text_value in (
+            directive + " " + ("only if " if lang == "en" else "solo se ") + veto,
+            "«" + directive + connector + veto + "»",
+            directive + connector + veto + ". " + directive,
+        ):
+            denied, _ = await exchange_turn(client, cmd(text_value))
+            async with scene.factory.begin() as db:
+                row = await db.get(ChatTurnRow, denied.turn)
+                assert row
+                assert not row.timeline_action
+                assert not row.proposal_revision
+        query = cmd(directive + connector + veto)
+        offered, reply = await exchange_turn(client, query)
+        assert reply == standard
+        assert await profile(other) == before
+        confirmation = cmd(approve, offered)
+        await lose_response(client, "chat/send", confirmation.model_dump(mode="json"))
+        accepted, answer = await exchange_turn(client, confirmation, changed=True)
+        assert await exchange_turn(client, confirmation, changed=True) == (accepted, answer)
+        assert await profile(other) == before
+        async with scene.factory.begin() as db:
+            row = await db.get(ChatTurnRow, offered.turn)
+            assert row
+            assert row.question == query.question
+            from dante.modules.chat import presentation
+
+            await db.refresh(row, ["presentation_state"])
+            assert presentation.stored(row.presentation_state).summary_excluded
+            assert row.timeline_action
+            assert not row.proposal_revision
+            assert not await db.scalar(select(ChatAttemptRow))
+            assert not await db.scalar(select(MemoryReceiptRow))
+        transport.assert_not_awaited()
+
+
+async def test_equivalent_plan_with_veto_does_not_teach_a_preference(scene: Scenario) -> None:
+    from uuid import UUID
+
+    from dante.modules.chat import presentation
+    from dante.modules.chat.contracts import ChatWindow
+    from dante.modules.chat.history import window
+    from dante.modules.chat.service import admit
+
+    s = scene
+    chat, surface = uuid7(), uuid7()
+    head: UUID | None = None
+
+    async def send(message: str, event: UUID | None = None) -> str:
+        nonlocal head
+        command = ChatSend(
+            id=chat,
+            request=uuid7(),
+            head=head,
+            parent=head,
+            question=message,
+            presentation_ref=event,
+        )
+        async with s.factory.begin() as db:
+            result, job = await admit(
+                db, s.ctx.principal, command, 3600, identity=s.ctx, surface=surface
+            )
+            assert job is None
+            assert result.turn
+            head = result.turn
+            row = await db.get(ChatTurnRow, head)
+            assert row
+            return row.answer or ""
+
+    await send("Crea attività Scultura il 2090-03-07 alle 12 per 60 minuti")
+    assert "Timeline aggiornata" in await send("Confermo")
+    plan = "Organizza il {day} dalle 10 alle 15: Restauro 60 minuti solo 12-13, sposta Scultura del {day}"
+
+    preview = await send(plan.format(day="2090-03-07") + ", ma non salvare le mie preferenze")
+    assert "Confermo piano 2" in preview
+    async with s.factory.begin() as db:
+        page = await window(
+            db,
+            s.ctx.principal.account_ref,
+            ChatWindow(id=chat),
+            ctx=s.ctx,
+            session=s.ctx.principal.auth_session_ref,
+            surface=surface,
+        )
+        event = page.presentation
+        assert event
+        assert len(event.ordered_options) == 2
+        await presentation.acknowledge(db, s.ctx, 3600, event)
+    assert "Timeline aggiornata" in await send("Confermo piano 2", event.event_ref)
+    async with s.factory.begin() as db:
+        committed = await db.get(ChatTurnRow, head)
+        assert committed
+        await db.refresh(committed, ["presentation_state"])
+        proof = presentation.stored(committed.presentation_state)
+        assert proof.reply_to == event.event_ref
+        assert proof.period_review is None
+        assert not await db.scalar(select(MemoryReceiptRow))

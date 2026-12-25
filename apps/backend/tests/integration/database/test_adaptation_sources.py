@@ -948,3 +948,188 @@ async def test_unset_pause_never_grants_new_recording_estimates(
     async with s.factory.begin() as db:
         monkeypatch.setattr(adaptation, "recordings", forbidden)
         assert await recheck(db, s.ctx, fresh, latest) is None
+
+
+async def test_manual_recording_and_correction_without_dialogue(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from dante.modules.intelligence.adapters.outbound.model import home
+    from dante.modules.temporal.recording_evidence import measure, recordings
+    from dante.modules.temporal.session_runtime import SessionEditorConflictError
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    transport = AsyncMock(side_effect=AssertionError("no model for native recording"))
+    monkeypatch.setattr(home, "exchange", transport)
+    actor = scene.ctx.self_person_ref
+    ref = await create(scene, "manual:subject")
+    sessions = SessionApplication(scene.factory)
+
+    def counts() -> tuple[int, ...]:
+        with scene.admin() as conn:
+            row = conn.execute("""SELECT (SELECT count(*) FROM dante.chat_turn),
+                (SELECT count(*) FROM dante.chat_attempt),(SELECT count(*) FROM dante.memory_receipt),
+                (SELECT count(*) FROM dante.activity_preference)""").fetchone()
+            assert row
+            return tuple(row)
+
+    before = counts()
+    async with scene.factory.begin() as db:
+        initial = await recordings(db, scene.ctx, frozenset({ref}))
+        assert measure(initial, START, END, END).closed == 0
+    from dante.modules.temporal.session_runtime import SessionView
+
+    async def record() -> SessionView:
+        return await sessions.record_manual(
+            self_person_ref=actor,
+            operation_id="manual:first",
+            activity_ref=ref,
+            started_at=START,
+            ended_at=END,
+        )
+
+    item = await record()
+    retry = await record()
+    assert retry.session_ref == item.session_ref
+    assert retry.replayed
+
+    async def read() -> SessionView:
+        return await sessions.get(self_person_ref=actor, session_ref=item.session_ref)
+
+    assert (await read()).active_seconds == 3600
+
+    async def correct(op: str) -> SessionView:
+        return await sessions.write_editor(
+            self_person_ref=actor,
+            operation_id=op,
+            activity_ref=ref,
+            planned_schedule_ref=None,
+            session_ref=item.session_ref,
+            expected_material_state_ref=item.timing_material_state_ref,
+            started_at=START,
+            ended_at=END - 7 * MIN,
+            pause_ranges=[(START + 10 * MIN, START + 18 * MIN)],
+        )
+
+    updated = await correct("manual:correct")
+    assert updated.session_ref == item.session_ref
+    assert updated.timing_material_state_ref != item.timing_material_state_ref
+    assert (await correct("manual:correct")).replayed
+    with pytest.raises(SessionEditorConflictError):
+        await correct("manual:stale")
+    current = await read()
+    assert current.active_seconds == 2700
+    assert current.timing_material_state_ref == updated.timing_material_state_ref
+    async with scene.factory.begin() as db:
+        cut = await recordings(db, scene.ctx, frozenset({ref}))
+        assert cut.versions != initial.versions
+        actual = measure(cut, START, END, END)
+        assert actual.closed == 1
+        assert actual.intervals == ((START, START + 10 * MIN), (START + 18 * MIN, END - 7 * MIN))
+    assert counts() == before
+    transport.assert_not_awaited()
+
+
+async def test_duration_contributions_keep_three_origins_without_recounting(
+    scene: Scenario,
+) -> None:
+    from dante.modules.intelligence.application.estimates import minutes
+    from dante.modules.intelligence.application.turn_graph import prepare
+    from dante.modules.memory import contributions as c
+    from dante.modules.temporal.availability import personal_day
+    from dante.modules.temporal.recording_evidence import recordings
+
+    actor = scene.ctx.self_person_ref
+    ref = await create(scene, "duration:main")
+    sessions = SessionApplication(scene.factory)
+    item = await sessions.record_manual(
+        self_person_ref=actor,
+        operation_id="duration:first",
+        activity_ref=ref,
+        started_at=START,
+        ended_at=END,
+    )
+    async with scene.factory.begin() as db:
+        owner = await locked(db, scene.ctx)
+        scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
+        basis = await personal_day(db, scene.ctx, START.date())
+        assert basis
+        schedule = next(o.schedule for o in basis.occupied if o.interval.start == START)
+        plan = c.planned(scope, c.Schedule(basis, schedule))
+        assert plan
+        assert plan.stage is c.Stage.PLAN
+        assert plan.maximum is c.Use.NATIVE
+        assert not c.planned(replace(scope, person=uuid7()), c.Schedule(basis, schedule))
+        cut = await recordings(db, scene.ctx, frozenset({ref}))
+        (performed,) = c.sessions(scope, cut, ref)
+        with pytest.raises(PermissionError):
+            c.sessions(replace(scope, person=uuid7()), cut, ref)
+        assert performed.stage is c.Stage.PERFORMED
+        assert performed.root == (item.session_ref,)
+    source = prepare(
+        "Crea attività Focus il 2026-01-07 alle 10 per 60 minuti",
+        request=uuid7(),
+        owner=scope.account,
+        branch=uuid7(),
+        revision=1,
+        accepted=START - DAY,
+        zone="Europe/Rome",
+        locale="it",
+    )
+    chat = c.chat(scope, c.Chat(uuid7(), source))
+    assert chat
+    assert chat.stage is c.Stage.PLAN
+    assert chat.maximum is c.Use.TASK
+    field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PLAN, "minutes")
+    row, revision, execution = uuid7(), uuid7(), uuid7()
+
+    def read(bound: c.Scope, definition: c.Field) -> c.Sample:
+        assert bound == scope
+        return c.Sample(definition, row, revision, execution, actor, actor, 60)
+
+    for stage in (c.Stage.PLAN, c.Stage.PERFORMED):
+        definition = replace(field, stage=stage)
+        measurement = c.tool(
+            scope, definition, read, grant=c.ToolGrant(scope, frozenset({definition}))
+        )
+        assert measurement
+        assert measurement.stage is stage
+        assert measurement.maximum is c.Use.TASK
+        assert measurement.family == ("PK.F02" if stage is c.Stage.PERFORMED else None)
+        assert not c.practice(scope, (plan, chat, measurement))
+        evidence = c.distinct(scope, (plan, chat, measurement, performed, performed))
+        assert len(evidence) == 4
+        assert all(e.amount == 60 * MIN and e.family != "PK.F05" for e in evidence)
+        assert minutes(c.practice(scope, evidence)) == 60
+
+    await sessions.record_manual(
+        self_person_ref=actor,
+        operation_id="duration:second",
+        activity_ref=ref,
+        started_at=END,
+        ended_at=END + 60 * MIN,
+    )
+    async with scene.factory.begin() as db:
+        both = c.sessions(scope, await recordings(db, scene.ctx, frozenset({ref})), ref)
+        assert len(both) == 2
+        assert minutes(c.practice(scope, both)) == 120
+    await sessions.write_editor(
+        self_person_ref=actor,
+        operation_id="duration:correct",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=item.session_ref,
+        expected_material_state_ref=item.timing_material_state_ref,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[(START + 10 * MIN, START + 25 * MIN)],
+    )
+    async with scene.factory.begin() as db:
+        changed = c.sessions(scope, await recordings(db, scene.ctx, frozenset({ref})), ref)
+        with pytest.raises(ValueError, match="conflicting"):
+            c.practice(scope, (*both, *changed))
+        assert minutes(c.practice(scope, changed)) == 105
+    with scene.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.activity_preference").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM dante.memory_receipt").fetchone() == (0,)

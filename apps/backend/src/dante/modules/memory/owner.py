@@ -38,7 +38,7 @@ from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
 
-from . import bands, declarations, habit_store, habits, period_choices
+from . import bands, contributions, declarations, habit_store, habits, period_choices
 from .admission import (
     ActivityClaim,
     ChatApproval,
@@ -310,6 +310,15 @@ async def _verify_proposal(
     )
     if list(matches) != [command.target]:
         raise MemoryConflictError
+    if any(change.minutes is not None for change in command.changes):
+        scope = contributions.Scope(account, person, owner.memory_generation, command.request)
+        duration = contributions.chat(scope, contributions.Chat(source_ref, source, command.target))
+        if (
+            not duration
+            or duration.maximum is not contributions.Use.OWNER_REVIEW
+            or duration.stage is not contributions.Stage.PREFERENCE
+        ):
+            raise MemoryConflictError
 
 
 async def adopt_exclusion(

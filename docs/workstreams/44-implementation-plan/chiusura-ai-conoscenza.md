@@ -56,7 +56,7 @@ Riprendere C09-01–04 e 09–12 con un caso che attraversa Home e Temporal. Usa
 |---|---|
 | Acquisizione | A e B sono attività omonime della persona. C appartiene a un altro account. Senza riferimento univoco Home chiarisce solo fra A e B. Con selezione verificata di A legge soltanto lo scopo richiesto |
 | Calcolo | S su A dura 45 minuti, pausa di 10. Un impegno soltanto previsto non aggiunge tempo. Risposta locale di 35 minuti con periodo e natura della misura, senza richiesta al modello |
-| Indipendenza | Racconto, doppia vista e sintesi della stessa S non aggiungono minuti né diventano una preferenza. Una vista sintetica prova soltanto il contratto di ingresso |
+| Indipendenza | Racconto, doppia vista e sintesi della stessa S non aggiungono minuti né diventano una preferenza. Una vista sintetica prova soltanto il contratto di ingresso. Vedi [PK120–122](registro.md#ingressi-durata) per il confronto fra fonti, il rifiuto circoscritto e la rettifica manuale |
 | Correzione | Modificare la pausa a 5 nel produttore. Una nuova chat, anche isolata dalle sintesi, può leggere 40 tramite riferimento autorizzato. «Quella» senza riferimento richiede chiarimento. Una risposta tardiva da 35 non torna corrente |
 | Ritiro | Ritirare la chat conserva S. Ritirare S invalida le proiezioni dipendenti. Nessuna riapparizione da indice o cache. Una fonte indisponibile non prova tempo nullo |
 | Rischio di estensione | Con 60 minuti dichiarati sull’intera settimana e copertura parziale, distinguere 40 registrati da 60 riferiti. Non produrre 100 né introdurre una sessione mancante |

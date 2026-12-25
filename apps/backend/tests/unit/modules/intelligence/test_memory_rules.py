@@ -745,3 +745,121 @@ def test_scoped_subject_cannot_be_saved_as_unconditional_preference(title: str) 
     assert not paired(
         f"{claim}; Crea evento Festa domani alle 10 per 30 minuti", START, "Europe/Rome"
     )
+
+
+@pytest.mark.parametrize(
+    ("directive", "veto", "join"),
+    [
+        (
+            "Crea evento Laboratorio domani alle 14 per 75 minuti",
+            "Non memorizzare questa preferenza",
+            ", ma ",
+        ),
+        ("Sposta la revisione a giovedì", "non salvare nulla in memoria", " e "),
+        ("Simula una settimana", "Non registrare le preferenze", "; "),
+        (
+            "Create event Research tomorrow at 9 for 17 minutes",
+            "Don\u2019t store my preferences",
+            ", but ",
+        ),
+        ("Schedule repairs", "do not save any preferences", ". "),
+        ("Plan this evening", "without recording this preference", " "),
+        ("Pianifica domani", "senza salvare le mie preferenze", " "),
+    ],
+)
+def test_local_memory_veto_separates_only_whole_clauses(
+    directive: str, veto: str, join: str
+) -> None:
+    from dante.modules.intelligence.application.turn_policy import memory_exclusion
+
+    assert memory_exclusion(directive) is None
+    assert memory_exclusion(directive + join + veto + ".") == directive
+    assert memory_exclusion(veto + ": " + directive) == directive
+    assert memory_exclusion(veto) == ""
+    assert memory_exclusion("«" + directive + join + veto + "»") == ""
+    assert memory_exclusion(directive + join + veto + "?") == ""
+    assert memory_exclusion(directive + join + veto + ". " + veto) == ""
+    for conditional in (" solo se ", " only if ", " unless "):
+        assert memory_exclusion(directive + conditional + veto) == ""
+        assert memory_exclusion(directive + conditional + ", " + veto) == ""
+
+
+@pytest.mark.parametrize(
+    ("text", "quantity"),
+    [
+        ("Per Origami preferisco 27 minuti", 27),
+        ("Remember that for Cycling I prefer 55 minutes", 55),
+    ],
+)
+def test_duration_requires_the_exact_direct_activity_declaration(text: str, quantity: int) -> None:
+    from dante.modules.memory import contributions as c
+
+    s = source(text)
+    scope = c.Scope(s.owner, uuid7(), 1, uuid7())
+    turn = c.Chat(uuid7(), s, uuid7())
+    contribution = c.chat(scope, turn)
+    assert contribution
+    assert contribution.family == "PK.F05"
+    assert contribution.amount == timedelta(minutes=quantity)
+    assert contribution.maximum is c.Use.OWNER_REVIEW
+    assert c.practice(scope, (contribution,)) == ()
+    assert c.chat(scope, replace(turn, activity=None)) is None
+    assert c.chat(replace(scope, account=uuid7()), turn) is None
+    assert c.chat(scope, replace(turn, source=replace(s, revision=s.revision + 1))) is None
+    for invalid in (source(text, external=True), source("«" + text + "»"), source(text + "?")):
+        assert c.chat(replace(scope, account=invalid.owner), replace(turn, source=invalid)) is None
+    for changed in (replace(scope, generation=2), replace(scope, work=uuid7())):
+        with pytest.raises(PermissionError):
+            c.practice(changed, (contribution,))
+
+
+def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes() -> None:
+    from dante.modules.memory import contributions as c
+
+    scope = c.Scope(uuid7(), uuid7(), 4, uuid7())
+    column = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PERFORMED, "seconds")
+    grant = c.ToolGrant(scope, frozenset({column}))
+    sample = c.Sample(column, uuid7(), uuid7(), uuid7(), scope.person, scope.person, 95)
+
+    def denied(bound: c.Scope, definition: c.Field) -> c.Sample:
+        raise AssertionError("unauthorized producer access")
+
+    for other_scope in (
+        replace(scope, generation=5),
+        replace(scope, person=uuid7()),
+        replace(scope, work=uuid7()),
+        replace(scope, account=uuid7()),
+    ):
+        assert c.tool(other_scope, column, denied, grant=grant) is None
+    assert c.tool(scope, column, denied, grant=c.ToolGrant(scope, frozenset())) is None
+    for field in (
+        replace(column, field=uuid7()),
+        replace(column, version=uuid7()),
+        replace(column, stage=c.Stage.PLAN),
+    ):
+        assert c.tool(scope, field, denied, grant=grant) is None
+    for field in (replace(column, unit="untyped"), replace(column, stage=c.Stage.PREFERENCE)):
+        assert c.tool(scope, field, denied, grant=c.ToolGrant(scope, frozenset({field}))) is None
+
+    def collect(value: c.Sample | None) -> c.Duration | None:
+        return c.tool(scope, column, lambda bound, definition: value, grant=grant)
+
+    for wrong in (
+        None,
+        replace(sample, value=-1),
+        replace(sample, value=2**80),
+        replace(sample, author=uuid7()),
+        replace(sample, subject=uuid7()),
+        replace(sample, definition=replace(column, stage=c.Stage.PLAN)),
+    ):
+        assert collect(wrong) is None
+    evidence = collect(sample)
+    assert evidence
+    assert evidence.maximum is c.Use.TASK
+    assert evidence.amount == timedelta(seconds=95)
+    assert not c.practice(scope, (evidence,))
+    assert c.distinct(scope, (evidence, evidence)) == (evidence,)
+    changed = collect(replace(sample, revision=uuid7()))
+    assert changed
+    with pytest.raises(ValueError, match="conflicting"):
+        c.distinct(scope, (evidence, changed))

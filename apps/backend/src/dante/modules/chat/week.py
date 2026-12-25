@@ -12,9 +12,11 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.modules.intelligence.application.change_intent import Change
 from dante.modules.intelligence.application.criteria import Alternative, exact, order
+from dante.modules.intelligence.application.turn_policy import memory_exclusion
 from dante.modules.intelligence.application.week_intent import Request, parse
 from dante.modules.memory.owner import selected_rules
 from dante.modules.memory.rules import BANDS, exclusions, segments
@@ -550,6 +552,17 @@ async def instance_step(
     return plan, step
 
 
+async def permits_learning(db: AsyncSession, parent: ChatTurnRow, proposal: Proposal) -> bool:
+    source = await db.get(ChatTurnRow, proposal.original) if proposal.original else parent
+    return bool(
+        source
+        and source.chat_ref == parent.chat_ref
+        and source.status == "completed"
+        and source.question
+        and memory_exclusion(source.question) is None
+    )
+
+
 async def original_request(run: Run, parent: ChatTurnRow, proposal: Proposal) -> tuple[UUID, str]:
     """Never reinterpret yesterday's 'tomorrow' relative to a later reply."""
     source = parent
@@ -569,10 +582,12 @@ async def original_request(run: Run, parent: ChatTurnRow, proposal: Proposal) ->
     require(first.original is None and bool(first.choices))
     verify_owner(run, first.choices[0].bundle)
     zone = ZoneInfo(run.zone)
-    then = parse(source.question, source.created_at.astimezone(zone).date())
-    now = parse(source.question, run.now.astimezone(zone).date())
+    residual = memory_exclusion(source.question)
+    question = source.question if residual is None else residual
+    then = parse(question, source.created_at.astimezone(zone).date())
+    now = parse(question, run.now.astimezone(zone).date())
     require(then == now and not now.simulate)
-    return source.turn_ref, source.question
+    return source.turn_ref, question
 
 
 def verify_owner(run: Run, bundle: Bundle) -> None:

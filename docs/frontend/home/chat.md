@@ -4,6 +4,8 @@
 
 **Agenda e preferenza insieme.** Con «Crea evento Incontro domani alle 11 per 30 minuti. Ricordati che per Inglese preferisco 45 minuti» la chat distingue le due richieste. Se Inglese è identificata e la preferenza è ammessa, Dante registra i 45 minuti anche quando le 11 sono occupate. Se l’orario è libero, mostra nello stesso turno l’anteprima dell’evento. «Confermo» o «No» valgono solo per l’evento. Se manca un dato per la preferenza, il comando di agenda indipendente resta disponibile. Vedi [ammissione e risposte](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-04).
 
+**Solo agenda.** Se aggiungi «ma non salvare le mie preferenze» a un comando di agenda completo, Dante mantiene l’anteprima e la conferma previste. La scelta tra due piani in quella richiesta resta esclusa dall’apprendimento. Le impostazioni del profilo restano invariate. Se le due parti dipendono l’una dall’altra, Dante sospende l’operazione.
+
 **Contratto della superficie Home.** La [nuova architettura AI](../../architecture/ai/README.md) e il [contratto di integrazione](../../architecture/ai/43-low-level-design/chat-home.md) disciplinano l’evoluzione. La [mappa B00](../../workstreams/44-implementation-plan/b00.md) distingue candidato, progetto e prove mancanti. Le sezioni 1.3 documentano le due viste e il collaudo di quella revisione. La qualificazione personale rimane da svolgere.
 
 ## Una frase con più informazioni

@@ -65,6 +65,8 @@ Prove da esaminare prima di estendere la copertura — [test_home_chat.py](../..
 
 ## 5. Scenari aggiuntivi proposti
 
+Per PK120–122 il [registro di esecuzione](../../../workstreams/44-implementation-plan/registro.md#ingressi-durata) distingue PostgreSQL e chat autenticata dal campo di strumento simulato. Il confronto di stadio a parità di quantità riguarda quel campo. La pratica registrata viene misurata sul produttore Temporal.
+
 | Caso | Azione e controllo negativo | Risultato atteso | Contratto |
 |---|---|---|---|
 | PK120 | Stessa durata in chat, sessione e strumento. Cambiare soltanto lo stadio da pianificato a svolto | Tre provenienze distinte, nessuna moltiplicazione della pratica o promozione a preferenza | K43–44 |

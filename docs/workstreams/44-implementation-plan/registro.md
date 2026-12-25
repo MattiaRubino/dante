@@ -36,22 +36,48 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [prov
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
 | **Chat AI** | **723** | **272** | **2** | **298** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 16 | 16 | 53 | 50 | 0 |
-| **Conoscenza personale** | **183** | **16** | **16** | **92** | **59** | **0** |
-| **Totale** | **906** | **288** | **18** | **390** | **210** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 19 | 16 | 50 | 50 | 0 |
+| **Conoscenza personale** | **183** | **19** | **16** | **89** | **59** | **0** |
+| **Totale** | **906** | **291** | **18** | **387** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 162 | 6 | 77 | 2 | 0 | 85 |
-| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 16 | 6 | 81 | 36 | 0 | 123 |
+| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 19 | 6 | 78 | 36 | 0 | 120 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 66 | 0 | 122 | 81 | 0 | 203 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **288** | **18** | **390** | **210** | **0** | **618** |
+| **Totale** | **723** | **183** | **906** | **291** | **18** | **387** | **210** | **0** | **615** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="ingressi-durata"></a>
+
+### Regia · contributi di durata e comando autonomo
+
+**Prima del cambio.** Branch `codex/phase-2-ai`, base locale pulita `36bceab5184f011cd4c15ef10c648f9ffc60661c`. K43–45, C06-03, C09-01–03, PK120–122. Il percorso misto di Home riconosce due direttive positive. Manca una separazione verificabile fra comando completo e divieto di salvare preferenze. Confrontare lo stesso comando IT/EN con e senza divieto, ordine invertito, dipendenze, citazioni, scelta, risposta persa e duplicato. Attesi solo anteprima e normale conferma della parte autonoma. Nessuna scrittura personale, nessun invio al modello e nessun nuovo blocco permanente. Per la durata confrontare lo stesso valore cambiando origine e stadio. L’unico intervallo di pratica registrata è attestato da Temporal. Provare sessioni distinte, copia, modifica, perdita della base autorizzata, pause e mancata attribuzione a preferenza. Il terzo produttore rimane simulato come previsto dal 47. Prima della rettifica manuale rilevare anche turni, tentativi e profilo, poi verificare rilettura e stabilità dei conteggi. Nessuna abilitazione di Mondi, nuova UI, migrazione, E2E o B14.
+
+**Candidato dopo la modifica.** Differenza sulla base indicata, identificabile con il commit che introduce questa sezione. [Home](../../../apps/backend/src/dante/modules/chat/service.py) usa il gestore nativo delle azioni. La [regia](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py) isola solo un’istruzione completa. Il [piano](../../../apps/backend/src/dante/modules/chat/week.py) risale al turno di origine prima di ammettere una scelta come prova. La [composizione delle durate](../../../apps/backend/src/dante/modules/memory/contributions.py) è transitoria. [Memory](../../../apps/backend/src/dante/modules/memory/owner.py) verifica la dichiarazione dopo aver risolto l’attività e [la lettura autorizzata](../../../apps/backend/src/dante/modules/chat/adaptation.py) usa i tentativi correnti. Nessuna tabella di transito.
+
+| Caso | Prova ed esito |
+|---|---|
+| PK120 · K43–44, C09-02/03 | [test_duration_contributions_keep_three_origins_without_recounting](../../../apps/backend/tests/integration/database/test_adaptation_sources.py) confronta comando diretto, piano, sessione e campo simulato di 60 minuti. A parità di identità e quantità varia lo stadio del campo. Pratica 0 senza sessione, 60 anche con duplicato, 120 con un secondo tentativo, 105 dopo una pausa di 15. Il miscuglio di revisioni è respinto. Nessuna ricevuta personale o preferenza. [test_memory_rules.py](../../../apps/backend/tests/unit/modules/intelligence/test_memory_rules.py) esercita anche account, persona, lavoro, generazione, autore, unità, versione, revoca e messaggi diretti e citati. |
+| PK121 · C06-03, C09-01 | [test_independent_calendar_command_with_local_memory_veto](../../../apps/backend/tests/integration/database/test_chat_memory_delivery.py) confronta l’anteprima di attività, evento e serie con e senza veto, prima e dopo il comando. Annullamento, invio dipendente o citato, perdita della risposta dopo conferma e replay. Due sessioni autenticate, profilo invariato, niente tentativi di modello né ricevute personali. Il turno con veto resta fuori dalle sintesi. Nello stesso file, `test_equivalent_plan_with_veto_does_not_teach_a_preference` conferma un piano mostrato e verifica il riferimento alla presentazione senza voto di fascia. |
+| PK122 · K45 | [test_manual_recording_and_correction_without_dialogue](../../../apps/backend/tests/integration/database/test_adaptation_sources.py) registra e rilegge una sessione manuale, ripete i due comandi, rifiuta la rettifica superata e verifica la stessa identità con nuova revisione. Da 3.600 a 2.700 secondi attivi dopo anticipo della fine di 7 minuti e pausa di 8. Conteggi di turni, tentativi, ricevute personali e preferenze invariati, trasporto escluso. |
+
+**Esecuzione locale.** WSL, backend in `apps/backend`, PostgreSQL isolato, client ASGI, trasporto sostituito. Comandi con `.venv/bin/python -m pytest -q --tb=short --no-cov`, log locali sotto `temp/` alla radice.
+
+- Prima esecuzione mirata, tre errori e una prova superata. Corrette le congiunzioni «ma» e «but» e l’attesa del replay di una modifica eseguita. Quattro superate alla ripetizione (`durations-initial.log`, `durations-second.log`). Due prove unitarie hanno poi rilevato un residuo condizionale davanti a «senza» o «without». Ora la regia sospende l’intero comando dipendente.
+- `tests/unit/modules/intelligence`, 709 superate (`t1-durations-unit-final.log`). Ruff sui nove file modificati e mypy su 718 file del backend senza errori.
+- `tests/integration/database/test_{personal_memory,home_chat}.py -k 'preference or duration or memory_have_independent or weekly or adoption or competing or proposal or calendar or timeline_action or presentation or plans or title or mixed or revised'`, 68 superate e 99 escluse dal filtro sul primo collegamento (`durations-reg.log`).
+
+- `tests/integration/database/test_{chat_memory_delivery,adaptation_sources}.py`, 45 superate sia prima sia dopo il riuso dello stesso gestore dell’agenda e la correzione del vincolo condizionale (`durations-final.log`, `durations-integrated.log`).
+
+**Saldo.** PK120–122 verificati, tappa 2 a 19 su 139. Tappa 1 a 162 su 247. Totale storico 291 su 906.
+
+**Limiti.** Il confronto a tre origini usa il produttore simulato ammesso dal 47. Nessun Mondo attivato. Restano aperti gli altri predicati e le altre modalità di ingresso K43–44, le formulazioni fuori dal riconoscimento locale e il recupero separato della derivazione in PK123. Nessun invio reale a OpenAI per questi casi che richiedono l’assenza di chiamate, nessuna E2E o validazione B14.
 
 <a id="regia-profili"></a>
 
@@ -2287,8 +2313,8 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 | ID e fonte | Tappa | Stato | Contratto | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
-| [K43](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Comporre un candidato da tre tipi di ingresso | [Ingresso](#pk-ingresso) | [Preferenza da chat](#regia-profili) con controllo della fonte. Da comporre con Timeline e terzo ingresso simulato senza equivalenze implicite. |
-| [K44](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Classificazione, autorizzazione e destinazione | [Salute](#pk-salute) | Separare per parte la classificazione e le facoltà. Il consenso D5 è disponibile, la raccolta protetta è ancora da collegare. |
+| [K43](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Comporre un candidato da tre tipi di ingresso | [Ingresso](#pk-ingresso) | [Tre ingressi per durate](#ingressi-durata), terzo produttore simulato. Estendere alle altre famiglie con identità e prove proprie. |
+| [K44](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Classificazione, autorizzazione e destinazione | [Salute](#pk-salute) | [Classificazione per stadio e uso massimo](#ingressi-durata) sulle durate. Estendere alle altre famiglie e alla raccolta protetta secondo D5. |
 | [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Scrittura e rilettura senza copie concorrenti | [Serie](#pk-serie) | Dimostrare una sola scrittura nativa con rilettura e derivazione personale indipendente in caso di guasto. |
 | [K46](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Instradare una lettura per domanda | [Identità](#pk-identita) | Risolvere la domanda e la fonte corretta anche per serie omonime dopo ritiro della conversazione. |
 | [K47](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Avanzamento di una serie di attività | [Routine](#pk-routine) | Completare segmenti, eccezioni, pagine e rettifiche concorrenti. Distinguere sempre pratica ed esito. |
@@ -2441,9 +2467,9 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 | ID e fonte | Tappa | Stato | Raccordo K | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
-| [PK120](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K43–44 | [Ingresso](#pk-ingresso) | Tre provenienze · Confrontare la stessa durata pianificata e svolta anche con strumento simulato. |
-| [PK121](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K43–45 | [Ingresso](#pk-ingresso) | Comando autonomo · Rifiutare la memoria facoltativa senza annullare il comando completo. |
-| [PK122](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K43–45 | [Tempi](#pk-tempi) | Registrazione manuale · Dimostrare rilettura e rettifica con chat e modello esclusi e conteggio turni immutato. |
+| [PK120](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–44 | [Ingresso](#pk-ingresso) | [Durate e comando autonomo](#ingressi-durata) · Stadio del campo a parità di quantità, due sessioni, ripetizione e correzione senza promozione personale. |
+| [PK121](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–45 | [Ingresso](#pk-ingresso) | [Durate e comando autonomo](#ingressi-durata) · Comando indipendente con veto IT/EN. Conferma ripetuta e scelta tra piani senza apprendimento. |
+| [PK122](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–45 | [Tempi](#pk-tempi) | [Durate e comando autonomo](#ingressi-durata) · Sessione manuale, lettura, pausa, correzione, replay e conflitto senza turni o modello. |
 | [PK123](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | Conferma perduta · Verificare anche la materializzazione da chat [osservata nella preparazione di PK10](#profilo-pagine). Provocare il fallimento della derivazione e recuperarla senza ricreare la serie. |
 | [PK124](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | Conteggi · Parità nativa e finestre verificate in parte. Completare le varianti con risposta persa e doppia conferma. |
 | [PK125](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IMPLEMENTED | K45/47 | [Serie](#pk-serie) | Due anni · Ricondurre alla stessa prova i 105 lunedì dal 4 gennaio 2027 al 4 gennaio 2029 escluso e la scrittura singola dopo conferma. |
