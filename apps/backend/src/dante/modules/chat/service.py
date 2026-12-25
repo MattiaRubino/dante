@@ -539,6 +539,8 @@ async def admit(
         }.get(personal_request.kind, Operation.DIALOGUE)
     elif reading or fact or course or summary:
         requested = Operation.READ
+    elif route == "revise_duration":
+        requested = Operation.REVISE
     elif operation:
         requested = Operation.SIMULATE if route == "simulate" else Operation.PROPOSE
     elif view and route == "dialogue":

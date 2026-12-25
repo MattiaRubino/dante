@@ -60,6 +60,21 @@ def length(value: str) -> int:
     return int(amount) * (1 if unit.startswith("min") else 60)
 
 
+def one_off_minutes(text: str) -> int | None:
+    """Parse only the delta. Its unit needs a single, already displayed duration."""
+    if len(text) > 160 or any(ch in text for ch in "\r\n;"):
+        return None
+    line = " ".join(text.casefold().split()).removesuffix(".")
+    match = re.fullmatch(
+        r"(?:anzi,? |actually,? )?([1-9][0-9]{0,3})(?: minuti| minutes| min)?,? "
+        r"(?:solo (?:per )?questa volta|just this once|only this time)",
+        line,
+    )
+    if not match:
+        match = re.fullmatch(r"questa volta ne faccio ([1-9][0-9]{0,3})(?: minuti| min)?", line)
+    return int(match[1]) if match else None
+
+
 def incomplete(text: str) -> bool:
     """Recognize direct scheduling instructions even when a parameter is missing."""
     line = " ".join(text.replace("\u2019", "'").split())

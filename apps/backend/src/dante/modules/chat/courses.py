@@ -13,6 +13,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.timeline_intent import one_off_minutes
 from dante.modules.memory.admission import read_scope
 from dante.modules.memory.rules import application
 from dante.modules.temporal import application as temporal
@@ -105,12 +106,8 @@ def recognize(question: str, today: date, *, linked: bool) -> Request | None:
         "the one after the afternoon shift",
     }:
         return Request("after")
-    duration = re.fullmatch(
-        r"(?:anzi,? |actually,? )?([1-9]\d{0,3})(?: minuti| minutes)?,? (?:solo (?:per )?questa volta|just this once)",
-        value,
-    )
-    if duration and linked:
-        return Request("duration", minutes=int(duration[1]))
+    if linked and (minutes := one_off_minutes(value)) is not None:
+        return Request("duration", minutes=minutes)
     return None
 
 

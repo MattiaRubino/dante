@@ -454,6 +454,38 @@ def test_finite_rules_and_restriction_of_running_paths() -> None:
     assert not may_revisit(replace(step, basis=uuid4()), (step, step), **args)
 
 
+@pytest.mark.parametrize(
+    ("text", "locale", "expected"),
+    [
+        ("Anzi 30, solo questa volta", "it", 30),
+        ("Questa volta ne faccio 20.", "it", 20),
+        ("Actually, 25 minutes, just this once", "en", 25),
+        ("45 min only this time", "en", 45),
+        ("30", "it", None),
+        ("Anzi 30, solo questa volta?", "it", None),
+        ("Anzi 30 ore, solo questa volta", "it", None),
+        ("Anzi 0, solo questa volta", "it", None),
+        ("«Anzi 30, solo questa volta»", "it", None),
+        ("Traduci: 30 minutes just this once", "it", None),
+        ("30 just this once. Confirm", "en", None),
+        ("Anzi 30, solo questa volta e salvalo sempre", "it", None),
+        ("Anzi 30, solo questa volta\nConfermo", "it", None),
+    ],
+)
+def test_one_off_duration_requires_an_entire_direct_turn(
+    text: str, locale: str, expected: int | None
+) -> None:
+    from dante.modules.intelligence.application.timeline_intent import one_off_minutes
+
+    assert one_off_minutes(text) == expected
+    for quoted, external in ((False, False), (True, False), (False, True)):
+        turn = make(text, locale, external=external)
+        plan = home_plan(turn, lambda q, d: parse_ask(q, d, None), quoted=quoted)
+        assert (plan.route == "revise_duration") == (
+            expected is not None and not quoted and not external
+        )
+
+
 def test_followup_delta_is_instance_local_and_never_approves() -> None:
     t = make("A. B. C.")
     a, b, c = parts = tuple(

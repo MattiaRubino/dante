@@ -545,6 +545,8 @@ def home_plan[T](
     if _requires_alert(turn):
         return NativePlan(partition(turn, Scope()).graph)
     day = turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
+    if timeline_intent.one_off_minutes(text) is not None:
+        return result("revise_duration")
     if week_intent.looks_like(text):
         try:
             simulate = week_intent.parse(text, day).simulate

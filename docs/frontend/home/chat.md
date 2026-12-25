@@ -74,6 +74,10 @@ Il riepilogo distingue due periodi di riferimento.
 
 Se correggi una sessione di gennaio spostandola a febbraio, cambia il mese a cui sono attribuiti i minuti. La sua occorrenza conserva la data originaria. Una serie aperta non ha un totale finale noto. Con inventario incompleto, versioni incompatibili o riferimenti ambigui Dante non espone un totale esatto. Il tempo registrato non certifica il raggiungimento di obiettivi o competenze.
 
+### Cambiare la durata prima della conferma
+
+Dopo un’anteprima di creazione di una singola attività o di un evento da 45 minuti puoi scrivere «Anzi 30, solo questa volta». Dante mantiene titolo, giorno e ora iniziale mostrati, controlla il nuovo intervallo e presenta una nuova anteprima. Soltanto «Confermo» sulla nuova proposta può creare l’impegno. Se lo spazio nel frattempo è stato occupato non viene creato nulla. La rettifica lascia invariate le preferenze e le serie. Su una lezione già in agenda resta il [confronto in sola lettura](#corsi-nella-timeline).
+
 ### Creare una serie finita
 
 «Crea routine Inglese ogni lunedì dal 2027-01-04 alle 18 per due anni» e «Crea routine Inglese ogni lunedì dal 2027-01-04 alle 18 fino al 2029-01-04 escluso» descrivono lo stesso intervallo. Nel fuso Europe/Rome sono 105 lunedì dal 4 gennaio 2027 al 1° gennaio 2029. Se l’anniversario manca, come per il 29 febbraio dell’anno successivo, serve una data finale esplicita. Il giorno della settimana indicato deve corrispondere alla partenza.

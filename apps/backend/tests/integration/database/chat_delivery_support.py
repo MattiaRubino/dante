@@ -115,7 +115,7 @@ async def lose_response(client: httpx2.AsyncClient, path: str, body: dict[str, o
     """Drop delivery after the server returns. Neither caller can use the receipt."""
 
     async def drop(response: httpx2.Response) -> None:
-        assert response.status_code == 200, response.text
+        assert response.status_code == 200, response.status_code
         raise httpx2.ReadError("synthetic lost delivery", request=response.request)
 
     hooks = client.event_hooks["response"]

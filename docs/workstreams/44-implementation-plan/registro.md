@@ -26,32 +26,53 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [confronto in Profilo](#confronto-pk114), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alla [rettifica di durata](#durata-una-volta), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 239 | 2 | 114 | 129 | 0 |
+| [Scenari AC](#profili) | 484 | 240 | 2 | 113 | 129 | 0 |
 | [Varianti V](#varianti) | 50 | 20 | 0 | 26 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **265** | **4** | **303** | **151** | **0** |
+| **Chat AI** | **723** | **266** | **4** | **302** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 9 | 21 | 55 | 50 | 0 |
 | **Conoscenza personale** | **183** | **9** | **21** | **94** | **59** | **0** |
-| **Totale** | **906** | **274** | **25** | **397** | **210** | **0** |
+| **Totale** | **906** | **275** | **25** | **396** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 151 | 13 | 81 | 2 | 0 | 96 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 152 | 13 | 80 | 2 | 0 | 95 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **274** | **25** | **397** | **210** | **0** | **632** |
+| **Totale** | **723** | **183** | **906** | **275** | **25** | **396** | **210** | **0** | **631** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="durata-una-volta"></a>
+
+### Tappa 1 · AC06-11 · Rettifica della durata nella singola anteprima
+
+**Scarto sulla base `99215e2a14483f787a6f86f4665d441579bbf438`.** La selezione di un corso può confrontare la durata della lezione. Dopo l’anteprima di creazione di un singolo impegno, «Anzi 30, solo questa volta» non genera una nuova anteprima nativa. Provare C06-04/05 da Home con 45 minuti iniziali, risposta persa, correzione a 30, vecchio assenso, conferma nuova e rilettura. Verificare che non cambino preferenze, serie o altre istanze e che il modello non sia chiamato. Rifiutare riuso su sessione, fuso, revisione o scopo non corrispondenti. Riesaminare il confronto in sola lettura e l’intervallo occupato prima e dopo la rettifica. Nessuna modifica di interfaccia o di schema.
+
+**Esito locale AC06-11.** Prima della modifica la richiesta di rettifica raggiungeva il dialogo generico, HTTP 503 con modello spento. Il primo allestimento includeva nello stesso giorno una routine senza durata riservata, che impediva già l’anteprima. La routine resta nella prova nel giorno successivo. Il simulatore di risposta persa ora riporta lo stato HTTP senza leggere il corpo in streaming.
+
+- [Regia](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py) e [azioni](../../../apps/backend/src/dante/modules/chat/actions.py). Il percorso nativo distingue la rettifica dalla conferma e dal confronto in sola lettura. Controllo dell’intera frase IT/EN. La vecchia revisione non può approvare quella nuova.
+- [Due sessioni HTTP](../../../apps/backend/tests/integration/database/test_chat_memory_delivery.py), casi `test_one_off_duration_*`. Dopo risposta persa e reinvio si osserva una sola rettifica da 45 a 30 minuti. Il medesimo identificativo con testo diverso e la vecchia conferma ricevono 409. Dopo il nuovo assenso ripetuto si legge un solo Inglese dalle 10 alle 10:30. Preferenza di 45 minuti, impegno del giorno prima e routine del giorno dopo invariati. Altra sessione, fuso cambiato, simulazione, creazione conclusa e serie non offrono un nuovo comando applicabile. Estensione a 75 minuti rifiutata per sovrapposizione, 60 minuti ammessi fino all’inizio del successivo impegno. Un nuovo impegno prima della conferma impedisce la scrittura.
+- [Regressione di regia](../../../apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py) e Home, compreso il confronto del corso. Per K04–05 e AC09-18 nessuna rettifica della preferenza o estensione alla serie. La rettifica riguarda la proposta singola prima dell’accettazione. C06-04/05 rimangono aperti sugli altri percorsi.
+- [Prova di consegna](../../../apps/backend/tests/integration/database/test_chat_memory_delivery.py) con `test_dialogue_after_personal_write_replays_without_another_dispatch`. Dopo dichiarazione personale, anteprima e rettifica sintetiche, una sola chiamata reale per il successivo quesito sul colore. Invio ammesso solo per il testo previsto, senza storico o ticket. `gpt-6-luna`, risposta «viola», 285 token in ingresso e 6 in uscita, stima locale 0,0000315 USD, tetto 0,10 USD. Recupero e reinvio senza seconda chiamata. Le operazioni locali non richiedono il modello.
+
+**Evidenze.** Base indicata sopra più incremento locale, WSL Ubuntu, PostgreSQL 18.6 isolato, schema `20261224_229`. Da `apps/backend` 155 PASS unitari, 13 PASS e 158 esclusi per la regressione PostgreSQL, 2 PASS e 5 esclusi per il raffronto simulato e reale. La simulazione è comune alle due esecuzioni. Ruff, formattazione e mypy con `MYPYPATH=src` PASS. Log locali `temp/t1-once-{red,green,http,unit,reg,openai}.log`. E2E e B14 NOT_RUN.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_{home_dialogue,turn_orchestration}.py
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_{chat_memory_delivery,home_chat,personal_memory}.py -k 'chat_memory_delivery or home_presentation_proves or timeline_proposals_are_bound or proposal_continuation_replay or calendar_and_memory_have_independent or home_clarification_resumes or (calendar_edits_verify_every_receipt and (event_series or routine or (series and not long_series and not civil_series and not count_series and not rollback_series and not stale_series)))'
+.venv/bin/python -m pytest -q -s --no-cov --tb=short -p tests.integration.database.chat_delivery_support --home-delivery-openai-usd=0.10 tests/integration/database/test_chat_memory_delivery.py -k 'dialogue_after_personal'
+```
 
 <a id="confronto-pk114"></a>
 
@@ -968,7 +989,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC06-08](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02, C06-03 | VERIFIED | [B03](#esito-b03) · Normalizzazione IT/EN con divieto mantenuto, consultazione sintetica. |
 | [AC06-09](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04 | VERIFIED | [Seconda opzione della vista originale](#ritiro-suggerimenti) · Venerdì rivalutato senza conferma ereditata. |
 | [AC06-10](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04 | VERIFIED | [B03](#esito-b03) · Due viste plausibili e seconda opzione mai mostrata impediscono la selezione automatica. |
-| [AC06-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04, C06-05 | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
+| [AC06-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04, C06-05 | VERIFIED | [Durata](#durata-una-volta) · Anteprima di 45 minuti rettificata a 30. Nuova conferma, ripetizione, conflitto e disponibilità. Preferenza e serie invariate. |
 | [AC06-12](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-04, C06-05 | IN PROGRESS | [B03](#esito-b03) · Revisione e invalidazione pure. Concorrenza locale in B05 e [B07](#centro-notifiche). Qualificare gli altri profili. |
 | [AC06-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-04 | VERIFIED | [Chat e incarichi](#incarico-chat) · Due termini concorrenti, un conflitto, una revisione e una pubblicazione. |
 | [AC06-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · Stop della risposta separato dal comando in elenco. Entrambi gli ordini di stop e pubblicazione. |

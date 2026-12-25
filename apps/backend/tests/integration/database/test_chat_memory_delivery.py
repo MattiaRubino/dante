@@ -263,6 +263,167 @@ async def test_profile_draft_cannot_overwrite_chat_time_or_restore_a_removed_sta
             )
 
 
+async def exchange_turn(
+    client: httpx2.AsyncClient, q: ChatSend, *, changed: bool = False
+) -> tuple[ChatReceipt, str]:
+    response = await client.post("chat/send", json=q.model_dump(mode="json"))
+    assert response.status_code == 200, response.text
+    receipt = ChatReceipt.model_validate(response.json())
+    assert receipt.state == "completed"
+    assert receipt.timeline_changed == changed
+    page = await client.post("chat/window", json={"id": str(q.id)})
+    assert page.status_code == 200
+    row = page.json()["turns"][-1]
+    assert row["id"] == str(receipt.turn)
+    return receipt, str(row["answer"])
+
+
+def message(question: str, prior: ChatReceipt | None = None) -> ChatSend:
+    head = prior.turn if prior else None
+    return ChatSend(
+        id=prior.id if prior else uuid7(),
+        request=uuid7(),
+        question=question,
+        head=head,
+        parent=head,
+    )
+
+
+async def test_one_off_duration_replaces_only_the_open_preview_and_requires_new_consent(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with clients(scene) as (a, b):
+        series, _ = await exchange_turn(
+            a, message("Crea routine Piano ogni giorno da 2090-03-08 alle 11 per 3 volte")
+        )
+        await exchange_turn(a, message("Confermo serie", series), changed=True)
+        seed, _ = await exchange_turn(
+            a, message("Crea attività Inglese il 2090-03-06 alle 10 per 45 minuti")
+        )
+        await exchange_turn(a, message("Confermo", seed), changed=True)
+        await exchange_turn(a, message("Per Inglese preferisco 45 minuti la mattina"))
+        before = await profile(b)
+        assert [f.minutes for e in before.entries for f in e.fields if f.minutes] == [45]
+        agenda = "Cosa ho il 2090-03-07?"
+        _, previous = await exchange_turn(a, message(agenda))
+        series_day = "Cosa ho il 2090-03-08?"
+        _, recurring = await exchange_turn(a, message(series_day))
+        assert "Piano" in recurring
+        assert "Inglese" not in previous
+        original, text = await exchange_turn(
+            a, message("Crea attività Inglese il 2090-03-07 alle 10 per 45 minuti")
+        )
+        assert "10:00-10:45" in text
+        stale = message("Confermo", original)
+        correction = message("Anzi 30, solo questa volta", original)
+        payload = correction.model_dump(mode="json")
+        await lose_response(a, "chat/send", payload)
+        revised, text = await exchange_turn(a, correction)
+        assert revised.turn != original.turn
+        assert "Anteprima" in text
+        assert "10:00-10:30" in text
+        assert "30 min" in text
+        assert "Confermo" in text
+        assert (
+            await a.post("chat/send", json={**payload, "question": "Anzi 20, solo questa volta"})
+        ).status_code == 409
+        assert (await b.post("chat/send", json=stale.model_dump(mode="json"))).status_code == 409
+        assert (await exchange_turn(a, message(agenda)))[1] == previous
+        assert await profile(b) == before
+
+        approve = message("Confermo", revised)
+        accepted, _ = await exchange_turn(a, approve, changed=True)
+        replay, _ = await exchange_turn(a, approve, changed=True)
+        assert replay == accepted
+        _, after = await exchange_turn(a, message(agenda))
+        assert after.count("Inglese") == 1
+        assert "10:00-10:30" in after
+        assert "10:00-10:45" not in after
+        assert (await exchange_turn(a, message(series_day)))[1] == recurring
+        assert "10:00-10:45" in (await exchange_turn(a, message("Cosa ho il 2090-03-06?")))[1]
+        assert await profile(b) == before
+        async with scene.factory.begin() as db:
+            assert not await db.scalar(select(ChatAttemptRow))
+            turns = (
+                await db.scalars(
+                    select(ChatTurnRow).where(ChatTurnRow.request_ref == correction.request)
+                )
+            ).all()
+            assert [r.turn_ref for r in turns] == [revised.turn]
+
+
+async def test_one_off_duration_cannot_rebind_another_session_zone_or_operation(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with clients(scene) as (a, b):
+        preview = "Create event Workshop 2090-03-07 at 10 for 45 minutes"
+        for reason in ("session", "zone", "series", "simulation", "applied"):
+            question = {
+                "series": "Crea routine Piano ogni giorno da 2090-03-07 alle 11 per 3 volte",
+                "simulation": "Preview " + preview,
+            }.get(reason, preview)
+            first, answer = await exchange_turn(a, message(question))
+            if reason == "simulation":
+                assert "Simulazione" in answer
+            elif reason == "series":
+                assert "Confermo serie" in answer
+            else:
+                assert "10:00-10:45" in answer
+            if reason == "applied":
+                first, _ = await exchange_turn(a, message("Confermo", first), changed=True)
+            edit = message("Actually 30 minutes, just this once", first)
+            if reason == "zone":
+                edit = edit.model_copy(update={"view_zone_id": "America/New_York"})
+            rejected, answer = await exchange_turn(b if reason == "session" else a, edit)
+            assert "Nessuna proposta valida" in answer
+            assert "Workshop" not in answer
+            _, answer = await exchange_turn(a, message("Confermo", rejected))
+            assert "Nessuna proposta" in answer
+        _, agenda = await exchange_turn(a, message("Cosa ho il 2090-03-07?"))
+        assert agenda.count("Workshop") == 1
+        assert "10:00-10:45" in agenda
+        assert "Piano" not in agenda
+
+
+async def test_one_off_duration_checks_occupancy_again_at_revision_and_confirmation(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with clients(scene) as (a, b):
+        first, _ = await exchange_turn(
+            a, message("Crea evento Lettura il 2090-03-07 alle 10 per 45 minuti")
+        )
+        other, _ = await exchange_turn(
+            b, message("Crea attività Musica il 2090-03-07 alle 11 per 30 minuti")
+        )
+        await exchange_turn(b, message("Confermo", other), changed=True)
+        blocked, answer = await exchange_turn(
+            a, message("Anzi 75 minuti, solo questa volta", first)
+        )
+        assert "occupato" in answer
+        assert "Nessuna proposta" in (await exchange_turn(a, message("Confermo", blocked)))[1]
+        first, _ = await exchange_turn(
+            a, message("Crea evento Lettura il 2090-03-07 alle 10 per 45 minuti")
+        )
+        edit = message("Actually 60 minutes, just this once", first)
+        edit = edit.model_copy(update={"language": "en"})
+        revised, answer = await exchange_turn(a, edit)
+        assert "Preview" in answer
+        assert "10:00-11:00" in answer
+        other, _ = await exchange_turn(
+            b, message("Crea evento Pausa il 2090-03-07 alle 10:50 per 10 minuti")
+        )
+        await exchange_turn(b, message("Confermo", other), changed=True)
+        _, answer = await exchange_turn(a, message("Confermo", revised))
+        assert "occupato" in answer
+        _, agenda = await exchange_turn(a, message("Cosa ho il 2090-03-07?"))
+        assert "Lettura" not in agenda
+        assert "Musica" in agenda
+        assert "Pausa" in agenda
+
+
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "transport_mode" not in metafunc.fixturenames:
         return
@@ -329,7 +490,19 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
         assert saved.declarations
         assert [x.minute for x in saved.declarations.items] == [720]
         assert not packets
-        attempt = await replay_dialogue(scene, a, first.id, head)
+        # No local ticket, title or revised duration may enter a later dialogue.
+        proposal, _ = await exchange_turn(
+            a,
+            message(
+                "Crea evento Laboratorio il 2090-03-07 alle 10 per 45 minuti",
+                ChatReceipt.model_validate(resp.json()),
+            ),
+        )
+        revised, answer = await exchange_turn(a, message("Anzi 30, solo questa volta", proposal))
+        assert "10:00-10:30" in answer
+        assert revised.turn
+        assert not packets
+        attempt = await replay_dialogue(scene, a, first.id, revised.turn)
         if transport_mode == "openai":
             print(  # noqa: T201 - manual probe metrics only
                 "HOME_DELIVERY",

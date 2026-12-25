@@ -6152,7 +6152,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Compare bilingual native routes, evidence-only examples, scoped ordinal acknowledgements across conflicting views, interrupted pages, spoken intervals tied to content and attempt, withdrawn options and parallel branches, contracted groups, minimal P3 invalidation and finite rule histories.",
+      "purpose": "Recognize only direct, complete one-off duration replies without granting consent. Compare bilingual native routes, evidence-only examples, scoped ordinal acknowledgements across conflicting views, interrupted pages, spoken intervals tied to content and attempt, withdrawn options and parallel branches, contracted groups, minimal P3 invalidation and finite rule histories.",
       "invariant": "An unavailable alert prerequisite blocks its dependent read. Only independently covered requests reach P1. Only complete, continuously played options support a final spoken reference. Interrupted or unproven orders prompt authorized repetition. Provisional replies, cycles, stale views, repeated attempts and incomplete ancestry never confer authority.",
       "status": "QUALIFIED"
     },
@@ -6256,7 +6256,7 @@
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Reject a superseded lunch edit after a chat update and confirmed deletion, with no disclosure or model attempt. Exercise authenticated Home and Profile writes on two sessions through the application with lost delivery, changed bodies, a stale editor, correction, receipt replay and a simulated dialogue. An opt-in probe additionally verifies a single bounded real OpenAI dispatch after local memory handling.",
+      "purpose": "Recheck a revised single-entry interval at preview and confirmation, with lost replies, stale consent, scope and session changes and no disclosure to a subsequent dialogue. Reject a superseded lunch edit after a chat update and confirmed deletion, with no disclosure or model attempt. Exercise authenticated Home and Profile writes on two sessions through the application with lost delivery, changed bodies, a stale editor, correction, receipt replay and a simulated dialogue. An opt-in probe additionally verifies a single bounded real OpenAI dispatch after local memory handling.",
       "invariant": "One logical command takes effect once. An old request can retrieve a receipt but cannot revert a newer correction, disclose saved values or dispatch the provider twice.",
       "status": "QUALIFIED"
     },
