@@ -92,6 +92,8 @@ Per PK124 distinguere la caratterizzazione della versione attuale dal criterio d
 
 ## Ricorrenze · tre limiti distinti e varianti di PK123–127
 
+Per il candidato seguire le [prove di consegna PK124–126](../../../workstreams/44-implementation-plan/registro.md#serie-consegna). La soglia storica di 100 è superata. Chat e dominio accettano lo stesso massimo di 730 a conteggio. Le finestre da 62 date sono interne alla generazione. La risposta persa dopo la scrittura è distinta dal fallimento di una derivazione personale.
+
 **Riscontro statico alla base b57e99bcf.** Il limite linguistico di [change_intent.py](../../../../apps/backend/src/dante/modules/intelligence/application/change_intent.py) ammette conteggi fino a 100 nella forma prevista. [series_changes.py](../../../../apps/backend/src/dante/modules/chat/series_changes.py) usa una sola chiamata a checkpoint dalla data iniziale al giorno successivo all’ultima data calcolata aritmeticamente. In [occurrence.py](../../../../apps/backend/src/dante/modules/temporal/occurrence.py) la validazione della finestra accetta 1–62 **date locali**. [recurrence.py](../../../../apps/backend/src/dante/modules/temporal/recurrence.py) governa separatamente il conteggio nativo fino a 730 o il termine esclusivo. Un comando riconosciuto può quindi eccedere la finestra ben prima di 100. Il codice non dimostra l’esito transazionale o il messaggio effettivamente visto dalla persona.
 
 [recurring_authoring.py](../../../../apps/backend/src/dante/modules/temporal/recurring_authoring.py) restituisce source_ref e recurrence_material_state_ref. Nel percorso letto, la creazione verifica il riferimento e lo usa per il checkpoint. Il passo è preparato prima della scrittura senza soggetto e [changes.py](../../../../apps/backend/src/dante/modules/chat/changes.py) aggiorna lo stato del raggruppamento precedente. Verificare dove la ricevuta risolve la serie reale e come autorizzarne la nuova lettura. Non presumere che l’oggetto restituito in chat basti o che manchi ogni ricevuta. [Contratto K45/K47](../46-personal-knowledge-lld/15-scambi.md#serie-lunghe).
@@ -101,7 +103,7 @@ Per una partenza valida, senza salti o eccezioni e con fuso coerente, la finestr
 | Caso | Ingresso controllato | Riscontro richiesto |
 |---|---|---|
 | Variante PK124 | 62 e 63 ripetizioni giornaliere | 62 e 63 date. La seconda supera il checkpoint singolo anche se la grammatica ammette entrambe |
-| Variante PK124 | 9 e 10 settimanali, poi 100 e 101 | 57 e 64 date, poi 694 e 701. Distinguere il rifiuto della finestra dal rifiuto del parser per 101. Nessuna falsa conferma o serie residua |
+| Variante PK124 | 9 e 10 settimanali, poi 100 e 101 | 57 e 64 date, poi 694 e 701. Distinguere i due rifiuti storici e controllare sul candidato le finestre contigue anche per 101. Nessuna falsa conferma o serie residua |
 | Variante PK124 | 730 e 731 sull’ingresso nativo a conteggio | Verificare il confine del dominio indipendentemente da Home. Lasciare inalterate le regole del prodotto su altri ingressi |
 | Variante PK125 | Ogni lunedì alle 18 dal 4 gennaio 2027 al 4 gennaio 2029 escluso in Europe/Rome | 105 lunedì, ultimo il 1 gennaio 2029. In presenza di supporto una sola serie, nessun consuntivo. Se escluso dichiarare il limite prima della scrittura |
 | Variante PK125/126 | Tre domeniche da 21 marzo 2027 alle 02.30 in Europe/Rome | Con la politica corrente saltare il 28 marzo. Le date valide sono 21 marzo, 4 e 11 aprile. Per un confine civile al 5 aprile escluso rimangono soltanto le prime due |

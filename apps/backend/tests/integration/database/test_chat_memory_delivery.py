@@ -1377,3 +1377,254 @@ async def test_equivalent_plan_with_veto_does_not_teach_a_preference(scene: Scen
         assert proof.reply_to == event.event_ref
         assert proof.period_review is None
         assert not await db.scalar(select(MemoryReceiptRow))
+
+
+@pytest.mark.parametrize(
+    ("cadence", "count"),
+    [
+        ("ogni giorno", 62),
+        ("ogni giorno", 63),
+        ("ogni settimana", 9),
+        ("ogni settimana", 10),
+        ("ogni settimana", 100),
+        ("ogni settimana", 101),
+        ("ogni giorno", 730),
+        ("ogni lunedì", 105),
+        ("ogni domenica", 3),
+        ("ogni domenica", 2),
+        ("ogni domenica", 1),
+    ],
+)
+async def test_series_delivery_reconciles_exact_civil_coordinates(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, cadence: str, count: int
+) -> None:
+    from datetime import UTC, date, datetime, time, timedelta, tzinfo
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.chat import service
+    from dante.modules.chat.change_basis import Bundle
+
+    class Clock:
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return datetime(2026, 12, 25, 12, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(service, "datetime", Clock)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    zone = ZoneInfo("Europe/Rome")
+    start = date(2027, 1, 4)
+    wall = time(18)
+    until = None
+    stop = f"per {count} volte"
+    step = 1 if cadence == "ogni giorno" else 7
+    dates = [start + timedelta(days=i * step) for i in range(count)]
+    if cadence == "ogni lunedì":
+        stop = "per due anni"
+        until = date(2029, 1, 4)
+        assert dates[-1] == date(2029, 1, 1)
+    if cadence == "ogni domenica":
+        wall = time(2, 30)
+        if count == 1:
+            dates = [date(2027, 10, 31)]
+            stop = "per 1 volta"
+        else:
+            dates = [date(2027, 3, 21), date(2027, 4, 4), date(2027, 4, 11)][:count]
+            if count == 2:
+                until = date(2027, 4, 5)
+                stop = f"fino al {until} escluso"
+    command = f"Crea routine Lettura {cadence} dal {dates[0]} alle {wall:%H:%M} {stop}"
+
+    def inventory() -> tuple[int, ...]:
+        with scene.admin() as conn:
+            row = conn.execute("""SELECT (SELECT count(*) FROM dante.routine),
+                (SELECT count(*) FROM dante.occurrence_generation),
+                (SELECT count(*) FROM dante.occurrence_checkpoint_operation),
+                (SELECT count(*) FROM dante.session)""").fetchone()
+            assert row
+            return tuple(row)
+
+    async with clients(scene) as (client, other):
+        before = inventory()
+        personal = await profile(other)
+        if count == 730:
+            _, refusal = await exchange_turn(
+                client, message(command.replace("730 volte", "731 volte"))
+            )
+            assert "Nessuna modifica" in refusal
+        if count == 105:
+            denied, clarify = await exchange_turn(
+                client,
+                message("Crea routine Ricerca ogni giorno dal 2028-02-29 alle 18 per un anno"),
+            )
+            assert "anniversario" in clarify
+            async with scene.factory.begin() as db:
+                blocked = await db.get(ChatTurnRow, denied.turn)
+                assert blocked
+                assert not blocked.timeline_action
+        preview, answer = await exchange_turn(client, message(command))
+        assert f"x {count} " in answer, answer
+        assert f"{dates[0]} → {dates[-1]}" in answer
+        assert f"{wall:%H:%M}" in answer
+        if until:
+            assert f"Fine esclusa {until}" in answer
+        assert inventory() == before
+        confirmation = message("Confermo serie", preview)
+        await lose_response(client, "chat/send", confirmation.model_dump(mode="json"))
+        boundary = until or dates[-1] + timedelta(days=1)
+        windows = [
+            (dates[0] + timedelta(days=i), min(boundary, dates[0] + timedelta(days=i + 62)))
+            for i in range(0, (boundary - dates[0]).days, 62)
+        ]
+        expected = (before[0] + 1, before[1] + count, before[2] + len(windows), before[3])
+        assert inventory() == expected
+        receipt, committed = await exchange_turn(client, confirmation, changed=True)
+        assert "Timeline aggiornata" in committed
+        assert await exchange_turn(client, confirmation, changed=True) == (receipt, committed)
+        _, again = await exchange_turn(client, message("Confermo serie", receipt))
+        assert "Nessuna" in again
+        assert inventory() == expected
+        async with scene.factory.begin() as db:
+            logged = await db.get(ChatTurnRow, receipt.turn)
+            assert logged
+            assert logged.timeline_action
+            bundle = Bundle.model_validate_json(logged.timeline_action)
+            assert bundle.state == "applied"
+            (created,) = bundle.steps
+            assert created.subject
+            assert created.recurrence_state
+        with scene.admin() as conn:
+            stored = conn.execute(
+                """SELECT g.governing_recurrence_state_ref,c.generated_date,c.generated_wall_time,c.zone_id,c.resolved_at
+                FROM dante.occurrence_generation g JOIN dante.occurrence_generation_calendar c USING(occurrence_ref)
+                WHERE g.source_native_ref=%s ORDER BY c.generated_date""",
+                (created.subject,),
+            ).fetchall()
+            assert stored == [
+                (
+                    created.recurrence_state,
+                    day,
+                    wall,
+                    zone.key,
+                    datetime.combine(day, wall, zone).astimezone(UTC),
+                )
+                for day in dates
+            ]
+            assert (
+                conn.execute(
+                    """SELECT start_date,end_date_exclusive FROM dante.occurrence_checkpoint_operation
+                WHERE source_native_ref=%s ORDER BY start_date""",
+                    (created.subject,),
+                ).fetchall()
+                == windows
+            )
+        assert await profile(client) == personal
+        assert await profile(other) == personal
+
+
+async def test_series_confirmation_cannot_suspend_a_replaced_recurrence(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dataclasses import replace
+    from datetime import time
+
+    from dante.modules.temporal.recurrence import CalendarRecurrence, RecurrenceApplication
+    from dante.modules.temporal.routine import RoutineApplication
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    actor = scene.ctx.self_person_ref
+    routines = RoutineApplication(scene.factory)
+    rules = RecurrenceApplication(scene.factory)
+    async with clients(scene) as (client, other):
+        proposal, _ = await exchange_turn(
+            client,
+            message("Crea routine Restauro ogni settimana dal 2090-03-07 alle 12 per 10 volte"),
+        )
+        await exchange_turn(client, message("Confermo serie", proposal), changed=True)
+        (item,) = [r for r in await routines.list(self_person_ref=actor) if r.title == "Restauro"]
+        preview, answer = await exchange_turn(other, message("Sospendi routine Restauro"))
+        assert "Sospendi" in answer
+        async with scene.factory.begin() as db:
+            prior = await db.get(ChatTurnRow, preview.turn)
+            assert prior
+            assert prior.timeline_action
+        original = await rules.get(
+            owner="routine", self_person_ref=actor, owner_ref=item.routine_ref
+        )
+        assert original
+        assert isinstance(original.recurrence, CalendarRecurrence)
+        updated = await rules.replace(
+            owner="routine",
+            self_person_ref=actor,
+            owner_ref=item.routine_ref,
+            operation_id="calendar:replace",
+            expected_material_state_ref=original.material_state_ref,
+            recurrence=replace(original.recurrence, wall_times=(time(15),)),
+        )
+        assert updated.recurrence.material_state_ref != original.material_state_ref
+        refused, reply = await exchange_turn(other, message("Confermo serie", preview))
+        assert "Nessuna modifica" in reply
+        assert (
+            await rules.get(owner="routine", self_person_ref=actor, owner_ref=item.routine_ref)
+            == updated.recurrence
+        )
+        (active,) = [
+            r
+            for r in await routines.list(self_person_ref=actor)
+            if r.routine_ref == item.routine_ref
+        ]
+        assert active.lifecycle_state == "active"
+        async with scene.factory.begin() as db:
+            row = await db.get(ChatTurnRow, refused.turn)
+            assert row
+            assert not row.timeline_action
+
+
+async def test_series_concurrent_confirmations_commit_one_revision(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from dante.modules.temporal.routine import RoutineApplication
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with clients(scene) as (first, second):
+        preview, answer = await exchange_turn(
+            first, message("Crea routine Prove ogni settimana dal 2090-03-07 alle 12 per 10 volte")
+        )
+        assert "x 10 " in answer
+        responses = await asyncio.gather(
+            *(
+                client.post(
+                    "chat/send", json=message("Confermo serie", preview).model_dump(mode="json")
+                )
+                for client in (first, second)
+            )
+        )
+        assert sorted(r.status_code for r in responses) == [200, 409]
+        (receipt,) = [
+            ChatReceipt.model_validate(r.json()) for r in responses if r.status_code == 200
+        ]
+        assert receipt.timeline_changed
+        async with scene.factory.begin() as db:
+            assert list(
+                await db.scalars(
+                    select(ChatTurnRow.turn_ref).where(ChatTurnRow.parent_ref == preview.turn)
+                )
+            ) == [receipt.turn]
+        (created,) = [
+            r
+            for r in await RoutineApplication(scene.factory).list(
+                self_person_ref=scene.ctx.self_person_ref
+            )
+            if r.title == "Prove"
+        ]
+        with scene.admin() as conn:
+            assert conn.execute(
+                """SELECT count(*), count(DISTINCT governing_recurrence_state_ref)
+                 FROM dante.occurrence_generation WHERE source_native_ref=%s""",
+                (created.routine_ref,),
+            ).fetchone() == (10, 1)
+            assert conn.execute(
+                "SELECT count(*) FROM dante.occurrence_checkpoint_operation WHERE source_native_ref=%s",
+                (created.routine_ref,),
+            ).fetchone() == (2,)

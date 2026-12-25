@@ -36,22 +36,45 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [prov
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
 | **Chat AI** | **723** | **272** | **2** | **298** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 19 | 16 | 50 | 50 | 0 |
-| **Conoscenza personale** | **183** | **19** | **16** | **89** | **59** | **0** |
-| **Totale** | **906** | **291** | **18** | **387** | **210** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 22 | 14 | 49 | 50 | 0 |
+| **Conoscenza personale** | **183** | **22** | **14** | **88** | **59** | **0** |
+| **Totale** | **906** | **294** | **16** | **386** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 162 | 6 | 77 | 2 | 0 | 85 |
-| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 19 | 6 | 78 | 36 | 0 | 120 |
+| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 22 | 4 | 77 | 36 | 0 | 117 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 66 | 0 | 122 | 81 | 0 | 203 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **291** | **18** | **387** | **210** | **0** | **615** |
+| **Totale** | **723** | **183** | **906** | **294** | **16** | **386** | **210** | **0** | **612** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="serie-consegna"></a>
+
+### Serie · calendario civile, ricevuta persa e doppia conferma
+
+**Prima del cambio.** Branch `codex/phase-2-ai`, base locale pulita `1eba3be9f61cccb7a34dd99dc943b2a1b5684685`. Per PK124–126 la [prova nativa](#serie-native) usa anni analoghi per la scrittura. Il confronto esatto 2027–2029 e i cambi d’ora sono unitari. Manca una prova unica su PostgreSQL che confronti anteprima, perdita della risposta dopo commit, replay, nuova conferma e inventario della serie. Attesi stato, riferimento, date e istanti UTC concordi, finestre contigue da massimo 62 date, una serie e nessuna sessione. Includere il 29 febbraio senza anniversario, i limiti giornalieri e settimanali del 47 e il rifiuto di 731. Tenere separata la derivazione personale di PK123. Il caso preesistente di anteprima superata crea un omonimo. Verificare anche la sostituzione effettiva della regola fra anteprima di sospensione e conferma, preservando la regola aggiornata e lo stato attivo. Con due conferme concorrenti da sessioni distinte sulla stessa anteprima, attendere un solo avanzamento della testa e una sola serie.
+
+**Candidato dopo la verifica.** Stessa implementazione della base. Il commit di questa sezione aggiunge prove di consegna su [chat autenticata](../../../apps/backend/tests/integration/database/test_chat_memory_delivery.py), due sessioni sintetiche, backend ASGI, PostgreSQL isolato. Per le date esatte l’orologio di Home è fissato al 25 dicembre 2026. Si perde la risposta nel client dopo il ritorno HTTP del server. La lettura di controllo usa riferimenti e revisioni della ricevuta e confronta le righe native prima e dopo il replay. Nessuna interruzione reale della rete.
+
+| ID | Esito osservato |
+|---|---|
+| PK124 · K45 | `test_series_delivery_reconciles_exact_civil_coordinates` dimostra 62/63 giorni, 9/10 e 100/101 settimane, 730 giorni e rifiuto di 731. Ogni anteprima lascia invariato il database. Dopo la conferma persa il primo inventario ha già una sola serie, tutte le date e le sole finestre contigue previste. Replay della stessa richiesta e nuova conferma lasciano invariato l’inventario, senza sessioni svolte o variazioni del profilo. |
+| PK125 · K45/47 | Stessa prova per il 4 gennaio 2027 alle 18 in Europe/Rome. Confrontate tutte le 105 date, gli orari locali, gli istanti UTC, lo stato della regola e le dodici finestre fino al 4 gennaio 2029 escluso. Ultima occorrenza 1 gennaio 2029. |
+| PK126 · K45 | Il 29 febbraio 2028 per un anno richiede di precisare la fine prima della conferma. Alle 02.30 del 21 marzo 2027, tre domeniche generano 21 marzo, 4 e 11 aprile. Con termine esclusivo 5 aprile ne restano due. Il 31 ottobre 2027 si osserva una sola coordinata alle 00.30 UTC. |
+| PK123/124 · K45 | `test_series_confirmation_cannot_suspend_a_replaced_recurrence` sostituisce la regola dal produttore dopo l’anteprima. La vecchia conferma lascia la nuova regola attiva. `test_series_concurrent_confirmations_commit_one_revision` usa due sessioni sulla stessa testa. Una risposta 200, una 409, un unico turno figlio, una serie e una revisione per dieci occorrenze su due finestre. L’effetto di concorrenza è verificato dall’esterno. Il caso `rollback_series` già presente interrompe dopo la seconda finestra e ricontrolla l’inventario. |
+
+**Esecuzione locale.** Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov`, log di lavoro in `temp/`.
+
+- `tests/test_recurrence_api_contract.py tests/test_occurrence_evaluator.py tests/unit/modules/intelligence/test_home_dialogue.py`, 149 superate, inclusi i confini 730/731 di API e dominio (`series-native.log`).
+- `tests/integration/database/test_{chat_memory_delivery,home_chat}.py -k 'series_delivery_reconciles or (calendar_edits_verify_every_receipt and series)'`, 18 superate, 86 escluse dal filtro (`series-delivery-final.log`). Include le undici varianti dopo il rafforzamento del confronto del profilo e la correzione del tipo dell’orologio di prova.
+- `tests/integration/database/test_chat_memory_delivery.py -k 'series_confirmation_cannot or series_concurrent'`, 2 superate, 44 escluse (`series-competition.log`). Ruff e formattazione sul file, mypy su 718 file senza errori.
+
+**Saldo.** PK124–126 verificati. Tappa 2 a 22 su 139. Totale storico 294 su 906. Per PK123 resta la prova del fallimento e recupero di una derivazione personale autorizzata dopo il commit nativo. Una serie da sola non autorizza quella derivazione. Non sono state eseguite E2E né B14.
 
 <a id="ingressi-durata"></a>
 
@@ -2315,7 +2338,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | --- | ---: | --- | --- | --- | --- |
 | [K43](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Comporre un candidato da tre tipi di ingresso | [Ingresso](#pk-ingresso) | [Tre ingressi per durate](#ingressi-durata), terzo produttore simulato. Estendere alle altre famiglie con identità e prove proprie. |
 | [K44](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Classificazione, autorizzazione e destinazione | [Salute](#pk-salute) | [Classificazione per stadio e uso massimo](#ingressi-durata) sulle durate. Estendere alle altre famiglie e alla raccolta protetta secondo D5. |
-| [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Scrittura e rilettura senza copie concorrenti | [Serie](#pk-serie) | Dimostrare una sola scrittura nativa con rilettura e derivazione personale indipendente in caso di guasto. |
+| [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Scrittura e rilettura senza copie concorrenti | [Serie](#pk-serie) | [Scrittura e ricevuta della serie](#serie-consegna), [rettifica manuale](#ingressi-durata). Resta il recupero separato della derivazione personale in caso di guasto. |
 | [K46](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Instradare una lettura per domanda | [Identità](#pk-identita) | Risolvere la domanda e la fonte corretta anche per serie omonime dopo ritiro della conversazione. |
 | [K47](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Avanzamento di una serie di attività | [Routine](#pk-routine) | Completare segmenti, eccezioni, pagine e rettifiche concorrenti. Distinguere sempre pratica ed esito. |
 | [K48](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Dal risultato al consumatore | [Routine](#pk-routine) | Controllare scopo, cache e versione fino al destinatario. Preservare il limite essenziale del risultato. |
@@ -2470,10 +2493,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK120](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–44 | [Ingresso](#pk-ingresso) | [Durate e comando autonomo](#ingressi-durata) · Stadio del campo a parità di quantità, due sessioni, ripetizione e correzione senza promozione personale. |
 | [PK121](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–45 | [Ingresso](#pk-ingresso) | [Durate e comando autonomo](#ingressi-durata) · Comando indipendente con veto IT/EN. Conferma ripetuta e scelta tra piani senza apprendimento. |
 | [PK122](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–45 | [Tempi](#pk-tempi) | [Durate e comando autonomo](#ingressi-durata) · Sessione manuale, lettura, pausa, correzione, replay e conflitto senza turni o modello. |
-| [PK123](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | Conferma perduta · Verificare anche la materializzazione da chat [osservata nella preparazione di PK10](#profilo-pagine). Provocare il fallimento della derivazione e recuperarla senza ricreare la serie. |
-| [PK124](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | Conteggi · Parità nativa e finestre verificate in parte. Completare le varianti con risposta persa e doppia conferma. |
-| [PK125](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IMPLEMENTED | K45/47 | [Serie](#pk-serie) | Due anni · Ricondurre alla stessa prova i 105 lunedì dal 4 gennaio 2027 al 4 gennaio 2029 escluso e la scrittura singola dopo conferma. |
-| [PK126](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IMPLEMENTED | K45 | [Serie](#pk-serie) | Anniversario · Consolidare la prova del 29 febbraio con le due varianti di cambio d’ora prima della conferma. |
+| [PK123](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | [Risposta persa e recupero della serie](#serie-consegna) verificati. Resta il guasto della derivazione autorizzata dopo commit e il suo recupero senza nuova serie. Mantenere il controllo sulla [materializzazione osservata](#profilo-pagine). |
+| [PK124](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K45 | [Serie](#pk-serie) | [Consegna della serie](#serie-consegna) · Finestre, soglie, risposta persa, conferme concorrenti, regola cambiata e ripristino atomico. |
+| [PK125](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K45/47 | [Serie](#pk-serie) | [Consegna della serie](#serie-consegna) · 105 lunedì verificati in PostgreSQL, una sola serie, nessun consuntivo. |
+| [PK126](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K45 | [Serie](#pk-serie) | [Consegna della serie](#serie-consegna) · Anniversario mancante e coordinate native di entrambi i cambi d’ora, anche a termine esclusivo. |
 | [PK127](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K46 | [Identità](#pk-identita) | Nuova chat · Risolvere due serie omonime dopo cancellazione della chat di creazione, anche su più pagine. |
 | [PK128](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K47 | [Routine](#pk-routine) | Istanza mancante · Unire nello stesso inventario assenza di attività collegata e singola parte non svolta. |
 | [PK129](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K47 | [Routine](#pk-routine) | Due tentativi · Rettificare proprio uno dei due tentativi dello stesso lunedì oltre il confine del periodo. |
