@@ -5720,6 +5720,15 @@
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
     {
+      "path": "apps/web/tests-browser/personal-controls/personal-controls.spec.ts",
+      "suite": "browser-fixture",
+      "contract_id": "AI-DIALOGUE",
+      "candidate_behavior": "private profile and notification controls in Chromium",
+      "purpose": "Exercise real component keyboard, focus, paging, correction, access changes and monitoring outcomes with isolated synthetic HTTP responses.",
+      "invariant": "A stale page, old account or removed value cannot reappear. A lost receipt cannot cause a second confirmation or a false capacity refusal.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/web/tests-browser/session-panel/session-panel.spec.ts",
       "suite": "browser-fixture",
       "contract_id": "T06",

@@ -26,32 +26,57 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alla [rettifica del mese](#rettifica-mese), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino ai [controlli nel browser](#controlli-browser), schema `20261224_229`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 240 | 2 | 113 | 129 | 0 |
+| [Scenari AC](#profili) | 484 | 242 | 0 | 113 | 129 | 0 |
 | [Varianti V](#varianti) | 50 | 20 | 0 | 26 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **266** | **4** | **302** | **151** | **0** |
+| **Chat AI** | **723** | **268** | **2** | **302** | **151** | **0** |
 | [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 9 | 21 | 55 | 50 | 0 |
-| **Conoscenza personale** | **183** | **9** | **21** | **94** | **59** | **0** |
-| **Totale** | **906** | **275** | **25** | **396** | **210** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 15 | 16 | 54 | 50 | 0 |
+| **Conoscenza personale** | **183** | **15** | **16** | **93** | **59** | **0** |
+| **Totale** | **906** | **283** | **18** | **395** | **210** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 152 | 13 | 80 | 2 | 0 | 95 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 160 | 6 | 79 | 2 | 0 | 87 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 15 | 6 | 82 | 36 | 0 | 124 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 64 | 0 | 124 | 81 | 0 | 205 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **275** | **25** | **396** | **210** | **0** | **631** |
+| **Totale** | **723** | **183** | **906** | **283** | **18** | **395** | **210** | **0** | **623** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="controlli-browser"></a>
+
+### Tappa 1 · Notifiche e Conoscenza personale nel browser
+
+**Scarto alla base `8b7c8fa5c1d3d135a20475c906f3ac25eea80b27` su `codex/phase-2-ai`.** AC05-16 e AC07-13, PK110/111/113/114/118/119. Mancano osservazioni nel browser del rifiuto certo rispetto alla perdita della conferma, delle pagine su revisione stabile e obsoleta, di ricerca e cambio account, della rettifica concorrente e della cancellazione da tastiera. Verificare anche la risposta tardiva, il contenuto accessibile, il focus e il numero di comandi. Componenti reali isolati con trasporto sintetico e prove separate dei servizi. Creare `apps/web/tests-browser/personal-controls/{index.html,fixture.tsx,personal-controls.spec.ts}` e la configurazione delle prove isolate, aggiornare tsconfig, registro dei test, gestione del focus in memory-settings e stili se necessario, documentazione del Profilo e 44. Nessuna cancellazione di file, modifica al contratto HTTP, E2E o B14.
+
+**Prima osservazione.** In Chromium a 360 × 740 il comando «Rimuovi dichiarazione» sostituisce la lista senza portare il focus su «Annulla». Alla conferma e al caricamento di altre voci scompaiono i pulsanti attivi. Riprodurre il rientro e la lettura delle voci successive senza toccare i testi. Nella prova di cambio account distinguere il valore privato delle 12 dall’ora di registrazione legittima del secondo profilo.
+
+**Instradamento delle regressioni.** Il gruppo WEB_BROWSER_FIXTURE in `tooling/verify-all-current-tests-local.sh` punta solo al pannello sessioni. Collegare entrambe le cartelle con `apps/web/playwright.fixtures.config.ts` mantenendo il comando specializzato e controllando la sola raccolta del gruppo. Nessuna esecuzione della validazione globale.
+
+**Esito locale sulla base indicata più incremento.** Il [Profilo](../../../apps/web/src/features/access/ui/memory-settings.tsx) conserva l’origine della conferma soltanto sulla stessa vista. Annullamento con Esc e ritorno al comando anche dopo il caricamento asincrono delle autorizzazioni. Dopo l’eliminazione il focus va su Cerca. Dopo il caricamento esplicito di un’altra pagina va al primo titolo aggiunto. Nessuna modifica alla creazione, ai testi o al numero delle voci in agenda. K42 resta aperto per gli altri stati e il riscontro quantitativo. Nessuna variazione di D1–D5 o autorità delle fonti.
+
+**Prove separate.** WSL Ubuntu, Node 24.19.0, [componenti in Chromium](../../../apps/web/tests-browser/personal-controls/personal-controls.spec.ts) con HTTP sintetico. Prima FAIL sul focus iniziale, poi sul ritorno alla riga. Corretti anche l’intercettazione degli asset, la distinzione tra due campi di ricerca, l’orario della fixture B e la risposta sintetica incompleta di Account. Riesame manuale degli alberi accessibili prodotti dal browser in `temp/personal-controls` su inventario, conflitto, ritiro, ricerca, cambio account, annullamento, salvataggio, pagina e cronologia. Stato «Modifiche salvate» senza allerta e senza ripetere il comando. Nessuna prova di sintesi vocale o dispositivo fisico. Il comportamento del server è esercitato separatamente con PostgreSQL 18.6 isolato, schema `20261224_229`. E2E e B14 NOT_RUN.
+
+```bash
+# apps/web
+node_modules/.bin/playwright test -c playwright.fixtures.config.ts personal-controls --output ../../temp/personal-controls --timeout 15000
+node_modules/.bin/vitest run src/app-shell/ui/{notification-confirmation,global-topbar}.test.tsx src/features/access/ui/memory-settings.test.tsx src/features/home/ui/ai-surface/chat-transport.test.ts src/features/home/ui/home-page.test.tsx
+# apps/backend
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_turn_results.py
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_{private_watch,chat_memory_delivery,personal_memory}.py -k 'test_private_watch or test_chat_memory_delivery or profile_lists_every_field or profile_search or pagination or protected_source_cannot or health_permission_routes'
+```
+
+PASS 13 Chromium, 120 Vitest, 16 unitari e 55 PostgreSQL (100 esclusi). Log locali `temp/t1-controls-{browser,vit,results,postgres}.log`. ESLint, Prettier, TypeScript e sintassi Bash PASS. Raccolta isolata con `--list` di 17 casi su due file, di cui quattro del pannello sessioni solo censiti. Da 152 a 160 verificati nella tappa, AI 268, conoscenza 15, insieme 283. Nessuna riapertura.
 
 <a id="validazione-dizionario"></a>
 
@@ -993,7 +1018,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC05-13](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-06 | VERIFIED | [B07](#esito-b07) · Account differente e ID inesistente indistinguibili. Correzione del termine e invalidazione della presa precedente. |
 | [AC05-14](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | VERIFIED | [B07](#centro-notifiche) · Due lettori della stessa card dopo D e nuova verifica negativa. Due sessioni web per la stessa scheda, stato di lettura condiviso e verifica manuale distinta. |
 | [AC05-15](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-04 | VERIFIED | [Esposizione e silenzio](#ritiro-suggerimenti) · Nessuna preferenza o deduzione implicita. |
-| [AC05-16](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03 | IMPLEMENTED | [Rifiuto di capacità](#monitoraggio-capacita) · NO_WINDOW conservato, HTTP 409 watch.capacity, nessun incarico. Esito esplicito nelle due lingue verificato nel componente. Resta la prova in browser reale. |
+| [AC05-16](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03 | VERIFIED | [Chromium](#controlli-browser) · [Rifiuto](#monitoraggio-capacita) · 409 esplicito IT/EN dopo un’unica conferma, nessun incarico o avviso. |
 | [AC05-17](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-01 | VERIFIED | [Home e ora locale](#tempo-chiarimenti) · Inizio, fine e termine di monitoraggio nei due cambi di ora. Nessuna scelta automatica. Lettura separata conservata. |
 | [AC05-18](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-05 | VERIFIED | [B07](#esito-b07) · Versione, generazione e storia non ammesse. Ripresa compatibile con una sola responsabilità. |
 | [AC05-19](../../architecture/ai/43-low-level-design/05-accettazione.md#casi) | C05-03, C05-05 | VERIFIED | [B07](#esito-b07) · Rifiuto alle 13.50, sette slot prima di D, una lacuna e nessuna ottava osservazione. |
@@ -1057,7 +1082,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC07-10](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06 | VERIFIED | [B03](#esito-b03) · Due letture, ordine inverso, doppioni, risultato estraneo e conflitto. |
 | [AC07-11](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06, C07-07 | VERIFIED | [B03](#esito-b03) · Copertura incompleta distinta da assenza, con e senza avviso. |
 | [AC07-12](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-06, C07-07 | VERIFIED | [Revisione e riconciliazione](#monitoraggio-riscontro) · Esito obsoleto escluso dal compositore. Ricevuta v1 tardiva, rilettura v2 e stop sulla v2. Concorrenza PostgreSQL e client con trasporto simulato. |
-| [AC07-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07 | IMPLEMENTED | [Recupero](#monitoraggio-riscontro) · Incertezza e stop qualificati in componente, proiezione IT/EN e PostgreSQL. Resta la prova unitaria del percorso nel browser reale. |
+| [AC07-13](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07 | VERIFIED | [Chromium](#controlli-browser) · [Recupero](#monitoraggio-riscontro) · Risposta persa, incertezza e stop in Cronologia. Una sola conferma. |
 | [AC07-14](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-07, C07-08 | VERIFIED | [Ritiro in consegna](#monitoraggio-esposizione) · Accesso al turno, controllo dell’incarico e visibilità della scheda indipendenti. Revoca tra verifica e consegna su PostgreSQL. |
 | [AC07-15](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-01, C07-04 | IN PROGRESS | [Compositore IT/EN](#monitoraggio-riscontro) · Avviso al rilevamento o riepilogo finale con profilo sconosciuto. La Home pubblica offre solo il profilo ammesso di 15 minuti o canale indisponibile. Manca una sorgente distinta di profilo incerto. |
 | [AC07-16](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac07) | C07-04, C07-08 | VERIFIED | [Ripetizione il giorno dopo](#ripetizione-domani) · Autorità riletta, stato storico e corrente separati, nuova domanda sulla stessa chiave respinta. |
@@ -2226,16 +2251,16 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK107](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IN PROGRESS | K37 | [Confronto](#pk-confronto) | Neutralità E2 · Combinare posizione costante e perdita del vantaggio rimuovendo una settimana. |
 | [PK108](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IN PROGRESS | K35/37 | [Confronto](#pk-confronto) | Programma imposto · Simulare preselezione e pratica reale separata, nessun voto. |
 | [PK109](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 5 | IN PROGRESS | K38 | [Confronto](#pk-confronto) | Contaminazione · Escludere radici comuni e dichiarare copertura e casi comuni a parità di astensione. |
-| [PK110](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IMPLEMENTED | K39 | [Profilo](#pk-profilo) | [104 campi, 25+1 attività](#profilo-pagine) · API, chat e componente verificati. Rimane il controllo assistivo sul browser. |
-| [PK111](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IMPLEMENTED | K40 | [Profilo](#pk-profilo) | [Ricerca](#ricerca-profilo) · Parità e inserimento su ordine nativo. Rimane il controllo assistivo sul browser. |
+| [PK110](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | VERIFIED | K39 | [Profilo](#pk-profilo) | [Chromium](#controlli-browser) · [Profilo e chat](#profilo-pagine) · 104 campi, 25+1 attività e riepilogo limitato. |
+| [PK111](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | VERIFIED | K40 | [Profilo](#pk-profilo) | [Chromium](#controlli-browser) · [Ordine](#ricerca-profilo) · Parità e inserimento su PostgreSQL, seconda pagina obsoleta respinta anche in Chromium. |
 | [PK112](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IN PROGRESS | K40 | [Profilo](#pk-profilo) | [Pagine](#confini-pagine) · Scadenza per settimana e attivazione nella stessa settimana. Filtro per stato rinviato. |
-| [PK113](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IMPLEMENTED | K40 | [Accesso](#pk-accesso) | [Ricerche equivalenti](#profilo-isolamento) · Confronto server e componente. Rimane il controllo assistivo sul browser. |
-| [PK114](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IMPLEMENTED | K41 | [Profilo](#pk-profilo) | [Confronto](#confronto-pk114) e [Home](#consegna-pk22) · Prove su componente e HTTP con PostgreSQL. Resta il browser reale. |
+| [PK113](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | VERIFIED | K40 | [Accesso](#pk-accesso) | [Chromium](#controlli-browser) · Stesso risultato accessibile con e senza il termine nella fonte esclusa. |
+| [PK114](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | VERIFIED | K41 | [Profilo](#pk-profilo) | [Chromium](#controlli-browser) · Bozza e valore corrente prima e dopo 409 o segnale Home, entrambi nascosti al ritiro. |
 | [PK115](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | TODO | K41 | [Profilo](#pk-profilo) | [Rinvio del proprietario](#ricerca-profilo) · Nessuna selezione multipla. All’attivazione vincolare anteprima e revisione all’insieme originario. |
 | [PK116](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 4 | IN PROGRESS | K41 | [Ripresa](#pk-ripresa) | Pulizia interrotta · Dimostrare interdizione immediata, ripresa e stato pendente osservabile. |
 | [PK117](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 4 | TODO | K41 | [Profilo](#pk-profilo) | Esportazione · Invalidare il pacchetto preparato prima del ritiro e ricostruire solo contenuti leciti. |
-| [PK118](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IMPLEMENTED | K42 | [Profilo](#pk-profilo) | [Cambio sessione](#profilo-isolamento) · Ricerca, editor, seconda pagina e dettaglio autorizzazioni provati nel componente. Resta la verifica assistiva reale. |
-| [PK119](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | IN PROGRESS | K42 | [Profilo](#pk-profilo) | Accessibilità · Verificare tastiera e larghezza ridotta fino a rimozione e nuova pagina. |
+| [PK118](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | VERIFIED | K42 | [Profilo](#pk-profilo) | [Chromium](#controlli-browser) · Cambio account con ricerca, editor, autorizzazioni e seconda pagina in volo. Nessun dato tardivo nella vista corrente. |
+| [PK119](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | VERIFIED | K42 | [Profilo](#pk-profilo) | [Chromium](#controlli-browser) · 360 × 740, tastiera, annullamento e rientro, eliminazione unica, stato e primo titolo della pagina aggiunta. |
 
 #### PK120 · Revisione e integrazione
 

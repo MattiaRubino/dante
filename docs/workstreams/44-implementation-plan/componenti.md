@@ -6,6 +6,8 @@
 
 ## Completamento integrato · [stato e prove](registro.md#completamento)
 
+[Notifiche e Profilo in Chromium](registro.md#controlli-browser) usano i componenti dell’applicazione con trasporto controllato. Le conferme restano locali alla vista, la ricevuta e la revisione provengono dal titolare. [Navigazione nel Profilo](../../frontend/app-shell/memory.md).
+
 G04, G23 e G25. [Home](../../../apps/backend/src/dante/modules/chat/history.py) distingue la proposta storica dalla conferma della singola occorrenza. La ricevuta del titolare deve coincidere per turno, proposta e stato materiale. Una discordanza dà `uncertain`. Il riscontro non conferma, non pubblica e non segna la scheda come letta. [Invio](../../../apps/backend/src/dante/modules/chat/api.py) e [recupero](produttori.md#piano-b11) condividono la decisione di pubblicazione.
 
 G04–05 e G17. [Il proprietario della memoria](../../../apps/backend/src/dante/modules/memory/owner.py) registra l’esito storico della modifica nella medesima transazione con la [220](../../database/dictionary/tables/memory_receipt.json). Il [trasporto](../../../apps/web/src/features/home/ui/ai-surface/remote.ts) permette la rilettura di Memoria anche dopo perdita della risposta. Le modifiche in preparazione conservano la revisione scelta.

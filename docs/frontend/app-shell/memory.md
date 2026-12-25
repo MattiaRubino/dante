@@ -32,6 +32,8 @@ Per ogni attività la vista indica durata in minuti e fascia oraria, regola di b
 
 Il cambio di account, di sessione o di sezione tra profilo e memoria delle chat chiude la bozza e l’eventuale conferma precedente. Una risposta tardiva della vecchia sessione non può ripopolare il nuovo editor. Anche lo stato di attesa e il messaggio di salvataggio appartengono alla sessione che ha avviato il comando. Un cambio di sessione lascia utilizzabili i comandi della nuova finestra.
 
+Quando apri una conferma di rimozione con la tastiera, il focus parte da «Annulla». Tab e Maiusc+Tab restano sui comandi della conferma. Prima dell’invio, Esc annulla e torna al comando di partenza se la vista è ancora la stessa. Dopo la rimozione puoi ripartire da «Cerca». «Mostra altre attività» porta al primo titolo aggiunto all’elenco delle preferenze. La navigazione nel Profilo non cambia l’agenda.
+
 ## Dichiarazioni, deduzioni e divieti
 
 Dante valuta le nuove informazioni personali ordinarie senza chiederti di attivare la raccolta. Ogni informazione personale salvata rimane nel profilo anche se elimini la chat. Il contenuto occasionale resta nella conversazione. I divieti esistenti continuano a valere. Un’eventuale disattivazione precedente delle dichiarazioni è conservata come blocco della famiglia interessata. Nessun recupero retroattivo.
