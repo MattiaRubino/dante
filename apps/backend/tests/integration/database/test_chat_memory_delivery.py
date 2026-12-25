@@ -610,13 +610,34 @@ async def test_one_off_duration_checks_occupancy_again_at_revision_and_confirmat
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     paid = metafunc.config.getoption("--home-delivery-openai-usd", default=None) == "0.10"
     probe = metafunc.config.getoption("--home-delivery-probe", default=None)
+    if "structured_mode" in metafunc.fixturenames:
+        profiles = ["availability", "move", "memory", "availability-en", "move-en", "memory-en"]
+        metafunc.parametrize(
+            "structured_mode",
+            ["live-" + probe]
+            if paid and probe in profiles
+            else [
+                *profiles,
+                "race",
+                "missing",
+                "revoked",
+                "disabled",
+                "rollback",
+                "wrong-scope",
+                "series",
+                "capacity",
+                "withdrawn",
+                "preview",
+            ],
+        )
+        return
     if "live_title" in metafunc.fixturenames:
         metafunc.parametrize("live_title", [False, True] if paid and probe == "title" else [False])
         return
     if "transport_mode" not in metafunc.fixturenames:
         return
     modes = [("simulated", False), ("simulated", True)]
-    if paid and probe != "title":
+    if paid and probe in {"color", "evidence"}:
         modes.append(("openai", probe == "evidence"))
     metafunc.parametrize(("transport_mode", "evidence"), modes)
 
@@ -848,7 +869,359 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
                 assert isinstance(detail.reading, LimitPart)
                 assert detail.reading.reason == "needs_input"
                 assert not detail.offer
+        for unsupported in (
+            "Trova 45 minuti di fila domani dalle 15 alle 18 solo se il laboratorio apre",
+            "Find 35 consecutive minutes tomorrow from 3 pm to 6 pm. Only if the workshop is closed.",
+            "Preferisco 45 minuti per Ceramica se non piove.",
+            "Puoi spostare soltanto Restauro del 2090-03-07 alle 14:30? A condizione che non piova.",
+        ):
+            receipt, _ = await exchange_turn(client, message(unsupported))
+            async with scene.factory.begin() as db:
+                row = await db.get(ChatTurnRow, receipt.turn)
+                assert row
+                assert not row.timeline_action
+                assert row.charge == 0
         assess.assert_not_awaited()
         await exchange_turn(client, message(query + ". Non spostare niente."))
         assess.assert_awaited_once()
         transport.assert_not_awaited()
+
+
+async def test_structured_delivery(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, structured_mode: str
+) -> None:
+    import json
+
+    from tests.integration.database.test_occurrence_adoption import DAY, NEXT, seed
+
+    from dante.modules.chat import move_receipt, service
+    from dante.modules.chat.diagnostics import Signal, record
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.application.interpretation_profiles import Profile
+    from dante.modules.temporal.availability import personal_day
+    from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow
+
+    signals: list[Signal] = []
+
+    def observe(signal: Signal) -> None:
+        if signal.name.startswith("P2_"):
+            signals.append(signal)
+        record(signal)
+
+    monkeypatch.setattr(service, "record", observe)
+    live = structured_mode.startswith("live-")
+    case = structured_mode.removeprefix("live-")
+    language = "en" if case.endswith("-en") else "it"
+    en = language == "en"
+    case = case.removesuffix("-en")
+    queries = {
+        "availability": (
+            "Find 45 consecutive minutes tomorrow from 3 pm to 6 pm. Do not move anything."
+            if en
+            else "Trova 45 minuti di fila domani dalle 15 alle 18. Non spostare niente.",
+            Profile.AVAILABILITY,
+            "ask duration continuous day window_start window_end forbid_move",
+        ),
+        "move": (
+            f"Could you reschedule just Inglese on {NEXT} to 11:30?"
+            if en
+            else f"Puoi spostare soltanto Inglese del {NEXT} alle 11:30?",
+            Profile.MOVE,
+            "move one_occurrence target new_start",
+        ),
+        "memory": (
+            "I prefer 45 minutes in the evening for Ceramica"
+            if en
+            else "Preferisco 45 minuti la sera per Ceramica",
+            Profile.MEMORY,
+            "attitude duration period target",
+        ),
+    }
+    query, kind, roles = queries.get(case, queries["memory"])
+    if case == "wrong-scope":
+        query, kind, roles = queries["availability"]
+    if case in {"preview", "series", "capacity"}:
+        query, kind, roles = queries["move"]
+        query += " Non toccare la serie."
+        roles += " protect_series"
+    if case == "preview":
+        query += " Poi avvisami qui nel pannello. Anzi, fammi solo vedere cosa cambierebbe."
+        roles += " panel_after_success preview_only"
+    if case == "capacity":
+        from dataclasses import replace
+        from datetime import UTC, datetime
+
+        from dante.modules.intelligence.application import interpretation_routes as routes
+        from dante.modules.intelligence.application.interpretation import prepare_view
+        from dante.modules.intelligence.application.turn_graph import prepare
+
+        def measured(text: str) -> int:
+            turn = prepare(
+                text,
+                request=uuid7(),
+                owner=uuid7(),
+                branch=uuid7(),
+                revision=1,
+                accepted=datetime.now(UTC),
+                zone="Europe/Rome",
+                locale="it",
+            )
+            projection = routes.build(turn)
+            assert projection
+            return len(
+                prepare_view(projection.masked(), kind, uuid7(), routes._LIMITS, allowed=True).wire
+            )
+
+        ceiling = measured(queries["move"][0])
+        assert measured(query) > ceiling
+        monkeypatch.setattr(routes, "_LIMITS", replace(routes._LIMITS, input_bytes=ceiling))
+    rolled_back = False
+    if case == "rollback":
+        from typing import Any
+
+        from dante.modules.chat import interpretation
+        from dante.modules.memory.owner import MemoryConflictError, apply
+
+        async def rollback(*args: Any, **kwargs: Any) -> None:
+            nonlocal rolled_back
+            await apply(*args, **kwargs)
+            rolled_back = True
+            raise MemoryConflictError
+
+        monkeypatch.setattr(interpretation, "apply", rollback)
+    manifest = home_gateway.interpretation(kind, language)
+    packets: list[ChatRequest] = []
+    actual = home.exchange
+    if kind is Profile.MOVE:
+        await seed(scene)
+        async with scene.factory.begin() as db:
+            days = [await personal_day(db, scene.ctx, d) for d in (DAY, NEXT)]
+    target = uuid7()
+    if kind is Profile.MEMORY:
+        with scene.admin() as conn:
+            conn.execute("INSERT INTO dante.activity VALUES (%s)", (target,))
+            conn.execute(
+                "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,%s,now())",
+                (target, scene.ctx.self_person_ref, "Ceramica"),
+            )
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        body = home.payload(packet)
+        assert not packets
+        assert packet.composition == manifest.digest
+        assert body["tools"] == []
+        assert body["store"] is False
+        assert "text" in body
+        assert len(packet.messages) == 2
+        text = packet.messages[-1].content
+        assert all(
+            word not in text
+            for word in (
+                "Inglese",
+                "Ceramica",
+                "11:30",
+                "45",
+                "pranzo",
+                "martedì",
+                "lunch",
+                "sera",
+                "evening",
+                str(NEXT),
+            )
+        )
+        wire = json.loads(text)
+        assert wire["profile"] == kind
+        anchors = []
+        for piece, role in zip(wire["segments"], roles.split(), strict=True):
+            anchor = {"segment": piece["segment"], "role": role, "quote": piece["text"]}
+            if kind is not Profile.MEMORY:
+                anchor["applies_to"] = (
+                    "followup"
+                    if role == "panel_after_success"
+                    else "change"
+                    if kind is Profile.MOVE
+                    else "both"
+                    if role == "forbid_move"
+                    else "query"
+                )
+            anchors.append(anchor)
+        assert home.rate(packet.model).ceiling(home.INPUT, home.OUTPUT) <= Decimal("0.10")
+        packets.append(packet)
+        if live:
+            return await actual(packet)
+        if case == "race":
+            await exchange_turn(other, message("Per Ceramica preferisco 25 minuti"))
+        if case == "missing":
+            anchors.pop()
+        if case == "preview":
+            assert anchors.pop()["role"] == "preview_only"
+        if case == "series":
+            # Schema-valid proposal treats both scope restrictions as irrelevant.
+            for anchor in anchors:
+                if anchor["role"] in {"one_occurrence", "protect_series"}:
+                    anchor.update(role="other", applies_to="neither")
+        if case == "wrong-scope":
+            anchors[-1]["applies_to"] = "query"
+        obj_change = "retract" if case == "withdrawn" else "declare"
+        if case == "revoked":
+            monkeypatch.delenv("DANTE_UAT_INTERPRETATION_ROUTES")
+        obj: dict[str, object] = {"profile": kind}
+        if kind is Profile.MEMORY:
+            obj.update(
+                claims=[
+                    {"local": "a", "kind": "preference", "act": obj_change, "anchors": anchors}
+                ],
+                links=[],
+            )
+        else:
+            obj.update(parts=anchors)
+        return home.parse_response(
+            {
+                "model": packet.model,
+                "service_tier": "default",
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": json.dumps(obj)}],
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 60,
+                    "output_tokens": 30,
+                    "total_tokens": 90,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens_details": {"reasoning_tokens": 2},
+                },
+            },
+            packet.model,
+        )
+
+    monkeypatch.setattr(home, "exchange", exchange)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv(
+        "DANTE_UAT_INTERPRETATION_ROUTES", manifest.digest if case != "disabled" else "0" * 64
+    )
+    if live:
+        monkeypatch.setenv(
+            "DANTE_UAT_CHAT_KEY_FILE", str(Path.home() / ".config/dante/secrets/openai-api-key")
+        )
+    else:
+        monkeypatch.setattr(home, "credential", lambda: "unused")
+    async with clients(scene) as (client, other):
+        prior, _ = await exchange_turn(client, message("Ogni martedì pranzo alle 13"))
+        before = await profile(other)
+        assert not packets
+        cmd = message(query, prior).model_copy(update={"language": language})
+        await lose_response(client, "chat/send", cmd.model_dump(mode="json"))
+        if case == "race":
+            replay = await client.post("chat/send", json=cmd.model_dump(mode="json"))
+            assert replay.status_code == 200
+            receipt = ChatReceipt.model_validate(replay.json())
+            assert receipt.state == "stopped"
+            answer = ""
+        else:
+            receipt, answer = await exchange_turn(client, cmd)
+            assert await exchange_turn(client, cmd) == (receipt, answer)
+        assert "segments" not in answer
+        assert "claims" not in answer
+        after = await profile(other)
+        async with scene.factory.begin() as db:
+            row = await db.get(ChatTurnRow, receipt.turn)
+            assert row
+            assert row.question == query
+            attempts = list(
+                await db.scalars(
+                    select(ChatAttemptRow).where(ChatAttemptRow.turn_ref == receipt.turn)
+                )
+            )
+            expected = {
+                "disabled": Signal.P2_UNAVAILABLE,
+                "capacity": Signal.P2_UNAVAILABLE,
+                "race": Signal.P2_STALE,
+                "revoked": Signal.P2_STALE,
+                "missing": Signal.P2_INVALID,
+                "wrong-scope": Signal.P2_INVALID,
+                "withdrawn": Signal.P2_INVALID,
+                "series": Signal.P2_INVALID,
+                "rollback": Signal.P2_CONFLICT,
+            }
+            assert signals == [expected.get(case, Signal.P2_MATCH)]
+            if case in {"disabled", "capacity"}:
+                if case == "capacity":
+                    assert not row.timeline_action
+                    assert row.charge == 0
+                    assert days == [await personal_day(db, scene.ctx, d) for d in (DAY, NEXT)]
+                    assert not await db.scalar(select(PlanMoveReceiptRow))
+                assert not attempts
+                assert not packets
+                assert after == before
+                return
+            assert len(packets) == 1
+            (attempt,) = attempts
+            assert attempt.outcome == "completed"
+            assert attempt.route == manifest.digest
+            assert attempt.charge > 0
+            if live:
+                print(  # noqa: T201
+                    "HOME_PROFILE",
+                    case,
+                    language,
+                    attempt.model,
+                    attempt.input_tokens,
+                    attempt.output_tokens,
+                    attempt.charge,
+                )
+            if kind is Profile.MOVE:
+                assert days == [await personal_day(db, scene.ctx, d) for d in (DAY, NEXT)]
+                assert not await db.scalar(select(PlanMoveReceiptRow))
+                assert not await move_receipt.cards(db, scene.ctx, 3600)
+            if case == "preview":
+                assert "Simulazione" in answer
+                assert "Notifiche" not in answer
+            if case == "availability":
+                assert row.availability_receipt, answer
+                assert not row.timeline_action
+                assert after == before
+            elif case == "preview":
+                assert "11:30" in answer, answer
+                assert not row.timeline_action
+                assert after == before
+            elif case == "move":
+                assert "11:30" in answer
+                assert row.timeline_action
+                assert after == before, answer
+            elif case == "memory":
+                assert after.entries, answer
+                (entry,) = after.entries
+                assert entry.target == target
+                assert {f.dimension: f.minutes or f.period for f in entry.fields} == {
+                    "minutes": 45,
+                    "period": "evening",
+                }
+            elif case == "race":
+                assert [f.minutes for e in after.entries for f in e.fields] == [25]
+            else:
+                assert after == before
+                assert not row.timeline_action
+                assert not row.availability_receipt
+                assert rolled_back == (case == "rollback")
+        if case == "memory" and not live:
+            # D1 applies to the validated source even after its transcript disappears.
+            page = (await client.post("chat/window", json={"id": str(cmd.id)})).json()
+            removed = await client.post(
+                "chat/change",
+                json={
+                    "id": str(cmd.id),
+                    "turn": page["head"],
+                    "revision": page["item"]["revision"],
+                    "action": "delete",
+                },
+            )
+            assert removed.status_code == 200
+            assert (await profile(other)).entries == after.entries
+            assert len(packets) == 1
+        if case == "move":
+            await exchange_turn(client, message("Confermo", receipt), changed=True)
+            assert len(packets) == 1

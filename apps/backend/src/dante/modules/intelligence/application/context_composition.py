@@ -1,8 +1,10 @@
 """One projection per destination. No raw material in exposure receipts."""
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from hashlib import sha256
 from threading import Lock
 from uuid import UUID, uuid7
 
@@ -12,6 +14,7 @@ from ..contracts.retrieval import RetrievalPlan
 from .conversation import Selection
 from .dialogue import Turn
 from .gateway import Manifest
+from .interpretation_profiles import Profile, response_format
 
 
 @dataclass(frozen=True, slots=True)
@@ -311,6 +314,27 @@ class Composition:
             for item in document.control_profiles
             if item.partition(":")[0] in {"tool-choice", "schema", "output", "history", "estimator"}
         )
+        structured = p.purpose in Profile
+        output_mode = "text-only-v1"
+        history = "branch-v2"
+        treatment = "home-authorized-branch"
+        schema = "none"
+        if structured:
+            if (
+                len(self.fragments) != 1
+                or self.selection.refs
+                or self.selection.pairs
+                or profile.validator != "anchors-v1"
+            ):
+                return None
+            output_mode = p.purpose
+            history = "current-only"
+            treatment = "masked-constituents-v1"
+            schema = sha256(
+                json.dumps(
+                    response_format(Profile(p.purpose)), sort_keys=True, separators=(",", ":")
+                ).encode()
+            ).hexdigest()
         modes = frozenset(harness.feature_modes)
         # This consumer has no tool protocol. An orphan result, provider-side
         # source, schema, or stateful continuation needs a different admission.
@@ -326,14 +350,14 @@ class Composition:
             or frozenset(document.feature_modes) != modes
             or {
                 "tool-choice:none",
-                "schema:none",
-                "output:text-only-v1",
-                "history:branch-v2",
+                f"schema:{schema}",
+                f"output:{output_mode}",
+                f"history:{history}",
                 "estimator:utf8-envelope-v1",
             }
             != controls
             or profile.audience not in document.provider_binding_definitions[0].security_profiles
-            or profile.history != "branch-v2"
+            or profile.history != history
             or type(size) is not int
             or size < sum(f.size_bytes or 0 for f in self.fragments)
         ):
@@ -345,9 +369,9 @@ class Composition:
             not self.faithful()
             or not self.audience.admits(p, self.fragments, now)
             or profile.purpose != p.purpose
-            or profile.data_class != "home-authorized-branch"
+            or profile.data_class != treatment
             or profile.tokenizer != "utf8-envelope-v1"
-            or profile.output_profile != "text-only-v1"
+            or profile.output_profile != output_mode
             or size <= 0
             or size > profile.input_bytes
             or not volume.fits(p.resource_constraints, profile.combined_tokens, output, 0)

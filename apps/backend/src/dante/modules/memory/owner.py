@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.interpretation_profiles import Profile
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
 from dante.modules.temporal.availability_guard import lock_roots
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
@@ -21,6 +22,7 @@ from dante.platform.database.mappings.application_context import (
 from dante.platform.database.mappings.chat import (
     ActivityPreferenceRow as Rule,
 )
+from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import (
     ChatConversationRow as Conversation,
 )
@@ -150,6 +152,9 @@ async def _verify_proposal(
     if command.scheduled_for and command.scheduled_for <= now:
         raise MemoryConflictError
     turn = approval.turn
+    proof = approval.proof if isinstance(approval, DirectPreference) else None
+    if proof and proof.projection.profile is not Profile.MEMORY:
+        raise MemoryConflictError
     if isinstance(approval, DirectPreference):
         if (
             command.action != "EDIT"
@@ -206,7 +211,20 @@ async def _verify_proposal(
                 Conversation.archived.is_(False),
                 Turn.turn_ref == source_ref,
                 Turn.status == "completed",
-                Turn.model == "boundary",
+                (
+                    select(Attempt.attempt_ref)
+                    .where(
+                        Attempt.turn_ref == Turn.turn_ref,
+                        Attempt.model == Turn.model,
+                        Attempt.attempt_ref == proof.attempt,
+                        Attempt.ordinal == 1,
+                        Attempt.route == proof.digest,
+                        Attempt.outcome == "completed",
+                    )
+                    .exists()
+                    if proof
+                    else Turn.model == "boundary"
+                ),
                 Turn.source_ref.is_(None),
                 Turn.quote_ref.is_(None),
                 Turn.quotation.is_(None),
@@ -235,6 +253,13 @@ async def _verify_proposal(
         zone=command.zone,
         locale=original.request_language,
     )
+    if proof:
+        if pair or original.timeline_action:
+            raise MemoryConflictError
+        try:
+            source = proof.for_owner(source)
+        except ValueError as exc:
+            raise MemoryConflictError from exc
     previous = await db.get(Turn, original.parent_ref) if original.parent_ref else None
     instruction = await bands.contextual(db, account, person, turn.branch, source.text, previous)
     if command.scheduled_for and (instruction or period_revision(source.text)):

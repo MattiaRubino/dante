@@ -4,6 +4,10 @@
 
 Il confronto storico usa lo studio di origine. Per il lavoro corrente seguire il [registro del candidato](../../../workstreams/44-implementation-plan/registro.md). Nel confronto usare i documenti del candidato per le decisioni successive esplicite. Un esempio superato non modifica per implicito un requisito storico. Una proposta del 45 non modifica il contratto di implementazione finché non viene accettata.
 
+## Raccordo fra interpretazione e adozione
+
+Il [43](../../ai/43-low-level-design/regia-modelli.md#profili) governa la vista esterna e la riconciliazione delle parole. Il [46](../46-personal-knowledge-lld/12-ammissione-famiglie.md) governa ammissibilità, conflitto e persistenza. Nel [44](../../../workstreams/44-implementation-plan/registro.md#regia-profili) distinguere per ciascun ingresso il tentativo, il risultato verificato, l’effetto locale e la rilettura. Una preferenza di attività confermata dal riscontro sul testo non dimostra l’ammissione di altre famiglie né la composizione di ingressi diversi richiesta da K43.
+
 ## Raccordo applicativo per le letture della chat
 
 Nel percorso [PK02](../46-personal-knowledge-lld/03-accettazione.md), la [ricerca per titolo](../../../../apps/backend/src/dante/modules/chat/timeline_titles.py) chiede al calendario personale orari verificabili. Ogni filtro richiede un riscontro distinto nello stesso titolo. Il titolo non attesta competenza, presenza o diritto di partecipare. Il [confronto dei corsi](../../../../apps/backend/src/dante/modules/chat/courses.py) conserva la responsabilità della sua vista operativa. Una lettura letterale non genera quella vista.

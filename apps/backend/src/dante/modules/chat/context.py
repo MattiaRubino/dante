@@ -48,15 +48,17 @@ class Acquisition:
     retrieval: RetrievalPlan
 
 
-def acquisition(q: ChatSend, owner: UUID, work_id: UUID) -> Acquisition:
+def acquisition(
+    q: ChatSend, owner: UUID, work_id: UUID, *, purpose: str = "dialogue"
+) -> Acquisition:
     needs = (uuid7(), uuid7())
     contract = ContextPlan(
         uuid7(),
         1,
         work_id,
         1,
-        "authorized dialogue",
-        "dialogue",
+        "authorized dialogue" if purpose == "dialogue" else "interpret masked current turn",
+        purpose,
         str(owner),
         RealityScope(RealityScopeKind.OPEN_WORLD_ASSERTION),
         str(q.id),

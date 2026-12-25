@@ -28,6 +28,7 @@ class ChatRequest:
     model: str
     messages: tuple[Message, ...]
     max_tokens: int
+    composition: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,7 +120,14 @@ class ChatAdapter:
         for pair in request.history:
             messages.extend((Message("user", pair.user), Message("assistant", pair.assistant)))
         messages.append(Message("user", request.rendered_input))
-        wire = ChatRequest(request.provider_model, tuple(messages), request.max_output_tokens)
+        digest = (
+            request.route_config_identity.content_sha256
+            if self.home_route and self.home_route.identity.revision.startswith("home-interpret-")
+            else None
+        )
+        wire = ChatRequest(
+            request.provider_model, tuple(messages), request.max_output_tokens, digest
+        )
         try:
             if self.authorize and (
                 not await self.authorize(request) or datetime.now(UTC) >= request.deadline

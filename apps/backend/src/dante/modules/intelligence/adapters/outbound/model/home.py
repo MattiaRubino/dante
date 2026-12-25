@@ -16,6 +16,8 @@ from dante.modules.intelligence.adapters.outbound.model.chat import (
 from dante.modules.intelligence.adapters.outbound.model.pricing import ENDPOINT, PRICES, tariff
 from dante.modules.intelligence.application.attempts import NANO as NANO
 from dante.modules.intelligence.application.attempts import Tariff
+from dante.modules.intelligence.application.interpretation import instructions
+from dante.modules.intelligence.application.interpretation_profiles import Profile, response_format
 from dante.modules.intelligence.contracts.bounded_json import decode
 from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
@@ -40,8 +42,29 @@ def rate(model: str) -> Tariff:
     return tariff(MODELS[model])
 
 
-@lru_cache(maxsize=3)
-def snapshot(role: str) -> RouteConfigSnapshot:
+def profile_prompt(profile: Profile, language: str) -> str:
+    # Each piece preserves a whole independently delimited constituent.
+    rules = {
+        Profile.AVAILABILITY: "Use query for ask, day, duration, continuous, window_start, window_end. Use both for forbid_move. Use watch for the monitoring condition, recheck, publish, at_most_one, private_panel and before.",
+        Profile.MOVE: "Each segment, even a modal request including the verb, has one role. Classify requests to reschedule as move. An exclusivity word (only, just, solo, soltanto) limits the request to one_occurrence. [activity] stands for the single dated target. The destination time is new_start. Use change for all of these, for preview_only, only_if_free and protect_series. Use followup for panel_after_success. No implicit preview or confirmation. Quote each segment in full.",
+        Profile.MEMORY: "Use one preference claim for an explicit preference, act declare unless explicitly told to remember. Use attitude for preference verbs, target for the activity, duration for an amount of minutes, period for a time of day. No links for a single claim.",
+    }
+    return (
+        instructions(profile, language)
+        + " "
+        + rules[profile]
+        + " Return the "
+        + profile.value
+        + " object. Classify each segment exactly once. Copy its entire text as quote verbatim, including placeholders and prefixes. Never guess hidden values. If unsure use unresolved."
+    )
+
+
+def profile_policy(profile: Profile, language: str) -> str:
+    return f"home-interpret-{profile.value}-{language}-{2 if profile is Profile.MOVE else 1}"
+
+
+@lru_cache(maxsize=12)
+def snapshot(role: str, profile: Profile | None = None, language: str = "") -> RouteConfigSnapshot:
     """Separate, opt-in Home audience. Never promote a lab binding."""
     if role not in ROLES:
         raise ValueError("unapproved role")
@@ -55,7 +78,7 @@ def snapshot(role: str) -> RouteConfigSnapshot:
         "background:off",
     ]
     security = ["home-uat-only", "authenticated-session"]
-    doc = {
+    doc: dict[str, Any] = {
         "schema_version": 3,
         "revision": revision,
         "model_targets": ["general_reasoning"],
@@ -130,6 +153,29 @@ def snapshot(role: str) -> RouteConfigSnapshot:
             }
         ],
     }
+    if profile is not None:
+        if role != "luna" or language not in {"it", "en"}:
+            raise ValueError("unapproved composition")
+        revision = profile_policy(profile, language)
+        doc["revision"] = revision
+        schema = json.dumps(
+            response_format(profile), sort_keys=True, separators=(",", ":")
+        ).encode()
+        changes = {
+            "policy": revision,
+            "language": language,
+            "invocations": "1",
+            "validator": "anchors-v1",
+            "output": profile.value,
+            "history": "current-only",
+            "schema": sha256(schema).hexdigest(),
+            "prompt": sha256(profile_prompt(profile, language).encode()).hexdigest(),
+            "treatment": "masked-constituents-v1",
+        }
+        doc["control_profiles"] = [
+            key + ":" + changes[key] if (key := s.partition(":")[0]) in changes else s
+            for s in doc["control_profiles"]
+        ]
     return parse_route_config(json.dumps(doc, sort_keys=True).encode(), revision)
 
 
@@ -210,11 +256,31 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
     return ChatResponse(text, "stop" if data["status"] == "completed" else "length", evidence)
 
 
+def interpretation_key(digest: str) -> tuple[Profile, str] | None:
+    for profile in Profile:
+        for language in ("it", "en"):
+            if digest == snapshot("luna", profile, language).identity.content_sha256:
+                return profile, language
+    return None
+
+
+def interpretation_enabled(digest: str) -> bool:
+    return (
+        enabled()
+        and interpretation_key(digest) is not None
+        and digest in os.getenv("DANTE_UAT_INTERPRETATION_ROUTES", "").split(",")
+    )
+
+
 def payload(request: ChatRequest) -> dict[str, object]:
     system, *history = request.messages
+    key = interpretation_key(request.composition) if request.composition else None
+    if request.composition and (not key or len(history) != 1 or request.model != PRICES["luna"][0]):
+        raise ValueError("unapproved interpretation")
+    expected = profile_prompt(*key) if key else SYSTEM
     if (
         system.role != "system"
-        or system.content != SYSTEM
+        or system.content != expected
         or any(m.role == "system" for m in history)
         or request.model not in MODELS
         or request.max_tokens != OUTPUT
@@ -230,6 +296,7 @@ def payload(request: ChatRequest) -> dict[str, object]:
     return {
         "model": request.model,
         "instructions": system.content,
+        **({"text": {"format": response_format(key[0])}} if key else {}),
         "input": [{"role": m.role, "content": m.content} for m in history],
         "reasoning": {"effort": "low"},
         "tools": [],
@@ -257,6 +324,10 @@ def _verify_final_body(request: ChatRequest, body: dict[str, object]) -> None:
     # change also needs separate authorization even if it fits the budget.
     if _encoded_size(body) > INPUT:
         raise ValueError("wire_size")
+    if request.composition:
+        if not interpretation_enabled(request.composition) or body != payload(request):
+            raise ValueError("unapproved interpretation")
+        return
     if (
         body.keys()
         != {

@@ -1136,3 +1136,71 @@ def test_scope_word_in_delimited_name_does_not_change_action() -> None:
     assert named
     assert named.title == "Solo Jazz"
     assert parse("Crea attività «Jazz» solo domani alle 10 per 30 minuti", today) is None
+
+
+def test_structured_home_only_allows_an_exact_single_current_projection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dataclasses import replace
+
+    from dante.modules.intelligence import home_gateway as g
+    from dante.modules.intelligence.application.interpretation_profiles import Profile
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.intelligence.application.turn_graph import prepare as receive
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    monkeypatch.delenv("DANTE_UAT_INTERPRETATION_ROUTES", raising=False)
+    assert not g.qualified(Profile.MEMORY, "it")
+    t = receive(
+        "Preferisco 35 minuti per Restauro",
+        request=uuid7(),
+        owner=uuid7(),
+        branch=uuid7(),
+        revision=1,
+        accepted=datetime.now(UTC),
+        zone="Europe/Rome",
+        locale="it",
+    )
+    projection = build(t)
+    assert projection
+    dest = g.interpretation(Profile.MEMORY, "it")
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
+    assert g.qualified(Profile.MEMORY, "it") == dest
+    assert not g.qualified(Profile.MEMORY, "en")
+    assert not g.qualified(Profile.MOVE, "it")
+    q = ChatSend(id=t.branch, request=t.request, question=projection.payload(dest.digest))
+    plan = prepare(
+        q,
+        [],
+        t.owner,
+        uuid7(),
+        t.accepted + timedelta(seconds=55),
+        extracting=True,
+        destination=dest,
+    )
+    assert isinstance(plan, Plan)
+    assert plan.verified()
+    assert plan.admission.resolve(dest.digest) == dest
+    assert not plan.admission.resolve(dest.digest, previous=dest.digest)
+    assert not plan.admission.resolve(g.catalogue()[0].digest)
+    wire = ChatRequest(
+        dest.model,
+        (Message("system", dest.instructions), Message("user", q.question)),
+        home.OUTPUT,
+        dest.digest,
+    )
+    body = home.payload(wire)
+    assert body["tools"] == []
+    assert body["store"] is False
+    assert "Restauro" not in json.dumps(body)
+    assert dest.digest not in json.dumps(body)
+    for invalid in (
+        replace(wire, composition=None),
+        replace(wire, composition=g.interpretation(Profile.MOVE, "it").digest),
+        replace(wire, messages=(*wire.messages, Message("assistant", "old"), wire.messages[-1])),
+    ):
+        with pytest.raises(ValueError, match=r"unapproved interpretation|invalid request"):
+            home.payload(invalid)
+    monkeypatch.setenv("DANTE_ENV", "production")
+    assert not plan.admission.resolve(dest.digest)

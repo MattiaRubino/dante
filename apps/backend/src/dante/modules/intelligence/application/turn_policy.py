@@ -145,7 +145,9 @@ _QUERY_HINT = re.compile(rf"\b{_ASK}\b", re.I)
 _WINDOW_HINT = re.compile(rf"\b{_WINDOW}\b", re.I)
 
 
-def _query(text: str, ref: str, start: int) -> dict[str, Anchor] | None:
+def _query(
+    text: str, ref: str, start: int, *, blocks: tuple[re.Pattern[str], ...] = _BLOCKS
+) -> dict[str, Anchor] | None:
     """Consume four complete blocks, retaining original spans and paired endpoints.
 
     There is no ordering assumption between blocks. Within a block no
@@ -159,7 +161,7 @@ def _query(text: str, ref: str, start: int) -> dict[str, Anchor] | None:
             if not separator:
                 return None
             offset = separator.end()
-        for pattern in _BLOCKS:
+        for pattern in blocks:
             match = pattern.match(text, offset)
             if match:
                 break

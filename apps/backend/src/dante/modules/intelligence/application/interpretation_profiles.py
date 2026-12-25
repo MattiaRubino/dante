@@ -1,6 +1,8 @@
 """Versioned linguistic contracts from C07-02, H07 and C09-02. No provider tools."""
 
+import json
 from enum import StrEnum
+from typing import Any
 
 from dante.modules.intelligence.contracts.model_access import StructuredOutputContract
 
@@ -34,3 +36,22 @@ def contract(profile: Profile) -> StructuredOutputContract:
         case Profile.MEMORY:
             return MEMORY
     raise ValueError("unavailable_profile")
+
+
+def response_format(profile: Profile) -> dict[str, Any]:
+    """Strict Responses schema. Keep the independent domain validator authoritative."""
+    schema = json.loads(contract(profile).schema_json)
+    schema.pop("$schema", None)
+
+    def visit(node: dict[str, Any]) -> None:
+        if "const" in node:
+            node["enum"] = [node.pop("const")]
+        if "enum" in node:
+            node.setdefault("type", "string")
+        for child in node.get("properties", {}).values():
+            visit(child)
+        if "items" in node:
+            visit(node["items"])
+
+    visit(schema)
+    return {"type": "json_schema", "name": profile.value, "strict": True, "schema": schema}

@@ -31,7 +31,17 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     """Registered only when this support module is explicitly loaded with -p."""
     parser.addoption(
         "--home-delivery-probe",
-        choices=("color", "evidence", "title"),
+        choices=(
+            "color",
+            "evidence",
+            "title",
+            "availability",
+            "move",
+            "memory",
+            "availability-en",
+            "move-en",
+            "memory-en",
+        ),
         default="color",
         help="Select the single fixed probe for the optional paid run.",
     )

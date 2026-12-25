@@ -9,6 +9,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -19,6 +20,14 @@ from dante.modules.intelligence.application.cancellation import ModelCancellatio
 from dante.modules.intelligence.application.change_intent import incomplete_change
 from dante.modules.intelligence.application.dialogue import Answer
 from dante.modules.intelligence.application.dispatch import Resolution
+from dante.modules.intelligence.application.interpretation import ProposalError
+from dante.modules.intelligence.application.interpretation_profiles import Profile
+from dante.modules.intelligence.application.interpretation_routes import (
+    build as project_interpretation,
+)
+from dante.modules.intelligence.application.interpretation_routes import (
+    restricted,
+)
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
@@ -39,6 +48,7 @@ from dante.platform.database.mappings.application_context import (
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.references import new_native_ref
+from dante.platform.http.problem import ProblemError
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
 from . import (
@@ -48,6 +58,7 @@ from . import (
     course_types,
     courses,
     facts,
+    interpretation,
     origin,
     personal,
     preferences,
@@ -388,9 +399,28 @@ async def admit(
             if pair:
                 route = "mixed"
                 personal_request = summary = course = fact = reading = None
+    if (
+        # A generic move parser can absorb "just" into a title. Keep a
+        # complete native occurrence first (excluded by project_interpretation).
+        route in {"dialogue", "move", "availability", "clarify", "propose"}
+        and intake
+        and not writing
+        and q.parent == q.head
+        and not (q.source or q.quote or q.excerpt or q.presentation_ref)
+        and (candidate_view := project_interpretation(intake))
+        and (route != "propose" or candidate_view.profile is Profile.MOVE)
+    ):
+        route = "interpret"
+    elif (
+        route == "dialogue"
+        and intake
+        and not (q.source or q.quote or q.excerpt)
+        and restricted(intake)
+    ):
+        route = "clarify"
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify"}
-    conversational = route in {"discussion", "dialogue"}
+    conversational = route in {"discussion", "dialogue", "interpret"}
     # Prepare a read-only candidate before the global monetary lock. The account,
     # revision, expected head and ancestry checks below remain authoritative.
     candidate = None
@@ -402,6 +432,7 @@ async def admit(
         and q.parent
         and q.head
         and conversational
+        and route != "interpret"
         and not (writing or q.quote)
     ):
         snapshot = (
@@ -603,7 +634,38 @@ async def admit(
         if not owner:
             raise problem("session", 403)
         summary_excluded = owner.memory_paused is True
-    if view and identity and owner is not None and route != "discussion":
+    pending = None
+    masked_payload = None
+    destination = None
+    if route == "interpret":
+        reply = Reply(interpretation.fallback(q.language))
+        if (
+            view
+            and owner
+            and intake
+            and gateway.available()
+            and (projection := project_interpretation(intake))
+        ):
+            destination = gateway.qualified(projection.profile, q.language)
+            if destination and await interpretation.permitted(db, owner, projection):
+                try:
+                    masked_payload = projection.payload(destination.digest)
+                except ProposalError:
+                    # Preserve every constraint or withhold the entire request.
+                    masked_payload = None
+            if destination and masked_payload:
+                pending = interpretation.Pending(
+                    view,
+                    projection,
+                    destination.digest,
+                    owner.memory_revision,
+                    watch_cadence,
+                    notices_available,
+                )
+                reply = None
+        if pending is None:
+            record(Signal.P2_UNAVAILABLE)
+    if view and identity and owner is not None and route not in {"discussion", "interpret"}:
         if personal_request:
             # Like an explicit preference, intake can advance the owner revision.
             # Cross-chat reading happens only inside the protected window projection.
@@ -891,6 +953,16 @@ async def admit(
         )
     if reply:
         plan: Plan | Resolution = Resolution("native", reply.text)
+    elif pending and destination and masked_payload:
+        plan = prepare(
+            q.model_copy(update={"question": masked_payload}),
+            [],
+            account,
+            turn,
+            now + timedelta(seconds=55),
+            extracting=True,
+            destination=destination,
+        )
     elif frame:
         # Only the masked utterance goes through the metered extraction path.
         plan = prepare(
@@ -927,13 +999,13 @@ async def admit(
         cost = plan.maximum
         if not await affordable(db, cost):
             raise problem("budget", 429)
-        pending = await db.scalar(
+        running_count = await db.scalar(
             select(func.count())
             .select_from(Turn)
             .join(Conversation)
             .where(Conversation.account_ref == account, Turn.status == "running")
         )
-        if pending and pending >= 2:
+        if running_count and running_count >= 2:
             raise problem("busy", 429)
     period_review = None
     if (
@@ -1023,6 +1095,7 @@ async def admit(
             plan.access,
             dispatch_access,
             (view, frame) if view and frame else None,
+            pending,
         )
     else:
         if not plan.text:
@@ -1071,7 +1144,7 @@ async def execute(ledger: Ledger) -> Answer:
         plan.question,
         plan.quoted,
         plan.selection.routing,
-        ledger.job.extraction is not None,
+        ledger.job.extraction is not None or ledger.job.interpretation is not None,
         ledger.claim,
         ledger.settle,
     )
@@ -1121,6 +1194,8 @@ async def complete(factory: Factory, job: Job) -> None:
             or answer.reason in {"cancelled", "access_changed"}
         ):
             record(Signal.STOPPED)
+            if job.interpretation:
+                record(Signal.P2_STALE)
             row.status = "stopped"
         elif any(a.outcome in {"unknown", "dispatching", "conflict"} for a in entries):
             row.status = "unknown"
@@ -1134,8 +1209,35 @@ async def complete(factory: Factory, job: Job) -> None:
             and row.finished_at < job.plan.access.expires
         ):
             row.status = "completed"
-            row.answer = answer.text
-            if job.extraction:
+            row.answer = (
+                answer.text
+                if not job.interpretation
+                else interpretation.fallback(row.request_language or "it")
+            )
+            if job.interpretation:
+                row.read_zone = job.interpretation.ctx.effective_zone_id
+                # Flush the settled receipt before the owner validates provenance.
+                # A rejected projection cannot roll back usage or leak raw output.
+                await db.flush()
+                try:
+                    async with db.begin_nested():
+                        reconciled = await job.interpretation.publish(
+                            db,
+                            c,
+                            row,
+                            job.basis,
+                            job.idle,
+                            entries[-1].attempt_ref,
+                            job.plan.turn.text,
+                            answer.text,
+                        )
+                except ProposalError:
+                    record(Signal.P2_INVALID)
+                except ValueError, MemoryConflictError, ProblemError, SQLAlchemyError:
+                    record(Signal.P2_CONFLICT)
+                else:
+                    record(Signal.P2_MATCH if reconciled else Signal.P2_STALE)
+            elif job.extraction:
                 ctx, frame = job.extraction
                 local_day = row.created_at.astimezone(ZoneInfo(ctx.effective_zone_id)).date()
                 interpreted = (

@@ -23,6 +23,7 @@ from dante.modules.intelligence.application.evidence import (
     Gap,
     SourceSlice,
 )
+from dante.modules.intelligence.application.gateway import Manifest
 from dante.modules.intelligence.application.intent import coverage
 from dante.modules.intelligence.contracts.context import (
     ContextPlan,
@@ -105,7 +106,7 @@ class Plan:
             and bool(self.wire_bytes)
             and self.wire_bytes
             == tuple(
-                (p.digest, gateway.route_size(p.model, self.turn.text, self.history))
+                (p.digest, gateway.route_size(p.model, self.turn.text, self.history, destination=p))
                 for p in self.admission.profiles
             )
             and all(size <= self.retrieval.budget_units for _, size in self.wire_bytes)
@@ -120,9 +121,12 @@ def prepare(
     deadline: datetime,
     *,
     extracting: bool = False,
+    destination: Manifest | None = None,
 ) -> Plan | Resolution:
     branch = rows if isinstance(rows, Branch) else None
     records = rows.rows if isinstance(rows, Branch) else rows
+    if destination and (not extracting or branch is not None):
+        raise problem("conflict")
     if extracting and (records or q.quote or q.source or q.excerpt):
         raise problem("conflict")
     if excluded(q.question) or excluded(q.excerpt):
@@ -143,14 +147,18 @@ def prepare(
         work_id,
         1,
         "conversation",
-        "dialogue",
+        destination.purpose if destination else "dialogue",
         str(owner),
         str(owner),
         "home-chat",
         ("dialogue",),
         deadline,
     )
-    intent = branch.acquisition if branch and branch.acquisition else acquisition(q, owner, work_id)
+    intent = (
+        branch.acquisition
+        if branch and branch.acquisition
+        else acquisition(q, owner, work_id, purpose=work.purpose)
+    )
     contract, retrieval = intent.context, intent.retrieval
     needs = contract.information_need_ids
     if (
@@ -203,7 +211,7 @@ def prepare(
             q.question,
             sources,
             current=current,
-            system=gateway.INSTRUCTIONS,
+            system=destination.instructions if destination else gateway.INSTRUCTIONS,
             ceiling=min(gateway.projection_ceiling(), contract.resource_constraints.max_bytes),
             encoded_size=gateway.encoded_size,
             has_quote=bool(q.quote),
@@ -247,7 +255,12 @@ def prepare(
         history_partial=selected.trimmed,
     )
     policy = gateway.policy_for(
-        q.question, q.language, bool(q.quote), prior=selected.routing, extracting=extracting
+        q.question,
+        q.language,
+        bool(q.quote),
+        prior=selected.routing,
+        extracting=extracting,
+        destination=destination,
     )
     dependencies = set(selected.refs)
     if q.quote:
@@ -266,7 +279,7 @@ def prepare(
     decision = policy.decide(turn, history)
     if isinstance(decision, Resolution):
         return decision
-    mandate = gateway.mandate(work_id, q.language, deadline)
+    mandate = gateway.mandate(work_id, q.language, deadline, destination)
     if decision.pinned_digest:
         mandate = replace(mandate, pinned=decision.pinned_digest)
     admission = gateway.select(mandate, policy, decision.task, current, history)
@@ -309,7 +322,8 @@ def prepare(
         frozenset(),
     )
     wire = tuple(
-        (p.digest, gateway.route_size(p.model, current, history)) for p in admission.profiles
+        (p.digest, gateway.route_size(p.model, current, history, destination=p))
+        for p in admission.profiles
     )
     if not bundle.covers(frozenset(selected.refs)) or any(
         size > retrieval.budget_units for _, size in wire

@@ -28,6 +28,11 @@ class Signal(Enum):
     REDUCED = ("context", "bounded")
     FULL = ("context", "complete_view")
     STOPPED = ("publication", "stopped")
+    P2_UNAVAILABLE = ("interpretation", "unavailable")
+    P2_STALE = ("interpretation", "stale")
+    P2_INVALID = ("interpretation", "invalid_proposal")
+    P2_CONFLICT = ("interpretation", "owner_rejected")
+    P2_MATCH = ("interpretation", "reconciled")
 
 
 def _project(value: object) -> tuple[str, str]:

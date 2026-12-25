@@ -1,5 +1,5 @@
 """H07. Bind a single, complete proposal to the exact authorized input.
-Only local fixtures may supply a composition here. There is no provider or effect port.
+Views default to offline. A qualified adapter binds a distinct composition and actual attempt.
 """
 
 import json
@@ -123,8 +123,18 @@ _TASK = {
 }
 
 
+def instructions(profile: Profile, language: str) -> str:
+    return _INSTRUCTION[language] + " " + _TASK[profile][language == "en"]
+
+
 def prepare_view(
-    intake: Intake, profile: Profile, attempt: UUID, limits: Limits, *, allowed: bool
+    intake: Intake,
+    profile: Profile,
+    attempt: UUID,
+    limits: Limits,
+    *,
+    allowed: bool,
+    composition: str | None = None,
 ) -> View:
     if (
         not allowed
@@ -135,14 +145,14 @@ def prepare_view(
     schema = contract(profile)
     # This offline composition counts exact serialized bytes as a conservative
     # input bound. A real destination needs separate adapter qualification.
-    instructions = _INSTRUCTION[intake.locale] + " " + _TASK[profile][intake.locale == "en"]
+    prompt = instructions(profile, intake.locale)
     segments = [
         {"segment": f"s{i}" if profile is Profile.MEMORY else s.ref, "text": s.text}
         for i, s in enumerate(intake.segments, 1)
     ]
     wire = json.dumps(
         {
-            "instructions": instructions,
+            "instructions": prompt,
             "profile": profile,
             "schema": json.loads(schema.schema_json),
             "tools": [],
@@ -158,20 +168,31 @@ def prepare_view(
         intake.revision,
         attempt,
         profile,
-        f"local:{profile}:{intake.locale}:1",
+        composition or f"local:{profile}:{intake.locale}:1",
     )
     return View(intake, binding, limits, wire)
 
 
 def interpret(
-    view: View, answer: Answer, *, current: Intake, allowed: bool, elapsed_ms: int
+    view: View,
+    answer: Answer,
+    *,
+    current: Intake,
+    allowed: bool,
+    elapsed_ms: int,
+    composition: str | None = None,
 ) -> Candidate:
     if not allowed or current != view.intake or answer.binding != view.binding:
         raise ProposalError("stale")
     # Rebuild from the current intake. An intact attempt id does not
     # cover a substituted schema, appended context or dropped prohibition.
     if view != prepare_view(
-        current, view.binding.profile, view.binding.attempt, view.limits, allowed=allowed
+        current,
+        view.binding.profile,
+        view.binding.attempt,
+        view.limits,
+        allowed=allowed,
+        composition=composition,
     ):
         raise ProposalError("stale")
     if not 0 <= elapsed_ms < view.limits.timeout_ms:

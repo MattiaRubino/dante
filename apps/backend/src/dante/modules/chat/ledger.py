@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import func, select, text
@@ -37,6 +38,9 @@ from .access import current_access
 from .context import unchanged
 from .diagnostics import Signal, record
 from .origin import CommandBasis, Operation
+
+if TYPE_CHECKING:
+    from .interpretation import Pending
 from .planner import Plan
 
 Factory = async_sessionmaker[AsyncSession]
@@ -51,6 +55,7 @@ class Job:
     dispatch: Access
     interactive: InteractiveAccess | None
     extraction: tuple[DanteContext, Frame] | None = None
+    interpretation: Pending | None = None
 
     @property
     def turn(self) -> UUID:
@@ -74,6 +79,20 @@ async def authorized(db: AsyncSession, job: Job) -> bool:
         or job.basis.operation is not Operation.DIALOGUE
         or access.expires <= datetime.now(UTC)
     ):
+        return False
+    pending = job.interpretation
+    if pending:
+        if (
+            not job.interactive
+            or job.extraction
+            or pending.ctx.principal != job.owner
+            or pending.ctx.self_person_ref != job.interactive.person
+            or job.plan.history
+            or job.plan.admission.first != pending.digest
+            or job.plan.admission.scope.purpose != pending.projection.profile.value
+        ):
+            return False
+    elif job.plan.admission.scope.purpose != "dialogue":
         return False
     if job.interactive is None:
         return job.extraction is None and await session_active(db, job.owner, job.idle)
@@ -221,6 +240,12 @@ class Ledger:
                 or c.head_ref != job.turn
                 or request.deadline <= datetime.now(UTC)
                 or not await authorized(db, job)
+                or (
+                    job.interpretation is not None
+                    and not await job.interpretation.current(
+                        db, c, row, job.plan.turn.text, publish=False
+                    )
+                )
                 or not await unchanged(db, c.chat_ref, job.plan.stamps, job.plan.cut)
             ):
                 record(Signal.STALE)
@@ -237,7 +262,9 @@ class Ledger:
                 return False
             projection = job.plan.composition.project(
                 profile,
-                gateway.route_size(profile.model, request.rendered_input, request.history),
+                gateway.route_size(
+                    profile.model, request.rendered_input, request.history, destination=profile
+                ),
                 datetime.now(UTC),
             )
             if projection is None:

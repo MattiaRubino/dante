@@ -16,9 +16,10 @@ from .adapters.outbound.model.chat import ChatAdapter, ChatRequest, Message
 from .adapters.outbound.model.pricing import ENDPOINT
 from .application.attempts import AttemptBudget, Receipt, nano_usd
 from .application.dialogue import Access, Dialogue, Limits
-from .application.dispatch import Coverage, Option, Policy, Task
+from .application.dispatch import Check, Coverage, Option, Policy, Request, Task
 from .application.gateway import Mandate, Manifest
 from .application.intent import coverage, safe_answer
+from .application.interpretation_profiles import Profile
 from .application.model_access import ModelAccessRuntime
 from .application.strategy import dialogue_policy
 from .contracts.model_access import (
@@ -86,6 +87,32 @@ def catalogue() -> tuple[Manifest, ...]:
 _QUALIFIED = catalogue()
 
 
+def interpretation(profile: Profile, language: str) -> Manifest:
+    return replace(
+        _QUALIFIED[0],
+        policy=home.profile_policy(profile, language),
+        route=home.snapshot("luna", profile, language),
+        tasks=frozenset({Task.EXTRACTION}),
+        languages=frozenset({language}),
+        purpose=profile.value,
+        data_class="masked-constituents-v1",
+        instructions=home.profile_prompt(profile, language),
+        validator="anchors-v1",
+        output_profile=profile.value,
+        history="current-only",
+    )
+
+
+_INTERPRETERS = tuple(interpretation(p, language) for p in Profile for language in ("it", "en"))
+
+
+def qualified(profile: Profile, language: str) -> Manifest | None:
+    candidate = interpretation(profile, language)
+    if candidate not in _INTERPRETERS or not home.interpretation_enabled(candidate.digest):
+        return None
+    return candidate
+
+
 def encoded_size(value: str) -> int:
     return len(json.dumps(value, ensure_ascii=False).encode()) - 2
 
@@ -97,12 +124,23 @@ def projection_ceiling() -> int:
     return LIMITS.input_bytes - max(0, prefix - 64)
 
 
-def route_size(model: str, text: str, history: tuple[ConversationExchange, ...]) -> int:
-    messages = [Message("system", INSTRUCTIONS)]
+def route_size(
+    model: str,
+    text: str,
+    history: tuple[ConversationExchange, ...],
+    *,
+    destination: Manifest | None = None,
+) -> int:
+    digest = None
+    if destination and destination.history == "current-only":
+        if history or destination not in _INTERPRETERS:
+            raise ValueError("unapproved context")
+        digest = destination.digest
+    messages = [Message("system", destination.instructions if destination else INSTRUCTIONS)]
     for pair in history:
         messages.extend((Message("user", pair.user), Message("assistant", pair.assistant)))
     messages.append(Message("user", text))
-    return home.wire_size(ChatRequest(model, tuple(messages), LIMITS.output_tokens))
+    return home.wire_size(ChatRequest(model, tuple(messages), LIMITS.output_tokens, digest))
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +155,18 @@ class Admission:
         expected = self.first if previous is None else dict(self.revisions).get(previous)
         if digest != expected or (previous is not None and previous != self.first):
             return None
+        if self.scope.purpose in Profile:
+            pinned = qualified(Profile(self.scope.purpose), self.scope.language)
+            return (
+                pinned
+                if pinned
+                and pinned.digest == digest
+                and self.profiles == (pinned,)
+                and previous is None
+                and self.scope.pinned == digest
+                and self.scope.max_invocations == 1
+                else None
+            )
         current = catalogue()
         if current != _QUALIFIED:
             return None
@@ -130,7 +180,9 @@ class Admission:
         if not profile or not profile.matches(request, self.scope, now):
             return None
         try:
-            size = route_size(profile.model, request.rendered_input, request.history)
+            size = route_size(
+                profile.model, request.rendered_input, request.history, destination=profile
+            )
         except ValueError:
             return None
         if not profile.permits(
@@ -157,6 +209,7 @@ def policy_for(
     *,
     prior: tuple[str, ...] = (),
     extracting: bool = False,
+    destination: Manifest | None = None,
 ) -> Policy:
     def option(profile: Manifest) -> Option:
         route = profile.route
@@ -168,6 +221,21 @@ def policy_for(
             runtime, AttemptBudget(LIMITS.turn_usd, profile.tariff), profile.tasks, home_only=True
         )
 
+    if destination is not None:
+        if (
+            prior
+            or quoted
+            or destination not in _INTERPRETERS
+            or language not in destination.languages
+        ):
+            raise ValueError("invalid interpretation scope")
+        return Policy(
+            destination.policy,
+            lambda _turn, _history: Request(
+                Task.EXTRACTION, lambda _: Check.ACCEPT, destination.digest, False
+            ),
+            (option(destination),),
+        )
     standard, analysis, constraints = map(option, catalogue())
     return dialogue_policy(
         revision=REVISION,
@@ -182,18 +250,22 @@ def policy_for(
     )
 
 
-def mandate(work: UUID, language: str, deadline: datetime) -> Mandate:
+def mandate(
+    work: UUID, language: str, deadline: datetime, destination: Manifest | None = None
+) -> Mandate:
     return Mandate(
         work,
         1,
-        "dialogue",
+        destination.purpose if destination else "dialogue",
         language,
-        "home-authorized-branch",
+        destination.data_class if destination else "home-authorized-branch",
         frozenset({"remote"}),
         frozenset({ENDPOINT}),
-        frozenset(p.digest for p in catalogue()),
+        frozenset({destination.digest})
+        if destination
+        else frozenset(p.digest for p in catalogue()),
         deadline,
-        2,
+        1 if destination else 2,
         nano_usd(LIMITS.turn_usd),
     )
 
@@ -201,6 +273,26 @@ def mandate(work: UUID, language: str, deadline: datetime) -> Mandate:
 def select(
     scope: Mandate, policy: Policy, task: Task, text: str, history: tuple[ConversationExchange, ...]
 ) -> Admission | None:
+    if scope.purpose in Profile:
+        p = qualified(Profile(scope.purpose), scope.language)
+        if (
+            not p
+            or history
+            or scope.max_invocations != 1
+            or scope.pinned != p.digest
+            or policy.revision != p.policy
+            or policy.revisions
+            or len(policy.options) != 1
+            or not policy.options[0].home_only
+            or policy.options[0].digest != p.digest
+        ):
+            return None
+        size = route_size(p.model, text, history, destination=p)
+        return (
+            Admission(scope, (p,), task, p.digest, ())
+            if p.permits(scope, task, datetime.now(UTC), ordinal=1, spent=0, wire_bytes=size)
+            else None
+        )
     if (
         policy.revision != REVISION
         or not policy.options
@@ -243,8 +335,15 @@ def dialogue(
     guard: Guard,
     settle: Settlement,
 ) -> Dialogue:
+    destination = admission.profiles[0] if admission.scope.purpose in Profile else None
     policy = policy_for(
-        question, admission.scope.language, quoted, guard, prior=prior, extracting=extracting
+        question,
+        admission.scope.language,
+        quoted,
+        guard,
+        prior=prior,
+        extracting=extracting,
+        destination=destination,
     )
     option = policy.options[0]
     return Dialogue(
@@ -252,9 +351,9 @@ def dialogue(
         option.budget,
         LIMITS,
         lambda _: access,
-        lambda _, output: safe_answer(output),
+        lambda _, output: bool(output.strip()) if destination else safe_answer(output),
         policy=replace(policy, revisions=admission.revisions),
-        home_instructions=INSTRUCTIONS,
+        home_instructions=destination.instructions if destination else INSTRUCTIONS,
         settle=settle,
     )
 
@@ -274,6 +373,9 @@ _HISTORICAL = {
 
 
 def historical_profile(policy: str, route: str, model: str, tariff: str) -> Manifest | None:
+    for p in _INTERPRETERS:
+        if (p.policy, p.digest, p.model, p.tariff.version) == (policy, route, model, tariff):
+            return p
     for p in _QUALIFIED:
         if (
             p.model == model

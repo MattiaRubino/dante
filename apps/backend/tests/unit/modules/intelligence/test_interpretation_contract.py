@@ -507,3 +507,103 @@ def test_three_profiles_reject_substituted_scope_after_first_turn(
         )
     with pytest.raises(ProposalError, match="exposure"):
         prepare_view(bound, profile, uuid4(), LIMITS, allowed=False)
+
+
+def test_masked_query_permutations_preserve_scope_and_require_complete_quotes() -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.interpretation_routes import build
+
+    suffix = ". Se ora non ci sono, ricontrolla e pubblica un solo avviso nel mio pannello prima delle 14. Non spostare niente."
+    for blocks in permutations(("Cercami", "domani", "dalle 15 alle 18", "37 minuti consecutivi")):
+        t = intake(" ".join(blocks) + suffix)
+        p = build(t)
+        assert p
+        assert p.profile is Profile.AVAILABILITY
+        payload = p.payload("route")
+        assert not any(token in payload for token in ("37", "15", "18", "14", "domani"))
+        parts = [
+            {
+                "role": piece.role,
+                "applies_to": piece.scope,
+                "segment": s["segment"],
+                "quote": s["text"],
+            }
+            for piece, s in zip(p.pieces, json.loads(payload)["segments"], strict=True)
+        ]
+        for x in p.pieces:
+            assert t.text[x.start : x.start + len(x.literal)] == x.literal
+        result = p.verify(
+            uuid7(), "route", json.dumps({"profile": p.profile, "parts": parts[::-1]}), 10
+        )
+        authorized = result.for_owner(t.bind_new_turn(t.branch, 2))
+        assert authorized.text.endswith(suffix[:-1])
+        assert partition(authorized, Scope(own_calendar=True)).intent
+        with pytest.raises(ProposalError, match="stale"):
+            result.for_owner(t.bind_new_turn(uuid7(), 2))
+        for changed in (
+            parts[:-1],
+            [*parts, parts[0]],
+            [*parts[:-1], dict(parts[-1], applies_to="query")],
+            [*parts[:-1], dict(parts[-1], quote="spostare")],
+        ):
+            with pytest.raises(ProposalError):
+                p.verify(uuid7(), "route", json.dumps({"profile": p.profile, "parts": changed}), 1)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Preferisco 40 minuti per Acquerello se ho tempo",
+        "Preferisco la sera per Acquerello?",
+        "Non preferisco 35 minuti per Restauro",
+        "Preferisco 35 minuti per Restauro. Questa settimana preferisco la mattina.",
+        "«Preferisco 35 minuti per Restauro»",
+        "Trova 45 minuti di fila domani dalle 15 alle 18. Se c'è tempo sposta tutto.",
+        "Sposta solo Restauro del 2090-03-07 alle 14:30",
+        "Per Restauro preferisco 40 minuti",
+        "Could you move the entire series to 11:30?",
+    ],
+)
+def test_projection_never_trims_unsupported_scope_or_replaces_native(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+
+    assert build(intake(text)) is None
+
+
+def test_masked_memory_cannot_be_promoted_by_a_different_claim_or_source() -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+
+    t = intake("Preferisco 35 minuti per Stampa 3D")
+    p = build(t)
+    assert p
+    payload = p.payload("selected")
+    assert "Stampa" not in payload
+    anchors = [
+        {"role": role, "segment": s["segment"], "quote": s["text"]}
+        for role, s in zip(
+            ("attitude", "duration", "target"), json.loads(payload)["segments"], strict=True
+        )
+    ]
+    claim = {"local": "a", "kind": "preference", "act": "declare", "anchors": anchors}
+    raw = {"profile": p.profile, "claims": [claim], "links": []}
+    v = p.verify(uuid7(), "selected", json.dumps(raw), 5)
+    assert v.for_owner(t.bind_new_turn(t.branch, 2)).text == "Per Stampa 3D preferisco 35 minuti"
+    with pytest.raises(ProposalError):
+        v.for_owner(replace(t.bind_new_turn(t.branch, 2), owner=uuid7()))
+    with pytest.raises(ProposalError):
+        v.for_owner(
+            replace(
+                t.bind_new_turn(t.branch, 2),
+                segments=intake("Preferisco 55 minuti per Stampa 3D")
+                .bind_new_turn(t.branch, 2)
+                .segments,
+            )
+        )
+    for other in (
+        dict(raw, profile=Profile.MOVE),
+        dict(raw, claims=[dict(claim, act="remember")]),
+        dict(raw, claims=[dict(claim, kind="episode")]),
+    ):
+        with pytest.raises(ProposalError):
+            p.verify(uuid7(), "selected", json.dumps(other), 5)

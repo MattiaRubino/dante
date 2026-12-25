@@ -58,6 +58,17 @@ Separare il [prompt conversazionale di Home](https://github.com/MattiaRubino/dan
 
 Aggiungere per disponibilità la distinzione tra consultazione e condizione di monitoraggio, per movimento la precedenza di anteprima e portata della serie, per memoria la differenza tra dichiarazione, correzione e ordine esplicito. In EN mantenere gli stessi ruoli e citazioni nella lingua originale. Le istruzioni sono un aiuto. Nessuna decisione di sicurezza dipende dalla loro osservanza.
 
+### Delega Home con segmenti mascherati
+
+L’autorizzazione di prova riguarda una sola combinazione di lingua IT o EN e profilo per tentativo. La composizione include l’impronta delle istruzioni e dello schema effettivo, i controlli semantici, il trattamento dei dati, la tariffa e il limite di un’invocazione. Una configurazione abilitata per il dialogo non abilita automaticamente l’interpretazione. Senza la configurazione esatta la richiesta riservata al profilo resta locale. Nessun recupero mediante invio della frase intatta a un altro modello.
+
+1. P1 mantiene la precedenza per le forme native complete. La regia separa sul turno diretto i costituenti che può esporre. La corrispondenza fra posizioni, titolo, data, orari, durata e fascia rimane sul server. L’interprete riceve riferimenti locali, segnaposto e sole espressioni ammesse, senza storico, strumenti o facoltà di azione.
+2. Misurare l’intera richiesta con lo schema e conservare tutti i limiti. Se un vincolo non entra, fermare la delega. Prima dell’invio ricontrollare la vista, il ramo, l’accesso, il destinatario e la revisione del titolare interessato.
+3. Sul risultato terminale del tentativo contabilizzato verificare versione, citazioni complete, ruoli e portata con evidenza indipendente. L’unica omissione recuperata su questo percorso è un vincolo autonomo di sola simulazione già riconosciuto nella fonte. Una portata contraddittoria ferma la proposta. Nessuna parte della risposta grezza diventa messaggio o istruzione.
+4. Rivalidare la fonte prima della consegna. Per un trasferimento di significato ammesso a Memory applicare [46.12](../../personal-knowledge/46-personal-knowledge-lld/12-ammissione-famiglie.md). Per le operazioni di calendario valgono i requisiti del proprietario, compresa la conferma separata ove prevista. Distinguere il costo consumato dall’adozione del risultato.
+
+Il [registro delle prove](../../../workstreams/44-implementation-plan/registro.md#regia-profili) distingue le combinazioni esercitate, la copertura linguistica e la qualificazione di rilascio.
+
 ### Parser comune
 
 Il [validatore del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/structured_output.py#L235-L242) carica il JSON prima di visitarne i valori. Un oggetto materializzato con chiavi duplicate può avere già perso il primo valore. La verifica locale di C07-05 deve partire dal testo originale del contenuto strutturato. Se l’adattatore riceve solo una mappa già ridotta, qualificare la decodifica a monte o non usare quella via per decisioni operative.

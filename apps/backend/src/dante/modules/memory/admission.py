@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from dante.modules.intelligence.application.interpretation_routes import Verified
 from dante.modules.intelligence.application.timeline_intent import Request, parse, qualified
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.platform.time import local_day_utc_bounds
@@ -359,6 +360,7 @@ class DirectPreference:
 
     turn: Intake
     work: UUID
+    proof: Verified | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)

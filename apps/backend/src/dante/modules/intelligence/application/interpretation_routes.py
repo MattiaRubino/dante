@@ -1,0 +1,291 @@
+"""P2 projections. Retain the source locally and expose only a closed vocabulary.
+
+An interpretation can only link existing constituents. No free string supplied
+by the interpreter is ever used to construct a domain request.
+"""
+
+import json
+import re
+from dataclasses import dataclass, replace
+from uuid import UUID
+
+from ..contracts.bounded_json import Bounds
+from . import turn_policy as native
+from .interpretation import (
+    Answer,
+    Candidate,
+    Limits,
+    ProposalError,
+    Terminal,
+    interpret,
+    prepare_view,
+)
+from .interpretation_profiles import Profile
+from .timeline_intent import qualified
+from .turn_graph import Intake, Mode, Segment, prepare
+
+_LIMITS = Limits(Bounds(8192, 6, 400, 5), 40, 180, 12000, 19968, 1536, 100, 45000, 100_000_000)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Piece:
+    role: str
+    scope: str
+    start: int
+    literal: str
+    public: str
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Projection:
+    turn: Intake
+    profile: Profile
+    pieces: tuple[Piece, ...]
+    canonical: str
+
+    def native_intake(self) -> Intake:
+        return _rebuild(self.turn, self.canonical, self.turn.revision)
+
+    def masked(self) -> Intake:
+        return replace(
+            self.turn,
+            segments=tuple(
+                Segment(chr(97 + i), p.start, p.public, Mode.DIRECT, self.turn.revision)
+                for i, p in enumerate(self.pieces)
+            ),
+        )
+
+    def payload(self, digest: str) -> str:
+        view = prepare_view(
+            self.masked(),
+            self.profile,
+            self.turn.request,
+            _LIMITS,
+            allowed=True,
+            composition=digest,
+        )
+        wire = json.loads(view.wire)
+        return json.dumps(
+            {"profile": self.profile, "segments": wire["segments"]},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+
+    def verify(self, attempt: UUID, digest: str, body: str, elapsed: int) -> Verified:
+        current = self.masked()
+        view = prepare_view(
+            current, self.profile, attempt, _LIMITS, allowed=True, composition=digest
+        )
+        candidate = interpret(
+            view,
+            Answer(view.binding, Terminal.COMPLETE, body.encode()),
+            current=current,
+            allowed=True,
+            elapsed_ms=elapsed,
+            composition=digest,
+        )
+        evidence = Verified(self, attempt, digest, candidate)
+        evidence.require_coverage()
+        return evidence
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Verified:
+    projection: Projection
+    attempt: UUID
+    digest: str
+    candidate: Candidate
+
+    def require_coverage(self) -> None:
+        p = self.projection
+        c = self.candidate
+        if build(p.turn) != p or c.intake != p.masked() or c.profile != p.profile or c.relations:
+            raise ProposalError("stale")
+        local = ""
+        if p.profile is Profile.MEMORY:
+            if len(c.claims) != 1 or c.claims[0][1:] != ("preference", "declare"):
+                raise ProposalError("claim")
+            local = c.claims[0][0]
+        expected = tuple(zip(c.intake.segments, p.pieces, strict=True))
+        # A missing, independently delimited preview can only narrow authority.
+        # Recover it from the original text, never from a conflicting anchor.
+        if p.profile is Profile.MOVE and len(c.anchors) + 1 == len(expected):
+            expected = tuple((s, x) for s, x in expected if x.role != "preview_only")
+        if len(expected) != len(c.anchors):
+            raise ProposalError("cardinality")
+        for a, (s, x) in zip(c.anchors, expected, strict=True):
+            if (a.segment, a.start, a.quote, a.role, a.scope) != (
+                s.ref,
+                x.start,
+                x.public,
+                x.role,
+                local or x.scope,
+            ):
+                raise ProposalError("semantic_coverage")
+
+    def for_owner(self, source: Intake) -> Intake:
+        self.require_coverage()
+        p = self.projection
+        if source != _rebuild(p.turn, p.turn.text, p.turn.revision + 1):
+            raise ProposalError("stale")
+        return _rebuild(source, p.canonical, source.revision)
+
+
+def _rebuild(t: Intake, text: str, revision: int) -> Intake:
+    return prepare(
+        text,
+        request=t.request,
+        owner=t.owner,
+        branch=t.branch,
+        revision=revision,
+        accepted=t.accepted,
+        zone=t.zone,
+        locale=t.locale,
+    )
+
+
+# Consume the whole utterance. Only vocabulary from these closed productions
+# may be retained verbatim. Values, titles, dates and clocks stay local.
+_NAME = r"[\w][\w '\u2019-]{0,159}?"
+_CLOCK = native._CLOCK
+_REQUEST = r"(?:(?:puoi|potresti|mi puoi|can you|could you|please) )?"
+_QUERY = tuple(
+    re.compile(rf"(?:{block})(?=$|[, ])", re.I)
+    for block in (
+        rf"(?<!\w)(?P<ask>{_REQUEST}(?:(?:trova(?:mi)?|cerca(?:mi)?)(?: uno spazio (?:di|da))?|(?:find|look for)(?: me)?(?: a slot of)?))",
+        native._DAY,
+        rf"(?P<window_start>(?:dalle|from) {_CLOCK}) (?P<window_end>(?:alle|to|until) {_CLOCK})",
+        native._WINDOW,
+        native._LENGTH,
+        native._EN_LENGTH,
+    )
+)
+_MOVE = re.compile(
+    rf"(?P<move>{_REQUEST}(?:sposta(?:re)?|move|reschedule|riprogramma(?:re)?)) (?P<one_occurrence>solo|soltanto|only|just) (?P<target>{_NAME} (?:del|il|on) (?:\d{{4}}-\d\d-\d\d|oggi|domani|today|tomorrow)) (?P<new_start>(?:alle|to|at) {_CLOCK})(?:,? (?P<only_if_free>se c[\u2019']è ancora spazio|if (?:still )?free))?",
+    re.I,
+)
+_PREFERENCE = re.compile(
+    rf"(?P<attitude>preferisco|i (?:always )?prefer) (?:(?P<duration>\d{{1,4}} (?:minuti|minutes|min)) )?(?:(?P<period>al mattino|la mattina|di mattina|nel pomeriggio|al pomeriggio|la sera|di sera|in the (?:morning|afternoon|evening)|mornings|evenings) )?(?:per|for) (?P<target>{_NAME})",
+    re.I,
+)
+_MASK = {
+    "day": "[day]",
+    "duration": "[amount] minutes",
+    "period": "[time of day]",
+    "window_start": "from [time]",
+    "window_end": "until [time]",
+    "new_start": "to [time]",
+    "before": "before [time]",
+    "target": "[activity]",
+}
+
+
+def _pieces(m: re.Match[str], start: int, scope: str) -> list[Piece]:
+    return [
+        Piece(k, scope, start + m.start(k), v, _MASK.get(k, v))
+        for k, v in m.groupdict().items()
+        if v is not None
+    ]
+
+
+def _question(text: str, start: int) -> list[Piece]:
+    roles = native._query(text, "a", start, blocks=_QUERY)
+    if not roles or not {"duration", "continuous"} <= roles.keys():
+        return []
+    return [
+        Piece(x.role, x.scope, x.start, x.quote, _MASK.get(x.role, x.quote))
+        for x in sorted(roles.values(), key=lambda x: x.start)
+    ]
+
+
+def restricted(t: Intake) -> bool:
+    """An incomplete structured request must not fall through to a raw dialogue.
+
+    These are negative routing hints only. They neither select an operation nor
+    authorize the partial reading of a condition.
+    """
+    if not t.segments or t.segments[0].mode is not Mode.DIRECT:
+        return False
+    text = t.segments[0].text.strip()
+    if _MOVE.match(text) or _PREFERENCE.match(text):
+        return True
+    hints = {
+        name for rule in _QUERY if rule.search(text.rstrip(".?!;")) for name in rule.groupindex
+    }
+    return {"ask", "window_start", "window_end"} <= hints
+
+
+def build(t: Intake) -> Projection | None:
+    if not t.segments or any(s.mode is not Mode.DIRECT for s in t.segments):
+        return None
+    first, *tail = t.segments
+    text = first.text.strip(" \t\r\n.?!;")
+    start = first.start + first.text.find(text)
+    it = t.locale == "it"
+    if pieces := _question(text, start):
+        profile = Profile.AVAILABILITY
+        values = {x.role: x.literal for x in pieces}
+        day = values["day"]
+        begin, end = (
+            values[k].lower().split(" ", 1)[1].removeprefix("le ")
+            for k in ("window_start", "window_end")
+        )
+        length = values["duration"].split()[0]
+        canonical = (
+            f"Controlla se {day} tra le {begin} e le {end} ho {length} minuti consecutivi"
+            if it
+            else f"Check if I have {length} consecutive minutes between {begin} and {end} {day}"
+        )
+        guards: tuple[tuple[re.Pattern[str], str], ...] = (
+            (native._BAN, "both"),
+            (native._WATCH, "watch"),
+        )
+    elif (move := _MOVE.fullmatch(text)) and not native.instance_request(t):
+        profile = Profile.MOVE
+        pieces = _pieces(move, start, "change")
+        canonical = (
+            ("Sposta solo " if it else "Move only ") + move["target"] + " " + move["new_start"]
+        )
+        if move["only_if_free"]:
+            canonical += " " + move["only_if_free"]
+        guards = (
+            (native._SERIES, "change"),
+            (native._PREVIEW, "change"),
+            (native._FOLLOW, "followup"),
+        )
+    elif not tail and "?" not in t.text and (pref := _PREFERENCE.fullmatch(text)):
+        if qualified(pref["target"]) or not (pref["duration"] or pref["period"]):
+            return None
+        profile = Profile.MEMORY
+        pieces = _pieces(pref, start, "")
+        canonical = " ".join(
+            x
+            for x in (
+                "Per" if it else "For",
+                pref["target"],
+                "preferisco" if it else "I prefer",
+                pref["duration"],
+                pref["period"],
+            )
+            if x
+        )
+        guards = ()
+    else:
+        return None
+    for s in tail:
+        clause = s.text.strip(" \t\r\n.?!;")
+        for pattern, scope in guards:
+            if guard := pattern.fullmatch(clause):
+                pieces += _pieces(guard, s.start + s.text.find(clause), scope)
+                canonical += ". " + clause
+                break
+        else:
+            return None
+    if any(t.text[x.start : x.start + len(x.literal)] != x.literal for x in pieces):
+        return None
+    if len({x.role for x in pieces}) != len(pieces):
+        return None
+    rebuilt = _rebuild(t, canonical, t.revision)
+    if profile is Profile.MOVE and not native.instance_request(rebuilt):
+        return None
+    return Projection(t, profile, tuple(pieces), canonical)
