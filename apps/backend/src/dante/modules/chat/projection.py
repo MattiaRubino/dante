@@ -20,7 +20,25 @@ class Presentation:
     text: str = field(repr=False)
 
 
+_CLOCK_LIMITS = {
+    "missing_time": (
+        "Con il cambio dell\u2019ora, questo orario non esiste. Quale altro orario vuoi usare?",
+        "The clock change skips this time. What other time would you like to use?",
+    ),
+    "repeated_time": (
+        "Con il cambio dell\u2019ora, questo orario si verifica due volte. Intendi la prima o la seconda?",
+        "This time occurs twice when the clocks change. Do you mean the first or the second?",
+    ),
+}
+_QUERY_LIMITS = {
+    **_CLOCK_LIMITS,
+    "duration": (
+        "Quanti minuti consecutivi ti servono?",
+        "How many consecutive minutes do you need?",
+    ),
+}
 _WATCH = {
+    **_CLOCK_LIMITS,
     "withdrawn": ("L'avviso è inattivo.", "The alert is inactive."),
     "window": (
         "L'avviso non è partito perché lo spazio c'è già.",
@@ -124,12 +142,17 @@ def present(
                 kind="limit",
                 clause=query.ref,
                 as_of=now,
-                reason="needs_input" if not intent else "unavailable",
+                reason="unavailable" if intent or d.alert_unavailable else "needs_input",
             )
         )
-        lines.append(
-            "I cannot verify that request." if en else "Non posso verificare la richiesta."
-        )
+        if d.alert_unavailable:
+            lines.append(_WATCH["access"][en])
+        elif not intent and query.reason in _QUERY_LIMITS:
+            lines.append(_QUERY_LIMITS[query.reason][en])
+        else:
+            lines.append(
+                "I cannot verify that request." if en else "Non posso verificare la richiesta."
+            )
     watch = d.part("watch")
     if watch and outcome.reason != "withheld":
         state = outcome.current

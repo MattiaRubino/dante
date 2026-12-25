@@ -4,15 +4,16 @@ import re
 from dataclasses import dataclass
 from uuid import UUID
 
-from dante.modules.intelligence.application.conversation import Source, choice_position
+from dante.modules.intelligence.application.conversation import CHOICE, Source, choice_position
 from dante.modules.intelligence.application.dispatch import Resolution
 
 from .preferences import literal
+from .protected_content import excluded
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ListQuestion(Resolution):
-    lists: tuple[UUID, UUID]
+    lists: tuple[UUID, ...]
 
 
 # A question can safely use a shared category, never an arbitrary private
@@ -21,11 +22,11 @@ _TOPICS = (
     (r"cors[oi]|courses?", "il corso", "the course"),
     (r"palestra|gym", "la palestra", "the gym"),
     (r"viaggi[oa]|trips?|travel", "il viaggio", "the trip"),
-    (r"allenament[oi]|workouts?", "l’allenamento", "the workout"),
+    (r"allenament[oi]|workouts?", "l\u2019allenamento", "the workout"),
     (r"lezion[ei]|lessons?", "la lezione", "the lesson"),
     (r"ristorant[ei]|restaurants?", "il ristorante", "the restaurant"),
     (r"concert[oi]|concerts?", "il concerto", "the concert"),
-    (r"alberghi|albergo|hotels?", "l’hotel", "the hotel"),
+    (r"alberghi|albergo|hotels?", "l\u2019hotel", "the hotel"),
     (r"vol[oi]|flights?", "il volo", "the flight"),
 )
 _IT = ("prima", "seconda", "terza", "quarta")
@@ -41,6 +42,10 @@ def _topic(text: str, it: bool) -> str | None:
     return labels[0] if len(labels) == 1 else None
 
 
+def _usable(source: Source) -> bool:
+    return not source.excerpt and not excluded(source.question) and not excluded(source.answer)
+
+
 def _pair(
     sources: tuple[Source, ...], refs: tuple[UUID, ...], it: bool
 ) -> tuple[tuple[Source, str], tuple[Source, str]] | None:
@@ -48,7 +53,7 @@ def _pair(
         return None
     visible = {source.ref: source for source in sources}
     first, second = visible.get(refs[0]), visible.get(refs[1])
-    if not first or not second or first.excerpt or second.excerpt:
+    if not first or not second or not _usable(first) or not _usable(second):
         return None
     a, b = _topic(first.question, it), _topic(second.question, it)
     if not a or not b or a == b:
@@ -64,9 +69,17 @@ def ask(question: str, sources: tuple[Source, ...], refs: tuple[UUID, ...], it: 
             "native",
             "Non riesco a identificare la proposta. Puoi citarla qui?"
             if it
-            else "I can’t identify the option. Can you quote it here?",
+            else "I can\u2019t identify the option. Can you quote it here?",
         )
-    if not pair or not position:
+    if not pair or not position or position > len(_IT):
+        if position and len(set(refs)) == len(refs) and len(refs) > 1:
+            return ListQuestion(
+                "native",
+                "A quale elenco ti riferisci? Puoi citare la proposta?"
+                if it
+                else "Which list do you mean? Can you quote the option?",
+                lists=refs,
+            )
         return Resolution(
             "native",
             "A quale elenco ti riferisci? Puoi citare la proposta?"
@@ -82,64 +95,112 @@ def ask(question: str, sources: tuple[Source, ...], refs: tuple[UUID, ...], it: 
     return ListQuestion("native", text, lists=(first.ref, second.ref))
 
 
+_SUBJECT = re.compile(
+    r"(?:(?:intendo|quell[ao](?: (?:per|del|della|dei|degli|delle))?|"
+    r"per|del|della|i mean|the one for|for) )?"
+    r"(?:(?:il|la|lo|i|gli|le|the) )?(?:(?:dell|l)['\u2019])?"
+    r"(?P<subject>[^\W_]+(?:[ '\u2019-][^\W_]+)*)"
+)
+_DIRECTIVE = re.compile(
+    r"\b(?:confermo|approvo|esegui|cancella|elimina|sposta|ricorda|salva|"
+    r"confirm|approve|execute|delete|move|remember|save|poi|then|invece|instead)\b"
+)
+
+
 def reply_topic(answer: str, it: bool) -> str | None:
-    text = " ".join(answer.casefold().split()).rstrip(".!")
-    topic = _topic(text, it)
-    if not topic or not re.fullmatch(
-        r"(?:(?:intendo|quell[ao]|quell[ao] per|per|del|della|quell[ao] del|quell[ao] della|"
-        r"i mean|the one for|for) )?(?:(?:il|la|the) )?(?:(?:dell|l)['’])?[a-zà-ÿ]+",
-        text,
-    ):
+    """Only use text volunteered by the person after the clarification."""
+    if len(answer) > 160 or "\n" in answer or "\r" in answer:
         return None
-    return topic
+    text = " ".join(answer.casefold().split()).rstrip(".!")
+    match = _SUBJECT.fullmatch(text)
+    if not match or _DIRECTIVE.search(text):
+        return None
+    term = match["subject"]
+    if len(term) < 2:
+        return None
+    return term
+
+
+def _selected_text(source: Source, position: int) -> str | None:
+    """An exact historical quotation has no action or display authority."""
+    bodies = [
+        body
+        for body in (source.answer, source.question)
+        if re.search(r"(?m)^[1-9][0-9]*[.)] ", body)
+    ]
+    if len(bodies) != 1:
+        return None
+    lines = bodies[0].strip().splitlines()
+    if len(lines) < 2 or position > len(lines):
+        return None
+    chosen = None
+    for n, line in enumerate(lines, 1):
+        item = re.fullmatch(r"([1-9][0-9]{0,4})[.)] ([^\r\n]+)", line)
+        if not item or int(item[1]) != n or not item[2].strip():
+            return None
+        if n == position:
+            chosen = item[2]
+    if not chosen or len(chosen) > 140 or "\x60" in chosen:
+        return None
+    return literal(chosen)
 
 
 def follow_up(
     answer: str,
     original: str,
     sources: tuple[Source, ...],
-    refs: tuple[UUID, UUID],
+    refs: tuple[UUID, ...],
     it: bool,
 ) -> Resolution | None:
-    # Only a short clarification may resume this question. Never pass a
-    # mixture of instructions and topic names through a historical action.
-    topic = reply_topic(answer, it)
-    if not topic:
+    term = reply_topic(answer, it)
+    if not term:
         return None
-    pair = _pair(sources, refs, it)
+    visible = {source.ref: source for source in sources if _usable(source)}
     position = choice_position(original)
-    if pair and position:
-        for source, label in pair:
-            if label != topic:
-                continue
-            # Reproduce only an unambiguous numbered line as a historical
-            # quotation. This is not proof of a displayed order or availability.
-            bodies = [
-                body
-                for body in (source.answer, source.question)
-                if re.search(r"(?m)^[1-4][.)] ", body)
+    if position and len(set(refs)) == len(refs) and len(refs) >= 2 and visible.keys() >= set(refs):
+        # The closed vocabulary only supplies safe localized wording. Unknown
+        # subjects are matched literally against authorized user turns only.
+        pair = _pair(sources, refs, it)
+        label = _topic(term, it) if " " not in term else None
+        if pair and label:
+            matches = [s for s, name in pair if name == label]
+        else:
+            pattern = re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)")
+            matches = [
+                visible[ref]
+                for ref in refs
+                if pattern.search(" ".join(visible[ref].question.casefold().split()))
             ]
-            if len(bodies) != 1 or len(bodies[0]) > 600:
-                break
-            lines = bodies[0].strip().splitlines()
-            if 2 <= len(lines) <= 4:
-                items = [re.fullmatch(r"([1-4])[.)] ([^\r\n]{1,140})", line) for line in lines]
-                if position > len(items):
-                    continue
-                if any(not match or int(match[1]) != n for n, match in enumerate(items, 1)):
-                    continue
-                item = items[position - 1]
-                if item and item[2].strip() and "`" not in item[2]:
-                    value = literal(item[2])
-                    return Resolution(
-                        "native",
-                        f"Per {label}, nel testo la {_IT[position - 1]} proposta era {value}."
-                        if it
-                        else f"For {label}, the {_EN[position - 1]} option in the text was {value}.",
-                    )
+            label = literal(term)
+        if not matches:
+            return None
+        # A quotation alone cannot fulfill a qualified or compound request.
+        remainder = CHOICE.sub("", original.casefold()).strip(" .!?")
+        if (
+            remainder in {"", "one", "preferisco", "scelgo", "i prefer", "i choose"}
+            and len(matches) == 1
+            and (value := _selected_text(matches[0], position))
+        ):
+            if position <= len(_IT):
+                ordinal = (_IT if it else _EN)[position - 1]
+            elif it:
+                ordinal = f"{position}ª"
+            else:
+                suffix = (
+                    "th"
+                    if 11 <= position % 100 <= 13
+                    else {1: "st", 2: "nd", 3: "rd"}.get(position % 10, "th")
+                )
+                ordinal = f"{position}{suffix}"
+            return Resolution(
+                "native",
+                f"Per {label}, nel testo la {ordinal} proposta era {value}."
+                if it
+                else f"For {label}, the {ordinal} option in the text was {value}.",
+            )
     return Resolution(
         "native",
         "Puoi citare la proposta che intendi? Non riesco a identificarla con certezza."
         if it
-        else "Can you quote the option you mean? I can’t identify it with certainty.",
+        else "Can you quote the option you mean? I can\u2019t identify it with certainty.",
     )

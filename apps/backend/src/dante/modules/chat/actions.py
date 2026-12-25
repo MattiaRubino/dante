@@ -13,7 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.change_intent import changes
-from dante.modules.intelligence.application.timeline_intent import Operation, Request, parse
+from dante.modules.intelligence.application.timeline_intent import (
+    Operation,
+    Request,
+    one_off_minutes,
+    parse,
+)
 from dante.modules.intelligence.application.turn_graph import Intake
 from dante.modules.intelligence.application.turn_policy import instance_request
 from dante.modules.intelligence.application.week_intent import looks_like
@@ -109,6 +114,15 @@ class Ticket(BaseModel):
     source: personal_plan.Source | None
     result: UUID | None = None
     after: personal_plan.Source | None = None
+
+    def current_for(self, ctx: DanteContext, revision: int) -> bool:
+        return (
+            self.owner == ctx.principal.account_ref
+            and self.actor == ctx.self_person_ref
+            and self.zone == ctx.effective_zone_id
+            and self.session == ctx.principal.auth_session_ref
+            and self.revision == revision
+        )
 
 
 Saved = (
@@ -665,6 +679,32 @@ async def handle(
                 "Nessuna modifica. Controlla lo stato e le opzioni nell'editor della Timeline e chiedi una nuova anteprima.",
                 "No changes. Check the Timeline editor and request a new preview.",
             )
+    if basis.operation is HomeOperation.REVISE:
+        minutes = one_off_minutes(q.question)
+        if (
+            minutes is None
+            or interpreted is not None
+            or not basis.permits(HomeOperation.REVISE, parent)
+            or not isinstance(pending, Ticket)
+            or pending.state != "pending"
+            or pending.operation not in {"activity", "event"}
+            or pending.source is not None
+            or not pending.current_for(ctx, revision - 1)
+        ):
+            return say(
+                "Nessuna proposta valida. Nessuna modifica.", "No valid proposal. No changes."
+            )
+        # Keep the displayed civil start, even if the original command said
+        # "tomorrow" or "after". Recheck the new interval as a fresh preview.
+        req = Request(
+            pending.operation,
+            pending.title,
+            pending.start.date(),
+            pending.start.hour * 60 + pending.start.minute,
+            minutes,
+            earliest=False,
+            simulate=False,
+        )
     if not req and answer in _RESTORE | _SPECIFIC:
         return say("Nessuna proposta valida. Nessuna modifica.", "No valid proposal. No changes.")
     if not req and not saved and answer not in _UNDO:
@@ -730,11 +770,7 @@ async def handle(
                 raise personal_plan.ProtectedPlanError
             plan = Ticket.model_validate_json(saved)
             if (
-                plan.owner != ctx.principal.account_ref
-                or plan.actor != ctx.self_person_ref
-                or plan.zone != ctx.effective_zone_id
-                or plan.session != ctx.principal.auth_session_ref
-                or plan.revision != revision - 1
+                not plan.current_for(ctx, revision - 1)
                 or plan.state != ("applied" if undo else "pending")
                 or (undo and not plan.after)
             ):

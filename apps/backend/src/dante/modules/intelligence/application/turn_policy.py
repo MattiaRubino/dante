@@ -4,9 +4,15 @@ import re
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
+
+from dante.platform.time import (
+    AmbiguousLocalTimeError,
+    NonexistentLocalTimeError,
+    resolve_local_time,
+)
 
 from . import change_intent, timeline_intent, week_intent
 from .interpretation import Anchor, Candidate, ProposalError
@@ -90,6 +96,16 @@ class Decision:
     condition_known: bool = False
     cadence_minutes: int | None = None
 
+    @property
+    def alert_unavailable(self) -> bool:
+        query = self.part("availability")
+        return (
+            self.intent is None
+            and query is not None
+            and query.state is State.BLOCKED
+            and query.reason == "alert_required"
+        )
+
     def part(self, goal: str) -> Part | None:
         return next((p for p in self.graph.parts if p.goal == goal), None)
 
@@ -108,16 +124,65 @@ def _single(turn: Intake, goal: str, state: State, reason: str) -> Decision:
 
 
 _CLOCK = r"(?:[01]?[0-9]|2[0-3])(?:[:.][0-5][0-9])?(?: [ap]m)?"
-_RANGE = (
-    rf"(?P<ask>controlla se|verifica se|check(?: if)?) (?P<day>oggi|today|domani|tomorrow) "
-    rf"(?P<window_start>(?:tra le|fra le|between) {_CLOCK}) (?P<window_end>(?:e le|and) {_CLOCK}) "
+_ASK = r"(?P<ask>controlla se|verifica se|check(?: if)?)"
+_DAY = r"(?P<day>oggi|today|domani|tomorrow)"
+_WINDOW = (
+    rf"(?P<window_start>(?:tra le|fra le|between) {_CLOCK}) (?P<window_end>(?:e le|and) {_CLOCK})"
 )
-_INCOMPLETE = re.compile(
-    _RANGE + r"(?:ho |i have |for )?(?:minuti|minutes)(?: consecutivi| consecutive)?", re.I
+_LENGTH = r"(?:ho |i have |for )?(?P<duration>[0-9]{1,4} (?:minuti|minutes)) (?P<continuous>consecutivi|di fila|straight|in a row|consecutive)"
+_EN_LENGTH = r"(?:i have |for )?(?P<duration>[0-9]{1,4}) (?P<continuous>consecutive) minutes"
+_NO_LENGTH = (
+    r"(?:(?:ho |i have |for )?(?:minuti|minutes)(?: consecutivi| consecutive)?"
+    r"|(?:ho |c[\u2019']è )(?:uno spazio|uno slot|un intervallo|tempo) libero"
+    r"|(?:i have |there is |for )(?:a free slot|a free window|free time))"
 )
-_QUERY = re.compile(
-    _RANGE
-    + r"(?:ho |i have |for )?(?P<duration>[0-9]{1,4} (?:minuti|minutes)) (?P<continuous>consecutivi|di fila|straight|in a row|consecutive)",
+_BLOCKS = tuple(
+    re.compile(rf"(?:{pattern})(?=$|[, ])", re.I)
+    for pattern in (_ASK, _DAY, _WINDOW, _LENGTH, _EN_LENGTH, _NO_LENGTH)
+)
+_DELIMITER = re.compile(r"(?:, *| +)")
+_QUERY_HINT = re.compile(rf"\b{_ASK}\b", re.I)
+_WINDOW_HINT = re.compile(rf"\b{_WINDOW}\b", re.I)
+
+
+def _query(text: str, ref: str, start: int) -> dict[str, Anchor] | None:
+    """Consume four complete blocks, retaining original spans and paired endpoints.
+
+    There is no ordering assumption between blocks. Within a block no
+    endpoint or qualifier may be detached from its governing phrase.
+    """
+    parts: dict[str, Anchor] = {}
+    offset = 0
+    for index in range(4):
+        if index:
+            separator = _DELIMITER.match(text, offset)
+            if not separator:
+                return None
+            offset = separator.end()
+        for pattern in _BLOCKS:
+            match = pattern.match(text, offset)
+            if match:
+                break
+        else:
+            return None
+        anchors = _anchors(match, ref, start, "query")
+        if any(a.role in parts for a in anchors):
+            return None
+        parts.update((a.role, a) for a in anchors)
+        offset = match.end()
+    if offset != len(text) or not {"ask", "day", "window_start", "window_end"} <= parts.keys():
+        return None
+    return parts
+
+
+_ALERT_REQUIRED = re.compile(
+    r"(?:(?:controlla|verifica) (?:soltanto|solo) se puoi (?:anche )?avvisarmi"
+    r"|(?:check only|only check) if you can (?:also )?(?:notify|alert) me)",
+    re.I,
+)
+_ALERT_SUFFIX = re.compile(
+    r",? (?:(?:soltanto|solo) se puoi (?:anche )?avvisarmi"
+    r"|only if you can (?:also )?(?:notify|alert) me)",
     re.I,
 )
 _FOLLOW_UP = (
@@ -162,7 +227,7 @@ _PREVIEW = re.compile(
 )
 
 
-def _civil(value: str, base: datetime, zone: str) -> datetime:
+def _clock_time(value: str) -> time:
     raw = re.search(_CLOCK + r"$", value, re.I)
     if not raw:
         raise ValueError("clock")
@@ -173,12 +238,12 @@ def _civil(value: str, base: datetime, zone: str) -> datetime:
         if not 1 <= hour <= 12:
             raise ValueError("clock")
         hour = hour % 12 + 12 * (suffix == "pm")
-    local = base.astimezone(ZoneInfo(zone)).replace(
-        hour=hour, minute=int(m or 0), second=0, microsecond=0, fold=0
-    )
-    if local.utcoffset() != local.replace(fold=1).utcoffset():
-        raise ValueError("ambiguous_or_missing")
-    return local
+    return time(hour, int(m or 0))
+
+
+def _civil(value: str, base: datetime, zone: str) -> datetime:
+    local = datetime.combine(base.astimezone(ZoneInfo(zone)).date(), _clock_time(value))
+    return resolve_local_time(local, zone).astimezone(ZoneInfo(zone))
 
 
 def _check(
@@ -199,7 +264,31 @@ def _anchors(match: re.Match[str], ref: str, start: int, scope: str) -> set[Anch
     }
 
 
+def _requires_alert(turn: Intake) -> bool:
+    """The alert is a prerequisite, never a stand-alone grant to start monitoring."""
+    required = False
+    for segment in turn.segments:
+        text = segment.text.strip(" \t\r\n.?!;")
+        if _ALERT_REQUIRED.fullmatch(text):
+            required = True
+            continue
+        if _BAN.fullmatch(text) or _WATCH.fullmatch(text):
+            continue
+        suffix = _ALERT_SUFFIX.search(text)
+        if suffix and suffix.end() == len(text):
+            required = True
+            text = text[: suffix.start()]
+        if not _query(text, segment.ref, segment.start):
+            return False
+    return required
+
+
 def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
+    if _requires_alert(t):
+        if not scope.panel:
+            return _single(t, "availability", State.BLOCKED, "alert_required")
+        # A channel by itself supplies neither terms nor an authorized mandate.
+        return _single(t, "availability", State.NEEDS_INPUT, "scope")
     expected: set[Anchor] = set()
     query = None
     watch = None
@@ -210,14 +299,14 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
     for segment in t.segments:
         text = segment.text.strip(" \t\r\n.?!;")
         start = segment.start + segment.text.find(text)
-        if _INCOMPLETE.fullmatch(text):
-            return _single(t, "availability", State.NEEDS_INPUT, "duration")
-        if m := _QUERY.fullmatch(text):
+        if parts_here := _query(text, segment.ref, start):
             if query or wrefs:
                 return _single(t, "availability", State.NEEDS_INPUT, "scope")
-            query = m
+            if "duration" not in parts_here:
+                return _single(t, "availability", State.NEEDS_INPUT, "duration")
+            query = {key: a.quote for key, a in parts_here.items()}
             qrefs.append(segment.ref)
-            expected.update(_anchors(m, segment.ref, start, "query"))
+            expected.update(parts_here.values())
         elif m := _BAN.fullmatch(text):
             bans.append(segment.ref)
             expected.update(_anchors(m, segment.ref, start, "both"))
@@ -251,6 +340,10 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
             minutes=duration
         ):
             raise ValueError("duration")
+    except NonexistentLocalTimeError:
+        return _single(t, "availability", State.NEEDS_INPUT, "missing_time")
+    except AmbiguousLocalTimeError:
+        return _single(t, "availability", State.NEEDS_INPUT, "repeated_time")
     except ValueError:
         return _single(t, "availability", State.NEEDS_INPUT, "interval")
     constraints = ["no_calendar_mutation", "no_external_delivery"]
@@ -292,6 +385,10 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
                     else:
                         monitor = Monitoring(deadline)
                         status, reason = State.READY, "conditional"
+                except NonexistentLocalTimeError:
+                    reason = "missing_time"
+                except AmbiguousLocalTimeError:
+                    reason = "repeated_time"
                 except ValueError:
                     reason = "deadline"
         w = _node(t, tuple(wrefs + bans), "watch", status, reason, *constraints)
@@ -429,7 +526,7 @@ def instance_request(turn: Intake) -> InstanceRequest | None:
         match["target"],
         re.I,
     )
-    if not name:
+    if not name or timeline_intent.qualified(name[1]):
         return None
     today = turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
     token = name[2].lower()
@@ -439,8 +536,8 @@ def instance_request(turn: Intake) -> InstanceRequest | None:
             if token[0].isdigit()
             else today + timedelta(days=int(token in ("domani", "tomorrow")))
         )
-        clock = _civil(match["new_start"], turn.accepted, turn.zone)
-        start = datetime.combine(day, clock.time())
+        # Temporal validates both ends on the requested date, not the intake date.
+        start = datetime.combine(day, _clock_time(match["new_start"]))
     except ValueError, OverflowError:
         return None
     simulation = "preview_only" in part.constraints
@@ -485,7 +582,11 @@ def home_plan[T](
         return result("clarify", State.NEEDS_INPUT)
     if quoted:
         return result("dialogue", State.INFORMATION_ONLY)
+    if _requires_alert(turn):
+        return NativePlan(partition(turn, Scope()).graph)
     day = turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
+    if timeline_intent.one_off_minutes(text) is not None:
+        return result("revise_duration")
     if week_intent.looks_like(text):
         try:
             simulate = week_intent.parse(text, day).simulate
@@ -508,8 +609,7 @@ def home_plan[T](
     if batch:
         return result("simulate" if batch[0] else "propose")
     if (
-        _QUERY.match(text)
-        or _INCOMPLETE.match(text)
+        (_QUERY_HINT.search(text) and _WINDOW_HINT.search(text))
         or _MOVE.match(text)
         or re.match(
             r"^(?:non controllare|do not check|controlla (?:soltanto |solo )?se|check only if)\b",

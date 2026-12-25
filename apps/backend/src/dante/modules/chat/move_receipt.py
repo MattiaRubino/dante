@@ -63,7 +63,7 @@ async def committed_at(
     placement: UUID,
 ) -> datetime | None:
     """Read e1 only. A later placement or notice cannot change this historical fact."""
-    return await db.scalar(
+    committed: datetime | None = await db.scalar(
         select(Row.committed_at).where(
             Row.account_ref == owner,
             Row.self_person_ref == person,
@@ -72,6 +72,7 @@ async def committed_at(
             Row.result_state == placement,
         )
     )
+    return committed
 
 
 async def record(
@@ -169,7 +170,7 @@ async def publish_requested(
             )
             if operation:
                 await settle(db, ctx, idle, operation)
-    except (TimeoutError, SQLAlchemyError, ProblemError, ProtectedPlanError):
+    except TimeoutError, SQLAlchemyError, ProblemError, ProtectedPlanError:
         logging.getLogger(__name__).warning("chat.move.notice.deferred")
 
 

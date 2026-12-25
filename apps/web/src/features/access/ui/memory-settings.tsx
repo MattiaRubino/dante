@@ -1,4 +1,5 @@
 import {
+  type KeyboardEvent,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -58,6 +59,40 @@ type Draft =
   | { kind: 'forget'; entry: MemoryEntry }
   | { kind: 'all' };
 
+function currentForReview(
+  draft: Draft | undefined,
+  page: MemoryPage,
+  entries: MemoryEntry[],
+) {
+  if (draft?.kind === 'decision' && draft.operation === 'CORRECT') {
+    const { item } = draft;
+    const d = page.declarations;
+    if (!item || !d || d.habits_blocked || d.restrictions.includes(item.habit))
+      return;
+    return d.items.find(
+      (row) => row.habit === item.habit && row.condition === item.condition,
+    );
+  }
+  if (draft?.kind !== 'edit' || page.paused) return;
+  const { field } = draft;
+  const entry = entries.find(
+    (e) => e.target === draft.entry.target && !e.retired,
+  );
+  if (field.dimension === 'period' && page.declarations?.periods_blocked)
+    return;
+  return entry?.fields.find(
+    (f) =>
+      !f.masked &&
+      f.dimension === field.dimension &&
+      f.zone === field.zone &&
+      f.weekly === field.weekly &&
+      f.pending === field.pending &&
+      f.effective === field.effective &&
+      (!field.pending || f.since === field.since) &&
+      (!field.weekly || f.until === field.until),
+  );
+}
+
 export function MemorySettings(props: Props) {
   // A query key fences server data, but cannot clear an editor's local
   // draft, confirmation, old source labels or the permission review.
@@ -111,6 +146,8 @@ function MemoryView({
   const [health, showHealth] = useState(openHealth);
   const [changingHealth, setChangingHealth] = useState(false);
   const [draft, setDraft] = useState<Draft>();
+  const [proposal, setProposal] = useState<string>();
+  const [rejected, setRejected] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<'conflict' | 'error'>();
   const page = query.data?.pages[0];
@@ -121,8 +158,23 @@ function MemoryView({
         'revision' | 'generation' | 'zone' | 'week_end'
       >
     >();
+  const searchBox = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLFieldSetElement>(null);
+  const review = useRef<HTMLFormElement>(null);
+  const reload = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<number | undefined>(undefined);
+  const appendFrom = useRef<number | undefined>(undefined);
   function choose(next?: Draft) {
+    // The form replaces the list. An index is only valid for a cancellation
+    // on the exact same projection, never for a new revision or a withdrawal.
+    if (next && list.current) {
+      returnTo.current = Array.from(
+        list.current.querySelectorAll<HTMLButtonElement>('button[data-review]'),
+      ).findIndex((button) => button === document.activeElement);
+    } else if (stale) returnTo.current = -1;
     onDirty(!!next);
+    setProposal(undefined);
+    setRejected(false);
     setBasis(
       next && page
         ? {
@@ -140,7 +192,8 @@ function MemoryView({
   const stale =
     !!basis &&
     !!page &&
-    (basis.revision !== page.revision ||
+    (rejected ||
+      basis.revision !== page.revision ||
       basis.generation !== page.generation ||
       basis.zone !== page.zone ||
       basis.week_end !== page.week_end ||
@@ -162,10 +215,62 @@ function MemoryView({
                 )),
           ),
         )));
+  useLayoutEffect(() => {
+    if (draft) {
+      if (stale) reload.current?.focus();
+      else
+        review.current
+          ?.querySelector<HTMLElement>('input,select,button[type=button]')
+          ?.focus();
+    } else if (returnTo.current !== undefined && list.current) {
+      const button = list.current.querySelectorAll<HTMLButtonElement>(
+        'button[data-review]',
+      )[returnTo.current];
+      returnTo.current = undefined;
+      (button ?? searchBox.current)?.focus();
+    }
+  }, [draft, stale]);
+
+  useLayoutEffect(() => {
+    const start = appendFrom.current;
+    if (start === undefined || query.isFetching) return;
+    appendFrom.current = undefined;
+    if (document.activeElement === searchBox.current) return;
+    if (query.isError) reload.current?.focus();
+    else
+      list.current
+        ?.querySelectorAll<HTMLElement>('section[aria-label] > h3')
+        .item(start)
+        ?.focus();
+  }, [query.isFetching, query.isError, query.data]);
+
+  function reviewKey(event: KeyboardEvent<HTMLFormElement>) {
+    if (
+      draft?.kind === 'edit' ||
+      (draft?.kind === 'decision' && draft.operation === 'CORRECT')
+    )
+      return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!saving) choose();
+    }
+    if (event.key !== 'Tab' || saving) return;
+    const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+      'input:enabled,select:enabled,button:enabled',
+    );
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (first && last && event.target === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
   async function save(change: Action) {
     if (!page || saving || stale || query.isFetching || error) return;
     setSaving(true);
     onBusy(true);
+    let review = false;
     try {
       const command: MemoryChange = {
         ...change,
@@ -184,16 +289,32 @@ function MemoryView({
       if (fresh.data?.pages[0]?.revision !== result.applied)
         throw new Error('conflict');
       onDirty(false);
+      if (draft) returnTo.current = -1;
       onSaved();
     } catch (e) {
       if (!active.current) return;
+      const conflict = e instanceof Error && e.message === 'conflict';
+      if (conflict && draft && basis) {
+        // A 409 may beat the Home hint. Never compare with the cached page
+        // or retry the mutation, even when the owner revision is unchanged.
+        setRejected(true);
+        const fresh = await query
+          .refetch({ throwOnError: true })
+          .catch(() => undefined);
+        if (!active.current) return;
+        if (fresh?.data?.pages[0]) {
+          review = true;
+          return;
+        }
+      }
       onDirty(false);
-      setError(
-        e instanceof Error && e.message === 'conflict' ? 'conflict' : 'error',
-      );
+      setError(conflict ? 'conflict' : 'error');
     } finally {
-      setBasis(undefined);
-      setDraft(undefined);
+      if (!review) {
+        setBasis(undefined);
+        setDraft(undefined);
+        setProposal(undefined);
+      }
       if (active.current) onBusy(false);
       setSaving(false);
     }
@@ -211,6 +332,7 @@ function MemoryView({
     return (
       <>
         <input
+          ref={searchBox}
           type="search"
           aria-label={label}
           placeholder={label}
@@ -231,25 +353,13 @@ function MemoryView({
     return withSearch(
       <div role="alert" className="settings-error">
         {l[failure]}{' '}
-        <button type="button" onClick={cancel}>
+        <button ref={reload} type="button" onClick={cancel}>
           {l.reload}
         </button>
       </div>,
     );
+  if (rejected && saving) return <p role="status">{labels.loading}</p>;
   if (!page) return withSearch(<p role="status">{labels.loading}</p>);
-  if (stale && !saving)
-    return (
-      <div role="alert" className="settings-error">
-        {l.conflict}{' '}
-        <button
-          type="button"
-          disabled={query.isFetching}
-          onClick={() => choose()}
-        >
-          {l.reload}
-        </button>
-      </div>
-    );
   const entries = query.data?.pages.flatMap((p) => p.entries) ?? [];
   const busy = saving || query.isFetching;
   const showDate = (date: string, zone: string) =>
@@ -329,6 +439,50 @@ function MemoryView({
     [Math.floor(minute / 60), minute % 60]
       .map((n) => String(n).padStart(2, '0'))
       .join(':');
+  if (stale && !saving) {
+    const current =
+      basis.zone === page.zone && basis.week_end === page.week_end
+        ? currentForReview(draft, page, entries)
+        : undefined;
+    // Once the item disappears, a later item with the same label cannot
+    // restore this comparison.
+    if (!query.isFetching && !current && proposal) setProposal(undefined);
+    const saved =
+      current && ('minute' in current ? time(current.minute) : value(current));
+    const proposed =
+      draft?.kind === 'edit' && proposal
+        ? draft.field.dimension === 'minutes'
+          ? proposal + ' min'
+          : proposal === 'morning' ||
+              proposal === 'afternoon' ||
+              proposal === 'evening'
+            ? l[proposal]
+            : undefined
+        : proposal;
+    return (
+      <div role="alert" className="settings-error">
+        {l.conflict}{' '}
+        {!query.isFetching && proposed && saved && (
+          <div>
+            <div>
+              {l.draftValue}: {proposed}
+            </div>
+            <div>
+              {l.savedValue}: {saved}
+            </div>
+          </div>
+        )}
+        <button
+          type="button"
+          ref={reload}
+          disabled={query.isFetching}
+          onClick={() => choose()}
+        >
+          {l.reload}
+        </button>
+      </div>
+    );
+  }
   function decide(control: Decision, confirm = false) {
     void save({ action: 'DECLARATION', control, confirm_erasure: confirm });
   }
@@ -339,6 +493,9 @@ function MemoryView({
       basis?.revision === page.revision;
     return (
       <form
+        ref={review}
+        aria-label={offer.name}
+        onKeyDown={reviewKey}
         className="settings-edit memory-review"
         onSubmit={(event) => {
           event.preventDefault();
@@ -379,6 +536,9 @@ function MemoryView({
     const target = topic && topic !== 'lunch' ? { habit: topic } : {};
     return (
       <form
+        ref={review}
+        aria-label={l[operation]}
+        onKeyDown={reviewKey}
         className="settings-edit memory-review"
         onSubmit={(event) => {
           event.preventDefault();
@@ -418,6 +578,9 @@ function MemoryView({
               type="time"
               name="time"
               defaultValue={time(item.minute)}
+              onChange={({ currentTarget: input }) =>
+                setProposal(input.validity.valid ? input.value : undefined)
+              }
             />
           </label>
         ) : (
@@ -456,6 +619,9 @@ function MemoryView({
     const f = 'field' in draft ? draft.field : undefined;
     return (
       <form
+        ref={review}
+        aria-label={'entry' in draft ? draft.entry.name : l.all}
+        onKeyDown={reviewKey}
         className="settings-edit memory-review"
         onSubmit={(event) => {
           event.preventDefault();
@@ -543,12 +709,20 @@ function MemoryView({
                 min={1}
                 max={1440}
                 defaultValue={draft.field.minutes ?? ''}
+                onChange={({ currentTarget: input }) =>
+                  setProposal(
+                    input.validity.valid
+                      ? String(input.valueAsNumber)
+                      : undefined,
+                  )
+                }
               />
             ) : (
               <select
                 name="value"
                 required
                 defaultValue={draft.field.period ?? ''}
+                onChange={(event) => setProposal(event.currentTarget.value)}
               >
                 <option value="" disabled>
                   {labels.select}
@@ -613,6 +787,7 @@ function MemoryView({
   const showCommon = common != null && matches(l.common + ' ' + time(common));
   return withSearch(
     <fieldset
+      ref={list}
       className="memory-list"
       disabled={busy || changingHealth}
       aria-busy={busy || changingHealth}
@@ -664,6 +839,7 @@ function MemoryView({
                       <button
                         type="button"
                         className="settings-manage"
+                        data-review=""
                         onClick={() =>
                           choose({
                             kind: 'decision',
@@ -678,6 +854,7 @@ function MemoryView({
                     <button
                       type="button"
                       className="settings-manage"
+                      data-review=""
                       onClick={() =>
                         choose({ kind: 'decision', operation: 'REMOVE', item })
                       }
@@ -705,6 +882,7 @@ function MemoryView({
                     className="settings-manage"
                     disabled={busy}
                     aria-label={l.adoptPeriod + ' · ' + offer.name}
+                    data-review=""
                     onClick={() => choose({ kind: 'adopt', offer })}
                   >
                     {l.adoptPeriod}
@@ -723,6 +901,7 @@ function MemoryView({
                   type="button"
                   className="settings-manage"
 
+                  data-review=""
                   onClick={() =>
                     choose({
                       kind: 'decision',
@@ -757,6 +936,7 @@ function MemoryView({
                     type="button"
                     className="settings-manage"
                     aria-label={l.habitGroup + ' · ' + l.BLOCK_HABITS}
+                    data-review=""
                     onClick={() =>
                       choose({
                         kind: 'decision',
@@ -772,6 +952,7 @@ function MemoryView({
                   <button
                     type="button"
                     className="settings-manage"
+                    data-review=""
                     onClick={() =>
                       choose({
                         kind: 'decision',
@@ -800,6 +981,7 @@ function MemoryView({
                         ? l.ALLOW_PERIODS
                         : l.REJECT_PERIODS)
                     }
+                    data-review=""
                     onClick={() =>
                       choose({
                         kind: 'decision',
@@ -824,6 +1006,7 @@ function MemoryView({
                         ? l.UNBLOCK_PERIODS
                         : l.BLOCK_PERIODS)
                     }
+                    data-review=""
                     onClick={() =>
                       choose({
                         kind: 'decision',
@@ -849,6 +1032,7 @@ function MemoryView({
                   type="button"
                   className="settings-manage"
 
+                  data-review=""
                   onClick={() =>
                     declarations.purchases
                       ? choose({
@@ -873,6 +1057,7 @@ function MemoryView({
           <button
             type="button"
             className="settings-manage"
+            data-review=""
             onClick={() => choose({ kind: 'all' })}
           >
             {l.all}
@@ -887,7 +1072,7 @@ function MemoryView({
         !showCommon && <p role="status">{labels.notFound}</p>}
       {entries.map((entry) => (
         <section key={entry.target} aria-label={entry.name}>
-          <h3>
+          <h3 tabIndex={-1}>
             {entry.name} {entry.retired && l.retired}
           </h3>
           {entry.exclusions?.map(({ band, recorded }) => (
@@ -903,6 +1088,7 @@ function MemoryView({
                   <button
                     type="button"
                     className="settings-manage"
+                    data-review=""
                     onClick={() => choose({ kind: 'release', entry, band })}
                   >
                     {l.remove} · {l[band]}
@@ -951,6 +1137,7 @@ function MemoryView({
                     <button
                       className="settings-manage"
                       type="button"
+                      data-review=""
                       onClick={() => choose({ kind: 'edit', entry, field })}
                     >
                       {l.edit}
@@ -977,6 +1164,7 @@ function MemoryView({
                     <button
                       type="button"
                       className="settings-manage"
+                      data-review=""
                       onClick={() => choose({ kind: 'remove', entry, field })}
                     >
                       {l.remove}
@@ -991,6 +1179,7 @@ function MemoryView({
           <button
             className="settings-manage"
             type="button"
+            data-review=""
             onClick={() => choose({ kind: 'forget', entry })}
           >
             {l.forget}
@@ -1001,7 +1190,10 @@ function MemoryView({
         <button
           type="button"
           className="settings-manage"
-          onClick={() => void query.fetchNextPage()}
+          onClick={() => {
+            appendFrom.current = entries.length;
+            void query.fetchNextPage();
+          }}
         >
           {l.more}
         </button>

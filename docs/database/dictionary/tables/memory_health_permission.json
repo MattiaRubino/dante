@@ -39,7 +39,7 @@
       "module": "dante.platform.database.mappings.chat",
       "symbol": "MemoryHealthPermissionRow"
     },
-    "runtime_acl_stage": "AI-HEALTH-PAUSE"
+    "runtime_acl_stage": "AI-HEALTH-STORAGE"
   },
   "structure": {
     "columns": [
@@ -162,6 +162,18 @@
         "meaning": "Last grant, pause, resume or revocation. A pause preserves retention only.",
         "semantic_type": null,
         "value_contract": "Current purpose and revision binding under D5."
+      },
+      {
+        "name": "store_head",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Current protected collection revision, absent before admission or after full erasure.",
+        "semantic_type": null,
+        "value_contract": "Current purpose and revision binding under D5."
       }
     ],
     "primary_key": {
@@ -216,6 +228,14 @@
         "name": "ck_memory_health_permission_decision",
         "expression_contract": "(decision IN ('grant','resume') AND granted) OR (decision IN ('pause','revoke') AND NOT granted)",
         "reason": "No use on pause or revocation.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_memory_health_permission_head",
+        "expression_contract": "store_head IS NULL OR (decision <> 'revoke' AND uuid_extract_version(store_head) IS NOT DISTINCT FROM 7)",
+        "reason": "A withdrawal cannot keep a current collection.",
         "enforced": true,
         "validated": true,
         "no_inherit": false
@@ -290,7 +310,8 @@
           "notice_version",
           "granted",
           "changed_at",
-          "decision"
+          "decision",
+          "store_head"
         ],
         "grant_option": false
       }

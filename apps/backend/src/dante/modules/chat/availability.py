@@ -1,5 +1,6 @@
 """H05. Keep only the authorized historical projection and resolved conditional terms."""
 
+from contextlib import nullcontext
 from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid7
@@ -119,9 +120,15 @@ async def answer(
     cadence: int | None = None,
 ) -> tuple[str, Historical]:
     """A read cannot issue work. Even a complete offer requires a separate command."""
-    async with private_read(db, ctx, idle, turn, ReadOperation.AVAILABILITY):
-        session = await require_interactive(db, ctx, idle)
-        decision = partition(intake, Scope(cadence, own_calendar=True, panel=cadence is not None))
+    decision = partition(intake, Scope(cadence, own_calendar=True, panel=cadence is not None))
+    # A rejected prerequisite has no private read to authorize or count.
+    access_scope = (
+        nullcontext()
+        if decision.alert_unavailable
+        else private_read(db, ctx, idle, turn, ReadOperation.AVAILABILITY)
+    )
+    async with access_scope:
+        session = await require_interactive(db, ctx, idle, lock=decision.alert_unavailable)
         context = plan_context(
             decision, turn, ContextResourceConstraints(4096, 262144, 262144, 0), live=True
         )

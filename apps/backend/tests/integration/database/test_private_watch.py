@@ -5,7 +5,7 @@ import secrets
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, tzinfo
 from fractions import Fraction
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4, uuid7
 
 import pytest
@@ -18,7 +18,14 @@ from tests.integration.temporal.support.life_area import ensure_test_life_area
 from dante.auth.contracts import Principal
 from dante.context.service import DanteContextService
 from dante.modules.chat import service
-from dante.modules.chat.contracts import ChatChange, ChatOutcomeQuery, ChatSend, ReadPart, WatchPart
+from dante.modules.chat.contracts import (
+    ChatChange,
+    ChatOutcomeQuery,
+    ChatSend,
+    LimitPart,
+    ReadPart,
+    WatchPart,
+)
 from dante.modules.chat.history import change, outcome
 from dante.modules.temporal import availability
 from dante.modules.temporal.activity import TemporalActivityApplication
@@ -325,6 +332,167 @@ async def test_independent_read_survives_withdrawal_or_missing_deadline(
     assert await counts(s) == (0, 0, 0)
 
 
+@pytest.mark.parametrize(
+    ("language", "question", "expected"),
+    [
+        (
+            "it",
+            "Controlla se oggi tra le 15 e le 18 ho uno spazio libero.",
+            "Quanti minuti consecutivi ti servono?",
+        ),
+        (
+            "en",
+            "Check if today between 15 and 18 I have a free slot.",
+            "How many consecutive minutes do you need?",
+        ),
+    ],
+)
+async def test_duration_after_quoted_example(
+    home: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    language: Literal["it", "en"],
+    question: str,
+    expected: str,
+) -> None:
+    from dante.modules.intelligence.application.dispatch import Resolution
+
+    example = f"«{ASK}»"
+    dialogues = []
+
+    def answer_example(request: ChatSend, *_: object) -> Resolution:
+        dialogues.append(request.question)
+        return Resolution("native", "45 minuti")
+
+    monkeypatch.setattr(service, "prepare", answer_example)
+    async with home.factory.begin() as db:
+        initial = await lock_roots(db, home.ctx.self_person_ref)
+        quoted = ChatSend(id=uuid4(), request=uuid4(), question=example)
+        first, job = await service.admit(
+            db, home.ctx.principal, quoted, IDLE, identity=home.ctx, watch_cadence=15
+        )
+        assert not job
+        assert first.turn
+        assert not first.timeline_changed
+        assert dialogues == [example]
+        row = await db.get(Turn, first.turn)
+        assert row
+        assert row.availability_receipt is None
+    direct = ChatSend(
+        id=quoted.id,
+        parent=first.turn,
+        head=first.turn,
+        request=uuid4(),
+        question=question,
+        language=language,
+    )
+    async with home.factory.begin() as db:
+        result, job = await service.admit(
+            db, home.ctx.principal, direct, IDLE, identity=home.ctx, watch_cadence=15
+        )
+        assert not job
+        assert not result.timeline_changed
+        assert result.state == "completed"
+        assert dialogues == [example]
+    async with home.factory.begin() as db:
+        saved = await outcome(
+            db,
+            home.ctx.principal.account_ref,
+            ChatOutcomeQuery(id=direct.id, request=direct.request),
+        )
+        (part,) = saved.parts
+        assert isinstance(part, LimitPart)
+        assert part.reason == "needs_input"
+        row = await db.get(Turn, saved.turn)
+        assert row
+        assert row.answer == expected
+        assert await lock_roots(db, home.ctx.self_person_ref) == initial
+    assert await Access(home).panel.offers() == ([], None)
+    assert await counts(home) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("month", "day", "it", "en"),
+    [
+        (
+            3,
+            28,
+            "Con il cambio dell\u2019ora, questo orario non esiste. Quale altro orario vuoi usare?",
+            "The clock change skips this time. What other time would you like to use?",
+        ),
+        (
+            10,
+            31,
+            "Con il cambio dell\u2019ora, questo orario si verifica due volte. Intendi la prima o la seconda?",
+            "This time occurs twice when the clocks change. Do you mean the first or the second?",
+        ),
+    ],
+)
+async def test_clock_change_clarification(
+    home: Scenario,
+    month: int,
+    day: int,
+    it: str,
+    en: str,
+) -> None:
+    home.at = datetime(2027, month, day, 0, 0, tzinfo=UTC) - 240 * MIN
+    occupied = datetime(2027, month, day, 14, tzinfo=UTC)
+    await TemporalActivityApplication(home.factory).create_activity_with_schedule(
+        self_person_ref=home.ctx.self_person_ref,
+        life_area_ref=ensure_test_life_area(home.db, home.ctx.self_person_ref),
+        operation_id=f"panel:{uuid7()}",
+        title="Private activity",
+        placement=AbsoluteIntervalPlacement(occupied, occupied + 30 * MIN),
+    )
+    async with home.factory.begin() as db:
+        initial = await lock_roots(db, home.ctx.self_person_ref)
+    for question, expected in (
+        (ASK.replace("oggi tra le 15 e le 18", "domani tra le 02:30 e le 05"), it),
+        ("Check if tomorrow between 00:30 and 02:30 I have 45 minutes consecutive.", en),
+        (
+            ASK.replace("oggi", "domani")
+            .replace("45 minuti", "180 minuti")
+            .replace("prima delle 14", "prima delle 02:30"),
+            it,
+        ),
+    ):
+        q = ChatSend(
+            id=uuid4(),
+            request=uuid4(),
+            question=question,
+            language="it" if expected == it else "en",
+        )
+        async with home.factory.begin() as db:
+            result, job = await service.admit(
+                db, home.ctx.principal, q, IDLE, identity=home.ctx, watch_cadence=15
+            )
+            assert not job
+            assert not result.timeline_changed
+            assert result.state == "completed"
+        async with home.factory.begin() as db:
+            saved = await outcome(
+                db, home.ctx.principal.account_ref, ChatOutcomeQuery(id=q.id, request=q.request)
+            )
+            row = await db.get(Turn, saved.turn)
+            assert row
+            assert row.answer
+            if "prima delle 02:30" in question:
+                reading, watch = saved.parts
+                assert isinstance(reading, ReadPart)
+                assert reading.result == "NO_WINDOW"
+                assert isinstance(watch, WatchPart)
+                assert watch.admission == "UNRESOLVED"
+                assert watch.current is None
+                assert row.answer.endswith(expected)
+            else:
+                (part,) = saved.parts
+                assert isinstance(part, LimitPart)
+                assert part.reason == "needs_input"
+                assert row.answer == expected
+            assert await lock_roots(db, home.ctx.self_person_ref) == initial
+    assert await Access(home).panel.offers() == ([], None)
+    assert await counts(home) == (0, 0, 0)
+
+
 @pytest.mark.parametrize("conditional", [False, True])
 async def test_incomplete_coverage_keeps_only_the_requested_branches(
     home: Scenario, conditional: bool
@@ -487,6 +655,102 @@ async def test_stopping_generation_never_stops_a_confirmed_monitor(
             await finish(s.factory, access, lease, sample, access.calendar)
         assert await counts(s) == (1, 0, 0)
     assert (await panel.read(live.ref)).state == stop.current
+
+
+async def test_card_visibility_rechecked_at_receipt_and_badge_delivery(
+    home: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.chat.access import require_interactive
+    from dante.modules.watches import panel, receipts
+    from dante.modules.watches.authority import authorized
+
+    access = Access(home)
+    middle = await prepare(home)
+    q, clause = await offer(home)
+    receipt = await access.panel.confirm(q, clause)
+    await open_slot(home, middle)
+    home.at += 15 * MIN
+    claim = await home.acquire()
+    assert claim
+    sample = await access.calendar.observe(claim)
+    assert await finish(home.factory, access, claim, sample, access.calendar) == "PUBLISHED"
+    item = await access.panel.read(receipt.watch)
+    assert item.card
+    assert await access.panel.unread() == 1
+
+    async def current(authority: Access | Scenario) -> UUID | None:
+        async with home.factory.begin() as db:
+            result = await outcome(db, home.ctx.principal.account_ref, q, authority=authority)
+        read, watch = result.parts
+        assert isinstance(read, ReadPart)
+        assert read.result == "NO_WINDOW"
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == "ACCEPTED"
+        assert watch.current
+        assert watch.current.ref == receipt.watch
+        assert watch.current.state == "PUBLISHED"
+        return watch.current.card_ref
+
+    assert await current(access) == item.card.ref
+    checks = 0
+
+    async def withdraw_at_delivery(*args: Any, **kwargs: Any) -> datetime:
+        nonlocal checks
+        at = await authorized(*args, **kwargs)
+        checks += 1
+        if checks == 2:
+            access.settings = replace(ENABLED, expose=False)
+        return at
+
+    with monkeypatch.context() as patch:
+        patch.setattr(receipts, "authorized", withdraw_at_delivery)
+        assert await current(access) is None
+        assert checks == 2
+
+    assert await current(home) is None
+    for hidden in [
+        replace(ENABLED, revoked=True),
+        replace(ENABLED, source="REMOVED"),
+        replace(ENABLED, expose=False),
+    ]:
+        access.settings = hidden
+        assert await current(access) is None
+        assert (await access.panel.read(receipt.watch)).card is None
+        assert await access.panel.unread() == 0
+
+    access.settings = ENABLED
+
+    async def withdraw_after_lock(*args: Any, **kwargs: Any) -> Any:
+        session = await require_interactive(*args, **kwargs)
+        if kwargs.get("lock"):
+            access.settings = replace(ENABLED, revoked=True)
+        return session
+
+    with monkeypatch.context() as patch:
+        patch.setattr(panel, "require_interactive", withdraw_after_lock)
+        assert await access.panel.unread() == 0
+    assert access.settings.revoked
+    access.settings = ENABLED
+    load_item = Panel._item
+
+    async def withdraw_after_item(*args: Any, **kwargs: Any) -> Any:
+        value = await load_item(*args, **kwargs)
+        access.settings = replace(ENABLED, expose=False)
+        return value
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Panel, "_item", withdraw_after_item)
+        (hidden_item,) = await access.panel.inventory(section="notifications")
+        assert hidden_item.card is None
+        access.settings = ENABLED
+        with pytest.raises(WorkError, match="missing"):
+            await access.panel.opened(receipt.watch, item.card.ref)
+
+    access.settings = ENABLED
+    assert await current(access) == item.card.ref
+    assert await access.panel.unread() == 1
+    assert await counts(home) == (1, 1, 1)
 
 
 async def test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card(
@@ -842,9 +1106,18 @@ async def test_confirmation_rechecks_source_capacity_and_live_terms(home: Scenar
     middle = await prepare(s)
     access = Access(s)
     q, clause = await offer(s)
+    from dante.modules.watches.api import ConfirmWatch, confirm
+
     access.settings = replace(ENABLED, capacity=6)
     with pytest.raises(WorkError, match="capacity"):
         await access.panel.confirm(q, clause)
+    with pytest.raises(ProblemError) as refused:
+        await confirm(ConfirmWatch(id=q.id, request=q.request, clause=clause), access.panel)
+    assert refused.value.status == 409
+    assert refused.value.code == "watch.capacity"
+    assert await counts(s) == (0, 0, 0)
+    assert await access.panel.offers() == ([], None)
+    assert not await access.panel.inventory()
     access.settings = replace(ENABLED, controls=False)
     with pytest.raises(WorkError, match="unavailable"):
         await access.panel.confirm(q, clause)
@@ -1083,3 +1356,76 @@ async def test_deleted_unconfirmed_turn_never_becomes_a_monitor(home: Scenario) 
     with pytest.raises(WorkError, match="missing"):
         await access.panel.confirm(q, clause)
     assert await counts(home) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("language", "question", "expected"),
+    [
+        ("it", "Controlla soltanto se puoi anche avvisarmi.", "Non posso attivare il controllo."),
+        (
+            "it",
+            ASK.split(". ")[0] + ", solo se puoi avvisarmi.",
+            "Non posso attivare il controllo.",
+        ),
+        (
+            "en",
+            "Check today between 3 pm and 6 pm for 45 minutes straight. Check only if you can also notify me.",
+            "I cannot start monitoring.",
+        ),
+    ],
+)
+async def test_excluded_alert_prerequisite_never_opens_calendar_even_on_replay(
+    home: Scenario,
+    language: Literal["it", "en"],
+    question: str,
+    expected: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.chat import availability as availability_chat
+
+    def unexpected(*args: object, **kwargs: object) -> None:
+        pytest.fail(
+            "No private read, calendar query, or provider allowed for a failed prerequisite"
+        )
+
+    request = ChatSend(id=uuid4(), request=uuid4(), question=question, language=language)
+    s = home
+    await prepare(s)
+    with monkeypatch.context() as blocked:
+        blocked.setattr(availability_chat, "private_read", unexpected)
+        blocked.setattr(availability_chat, "assess", unexpected)
+        blocked.setattr(service, "prepare", unexpected)
+        for cadence in (None, 15):
+            async with s.factory.begin() as db:
+                receipt, job = await service.admit(
+                    db, s.ctx.principal, request, IDLE, identity=s.ctx, watch_cadence=cadence
+                )
+                assert not job
+                assert not receipt.timeline_changed
+                assert receipt.state == "completed"
+            async with s.factory.begin() as db:
+                saved = await outcome(
+                    db,
+                    s.ctx.principal.account_ref,
+                    ChatOutcomeQuery(id=request.id, request=request.request),
+                )
+                (part,) = saved.parts
+                assert isinstance(part, LimitPart)
+                assert part.reason == "unavailable"
+                assert saved.turn == receipt.turn
+                row = await db.get(Turn, saved.turn)
+                assert row
+                assert row.answer == expected
+    assert await Access(s).panel.offers() == ([], None)
+    assert await counts(s) == (0, 0, 0)
+    # A separate, unconditional read still succeeds under the same channel restriction.
+    independent = await ask(s, None, ASK)
+    async with s.factory.begin() as db:
+        history = await outcome(db, s.ctx.principal.account_ref, independent)
+        reading, watch = history.parts
+        assert isinstance(reading, ReadPart)
+        assert reading.result == "NO_WINDOW"
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == "REFUSED"
+        assert watch.current is None
+    assert await counts(s) == (0, 0, 0)

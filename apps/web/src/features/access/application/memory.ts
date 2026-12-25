@@ -31,15 +31,22 @@ export function useMemory(
   const api = memoryApi(session.csrf_token);
   const client = useQueryClient();
   useEffect(() => {
-    const refresh = () =>
-      void client.invalidateQueries({
-        queryKey: [
-          'auth',
-          'memory',
-          session.account_ref,
-          session.auth_session_ref,
-        ],
-      });
+    const refresh = () => {
+      const queryKey = [
+        'auth',
+        'memory',
+        session.account_ref,
+        session.auth_session_ref,
+      ];
+      // Invalidating a pending first page alone reuses its pre-commit promise.
+      // Abort that read too. Refetching later pages already restarts at page one.
+      void client
+        .cancelQueries({
+          queryKey,
+          predicate: (q) => q.state.data === undefined,
+        })
+        .then(() => client.invalidateQueries({ queryKey }));
+    };
     window.addEventListener('dante:memory-changed', refresh);
     return () => window.removeEventListener('dante:memory-changed', refresh);
   }, [client, session.account_ref, session.auth_session_ref]);
@@ -88,6 +95,9 @@ export function useMemory(
     retry: false,
     gcTime: 0,
     staleTime: Infinity,
+    // A different device or a tab without the Home channel can commit too.
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
   });
   // A date can become effective without a new account revision. The
   // browser only requests a fresh projection, never promotes a local value.

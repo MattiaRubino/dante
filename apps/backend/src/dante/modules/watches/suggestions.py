@@ -102,27 +102,38 @@ class Prepared:
     fence: Fence
     version: UUID
     policy: Catalog
-    results: tuple[tuple[Candidate, Proof], ...]
+    results: tuple[tuple[Candidate, Proof], ...] = field(repr=False)
 
 
 @dataclass(slots=True)
 class Suggestions:
     source: Coordinator
-    _ready: dict[Owner, Prepared] = field(default_factory=dict, init=False)
+    _ready: dict[Owner, Prepared] = field(default_factory=dict, init=False, repr=False)
 
     def clear(self) -> None:
         self._ready.clear()
 
-    async def _snapshot(
-        self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime
-    ) -> tuple[Candidate, ...]:
-        """Account lock held. A different process must observe the same isolation."""
-        active = {}
+    async def _active_sources(
+        self, db: AsyncSession, f: Fence, catalog: Catalog
+    ) -> dict[UUID, Entry | None]:
+        """The owner lock keeps the persisted gates stable through the decision."""
+        active: dict[UUID, Entry | None] = {}
         for source in sorted(catalog.sources):
             key = uuid5(source, "attention-source:v1")
             gate = await get(db, f.owner, "TOPIC", key)
             if gate is None or gate.state == "ON":
                 active[source] = gate
+        return active
+
+    def _collect(
+        self,
+        db: AsyncSession,
+        f: Fence,
+        catalog: Catalog,
+        now: datetime,
+        active: dict[UUID, Entry | None],
+    ) -> tuple[Candidate, ...]:
+        """Read the local view synchronously. Stage isolation in the owner's transaction."""
         isolated: set[UUID] = set()
         rows = self.source.candidates(f, replace(catalog, sources=frozenset(active)), now, isolated)
         for source in isolated:
@@ -137,9 +148,13 @@ class Suggestions:
                     "OFF",
                     catalog.revision,
                 )
-        if isolated:
-            await db.flush()
         return rows
+
+    async def _snapshot(
+        self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime
+    ) -> tuple[Candidate, ...]:
+        active = await self._active_sources(db, f, catalog)
+        return self._collect(db, f, catalog, now, active)
 
     async def probe(
         self,
@@ -207,31 +222,53 @@ class Suggestions:
                 return
             version = settings.version
             if not catalog.origins - {Origin.VISIT}:
+                self._ready.pop(f.owner, None)
                 return
+            # A replacement may be cancelled, denied or yield no proof. Retire
+            # its predecessor before touching the source, not on successful return.
+            saved = self._ready.pop(f.owner, None)
             rows = await self._unsuppressed(db, f, catalog, now, advance=True)
-            saved = self._ready.get(f.owner)
             if (
                 saved
                 and (saved.fence, saved.policy, saved.version) == (f, catalog, version)
                 and tuple(r for r, _ in saved.results) == rows
             ):
+                proofs = saved.results
                 self.source.counts[Signal.DUPLICATE] += 1
-                return
-        proofs = await self.source.compute(f.owner, rows, catalog)
+            else:
+                proofs = ()
+            del saved
+        if not proofs:
+            proofs = await self.source.compute(f.owner, rows, catalog)
         if not proofs:
             return
         async with factory.begin() as db:
             root = await guard(db, f)
             await lock_owner(db, f.owner)
             now = await authorized(db, policy, f, root)
-            settings, live = await effective(
-                self.source.topic, db, f.owner, allowed(policy, self.source, f, now)
-            )
-            if settings.version == version and now < root.ends_at and live == catalog:
-                remaining = set(await self._unsuppressed(db, f, catalog, now, advance=True))
-                valid = tuple((row, witness) for row, witness in proofs if row in remaining)
-                if valid:
-                    self._ready[f.owner] = Prepared(f, version, catalog, valid)
+            allowed_at_start = allowed(policy, self.source, f, now)
+            settings, live = await effective(self.source.topic, db, f.owner, allowed_at_start)
+            if settings.version != version or now >= root.ends_at or live != catalog:
+                return
+            eligible = {}
+            for row, proof in proofs:
+                prior = await get(db, f.owner, "PANEL", row.opportunity.key)
+                if prior and (
+                    prior.state == "DISMISSED" or (prior.resume_at and now < prior.resume_at)
+                ):
+                    continue
+                eligible[row] = proof
+            if not eligible:
+                return
+            gates = await self._active_sources(db, f, catalog)
+            at = await authorized(db, policy, f, root)
+            if allowed(policy, self.source, f, at) != allowed_at_start:
+                return
+            # The host view can change independently of SQL and the catalog revision.
+            current = self._collect(db, f, catalog, at, gates)
+            valid = tuple((row, eligible[row]) for row in current if row in eligible)
+            if valid:
+                self._ready[f.owner] = Prepared(f, version, catalog, valid)
 
     async def switch(
         self,
@@ -370,7 +407,7 @@ class Suggestions:
             )
             if active != f or settings.version != version or live != catalog or now >= until:
                 return settings
-            pending: list[tuple[Candidate, Entry | None, tuple[Window, ...], datetime]] = []
+            pending: dict[Candidate, tuple[Entry | None, tuple[Window, ...], datetime]] = {}
             still_current = set(await self._snapshot(db, f, catalog, now))
             for row in rows:
                 if row not in still_current:
@@ -387,7 +424,7 @@ class Suggestions:
                     continue
                 if isinstance(row, Interest):
                     if proof == row:
-                        pending.append((row, old, (), limit))
+                        pending[row] = (old, (), limit)
                     continue
                 if (
                     not isinstance(proof, Witness)
@@ -412,7 +449,7 @@ class Suggestions:
                         self.source.counts[Signal.RECHECK] += 1
                         break
                 else:
-                    pending.append((row, old, windows, limit))
+                    pending[row] = (old, windows, limit)
             # Re-read even negative dependencies (new blockers) under Temporal writer
             # guards above. No solver or external I/O after this fence.
             active, now, until = await panel._scope(db)
@@ -420,7 +457,7 @@ class Suggestions:
             settings, live = await effective(self.source.topic, db, panel.owner, base)
             if active != f or settings.version != version or live != catalog or now >= until:
                 return settings
-            present = set(await self._snapshot(db, f, catalog, now))
+            gates = await self._active_sources(db, f, catalog)
             now = await authority.now(db)
             if (
                 now >= until
@@ -430,11 +467,17 @@ class Suggestions:
                 raise WorkError("unavailable")
             cards = []
             created = 0
-            for row, old, windows, limit in pending:
+            # No await between the final local snapshot and staging publication.
+            # Only proven rows can survive, in the order of the current view.
+            present = self._collect(db, f, catalog, now, gates)
+            for row in present:
+                if row not in pending:
+                    continue
+                old, windows, limit = pending.pop(row)
                 item = row.opportunity
                 verdict = panel_decision(
                     authorized=True,
-                    current=row in present,
+                    current=True,
                     available=True,
                     now=now,
                     limit=limit,
@@ -477,6 +520,7 @@ class Suggestions:
                         row.detail if isinstance(row, Interest) else None,
                     )
                 )
+        self.source.counts[Signal.RECHECK] += len(pending)
         self.source.counts[Signal.ELIGIBLE] += len(cards)
         self.source.counts[Signal.PUBLISHED] += created
         return replace(settings, cards=tuple(cards))

@@ -6,6 +6,14 @@
 
 ## Completamento integrato · [stato e prove](registro.md#completamento)
 
+**Percorsi di Home e limiti del [riesame](registro.md#riesame-regia).** Il [servizio chat](../../../apps/backend/src/dante/modules/chat/service.py) lega ramo e revisione ai segmenti del turno nuovo dopo il blocco della conversazione. La disponibilità passa dal risolutore nativo, lo spostamento dal controllo dell’occorrenza in Temporal e le preferenze dal proprietario Memory. Per una parafrasi idonea di calendario il [controllo del titolo](../../../apps/backend/src/dante/modules/intelligence/application/timeline_intent.py) verifica l’operazione e l’intera denominazione sul testo con segnaposto. Solo anteprima. I tre [profili strutturati](../../architecture/ai/43-low-level-design/regia-modelli.md#profili) hanno prove locali. Nessuna destinazione esterna P2 è abilitata per questi profili in Home.
+
+G17–18. Gli [orari abituali](../../../apps/backend/src/dante/modules/memory/habits.py) distinguono i sette giorni ricorrenti nelle nuove dichiarazioni. [Proiezione](../../../apps/backend/src/dante/modules/chat/personal.py), [profilo](../../frontend/app-shell/memory.md) e [persistenza](../../database/dictionary/tables/memory_habit.json) condividono la stessa condizione. Conservare il lettore storico per i puntatori fino alla versione 4.
+
+G06–08. [Lettura per titolo](../../../apps/backend/src/dante/modules/chat/timeline_titles.py) e [confronto dei corsi](../../../apps/backend/src/dante/modules/chat/courses.py) condividono la verifica degli orari. Solo il confronto produce la vista operativa. [Chiarimento](../../../apps/backend/src/dante/modules/chat/clarification.py) recupera invece elenchi di testo sul ramo corrente. [Disponibilità](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py) verifica gli intervalli e la durata conservando le ancore. La [prova PK02 e V06](registro.md#corso-e-autorita) separa l’interpretazione dalla facoltà di agire.
+
+[Notifiche e Profilo in Chromium](registro.md#controlli-browser) usano i componenti dell’applicazione con trasporto controllato. Le conferme restano locali alla vista, la ricevuta e la revisione provengono dal titolare. [Navigazione nel Profilo](../../frontend/app-shell/memory.md).
+
 G04, G23 e G25. [Home](../../../apps/backend/src/dante/modules/chat/history.py) distingue la proposta storica dalla conferma della singola occorrenza. La ricevuta del titolare deve coincidere per turno, proposta e stato materiale. Una discordanza dà `uncertain`. Il riscontro non conferma, non pubblica e non segna la scheda come letta. [Invio](../../../apps/backend/src/dante/modules/chat/api.py) e [recupero](produttori.md#piano-b11) condividono la decisione di pubblicazione.
 
 G04–05 e G17. [Il proprietario della memoria](../../../apps/backend/src/dante/modules/memory/owner.py) registra l’esito storico della modifica nella medesima transazione con la [220](../../database/dictionary/tables/memory_receipt.json). Il [trasporto](../../../apps/web/src/features/home/ui/ai-surface/remote.ts) permette la rilettura di Memoria anche dopo perdita della risposta. Le modifiche in preparazione conservano la revisione scelta.
@@ -66,7 +74,7 @@ G06–07, G17–18 e G24 · [Preferenze dirette](registro.md#memoria-discreta). 
 
 G06–07, G18 e G24 · [Ingresso personale](registro.md#ingresso-personale). Home verifica testo ed estratto prima di instradare la richiesta, anche quando il percorso è locale. Il lettore degli orari preesistenti è separato dal riconoscitore corrente.
 
-G18 e G24 · [Autorizzazioni salute](../../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5). Il [proprietario del permesso](../../../apps/backend/src/dante/modules/memory/health_permission.py) serializza le scelte sulla persona corrente. [API](../../../apps/backend/src/dante/modules/memory/api.py) e [profilo](../../../apps/web/src/features/access/ui/memory-settings.tsx) verificano revisione e conferma della revoca. La [prova indipendente](../../../apps/backend/src/dante/modules/memory/evidence.py) copre la decisione corrente. Le revisioni 226–227 non conservano dichiarazioni sanitarie.
+G18 e G24 · [Autorizzazioni salute](../../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5). Il [proprietario del permesso](../../../apps/backend/src/dante/modules/memory/health_permission.py) serializza le scelte sulla persona corrente. [API](../../../apps/backend/src/dante/modules/memory/api.py) e [profilo](../../../apps/web/src/features/access/ui/memory-settings.tsx) verificano revisione e conferma della revoca. La [prova indipendente](../../../apps/backend/src/dante/modules/memory/evidence.py) copre la decisione corrente. La [229](registro.md#f08-persistenza) collega il [servizio protetto](../../../apps/backend/src/dante/modules/memory/health_store.py) alla revisione della raccolta e alla revoca atomica. Il manifesto v7 comprende voci e ricevute.
 
 G17–18 e G24. [H09](registro.md#memoria-h09) aggiunge ai comandi del titolare il controllo delle dichiarazioni. [Profilo → Conoscenza personale](../../../apps/web/src/features/access/ui/account-settings.tsx) e [Memoria](../../../apps/web/src/features/access/ui/memory-settings.tsx) richiedono proiezioni separate. Il controllo della fonte opera anche tra chat isolate. Lo scambio di sintesi resta bloccato per entrambe le direzioni. [Ammissione](../../../apps/backend/src/dante/modules/chat/personal.py), [fonti](../../../apps/backend/src/dante/modules/memory/declarations.py), transizione 223–225 e [gestione privata](../../frontend/app-shell/memory.md).
 
@@ -97,6 +105,8 @@ G15. [Regolazione economica](../../../apps/backend/src/dante/modules/chat/billin
 G08, G12–14. [Home](../../../apps/backend/src/dante/modules/intelligence/home_gateway.py) compone gli adattatori e le tariffe dietro la [selezione](../../../apps/backend/src/dante/modules/intelligence/application/gateway.py). Il planner conserva la richiesta e il perimetro di lettura. La composizione concreta duplicata G13 è ritirata. G15. Il [ledger](../../../apps/backend/src/dante/modules/chat/ledger.py) ricontrolla i vincoli alla partenza e possiede l’unica riserva UAT. La [lettura affiancata](../../../apps/backend/src/dante/modules/chat/balance.py) ricostruisce i movimenti senza invio. G26–27, G30. [Capacità](../../../apps/backend/src/dante/modules/intelligence/application/capacity.py) ed [esposizione](../../../apps/backend/src/dante/modules/intelligence/application/exposure.py) verificano localmente i limiti, compresi quelli della radice. Il passaggio durevole resta vincolato a B05. [Riscontri e limiti](registro.md#esito-b04).
 
 ## Aggiornamento B03 · Regia senza effetti
+
+G06 · [Avviso indispensabile](registro.md#avviso-indispensabile). La regia mantiene il vincolo sulla lettura. Se manca il canale, la [risposta di disponibilità](../../../apps/backend/src/dante/modules/chat/availability.py) verifica l’identità e restituisce il limite di servizio senza aprire una lettura privata. Nessuna deduzione sul permesso di accesso all’agenda.
 
 G06 raccoglie i [segmenti e le dipendenze](../../../apps/backend/src/dante/modules/intelligence/application/turn_graph.py) prima del [matching](../../../apps/backend/src/dante/modules/intelligence/application/turn_policy.py). Home recupera prima le richieste già ammesse. G07–08 separano [profili](../../../apps/backend/src/dante/modules/intelligence/application/interpretation_profiles.py), [decodifica](../../../apps/backend/src/dante/modules/intelligence/contracts/bounded_json.py), [legame con la fonte](../../../apps/backend/src/dante/modules/intelligence/application/interpretation.py) e controllo semantico. G09 usa ContextPlan e InformationNeed per le [prove sintetiche](../../../apps/backend/src/dante/modules/intelligence/application/turn_results.py). La [proiezione Chat](../../../apps/backend/src/dante/modules/chat/projection.py) compone gli esiti IT/EN senza modificare il router. G27 limita [radici e archi](../../../apps/backend/src/dante/modules/intelligence/application/automation.py). Restano separati gateway, persistenza, disponibilità reale e conferma della vista. [Riscontri e limiti](registro.md#esito-b03).
 
@@ -266,6 +276,8 @@ Ordine di condizioni e primo Reply utile nel servizio. Dialogue decide per un tu
 
 **Limite di rientro** — Confronto puro senza spesa né effetti. Prima del primo stato non leggibile tornare al percorso precedente, dopo mantenere lettore nuovo.
 
+[Discussione Home](registro.md#dialogo-esempi) · H06. Comando citato, esempio con prefisso negato e riesame di una proposta nativa restano nel dialogo. Prove degli effetti su PostgreSQL e verifica reale del testo su ingressi sintetici.
+
 <a id="g07"></a>
 
 ## 07 · Interpreti nativi e modello · REFACTOR
@@ -283,6 +295,8 @@ Parser IT/EN per forme circoscritte, rifiuto di alcuni incompleti, estrazione di
 **Regressioni e prove richieste** — [test_home_dialogue](../../../apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py), [test_metered_interpretation_cannot_approve_or_invent_and_is_available_across_owners](../../../apps/backend/tests/integration/database/test_home_chat.py). Rettifica a sola anteprima, giorno ambiguo, schema corretto con oggetto inventato.
 
 **Limite di rientro** — In assenza di copertura chiedere il dato indispensabile o limitarsi all’esito ammesso.
+
+[Durata e ora locale](registro.md#tempo-chiarimenti) · H05. La risoluzione temporale di piattaforma distingue ora mancante e ripetuta per fascia e termine. La risposta conserva la lettura indipendente.
 
 <a id="g08"></a>
 
@@ -482,7 +496,7 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 **Perimetro** — `C/history.py change, preferences.py, contratti context/retrieval`
 
-**Stato G18.** Per D5 il [controllo sulle finestre](registro.md#f08-tempo) usa il consenso corrente e una proiezione sintetica. Mancano ancora il produttore persistente protetto e la consegna qualificata. Per [D1](chiusura-ai-conoscenza.md#d1) il [titolare degli orari](../../../apps/backend/src/dante/modules/memory/habit_store.py) conserva il valore corrente separato dal rimando. La [ricerca nel profilo](registro.md#ricerca-profilo) passa dal contratto `memoryList` e la [base dell’editor](registro.md#base-editor) resta distinta dalle riletture. La [rettifica concorrente](registro.md#contesa-origine) aggiorna solo la voce corrente. La revisione del rimando segue per cascata, senza riaprire la chat. La cancellazione della chat ritira il collegamento e invalida le proiezioni precedenti. Le regole adottate autonomamente restano gestibili in [Conoscenza personale](../../frontend/app-shell/memory.md). Restano da completare la ricostruzione di tutti i sostegni, il trattamento delle ipotesi e la rettifica transitiva. [Scenari aperti](registro.md#memoria-h09).
+**Stato G18.** Per D5 il [controllo sulle finestre](registro.md#f08-tempo) legge anche la [raccolta PostgreSQL](registro.md#f08-persistenza) con dichiarazioni, chiavi e confronti sintetici. Il [servizio Home](../../../apps/backend/src/dante/modules/chat/service.py) distingue il [canale interno](../../../apps/backend/src/dante/modules/chat/protected_intake.py) dal rifiuto ordinario. La [prova D5](registro.md#f08-ingresso) copre autorizzazione, fonte, ricezione in due sessioni e lettura d’agenda autonoma. Restano ingresso pubblico, gestione delle voci nel profilo e consumo qualificato. Il [contenitore impostazioni](../../../apps/web/src/features/access/ui/account-settings.tsx) segue account e sessione anche durante una [decisione in corso](registro.md#profilo-isolamento). Per [D1](chiusura-ai-conoscenza.md#d1) il [titolare degli orari](../../../apps/backend/src/dante/modules/memory/habit_store.py) conserva il valore corrente separato dal rimando. La [ricerca nel profilo](registro.md#ricerca-profilo) passa dal contratto `memoryList` e la [base dell’editor](registro.md#base-editor) resta distinta dalle riletture. La [rettifica concorrente](registro.md#contesa-origine) aggiorna solo la voce corrente. La revisione del rimando segue per cascata, senza riaprire la chat. La cancellazione della chat ritira il collegamento e invalida le proiezioni precedenti. Le regole adottate autonomamente restano gestibili in [Conoscenza personale](../../frontend/app-shell/memory.md). Restano da completare la ricostruzione di tutti i sostegni, il trattamento delle ipotesi e la rettifica transitiva. [Scenari aperti](registro.md#memoria-h09).
 
 **Intervento** — Separare candidato, fatto operativo e regola adottata. Tempo di validità e di conoscenza, sostegni indipendenti, blocco sincrono del riuso e pulizia tracciata. Rispettare oblio esteso.
 
@@ -499,6 +513,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 [H11](../../architecture/ai/43-low-level-design/profili-operativi.md#h11) · [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H25](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) · [B10](blocchi.md#b10) · [B11](blocchi.md#b11)
 
 **Perimetro** — `C/week.py describe/confirm, W/conversation.tsx, Temporal Session e Actual`
+
+[Stime delle registrazioni](registro.md#permesso-stime). Il chiamante interno fornisce al [lettore](../../../apps/backend/src/dante/modules/chat/adaptation.py) una decisione indipendente `RecordingGrant` sulla richiesta esatta. La consegna richiede una decisione corrente con la stessa identità, sessione e generazione. Il lettore verifica l’accesso prima e dopo Temporal. La pausa mai impostata non concede questa autorità. Il profilo storico delle preferenze conserva le [letture giornaliera e puntuale](registro.md#viste-mezzogiorno). Questo ingresso interno non espone nuovi comandi Home.
 
 Scelta numerata e fatti di esecuzione non provano libertà o presentazione di tutte le alternative.
 
@@ -527,6 +543,8 @@ Nessun servizio di monitoraggio autonomo identificato. L’outbox email appartie
 **Regressioni e prove richieste** — Nuova prova PostgreSQL e browser. Perdere risposta, chiudere browser, saltare un controllo, anteporre stop, eliminare chat e garantire zero movimenti.
 
 **Limite di rientro** — Chiudere nuove ammissioni, proseguire controlli autorizzati, revoca e riconciliazione degli obblighi validi.
+
+**Candidato · [Ricevute e visibilità](registro.md#monitoraggio-esposizione).** Il criterio di esposizione della scheda è condiviso da ricevuta Home, campanella, elenco e apertura. [Conferme e recupero](registro.md#monitoraggio-riscontro) coprono le revisioni tardive e la perdita della risposta sul client. Il [rifiuto per capacità](registro.md#monitoraggio-capacita) è distinto dall’esito ignoto.
 
 <a id="g21"></a>
 
@@ -675,6 +693,8 @@ Un risultato di disponibilità e un promemoria nativo non autorizzano iniziativa
 **Regressioni e prove richieste** — Nuove prove su due trigger della stessa causa, visita tardiva, revoca e ritardo di pubblicazione. Non riusare test email come prova.
 
 **Limite di rientro** — Spegnere iniziativa facoltativa, preservare obblighi e ricevute.
+
+G28 · [Ricalcolo e ritiro](registro.md#ritiro-suggerimenti). [Suggestions.review](../../../apps/backend/src/dante/modules/watches/suggestions.py) rimuove la preparazione precedente prima della nuova lettura. Può recuperarla se lo stesso titolare, la stessa autorizzazione, la stessa revisione e le stesse righe sono ancora valide. In preparazione, riuso e visita, dopo l’ultima attesa SQL rilegge [la vista locale](registro.md#ultima-vista) e conserva solo le righe provate ancora ammesse, nel nuovo ordine. I permessi persistenti restano sotto blocco del titolare. La sola esposizione o scadenza non alimenta le preferenze.
 
 <a id="g29"></a>
 

@@ -10,11 +10,12 @@ from typing import Literal
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.platform.database.mappings.chat import MemoryHealthPermissionRow as Permission
+from dante.platform.database.mappings.chat import MemoryHealthReceiptRow as Receipt
 
 from .owner import MemoryConflictError, locked
 
@@ -75,6 +76,21 @@ async def require_grant(db: AsyncSession, ctx: DanteContext, revision: UUID) -> 
         raise MemoryConflictError
 
 
+async def retained(
+    db: AsyncSession, ctx: DanteContext, revision: UUID, *, allow_pause: bool
+) -> Permission:
+    """Only self-management may inspect retained values while use is paused."""
+    row = await _current(db, ctx)
+    current = _project(row)
+    if (
+        row is None
+        or current.revision != revision
+        or not (current.granted or (allow_pause and current.paused))
+    ):
+        raise MemoryConflictError
+    return row
+
+
 async def decide(
     db: AsyncSession, ctx: DanteContext, command: HealthPermissionChoice, now: datetime
 ) -> HealthPermissionState:
@@ -107,6 +123,16 @@ async def decide(
             purpose=command.purpose,
         )
         db.add(row)
+    if command.decision == "revoke":
+        # The receipt FK erases all current envelopes in the same transaction.
+        # Withdrawal must still work when the decryption service is unavailable.
+        await db.execute(
+            delete(Receipt).where(
+                Receipt.account_ref == row.account_ref,
+                Receipt.self_person_ref == row.self_person_ref,
+            )
+        )
+        row.store_head = None
     row.previous = command.expected
     row.request_ref = command.request
     row.revision = uuid7()

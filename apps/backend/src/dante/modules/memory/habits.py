@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 
 from .admission import normalized
-from .rules import Habit, Situation
+from .rules import Habit, Situation, Weekday
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,7 +19,7 @@ class Statement:
 class Question:
     habit: Habit
     condition: Situation | None
-    friday: bool = False
+    weekday: Weekday | None = None
 
 
 _PLACES: dict[str, Situation] = {
@@ -51,30 +51,62 @@ _VERBS: dict[str, Habit] = {
     "vado a letto": "bedtime",
     "go to bed": "bedtime",
 }
-_PLACE = "|".join(map(re.escape, _PLACES))
 _ACTION = "|".join(map(re.escape, _VERBS))
-_STATEMENT = re.compile(
-    r"(?P<change>da questo mese |da oggi |from now on |starting this month )?"
-    r"(?:(?P<leading>di solito|abitualmente|ogni giorno|ogni mattina|ogni sera|usually|every day),? )?"
-    rf"(?:(?P<place>{_PLACE}),? )?"
-    r"(?P<subject>i )?(?P<before>always |usually |normally |di solito |normalmente )?"
-    rf"(?P<action>{_ACTION}) (?P<after>sempre |di solito |abitualmente )?"
-    r"(?P<at>alle|all'|at) ?(?P<hour>[01]?[0-9]|2[0-3])(?:[:.](?P<minute>[0-5][0-9]))?"
-    r"(?P<period> am| pm)?"
-    rf"(?: (?P<suffix>{_PLACE}|ogni giorno|every day))?"
-    r"(?P<variable>, a casa dipende|, at home it depends)?"
-)
+
+
+def _statement_pattern(conditions: dict[str, Situation], *, live: bool) -> re.Pattern[str]:
+    place = "|".join(map(re.escape, conditions))
+    between = rf"(?:(?P<middle>{place}) )?" if live else ""
+    return re.compile(
+        r"(?P<change>da questo mese |da oggi |from now on |starting this month )?"
+        r"(?:(?P<leading>di solito|abitualmente|ogni giorno|ogni mattina|ogni sera|usually|every day),? )?"
+        rf"(?:(?P<place>{place}),? )?"
+        r"(?P<subject>i )?(?P<before>always |usually |normally |di solito |normalmente )?"
+        rf"(?P<action>{_ACTION}) (?P<after>sempre |di solito |abitualmente )?"
+        rf"{between}(?P<at>alle|all'|at) ?(?P<hour>[01]?[0-9]|2[0-3])(?:[:.](?P<minute>[0-5][0-9]))?"
+        r"(?P<period> am| pm)?"
+        rf"(?: (?P<suffix>{place}|ogni giorno|every day))?"
+        r"(?P<variable>, a casa dipende|, at home it depends)?"
+    )
+
+
+_STATEMENT = _statement_pattern(_PLACES, live=False)
+# Keep the old grammar immutable for source conversion. Only live statements
+# admit the expanded set of recurring weekdays.
+WEEKDAYS: dict[Weekday, str] = {
+    "monday": "lunedì",
+    "tuesday": "martedì",
+    "wednesday": "mercoledì",
+    "thursday": "giovedì",
+    "friday": "venerdì",
+    "saturday": "sabato",
+    "sunday": "domenica",
+}
+DAY_LABELS: dict[Weekday, tuple[str, str]] = {
+    day: (("la " if day == "sunday" else "il ") + name, "on " + day.title() + "s")
+    for day, name in WEEKDAYS.items()
+}
+_RECURRING: dict[str, Weekday] = {
+    form: day
+    for day, name in WEEKDAYS.items()
+    for form in (*[label.casefold() for label in DAY_LABELS[day]], "ogni " + name, "every " + day)
+}
+_LOCATIONS = {key: scope for key, scope in _PLACES.items() if scope in ("office", "home")}
+_LIVE: dict[str, Situation] = {**_LOCATIONS, **_RECURRING}
+_LIVE_STATEMENT = _statement_pattern(_LIVE, live=True)
+_DAY_NAMES = {name: day for day, name in WEEKDAYS.items()}
+_DAY = "|".join(map(re.escape, (*_RECURRING, *_DAY_NAMES)))
+_LOCATION = "|".join(map(re.escape, _LOCATIONS))
 _QUESTION = re.compile(
     r"(?P<intro>a che ora|quando|when do i|what time do i) (?:di solito |usually )?"
     rf"(?P<action>{_ACTION})(?: (?:di solito|usually))?"
-    r"(?P<friday> (?:il )?venerdì| on fridays)?"
-    rf"(?: (?P<place>{_PLACE}))?"
+    rf"(?: (?P<first>{_DAY}|{_LOCATION}))?(?: (?P<second>{_DAY}|{_LOCATION}))?"
 )
 
 
 def statement(question: str) -> Statement | None:
     """Live intake may evolve independently of the pre-v5 pointer reader."""
-    return statement_v1(question)
+    return _statement(question, _LIVE_STATEMENT, _LIVE)
 
 
 def statement_v1(question: str) -> Statement | None:
@@ -83,10 +115,16 @@ def statement_v1(question: str) -> Statement | None:
     Keep the statement grammar, civil clock and normalization compatible.
     New forms belong to live intake, never to the migration of old turns.
     """
+    return _statement(question, _STATEMENT, _PLACES)
+
+
+def _statement(
+    question: str, pattern: re.Pattern[str], places: dict[str, Situation]
+) -> Statement | None:
     if "?" in question or len(question.splitlines()) != 1 or "\n" in question:
         return None
     value = " ".join(question.casefold().replace("\u2019", "'").split()).strip(" .!?")
-    match = _STATEMENT.fullmatch(value)
+    match = pattern.fullmatch(value)
     if not match:
         return None
     english = match["at"] == "at"
@@ -94,10 +132,20 @@ def statement_v1(question: str) -> Statement | None:
         return None
     if english != (match["action"].split()[0] in {"get", "wake", "have", "eat", "go"}):
         return None
-    suffix = _PLACES.get(match["suffix"])
-    if match["place"] and suffix:
+    middle = match.groupdict().get("middle")
+    scopes = [places[v] for v in (match["place"], middle, match["suffix"]) if v and v in places]
+    if len(scopes) > 1:
         return None
-    place = _PLACES.get(match["place"]) or suffix
+    place = scopes[0] if scopes else None
+    if (
+        place in WEEKDAYS
+        and pattern is _LIVE_STATEMENT
+        and (
+            match["leading"] in {"ogni giorno", "ogni mattina", "ogni sera", "every day"}
+            or match["suffix"] in {"every day", "ogni giorno"}
+        )
+    ):
+        return None
     habit = _VERBS[match["action"]]
     if match["variable"] and (place != "office" or habit != "lunch"):
         return None
@@ -113,7 +161,9 @@ def statement_v1(question: str) -> Statement | None:
         and not match["period"]
         and 1 <= hour <= 12
         and not match["minute"]
-        and not (place and habit == "lunch")
+        and not (
+            place and habit == "lunch" and (pattern is _STATEMENT or place in {"office", "home"})
+        )
     ):
         return None
     if not place:
@@ -135,9 +185,16 @@ def recall(question: str) -> Question | None:
     match = _QUESTION.fullmatch(normalized(question))
     if not match:
         return None
-    place = _PLACES.get(match["place"])
-    if match["friday"] and not place:
-        if match["friday"] == " venerdì":
+    scopes = [v for v in (match["first"], match["second"]) if v]
+    places = [_LOCATIONS[v] for v in scopes if v in _LOCATIONS]
+    days = [v for v in scopes if v not in _LOCATIONS]
+    if len(places) > 1 or len(days) > 1:
+        return None
+    weekday = None
+    if days:
+        if days[0] in _DAY_NAMES and not places:
             return None
-        place = "friday"
-    return Question(_VERBS[match["action"]], place, bool(match["friday"] and place != "friday"))
+        weekday = _RECURRING.get(days[0]) or _DAY_NAMES.get(days[0])
+    return Question(
+        _VERBS[match["action"]], places[0] if places else weekday, weekday if places else None
+    )

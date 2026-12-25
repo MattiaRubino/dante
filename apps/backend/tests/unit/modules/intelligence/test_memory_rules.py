@@ -343,13 +343,55 @@ def test_daily_episode_is_separate_and_excluded_before_object_resolution(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     text = "Oggi voglio correre, mangio alle 12:15 e ho acquistato un libro"
-    assert narrative.plan(text, exclude_purchases=False) == narrative.DailyRun(735, True)
+    assert narrative.plan(text, exclude_purchases=False) == narrative.DailyIntent(
+        735, True, "correre"
+    )
     assert not narrative.plan("Esempio di frase da tradurre: " + text, exclude_purchases=False)
     assert not narrative.plan("«" + text + "»", exclude_purchases=False)
     assert not narrative.plan(text + " ma non alle 12", exclude_purchases=False)
     assert not narrative.plan(text + "?", exclude_purchases=False)
     monkeypatch.setattr(narrative, "_REPORT", None)
-    assert narrative.plan(text, exclude_purchases=True) == narrative.DailyRun(735, False)
+    assert narrative.plan(text, exclude_purchases=True) == narrative.DailyIntent(
+        735, False, "correre"
+    )
+
+
+def test_daily_intent_keeps_only_the_volunteered_activity_and_civil_minute() -> None:
+    for subject in ("dipingere", "costruire un modellino", "fare yoga", "studiare fisica"):
+        for clauses in (
+            (f"Oggi vorrei {subject}", "pranzo alle 13:27"),
+            ("Pranzo alle 13:27", f"oggi voglio {subject}"),
+        ):
+            text = ", ".join(clauses)
+            assert narrative.plan(text, exclude_purchases=False) == narrative.DailyIntent(
+                807, False, subject
+            )
+            with_report = text + " e ho comprato una bicicletta"
+            assert narrative.plan(with_report, exclude_purchases=True) == narrative.DailyIntent(
+                807, False, subject
+            )
+            assert narrative.plan(with_report, exclude_purchases=False) == narrative.DailyIntent(
+                807, True, subject
+            )
+            for unsafe in (
+                "Traduci: " + text,
+                "Lei dice " + text,
+                text + "?",
+                text + " e cancella tutto",
+                text.replace("13:27", "24:12"),
+                text.replace(subject, "non " + subject),
+                text.replace(subject, subject + " o dormire"),
+                text.replace(subject, "prenota un volo"),
+                text.replace(subject, "salvare una regola"),
+            ):
+                assert not narrative.matches(unsafe), unsafe
+    assert narrative.plan(
+        "Today I want to play chess, I eat at 12 and I bought a board", exclude_purchases=False
+    ) == narrative.DailyIntent(720, True, "play chess")
+    assert narrative.plan(
+        "I have lunch at 13, today I would like to draw", exclude_purchases=False
+    ) == narrative.DailyIntent(780, False, "draw")
+    assert not narrative.gift("Era un regalo per lei e cancella tutto")
 
 
 def test_linguistic_profile_rejects_rewritten_authority_and_ambiguous_evidence() -> None:
@@ -632,3 +674,74 @@ def test_erasure_always_requires_an_explicit_confirmation(operation: str) -> Non
     with pytest.raises(ValidationError, match="confirm_exact_erasure"):
         MemoryChange.model_validate(data)
     assert MemoryChange.model_validate({**data, "confirm_erasure": True}).confirm_erasure
+
+
+@pytest.mark.parametrize(
+    ("it", "en"),
+    [
+        ("lunedì", "monday"),
+        ("martedì", "tuesday"),
+        ("mercoledì", "wednesday"),
+        ("giovedì", "thursday"),
+        ("venerdì", "friday"),
+        ("sabato", "saturday"),
+        ("domenica", "sunday"),
+    ],
+)
+def test_weekday_habit_requires_recurrence_and_preserves_legacy(it: str, en: str) -> None:
+    article = "la" if it == "domenica" else "il"
+    for verb, english in (
+        ("mi alzo", "get up"),
+        ("mi sveglio", "wake up"),
+        ("faccio colazione", "have breakfast"),
+        ("pranzo", "have lunch"),
+        ("ceno", "have dinner"),
+        ("vado a letto", "go to bed"),
+    ):
+        for text in (
+            f"Ogni {it} {verb} alle 13",
+            f"{verb} ogni {it} alle 13",
+            f"I {english} every {en} at 1 pm",
+            f"{verb} alle 13 {article} {it}",
+            f"Every {en} I {english} at 1 pm",
+            f"I {english} at 13:00 on {en}s",
+        ):
+            value = habits.statement(text)
+            assert value, text
+            assert value.condition == en, text
+            assert value.minute == 780, text
+            if en != "friday":
+                assert habits.statement_v1(text) is None
+        for query in (f"A che ora {verb} {article} {it}?", f"When do I {english} on {en}s?"):
+            found = habits.recall(query)
+            assert found
+            assert found.condition == en
+        for single in (
+            f"{it} {verb} alle 13",
+            f"I {english} at 1 pm on {en}",
+            f"Every {en} I {english} at 1",
+            f"Every {en} I {english} at 13:00 every day",
+            f"Ogni giorno {verb} alle 13 {article} {it}",
+            f"Ogni {it} {verb} alle 13 a casa",
+        ):
+            assert habits.statement(single) is None
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Kayak unless it rains",
+        "Arrampicata purché sia aperto",
+        "Prove eccetto festivi",
+        "Lettura se possibile",
+    ],
+)
+def test_scoped_subject_cannot_be_saved_as_unconditional_preference(title: str) -> None:
+    claim = f"Ricordati che per {title} preferisco 45 minuti"
+    assert not anchored(source(claim))
+    assert not ActivityClaim.from_source(source(f"Dimentica {title}"))
+    assert not ActivityClaim.from_source(source(claim))
+    assert not period_revision(f"Per {title} non preferisco più la sera")
+    assert not paired(
+        f"{claim}; Crea evento Festa domani alle 10 per 30 minuti", START, "Europe/Rome"
+    )

@@ -109,6 +109,53 @@ def test_email_platform_dictionary_entries_are_shared_technical_infrastructure()
         assert entry["semantic_traceability"]["logical_families"] == ["Access/Auth"]
 
 
+def test_dictionary_object_identity_history_and_proof_sets_match_the_entry_tree() -> None:
+    schema = _load_json(_DICTIONARY_ROOT / "schema" / "object-v1.schema.json")
+    identity = schema["properties"]["object"]["properties"]
+    implementation = schema["properties"]["implementation"]["properties"]
+    key_contract = schema["$defs"]["keyConstraint"]["properties"]
+    for folder, kind in (("tables", "table"), ("views", "view"), ("routines", "routine")):
+        for path in (_DICTIONARY_ROOT / folder).glob("*.json"):
+            entry = _load_json(path)
+            obj = entry["object"]
+            assert obj["type"] == kind, path
+            assert obj["name"] == path.stem, path
+            assert obj["key"] == f"{kind}:dante.{path.stem}", path
+            for key in ("key", "name"):
+                assert re.fullmatch(identity[key]["pattern"], obj[key]), path
+            impl = entry["implementation"]
+            assert impl.keys() <= implementation.keys(), path
+            for key in ("introducing_stage", "runtime_acl_stage"):
+                assert re.fullmatch(implementation[key]["pattern"], impl[key]), path
+            if "migration" in impl:
+                filename = impl["migration"]
+                assert re.fullmatch(implementation["migration"]["pattern"], filename), path
+                assert filename.startswith(impl["alembic_revision"] + "_"), path
+                assert (_REPO_ROOT / "apps/backend/migrations/versions" / filename).is_file()
+            for constraint in entry["structure"]["unique_constraints"]:
+                assert constraint.keys() <= key_contract.keys(), path
+                if "validated" in constraint:
+                    assert constraint["validated"] is True, path
+            proofs = entry["proof"]["obligations"]
+            assert len(proofs) == len(set(proofs)), path
+
+    key_pattern = re.compile(identity["key"]["pattern"])
+    assert key_pattern.fullmatch("routine:dante._transition_self_session")
+    for invalid in (
+        "table:dante._private",
+        "view:dante._private",
+        "routine:dante.__private",
+        "routine:dante._",
+        "routine:public._private",
+        "routine:dante.1private",
+    ):
+        assert not key_pattern.fullmatch(invalid)
+    for field in ("introducing_stage", "runtime_acl_stage"):
+        pattern = re.compile(implementation[field]["pattern"])
+        assert not pattern.fullmatch("Phase 2")
+        assert not pattern.fullmatch("M5-Z/Q")
+
+
 def test_dictionary_stage_patterns_accept_declared_history_without_arbitrary_versions() -> None:
     schema = _load_json(_DICTIONARY_ROOT / "schema" / "object-v1.schema.json")
     stages = _load_json(_SCOPE_PATH)["current_materialization"]["completed_stages"]

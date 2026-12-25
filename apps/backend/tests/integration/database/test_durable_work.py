@@ -9,7 +9,7 @@ import psycopg
 import pytest
 from psycopg import sql
 from sqlalchemy import func, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -22,7 +22,7 @@ from tests.integration.database.watch_support import scene as scene
 from dante.modules.chat.contracts import ChatOutcomeQuery, WatchPart
 from dante.modules.chat.history import outcome
 from dante.modules.watches import worker
-from dante.modules.watches.authority import WorkError
+from dante.modules.watches.authority import Fence, Owner, Profile, WorkError
 from dante.modules.watches.commands import Control, apply
 from dante.modules.watches.queue import Ceiling, Signal, consume
 from dante.modules.watches.receipts import lookup
@@ -44,6 +44,20 @@ from dante.platform.database.runtime import create_database_runtime
 from dante.platform.http.problem import ProblemError
 
 pytestmark = pytest.mark.postgres
+
+
+class Exposure:
+    """Grant card visibility only for this owner's specific mandate."""
+
+    def __init__(self, scene: Scenario, watch: UUID) -> None:
+        self.scene = scene
+        self.watch = watch
+
+    def current(self, owner: Owner, epoch: int) -> Fence | None:
+        return self.scene.current(owner, epoch)
+
+    def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+        return Profile(15, 8, expose=fence == self.scene.fence and watch == self.watch)
 
 
 def test_runtime_cannot_open_an_epoch_or_rewrite_a_receipt(migrated_database: Any) -> None:
@@ -155,7 +169,11 @@ async def test_two_workers_expiry_and_publication_are_fenced(scene: Scenario) ->
     )
     async with s.factory.begin() as db:
         result = await lookup(db, s, s.fence.owner, key)
-        assert result.card
+        assert result.state == "PUBLISHED"
+        assert result.card is None
+        visible = await lookup(db, Exposure(s, a.watch), s.fence.owner, key)
+        assert visible.card is not None
+        assert visible.card == await db.scalar(select(Publication.card_ref))
         assert await db.scalar(select(func.count()).select_from(Publication)) == 1
         w = await db.get(Watch, (*s.fence.owner.key, a.watch))
         assert w
@@ -572,3 +590,111 @@ async def test_publication_constraint_failure_rolls_back_observation_and_termina
         assert await db.scalar(select(Check.state)) == "HELD"
         assert await db.scalar(select(Check.observed_at)) is None
     assert await finish(s.factory, s, lease, s.window(), s) == "PUBLISHED"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("committed", [True, False], ids=["published", "rolled-back"])
+async def test_lost_publication_acknowledgement_requires_authoritative_recovery(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, committed: bool
+) -> None:
+    s = scene
+    key = await s.envelope()
+    accepted = await s.submit(key)
+    s.at += 15 * MIN
+    lease = await s.acquire()
+    assert lease
+    initial = s.window()
+    pending: list[UUID] = []
+
+    async with s.factory() as session:
+        engine = session.bind
+        assert isinstance(engine, AsyncEngine)
+    async with engine.connect() as conn:
+        raw = (await conn.get_raw_connection()).driver_connection
+        assert isinstance(raw, psycopg.AsyncConnection)
+        commit = raw.commit
+
+        async def lose_ack() -> None:
+            # T3 flushed a complete card. It is still invisible on another connection.
+            cur = await raw.execute("SELECT card_ref FROM dante.watch_publication")
+            (card,) = await cur.fetchall()
+            pending.append(card[0])
+            s.at = lease.until
+            async with s.factory.begin() as db:
+                assert await db.scalar(select(Publication.card_ref)) is None
+
+            # Even with an expired lease neither a receipt nor a restart can
+            # decide from that empty read while T3 still holds the owner lock.
+            async def recover(restart: bool) -> None:
+                async with s.factory.begin() as db:
+                    await db.execute(text("SET LOCAL lock_timeout = '250ms'"))
+                    if restart:
+                        await preflight(db, s, s.fence)
+                    else:
+                        await lookup(db, s, s.fence.owner, key)
+
+            for restart in (False, True):
+                with pytest.raises(OperationalError) as blocked:
+                    await recover(restart)
+                assert isinstance(blocked.value.orig, psycopg.errors.LockNotAvailable)
+            if committed:
+                await commit()
+            await raw.close()
+            raise psycopg.OperationalError("lost T3 acknowledgement")
+
+        with monkeypatch.context() as fault:
+            fault.setattr(raw, "commit", lose_ack)
+            factory = async_sessionmaker(conn, expire_on_commit=False, autobegin=False)
+            with pytest.raises(OperationalError, match="lost T3 acknowledgement") as lost:
+                await finish(factory, s, lease, initial, s)
+            assert lost.value.connection_invalidated
+
+    (attempted,) = pending
+    restarted = await Worker.start(s.factory, s, s.fence)
+    async with s.factory.begin() as db:
+        exposure = Exposure(s, accepted.watch)
+        state = await lookup(db, exposure, s.fence.owner, key)
+        assert state.watch == accepted.watch
+        assert state.state == ("PUBLISHED" if committed else "ACTIVE")
+        assert state.card == (attempted if committed else None)
+        assert await db.scalar(select(Check.observed_at)) == (
+            initial.observed if committed else None
+        )
+
+    observations: list[Claim] = []
+
+    class FreshWindow:
+        async def observe(self, current: Claim) -> Observation:
+            observations.append(current)
+            return Observation("WINDOW", s.at, SPEC.starts + MIN, SPEC.starts + 46 * MIN)
+
+        async def verify(self, db: AsyncSession, current: Claim, observation: Observation) -> bool:
+            return await s.verify(db, current, observation)
+
+    verifier = FreshWindow()
+    result = await restarted.run_once(MIN, verifier)
+    if committed:
+        assert result is None
+        assert not observations
+    else:
+        assert result == "PUBLISHED"
+        (replacement,) = observations
+        assert replacement.check == lease.check
+        assert replacement.generation == lease.generation + 1
+    assert await restarted.run_once(MIN, verifier) is None
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(s.factory, s, lease, initial, s)
+    async with s.factory.begin() as db:
+        final = await lookup(db, exposure, s.fence.owner, key)
+        assert await lookup(db, s, s.fence.owner, key) == replace(final, card=None)
+        publication = (await db.scalars(select(Publication))).one()
+        assert final.state == "PUBLISHED"
+        assert final.card == publication.card_ref
+        assert (final.card == attempted) is committed
+        assert publication.window_start == (SPEC.starts if committed else SPEC.starts + MIN)
+        assert await db.scalar(select(Check.observed_at)) == (
+            initial.observed if committed else s.at
+        )
+        watch = await db.get(Watch, (*s.fence.owner.key, accepted.watch))
+        assert watch
+        assert (watch.exams, watch.nodes, watch.units) == (1, 1, 1)

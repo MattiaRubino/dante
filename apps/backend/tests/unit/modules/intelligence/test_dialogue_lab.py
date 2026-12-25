@@ -43,6 +43,66 @@ def test_natural_price_screen_recognizes_an_invitation_without_a_question_mark()
 
 
 @pytest.mark.asyncio
+async def test_discussion_batch_projects_only_the_approved_example_and_requires_review(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tooling.ai_lab.home_context import DISCUSSION, run_case
+
+    from dante.modules.intelligence.adapters.outbound.model import home
+
+    sent: list[str] = []
+
+    async def simulated(req: ChatRequest) -> ChatResponse:
+        label, exchanges, question, _ = DISCUSSION[len(sent)]
+        assert not exchanges
+        assert req.messages[0].content == home.SYSTEM
+        assert [m.content for m in req.messages[1:]] == [question]
+        sent.append(label)
+        return ChatResponse(
+            "Risposta simulata da esaminare.",
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 100, 8, 108, reasoning_tokens=1, cached_input_tokens=0
+            ),
+        )
+
+    monkeypatch.setattr(home, "exchange", simulated)
+    monkeypatch.setattr(home, "credential", lambda: pytest.fail("no credentials"))
+    cap = Decimal("0.30")
+    for amount, checked, clarify, translation, index in (
+        (cap, False, False, False, 0),
+        (cap, True, True, False, 0),
+        (cap, True, False, True, 0),
+        (Decimal("0.31"), True, False, False, 0),
+        (cap, True, False, False, 3),
+    ):
+        with pytest.raises(ValueError, match="unapproved"):
+            await run_case(
+                tmp_path,
+                index,
+                approved=amount,
+                credit_checked=checked,
+                discussion=True,
+                clarify=clarify,
+                translation=translation,
+            )
+    assert not sent
+    for i, (name, _, question, _) in enumerate(DISCUSSION):
+        result = await run_case(tmp_path, i, approved=cap, credit_checked=True, discussion=True)
+        assert result["attempts"] == 1
+        assert result["settled"]
+        assert result["match"] is None
+        assert result["review"] == "Risposta simulata da esaminare."
+        ledger = (tmp_path / f"{name}.json").read_text()
+        assert question not in ledger
+        assert str(result["review"]) not in ledger
+        with pytest.raises(FileExistsError):
+            await run_case(tmp_path, i, approved=cap, credit_checked=True, discussion=True)
+    assert sent == ["comando_citato", "solo_esempio", "ripresa_discorso"]
+
+
+@pytest.mark.asyncio
 async def test_home_context_batch_requires_closed_inputs_and_a_fresh_reservation(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -26,6 +26,8 @@ from dante.modules.memory.rules import Resolution, resolve
 from dante.modules.temporal.availability_guard import Root
 from dante.modules.temporal.recording_evidence import Recordings, recordings
 
+from .access import current_access
+
 
 def declared(rule: Resolution, current: Guidance | None = None) -> Guidance:
     return (current or Guidance()).overlay(Guidance(*rule.values))
@@ -33,7 +35,7 @@ def declared(rule: Resolution, current: Guidance | None = None) -> Guidance:
 
 @dataclass(frozen=True, slots=True)
 class Review:
-    """Owner-approved opportunities, one Activity per unit, never title matching.
+    """Requested opportunities, one Activity per unit, never title matching.
 
     A scheduled instant locates an unresolved unit. A recorded attempt moves
     the contribution to its actual start. It never uses the planned duration.
@@ -44,9 +46,34 @@ class Review:
     expires: datetime
     population: EvidenceBundle | None = None
 
+    def __post_init__(self) -> None:
+        # A civil hour can occur twice. Equality of grants must compare instants.
+        object.__setattr__(self, "expires", utc(self.expires))
+        object.__setattr__(
+            self, "opportunities", tuple((ref, utc(at)) for ref, at in self.opportunities)
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class RecordingGrant:
+    """Current trusted host decision for one private estimate, never a client input.
+
+    The caller must supply the live decision again at delivery. No inference
+    from a preference, an unset pause, a previous result or a comparison grant.
+    """
+
+    decision: UUID
+    account: UUID
+    session: UUID
+    generation: int
+    idle_seconds: int
+    request: Review = field(repr=False)
+
 
 @dataclass(frozen=True, slots=True)
 class Basis:
+    decision: UUID
+    session: UUID
     account: UUID
     generation: int
     root: Root
@@ -96,21 +123,59 @@ def _read(
     )
 
 
-async def describe_recordings(db: AsyncSession, ctx: DanteContext, request: Review) -> Description:
+async def _check_access(
+    db: AsyncSession, ctx: DanteContext, grant: RecordingGrant, *, publishing: bool
+) -> datetime:
+    access = await current_access(db, ctx.principal, grant.idle_seconds, publishing=publishing)
+    now: datetime | None = await db.scalar(select(func.clock_timestamp()))
+    if (
+        not access
+        or not access.sources
+        or access.person != ctx.self_person_ref
+        or now is None
+        or now >= access.valid_until
+        or now >= grant.request.expires
+    ):
+        raise PermissionError("recording basis unavailable")
+    return now
+
+
+async def describe_recordings(
+    db: AsyncSession, ctx: DanteContext, request: Review, *, grant: RecordingGrant | None = None
+) -> Description:
+    if (
+        not isinstance(grant, RecordingGrant)
+        or grant.account != ctx.principal.account_ref
+        or grant.session != ctx.principal.auth_session_ref
+        or type(grant.idle_seconds) is not int
+        or grant.idle_seconds <= 0
+        or grant.request != request
+        or type(grant.generation) is not int
+        or not isinstance(grant.decision, UUID)
+        or ctx.self_person_ref != request.cohort.subject
+        or request.cohort.zone != ctx.effective_zone_id
+    ):
+        raise PermissionError("recording basis unavailable")
     owner = await locked(db, ctx)
     refs = frozenset(r for r, _ in request.opportunities)
     if (
         owner.memory_paused
-        or ctx.self_person_ref != request.cohort.subject
-        or request.cohort.zone != ctx.effective_zone_id
+        or grant.generation != owner.memory_generation
+        or not refs
         or len(refs) != len(request.opportunities)
     ):
         raise PermissionError("recording basis unavailable")
+    await _check_access(db, ctx, grant, publishing=False)
     source = await recordings(db, ctx, refs)
-    now = await db.scalar(select(func.clock_timestamp()))
-    if now is None or now >= utc(request.expires):
-        raise PermissionError("recording basis unavailable")
-    basis = Basis(owner.account_ref, owner.memory_generation, source.root, source.versions)
+    now = await _check_access(db, ctx, grant, publishing=True)
+    basis = Basis(
+        grant.decision,
+        grant.session,
+        owner.account_ref,
+        owner.memory_generation,
+        source.root,
+        source.versions,
+    )
     rows = tuple(_read(source, request, ref, at, now) for ref, at in request.opportunities)
     # A proof including another window, a retired member or a unit that has
     # moved cannot close the denominator of this projection.
@@ -127,22 +192,19 @@ async def describe_recordings(db: AsyncSession, ctx: DanteContext, request: Revi
 
 
 async def recheck(
-    db: AsyncSession, ctx: DanteContext, prior: Description, current: Review | None
+    db: AsyncSession, ctx: DanteContext, prior: Description, current: RecordingGrant | None
 ) -> Estimate | None:
-    """Reacquire current permission and population in the delivery transaction."""
+    """Reject changed authority before consulting any inputs of the prior extraction."""
     if (
-        current is None
-        or current != prior.request
-        or ctx.principal.account_ref != prior.basis.account
+        not isinstance(current, RecordingGrant)
+        or current.decision != prior.basis.decision
+        or current.session != prior.basis.session
+        or current.account != prior.basis.account
+        or current.generation != prior.basis.generation
     ):
         return None
-    # Reacquire before consulting any inputs of the previous extraction.
-    # A pause followed by resume must not trigger even a speculative reread.
-    owner = await locked(db, ctx)
-    if owner.memory_paused or owner.memory_generation != prior.basis.generation:
-        return None
     try:
-        updated = await describe_recordings(db, ctx, current)
+        updated = await describe_recordings(db, ctx, prior.request, grant=current)
     except PermissionError:
         return None
     if updated.basis != prior.basis:

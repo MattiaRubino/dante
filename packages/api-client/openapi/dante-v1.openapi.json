@@ -21338,7 +21338,18 @@
         "type": "object"
       },
       "Situation": {
-        "enum": ["office", "home", "friday", "usual"],
+        "enum": [
+          "office",
+          "home",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday",
+          "usual"
+        ],
         "type": "string"
       },
       "SkipOccurrenceRequest": {

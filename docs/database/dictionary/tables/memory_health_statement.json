@@ -1,0 +1,239 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.memory_health_statement",
+    "type": "table",
+    "schema": "dante",
+    "name": "memory_health_statement",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Current protected self declarations for authorized local proposals only.",
+  "classification": {
+    "persistence_role": "memory_health_statement",
+    "canonicality": "canonical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5",
+      "docs/architecture/personal-knowledge/46-personal-knowledge-lld/02-postgresql.md#d5",
+      "docs/domain/concepts/consent.md"
+    ],
+    "domain_concepts": [
+      "Account",
+      "Person",
+      "Consent"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-HEALTH-STORAGE",
+    "alembic_revision": "20261224_229",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.chat",
+      "symbol": "MemoryHealthStatementRow"
+    },
+    "runtime_acl_stage": "AI-HEALTH-STORAGE"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated account.",
+        "semantic_type": null,
+        "value_contract": "Current purpose and revision binding under D5."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Self person bound to the same account.",
+        "semantic_type": null,
+        "value_contract": "Current purpose and revision binding under D5."
+      },
+      {
+        "name": "entry_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable random identity across corrections.",
+        "semantic_type": null,
+        "value_contract": "Protected self data under the current D5 permission."
+      },
+      {
+        "name": "revision",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Receipt of the last accepted change to this item.",
+        "semantic_type": null,
+        "value_contract": "Protected self data under the current D5 permission."
+      },
+      {
+        "name": "sealed",
+        "postgres_type": "bytea",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated envelope with a fresh nonce and no transcript.",
+        "semantic_type": null,
+        "value_contract": "Protected self data under the current D5 permission."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_memory_health_statement",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "entry_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_memory_health_statement_owner",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "revision"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "memory_health_receipt",
+          "columns": [
+            "account_ref",
+            "self_person_ref",
+            "revision"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_memory_health_statement_value",
+        "expression_contract": "uuid_extract_version(entry_ref) IS NOT DISTINCT FROM 7 AND octet_length(sealed) BETWEEN 29 AND 4096",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_memory_health_statement",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "entry_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "One identity within account and self person.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Account and self person under context serialization.",
+    "chronology": "One generation per accepted command under the owner lock.",
+    "immutability_policy": "Replace only after matching the collection version."
+  },
+  "lifecycle": {
+    "retention": "While retained under the same authorization cycle.",
+    "redaction": "No transcript, title, prompt or free text.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Owner cascade and full revocation. Individual erasure or replacement by current version."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "DELETE",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Verify protected persistence, replay, correction, grant isolation, pause, revocation and mixed restore."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_personal_memory.py"
+    ],
+    "staged_evidence": []
+  }
+}

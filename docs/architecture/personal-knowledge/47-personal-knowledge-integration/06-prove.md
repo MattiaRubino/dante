@@ -74,7 +74,7 @@
 | PK111 | Due voci con stesso istante di modifica a cavallo di una pagina. Inserire una terza voce durante la lettura | Ordine stabile a base invariata. Nuova base richiede rilettura senza mescolare pagine | K40 |
 | PK112 | Cambio settimana senza scrittura fra due pagine filtrate per regole attive | Invalidare il cursore dipendente dal tempo. Nessuna regola scaduta mostrata come attiva | K40 |
 | PK113 | Cercare un termine presente solo in una fonte vietata, poi in un archivio che non lo contiene | Risposte visibili equivalenti anche per suggerimenti, conteggi, messaggi ed estratti | K40 |
-| PK114 | Aprire editor, modificare via chat, ricevere sincronizzazione e salvare la vecchia bozza | Bloccare sovrascrittura. Mostrare differenza ammessa e richiedere nuova scelta | K41 |
+| PK114 | Aprire l’editor, modificare via chat e tentare di salvare la vecchia bozza prima e dopo il segnale. Ripetere dopo ritiro | Bloccare la sovrascrittura. Nello stesso avviso mostrare «La tua modifica» e «Ora salvato» soltanto per la stessa voce ancora accessibile. Dopo il ritiro nascondere entrambi. Ricaricare e richiedere nuova scelta | K41 |
 | PK115 | Selezionare tutti i risultati, aggiungere una voce e cambiare filtro prima della conferma | Nessuna estensione silenziosa della selezione. Se la base cambia richiedere nuova anteprima | K41 |
 | PK116 | Interrompere il client dopo il blocco logico e prima della pulizia completa | Ripresa idempotente. Uso impedito, esito di pulizia ancora pendente e nessun ripristino tramite annullamento | K41 |
 | PK117 | Preparare un’esportazione e revocare una delle basi prima della consegna | Pacchetto precedente non scaricabile. Nuova preparazione solo per contenuti ancora ammessi | K41 |

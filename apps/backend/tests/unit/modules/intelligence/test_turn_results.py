@@ -255,6 +255,74 @@ def test_history_precedes_current_calendar_and_cannot_fabricate_current_status()
     assert "45" not in refused.text
 
 
+@pytest.mark.parametrize("locale", ["it", "en"])
+def test_disclosure_is_independent_of_admission_recovery(locale: str) -> None:
+    ctx, access, evidence = fixture(locale=locale)
+    (match,) = reconcile((evidence.call,), (evidence,))
+    accepted = active(ctx)
+    assert accepted.current
+    # Neither a lost acknowledgement nor an answer about the wrong revision
+    # may claim that an accepted watch is currently running.
+    for uncertain in (replace(accepted, outcome="OUTCOME_UNKNOWN"), replace(accepted, revision=2)):
+        shown = present(ctx, access, NOW, match, uncertain)
+        assert shown
+        read, watch = shown.parts
+        assert isinstance(read, ReadPart)
+        assert read.result == "NO_WINDOW"
+        assert isinstance(watch, WatchPart)
+        assert watch.admission == "OUTCOME_UNKNOWN"
+        assert watch.current is None
+        assert shown.text.endswith(
+            "I cannot yet confirm activation."
+            if locale == "en"
+            else "Non ho ancora conferma dell'attivazione."
+        )
+    stopped = replace(accepted, current=replace(accepted.current, status="STOPPED", revision=2))
+    recovered = present(ctx, access, NOW, match, stopped)
+    assert recovered
+    status = recovered.parts[1]
+    assert isinstance(status, WatchPart)
+    assert status.admission == "ACCEPTED"
+    assert status.current
+    assert status.current.state == "STOPPED"
+    assert status.current.ref == accepted.ref
+    assert recovered.text.endswith(
+        "Monitoring was activated and is now stopped."
+        if locale == "en"
+        else "Il controllo era stato attivato e ora è fermo."
+    )
+    assert present(ctx, replace(access, visible=False), NOW, match, stopped) is None
+    private = present(ctx, replace(access, panel=False), NOW, match, stopped)
+    assert private
+    assert private.parts == (read,)
+    assert str(accepted.ref) not in private.text
+    assert "STOPPED" not in private.text
+    assert "fermo" not in private.text
+    assert "stopped" not in private.text
+
+
+@pytest.mark.parametrize("locale", ["it", "en"])
+def test_unresolved_observation_profile_preserves_only_the_independent_read(locale: str) -> None:
+    ctx, access, evidence = fixture(locale=locale, cadence=None)
+    (match,) = reconcile((evidence.call,), (evidence,))
+    shown = present(ctx, access, NOW, match)
+    assert shown
+    read, watch = shown.parts
+    assert isinstance(read, ReadPart)
+    assert read.result == "NO_WINDOW"
+    assert isinstance(watch, WatchPart)
+    assert watch.current is None
+    assert watch.admission == "UNRESOLVED"
+    assert ctx.decision.intent
+    assert ctx.decision.intent.conditional_request is None
+    assert shown.text.endswith(
+        "Would you like an alert on detection or a final summary?"
+        if locale == "en"
+        else "Vuoi un avviso al rilevamento o un riepilogo finale?"
+    )
+    assert "14:00" not in shown.text
+
+
 def test_incomplete_read_without_conditional_branch_and_context_limits() -> None:
     ctx, access, r = fixture(QUERY)
     for limits, reply in [

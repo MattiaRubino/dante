@@ -223,6 +223,8 @@ Shared entries retain original introducing provenance even when later slices ext
 
 ## 8. Validation
 
+Only internal routines may have a single leading underscore. The file stem, object name and schema-qualified key must agree. Preserve the historical label `Phase 1` for `account_profile` and the ACL label `M5-E/G` for `password_credential` only. An optional migration filename must resolve to a local revision file matching the recorded Alembic revision. Proof obligations must be unique.
+
 Required validation remains:
 
 ```text

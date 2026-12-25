@@ -129,7 +129,6 @@
       "stale expected state and operation-id changed intent are rejected",
       "runtime executes only the governed capability rather than direct canonical table DML",
       "Schedule placement admits minimum or maximum; session.active_duration admits only soft minimum on a self-owned Activity",
-      "duration threshold is a positive exact microsecond value",
       "revision remains append-only, retirement closes currentness, and idempotent replay returns the original accepted effect",
       "Occurrence/Event/other subjects cannot own session.active_duration constraints",
       "Alembic 20260924_65 forward-renames the routine and widens its typed duration subset without increasing routine count"

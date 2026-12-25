@@ -24,6 +24,10 @@ In profili numerici escludere NaN e infinito, booleani usati come interi, conver
 
 I limiti di dimensione, numero di parti, tempo, ripetizioni e costo sono parametri obbligatori del profilo di esercizio H18/H21–22. Mancando limiti ammessi la configurazione resta indisponibile. Il superamento termina il tentativo. Vietato troncare le ultime clausole per far rientrare il testo nei limiti. Se il budget impedisce il trasferimento di un divieto, ridurre il resto, applicare localmente il vincolo quando sufficiente oppure fermare la parte interessata.
 
+Nel controllo della disponibilità verificare la copertura di richiesta, giorno, intervallo e durata consecutiva indipendentemente dall’ordine dei blocchi. Preservare le posizioni nel testo di origine e la relazione fra gli estremi. Due valori in conflitto, una condizione residua o un ruolo riferito all’avviso anziché alla lettura non possono produrre una lettura incondizionata. Confrontare la decisione nativa con le stesse ancore nelle prove dei profili strutturati.
+
+Per [V06](raccordi-casi.md) verificare separatamente il documento di movimento singolo e l’ingresso autenticato. Rifiutare `approved` e riferimenti operativi estranei a livello radice o in una parte del documento. L’ingresso della chat resta vincolato al contratto pubblico. Confrontare i comandi e le ricevute prima del rifiuto, dopo la conferma valida e alla sua ripetizione. Questa prova non conferisce una delega.
+
 ### Ripresa dopo un errore
 
 | Causa | Azione ammessa | Limite |

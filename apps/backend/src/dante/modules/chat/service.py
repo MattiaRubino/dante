@@ -4,6 +4,7 @@ import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from time import monotonic
+from typing import overload
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -52,7 +53,9 @@ from . import (
     preferences,
     presentation,
     protected_content,
+    protected_intake,
     summaries,
+    timeline_titles,
     week,
 )
 from .access import private_read, require_interactive
@@ -147,6 +150,7 @@ async def _agenda_preview(
     return result
 
 
+@overload
 async def admit(
     db: AsyncSession,
     principal: Principal,
@@ -158,7 +162,34 @@ async def admit(
     notices_available: bool = False,
     surface: UUID | None = None,
     require_display: bool = False,
-) -> tuple[ChatReceipt, Job | None]:
+) -> tuple[ChatReceipt, Job | None]: ...
+
+
+@overload
+async def admit(
+    db: AsyncSession,
+    principal: Principal,
+    q: ChatSend,
+    idle: int,
+    *,
+    identity: DanteContext,
+    protected: protected_intake.Channel,
+) -> tuple[protected_intake.Result, None]: ...
+
+
+async def admit(
+    db: AsyncSession,
+    principal: Principal,
+    q: ChatSend,
+    idle: int,
+    *,
+    identity: DanteContext | None = None,
+    watch_cadence: int | None = None,
+    notices_available: bool = False,
+    surface: UUID | None = None,
+    require_display: bool = False,
+    protected: protected_intake.Channel | None = None,
+) -> tuple[ChatReceipt | protected_intake.Result, Job | None]:
     account = principal.account_ref
     now = datetime.now(UTC)
     view = identity
@@ -171,6 +202,12 @@ async def admit(
             except InvalidTimeZoneError as exc:
                 raise problem("zone", 422) from exc
             view = replace(identity, effective_zone_id=q.view_zone_id)
+    if protected is not None:
+        # Only the internal qualified adapter can supply this channel. Never
+        # fall through to native writes, transcripts or a dialogue reservation.
+        if view is None:
+            raise problem("session", 403)
+        return await protected_intake.submit(db, view, idle, q, protected), None
     day = now.astimezone(ZoneInfo(view.effective_zone_id)).date() if view else now.date()
     if bool(q.quote) != bool(q.excerpt) or (q.quote and not q.parent):
         raise problem("quote")
@@ -190,9 +227,7 @@ async def admit(
         raise problem("protected_content", 422)
     # Serialize same-owner admissions before deciding if this is a new turn.
     # Preserve the ledger's budget-before-row lock ordering.
-    await db.execute(
-        text("SELECT pg_advisory_xact_lock(126582,hashtext(:owner))"), {"owner": str(account)}
-    )
+    await protected_intake.serialize(db, account)
     existing = (
         await db.execute(
             select(
@@ -223,10 +258,14 @@ async def admit(
     daily_generation = None
     summary_key = None
     course = None
+    title_query = None
     fact = None
+    month_change = None
+    recorded_month = None
     activity_scope = None
     offered_times = None
     reading = None
+    intake = None
     if view and not (existing and existing.replay):
         intake = prepare_intake(
             q.question,
@@ -262,6 +301,10 @@ async def admit(
                     actions.saved_action(raw), (course_types.CoursePage, course_types.Review)
                 ):
                     course = contextual
+        if route == "dialogue" and not (course or q.source or q.quote or q.excerpt):
+            title_query = timeline_titles.recognize(q.question, day)
+        if title_query:
+            route = "titles"
         if course:
             route = "courses"
             reading = None
@@ -304,7 +347,9 @@ async def admit(
                         )
                         if course:
                             route = "courses"
-            if fact:
+            if not fact and not course and route == "dialogue":
+                month_change = facts.month_change(q.question)
+            if fact or month_change:
                 route = "fact"
         if (
             existing
@@ -503,8 +548,10 @@ async def admit(
             "retract": Operation.CONTROL,
             "declare": Operation.PREFERENCE,
         }.get(personal_request.kind, Operation.DIALOGUE)
-    elif reading or fact or course or summary:
+    elif reading or fact or course or title_query or summary or month_change:
         requested = Operation.READ
+    elif route == "revise_duration":
+        requested = Operation.REVISE
     elif operation:
         requested = Operation.SIMULATE if route == "simulate" else Operation.PROPOSE
     elif view and route == "dialogue":
@@ -523,6 +570,8 @@ async def admit(
     if creating:
         db.add(c)
         await db.flush()
+    if intake is not None:
+        intake = intake.bind_new_turn(c.chat_ref, c.revision + int(c.head_ref is not None))
     if c.head_ref:
         current = await db.get(Turn, c.head_ref)
         if not current or current.status == "running":
@@ -567,7 +616,6 @@ async def admit(
                 turn,
                 now,
                 q.language == "it",
-                creating,
                 q.question,
                 parent,
             )
@@ -584,6 +632,11 @@ async def admit(
                     db, view, c, summary, q.language == "it"
                 )
                 reply = Reply(message)
+        elif title_query and route == "titles":
+            async with private_read(db, view, idle, turn, ReadOperation.DAY):
+                reply = Reply(
+                    await timeline_titles.answer(db, view, title_query, q.language == "it")
+                )
         elif course:
             async with (
                 private_read(db, view, idle, turn, ReadOperation.HISTORY),
@@ -593,6 +646,38 @@ async def admit(
                     db, view, idle, c, q, parent, surface, course, now
                 )
                 reply = Reply(message)
+        elif month_change:
+            # Resolve only the immediate server-side read under the current head
+            # lock. Neither a title nor a previous answer establishes scope.
+            async with private_read(db, view, idle, turn, ReadOperation.SESSIONS):
+                anchor = presentation.Record()
+                if (
+                    parent
+                    and parent.turn_ref == c.head_ref
+                    and parent.model == "boundary"
+                    and parent.read_zone == view.effective_zone_id
+                    and not (
+                        parent.source_ref
+                        or parent.quote_ref
+                        or parent.quotation
+                        or parent.timeline_action
+                    )
+                ):
+                    await db.refresh(parent, ["presentation_state"])
+                    anchor = presentation.stored(parent.presentation_state)
+                if anchor.activity_time and not anchor.recorded_month:
+                    activity_scope = anchor.activity_time.model_copy(
+                        update={"month": month_change.apply(anchor.activity_time.month)}
+                    )
+                    # As for the initial question, the window rechecks identity
+                    # and current evidence, including homonyms and withdrawals.
+                    reply = Reply(activity_time.unavailable(q.language == "it"))
+                elif anchor.recorded_month and not anchor.activity_time:
+                    recorded_month = month_change.apply(anchor.recorded_month)
+                    corrected = facts.Question(ReadOperation.SESSIONS, recorded_month)
+                    reply = Reply(await facts.answer(db, view, corrected, q.language == "it", now))
+                else:
+                    limited = True
         elif fact:
             async with private_read(db, view, idle, turn, fact.operation):
                 if fact.selection and offered_times:
@@ -620,6 +705,10 @@ async def admit(
                     reply = Reply(activity_time.clarification(q.language == "it"))
                 else:
                     reply = Reply(await facts.answer(db, view, fact, q.language == "it", now))
+                    if fact.operation is ReadOperation.SESSIONS and not (
+                        fact.title or fact.selection or fact.historical
+                    ):
+                        recorded_month = fact.day
         elif reading:
             if parent and parent.timeline_day:
                 kind = reading.kind
@@ -667,9 +756,7 @@ async def admit(
                     c.revision + int(c.head_ref is not None),
                     turn,
                     basis,
-                    intake=replace(
-                        intake, branch=c.chat_ref, revision=c.revision + int(c.head_ref is not None)
-                    ),
+                    intake=intake,
                     idle=idle,
                     notices_available=notices_available,
                     shown=shown,
@@ -785,9 +872,9 @@ async def admit(
         else None
     )
     historical = None
-    if route == "availability" and view and not q.source and not q.quote:
+    if route == "availability" and view and intake and not q.source and not q.quote:
         message, historical = await availability.answer(
-            db, view, idle, turn, replace(intake, branch=c.chat_ref), cadence=watch_cadence
+            db, view, idle, turn, intake, cadence=watch_cadence
         )
         reply = Reply(message)
     elif limited:
@@ -872,6 +959,7 @@ async def admit(
             period_review = step.subject
     display = presentation.Record(
         activity_time=activity_scope,
+        recorded_month=recorded_month,
         period_review=period_review,
         inference=reply.inference if reply else None,
         reply_to=q.presentation_ref,
@@ -895,6 +983,7 @@ async def admit(
             display.model_dump_json()
             if display.reply_to
             or display.activity_time
+            or display.recorded_month
             or display.inference
             or display.lists
             or display.summary_key
@@ -953,9 +1042,7 @@ async def admit(
                     view,
                     reply.declaration,
                     now,
-                    proposal=DirectPreference(
-                        replace(intake, branch=c.chat_ref, revision=c.revision), turn
-                    ),
+                    proposal=DirectPreference(intake, turn),
                 )
             except MemoryConflictError as exc:
                 raise problem("conflict") from exc
@@ -1050,7 +1137,12 @@ async def complete(factory: Factory, job: Job) -> None:
             row.answer = answer.text
             if job.extraction:
                 ctx, frame = job.extraction
-                interpreted = frame.resolve(answer.text)
+                local_day = row.created_at.astimezone(ZoneInfo(ctx.effective_zone_id)).date()
+                interpreted = (
+                    frame.resolve(answer.text)
+                    if extraction(row.question, local_day) == frame
+                    else None
+                )
                 # The provider has no operation ID, approval or direct execution path.
                 # Preserve actual provider identity and costs in the attempt ledger.
                 row.read_zone = ctx.effective_zone_id

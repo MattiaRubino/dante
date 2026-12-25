@@ -93,7 +93,7 @@ gate API_CLIENT_TESTS packages/api-client pnpm test
 gate I18N_TESTS packages/i18n pnpm test
 gate TIME_TESTS packages/time pnpm test
 gate WEB_VITEST apps/web pnpm test
-gate WEB_BROWSER_FIXTURE apps/web pnpm exec playwright test --config playwright.session-panel.config.ts
+gate WEB_BROWSER_FIXTURE apps/web pnpm exec playwright test --config playwright.fixtures.config.ts
 gate WEB_BROWSER_NONAUTH apps/web pnpm exec playwright test --config playwright.config.ts
 gate WEB_BROWSER_REAL_STACK . python3 tooling/testing/run_real_stack_playwright.py
 

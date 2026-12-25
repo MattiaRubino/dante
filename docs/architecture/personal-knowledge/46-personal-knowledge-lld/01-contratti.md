@@ -52,6 +52,7 @@ Ingresso interno minimo — caso d’uso, bersaglio, dimensioni richieste, inter
 1. Determinare prima i controlli necessari. Separare le preferenze facoltative dai vincoli indispensabili al compito. Se un controllo indispensabile non può essere eseguito, fornire solo un risultato ridotto esplicitamente qualificato.
 2. Autorizzare prima di contare, cercare, ordinare o creare snippet. Vietare deduzioni equivalenti già rifiutate anche su input in altra lingua.
 3. Raccogliere stati ammissibili a K e validi per T. Controllare la visibilità attuale della risorsa effettivamente usata. Per una dichiarazione salvata leggere la revisione personale anche senza chat sorgente. Per mostrare il testo originario richiedere separatamente un ramo accessibile.
+   Per il titolo di origine di un orario e la disponibilità della fonte di una preferenza verificare separatamente il ramo corrente. Una chat archiviata, una fonte occupata o un turno eliminato lungo il percorso rendono indisponibile la spiegazione interessata. Alla riapertura o al rilascio del blocco ricontrollare la catena. Se la decisione richiedeva due turni, verificare sia la proposta sia l’assenso effettivo. Una dichiarazione diretta può assolvere entrambi i ruoli. Questi controlli non modificano valore, revisione o validità della voce adottata.
 4. Includere rettifiche, termini, revoche e controprove nello stesso gruppo. Se manca una pagina essenziale, non promuovere il gruppo incompleto.
 5. Risolvere per singola dimensione. Una condizione più specifica prevale solo se la famiglia definisce la relazione. Due condizioni non ordinate in conflitto producono disaccordo.
 6. Ridurre al minimo la risposta. Al pianificatore consegnare valori ammessi, limiti e validità. Alla superficie personale aggiungere provenienza consultabile. Al modello solo la forma autorizzata per quella destinazione.
@@ -109,7 +110,7 @@ Restituire alla persona il valore consentito, la natura della fonte, la data, l�
 
 ## K11 · Paginazione e sincronizzazione
 
-Cursore opaco legato a soggetto, scopo, ordinamento stabile, ultima chiave, revisione ed esclusioni. Se cambia la base chiedere ricaricamento senza fondere pagine incompatibili. Il segnale Home invita alla rilettura autenticata. Un editor già aperto resta ancorato alla versione iniziale. Il cambio account svuota stato, cursori e bozze pertinenti. Una risposta tardiva della vecchia sessione non aggiorna la nuova.
+Cursore opaco legato a soggetto, scopo, ordinamento stabile, ultima chiave, revisione ed esclusioni. Se cambia la base chiedere ricaricamento senza fondere pagine incompatibili. Il segnale Home invita alla rilettura autenticata. Se la prima pagina è ancora in volo al momento del segnale, interrompere quella lettura e ricominciare. Nessuna risposta superata può riempire la cache dopo la nuova lettura. Un editor già aperto resta ancorato alla versione iniziale. Il cambio account svuota stato, cursori e bozze pertinenti. Una risposta tardiva della vecchia sessione non aggiorna la nuova.
 
 ## K12 · Ripresa
 

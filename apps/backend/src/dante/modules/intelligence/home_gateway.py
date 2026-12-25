@@ -27,7 +27,7 @@ from .contracts.model_access import (
     ProviderInvocationRequest,
 )
 
-REVISION = "home-bilingual-6"
+REVISION = home.POLICY
 LIMITS = Limits(home.INPUT + home.OUTPUT, home.OUTPUT, home.INPUT, Decimal("0.10"))
 INSTRUCTIONS = home.SYSTEM
 Guard = Callable[[ProviderInvocationRequest], Awaitable[bool]]
@@ -261,6 +261,11 @@ def dialogue(
 
 # Read-only identities from the pre-transition Home configuration (7bdbcbc5a).
 # They are deliberately absent from the dispatch catalogue.
+_V6 = {
+    "a90784ee25867df5eff64873cd20586ce871fa145bb0aeeabb0ac4cb9425b9aa": "gpt-6-luna",
+    "a9b8cbd6b8f8bcc97d81e4657082ffd966234f553eeee46b99b9766f797ae5b5": "gpt-6.1-terra",
+    "3196cdd3311395fee1d4a51a3dc252bfe15b4e097dd0d4d480883f8f960cbc88": "gpt-6.2-sol",
+}
 _HISTORICAL = {
     "7d32223e817a51f7bd6fcf7d26dac5373e13bbe720d0fdcd849719d0b48903b1": "gpt-6-luna",
     "a3af7b0bd47d6e48ca5cdba4537f22c3011d8a82822e81985cbc20708c3b8df5": "gpt-6.1-terra",
@@ -275,6 +280,7 @@ def historical_profile(policy: str, route: str, model: str, tariff: str) -> Mani
             and p.tariff.version == tariff
             and (
                 (policy == p.policy and route == p.digest)
+                or (policy == "home-bilingual-6" and _V6.get(route) == model)
                 or (policy == "home-bilingual-5" and _HISTORICAL.get(route) == model)
             )
         ):

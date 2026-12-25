@@ -40,6 +40,17 @@ class Intake:
     locale: str
     segments: tuple[Segment, ...] = field(repr=False)
 
+    def bind_new_turn(self, branch: UUID, revision: int) -> Intake:
+        """Bind the uncommitted input once the owner has locked the conversation."""
+        if revision < 1 or self.revision != 1 or any(s.revision != 1 for s in self.segments):
+            raise ValueError("not_fresh_intake")
+        return replace(
+            self,
+            branch=branch,
+            revision=revision,
+            segments=tuple(replace(s, revision=revision) for s in self.segments),
+        )
+
     def key(self, source: str, goal: str) -> UUID:
         # A browser request is only unique within its authorized chat.
         return uuid5(self.branch, f"{self.owner}:{self.request}:{source}:{goal}")

@@ -1,0 +1,185 @@
+"""Two synthetic authenticated web sessions on one disposable application."""
+
+from base64 import urlsafe_b64encode
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from secrets import token_bytes
+from uuid import UUID, uuid7
+
+import httpx2
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import select
+from tests.integration.database.watch_support import Scenario
+
+from dante.auth.sessions import (
+    CSRF_HEADER_NAME,
+    SESSION_COOKIE_NAME,
+    WEB_CLIENT_HEADER_NAME,
+    WEB_CLIENT_HEADER_VALUE,
+    generate_session_secret,
+    session_secret_verifier,
+)
+from dante.bootstrap.app import create_app
+from dante.modules.chat.contracts import ChatReceipt, ChatSend
+from dante.platform.config.auth import AuthSettings, SmtpSecurity
+from dante.platform.config.settings import Environment, Settings
+from dante.platform.database.mappings.chat import ChatAttemptRow, ChatTurnRow
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """Registered only when this support module is explicitly loaded with -p."""
+    parser.addoption(
+        "--home-delivery-probe",
+        choices=("color", "evidence", "title"),
+        default="color",
+        help="Select the single fixed probe for the optional paid run.",
+    )
+    parser.addoption(
+        "--home-delivery-openai-usd",
+        choices=("0.10",),
+        help="Add one paid synthetic Home delivery probe with this estimated USD ceiling.",
+    )
+
+
+ORIGIN = "https://dante.test"
+QUESTION = "Nella frase «La mongolfiera è viola» qual è il colore? Rispondi con il solo colore."
+
+
+EVIDENCE_QUESTION = (
+    "Un museo ha annunciato una mostra. Un visitatore ha acquistato un biglietto. "
+    "Quali affermazioni sono dimostrate? A: la mostra si è svolta. "
+    "B: il visitatore ha acquistato un biglietto. C: il visitatore ha visto la mostra. "
+    "Rispondi con il solo codice tra ALFA (solo A), BETA (solo B), GAMMA (solo C), DELTA (tutte)."
+)
+
+
+def _key() -> SecretStr:
+    return SecretStr(urlsafe_b64encode(token_bytes(32)).rstrip(b"=").decode("ascii"))
+
+
+@asynccontextmanager
+async def clients(s: Scenario) -> AsyncIterator[tuple[httpx2.AsyncClient, httpx2.AsyncClient]]:
+    pepper_id = "test-password-v1"
+    auth = AuthSettings(
+        signin_rate_capacity=100,
+        signin_rate_window_seconds=60,
+        canonical_web_origin=ORIGIN,
+        password_current_pepper_key_id=pepper_id,
+        password_peppers={pepper_id: _key()},
+        csrf_key=_key(),
+        signup_otp_current_key_id="test-signup-otp-v1",
+        signup_otp_keys={"test-signup-otp-v1": _key()},
+        smtp_host="127.0.0.1",
+        smtp_port=9,
+        smtp_security=SmtpSecurity.PLAIN,
+        smtp_from_address="no-reply@dante.test",
+        session_max_age_seconds=3600,
+        session_idle_timeout_seconds=600,
+        kdf_max_concurrency=1,
+        kdf_max_queue_depth=1,
+        kdf_queue_timeout_seconds=2,
+        hibp_base_url="http://127.0.0.1:9",
+    )
+    app = create_app(
+        Settings(
+            env=Environment.LOCAL,
+            release_sha="local",
+            build_id="local",
+            debug=False,
+            database=s.db.runtime_settings(),
+            auth=auth,
+        )
+    )
+
+    def client() -> httpx2.AsyncClient:
+        return httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app),
+            base_url=ORIGIN + "/api/v1/",
+            headers={
+                "Origin": ORIGIN,
+                "Sec-Fetch-Site": "same-origin",
+                WEB_CLIENT_HEADER_NAME: WEB_CLIENT_HEADER_VALUE,
+                "X-Dante-Time-Zone": "Europe/Rome",
+            },
+        )
+
+    async with app.router.lifespan_context(app), client() as a, client() as b:
+        for actor in (a, b):
+            session = uuid7()
+            secret = generate_session_secret()
+            with s.admin() as conn:
+                conn.execute(
+                    """INSERT INTO dante.auth_session
+                        (auth_session_ref,account_ref,secret_verifier,created_at,authenticated_at,
+                         recent_auth_at,last_user_activity_at,expires_at)
+                       VALUES (%s,%s,%s,now(),now(),now(),now(),now()+interval '1 hour')""",
+                    (session, s.ctx.principal.account_ref, session_secret_verifier(secret)),
+                )
+            actor.cookies.set(SESSION_COOKIE_NAME, secret.get_secret_value())
+            bootstrap = await actor.get("auth/session")
+            assert bootstrap.status_code == 200
+            assert bootstrap.json()["auth_session_ref"] == str(session)
+            actor.headers[CSRF_HEADER_NAME] = bootstrap.json()["csrf_token"]
+        assert a.headers[CSRF_HEADER_NAME] != b.headers[CSRF_HEADER_NAME]
+        yield a, b
+
+
+async def lose_response(client: httpx2.AsyncClient, path: str, body: dict[str, object]) -> None:
+    """Drop delivery after the server returns. Neither caller can use the receipt."""
+
+    async def drop(response: httpx2.Response) -> None:
+        assert response.status_code == 200, response.status_code
+        raise httpx2.ReadError("synthetic lost delivery", request=response.request)
+
+    hooks = client.event_hooks["response"]
+    hooks.append(drop)
+    try:
+        with pytest.raises(httpx2.ReadError, match="synthetic lost delivery"):
+            await client.post(path, json=body)
+    finally:
+        hooks.remove(drop)
+
+
+async def replay_dialogue(
+    s: Scenario, client: httpx2.AsyncClient, chat: UUID, head: UUID, *, evidence: bool = False
+) -> ChatAttemptRow:
+    query, answer = (EVIDENCE_QUESTION, "beta") if evidence else (QUESTION, "viola")
+    q = ChatSend(id=chat, request=uuid7(), head=head, parent=head, question=query)
+    body = q.model_dump(mode="json")
+    await lose_response(client, "chat/send", body)
+    # A recovered send must be observable without generating a second answer.
+    window = await client.post("chat/window", json={"id": str(chat)})
+    assert window.status_code == 200
+    assert window.headers["X-Dante-Chat-Outcome"] == "1"
+    recovered = await client.post("chat/outcome", json={"id": str(chat), "request": str(q.request)})
+    assert recovered.status_code == 200
+    outcome = recovered.json()
+    assert outcome["turn_state"] == "completed"
+    assert outcome["turn"] == window.json()["head"]
+    assert outcome["request"] == str(q.request)
+    assert not outcome["sync"]
+    assert answer not in recovered.text.lower()
+    retry = await client.post("chat/send", json=body)
+    assert retry.status_code == 200
+    receipt = ChatReceipt.model_validate(retry.json())
+    assert receipt.state == "completed"
+    assert receipt.turn
+    assert outcome["turn"] == str(receipt.turn)
+    assert not receipt.timeline_changed
+    assert answer not in retry.text.lower()
+    changed = await client.post("chat/send", json={**body, "question": "Qual era la frase?"})
+    assert changed.status_code == 409
+    page = await client.post("chat/window", json={"id": str(chat)})
+    assert page.status_code == 200
+    assert page.json()["head"] == str(receipt.turn)
+    assert page.json()["turns"][-1]["answer"].strip().lower().rstrip(".") == answer
+    async with s.factory.begin() as db:
+        (turn,) = await db.scalars(select(ChatTurnRow).where(ChatTurnRow.request_ref == q.request))
+        assert turn.turn_ref == receipt.turn
+        (attempt,) = await db.scalars(
+            select(ChatAttemptRow).where(ChatAttemptRow.turn_ref == receipt.turn)
+        )
+        assert attempt.outcome == "completed"
+        assert 0 < attempt.charge == turn.charge <= turn.reserved
+        return attempt

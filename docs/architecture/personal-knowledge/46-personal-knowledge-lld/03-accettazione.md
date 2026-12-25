@@ -44,6 +44,10 @@ Due account A e B, persone distinte, attività omonime con riferimenti diversi, 
 | PK32 | Correzione a catena attraverso sintesi, indice, stima e suggerimento che torna in chat | Invalidazione completa, zero auto-rinforzo e zero nuove prenotazioni. Conservare il solo eventuale effetto indipendente già autorizzato | K06, K08–09 |
 | PK33 | Dichiarazione e correzione ammesse con parser A. B non riconosce il turno o lo assegna a un tipo diverso | Leggere il valore personale corretto senza rieseguire l’estrazione. Per i vecchi puntatori verificare compatibilità prima della conversione. Nessuna acquisizione retroattiva. Ritiro sempre disponibile | K02, K04, K12 |
 
+### PK02 · Confronto con e senza F01
+
+Nella [ricerca per titolo](../../../frontend/home/chat.md) provare la stessa richiesta prima con lingua e città nel profilo e poi senza questi campi. Devono coincidere le letture a parità di calendario. Un titolo può contenere livello e città. Ripetere fuori dalla formazione con attività diverse nello stesso luogo e a parità di livello. Scambiare soltanto il soggetto e controllare che cambi la selezione delle voci. Un frammento di titolo può soddisfare un solo ruolo. Se il titolo contiene un numero o un luogo nel nome dell’attività, richiedere un riscontro distinto per il livello o il luogo richiesto. L’assenza di F01 non deve ampliare la ricerca. Verificare che gli stessi termini nel profilo o in una domanda non attestino competenza e presenza. Provare due città, due livelli, termini più lunghi, un giorno locale diverso dal giorno UTC e la risposta senza voci. Nessuna proposta operativa o chiamata al modello per ottenere la lettura.
+
 <a id="d5"></a>
 
 ## D5 · Varianti di PK16–19, PK22–25 e PK27–33
@@ -67,6 +71,7 @@ Usare due account sintetici, un secondo dispositivo e una chat nuova isolata. Os
 
 | Scenario | Risultato da dimostrare |
 |---|---|
+| Per ciascuno dei sei tipi variare giorno ricorrente, posizione nella frase e lingua. Ripetere con una sola data. Correggere e poi rimuovere un solo giorno | La data singola non diventa un’abitudine. La rettifica e la rimozione conservano gli altri giorni e i luoghi. Per una domanda su giorno e luogo provare accordo, conflitto e ciascuna fonte mancante. Nessuna sostituzione implicita |
 | A salva un orario, senza conferma aggiuntiva. Elimina la chat, riavvia, chiede il valore ed esegue una correzione dal profilo | Risposta e gestione funzionano senza accesso al turno, anche senza modello. Nessun titolo, estratto, link o riferimento navigabile alla chat. B non ottiene alcun segnale |
 | Chat con tre dati ammessi. Ritirare solo il secondo da profilo, poi cancellare la chat | Prima il dialogo resta accessibile alla persona ma non rigenera il secondo dato. Dopo restano il primo e il terzo. Nessun oblio esteso accidentale |
 | Stesso fatto citato, negato, ipotetico, riferito a terzi, poi realmente dichiarato | Solo l’ultima forma può essere ammessa. Un esempio sulla salute non genera un record o una preferenza indiretta. La dichiarazione sanitaria diretta segue le [prove D5](#d5) |

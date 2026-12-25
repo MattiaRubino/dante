@@ -307,6 +307,9 @@ class Access:
 
 def _reading(ctx: Context, current: Access, matched: Match | None, now: datetime) -> Reading | None:
     d = ctx.decision
+    if d.alert_unavailable:
+        # The prerequisite failed before any calendar authorization was requested.
+        return None
     if not current.calendar or d.graph.parts[0].state is State.BLOCKED:
         return Reading("DENIED", now, InformationNeedStatus.POLICY_BLOCKED)
     if not matched or not d.intent:

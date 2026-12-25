@@ -13,23 +13,31 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.timeline_intent import one_off_minutes
 from dante.modules.memory.admission import read_scope
-from dante.modules.memory.rules import application
-from dante.modules.temporal import application as temporal
-from dante.modules.temporal import availability, personal_plan, schedule
-from dante.modules.temporal.availability_guard import lock_roots
+from dante.modules.temporal import personal_plan
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
-from dante.platform.time import local_day_utc_bounds, resolve_local_time
 
 from . import preferences, presentation
 from .contracts import ChatSend, problem
-from .course_types import CoursePage, Option, Review
-from .temporal_gateway import placement
-from .timeline_checks import window
+from .course_types import CoursePage, Review
+from .timeline_titles import COURSE_LABEL, Entry, IncompleteError, entries_for_day
 
-_LABEL = re.compile(r"\b(?:corso|lezione|laboratorio|course|workshop|lesson)\b", re.I)
 _SHIFT = {"turno del pomeriggio", "turno pomeridiano", "afternoon shift"}
+
+
+_IT_DAYS = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
+_EN_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_WEEKDAY = {
+    name: index
+    for index, (it, en) in enumerate(zip(_IT_DAYS, _EN_DAYS, strict=True))
+    for name in (it, it.replace("ì", "i"), en.casefold())
+}
+_CHOICE = re.compile(
+    r"(?:la|il|the) (prim[oa]|second[oa]|first|second)(?: corso| course)?"
+    r"(?:,? (?:ma |but )?(?:on )?(" + "|".join(_WEEKDAY) + r"))?"
+)
 
 
 @dataclass(frozen=True)
@@ -38,7 +46,7 @@ class Request:
     day: date | None = None
     reverse: bool = False
     position: int = 0
-    friday: bool = False
+    weekday: int | None = None
     minutes: int = 0
     prices: tuple[Decimal, Decimal] | None = None
     allow_preferences: bool = True
@@ -91,164 +99,28 @@ def recognize(question: str, today: date, *, linked: bool) -> Request | None:
             bool(listing[3]),
             allow_preferences=allow_preferences,
         )
-    choose = re.fullmatch(
-        r"(?:la|il|the) (prim[oa]|second[oa]|first|second)(?: corso| course)?(,? (?:ma |but |on )?(?:venerdì|venerdi|friday))?",
-        value,
-    )
-    if choose and (linked or choose[2] or "corso" in value or "course" in value):
+    choose = _CHOICE.fullmatch(value)
+    if choose and (linked or "corso" in value or "course" in value):
         return Request(
-            "choose", position=1 + int(choose[1].startswith("second")), friday=bool(choose[2])
+            "choose",
+            position=1 + int(choose[1].startswith("second")),
+            weekday=_WEEKDAY.get(choose[2]),
         )
-    if value in {
+    if linked and value in {
         "quella dopo il turno del pomeriggio",
         "quello dopo il turno del pomeriggio",
         "the one after the afternoon shift",
     }:
         return Request("after")
-    duration = re.fullmatch(
-        r"(?:anzi,? |actually,? )?([1-9]\d{0,3})(?: minuti| minutes)?,? (?:solo (?:per )?questa volta|just this once)",
-        value,
-    )
-    if duration and linked:
-        return Request("duration", minutes=int(duration[1]))
+    if linked and (minutes := one_off_minutes(question)) is not None:
+        return Request("duration", minutes=minutes)
     return None
 
 
-@dataclass(frozen=True)
-class Entry:
-    key: Option
-    title: str
-    start: int
-    end: int
-    overlap: bool
-    activity: UUID | None
-    starts_at: datetime
-
-    def label(self, it: bool) -> str:
-        suffix = (" · sovrapposizione" if it else " · overlap") if self.overlap else ""
-        return f"{preferences.literal(self.title)} · {self.start // 60:02}:{self.start % 60:02}-{self.end // 60:02}:{self.end % 60:02} · {self.end - self.start} min{suffix}"
-
-
-class IncompleteError(Exception):
-    pass
-
-
-def _lesson_time(item: temporal.TimelineItem, zone: str) -> availability.Window:
-    """Read the actual Schedule, independently of any calendar comparison."""
-    if isinstance(item, temporal.TimelineExpectedOccurrenceItem):
-        raise IncompleteError
-    value = item.placement if isinstance(item, temporal.TimelineScheduledOccurrenceItem) else item
-    if isinstance(
-        value,
-        (
-            schedule.FloatingLocalIntervalPlacement,
-            temporal.TimelineFloatingLocalActivityItem,
-            temporal.TimelineFloatingLocalEventItem,
-        ),
-    ):
-        try:
-            return availability.Window(
-                resolve_local_time(value.starts_local_at, zone),
-                resolve_local_time(value.ends_local_at, zone),
-            )
-        except ValueError as exc:
-            raise IncompleteError from exc
-    if (
-        isinstance(
-            value,
-            (
-                schedule.NamedZoneLocalIntervalPlacement,
-                temporal.TimelineNamedZoneLocalActivityItem,
-                temporal.TimelineNamedZoneLocalEventItem,
-            ),
-        )
-        and value.resolved_start_at is not None
-        and value.resolved_end_at is not None
-    ):
-        return availability.Window(value.resolved_start_at, value.resolved_end_at)
-    if isinstance(
-        value,
-        (
-            schedule.AbsoluteIntervalPlacement,
-            temporal.TimelineAbsoluteActivityItem,
-            temporal.TimelineAbsoluteEventItem,
-        ),
-    ):
-        return availability.Window(value.starts_at, value.ends_at)
-    raise IncompleteError
-
-
-def _overlap(
-    key: Option,
-    interval: availability.Window,
-    occupied: tuple[availability.Occupation, ...],
-) -> bool:
-    # Never substitute a different revision or duration for the selected lesson.
-    matches = [x for x in occupied if x.schedule == key.schedule]
-    if len(matches) != 1 or matches[0].state != key.state_ref or matches[0].interval != interval:
-        raise IncompleteError
-    return any(
-        x.schedule != key.schedule
-        and application(interval.start, interval.end, x.interval.start, x.interval.end).overlaps
-        for x in occupied
-    )
-
-
 async def _entries(db: AsyncSession, ctx: DanteContext, day: date) -> list[Entry]:
-    zone = ctx.effective_zone_id
-    left, right = local_day_utc_bounds(day, zone)
-    if right - left != timedelta(days=1):
-        raise IncompleteError
-    roots = await lock_roots(db, ctx.self_person_ref)
-    proof = await availability.personal_day(db, ctx, day)
-    if (
-        not proof
-        or proof.roots != roots
-        or proof.account != ctx.principal.account_ref
-        or proof.session != ctx.principal.auth_session_ref
-        or proof.display_zone != zone
-        or proof.request != availability.Question(availability.Window(left, right), 1, zone)
-    ):
-        raise IncompleteError
-    entries = []
-    for item in await window(db, ctx, day):
-        if not (_LABEL.search(item.title) or item.title.casefold() in _SHIFT):
-            continue
-        if isinstance(item, temporal.TimelineExpectedOccurrenceItem):
-            raise IncompleteError
-        subject, _ = placement(item, day, ZoneInfo(zone), occupancy=True)
-        interval = _lesson_time(item, zone)
-        start, end = interval.start - left, interval.end - left
-        minute = timedelta(minutes=1)
-        if (
-            not application(interval.start, interval.end, left, right).fully_covered
-            or start % minute
-            or end % minute
-        ):
-            raise IncompleteError
-        series = (
-            item.source_native_ref
-            if isinstance(item, temporal.TimelineScheduledOccurrenceItem)
-            else getattr(item, "event_ref", None)
-        )
-        key = Option(
-            subject=subject,
-            schedule=item.schedule_ref,
-            state_ref=item.placement_material_state_ref,
-            series=series,
-        )
-        entries.append(
-            Entry(
-                key,
-                item.title,
-                start // minute,
-                end // minute,
-                _overlap(key, interval, proof.occupied),
-                getattr(item, "activity_ref", None),
-                interval.start,
-            )
-        )
-    return sorted(entries, key=lambda x: (x.start, x.end, x.key.subject))
+    return await entries_for_day(
+        db, ctx, day, lambda title: bool(COURSE_LABEL.search(title)) or title.casefold() in _SHIFT
+    )
 
 
 async def _pages(db: AsyncSession, c: Conversation, q: ChatSend) -> list[Turn]:
@@ -304,7 +176,7 @@ async def _show(
     it: bool,
     now: datetime,
 ) -> Result:
-    options = [e for e in entries if _LABEL.search(e.title)]
+    options = [e for e in entries if COURSE_LABEL.search(e.title)]
     if not options:
         return (
             "Non trovo corsi identificabili dal titolo in Timeline. Qual è il titolo esatto?"
@@ -319,12 +191,6 @@ async def _show(
         ), None
     if request.reverse:
         options.reverse()
-    page = CoursePage(
-        day=day,
-        zone=ctx.effective_zone_id,
-        revision=revision,
-        options=tuple(o.key for o in options),
-    )
     rules = (
         await preferences.applicable(
             db,
@@ -338,7 +204,7 @@ async def _show(
         if request.kind == "compare" and request.allow_preferences
         else {}
     )
-    lines = [f"Timeline · {day} · {page.zone}"]
+    lines = [f"Timeline · {day} · {ctx.effective_zone_id}"]
     for i, entry in enumerate(options, 1):
         name = "Corso" if it else "Course"
         rule = rules.get(entry.activity) if entry.activity else None
@@ -380,6 +246,12 @@ async def _show(
         "Solo voci riconosciute dal titolo. Posti non verificati. Nessuna modifica."
         if it
         else "Only entries identified by title. Seats unverified. No changes."
+    )
+    page = CoursePage(
+        day=day,
+        zone=ctx.effective_zone_id,
+        revision=revision,
+        options=tuple(o.key for o in options),
     )
     return "\n\n".join(lines), page
 
@@ -480,7 +352,7 @@ async def answer(
         day = page.day
         entries = await _entries(db, ctx, day)
         if req.kind == "compare":
-            if set(page.options) != {e.key for e in entries if _LABEL.search(e.title)}:
+            if set(page.options) != {e.key for e in entries if COURSE_LABEL.search(e.title)}:
                 return withdrawn
             if req.prices:
                 if len(page.options) != 2 or not surface:
@@ -541,27 +413,28 @@ async def answer(
             if len(matches) != 1:
                 return withdrawn
         picked = matches[0]
-        if req.friday and day.weekday() != 4:
-            if day.weekday() > 4:
+        if req.weekday is not None and day.weekday() != req.weekday:
+            weekday = (_IT_DAYS if it else _EN_DAYS)[req.weekday]
+            if day.weekday() > req.weekday:
                 return (
-                    "Quale venerdì intendi? Indicami la data."
+                    f"Quale {weekday} intendi? Indicami la data."
                     if it
-                    else "Which Friday? Please give the date."
+                    else f"Which {weekday}? Please give the date."
                 ), None
-            day += timedelta(days=4 - day.weekday())
+            day += timedelta(days=req.weekday - day.weekday())
             alternatives = [
                 e
                 for e in await _entries(db, ctx, day)
                 if picked.key.series
                 and e.key.series == picked.key.series
-                and _LABEL.search(e.title)
+                and COURSE_LABEL.search(e.title)
             ]
             if len(alternatives) != 1:
                 name = preferences.literal(picked.title)
                 return (
-                    f"Ho identificato {name}. Non posso collegare una lezione a venerdì {day}. Quali sono la data e l\u2019ora esatte?"
+                    f"Ho identificato {name}. Non posso collegare una lezione a {weekday} {day}. Quali sono la data e l\u2019ora esatte?"
                     if it
-                    else f"I identified {name}. I can't link it to a lesson on Friday {day}. What are the exact date and time?"
+                    else f"I identified {name}. I can't link it to a lesson on {weekday} {day}. What are the exact date and time?"
                 ), None
             picked = alternatives[0]
         result = f"{day} · {zone} · {picked.label(it)}"

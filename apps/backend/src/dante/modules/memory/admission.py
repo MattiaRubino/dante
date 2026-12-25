@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from dante.modules.intelligence.application.timeline_intent import Request, parse
+from dante.modules.intelligence.application.timeline_intent import Request, parse, qualified
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.platform.time import local_day_utc_bounds
 
@@ -195,13 +195,15 @@ def _parse(text: str) -> tuple[Choice, re.Match[str], str | None] | None:
         phrase = extra[1]
     if not rest and (timed := _ACTIVITY_DURATION.fullmatch(first)):
         when, title, raw = timed.groups()
-        if not 1 <= int(raw) <= 1440:
+        if qualified(title) or not 1 <= int(raw) <= 1440:
             return None
         return Choice(title.strip(), int(raw), None, False, date_phrase=when), timed, None
     m = _DECLARATION.fullmatch(first)
     if not m:
         return None
     week, title, duration, hour, period, last = m.groups()
+    if qualified(title):
+        return None
     minutes = (
         int(duration)
         if duration
@@ -231,6 +233,8 @@ def declaration(text: str) -> Choice | None:
     if not match:
         return None
     it, en, name, when = match.groups()
+    if qualified(name):
+        return None
     return Choice(
         name.strip(),
         None,
@@ -263,9 +267,7 @@ def paired(text: str, accepted: datetime, zone: str) -> Pair | None:
         if not re.match(r"(?:ricorda(?:ti)?|remember)\b", memory, re.I):
             continue
         choice = declaration(memory)
-        if not choice or re.search(
-            r"\b(?:se|if|non|not|solo|only|unless|tranne|except)\b", choice.title, re.I
-        ):
+        if not choice:
             continue
         request = parse(agenda, accepted.astimezone(ZoneInfo(zone)).date())
         if request and not request.simulate:
@@ -311,6 +313,8 @@ def period_revision(text: str) -> PeriodRevision | None:
     if not match:
         return None
     title, first, second, new = match.groups()
+    if title and qualified(title):
+        return None
     old = _PERIOD[first or second]
     replacement = _PERIOD.get(new)
     if old == replacement:
@@ -385,7 +389,7 @@ class ActivityClaim:
                     return None
             return cls(choice.title, choice.fields(), until, False, when)
         target = TARGET.fullmatch(normalized(source.text))
-        if target and target[1] in {"dimentica", "forget"}:
+        if target and target[1] in {"dimentica", "forget"} and not qualified(target[2]):
             return cls(target[2], (), None, True)
         return None
 

@@ -139,6 +139,62 @@ async def accept(s: Scenario, basis: CommandBasis, question: str = "Confermo") -
         return await confirm_instance(db, s.ctx, confirmation(s, question), parent, basis, 3600)
 
 
+async def test_move_metadata_cannot_self_approve_a_single_occurrence(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+
+    from dante.modules.chat.contracts import ChatReceipt
+    from dante.platform.database.mappings.chat import ChatAttemptRow
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    await seed(scene)
+    async with clients(scene) as (a, _):
+        request = ChatSend(
+            id=uuid7(), request=uuid7(), question=f"Sposta solo Inglese del {NEXT} alle 11:30"
+        )
+        response = await a.post("chat/send", json=request.model_dump(mode="json"))
+        assert response.status_code == 200
+        preview = ChatReceipt.model_validate(response.json())
+        assert preview.turn
+        assert not preview.timeline_changed
+        window_response = await a.post("chat/window", json={"id": str(request.id)})
+        assert window_response.status_code == 200
+        shown = window_response.json()["turns"][-1]
+        assert shown["instance_decision"]
+        assert "11:30" in shown["answer"]
+        confirm = ChatSend(
+            id=request.id,
+            request=uuid7(),
+            head=preview.turn,
+            parent=preview.turn,
+            question="Confermo",
+        )
+        for q in (request.model_copy(update={"id": uuid7(), "request": uuid7()}), confirm):
+            for field in ("approved", "occurrence_id", "operation_id", "proposal_id"):
+                value = True if field == "approved" else str(preview.turn)
+                resp = await a.post("chat/send", json={**q.model_dump(mode="json"), field: value})
+                assert resp.status_code == 422
+            async with scene.factory.begin() as db:
+                assert not await db.scalar(
+                    select(ChatTurnRow).where(ChatTurnRow.request_ref == q.request)
+                )
+                assert not await db.scalar(select(PlanMoveReceiptRow))
+                assert not await db.scalar(select(ChatAttemptRow))
+        # The invalid wire did not consume the request. Only the valid consent
+        # can move this occurrence. Its replay cannot produce another receipt.
+        committed = await a.post("chat/send", json=confirm.model_dump(mode="json"))
+        assert committed.status_code == 200
+        accepted = ChatReceipt.model_validate(committed.json())
+        assert accepted.timeline_changed
+        assert accepted.turn
+        replay = await a.post("chat/send", json=confirm.model_dump(mode="json"))
+        assert replay.status_code == 200
+        assert replay.json()["turn"] == str(accepted.turn)
+        async with scene.factory.begin() as db:
+            assert len((await db.scalars(select(PlanMoveReceiptRow))).all()) == 1
+
+
 async def test_second_occurrence_preserves_the_first_and_the_adopted_base(scene: Scenario) -> None:
     from dante.modules.chat.timeline_checks import window as timeline
     from dante.modules.memory.api import MemoryQuery, page

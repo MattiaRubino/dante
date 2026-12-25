@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from .timeline_intent import _CLOCK, _DAY, minute_value
+from .timeline_intent import _CLOCK, _DAY, minute_value, qualified
 
 Kind = Literal[
     "outcome",
@@ -274,10 +274,15 @@ def parse_one(line: str, today: date) -> Change | None:
             )
         ):
             return None
-        if not title or re.search(
-            r"\b(?:se|if|poi|then|non|not|salvo|tranne|except|senza|every|ogni|alle|dalle|prima|dopo|at|from|before|after|domani|oggi|today|tomorrow|ieri|yesterday|e sposta|and move|e crea|and create|e cancella|e invia)\b|\d{4}-\d\d-\d\d",
-            title,
-            re.I,
+        if (
+            not title
+            or qualified(title)
+            or qualified(parts.get("value") or "")
+            or re.search(
+                r"\b(?:se|if|poi|then|non|not|salvo|tranne|except|senza|every|ogni|alle|dalle|prima|dopo|at|from|before|after|domani|oggi|today|tomorrow|ieri|yesterday|e sposta|and move|e crea|and create|e cancella|e invia)\b|\d{4}-\d\d-\d\d",
+                title,
+                re.I,
+            )
         ):
             return None
         try:

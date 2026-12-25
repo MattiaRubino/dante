@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    LargeBinary,
     Text,
     UniqueConstraint,
     text,
@@ -22,6 +23,9 @@ from dante.platform.database.metadata import Base
 
 class ChatConversationRow(Base):
     __tablename__ = "chat_conversation"
+    # The isolation flag is explicitly loaded by summary readers. The legacy
+    # move writer must not request it via INSERT RETURNING before revision 222.
+    __mapper_args__ = {"eager_defaults": False}  # noqa: RUF012 - SQLAlchemy mapper configuration
     __table_args__ = (
         CheckConstraint("uuid_extract_version(chat_ref) IS NOT DISTINCT FROM 7", name="uuidv7"),
         CheckConstraint(
@@ -323,7 +327,7 @@ class MemoryHabitRow(Base):
             name="uq_memory_habit_version",
         ),
         CheckConstraint(
-            "habit IN ('wake','rise','breakfast','lunch','dinner','bedtime') AND condition IN ('usual','office','home','friday') AND minute BETWEEN 0 AND 1439 AND generation > 0 AND semantic_version = 1 AND isfinite(saved_at) AND uuid_extract_version(entry_ref) IS NOT DISTINCT FROM 7 AND uuid_extract_version(revision) IS NOT DISTINCT FROM 7",
+            "habit IN ('wake','rise','breakfast','lunch','dinner','bedtime') AND condition IN ('usual','office','home','monday','tuesday','wednesday','thursday','friday','saturday','sunday') AND minute BETWEEN 0 AND 1439 AND generation > 0 AND semantic_version = 1 AND isfinite(saved_at) AND uuid_extract_version(entry_ref) IS NOT DISTINCT FROM 7 AND uuid_extract_version(revision) IS NOT DISTINCT FROM 7",
             name="value",
         ),
     )
@@ -384,6 +388,10 @@ class MemoryHealthPermissionRow(Base):
 
     __tablename__ = "memory_health_permission"
     __table_args__ = (
+        CheckConstraint(
+            "store_head IS NULL OR (decision <> 'revoke' AND uuid_extract_version(store_head) IS NOT DISTINCT FROM 7)",
+            name="head",
+        ),
         ForeignKeyConstraint(
             ["account_ref", "self_person_ref"],
             [
@@ -412,3 +420,64 @@ class MemoryHealthPermissionRow(Base):
     granted: Mapped[bool]
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     decision: Mapped[str] = mapped_column(Text)
+    store_head: Mapped[UUID | None]
+
+
+class MemoryHealthReceiptRow(Base):
+    __tablename__ = "memory_health_receipt"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref"],
+            [
+                "dante.memory_health_permission.account_ref",
+                "dante.memory_health_permission.self_person_ref",
+            ],
+            name="fk_memory_health_receipt_owner",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "uuid_extract_version(revision) IS NOT DISTINCT FROM 7 AND generation > 0 AND octet_length(intent) = 32 AND octet_length(state_tag) = 32",
+            name="value",
+        ),
+        UniqueConstraint(
+            "account_ref", "self_person_ref", "revision", name="uq_memory_health_receipt_revision"
+        ),
+        UniqueConstraint(
+            "account_ref",
+            "self_person_ref",
+            "generation",
+            name="uq_memory_health_receipt_generation",
+        ),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    request_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[UUID]
+    generation: Mapped[int] = mapped_column(BigInteger)
+    intent: Mapped[bytes] = mapped_column(LargeBinary)
+    state_tag: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class MemoryHealthStatementRow(Base):
+    __tablename__ = "memory_health_statement"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref", "revision"],
+            [
+                "dante.memory_health_receipt.account_ref",
+                "dante.memory_health_receipt.self_person_ref",
+                "dante.memory_health_receipt.revision",
+            ],
+            name="fk_memory_health_statement_owner",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "uuid_extract_version(entry_ref) IS NOT DISTINCT FROM 7 AND octet_length(sealed) BETWEEN 29 AND 4096",
+            name="value",
+        ),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    entry_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[UUID]
+    sealed: Mapped[bytes] = mapped_column(LargeBinary)

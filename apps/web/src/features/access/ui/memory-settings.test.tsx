@@ -54,6 +54,24 @@ it('searches only the current personal view and discards late results and privat
           source: 'Privata Alfa',
           corrected: false,
         },
+        ...(
+          [
+            'monday',
+            'tuesday',
+            'wednesday',
+            'thursday',
+            'friday',
+            'saturday',
+            'sunday',
+          ] as const
+        ).map((condition, index) => ({
+          minute: 780 + index,
+          habit: 'lunch' as const,
+          condition,
+          recorded: '2026-12-22T11:00:00Z',
+          source: '',
+          corrected: false,
+        })),
       ],
     },
   };
@@ -85,6 +103,7 @@ it('searches only the current personal view and discards late results and privat
     .mockResolvedValueOnce(Response.json(page))
     .mockResolvedValueOnce(Response.json(page))
     .mockReturnValueOnce(old)
+    .mockResolvedValueOnce(Response.json(empty))
     .mockResolvedValueOnce(Response.json(empty));
   vi.stubGlobal('fetch', fetcher);
   const client = new QueryClient();
@@ -102,6 +121,19 @@ it('searches only the current personal view and discards late results and privat
   );
   const view = render(renderFor(session));
   expect(await screen.findByText(/Privata Alfa/)).toBeTruthy();
+  for (const day of [
+    'lunedì',
+    'martedì',
+    'mercoledì',
+    'giovedì',
+    'venerdì',
+    'sabato',
+    'domenica',
+  ]) {
+    expect(
+      screen.getByText(new RegExp('Pranzo del(?:la)? ' + day)),
+    ).toBeTruthy();
+  }
   const input = screen.getByRole('searchbox', { name: 'Cerca' });
   input.focus();
   const enter = (value: string) =>
@@ -139,6 +171,7 @@ it('searches only the current personal view and discards late results and privat
   ).not.toContain('Pranzo');
   enter('Privata Alfa');
   expect(await screen.findByText('Nessun risultato')).toBeTruthy();
+  const firstResults = view.container.textContent;
   expect(screen.queryByText(/12:00/)).toBeNull();
   expect(
     fetcher.mock.calls.every(
@@ -174,10 +207,114 @@ it('searches only the current personal view and discards late results and privat
     scope: 'personal',
     cursor: null,
   });
+  // The control account has no such source, even outside the search index.
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca' }), {
+    target: { value: 'Privata Alfa' },
+  });
+  expect(await screen.findByText('Nessun risultato')).toBeTruthy();
+  expect(view.container.textContent).toEqual(firstResults);
+  expect(requestBody(6)).toEqual(requestBody(3));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(fetcher).toHaveBeenCalledTimes(7);
 });
 
-it.each(['account', 'session', 'revision', 'withdrawal'] as const)(
-  'drops a private editor and ignores the old response on %s change',
+it('restarts an unfinished first read when Home reports a committed change', async () => {
+  await i18n.changeLanguage('it');
+  const session = {
+    authenticated: true as const,
+    account_ref: crypto.randomUUID(),
+    auth_session_ref: crypto.randomUUID(),
+    recent_auth_at: '2026-09-02T07:30:00Z',
+    expires_at: '2026-10-02T07:30:00Z',
+    csrf_token: 'current',
+  };
+  const page = (generation: number, name: string) => ({
+    revision: crypto.randomUUID(),
+    generation,
+    paused: false,
+    zone: 'Europe/Rome',
+    week_end: '2090-03-12T23:00:00Z',
+    more: null,
+    entries: [
+      {
+        name,
+        target: crypto.randomUUID(),
+        retired: false,
+        fields: [],
+        exclusions: [],
+      },
+    ],
+  });
+  let resolveFirst!: (response: Response) => void;
+  const first = new Promise<Response>((resolve) => {
+    resolveFirst = resolve;
+  });
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(first)
+    .mockResolvedValueOnce(Response.json(page(2, 'Corso attuale')))
+    .mockResolvedValueOnce(Response.json(page(3, 'Corso al rientro')))
+    .mockResolvedValueOnce(Response.json(page(4, 'Corso alla riconnessione')));
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <MemorySettings
+        scope="personal"
+        session={session}
+        onSaved={vi.fn()}
+        onBusy={vi.fn()}
+        onDirty={vi.fn()}
+        cancel={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  act(() => {
+    window.dispatchEvent(new Event('dante:memory-changed'));
+  });
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  expect(await screen.findByText('Corso attuale')).toBeTruthy();
+  await act(async () => {
+    resolveFirst(Response.json(page(1, 'Corso ritirato')));
+    await first;
+  });
+  expect(screen.queryByText('Corso ritirato')).toBeNull();
+  expect(screen.getByText('Corso attuale')).toBeTruthy();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(
+    JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((q) => q.state.data),
+    ),
+  ).not.toContain('Corso ritirato');
+  // Simulate a change on another device. No cross-tab hint arrives.
+  act(() => {
+    window.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(await screen.findByText('Corso al rientro')).toBeTruthy();
+  act(() => {
+    window.dispatchEvent(new Event('offline'));
+    window.dispatchEvent(new Event('online'));
+  });
+  expect(await screen.findByText('Corso alla riconnessione')).toBeTruthy();
+  expect(fetcher).toHaveBeenCalledTimes(4);
+});
+
+it.each([
+  'account',
+  'session',
+  'revision',
+  'withdrawal',
+  'conflict',
+  'read error',
+  'other context',
+  'removed later',
+] as const)(
+  'protects the editor and compares only authorized times on %s',
   async (change) => {
     await i18n.changeLanguage('it');
     const client = new QueryClient();
@@ -231,24 +368,26 @@ it.each(['account', 'session', 'revision', 'withdrawal'] as const)(
     });
     const fetcher = vi
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json(page))
-      .mockReturnValueOnce(late)
-      .mockResolvedValueOnce(
-        Response.json({
-          ...page,
-          revision: crypto.randomUUID(),
-          declarations: {
-            ...page.declarations,
-            items: [
-              {
-                ...page.declarations.items[0],
-                source: 'Fonte privata B',
-                minute: 840,
-              },
-            ],
-          },
-        }),
-      );
+      .mockResolvedValueOnce(Response.json(page));
+    const rejected = change === 'conflict' || change === 'read error';
+    if (rejected)
+      fetcher.mockResolvedValueOnce(Response.json({}, { status: 409 }));
+    fetcher.mockReturnValueOnce(late).mockResolvedValueOnce(
+      Response.json({
+        ...page,
+        revision: crypto.randomUUID(),
+        declarations: {
+          ...page.declarations,
+          items: [
+            {
+              ...page.declarations.items[0],
+              source: 'Fonte privata B',
+              minute: 840,
+            },
+          ],
+        },
+      }),
+    );
     vi.stubGlobal('fetch', fetcher);
     const onSaved = vi.fn();
     const renderFor = (actor: typeof session) => (
@@ -269,11 +408,25 @@ it.each(['account', 'session', 'revision', 'withdrawal'] as const)(
     );
     const input = screen.getByLabelText('Pranzo in ufficio');
     fireEvent.change(input, { target: { value: '13:15' } });
-    act(() => {
-      window.dispatchEvent(new Event('dante:memory-changed'));
-    });
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
-    if (change === 'revision' || change === 'withdrawal') {
+    if (rejected)
+      fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    else
+      act(() => {
+        window.dispatchEvent(new Event('dante:memory-changed'));
+      });
+    const requests = rejected ? 3 : 2;
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(requests));
+    if (rejected) {
+      expect(screen.queryByDisplayValue('13:15')).toBeNull();
+      expect(screen.queryByText(/Fonte privata A/)).toBeNull();
+      const paths = fetcher.mock.calls.map(([url]) =>
+        url instanceof Request ? url.url : url.toString(),
+      );
+      expect(paths[1]).toContain('memory/change');
+      expect(paths[2]).toContain('memory/list');
+    }
+    expect(screen.queryByText(/La tua modifica|Ora salvato/)).toBeNull();
+    if (change !== 'account' && change !== 'session') {
       const updated = {
         ...page,
         revision: crypto.randomUUID(),
@@ -287,32 +440,74 @@ it.each(['account', 'session', 'revision', 'withdrawal'] as const)(
                   {
                     ...page.declarations.items[0],
                     minute: 840,
+                    condition: change === 'other context' ? 'home' : 'office',
                     source: 'Fonte aggiornata',
                   },
                 ],
         },
       };
       await act(async () => {
-        deliver(Response.json(updated));
+        deliver(
+          change === 'read error'
+            ? Response.json({}, { status: 503 })
+            : Response.json(updated),
+        );
         await late;
       });
       expect(await screen.findByRole('alert')).toBeTruthy();
       expect(screen.queryByDisplayValue('13:15')).toBeNull();
       expect(screen.queryByText(/Fonte privata A/)).toBeNull();
       expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull();
+      const compare = change === 'revision' || change === 'conflict';
+      if (compare || change === 'removed later') {
+        expect(screen.getByText('La tua modifica: 13:15')).toBeTruthy();
+        expect(screen.getByText('Ora salvato: 14:00')).toBeTruthy();
+      } else {
+        expect(
+          screen.queryByText(/13:15|12:00|14:00|La tua modifica|Ora salvato/),
+        ).toBeNull();
+      }
+      if (change === 'removed later') {
+        fetcher.mockReset().mockResolvedValueOnce(
+          Response.json({
+            ...updated,
+            revision: crypto.randomUUID(),
+            declarations: { ...updated.declarations, items: [] },
+          }),
+        );
+        act(() => {
+          window.dispatchEvent(new Event('dante:memory-changed'));
+        });
+        await waitFor(() =>
+          expect(screen.queryByText(/13:15|14:00/)).toBeNull(),
+        );
+        await waitFor(() =>
+          expect(
+            screen
+              .getByRole('button', { name: 'Ricarica memoria' })
+              .hasAttribute('disabled'),
+          ).toBe(false),
+        );
+        expect(
+          screen.queryByText(/13:15|14:00|La tua modifica|Ora salvato/),
+        ).toBeNull();
+        expect(fetcher).toHaveBeenCalledTimes(1);
+        return;
+      }
       fireEvent.click(screen.getByRole('button', { name: 'Ricarica memoria' }));
-      if (change === 'revision') {
+      expect(screen.queryByText(/13:15/)).toBeNull();
+      if (compare) {
         expect(await screen.findByText(/14:00/)).toBeTruthy();
         fireEvent.click(
           screen.getByRole('button', { name: 'Correggi orario' }),
         );
         expect(screen.getByDisplayValue('14:00')).toBeTruthy();
-      } else {
+      } else if (change === 'withdrawal') {
         expect(
           screen.queryByRole('button', { name: 'Correggi orario' }),
         ).toBeNull();
       }
-      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(fetcher).toHaveBeenCalledTimes(requests);
       expect(onSaved).not.toHaveBeenCalled();
       return;
     }
@@ -325,6 +520,7 @@ it.each(['account', 'session', 'revision', 'withdrawal'] as const)(
     expect(await screen.findByText(/Fonte privata B/)).toBeTruthy();
     expect(screen.queryByText(/Fonte privata A/)).toBeNull();
     expect(screen.queryByDisplayValue('13:15')).toBeNull();
+    expect(screen.queryByText(/13:15|La tua modifica|Ora salvato/)).toBeNull();
     expect(fetcher).toHaveBeenCalledTimes(3);
     expect(onSaved).not.toHaveBeenCalled();
   },
@@ -472,6 +668,165 @@ it.each(['same', 'changed', 'account'] as const)(
   },
 );
 
+async function withSettingsDialog(run: () => Promise<void>) {
+  const proto = HTMLDialogElement.prototype;
+  const previous = Object.getOwnPropertyDescriptors(proto);
+  Object.defineProperties(proto, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    },
+  });
+  try {
+    await run();
+  } finally {
+    cleanup();
+    for (const key of ['showModal', 'close'] as const) {
+      if (previous[key]) Object.defineProperty(proto, key, previous[key]);
+      else Reflect.deleteProperty(proto, key);
+    }
+  }
+}
+
+it.each(['account', 'session'] as const)(
+  'leaves the new settings dialog usable after a delayed health decision on %s change',
+  async (change) => {
+    await i18n.changeLanguage('it');
+    const client = new QueryClient();
+    const first = {
+      authenticated: true as const,
+      account_ref: crypto.randomUUID(),
+      auth_session_ref: crypto.randomUUID(),
+      recent_auth_at: '2026-09-02T07:30:00Z',
+      expires_at: '2026-10-02T07:30:00Z',
+      csrf_token: 'one',
+    };
+    const second = {
+      ...first,
+      account_ref:
+        change === 'account' ? crypto.randomUUID() : first.account_ref,
+      auth_session_ref: crypto.randomUUID(),
+      csrf_token: 'two',
+    };
+    const prime = (session: typeof first, display_name: string) => {
+      client.setQueryData(['auth', 'session'], session);
+      client.setQueryData(
+        [
+          'auth',
+          'account-settings',
+          session.account_ref,
+          session.auth_session_ref,
+        ],
+        {
+          account_ref: session.account_ref,
+          display_name,
+          preferences: {
+            ui_locale: 'it',
+            fixed_zone_id: null,
+            hour_cycle: 'h23',
+            date_style: 'long',
+            revision: 0,
+          },
+        },
+      );
+    };
+    const page = {
+      revision: null,
+      generation: 1,
+      paused: false,
+      zone: 'Europe/Rome',
+      week_end: '2027-01-17T23:00:00Z',
+      more: null,
+      entries: [],
+    };
+    const permission = {
+      revision: crypto.randomUUID(),
+      granted: true,
+      paused: false,
+      changed_at: '2026-12-24T11:00:00Z',
+    };
+    let finish!: (r: Response) => void;
+    const late = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(page))
+      .mockResolvedValueOnce(Response.json(permission))
+      .mockReturnValueOnce(late)
+      .mockResolvedValueOnce(Response.json(page))
+      .mockResolvedValueOnce(
+        Response.json({
+          revision: null,
+          granted: false,
+          paused: false,
+          changed_at: null,
+        }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const close = vi.fn();
+    const panel = (session: typeof first) => (
+      <QueryClientProvider client={client}>
+        <AccountSettingsDialog
+          session={session}
+          initial="profile"
+          openHealth
+          onClose={close}
+        />
+      </QueryClientProvider>
+    );
+    await withSettingsDialog(async () => {
+      prime(first, 'Prima');
+      const view = render(panel(first));
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Revoca consenso' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Elimina definitivamente' }),
+      );
+      await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
+      const dismiss = () =>
+        screen
+          .getByRole('dialog')
+          .querySelector<HTMLButtonElement>('header button');
+      expect(dismiss()?.disabled).toBe(true);
+      prime(second, 'Seconda');
+      view.rerender(panel(second));
+      expect(
+        await screen.findByRole('button', { name: /Acconsento a salvare/ }),
+      ).toBeTruthy();
+      await act(async () => {
+        finish(
+          Response.json({
+            ...permission,
+            revision: crypto.randomUUID(),
+            granted: false,
+          }),
+        );
+        await late;
+      });
+      expect(screen.queryByText('Prima')).toBeNull();
+      expect(screen.getByText('Seconda')).toBeTruthy();
+      expect(screen.queryByText('Elimina definitivamente')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(fetcher).toHaveBeenCalledTimes(5);
+      expect(dismiss()?.disabled).toBe(false);
+      const button = dismiss();
+      if (!button) throw new Error('Missing close control');
+      fireEvent.click(button);
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+  },
+);
+
 it('opens personal knowledge only from Profile and returns to a separate chat memory page', async () => {
   await i18n.changeLanguage('it');
   const client = new QueryClient();
@@ -531,23 +886,7 @@ it('opens personal knowledge only from Profile and returns to a separate chat me
     )
     .mockResolvedValueOnce(Response.json(page));
   vi.stubGlobal('fetch', fetcher);
-  const proto = HTMLDialogElement.prototype;
-  const previous = Object.getOwnPropertyDescriptors(proto);
-  Object.defineProperties(proto, {
-    showModal: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = true;
-      },
-    },
-    close: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = false;
-      },
-    },
-  });
-  try {
+  await withSettingsDialog(async () => {
     render(
       <QueryClientProvider client={client}>
         <AccountSettingsDialog
@@ -576,13 +915,7 @@ it('opens personal knowledge only from Profile and returns to a separate chat me
         return (JSON.parse(init.body) as { scope: string }).scope;
       }),
     ).toEqual(['personal', 'chat']);
-  } finally {
-    cleanup();
-    for (const key of ['showModal', 'close'] as const) {
-      if (previous[key]) Object.defineProperty(proto, key, previous[key]);
-      else Reflect.deleteProperty(proto, key);
-    }
-  }
+  });
 });
 
 it('requires a separate decision on the exact activity inference', async () => {
@@ -774,55 +1107,174 @@ it('rereads the owner when a scheduled change becomes effective without a revisi
   }
 });
 
+async function openScheduledEditor(period: boolean, cancel: boolean) {
+  await i18n.changeLanguage('it');
+  const revision = crypto.randomUUID();
+  const target = crypto.randomUUID();
+  const next = crypto.randomUUID();
+  const since = '2090-01-17T23:00:00Z';
+  const base = {
+    dimension: period ? 'period' : 'minutes',
+    weekly: false,
+    minutes: period ? null : 45,
+    period: period ? 'morning' : null,
+    masked: false,
+    zone: 'Europe/Rome',
+    since: '2027-01-10T12:00:00Z',
+    until: null,
+    recorded: '2027-01-10T12:00:00Z',
+    origin: 'CHAT',
+    source_available: true,
+    effective: true,
+    pending: false,
+  };
+  const pending = {
+    ...base,
+    minutes: period ? null : 30,
+    period: period ? 'afternoon' : null,
+    since,
+    pending: true,
+    effective: false,
+  };
+  const entry = {
+    target,
+    name: 'Inglese',
+    retired: false,
+    fields: [base, pending],
+    exclusions: [],
+  };
+  const page = {
+    revision,
+    generation: 2,
+    paused: false,
+    zone: 'Europe/Rome',
+    week_end: '2027-01-17T23:00:00Z',
+    more: null,
+    entries: [entry],
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(page));
+  vi.stubGlobal('fetch', fetcher);
+  const onSaved = vi.fn();
+  const session = {
+    authenticated: true as const,
+    account_ref: crypto.randomUUID(),
+    auth_session_ref: crypto.randomUUID(),
+    recent_auth_at: '2026-09-02T07:30:00Z',
+    expires_at: '2026-10-02T07:30:00Z',
+    csrf_token: 'synthetic',
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemorySettings
+        scope="personal"
+        session={session}
+        onSaved={onSaved}
+        onBusy={vi.fn()}
+        onDirty={vi.fn()}
+        cancel={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+
+  const button = await screen.findByRole('button', {
+    name: cancel ? /^Rimuovi · .*Europe\/Rome/ : /^Modifica · .*Europe\/Rome/,
+  });
+  expect(screen.getByText(/^Dal .*Europe\/Rome/)).toBeTruthy();
+  expect(screen.getByText(period ? /Mattina/ : /45 min/)).toBeTruthy();
+  fireEvent.click(button);
+  if (cancel)
+    expect(screen.getByText(/Annullare solo questo cambio/)).toBeTruthy();
+  else
+    fireEvent.change(screen.getByRole(period ? 'combobox' : 'spinbutton'), {
+      target: { value: period ? 'evening' : '25' },
+    });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  return {
+    page,
+    base,
+    pending,
+    entry,
+    next,
+    fetcher,
+    onSaved,
+    revision,
+    target,
+    since,
+  };
+}
+
+it.each([
+  'same date',
+  'different date',
+  'same name',
+  'removed',
+  'period',
+] as const)(
+  'compares only a matching scheduled preference after a refresh with %s',
+  async (change) => {
+    const period = change === 'period';
+    const { page, base, pending, entry, next, fetcher, onSaved } =
+      await openScheduledEditor(period, false);
+    const replacement = {
+      ...pending,
+      minutes: period ? null : 35,
+      period: period ? 'morning' : null,
+      since:
+        change === 'different date' ? '2090-02-01T10:00:00Z' : pending.since,
+    };
+    fetcher.mockResolvedValueOnce(
+      Response.json({
+        ...page,
+        generation: 3,
+        revision: next,
+        entries: [
+          {
+            ...entry,
+            target: change === 'same name' ? crypto.randomUUID() : entry.target,
+            fields: change === 'removed' ? [base] : [base, replacement],
+          },
+        ],
+      }),
+    );
+    act(() => {
+      window.dispatchEvent(new Event('dante:memory-changed'));
+    });
+    const alert = await screen.findByRole('alert');
+    if (period || change === 'same date') {
+      expect(alert.textContent).toContain(
+        period ? 'La tua modifica: Sera' : 'La tua modifica: 25 min',
+      );
+      expect(alert.textContent).toContain(
+        period ? 'Ora salvato: Mattina' : 'Ora salvato: 35 min',
+      );
+    } else {
+      expect(alert.textContent).not.toMatch(/La tua modifica|Ora salvato| min/);
+    }
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+  },
+);
+
 it.each(['SET', 'CANCEL_PENDING'] as const)(
   'reviews a scheduled %s without replacing the current value',
   async (operation) => {
-    await i18n.changeLanguage('it');
-    const revision = crypto.randomUUID();
-    const target = crypto.randomUUID();
-    const next = crypto.randomUUID();
-    const since = '2027-01-17T23:00:00Z';
-    const base = {
-      dimension: 'minutes',
-      weekly: false,
-      minutes: 45,
-      period: null,
-      masked: false,
-      zone: 'Europe/Rome',
-      since: '2027-01-10T12:00:00Z',
-      until: null,
-      recorded: '2027-01-10T12:00:00Z',
-      origin: 'CHAT',
-      source_available: true,
-      effective: true,
-      pending: false,
-    };
-    const pending = {
-      ...base,
-      minutes: 30,
-      since,
-      pending: true,
-      effective: false,
-    };
-    const entry = {
-      target,
-      name: 'Inglese',
-      retired: false,
-      fields: [base, pending],
-      exclusions: [],
-    };
-    const page = {
+    const cancel = operation === 'CANCEL_PENDING';
+    const {
+      page,
+      base,
+      pending,
+      entry,
+      next,
+      fetcher,
+      onSaved,
       revision,
-      generation: 2,
-      paused: false,
-      zone: 'Europe/Rome',
-      week_end: '2027-01-17T23:00:00Z',
-      more: null,
-      entries: [entry],
-    };
-    const fetcher = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json(page))
+      target,
+      since,
+    } = await openScheduledEditor(false, cancel);
+    fetcher
       .mockResolvedValueOnce(
         Response.json({ applied: next, current: next, replay: false }),
       )
@@ -842,43 +1294,6 @@ it.each(['SET', 'CANCEL_PENDING'] as const)(
           ],
         }),
       );
-    vi.stubGlobal('fetch', fetcher);
-    const onSaved = vi.fn();
-    const session = {
-      authenticated: true as const,
-      account_ref: crypto.randomUUID(),
-      auth_session_ref: crypto.randomUUID(),
-      recent_auth_at: '2026-09-02T07:30:00Z',
-      expires_at: '2026-10-02T07:30:00Z',
-      csrf_token: 'synthetic',
-    };
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemorySettings
-          scope="personal"
-          session={session}
-          onSaved={onSaved}
-          onBusy={vi.fn()}
-          onDirty={vi.fn()}
-          cancel={vi.fn()}
-        />
-      </QueryClientProvider>,
-    );
-
-    const cancel = operation === 'CANCEL_PENDING';
-    const button = await screen.findByRole('button', {
-      name: cancel ? /^Rimuovi · .*Europe\/Rome/ : /^Modifica · .*Europe\/Rome/,
-    });
-    expect(screen.getByText(/^Dal .*Europe\/Rome/)).toBeTruthy();
-    expect(screen.getByText(/45 min/)).toBeTruthy();
-    fireEvent.click(button);
-    if (cancel)
-      expect(screen.getByText(/Annullare solo questo cambio/)).toBeTruthy();
-    else
-      fireEvent.change(screen.getByRole('spinbutton'), {
-        target: { value: '25' },
-      });
-    expect(fetcher).toHaveBeenCalledTimes(1);
     fireEvent.click(
       screen.getByRole('button', {
         name: cancel ? 'Conferma eliminazione' : 'Salva',

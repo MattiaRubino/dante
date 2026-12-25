@@ -15,7 +15,18 @@ export const DeclarationPage = /*#__PURE__*/ zod.object({
   habits_blocked: /*#__PURE__*/ zod.boolean(),
   items: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
-      condition: /*#__PURE__*/ zod.enum(['office', 'home', 'friday', 'usual']),
+      condition: /*#__PURE__*/ zod.enum([
+        'office',
+        'home',
+        'monday',
+        'tuesday',
+        'wednesday',
+        'thursday',
+        'friday',
+        'saturday',
+        'sunday',
+        'usual',
+      ]),
       corrected: /*#__PURE__*/ zod.boolean(),
       habit: /*#__PURE__*/ zod.enum([
         'lunch',

@@ -126,21 +126,22 @@
       "AI-PERSONAL-HABITS",
       "AI-HEALTH-PERMISSION",
       "AI-HEALTH-PAUSE",
-      "AI-HABIT-CORRECTION"
+      "AI-HABIT-CORRECTION",
+      "AI-HEALTH-STORAGE"
     ],
     "standalone_entries": {
-      "tables": 272,
+      "tables": 274,
       "views": 5,
       "routines": 281,
-      "total": 558
+      "total": 560
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 568
+      "physical_indexes": 572
     },
     "constraints": {
-      "foreign_keys": 485,
-      "check_constraints": 684
+      "foreign_keys": 487,
+      "check_constraints": 687
     }
   },
   "technical_foundation": {

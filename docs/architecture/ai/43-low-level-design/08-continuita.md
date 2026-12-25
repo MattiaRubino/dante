@@ -60,6 +60,8 @@ La corrispondenza resta «laboratorio». Se il telefono ha inviato soltanto «la
 
 La continuità proposta combina stato applicativo essenziale e passaggi recuperabili quando consentito. Una sintesi facoltativa registra finalità, fonti e revisioni, punti esclusi, copertura, trasformazione e limitazioni. Può orientare una ricerca. Per una citazione esatta, un divieto, il termine di un incarico, una conferma o la versione di un oggetto, usare un riferimento affidabile alla fonte autorizzata o il dato indipendente adottato dal proprietario.
 
+Per le sintesi tra chat di Home conservare soltanto il vincolo alla versione della fonte e la risposta di ripiego. Verificare nuovamente proprietario, permesso, isolamento, ramo e versione prima della proiezione. Durante il ricalcolo una risposta breve che dipende da quella sintesi perde il proprio sostegno insieme alla sintesi, anche se il turno resta leggibile. Una chat nuova con lo stesso titolo non sostituisce la fonte. La sintesi per argomenti non trasporta una proposta né permette di confermarla da un’altra chat. Vedi [V11](raccordi-casi.md) e [ritiro selettivo](09-controllo.md).
+
 | Oggetto riusato | Condizioni minime | Invalidazione o ripiego |
 |---|---|---|
 | Prefisso del modello | Configurazione e regime di trattamento compatibili, stesso contenuto riusabile. Preferire parti statiche senza dati personali. | Se la politica di isolamento o conservazione è incompatibile, escludere quella configurazione. Il risparmio di calcolo non certifica attualità. |

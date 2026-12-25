@@ -28,7 +28,13 @@ export const MemoryPage = /*#__PURE__*/ zod.object({
             condition: /*#__PURE__*/ zod.enum([
               'office',
               'home',
+              'monday',
+              'tuesday',
+              'wednesday',
+              'thursday',
               'friday',
+              'saturday',
+              'sunday',
               'usual',
             ]),
             corrected: /*#__PURE__*/ zod.boolean(),

@@ -53,7 +53,7 @@ class OptInPolicy(BaseModel):
 class Pointer(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     habit: Habit
-    condition: Situation
+    condition: Literal["office", "home", "friday", "usual"]
     chat: UUID
     turn: UUID
     corrected: int | None = Field(default=None, ge=0, lt=1440, strict=True)
@@ -113,7 +113,9 @@ class Policy(BaseModel):
         conditions = {first.condition, second.condition}
         if conditions == {"office", "home"}:
             return first.habit == "lunch" and not self.rejected
-        return conditions in ({"office", "friday"}, {"home", "friday"})
+        return bool(conditions & {"office", "home"}) and bool(
+            conditions.intersection(habits.WEEKDAYS)
+        )
 
 
 class DeclarationView(BaseModel):
@@ -322,10 +324,11 @@ async def _legacy_source(db: AsyncSession, owner: Owner, item: Pointer) -> _Lega
         await db.execute(
             text("""
         WITH RECURSIVE lineage AS (
-          SELECT turn_ref,parent_ref FROM dante.chat_turn WHERE chat_ref=:chat AND turn_ref=:head
+          SELECT turn_ref,parent_ref FROM dante.chat_turn
+          WHERE chat_ref=:chat AND turn_ref=:head AND status<>'deleted'
           UNION
           SELECT t.turn_ref,t.parent_ref FROM dante.chat_turn t
-          JOIN lineage l ON l.parent_ref=t.turn_ref WHERE t.chat_ref=:chat
+          JOIN lineage l ON l.parent_ref=t.turn_ref WHERE t.chat_ref=:chat AND t.status<>'deleted'
         )
         SELECT t.question,t.created_at,r.revision FROM dante.chat_turn t JOIN lineage USING(turn_ref)
         JOIN dante.memory_receipt r ON r.account_ref=:account AND r.self_person_ref=:person

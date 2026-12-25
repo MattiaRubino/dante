@@ -17,6 +17,7 @@ class Operation(StrEnum):
     READ = "read"
     SIMULATE = "simulate"
     PROPOSE = "propose"
+    REVISE = "revise"
     ACCEPT = "accept"
     INVERSE = "inverse"
     CONTROL = "control"
@@ -78,7 +79,7 @@ def resolve(
         and not q.quote
         and not q.excerpt
     )
-    if operation in {Operation.ACCEPT, Operation.SAVE, Operation.INVERSE}:
+    if operation in {Operation.ACCEPT, Operation.SAVE, Operation.INVERSE, Operation.REVISE}:
         if (
             linked
             and parent

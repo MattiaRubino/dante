@@ -40,6 +40,17 @@ _CLOCK_PART = re.compile(
 )
 _LENGTH = re.compile(rf"(?:per |di |da |for )?({_DURATION})$", re.I)
 _DATE = re.compile(rf"(?<!\S)(?:(?:di|il|per|on) )?({_DAY})(?!\S)", re.I)
+_QUALIFIER = re.compile(
+    r"\b(?:se|if|unless|purch[eé]|a meno che|a condizione che|provided(?: that)?|as long as|salvo|eccetto|except|tranne|oppure|instead|otherwise|altrimenti|soltanto|solo|only|non|not|senza|without|invece|a patto che|in caso di|in case of)\b",
+    re.I,
+)
+
+
+def qualified(text: str) -> bool:
+    """An unconsumed clause or scope restriction cannot form a subject."""
+    return bool(_QUALIFIER.search(text))
+
+
 _AMBIGUOUS = re.compile(
     r"[\n\r;?!]|(?:^| )(?:(?:e|and|poi|then|also) (?:poi |anche )?(?:invia|manda|send|crea|sposta|cancella|elimina|inserisci|aggiungi|modifica|add|move|schedule|delete|create)|ogni|every|ricorrente|weekly|repeat|tutti i|tranne|except|se |if |non |not |senza |with |con |remind|ricordami|avvisami|invita|invite)\b",
     re.I,
@@ -58,6 +69,38 @@ def length(value: str) -> int:
         return 30
     amount, unit = value.split()
     return int(amount) * (1 if unit.startswith("min") else 60)
+
+
+_ONCE = re.compile(
+    r"(?<!\S)(?:solo (?:per )?questa volta|just this once|only this time|"
+    r"questa volta(?= ne faccio ))(?=,? |$)"
+)
+
+
+def one_off_minutes(text: str) -> int | None:
+    """Require one exception scope and consume the complete duration delta."""
+    if len(text) > 160 or any(ch in text for ch in "\r\n;"):
+        return None
+    line = " ".join(text.casefold().replace("\u2019", "'").split()).removesuffix(".")
+    line = re.sub(r"^(?:anzi|actually),? ", "", line)
+    scopes = list(_ONCE.finditer(line))
+    if len(scopes) != 1:
+        return None
+    scope = scopes[0]
+    if scope.start() == 0:
+        value = line[scope.end() :].removeprefix(",").strip()
+    elif scope.end() == len(line):
+        value = line[: scope.start()].rstrip().removesuffix(",")
+    else:
+        return None
+    value = value.removeprefix("ne faccio ")
+    if re.fullmatch(r"[1-9][0-9]{0,3}", value):
+        minutes = int(value)
+    elif re.fullmatch(_DURATION, value) and not value.startswith("0"):
+        minutes = length(value)
+    else:
+        return None
+    return minutes if 0 < minutes < 1440 else None
 
 
 def incomplete(text: str) -> bool:
@@ -134,6 +177,10 @@ def parse(text: str, today: date) -> Request | None:
     title = re.sub(r"^(?:chiamata |chiamato |dal titolo |named )", "", tail, flags=re.I)
     if len(title) > 1 and (title[0], title[-1]) in [("«", "»"), ('"', '"'), ("'", "'")]:
         title = title[1:-1].strip()
+        if any(c in title for c in ('"', "«", "»")):
+            return None
+    elif qualified(title):
+        return None
     if (
         not title
         or len(title) > 160
@@ -153,6 +200,56 @@ def parse(text: str, today: date) -> Request | None:
         earliest,
         bool(preview),
     )
+
+
+_VERBS = re.compile(
+    r"\b(?:spost(?:a|ami|are|eresti)|move|reschedule|crea(?:re|mi)?|aggiung(?:i|imi|ere)|inser(?:isci|ire|iscimi)|metti(?:mi)?|segn(?:a|ami|are)|programma(?:re|mi)?|create|add|schedule|put)\b",
+    re.I,
+)
+
+_NOUNS = re.compile(
+    r"\b(?:attività|attivita|evento|event|appuntamento|appointment|meeting|activity)\b", re.I
+)
+
+_NAMING = re.compile(r"\b(?:chiamat[ao]|dal titolo|named|called|titled)\b", re.I)
+_GLUE = re.compile(
+    r"\b(?:mi|puoi|potresti|per favore|per piacere|vorrei|che|tu|please|can you|could you|i want to|una?|un'|il|la|lo|l'|di|da|per|del|della|in|a|an|the|of|for|on|to|my|in agenda|in calendario|sul calendario)\b",
+    re.I,
+)
+
+
+def _whole_subject(line: str, title: str) -> bool:
+    # Prove both boundaries. Removing the proposed span must leave only
+    # the complete command, its typed slots and grammatical connectors.
+    matches = list(re.finditer(r"(?<!\w)" + re.escape(title) + r"(?!\w)", line))
+    if len(matches) != 1 or _NAMING.search(title):
+        return False
+    start, end = matches[0].span()
+    prefix, suffix = line[:start], line[end:]
+    if prefix.endswith(('"', "«")) and suffix.startswith(('"', "»")):
+        prefix, suffix = prefix[:-1], suffix[1:]
+    marker = _NAMING.search(line)
+    if marker and (marker.end() > len(prefix) or prefix[marker.end() :].strip()):
+        return False
+    if not marker:
+        # A leading article can belong to a name. Never strip it implicitly.
+        before = prefix.rstrip()
+        boundary = list(_VERBS.finditer(before)) + list(_NOUNS.finditer(before))
+        if not (before.endswith("]") or any(token.end() == len(before) for token in boundary)):
+            return False
+    # A title can be followed by typed slots, but never by a dropped
+    # article, a trailing qualifier or arbitrary free-form content.
+    if not re.fullmatch(
+        r"(?:\s*(?:(?:per|di|da|for|on|il|del)\s+)?\[(?:DATE|TIME|DURATION)\])*\s*", suffix, re.I
+    ):
+        return False
+    shell = prefix + " " + suffix
+    if not _VERBS.search(shell) or len(_NOUNS.findall(shell)) != len(_NOUNS.findall(line)):
+        return False
+    shell = re.sub(r"\[(?:DATE|TIME|DURATION)\]", " ", shell)
+    for token in (_VERBS, _NOUNS, _NAMING, _GLUE):
+        shell = token.sub(" ", shell)
+    return not shell.strip()
 
 
 @dataclass(frozen=True)
@@ -195,7 +292,7 @@ class Frame:
             or any(c in title for c in "<>[]|\x60")
         ):
             return None
-        if len(re.findall(r"(?<!\w)" + re.escape(title) + r"(?!\w)", self.utterance)) != 1:
+        if not _whole_subject(self.utterance, title):
             return None
         return Request(self.operation, title, self.day, self.minute, self.duration, False, False)
 
@@ -205,25 +302,21 @@ def extraction(text: str, today: date) -> Frame | None:
     if len(text) > 360 or any(x in text for x in "\r\n;[]"):
         return None
     line = " ".join(text.replace("\u2019", "'").split()).rstrip(".?")
-    if _AMBIGUOUS.search(line) or re.search(
-        r"\b(?:simula\w*|preview|anteprima|esempio|traduci|translate|example|perhaps|maybe|forse|cancell\w*|elimina\w*|delete|without|invece|after|dopo|prima|before|potrei|potremmo|would|could i|suppose|what if|fing\w*|ipot\w*)\b",
-        line,
-        re.I,
+    if (
+        qualified(line)
+        or _AMBIGUOUS.search(line)
+        or re.search(
+            r"\b(?:simula\w*|preview|anteprima|esempio|traduci|translate|example|perhaps|maybe|forse|cancell\w*|elimina\w*|delete|without|invece|after|dopo|prima|before|potrei|potremmo|would|could i|suppose|what if|fing\w*|ipot\w*)\b",
+            line,
+            re.I,
+        )
     ):
         return None
-    verbs = re.findall(
-        r"\b(?:spost(?:a|ami|are|eresti)|move|reschedule|crea(?:re|mi)?|aggiung(?:i|imi|ere)|inser(?:isci|ire|iscimi)|metti(?:mi)?|segn(?:a|ami|are)|programma(?:re|mi)?|create|add|schedule|put)\b",
-        line,
-        re.I,
-    )
+    verbs = _VERBS.findall(line)
     if len(verbs) != 1:
         return None
     move = verbs[0].lower().startswith(("spost", "move", "reschedule"))
-    nouns = re.findall(
-        r"\b(?:attività|attivita|evento|event|appuntamento|appointment|meeting|activity)\b",
-        line,
-        re.I,
-    )
+    nouns = _NOUNS.findall(line)
     if len(nouns) > 1 or (not move and not nouns):
         return None
     event = bool(nouns and nouns[0].casefold() not in ("attività", "attivita", "activity"))

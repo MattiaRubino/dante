@@ -13,7 +13,7 @@ from hashlib import sha256
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -30,6 +30,8 @@ from dante.platform.database.mappings.chat import (
 from dante.platform.database.mappings.chat import MemoryHabitOriginRow as HabitOrigin
 from dante.platform.database.mappings.chat import MemoryHabitRow as HabitValue
 from dante.platform.database.mappings.chat import MemoryHealthPermissionRow as HealthPermission
+from dante.platform.database.mappings.chat import MemoryHealthReceiptRow as HealthReceipt
+from dante.platform.database.mappings.chat import MemoryHealthStatementRow as HealthStatement
 from dante.platform.database.mappings.chat import (
     MemoryReceiptRow as Receipt,
 )
@@ -67,7 +69,8 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
     # A pointer to a declaration alone is insufficient. The same field and
     # value must have their own committed adoption rooted in that declaration.
     basis = (
-        select(direct.field_ref)
+        select(confirmation.turn_ref.label("decision"))
+        .select_from(direct)
         .join(
             adoption,
             (adoption.field_ref == direct.field_ref)
@@ -122,17 +125,14 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
             adoption.generation <= Rule.generation,
         )
         .correlate(Rule, Support, root)
-        .exists()
+        .lateral()
     )
     result = await db.execute(
         select(
             Support.field_ref,
             Support.turn_ref,
             Support.root_ref,
-            Conversation.deleted,
-            original.deleted,
-            Turn.status,
-            root.status,
+            basis.c.decision,
         )
         .join(
             Rule,
@@ -144,6 +144,7 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
         .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
         .join(root, root.turn_ref == Support.root_ref)
         .join(original, original.chat_ref == root.chat_ref)
+        .join(basis, true())
         .where(
             Support.account_ref == ctx.principal.account_ref,
             Support.self_person_ref == ctx.self_person_ref,
@@ -151,20 +152,41 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
             Support.purpose == "EXPLAIN_ADOPTION",
             Conversation.account_ref == ctx.principal.account_ref,
             original.account_ref == ctx.principal.account_ref,
-            basis,
             Support.generation == Rule.generation,
             Rule.origin == "CHAT",
         )
     )
     groups: dict[UUID, list[Evidence]] = {}
-    permitted: set[UUID] = set()
-    for field, contribution, origin, deleted, lost, status, original_status in result:
-        groups.setdefault(field, []).append(Evidence(contribution, origin))
-        if not deleted and status == "completed":
-            permitted.add(contribution)
-        if not lost and original_status == "completed":
-            permitted.add(origin)
-    live = frozenset(permitted)
+    required: set[UUID] = set()
+    for field, contribution, origin, decision in result:
+        groups.setdefault(field, []).append(Evidence(contribution, origin, frozenset({decision})))
+        required.update((contribution, origin, decision))
+    if not required:
+        return set()
+    # Optional provenance only. Lock the candidate endpoints without waiting
+    # behind a writer. Walk each relevant chat once, never loading message text.
+    # A proposal on the current branch cannot replace assent on a sibling.
+    live = frozenset(
+        await db.scalars(
+            text("""
+            WITH RECURSIVE candidates AS (
+              SELECT c.chat_ref,c.head_ref,t.turn_ref
+              FROM dante.chat_turn t JOIN dante.chat_conversation c USING(chat_ref)
+              WHERE c.account_ref=:account AND NOT c.deleted AND NOT c.archived
+                AND t.turn_ref=ANY(CAST(:refs AS uuid[])) AND t.status='completed'
+              FOR SHARE OF c,t SKIP LOCKED
+            ), lineage(chat_ref,turn_ref) AS (
+              SELECT DISTINCT chat_ref,head_ref FROM candidates
+              UNION
+              SELECT t.chat_ref,t.parent_ref FROM lineage l
+              JOIN dante.chat_turn t USING(chat_ref,turn_ref)
+              WHERE t.status<>'deleted' AND t.parent_ref IS NOT NULL
+            )
+            SELECT turn_ref FROM candidates JOIN lineage USING(chat_ref,turn_ref)
+            """),
+            {"account": ctx.principal.account_ref, "refs": list(required)},
+        )
+    )
     return {field for field, proofs in groups.items() if surviving(proofs, live)}
 
 
@@ -194,7 +216,7 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
 
     await db.refresh(owner, ["chat_summaries", "declaration_control"])
     feed(
-        "personal-memory-v6",
+        "personal-memory-v7",
         owner.declaration_control,
         owner.chat_summaries,
         account,
@@ -245,6 +267,8 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
         feed("chat_turn", *row[:-1], bytes(row[-1]).hex())
     for model, order in (
         (HealthPermission, (HealthPermission.account_ref,)),
+        (HealthReceipt, (HealthReceipt.generation,)),
+        (HealthStatement, (HealthStatement.entry_ref,)),
         (HabitValue, (HabitValue.entry_ref,)),
         (HabitOrigin, (HabitOrigin.entry_ref,)),
         (Rule, (Rule.field_ref,)),

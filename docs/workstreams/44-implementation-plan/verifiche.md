@@ -17,6 +17,12 @@ Il piano originario è documentale. Per le prove eseguite sul ramo vedere il [re
 5. Eseguire i controlli mirati pertinenti. A fine blocco indicare esito locale, verifiche mancanti, dipendenze aperte e rientro. Per accettazione complessiva seguire la procedura del ramo su un’unica versione coerente. Non attribuire a una nuova build prove raccolte su un’altra revisione.
 6. Aggiornare documentazione di progetto, mappa attiva e handoff nei rispettivi proprietari. Riportare lavoro completato e successivo punto sicuro. Le istruzioni Git della sessione e del repository governano pubblicazione e integrazione.
 
+<a id="generalita"></a>
+
+### Copertura delle regole
+
+Applicare lo [standard di copertura](../../development/testing-standard.md#rule-coverage) a tutte le famiglie 42–47, anche in riesame. Per ogni regola riportare nel [registro](registro.md#generalita) gli ingressi raggiungibili, le dimensioni variate, gli effetti verificati e i residui. Separare comprensione del turno, decisione di dominio e risultato persistito. Una costante derivata da un esempio richiede un riferimento al vincolo di dominio oppure la sua rimozione. Se l’ID riguarda uno scenario specifico, mantenere aperto il contratto generale finché restano lacune.
+
 ## 2. Punti di partenza verificati nel candidato
 
 | Fonte | Dove cercare la prova già esistente | Cosa deve aggiungere il nuovo percorso se assente |

@@ -90,11 +90,17 @@ function remember(key: string, value?: string) {
     // A disabled session store only affects hard reload.
   }
 }
-function synchronize(sync: readonly string[]) {
+function synchronize(
+  sync: readonly string[],
+  channel: BroadcastChannel | null,
+) {
   if (sync.includes('timeline')) invalidateTemporalTimelineRead();
   if (sync.includes('plan')) invalidateTemporalPlanningRead();
-  if (sync.includes('memory'))
+  if (sync.includes('memory')) {
     window.dispatchEvent(new Event('dante:memory-changed'));
+    // Only invalidate. Each open profile rereads under its own session.
+    channel?.postMessage('memory');
+  }
   if (sync.includes('watches'))
     window.dispatchEvent(new Event('dante:watches-changed'));
 }
@@ -290,7 +296,7 @@ function Workspace({
       .catch(() => undefined)
       .then((found) => {
         if (controller.signal.aborted || generation !== epoch.current) return;
-        if (found) synchronize(found.sync);
+        if (found) synchronize(found.sync, channel.current);
         else warn('network');
         go({ id, stored: true, branch: found?.branch });
       });
@@ -366,6 +372,11 @@ function Workspace({
     const c = new BroadcastChannel(key);
     channel.current = c;
     c.onmessage = ({ data }: MessageEvent<unknown>) => {
+      if (c !== channel.current) return;
+      if (data === 'memory') {
+        window.dispatchEvent(new Event('dante:memory-changed'));
+        return;
+      }
       if (
         typeof data === 'object' &&
         data !== null &&
@@ -544,7 +555,7 @@ function Workspace({
     const current = () => generation === epoch.current;
     const admitted = (sync: readonly string[], target?: string) => {
       if (!current()) return false;
-      synchronize(sync);
+      synchronize(sync, channel.current);
       if (sync.includes('timeline') && last?.instance_decision)
         window.dispatchEvent(new Event('dante:placement-committed'));
       uncertain.delete(draftKey);

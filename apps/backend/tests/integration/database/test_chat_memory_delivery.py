@@ -1,0 +1,854 @@
+"""Authenticated delivery. Only an explicit manual probe may also reach OpenAI."""
+
+from decimal import Decimal
+from pathlib import Path
+from uuid import uuid7
+
+import httpx2
+import pytest
+from sqlalchemy import select
+from tests.integration.database.chat_delivery_support import (
+    EVIDENCE_QUESTION,
+    QUESTION,
+    clients,
+    lose_response,
+    replay_dialogue,
+)
+from tests.integration.database.watch_support import Scenario
+from tests.integration.database.watch_support import scene as scene
+
+from dante.auth.sessions import CSRF_HEADER_NAME
+from dante.modules.chat.contracts import ChatReceipt, ChatSend
+from dante.modules.intelligence.adapters.outbound.model import home
+from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, ChatResponse
+from dante.modules.memory.api import MemoryPage
+from dante.modules.memory.rules import DeclarationControl, FieldChange, MemoryChange
+from dante.platform.database.mappings.chat import ChatAttemptRow, ChatTurnRow, MemoryReceiptRow
+
+pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
+
+
+async def profile(client: httpx2.AsyncClient) -> MemoryPage:
+    response = await client.post("memory/list", json={"scope": "personal"})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    return MemoryPage.model_validate(response.json())
+
+
+async def test_lost_confirmation_and_profile_correction_preserve_only_current_preference(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unexpected(*args: object) -> None:
+        raise AssertionError("local memory must not call the model")
+
+    monkeypatch.setattr(home, "exchange", unexpected)
+    target = uuid7()
+    with scene.admin() as conn:
+        conn.execute("INSERT INTO dante.activity VALUES (%s)", (target,))
+        conn.execute(
+            "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,%s,now())",
+            (target, scene.ctx.self_person_ref, "Inglese"),
+        )
+    chat = uuid7()
+
+    async with clients(scene) as (a, b):
+        seed = ChatSend(
+            id=chat, request=uuid7(), question="Per Inglese preferisco 45 minuti la mattina"
+        )
+        start = await a.post("chat/send", json=seed.model_dump(mode="json"))
+        assert start.status_code == 200
+        head = ChatReceipt.model_validate(start.json()).turn
+        assert head
+        initial = await profile(b)
+        remove = ChatSend(
+            id=chat,
+            request=uuid7(),
+            parent=head,
+            head=head,
+            question="Per Inglese la mattina non è più la mia preferenza",
+        )
+        prompt = await a.post("chat/send", json=remove.model_dump(mode="json"))
+        assert prompt.status_code == 200
+        parent = ChatReceipt.model_validate(prompt.json()).turn
+        assert parent
+        preview = await a.post("chat/window", json={"id": str(chat)})
+        assert "Confermi" in preview.json()["turns"][-1]["answer"]
+        before = await profile(b)
+        assert before == await profile(a)
+        assert before.revision
+        assert before.revision != initial.revision
+        assert before.generation == initial.generation
+        assert before.entries == initial.entries
+        (entry,) = before.entries
+        assert entry.target == target
+        assert {f.dimension: f.minutes or f.period for f in entry.fields} == {
+            "minutes": 45,
+            "period": "morning",
+        }
+        decision = ChatSend(
+            id=chat, request=uuid7(), head=parent, parent=parent, question="Confermo"
+        )
+        body = decision.model_dump(mode="json")
+        wrong_session = await a.post(
+            "chat/send", json=body, headers={CSRF_HEADER_NAME: b.headers[CSRF_HEADER_NAME]}
+        )
+        assert wrong_session.status_code == 403
+        assert await profile(b) == before
+        await lose_response(a, "chat/send", body)
+        stale = MemoryChange(
+            request=uuid7(),
+            expected=before.revision,
+            target=target,
+            action="EDIT",
+            zone="Europe/Rome",
+            changes=(
+                FieldChange(weekly=False, dimension="period", operation="SET", period="evening"),
+            ),
+        )
+        refused = await b.post(
+            "memory/change", json=stale.model_dump(mode="json", exclude_unset=True)
+        )
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "memory.conflict"
+        current = await profile(b)
+        assert current.revision != before.revision
+        assert [f.minutes for f in current.entries[0].fields] == [45]
+        correction = stale.model_copy(update={"request": uuid7(), "expected": current.revision})
+        payload = correction.model_dump(mode="json", exclude_unset=True)
+        await lose_response(b, "memory/change", payload)
+        latest = await profile(a)
+        assert latest.revision != current.revision
+        assert {f.dimension: f.minutes or f.period for f in latest.entries[0].fields} == {
+            "minutes": 45,
+            "period": "evening",
+        }
+
+        # Home first looks up a lost request by opaque references, before
+        # any possible explicit retry. The old result carries no field values.
+        recovered = await a.post(
+            "chat/outcome", json={"id": str(chat), "request": str(decision.request)}
+        )
+        assert recovered.status_code == 200
+        outcome = recovered.json()
+        assert outcome["sync"] == ["memory"]
+        (part,) = outcome["parts"]
+        assert part["kind"] == "memory"
+        assert part["result"] == "corrected"
+        assert part["controlled_ref"] is None
+        assert "Inglese" not in recovered.text
+        assert "morning" not in recovered.text
+        assert "evening" not in recovered.text
+        old = await a.post("chat/send", json=body)
+        assert old.status_code == 200
+        assert old.headers["X-Dante-Chat-Sync"] == "memory"
+        original = ChatReceipt.model_validate(old.json())
+        assert original.turn
+        assert original.state == "completed"
+        assert outcome["turn"] == str(original.turn)
+        assert old.json() == original.model_dump(mode="json")
+        assert "Inglese" not in old.text
+        mismatch = await a.post("chat/send", json={**body, "question": "No"})
+        assert mismatch.status_code == 409
+        replay = await b.post("memory/change", json=payload)
+        assert replay.status_code == 200
+        assert replay.json() == {
+            "applied": str(latest.revision),
+            "current": str(latest.revision),
+            "replay": True,
+        }
+        other = correction.model_copy(
+            update={
+                "changes": (
+                    FieldChange(
+                        weekly=False, dimension="period", operation="SET", period="morning"
+                    ),
+                )
+            }
+        )
+        assert (
+            await b.post("memory/change", json=other.model_dump(mode="json", exclude_unset=True))
+        ).status_code == 409
+        assert await profile(a) == latest
+        assert await profile(b) == latest
+        async with scene.factory.begin() as db:
+            receipts = list(
+                await db.scalars(
+                    select(MemoryReceiptRow)
+                    .where(MemoryReceiptRow.account_ref == scene.ctx.principal.account_ref)
+                    .order_by(MemoryReceiptRow.generation)
+                )
+            )
+            assert [r.revision for r in receipts] == [
+                initial.revision,
+                current.revision,
+                latest.revision,
+            ]
+            assert [r.request_ref for r in receipts] == [head, original.turn, correction.request]
+            (actual,) = await db.scalars(
+                select(ChatTurnRow).where(ChatTurnRow.request_ref == decision.request)
+            )
+            assert actual.turn_ref == original.turn
+            assert not await db.scalar(select(ChatAttemptRow))
+
+
+async def test_profile_draft_cannot_overwrite_chat_time_or_restore_a_removed_statement(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unexpected(*args: object) -> None:
+        raise AssertionError("a profile conflict cannot dispatch the model")
+
+    monkeypatch.setattr(home, "exchange", unexpected)
+    async with clients(scene) as (a, b):
+
+        async def change_in_chat(hour: int) -> None:
+            send = ChatSend(id=uuid7(), request=uuid7(), question=f"In ufficio pranzo alle {hour}")
+            response = await a.post("chat/send", json=send.model_dump(mode="json"))
+            assert response.status_code == 200
+            assert response.headers["X-Dante-Chat-Sync"] == "memory"
+            assert ChatReceipt.model_validate(response.json()).state == "completed"
+
+        await change_in_chat(12)
+        initial = await profile(b)
+        assert initial.declarations
+        assert initial.revision
+        assert [v.minute for v in initial.declarations.items] == [720]
+        draft = MemoryChange(
+            request=uuid7(),
+            expected=initial.revision,
+            zone=initial.zone,
+            action="DECLARATION",
+            control=DeclarationControl(operation="CORRECT", situation="office", minute=795),
+        )
+
+        await change_in_chat(14)
+        # The editor submits before seeing the second hint. The conflict
+        # itself must not disclose what changed or grant a fresh revision.
+        stale = draft.model_dump(mode="json", exclude_unset=True)
+        refused = await b.post("memory/change", json=stale)
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "memory.conflict"
+        assert not any(
+            token in refused.text for token in ("office", "pranzo", "13:15", "14:00", "minute")
+        )
+        current = await profile(b)
+        assert current.declarations
+        assert current.revision != initial.revision
+        assert str(current.revision) not in refused.text
+        (item,) = current.declarations.items
+        assert (item.habit, item.condition, item.minute) == ("lunch", "office", 840)
+        assert await profile(a) == current
+
+        remove = MemoryChange(
+            request=uuid7(),
+            expected=current.revision,
+            zone=current.zone,
+            action="DECLARATION",
+            confirm_erasure=True,
+            control=DeclarationControl(operation="REMOVE", situation="office"),
+        )
+        deleted = await a.post(
+            "memory/change", json=remove.model_dump(mode="json", exclude_unset=True)
+        )
+        assert deleted.status_code == 200
+        assert (await b.post("memory/change", json=stale)).status_code == 409
+        final = await profile(b)
+        assert final.revision != current.revision
+        assert final.declarations
+        assert not final.declarations.items
+        assert await profile(a) == final
+        async with scene.factory.begin() as db:
+            assert not await db.scalar(select(ChatAttemptRow))
+            assert not await db.scalar(
+                select(MemoryReceiptRow).where(MemoryReceiptRow.request_ref == draft.request)
+            )
+
+
+async def exchange_turn(
+    client: httpx2.AsyncClient, q: ChatSend, *, changed: bool = False
+) -> tuple[ChatReceipt, str]:
+    response = await client.post("chat/send", json=q.model_dump(mode="json"))
+    assert response.status_code == 200, response.text
+    receipt = ChatReceipt.model_validate(response.json())
+    assert receipt.state == "completed"
+    assert receipt.timeline_changed == changed
+    page = await client.post("chat/window", json={"id": str(q.id)})
+    assert page.status_code == 200
+    row = page.json()["turns"][-1]
+    assert row["id"] == str(receipt.turn)
+    return receipt, str(row["answer"])
+
+
+def message(question: str, prior: ChatReceipt | None = None) -> ChatSend:
+    head = prior.turn if prior else None
+    return ChatSend(
+        id=prior.id if prior else uuid7(),
+        request=uuid7(),
+        question=question,
+        head=head,
+        parent=head,
+    )
+
+
+async def test_course_level_and_presence_do_not_follow_from_account_fields(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime, timedelta, tzinfo
+
+    from dante.auth.first_profile import FirstProfileService, ProfileUpdate
+    from dante.modules.chat import service
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+
+    class Clock:
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return datetime(2090, 3, 16, 23, 15, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(service, "datetime", Clock)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    person = scene.ctx.principal
+    accounts = FirstProfileService(scene.factory)
+    profile_in = ProfileUpdate(
+        given_name="Ada",
+        family_name=None,
+        alias=None,
+        height_cm=None,
+        weight_kg=None,
+        languages="Inglese",
+        occupation=None,
+        nationality=None,
+        city="Torino",
+        residence_country=None,
+        birth_date=None,
+        sex=None,
+        revision=(await accounts.offer_profile(person)).revision,
+    )
+    assert await accounts.save_profile(person, profile_in)
+    original = await accounts.current_profile(person)
+    assert original
+    assert original.city == "Torino"
+    assert original.languages == "Inglese"
+    author = TemporalAuthoringApplication(scene.factory)
+    for hour, title in enumerate(
+        (
+            "Corso B2 Torino",
+            "Corso B2 Roma",
+            "Corso C1 Torino",
+            "Corso B20 Torino",
+            "Corso B2 Torinola",
+            "Laboratorio ceramica principianti Reggio Emilia",
+            "Workshop advanced pottery San Francisco",
+            "Lezione tedesco C1 L\u2019Aquila",
+            "Lezione spagnolo C1 L\u2019Aquila",
+            "Lezione musica C1 L\u2019Aquila",
+            "Arrampicata principianti Trento",
+            "Canyoning principianti Trento",
+            "Chess advanced Bristol",
+            "Orienteering 3 Como",
+            "Arrampicata avanzato Trento",
+            "Linea 3 Bari",
+            "Linea 3 Bari 3",
+        ),
+        start=6,
+    ):
+        left = datetime.fromisoformat(f"2090-03-17T{hour:02}:00")
+        await author.create_event(
+            self_person_ref=scene.ctx.self_person_ref,
+            operation_id=f"course-level-{hour}",
+            title=title,
+            placement=NamedZoneLocalIntervalPlacement(
+                left, left + timedelta(hours=1), "Europe/Rome"
+            ),
+        )
+    async with clients(scene) as (a, b):
+        saved = await profile(b)
+        q = message("Posso seguire un corso B2 oggi a Torino?")
+        receipt, answer = await exchange_turn(a, q)
+        prompt = "Che livello hai e dove ti trovi oggi?"
+        assert answer.endswith(prompt)
+        assert "2090-03-17" in answer
+        assert "Corso B2 Torino" in answer
+        assert all(other not in answer for other in ("Roma", "C1", "B20", "Torinola"))
+        assert "Solo voci riconosciute dal titolo" in answer
+        assert (await exchange_turn(a, q)) == (receipt, answer)
+        assert await accounts.current_profile(person) == original
+        assert await accounts.save_profile(
+            person,
+            profile_in.model_copy(
+                update={"revision": original.revision, "languages": None, "city": None}
+            ),
+        )
+        assert (await exchange_turn(b, message(q.question)))[1] == answer
+        assert (await exchange_turn(a, message("Posso seguire un corso A1 oggi a Roma?")))[
+            1
+        ] == prompt
+        english = message("Can I attend a B2 course today in Turin?").model_copy(
+            update={"language": "en"}
+        )
+        assert (await exchange_turn(a, english))[1] == "What is your level and where are you today?"
+        en_match = english.model_copy(
+            update={
+                "id": uuid7(),
+                "request": uuid7(),
+                "question": "Can I take a B2 course today in Torino?",
+            }
+        )
+        english_answer = (await exchange_turn(b, en_match))[1]
+        assert "Corso B2 Torino" in english_answer
+        assert english_answer.endswith("What is your level and where are you today?")
+        many, matches = await exchange_turn(
+            a, message("Oggi posso seguire una lezione C1 a L'Aquila?")
+        )
+        assert matches.count("Lezione ") == 3
+        assert matches.endswith(prompt)
+        async with scene.factory.begin() as db:
+            listing = await db.get(ChatTurnRow, many.turn)
+            assert listing
+            assert not listing.timeline_action
+        for question, lang, match in (
+            (
+                "Oggi a Reggio Emilia posso frequentare un laboratorio di ceramica per principianti?",
+                "it",
+                "Laboratorio ceramica principianti Reggio Emilia",
+            ),
+            (
+                "Can I attend an advanced pottery workshop in San Francisco today?",
+                "en",
+                "Workshop advanced pottery San Francisco",
+            ),
+            (
+                "Posso seguire a L'Aquila oggi una lezione di tedesco livello C1?",
+                "it",
+                "Lezione tedesco C1 L\u2019Aquila",
+            ),
+            (
+                "Posso fare arrampicata per principianti a Trento oggi?",
+                "it",
+                "Arrampicata principianti Trento",
+            ),
+            ("Can I attend advanced chess in Bristol today?", "en", "Chess advanced Bristol"),
+            ("Mostrami oggi orienteering livello 3 a Como", "it", "Orienteering 3 Como"),
+        ):
+            query = message(question).model_copy(update={"language": lang})
+            result, reply = await exchange_turn(b, query)
+            assert match in reply
+            assert "spagnolo" not in reply
+            assert "Canyoning" not in reply
+            assert "Arrampicata avanzato" not in reply
+            if match.startswith(("Arrampicata", "Chess", "Orienteering")):
+                assert "Corso" not in reply
+                assert "Course" not in reply
+            assert reply.endswith(
+                prompt if lang == "it" else "What is your level and where are you today?"
+            )
+            assert (await exchange_turn(a, query)) == (result, reply)
+            async with scene.factory.begin() as db:
+                current = await db.get(ChatTurnRow, result.turn)
+                assert current
+                assert not current.timeline_action
+        _, distinct = await exchange_turn(a, message("Posso fare Linea 3 livello 3 oggi a Bari?"))
+        assert distinct.count("Linea 3 Bari") == 1
+        assert "Linea 3 Bari 3" in distinct
+        assert distinct.endswith(prompt)
+        assert await profile(b) == saved
+        async with scene.factory.begin() as db:
+            assert not await db.scalar(select(ChatAttemptRow))
+            assert not await db.scalar(select(MemoryReceiptRow))
+            turn = await db.get(ChatTurnRow, receipt.turn)
+            assert turn
+            assert not turn.timeline_action
+
+
+@pytest.mark.parametrize(
+    ("revision_text", "minutes", "end_time"),
+    [
+        ("Anzi 30, solo questa volta", 30, "10:30"),
+        ("Solo per questa volta, un\u2019ora", 60, "11:00"),
+        ("73 minutes, just this once", 73, "11:13"),
+    ],
+)
+async def test_one_off_duration_replaces_only_the_open_preview_and_requires_new_consent(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    revision_text: str,
+    minutes: int,
+    end_time: str,
+) -> None:
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with clients(scene) as (a, b):
+        series, _ = await exchange_turn(
+            a, message("Crea routine Piano ogni giorno da 2090-03-08 alle 11 per 3 volte")
+        )
+        await exchange_turn(a, message("Confermo serie", series), changed=True)
+        seed, _ = await exchange_turn(
+            a, message("Crea attività Inglese il 2090-03-06 alle 10 per 45 minuti")
+        )
+        await exchange_turn(a, message("Confermo", seed), changed=True)
+        await exchange_turn(a, message("Per Inglese preferisco 45 minuti la mattina"))
+        before = await profile(b)
+        assert [f.minutes for e in before.entries for f in e.fields if f.minutes] == [45]
+        agenda = "Cosa ho il 2090-03-07?"
+        _, previous = await exchange_turn(a, message(agenda))
+        series_day = "Cosa ho il 2090-03-08?"
+        _, recurring = await exchange_turn(a, message(series_day))
+        assert "Piano" in recurring
+        assert "Inglese" not in previous
+        original, text = await exchange_turn(
+            a, message("Crea attività Inglese il 2090-03-07 alle 10 per 45 minuti")
+        )
+        assert "10:00-10:45" in text
+        stale = message("Confermo", original)
+        correction = message(revision_text, original)
+        payload = correction.model_dump(mode="json")
+        await lose_response(a, "chat/send", payload)
+        revised, text = await exchange_turn(a, correction)
+        assert revised.turn != original.turn
+        assert "Anteprima" in text
+        assert f"10:00-{end_time}" in text
+        assert f"{minutes} min" in text
+        assert "Confermo" in text
+        assert (
+            await a.post("chat/send", json={**payload, "question": "Anzi 20, solo questa volta"})
+        ).status_code == 409
+        assert (await b.post("chat/send", json=stale.model_dump(mode="json"))).status_code == 409
+        assert (await exchange_turn(a, message(agenda)))[1] == previous
+        assert await profile(b) == before
+
+        approve = message("Confermo", revised)
+        accepted, _ = await exchange_turn(a, approve, changed=True)
+        replay, _ = await exchange_turn(a, approve, changed=True)
+        assert replay == accepted
+        _, after = await exchange_turn(a, message(agenda))
+        assert after.count("Inglese") == 1
+        assert f"10:00-{end_time}" in after
+        assert "10:00-10:45" not in after
+        assert (await exchange_turn(a, message(series_day)))[1] == recurring
+        assert "10:00-10:45" in (await exchange_turn(a, message("Cosa ho il 2090-03-06?")))[1]
+        assert await profile(b) == before
+        async with scene.factory.begin() as db:
+            assert not await db.scalar(select(ChatAttemptRow))
+            turns = (
+                await db.scalars(
+                    select(ChatTurnRow).where(ChatTurnRow.request_ref == correction.request)
+                )
+            ).all()
+            assert [r.turn_ref for r in turns] == [revised.turn]
+
+
+async def test_one_off_duration_cannot_rebind_another_session_zone_or_operation(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with clients(scene) as (a, b):
+        preview = "Create event Workshop 2090-03-07 at 10 for 45 minutes"
+        for reason in ("session", "zone", "series", "simulation", "applied"):
+            question = {
+                "series": "Crea routine Piano ogni giorno da 2090-03-07 alle 11 per 3 volte",
+                "simulation": "Preview " + preview,
+            }.get(reason, preview)
+            first, answer = await exchange_turn(a, message(question))
+            if reason == "simulation":
+                assert "Simulazione" in answer
+            elif reason == "series":
+                assert "Confermo serie" in answer
+            else:
+                assert "10:00-10:45" in answer
+            if reason == "applied":
+                first, _ = await exchange_turn(a, message("Confermo", first), changed=True)
+            edit = message("Actually 30 minutes, just this once", first)
+            if reason == "zone":
+                edit = edit.model_copy(update={"view_zone_id": "America/New_York"})
+            rejected, answer = await exchange_turn(b if reason == "session" else a, edit)
+            assert "Nessuna proposta valida" in answer
+            assert "Workshop" not in answer
+            _, answer = await exchange_turn(a, message("Confermo", rejected))
+            assert "Nessuna proposta" in answer
+        _, agenda = await exchange_turn(a, message("Cosa ho il 2090-03-07?"))
+        assert agenda.count("Workshop") == 1
+        assert "10:00-10:45" in agenda
+        assert "Piano" not in agenda
+
+
+async def test_one_off_duration_checks_occupancy_again_at_revision_and_confirmation(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with clients(scene) as (a, b):
+        first, _ = await exchange_turn(
+            a, message("Crea evento Lettura il 2090-03-07 alle 10 per 45 minuti")
+        )
+        other, _ = await exchange_turn(
+            b, message("Crea attività Musica il 2090-03-07 alle 11 per 30 minuti")
+        )
+        await exchange_turn(b, message("Confermo", other), changed=True)
+        blocked, answer = await exchange_turn(
+            a, message("Anzi 75 minuti, solo questa volta", first)
+        )
+        assert "occupato" in answer
+        assert "Nessuna proposta" in (await exchange_turn(a, message("Confermo", blocked)))[1]
+        first, _ = await exchange_turn(
+            a, message("Crea evento Lettura il 2090-03-07 alle 10 per 45 minuti")
+        )
+        edit = message("Actually 60 minutes, just this once", first)
+        edit = edit.model_copy(update={"language": "en"})
+        revised, answer = await exchange_turn(a, edit)
+        assert "Preview" in answer
+        assert "10:00-11:00" in answer
+        other, _ = await exchange_turn(
+            b, message("Crea evento Pausa il 2090-03-07 alle 10:50 per 10 minuti")
+        )
+        await exchange_turn(b, message("Confermo", other), changed=True)
+        _, answer = await exchange_turn(a, message("Confermo", revised))
+        assert "occupato" in answer
+        _, agenda = await exchange_turn(a, message("Cosa ho il 2090-03-07?"))
+        assert "Lettura" not in agenda
+        assert "Musica" in agenda
+        assert "Pausa" in agenda
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    paid = metafunc.config.getoption("--home-delivery-openai-usd", default=None) == "0.10"
+    probe = metafunc.config.getoption("--home-delivery-probe", default=None)
+    if "live_title" in metafunc.fixturenames:
+        metafunc.parametrize("live_title", [False, True] if paid and probe == "title" else [False])
+        return
+    if "transport_mode" not in metafunc.fixturenames:
+        return
+    modes = [("simulated", False), ("simulated", True)]
+    if paid and probe != "title":
+        modes.append(("openai", probe == "evidence"))
+    metafunc.parametrize(("transport_mode", "evidence"), modes)
+
+
+async def test_dialogue_after_personal_write_replays_without_another_dispatch(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    transport_mode: str,
+    evidence: bool,
+) -> None:
+    query = EVIDENCE_QUESTION if evidence else QUESTION
+    packets: list[ChatRequest] = []
+    actual = home.exchange
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        # No fallback dispatch, private history, free-form input or unbounded cost.
+        if packets or home.payload(packet)["input"] != [{"role": "user", "content": query}]:
+            pytest.fail("unexpected second dispatch or unapproved context")
+        if home.rate(packet.model).ceiling(home.INPUT, home.OUTPUT) > Decimal("0.10"):
+            pytest.fail("unapproved Home estimate")
+        packets.append(packet)
+        if transport_mode == "openai":
+            return await actual(packet)
+        return home.parse_response(
+            {
+                "model": packet.model,
+                "service_tier": "default",
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [
+                            {"type": "output_text", "text": "Beta" if evidence else "Viola"}
+                        ],
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 60,
+                    "output_tokens": 30,
+                    "total_tokens": 90,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens_details": {"reasoning_tokens": 2},
+                },
+            },
+            packet.model,
+        )
+
+    monkeypatch.setattr(home, "exchange", exchange)
+    if transport_mode == "openai":
+        key = Path.home() / ".config/dante/secrets/openai-api-key"
+        monkeypatch.setenv("DANTE_UAT_CHAT_KEY_FILE", str(key))
+    else:
+        monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    async with clients(scene) as (a, b):
+        first = ChatSend(id=uuid7(), request=uuid7(), question="In ufficio pranzo alle 12")
+        resp = await a.post("chat/send", json=first.model_dump(mode="json"))
+        assert resp.status_code == 200
+        head = ChatReceipt.model_validate(resp.json()).turn
+        assert head
+        saved = await profile(b)
+        assert saved.declarations
+        assert [x.minute for x in saved.declarations.items] == [720]
+        assert not packets
+        # No local ticket, title or revised duration may enter a later dialogue.
+        proposal, _ = await exchange_turn(
+            a,
+            message(
+                "Crea evento Laboratorio il 2090-03-07 alle 10 per 45 minuti",
+                ChatReceipt.model_validate(resp.json()),
+            ),
+        )
+        revised, answer = await exchange_turn(a, message("Anzi 30, solo questa volta", proposal))
+        assert "10:00-10:30" in answer
+        assert revised.turn
+        assert not packets
+        september, _ = await exchange_turn(a, message("Quanto ho fatto a settembre 2026?", revised))
+        october, total = await exchange_turn(a, message("Correggi il totale a ottobre", september))
+        assert "2026-10" in total
+        assert october.turn
+        assert not packets
+        course, answer = await exchange_turn(
+            a, message("Posso seguire un corso B2 oggi a Torino?", october)
+        )
+        assert course.turn
+        assert answer.endswith("Che livello hai e dove ti trovi oggi?")
+        assert not packets
+        attempt = await replay_dialogue(scene, a, first.id, course.turn, evidence=evidence)
+        if transport_mode == "openai":
+            print(  # noqa: T201 - manual probe metrics only
+                "HOME_DELIVERY",
+                attempt.model,
+                attempt.input_tokens,
+                attempt.output_tokens,
+                attempt.charge,
+            )
+        (packet,) = packets
+        assert [m.content for m in packet.messages if m.role == "user"] == [query]
+        assert "pranzo" not in str(packet).lower()
+        assert await profile(b) == saved
+
+
+async def test_masked_subject_only_proposes_and_replays_once(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, live_title: bool
+) -> None:
+    from datetime import date
+
+    from dante.modules.intelligence.application.timeline_intent import extraction
+
+    query = "Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata Officina lunare?"
+    frame = extraction(query, date(2027, 1, 1))
+    assert frame
+    assert (
+        frame.utterance
+        == "Mi aggiungi per [DATE] [TIME] una attività di [DURATION] chiamata Officina lunare"
+    )
+    packets: list[ChatRequest] = []
+    actual = home.exchange
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        if packets or home.payload(packet)["input"] != [
+            {"role": "user", "content": frame.prompt()}
+        ]:
+            pytest.fail("unapproved context or second dispatch")
+        if home.rate(packet.model).ceiling(home.INPUT, home.OUTPUT) > Decimal("0.10"):
+            pytest.fail("unapproved estimate")
+        packets.append(packet)
+        if live_title:
+            return await actual(packet)
+        return home.parse_response(
+            {
+                "model": packet.model,
+                "service_tier": "default",
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "text": '{"operation":"activity","title":"Officina lunare"}',
+                            }
+                        ],
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 60,
+                    "output_tokens": 30,
+                    "total_tokens": 90,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens_details": {"reasoning_tokens": 2},
+                },
+            },
+            packet.model,
+        )
+
+    monkeypatch.setattr(home, "exchange", exchange)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    if live_title:
+        monkeypatch.setenv(
+            "DANTE_UAT_CHAT_KEY_FILE", str(Path.home() / ".config/dante/secrets/openai-api-key")
+        )
+    else:
+        monkeypatch.setattr(home, "credential", lambda: "unused")
+    async with clients(scene) as (client, other):
+        prior, _ = await exchange_turn(client, message("Ogni martedì pranzo alle 13"))
+        saved = await profile(other)
+        assert saved.declarations
+        assert [x.condition for x in saved.declarations.items] == ["tuesday"]
+        assert not packets
+        cmd = message(query, prior)
+        await lose_response(client, "chat/send", cmd.model_dump(mode="json"))
+        receipt, answer = await exchange_turn(client, cmd)
+        assert "Anteprima" in answer
+        assert "Officina lunare" in answer
+        assert "14:30" in answer
+        assert "15:15" in answer
+        assert await exchange_turn(client, cmd) == (receipt, answer)
+        assert len(packets) == 1
+        assert await profile(other) == saved
+        async with scene.factory.begin() as db:
+            (attempt,) = await db.scalars(
+                select(ChatAttemptRow).where(ChatAttemptRow.turn_ref == receipt.turn)
+            )
+            assert attempt.outcome == "completed"
+            assert attempt.charge > 0
+            if live_title:
+                print(  # noqa: T201 - manual probe metrics only
+                    "HOME_TITLE",
+                    attempt.model,
+                    attempt.input_tokens,
+                    attempt.output_tokens,
+                    attempt.charge,
+                )
+
+
+@pytest.mark.parametrize("enabled", ["0", "1"])
+async def test_unresolved_availability_has_no_delegation_or_implicit_read(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, enabled: str
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from dante.modules.chat import availability
+    from dante.modules.chat.contracts import LimitPart
+    from dante.modules.temporal.availability import assess as assess_window
+
+    assess = AsyncMock(wraps=assess_window)
+    transport = AsyncMock(side_effect=AssertionError("unqualified destination"))
+    monkeypatch.setattr(availability, "assess", assess)
+    monkeypatch.setattr(home, "exchange", transport)
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", enabled)
+    async with clients(scene) as (client, _):
+        query = "Controlla se domani tra le 15 e le 18 ho 45 minuti consecutivi"
+        for condition in ("solo se il laboratorio apre", "solo se il laboratorio non apre"):
+            cmd = message(f"{query} {condition}. Non spostare niente.")
+            receipt, answer = await exchange_turn(client, cmd)
+            assert "Non posso verificare" in answer
+            assert await exchange_turn(client, cmd) == (receipt, answer)
+            async with scene.factory.begin() as db:
+                row = await db.get(ChatTurnRow, receipt.turn)
+                assert row
+                assert not row.timeline_action
+                assert row.charge == 0
+                assert row.availability_receipt
+                detail = availability.Historical.load(row.availability_receipt)
+                assert isinstance(detail.reading, LimitPart)
+                assert detail.reading.reason == "needs_input"
+                assert not detail.offer
+        assess.assert_not_awaited()
+        await exchange_turn(client, message(query + ". Non spostare niente."))
+        assess.assert_awaited_once()
+        transport.assert_not_awaited()

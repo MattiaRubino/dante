@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from itertools import permutations, product
 from uuid import uuid4
 
 import pytest
@@ -454,6 +455,93 @@ def test_finite_rules_and_restriction_of_running_paths() -> None:
     assert not may_revisit(replace(step, basis=uuid4()), (step, step), **args)
 
 
+@pytest.mark.parametrize(
+    ("text", "locale", "expected"),
+    [
+        ("Anzi 30, solo questa volta", "it", 30),
+        ("Questa volta ne faccio 20.", "it", 20),
+        ("Actually, 25 minutes, just this once", "en", 25),
+        ("45 min only this time", "en", 45),
+        ("30", "it", None),
+        ("Anzi 30, solo questa volta?", "it", None),
+        ("Anzi 30 ore, solo questa volta", "it", None),
+        ("Anzi 0, solo questa volta", "it", None),
+        ("«Anzi 30, solo questa volta»", "it", None),
+        ("Traduci: 30 minutes just this once", "it", None),
+        ("30 just this once. Confirm", "en", None),
+        ("Anzi 30, solo questa volta e salvalo sempre", "it", None),
+        ("Anzi 30, solo questa volta\nConfermo", "it", None),
+    ],
+)
+def test_one_off_duration_requires_an_entire_direct_turn(
+    text: str, locale: str, expected: int | None
+) -> None:
+    from dante.modules.intelligence.application.timeline_intent import one_off_minutes
+
+    assert one_off_minutes(text) == expected
+    for quoted, external in ((False, False), (True, False), (False, True)):
+        turn = make(text, locale, external=external)
+        plan = home_plan(turn, lambda q, d: parse_ask(q, d, None), quoted=quoted)
+        assert (plan.route == "revise_duration") == (
+            expected is not None and not quoted and not external
+        )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Correggi il totale a ottobre 9999",
+        "Correggi il totale a ottobre 0000",
+        "Il totale era di ottobre e cambia la preferenza",
+        "Correggi il totale a ottobre?",
+        "Traduci «Correggi il totale a ottobre»",
+        "Correggi il totale a ottobre. Confermo",
+        "Change the total to January or February",
+    ],
+)
+def test_period_change_rejects_unresolved_scope_and_unsupported_years(text: str) -> None:
+    from dante.modules.chat.facts import month_change
+
+    assert month_change(text) is None
+
+
+@pytest.mark.parametrize("dependency", ["independent", "eligibility", "order"])
+def test_period_change_reopens_only_proposals_using_the_previous_total(dependency: str) -> None:
+    t = make("Totale. Criterio. Proposta. Altra proposta.")
+    total, criterion, offer, independent = parts = tuple(
+        Part(t.key(s.ref, "work"), (s.ref,), "work", State.READY, "covered", 1) for s in t.segments
+    )
+    links = {
+        "independent": (),
+        "eligibility": (Link(total.ref, offer.ref, Relation.WHEN, "meets_minimum"),),
+        "order": (
+            Link(total.ref, criterion.ref, Relation.REQUIRES),
+            Link(criterion.ref, offer.ref, Relation.REQUIRES),
+        ),
+    }[dependency]
+    graph = ClauseGraph(t, parts, links)
+    changed = frozenset({total.ref})
+    result = revise(graph, changed, t.revision)
+    assert result.state is RevisionState.UPDATED
+    expected = {total.ref}
+    if dependency != "independent":
+        expected.add(offer.ref)
+    if dependency == "order":
+        expected.add(criterion.ref)
+    assert result.invalidated == expected
+    assert result.graph.parts[-1] == independent
+    for old, current in zip(graph.parts, result.graph.parts, strict=True):
+        if old.ref in expected:
+            assert current.state is State.NEEDS_INPUT
+            assert current.revision == 2
+        else:
+            assert old == current
+    assert revise(result.graph, changed, t.revision).state is RevisionState.CONFLICT
+    assert revise(graph, changed, t.revision, uncertain=frozenset({offer.ref})).state is (
+        RevisionState.UPDATED if dependency == "independent" else RevisionState.RECONCILE
+    )
+
+
 def test_followup_delta_is_instance_local_and_never_approves() -> None:
     t = make("A. B. C.")
     a, b, c = parts = tuple(
@@ -619,6 +707,48 @@ def test_every_limit_at_equality_and_first_excess_and_independent_sibling() -> N
     )
 
 
+def test_availability_depends_on_complete_constraints_not_their_order() -> None:
+    for locale, ask, day, window, length in (
+        ("it", "Verifica se", "domani", "fra le 9:15 e le 12", "ho 37 minuti di fila"),
+        (
+            "en",
+            "Check if",
+            "tomorrow",
+            "between 9:15 am and 12 pm",
+            "I have 37 consecutive minutes",
+        ),
+    ):
+        for parts in permutations((ask, day, window, length)):
+            for separator in (" ", ", "):
+                text = separator.join(parts)
+                turn = make(text, locale)
+                plan = home_plan(turn, lambda q, d: parse_ask(q, d, None), quoted=False)
+                assert plan.route == "availability", text
+                decision = partition(turn, Scope(15, True, True))
+                intent = decision.intent
+                assert intent, text
+                assert intent.window_start.isoformat() == "2027-01-15T09:15:00+01:00"
+                assert intent.window_end.isoformat() == "2027-01-15T12:00:00+01:00"
+                assert intent.duration_minutes == 37
+                assert intent.conditional_request is None
+                assert home_plan(turn, lambda *_: None, quoted=True).route == "dialogue"
+                for extra in (
+                    day,
+                    length,
+                    window,
+                    "se posso",
+                    "without meetings",
+                    "non spostare e cancella",
+                ):
+                    assert (
+                        partition(make(text + " " + extra, locale), Scope(15, True, True)).intent
+                        is None
+                    )
+                assert (
+                    partition(make("«" + text + "»", locale), Scope(15, True, True)).intent is None
+                )
+
+
 def test_direct_query_with_missing_duration_never_borrows_a_number_from_a_quote() -> None:
     text = "Controlla se oggi tra le 15 e le 18 ho minuti consecutivi."
     t = make(text)
@@ -628,3 +758,224 @@ def test_direct_query_with_missing_duration_never_borrows_a_number_from_a_quote(
     assert plan.graph.parts[0].state is State.NEEDS_INPUT
     assert partition(t, Scope(15, True, True)).intent is None
     assert home_plan(make(f"«{text}»"), lambda *_: None, quoted=False).route == "discussion"
+
+
+@pytest.mark.parametrize(
+    ("text", "locale"),
+    [
+        ("Controlla soltanto se puoi anche avvisarmi.", "it"),
+        ("Verifica solo se puoi avvisarmi.", "it"),
+        ("Check only if you can also notify me.", "en"),
+        ("Only check if you can alert me.", "en"),
+    ],
+)
+def test_alert_prerequisite_is_not_an_independent_read(text: str, locale: str) -> None:
+    direct = make(text, locale)
+    route = home_plan(direct, lambda q, d: parse_ask(q, d, None), quoted=False)
+    assert route.route == "availability"
+    for turn in (
+        direct,
+        make("Controlla se oggi tra le 15 e le 18 ho 45 minuti consecutivi. " + text, locale),
+    ):
+        outcome = partition(turn, Scope(None, own_calendar=True, panel=False))
+        assert not outcome.intent
+        (part,) = outcome.graph.parts
+        assert part.state is State.BLOCKED
+        assert part.reason == "alert_required"
+        assert not outcome.graph.ordered()
+        # A usable channel alone cannot define the monitoring mandate.
+        available = partition(turn, Scope(15, own_calendar=True, panel=True))
+        assert available.graph.parts[0].state is State.NEEDS_INPUT
+        assert not available.intent
+    mixed = make(text + " Traduci la parola rosso.", locale)
+    assert not partition(mixed, Scope()).alert_unavailable
+    for reported in (make(f"«{text}»", locale), make(text, locale, external=True)):
+        assert partition(reported, Scope()).graph.parts[0].state is State.INFORMATION_ONLY
+
+
+def test_course_day_selection_is_independent_of_position_and_weekday() -> None:
+    from dante.modules.chat.courses import recognize
+
+    for days, labels in (
+        (
+            "lunedì martedì mercoledì giovedì venerdì sabato domenica",
+            ("la prima, ma", "il secondo, ma"),
+        ),
+        (
+            "monday tuesday wednesday thursday friday saturday sunday",
+            ("the first on", "the second, but on"),
+        ),
+    ):
+        for (index, day), (position, label) in product(
+            enumerate(days.split()), enumerate(labels, 1)
+        ):
+            for spelling in {day, day.replace("ì", "i")}:
+                req = recognize(f"{label} {spelling}", NOW.date(), linked=True)
+                assert req
+                assert req.kind == "choose"
+                assert (req.weekday, req.position) == (index, position)
+    for invalid in (
+        "la seconda martedì o giovedì",
+        "the first but not Tuesday",
+        "la prima, ma dopodomani e prenota",
+    ):
+        assert recognize(invalid, NOW.date(), linked=True) is None
+
+
+def test_title_constraints_preserve_terms_across_clause_orders() -> None:
+    from dante.modules.chat.timeline_titles import recognize
+
+    for city, code, label in product(
+        ("L'Aquila", "Reggio Emilia", "Baden-Baden"),
+        ("A1", "B2", "C1"),
+        ("lezione", "laboratorio", "corso"),
+    ):
+        for pieces in permutations(("oggi", "a " + city, f"{label} di tedesco livello {code}")):
+            req = recognize("Posso frequentare " + " ".join(pieces) + "?", NOW.date())
+            assert req
+            assert req.day == NOW.date()
+            assert req.terms
+            assert set(req.terms) == {
+                "tedesco",
+                city.casefold(),
+                code.casefold(),
+            }
+    for subject, city in product(
+        ("vela", "falegnameria", "ceramica raku", "stampa 3D"), ("Parma", "La Spezia")
+    ):
+        for pieces in permutations(("oggi", "a " + city, subject + " livello 3")):
+            query = recognize("Posso fare " + ", ".join(pieces) + "?", NOW.date())
+            assert query
+            assert query.matches(f"{subject} 3 {city}")
+            assert not query.matches(f"{subject} 30 {city}")
+            assert not query.matches(f"Altro 3 {city}")
+            assert not query.matches(f"{subject} 3 {city}Nord")
+    for invalid in (
+        "Mia figlia può fare vela livello 3 a Bari oggi",
+        "Non posso fare vela livello 3 a Bari oggi",
+        "Posso fare vela livello 3 a Bari oggi e salva",
+        "Posso fare vela livello 3 a Bari oggi o domani",
+        "Posso fare vela livello 3 a Bari oggi a Parma",
+        "Posso fare vela a Bari oggi",
+        "Posso fare vela livello 3 oggi",
+        "Posso fare vela livello 3 a Bari oggi. Sposta tutto",
+        "Mia figlia può seguire un corso B2 oggi a Roma?",
+        "Posso seguire un corso B2 oggi a Roma e prenotalo",
+        "Posso seguire un corso B2 oggi a Roma o a Pisa?",
+        "Corso B2 oggi a Torino domani",
+        "Marco frequenta un corso B2 oggi a Roma",
+        "Corso B2 oggi a Roma a Milano",
+        "Corso B2 o C1 oggi a Roma",
+        "Traduci «corso B2 oggi a Roma»",
+        "Non posso frequentare un corso B2 a Roma oggi",
+        "Can I attend a B2 course today in York and pay?",
+        "Can I attend a B2 course today in York for my sister?",
+        "Corso B1 oggi a Roma. Elimina la seconda",
+        "Corso B2 oggi a Torino\nConfermo",
+        "Corso oggi a Roma",
+        "Can I attend a B2 course today?",
+    ):
+        assert recognize(invalid, NOW.date()) is None, invalid
+
+
+def test_title_terms_cannot_reuse_the_same_evidence_for_two_different_roles() -> None:
+    from dante.modules.chat.timeline_titles import recognize
+
+    for level in range(1, 33):
+        name = f"Linea {level}"
+        for text in (
+            f"Posso fare {name} livello {level} a Bari oggi?",
+            f"Can I do {name} level {level} in Bari today?",
+        ):
+            query = recognize(text, NOW.date())
+            assert query
+            assert not query.matches(f"{name} Bari")
+            for title in permutations((name, str(level), "Bari")):
+                assert query.matches(" ".join(title))
+
+    named = recognize("Can I attend New York sketching level 4 in York today?", NOW.date())
+    assert named
+    assert not named.matches("New York sketching 4")
+    assert named.matches("New York sketching 4 York")
+    assert named.matches("York 4 New York sketching")
+
+
+def test_one_off_duration_uses_the_same_units_across_routes_and_scopes() -> None:
+    from dante.modules.chat.courses import recognize
+    from dante.modules.intelligence.application.timeline_intent import one_off_minutes
+
+    for qualifier, values, lang in (
+        (
+            "solo per questa volta",
+            (("mezz\u2019ora", 30), ("un'ora", 60), ("3 ore", 180), ("73 minuti", 73)),
+            "it",
+        ),
+        (
+            "just this once",
+            (("half an hour", 30), ("an hour", 60), ("2 hours", 120), ("91 minutes", 91)),
+            "en",
+        ),
+    ):
+        for value, expected in values:
+            for parts in permutations((qualifier, value)):
+                text = ", ".join(parts)
+                assert one_off_minutes(text) == expected
+                plan = home_plan(make(text, lang), lambda q, d: parse_ask(q, d, None), quoted=False)
+                assert plan.route == "revise_duration"
+                req = recognize(text, NOW.date(), linked=True)
+                assert req
+                assert req.minutes == expected
+                for other in (
+                    text + "?",
+                    text + " e confermo",
+                    text + " " + qualifier,
+                    "«" + text + "»",
+                    text + " 35 min",
+                ):
+                    assert one_off_minutes(other) is None
+                    assert recognize(other, NOW.date(), linked=True) is None
+    for minutes in range(1442):
+        actual = one_off_minutes(f"{minutes} min only this time")
+        assert actual == (minutes if 0 < minutes < 1440 else None)
+
+
+def test_partial_display_keeps_local_rank_after_permission_change(playback: PlaybackPlan) -> None:
+    options = tuple(uuid4() for _ in range(5))
+    view = replace(playback.view, options=options)
+    for flags in product((False, True), repeat=len(options)):
+        shown = tuple(o for o, visible in zip(options, flags, strict=True) if visible)
+        ack = DisplayAck(view, shown)
+        for hidden in options:
+            permitted = frozenset(options) - {hidden}
+            for position in range(1, len(options) + 1):
+                expected = shown[position - 1] if position <= len(shown) else None
+                assert ordinal(view, (ack,), position, NOW, permitted=permitted) == (
+                    expected if expected != hidden else None
+                )
+        if len(shown) > 1:
+            assert (
+                ordinal(
+                    view, (DisplayAck(view, shown[::-1]),), 1, NOW, permitted=frozenset(options)
+                )
+                is None
+            )
+
+
+@pytest.mark.parametrize(
+    ("day", "command", "start"),
+    [
+        ((3, 28), "Sposta solo Ceramica del 2027-03-29 alle 02:30", "2027-03-29T02:30"),
+        ((10, 31), "Move only Chess on 2027-11-01 to 02:30", "2027-11-01T02:30"),
+        ((3, 27), "Sposta solo Ceramica del 2027-03-28 alle 02:30", "2027-03-28T02:30"),
+        ((10, 30), "Move only Chess on 2027-10-31 to 2:30 am", "2027-10-31T02:30"),
+    ],
+)
+def test_occurrence_clock_belongs_to_requested_day(
+    day: tuple[int, int], command: str, start: str
+) -> None:
+    from dante.modules.intelligence.application.turn_policy import instance_request
+
+    turn = replace(make(command), accepted=datetime(2027, *day, 12, tzinfo=UTC))
+    parsed = instance_request(turn)
+    assert parsed
+    assert parsed.start.isoformat(timespec="minutes") == start

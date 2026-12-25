@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.private_read import ReadOperation
@@ -19,7 +20,17 @@ from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
-from . import activity_time, move_receipt, occurrence_move, personal, presentation, summaries, week
+from . import (
+    activity_time,
+    move_receipt,
+    occurrence_move,
+    personal,
+    preferences,
+    presentation,
+    protected_content,
+    summaries,
+    week,
+)
 from .access import private_read
 from .actions import Ticket, instance_button, saved_action
 from .availability import Historical
@@ -49,6 +60,9 @@ async def owned(db: AsyncSession, owner: UUID, key: UUID) -> Conversation | None
         await db.scalars(
             select(Conversation)
             .where(Conversation.account_ref == owner, Conversation.client_ref == key)
+            # A preflight lookup can predate an archive, withdrawal or branch
+            # change. Use the revision actually locked for both reads and writes.
+            .execution_options(populate_existing=True)
             .with_for_update()
         )
     ).one_or_none()
@@ -68,37 +82,75 @@ async def withdrawn_basis(
     """
     if not dependencies:
         return frozenset()
-    # Read scalar columns directly. A previous ORM identity in the transaction
-    # must not conceal a committed withdrawal. Keep the lock through publication.
-    scope = (
-        await db.execute(
-            select(Conversation.chat_ref, Conversation.head_ref)
-            .where(
-                Conversation.account_ref == ctx.principal.account_ref,
-                Conversation.client_ref == key,
-                Conversation.deleted.is_(False),
-                Conversation.archived.is_(False),
-                Conversation.isolated.is_not(True),
-            )
-            .with_for_update()
+    # Refresh the locked destination even if this session previously loaded it.
+    scope = await db.scalar(
+        select(Conversation)
+        .options(undefer(Conversation.isolated))
+        .where(
+            Conversation.account_ref == ctx.principal.account_ref,
+            Conversation.client_ref == key,
+            Conversation.deleted.is_(False),
+            Conversation.archived.is_(False),
+            Conversation.isolated.is_not(True),
         )
-    ).one_or_none()
+        .execution_options(populate_existing=True)
+        .with_for_update()
+    )
     if not scope or not scope.head_ref:
         return dependencies
-    live = await db.scalars(
+    rows = await db.execute(
         text("""
         WITH RECURSIVE lineage AS (
           SELECT turn_ref,parent_ref,status FROM dante.chat_turn
-          WHERE chat_ref=:chat AND turn_ref=:head
+          WHERE chat_ref=:chat AND turn_ref=:head AND status<>'deleted'
           UNION
           SELECT t.turn_ref,t.parent_ref,t.status FROM dante.chat_turn t
-          JOIN lineage l ON t.turn_ref=l.parent_ref WHERE t.chat_ref=:chat
+          JOIN lineage l ON t.turn_ref=l.parent_ref
+          WHERE t.chat_ref=:chat AND t.status<>'deleted'
         )
-        SELECT turn_ref FROM lineage WHERE status='completed'
-          AND turn_ref=ANY(CAST(:dependencies AS uuid[]))
+        SELECT l.turn_ref, l.parent_ref,
+          (t.answer IN (:it,:en) OR
+           CAST(t.presentation_state AS jsonb)->>'summary_key' IS NOT NULL) AS summary,
+          CASE WHEN (l.parent_ref IS NOT NULL AND p.status IS DISTINCT FROM 'completed')
+                 OR p.answer IN (:it,:en)
+                 OR CAST(p.presentation_state AS jsonb)->>'summary_key' IS NOT NULL
+               THEN t.question END AS reply,
+          p.status AS parent_status
+        FROM lineage l
+        JOIN dante.chat_turn t ON t.chat_ref=:chat AND t.turn_ref=l.turn_ref
+        LEFT JOIN dante.chat_turn p ON p.chat_ref=:chat AND p.turn_ref=l.parent_ref
+        WHERE l.status='completed' AND l.turn_ref=ANY(CAST(:dependencies AS uuid[]))
         """),
-        {"chat": scope.chat_ref, "head": scope.head_ref, "dependencies": list(dependencies)},
+        {
+            "chat": scope.chat_ref,
+            "head": scope.head_ref,
+            "dependencies": list(dependencies),
+            "it": summaries.unavailable(True),
+            "en": summaries.unavailable(False),
+        },
     )
+    # A short reply inherits the exact binding of its parent. A complete new
+    # statement on the same branch does not. Recheck each binding once, without
+    # retaining the projection or granting access to the originating proposal.
+    live: set[UUID] = set()
+    eligible: dict[UUID, bool] = {}
+    for row in rows:
+        binding = None
+        if row.summary:
+            binding = row.turn_ref
+        elif row.reply and preferences.decision_on_proposal(row.reply):
+            if row.parent_status != "completed":
+                continue
+            binding = row.parent_ref
+        if binding is not None:
+            if binding not in eligible:
+                turn = await db.get(Turn, binding, populate_existing=True)
+                eligible[binding] = (
+                    turn is not None and await summaries.project(db, ctx, scope, turn) is not None
+                )
+            if not eligible[binding]:
+                continue
+        live.add(row.turn_ref)
     return dependencies.difference(live)
 
 
@@ -494,6 +546,8 @@ async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
         return result
     if c.revision != m.revision or (m.action == "delete" and c.head_ref != m.turn):
         raise problem("conflict")
+    if m.action == "rename" and protected_content.excluded(m.title):
+        raise problem("protected_content", 422)
     c.revision += 1
     if m.action == "rename":
         if not m.title:
