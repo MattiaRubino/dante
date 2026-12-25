@@ -2202,11 +2202,9 @@
       "path": "apps/backend/tests/test_database_dictionary_scope.py",
       "suite": "backend-contract-or-unit",
       "contract_id": "P-DATABASE",
-      "candidate_behavior": "database dictionary scope py",
-      "purpose": "",
-      "invariant": "",
-      "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "purpose": "Check the declared materialization sequence and inventory, historical baseline, email platform ownership, stage patterns, object keys, migration references and distinct proof obligations across Dictionary entries.",
+      "invariant": "Every file identifies its actual object and preserves the declared history. Internal routine names cannot authorize underscored table or view keys. Arbitrary stage versions, duplicate proofs and unrecognized constraint metadata are rejected.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/test_database_runtime.py",
