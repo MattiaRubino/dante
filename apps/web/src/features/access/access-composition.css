@@ -128,9 +128,35 @@
     align-self: stretch;
     min-width: 0;
     min-height: calc(100dvh - 76px);
+    --access-stage-end: 32px;
+    --access-stage-bottom: clamp(78px, 9vh, 104px);
+    --access-stage-start: clamp(54px, 6vw, 96px);
+
     justify-content: center;
-    padding: clamp(52px, 6vh, 72px) 32px clamp(78px, 9vh, 104px)
-      clamp(54px, 6vw, 96px);
+    padding: clamp(52px, 6vh, 72px) var(--access-stage-end)
+      var(--access-stage-bottom) var(--access-stage-start);
+  }
+
+  /* Dante walks in the space left under the text. The same share above keeps
+     the text where it was, centred in the stage. */
+  .access-brand-stage::before {
+    flex: 1 1 0;
+    content: '';
+  }
+
+  .access-brand-mascot {
+    flex: 1 1 0;
+    position: relative;
+    z-index: 2;
+  }
+
+  .access-brand-mascot-track {
+    position: absolute;
+    top: 14px;
+    right: calc(-1 * var(--access-stage-end));
+    /* The ground runs just above the note at the bottom of the stage. */
+    bottom: calc(54px - var(--access-stage-bottom));
+    left: calc(-1 * var(--access-stage-start));
   }
 
   .access-brand-stage h2 {
@@ -167,8 +193,8 @@
   }
 
   .access-brand-stage {
-    padding-right: 24px;
-    padding-left: 40px;
+    --access-stage-end: 24px;
+    --access-stage-start: 40px;
   }
 
   .access-brand-stage h2 {

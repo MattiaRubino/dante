@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import danteSymbolUrl from '../../../../../../assets/brand/logo/master/dante-symbol-master-v0.svg?url';
+import { DanteCrossing } from '../../../platform/mascot/dante-crossing';
 
 export function AccessBrandStage() {
   const { t } = useTranslation('common');
@@ -21,6 +22,12 @@ export function AccessBrandStage() {
       <p className="access-brand-body">
         {t(($) => $.common.access.stage.body)}
       </p>
+
+      <div className="access-brand-mascot">
+        <div className="access-brand-mascot-track">
+          <DanteCrossing maxHeight={200} minHeight={70} />
+        </div>
+      </div>
 
       <p className="access-brand-foot">
         {t(($) => $.common.access.stage.foot)}

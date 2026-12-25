@@ -75,6 +75,15 @@ Status: **LOCKED HYBRID MASTER v0**.
 
 The mascot base is retained only as the approved base character package. Experimental/derived construction, expression, pose, activity, runtime and pixel-retro work is not part of this retained set.
 
+### Mascot 3D derivative
+
+```text
+assets/brand/mascot/3d/DANTE-3D-COSA-MANCA.md
+apps/web/src/platform/mascot/assets/
+```
+
+Status: **USER-REQUESTED DERIVATIVE, WEB ONLY**. The model, its painting, the walk and the turn were approved by the user on 24 December 2026, the music scene, the movements of the day and their hours on 25 December 2026; the first file above records decisions, open points and how to rebuild the web models. The Blender sources stay out of Git. It does not replace or modify the locked mascot base.
+
 ## Production rule
 
 Do not redraw, regenerate or silently modify locked symbol, wordmark, signature or mascot-base authorities. Any later derivative or revision requires a separate bounded scope and explicit review.

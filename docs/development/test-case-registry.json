@@ -6346,6 +6346,86 @@
       "purpose": "Verify linked corrections across duplicate origins, separate fresh readings with an incoherent joint basis, cumulative reservations before sibling reads, source closure and counterevidence before context packing, including typed, read-only simulation of external pages.",
       "invariant": "Missing, mixed, stale or cyclic reads cannot become exhaustive. A sale defeats current possession and a short window cannot drop a challenge.",
       "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/src/platform/mascot/mascot-crossing.test.ts",
+      "suite": "web-unit",
+      "contract_id": "P-OTHER",
+      "purpose": "Advance the access-page crossing through both turns, at several stage widths and with short and long steps.",
+      "invariant": "The mascot turns once at each edge, stays inside the stage and never drifts across round trips.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/src/platform/mascot/mascot-models.test.ts",
+      "suite": "web-unit",
+      "contract_id": "P-OTHER",
+      "purpose": "Read the shipped GLB files and compare every movement of the day and of the access crossing with its clip length and shadow tracks.",
+      "invariant": "Dante cannot be sent into a movement whose whole clip and five shadows are missing, and no unused clip is shipped.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/src/platform/mascot/mascot-view.test.ts",
+      "suite": "web-unit",
+      "contract_id": "P-OTHER",
+      "purpose": "Turn the mascot by dragging and let it return along the shorter way.",
+      "invariant": "The view always settles back to the approved profile without overshooting.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/src/platform/mascot/mount-mascot.test.ts",
+      "suite": "web-unit-component",
+      "contract_id": "P-OTHER",
+      "purpose": "Mount the 3D scene with controlled visibility, frames, load failure, late arrival and context loss.",
+      "invariant": "Nothing loads or draws off screen, every failure keeps the still picture, and a late model is freed.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/src/features/home/ui/orientation/day-ribbon-mascot.test.tsx",
+      "suite": "web-unit-component",
+      "contract_id": "P-OTHER",
+      "purpose": "Render the day ribbon at several times, at both ends of the day, without a time and with reduced motion.",
+      "invariant": "The mascot marks the current time, stays whole at the edges and remains decorative.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/e2e/dante-mascot.spec.ts",
+      "suite": "browser-fixture",
+      "contract_id": "P-OTHER",
+      "purpose": "Measure the mascot and the music button in real access and Home layouts, including short windows, phones, reduced motion and dragging.",
+      "invariant": "The mascot never overlaps the access copy, stands under the hour label and is not downloaded when it cannot move; the music button never moves the ribbon.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/src/platform/mascot/mascot-day.test.ts",
+      "suite": "web-unit",
+      "contract_id": "P-OTHER",
+      "purpose": "Run the mascot through every hour of the day, greeting, petting and music, in fixed orders and in a long seeded random run.",
+      "invariant": "Movements only follow one another through matching poses, each request is answered once, and music always ends by putting the headphones away.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/src/platform/mascot/mascot-schedule.test.ts",
+      "suite": "web-unit",
+      "contract_id": "P-OTHER",
+      "purpose": "Compare the activity of all 1440 minutes with the approved hours, including the minute before each change.",
+      "invariant": "The mascot changes activity only at the approved hours and every minute of the day has one.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/src/platform/mascot/mascot-yarn.test.ts",
+      "suite": "web-unit",
+      "contract_id": "P-OTHER",
+      "purpose": "Roll the ball of yarn in and out for several ribbon widths and sample the time it is held under the paw.",
+      "invariant": "The ball starts and ends at the ribbon edge, stays under the paw while played with and never jumps.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/src/features/home/ui/orientation/music-toggle.test.tsx",
+      "suite": "web-unit-component",
+      "contract_id": "P-OTHER",
+      "purpose": "Press the music button twice and read its accessible name before and after each press.",
+      "invariant": "The button always names the action it will perform, also when only its icon is shown.",
+      "status": "QUALIFIED"
     }
   ]
 }

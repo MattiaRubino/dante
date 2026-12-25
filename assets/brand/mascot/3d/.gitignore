@@ -1,0 +1,5 @@
+# Working files stay on the designer's computer (decision of 24 December 2026).
+# The app uses only the light models in apps/web/src/platform/mascot/assets.
+*.blend
+*.blend1
+prova-web/

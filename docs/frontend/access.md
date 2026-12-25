@@ -41,6 +41,8 @@ separate rounded Access card
 responsive mobile-Web composition
 ```
 
+The 3D mascot walks in the free space under the hero copy (user decision, 24 December 2026). It is decorative, never moves the copy, and is left out when it would cover it or when the stage is hidden. Owner: [`dante-crossing.tsx`](../../apps/web/src/platform/mascot/dante-crossing.tsx).
+
 Hero copy:
 
 ```text

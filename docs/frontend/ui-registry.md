@@ -59,7 +59,7 @@ P1 implementation is frozen at `e11d6c53d2fe1361b37345bbc3f49792541bd45d`. Closu
 | `home.orientation.nowNext` | Ora / Prossimo | WORKING | Current moment and immediate continuation; must not absorb all current-situation relevance. |
 | `home.orientation.highlight` | In evidenza | ACTIVE | [Concrete proposals](home/suggestions.md#superfici) on the B12 candidate. No implicit adoption. |
 | `home.orientation.dynamic` | Per te | ACTIVE | [Silent discoveries](home/suggestions.md#superfici) on the B12 candidate. Manual navigation and configurable rotation. |
-| `home.dayRibbon` | — | ACTIVE | Environmental/day ribbon synchronized to viewed-day context. P2 owns production-depth day-route/state behavior. |
+| `home.dayRibbon` | — | ACTIVE | Environmental/day ribbon synchronized to viewed-day context. P2 owns production-depth day-route/state behavior. The 3D mascot stands at the current time in place of the pixel walker and follows the approved [hours](../../apps/web/src/platform/mascot/mascot-schedule.ts); its movements are registered in [`mascot-day.ts`](../../apps/web/src/platform/mascot/mascot-day.ts). It greets once per opening of the app and enjoys being clicked. The "Ascolta musica" button starts a silent scene: no sound is played (user decisions, 25 December 2026). |
 
 ## Home — central stage
 

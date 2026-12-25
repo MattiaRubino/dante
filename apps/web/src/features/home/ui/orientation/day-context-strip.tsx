@@ -18,6 +18,7 @@ import {
   type WeatherCondition,
 } from '../../model/day-context';
 import { DayRibbon } from './day-ribbon';
+import { MusicToggle } from './music-toggle';
 import { useMinuteClock } from './use-minute-clock';
 import './day-context-strip.css';
 
@@ -134,6 +135,7 @@ export function DayContextStrip({ preferredName }: DayContextStripProps) {
   const disclosureRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [isForecastOpen, setIsForecastOpen] = useState(false);
+  const [isListening, setIsListening] = useState(false);
 
   useEffect(() => {
     if (!isForecastOpen) {
@@ -373,10 +375,18 @@ export function DayContextStrip({ preferredName }: DayContextStripProps) {
         ) : null}
       </div>
 
+      <MusicToggle
+        listening={isListening}
+        listenLabel={t(($) => $.common.home.orientation.dayContext.listenMusic)}
+        stopLabel={t(($) => $.common.home.orientation.dayContext.stopMusic)}
+        onToggle={() => setIsListening((listening) => !listening)}
+      />
+
       <DayRibbon
         progress={snapshot.progress}
         nowLabel={nowLabel}
         routeLabel={t(($) => $.common.home.orientation.dayContext.routeLabel)}
+        listening={isListening}
       />
     </section>
   );

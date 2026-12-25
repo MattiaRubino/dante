@@ -17,6 +17,7 @@ export default defineConfig(
       'docs/**',
       'temp/**',
       'prototypes/**',
+      'assets/brand/mascot/3d/prova-web/**',
       'apps/backend/**',
       'infra/**',
       'tests/system/**',

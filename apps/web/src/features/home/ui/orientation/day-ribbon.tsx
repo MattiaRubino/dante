@@ -8,6 +8,10 @@ import {
 } from 'react';
 import dayRibbonBackdropUrl from 'virtual:dante-day-ribbon-backdrop';
 
+import { DanteWalker } from '../../../../platform/mascot/dante-walker';
+import { dayActivityAt } from '../../../../platform/mascot/mascot-schedule';
+import { useReducedMotion } from '../../../../platform/use-reduced-motion';
+
 import {
   createDayRouteGeometry,
   DAY_ROUTE_HEIGHT,
@@ -19,40 +23,11 @@ import {
 type RouteStyle = CSSProperties & { '--day-route-x'?: string };
 
 const DEFAULT_ROUTE_WIDTH = 900;
-const WALKER_SCALE = 2;
-const WALKER_FRAME_MS = 420;
 const RIBBON_ANIMATION_MS = 7600;
-const MASCOT_IDLE_AMPLITUDE = 1.6;
-const MASCOT_IDLE_MS = 2100;
-const WALKER_COLORS = {
-  '1': '#335d28',
-  '2': '#b7f05a',
-  '3': '#17310c',
-} as const;
-const WALKER_FRAMES = [
-  [
-    '..1..1..',
-    '.122221.',
-    '12222221',
-    '12322321',
-    '12222221',
-    '12233221',
-    '.122221.',
-    '..1..1..',
-    '.11...11',
-  ],
-  [
-    '..1..1..',
-    '.122221.',
-    '12222221',
-    '12322321',
-    '12222221',
-    '12233221',
-    '.122221.',
-    '..1..1..',
-    '..11.11.',
-  ],
-] as const;
+const MINUTES_PER_DAY = 24 * 60;
+/** Fits between the hour label and the road without covering either. */
+const DANTE_HEIGHT = 46;
+const DANTE_HALF_LENGTH = 34;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -101,31 +76,17 @@ function useElementWidth<T extends HTMLElement>(fallback: number) {
   return [ref, width] as const;
 }
 
-function useReducedMotion(): boolean {
-  const [reducedMotion, setReducedMotion] = useState(() =>
-    typeof window === 'undefined'
-      ? false
-      : window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  );
-
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = () => setReducedMotion(media.matches);
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, []);
-
-  return reducedMotion;
-}
-
 export function DayRibbon({
   progress,
   nowLabel,
   routeLabel,
+  listening = false,
 }: Readonly<{
   progress: number | null;
   nowLabel: string;
   routeLabel: string;
+  /** Dante listens to music while this is true. */
+  listening?: boolean;
 }>) {
   const visualId = useId().replace(/:/g, '');
   const reducedMotion = useReducedMotion();
@@ -136,19 +97,13 @@ export function DayRibbon({
     [routeWidth],
   );
   const pulseGradientRef = useRef<SVGLinearGradientElement | null>(null);
-  const walkerRef = useRef<SVGGElement | null>(null);
-  const frameRefs = useRef<Array<SVGGElement | null>>([]);
   const nowPoint =
     progress === null ? null : pointOnDayRoute(progress, routeWidth);
-  const sceneNowX = nowPoint?.x ?? 0;
-  const spriteWidth = WALKER_FRAMES[0][0].length * WALKER_SCALE;
-  const spriteHeight = WALKER_FRAMES[0].length * WALKER_SCALE;
-  const walkerX = clamp(
-    sceneNowX - spriteWidth / 2,
-    0,
-    Math.max(0, geometry.width - spriteWidth),
+  const danteX = clamp(
+    nowPoint?.x ?? 0,
+    DANTE_HALF_LENGTH,
+    Math.max(DANTE_HALF_LENGTH, geometry.width - DANTE_HALF_LENGTH),
   );
-  const walkerBaseY = DAY_ROUTE_ROAD_Y - spriteHeight + 2;
   const roadPath = `M10.00,${DAY_ROUTE_ROAD_Y.toFixed(2)} L${Math.max(
     10,
     geometry.width - 10,
@@ -164,54 +119,16 @@ export function DayRibbon({
   };
 
   useEffect(() => {
-    const walker = walkerRef.current;
-    if (!walker || progress === null) {
+    if (reducedMotion) {
       return;
     }
 
     let raf = 0;
     let startTimestamp: number | null = null;
-    let visibleFrame = -1;
-
-    const setFrame = (index: number) => {
-      if (visibleFrame === index) {
-        return;
-      }
-      visibleFrame = index;
-      frameRefs.current.forEach((frame, frameIndex) => {
-        frame?.setAttribute(
-          'display',
-          frameIndex === index ? 'inline' : 'none',
-        );
-      });
-    };
-
-    const setStaticWalker = () => {
-      walker.setAttribute(
-        'transform',
-        `translate(${walkerX.toFixed(2)},${walkerBaseY.toFixed(2)})`,
-      );
-      setFrame(0);
-    };
-
-    if (reducedMotion) {
-      setStaticWalker();
-      return;
-    }
 
     const animate = (timestamp: number) => {
       startTimestamp ??= timestamp;
       const elapsed = timestamp - startTimestamp;
-      const bob =
-        Math.sin(
-          ((timestamp % MASCOT_IDLE_MS) / MASCOT_IDLE_MS) * Math.PI * 2,
-        ) * MASCOT_IDLE_AMPLITUDE;
-      walker.setAttribute(
-        'transform',
-        `translate(${walkerX.toFixed(2)},${(walkerBaseY + bob).toFixed(2)})`,
-      );
-      setFrame(Math.floor(elapsed / WALKER_FRAME_MS) % WALKER_FRAMES.length);
-
       const gradient = pulseGradientRef.current;
       if (gradient) {
         const p = (elapsed % RIBBON_ANIMATION_MS) / RIBBON_ANIMATION_MS;
@@ -228,7 +145,7 @@ export function DayRibbon({
 
     raf = window.requestAnimationFrame(animate);
     return () => window.cancelAnimationFrame(raf);
-  }, [geometry.width, progress, reducedMotion, walkerBaseY, walkerX]);
+  }, [geometry.width, reducedMotion]);
 
   return (
     <div
@@ -437,48 +354,26 @@ export function DayRibbon({
                 stroke="#fff1b7"
                 strokeWidth="1.2"
               />
-              <g
-                ref={walkerRef}
-                className="day-context-pixel-walker"
-                transform={`translate(${walkerX.toFixed(2)},${walkerBaseY.toFixed(2)})`}
-              >
-                {WALKER_FRAMES.map((frame, frameIndex) => (
-                  <g
-                    key={frameIndex}
-                    ref={(node) => {
-                      frameRefs.current[frameIndex] = node;
-                    }}
-                    display={frameIndex === 0 ? 'inline' : 'none'}
-                  >
-                    {frame.flatMap((row, y) =>
-                      [...row].map((pixel, x) => {
-                        if (pixel === '.') {
-                          return null;
-                        }
-                        const color =
-                          WALKER_COLORS[pixel as keyof typeof WALKER_COLORS];
-                        return (
-                          <rect
-                            key={`${x}-${y}`}
-                            x={x * WALKER_SCALE}
-                            y={y * WALKER_SCALE}
-                            width={WALKER_SCALE}
-                            height={WALKER_SCALE}
-                            fill={color}
-                          />
-                        );
-                      }),
-                    )}
-                  </g>
-                ))}
-              </g>
             </>
           ) : null}
         </g>
       </svg>
 
       {nowPoint ? (
-        <span className="home-day-now day-context-now">{nowLabel}</span>
+        <>
+          <DanteWalker
+            height={DANTE_HEIGHT}
+            left={`${danteX.toFixed(2)}px`}
+            bottom={`${(100 * (1 - DAY_ROUTE_ROAD_Y / DAY_ROUTE_HEIGHT)).toFixed(2)}%`}
+            roomAhead={geometry.width - danteX}
+            activity={dayActivityAt(
+              Math.round((progress ?? 0) * MINUTES_PER_DAY),
+            )}
+            listening={listening}
+            still={reducedMotion}
+          />
+          <span className="home-day-now day-context-now">{nowLabel}</span>
+        </>
       ) : null}
     </div>
   );

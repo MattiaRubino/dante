@@ -27,6 +27,8 @@ export const home = {
     dayContext: {
       regionLabel: 'Contesto della giornata',
       routeLabel: 'Percorso della giornata',
+      listenMusic: 'Ascolta musica',
+      stopMusic: 'Ferma musica',
       sunrise: 'Alba',
       sunset: 'Tramonto',
       weatherPanelLabel: 'Meteo della settimana',
