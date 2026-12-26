@@ -1,5 +1,6 @@
 """One unchanged Home page. A technical display event never grants consent."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from typing import Literal
 from uuid import UUID, uuid5
@@ -7,6 +8,7 @@ from uuid import UUID, uuid5
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.turn_graph import (
@@ -85,7 +87,10 @@ def manifest(
     ctx: DanteContext,
     surface: UUID,
 ) -> PresentationV1 | None:
-    """Reconstruct only from a server-owned, still actionable proposal."""
+    """Reconstruct the original view. Only resolve() binds a new reply."""
+    # Window and acknowledgement carry the device zone, not the Timeline
+    # override that was used to generate the displayed answer.
+    zone = turn.view_zone_id or ctx.effective_zone_id
     if (
         conversation.account_ref != ctx.principal.account_ref
         or conversation.deleted
@@ -94,6 +99,7 @@ def manifest(
         or conversation.head_ref != turn.turn_ref
         or turn.status != "completed"
         or not turn.answer
+        or (turn.read_zone is not None and turn.read_zone != zone)
         or not turn.timeline_action
     ):
         return None
@@ -102,7 +108,7 @@ def manifest(
     except ValueError:
         pass
     else:
-        if page_data.revision != conversation.revision:
+        if page_data.revision != conversation.revision or page_data.zone != zone:
             return None
         return course_manifest(conversation, turn, ctx, surface, page_data)
     try:
@@ -118,7 +124,7 @@ def manifest(
             bundle.owner != conversation.account_ref
             or bundle.actor != ctx.self_person_ref
             or bundle.session != session
-            or bundle.zone != ctx.effective_zone_id
+            or bundle.zone != zone
             or bundle.revision != conversation.revision
             or bundle.state != "pending"
         ):
@@ -160,6 +166,9 @@ async def acknowledge(
             Conversation.client_ref == event.id,
             Conversation.deleted.is_(False),
         )
+        # A previous lookup on this session can predate an archive or a
+        # revision change. Use the actual row acquired under the lock.
+        .execution_options(populate_existing=True)
         .with_for_update()
     )
     if not conversation:
@@ -167,6 +176,8 @@ async def acknowledge(
     turn = await db.scalar(
         select(Turn)
         .where(Turn.chat_ref == conversation.chat_ref, Turn.turn_ref == event.turn)
+        .options(undefer(Turn.presentation_state))
+        .execution_options(populate_existing=True)
         .with_for_update()
     )
     if not turn:
@@ -174,7 +185,6 @@ async def acknowledge(
     await require_interactive(db, ctx, idle, lock=True)
     if manifest(conversation, turn, ctx, event.surface_ref) != event:
         raise problem("conflict")
-    await db.refresh(turn, ["presentation_state"])
     record = stored(turn.presentation_state)
     for previous in record.events:
         if previous.event_ref == event.event_ref:
@@ -201,16 +211,34 @@ async def resolve(
     surface: UUID,
     event_ref: UUID | None,
     position: int,
-) -> int | None:
+) -> week.DisplayedOption | None:
     """Page-relative ordinals only. The command owner must still verify the plan."""
     if event_ref is not None and parent.timeline_action:
         try:
             week.Proposal.model_validate_json(parent.timeline_action)
         except ValueError as exc:
             raise problem("conflict") from exc
-    expected = manifest(conversation, parent, ctx, surface)
-    return await resolve_display(
+    # For an explicit receipt only, recover the original time basis so a
+    # changed zone can be explained. Use today's context for access checks.
+    # The command owner checks both the receipt zone and the bundle zone.
+    zone = parent.read_zone if event_ref and parent.read_zone else ctx.effective_zone_id
+    expected = (
+        manifest(conversation, parent, replace(ctx, effective_zone_id=zone), surface)
+        if parent.view_zone_id in (None, zone)
+        else None
+    )
+    selected = await resolve_display(
         db, ctx, idle, conversation, parent, surface, event_ref, position, expected
+    )
+    if expected is None or selected is None:
+        return None
+    return week.DisplayedOption(
+        expected.turn,
+        expected.revision,
+        expected.event_ref,
+        zone,
+        selected,
+        expected.ordered_options[selected],
     )
 
 

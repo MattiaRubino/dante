@@ -24,6 +24,8 @@ Home rende l’intero documento Markdown, verifica nell’ordine le intestazioni
 
 «Confermo piano 2» richiede il riscontro della stessa superficie per quella revisione. Dopo la risoluzione della posizione il server controlla ancora il calendario e le autorizzazioni. Un errore del riscontro blocca l’uso della posizione, senza invii automatici. La cancellazione della chat elimina le ricevute di presentazione. Il [registro H08](../../workstreams/44-implementation-plan/registro.md#presentazione-home) mantiene separati i casi in linguaggio libero e vocali ancora aperti.
 
+Se hai scelto un fuso nella Timeline diverso da quello del dispositivo, l’anteprima mantiene il fuso scelto. Se alla conferma il fuso è cambiato, Dante ti mostra lo stesso istante nei due fusi e chiede quale orario vuoi usare. Le date possono essere diverse. Per le serie le differenze possono variare con il cambio dell’ora. L’agenda resta invariata. Per applicare la modifica serve una nuova anteprima.
+
 ### Chiarimenti nella conversazione
 
 - Se «Preferisco la seconda» può riferirsi a elenchi diversi, Dante chiede quale intendi. Quando riconosce due temi distinti che può nominare, può chiederti «Intendi la seconda proposta per il corso o quella per la palestra?». Negli altri casi chiede quale elenco intendi senza anticipare titoli privati.
@@ -41,11 +43,11 @@ Se chiedi «Posso seguire un corso B2 oggi a Torino?», Dante cerca il livello e
 
 ### Corsi nella Timeline
 
-«Quali corsi ho il 2027-01-15?» cerca voci riconoscibili dal titolo come corsi, lezioni o laboratori. La lista numerata ammette una o due voci con orari verificabili. «In ordine inverso» produce una vista distinta. Se esistono due liste, cita una voce della risposta che intendi. Una citazione della lista sul telefono conserva il suo ordine anche quando sul browser ne hai aperta un’altra. Se manca il riscontro, Dante mostra di nuovo le voci disponibili.
+«Quali corsi ho il 2027-01-15?» cerca voci riconoscibili dal titolo come corsi, lezioni o laboratori. La lista numerata ammette una o due voci con orari verificabili. «In ordine inverso» produce una vista distinta. Se esistono più liste, cita una voce della risposta che intendi. Quando tutte riguardano lo stesso giorno e lo stesso fuso, Dante può anche mostrarti di nuovo le voci aggiornate. Se giorno o fuso sono incerti, ti chiede di indicare l’elenco. Una citazione della lista sul telefono conserva il suo ordine anche quando sul browser ne hai aperta un’altra. Se manca il riscontro, Dante mostra di nuovo le voci disponibili.
 
 Modificare la domanda per ottenere una lista datata in una variante crea un elenco distinto. Se riprendi il ramo precedente, puoi citare soltanto le liste di quel percorso. I cambiamenti reali in agenda restano visibili da entrambi i rami.
 
-Il riferimento serve solo al confronto. Una posizione seguita da un giorno della settimana richiede una vista di corsi pertinente per essere interpretata come scelta di una lezione. Dante ricontrolla la Timeline, indica eventuali sovrapposizioni e chiede i dati mancanti. Una lezione omonima in un’altra data richiede un legame verificabile. «30 solo questa volta» e «Solo questa volta, 30 minuti» confrontano i minuti con la durata attuale. Durante la correzione di un’anteprima di calendario la durata vale invece per quella proposta e l’anteprima aggiornata richiede una nuova conferma. Le preferenze, gli appuntamenti e le prenotazioni restano invariati. La Timeline non dimostra posti liberi o prezzi.
+Il riferimento serve solo al confronto. Una posizione seguita da un giorno della settimana richiede una vista di corsi pertinente per essere interpretata come scelta di una lezione. Dante ricontrolla la Timeline, indica eventuali sovrapposizioni e chiede i dati mancanti. Per un’altra data Dante cerca una sola occorrenza collegata alla stessa serie, anche per le attività generate da una routine. Un titolo uguale da solo non basta. «30 solo questa volta» e «Solo questa volta, 30 minuti» confrontano i minuti con la durata attuale. Durante la correzione di un’anteprima di calendario la durata vale invece per quella proposta e l’anteprima aggiornata richiede una nuova conferma. Le preferenze, gli appuntamenti e le prenotazioni restano invariati. La Timeline non dimostra posti liberi o prezzi.
 
 <a id="preferenze-singola-risposta"></a>
 

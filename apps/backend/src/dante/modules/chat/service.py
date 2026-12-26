@@ -573,6 +573,7 @@ async def admit(
 
     # Resolve before any effect and only after the replay path. The display
     # cannot authorize a command or silently turn a quotation into consent.
+    confirmation = None
     position = week.CONFIRM.get(actions.decision(q.question))
     if q.presentation_ref is not None or (
         position is not None and (require_display or surface is not None)
@@ -589,10 +590,10 @@ async def admit(
             or position is None
         ):
             raise problem("conflict")
-        resolved = await presentation.resolve(
+        confirmation = await presentation.resolve(
             db, view, idle, c, parent, surface, q.presentation_ref, position + 1
         )
-        if resolved != position:
+        if not confirmation or confirmation.position != position:
             raise problem("conflict")
 
     indicated = week.preference(actions.decision(q.question))
@@ -607,7 +608,11 @@ async def admit(
         and route == "dialogue"
         and not (q.source or q.quote or q.excerpt)
     ):
-        shown = await presentation.resolve(db, view, idle, c, parent, surface, None, indicated + 1)
+        suggestion = await presentation.resolve(
+            db, view, idle, c, parent, surface, None, indicated + 1
+        )
+        if suggestion:
+            shown = suggestion.position
 
     requested = Operation.DIALOGUE
     if pair:
@@ -863,6 +868,7 @@ async def admit(
                     idle=idle,
                     notices_available=notices_available,
                     shown=shown,
+                    confirmed_option=confirmation,
                 )
             )
             if action:

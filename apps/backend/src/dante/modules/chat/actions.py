@@ -26,9 +26,10 @@ from dante.modules.temporal import application as temporal
 from dante.modules.temporal import authoring, personal_plan
 from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.http.problem import ProblemError
+from dante.platform.time import resolve_local_time
 
 from . import changes as group
-from . import course_types, move_receipt, occurrence_move, origin, week
+from . import course_types, move_receipt, occurrence_move, origin, series_windows, week
 from .change_basis import Bundle, Run, require
 from .contracts import ChatSend
 from .origin import CommandBasis
@@ -336,6 +337,97 @@ async def apply(
     )
 
 
+def _zone_review(
+    pending: Saved | None,
+    ctx: DanteContext,
+    parent: ChatTurnRow,
+    q: ChatSend,
+    basis: CommandBasis,
+    display: week.DisplayedOption | None,
+) -> Result | None:
+    """Explain a changed instant without transferring consent or issuing a ticket."""
+    target = ctx.effective_zone_id
+    source = parent.read_zone
+    if not source or source == target or not basis.permits(HomeOperation.ACCEPT, parent):
+        return None
+    if basis != origin.resolve(
+        basis.conversation, basis.revision, basis.turn, HomeOperation.ACCEPT, q, parent
+    ):
+        return None
+    answer = decision(q.question)
+    plan: Ticket | Bundle | occurrence_move.Offer
+    if isinstance(pending, week.Proposal):
+        index = week.CONFIRM.get(answer)
+        if (
+            index is None
+            or index >= len(pending.choices)
+            or not display
+            or display.position != index
+            or display.event != q.presentation_ref
+            or display.turn != parent.turn_ref
+            or display.revision != basis.revision
+            or display.zone != source
+        ):
+            return None
+        plan = pending.choices[index].bundle
+    elif isinstance(pending, Bundle):
+        if not pending.steps or answer not in {
+            group.confirmation(pending, language).casefold() for language in (True, False)
+        }:
+            return None
+        plan = pending
+    elif isinstance(pending, (Ticket, occurrence_move.Offer)) and answer in _CONFIRM:
+        if isinstance(pending, occurrence_move.Offer) and (
+            pending.conversation != basis.conversation or pending.proposal != parent.turn_ref
+        ):
+            return None
+        plan = pending
+    else:
+        return None
+    if (
+        plan.owner != ctx.principal.account_ref
+        or plan.actor != ctx.self_person_ref
+        or plan.session != ctx.principal.auth_session_ref
+        or plan.zone != source
+        or plan.revision != basis.revision
+        or plan.state != "pending"
+    ):
+        return None
+    slots = (
+        [step.slot for step in plan.steps if step.slot]
+        if isinstance(plan, Bundle)
+        else [(plan.start, plan.end)]
+    )
+    it = q.language == "it"
+    lines = []
+    try:
+        destination = ZoneInfo(target)
+        if isinstance(plan, Bundle):
+            for step in plan.steps:
+                if step.change.kind == "routine":
+                    lines.extend(
+                        series_windows.zone_comparison(step, parent.created_at, source, destination)
+                    )
+        for start, end in slots:
+            left = resolve_local_time(start, source).astimezone(destination)
+            right = resolve_local_time(end, source).astimezone(destination)
+            # Include dates and UTC offsets even on a repeated wall hour.
+            lines.append(
+                f"{start:%Y-%m-%d %H:%M}\u2013{end:%Y-%m-%d %H:%M} ({source}) → "
+                f"{left:%Y-%m-%d %H:%M %z}\u2013{right:%Y-%m-%d %H:%M %z} ({target})"
+            )
+    except ValueError, OverflowError, RefusalError:
+        return None
+    if not lines:
+        return None
+    lines.append(
+        "Nessuna modifica. Quale orario vuoi usare?"
+        if it
+        else "No changes. Which time do you want to use?"
+    )
+    return Result(Reply("\n\n".join(lines)))
+
+
 async def handle(
     db: AsyncSession,
     ctx: DanteContext,
@@ -351,6 +443,7 @@ async def handle(
     idle: int | None = None,
     notices_available: bool = False,
     shown: int | None = None,
+    confirmed_option: week.DisplayedOption | None = None,
 ) -> Result | None:
     it = q.language == "it"
 
@@ -380,6 +473,8 @@ async def handle(
     req = interpreted or parse(q.question, today)
     saved = parent.timeline_action if parent else None
     pending = _saved.validate_json(saved) if saved else None
+    if parent and (review := _zone_review(pending, ctx, parent, q, basis, confirmed_option)):
+        return review
     instance = instance_request(intake) if intake and not interpreted else None
     if instance or (isinstance(pending, occurrence_move.Offer) and answer in _CONFIRM | _CANCEL):
         if q.source or q.quote or q.excerpt or q.parent != q.head:
@@ -538,14 +633,7 @@ async def handle(
                         reviewing=(pending, indicated) if known else None,
                     )
                     if not known:
-                        message = (
-                            run.say(
-                                "Non posso verificare quale proposta intendi. Ricontrollo le opzioni.",
-                                "I can\u2019t verify which option you mean. I\u2019ll check the options again.",
-                            )
-                            + "\n\n"
-                            + message
-                        )
+                        message = week.unverified_order(run) + "\n\n" + message
                     return Result(Reply(message), offer)
                 if answer not in week.CONFIRM:
                     return say(
@@ -557,8 +645,18 @@ async def handle(
                     basis.conversation, basis.revision, turn, HomeOperation.ACCEPT, q, parent
                 ):
                     raise personal_plan.ProtectedPlanError
+                if not confirmed_option or confirmed_option.event != q.presentation_ref:
+                    raise personal_plan.ProtectedPlanError
                 message, applied_week = await week.confirm(
-                    run, pending, parent, week.CONFIRM[answer], revision, basis, idle, q.id
+                    run,
+                    pending,
+                    parent,
+                    week.CONFIRM[answer],
+                    revision,
+                    basis,
+                    idle,
+                    q.id,
+                    confirmed_option,
                 )
                 return Result(Reply(message), applied_week)
         except week.OccupiedError:

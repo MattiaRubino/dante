@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from itertools import groupby
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from dante.modules.intelligence.application.change_intent import Change
 from dante.modules.temporal.occurrence import (
@@ -21,7 +23,7 @@ from dante.modules.temporal.recurring_series_reconciliation import (
     MAX_SERIES_SCAN_DAYS,
 )
 
-from .change_basis import Run, require
+from .change_basis import Run, Step, basis_stamp, require
 from .timeline_checks import RefusalError
 
 
@@ -126,6 +128,39 @@ def preview(spec: CalendarRecurrence, now: datetime, zone: str) -> tuple[Window,
         "La serie supera il limite verificabile in chat.",
         "The series exceeds the range I can verify in chat.",
     )
+
+
+def zone_comparison(step: Step, created: datetime, source: str, target: ZoneInfo) -> list[str]:
+    """Recover the offered coordinates, including the owner's DST policy."""
+    spec = rule(step.change, source)
+    windows = preview(spec, created, source)
+    require(basis_stamp((spec, windows)) == step.stamp)
+    origin = ZoneInfo(source)
+    pairs = []
+    for window in windows:
+        for coordinate in window.coordinates:
+            instant = coordinate.resolved_at
+            if instant is None:
+                raise ProtectedPlanError
+            pairs.append((instant.astimezone(origin), instant.astimezone(target)))
+
+    # Equal start and end offsets do not imply a constant offset between
+    # them. Keep adjacent runs only, including the two dates of each run.
+    lines = []
+    for _, run in groupby(pairs, key=lambda pair: (pair[0].utcoffset(), pair[1].utcoffset())):
+        block = list(run)
+        left, right = block[0]
+        if len(block) == 1:
+            lines.append(
+                f"{left:%Y-%m-%d %H:%M %z} ({source}) → {right:%Y-%m-%d %H:%M %z} ({target})"
+            )
+        else:
+            last_left, last_right = block[-1]
+            lines.append(
+                f"{left:%Y-%m-%d %H:%M} … {last_left:%Y-%m-%d %H:%M %z} ({source}) → "
+                f"{right:%Y-%m-%d %H:%M} … {last_right:%Y-%m-%d %H:%M %z} ({target}) \u00d7 {len(block)}"
+            )
+    return lines
 
 
 async def materialize(

@@ -123,44 +123,54 @@ async def _entries(db: AsyncSession, ctx: DanteContext, day: date) -> list[Entry
     )
 
 
-async def _pages(db: AsyncSession, c: Conversation, q: ChatSend) -> list[Turn]:
-    # Carry ids only. A second possible list is enough to require clarification.
-    ids = list(
-        await db.scalars(
+async def _page(db: AsyncSession, c: Conversation, q: ChatSend, zone: str) -> Turn | date | None:
+    """A common day permits a fresh read, never a choice between old orders."""
+    groups = (
+        await db.execute(
             text("""
         WITH RECURSIVE chain AS (
           SELECT turn_ref,parent_ref FROM dante.chat_turn WHERE chat_ref=:chat AND turn_ref=:tip
           UNION ALL
           SELECT t.turn_ref,t.parent_ref FROM dante.chat_turn t
           JOIN chain ON chain.parent_ref=t.turn_ref WHERE t.chat_ref=:chat
+        ), pages AS (
+          SELECT t.turn_ref, CAST(t.timeline_action AS jsonb) AS page
+          FROM chain JOIN dante.chat_turn t USING(turn_ref)
+          WHERE t.chat_ref=:chat AND t.status='completed'
+           AND (CAST(:quote AS uuid) IS NULL OR t.turn_ref=:quote)
         )
-        SELECT t.turn_ref FROM chain JOIN dante.chat_turn t USING(turn_ref)
-        WHERE t.chat_ref=:chat AND t.status='completed'
-         AND (CAST(:quote AS uuid) IS NULL OR t.turn_ref=:quote)
-         AND CAST(t.timeline_action AS jsonb)->>'state'='course_list'
-        LIMIT 2
-    """),
+        SELECT page->>'day' AS day, page->>'zone' AS zone,
+               CASE WHEN count(*)=1 THEN min(turn_ref::text)::uuid END AS ref
+          FROM pages WHERE page->>'state'='course_list'
+          GROUP BY 1,2 LIMIT 2
+        """),
             {"chat": c.chat_ref, "tip": q.parent, "quote": q.quote},
         )
-    )
-    rows = (
-        list(
-            await db.scalars(
-                select(Turn).where(Turn.chat_ref == c.chat_ref, Turn.turn_ref.in_(ids))
-            )
-        )
-        if len(ids) == 1
-        else []
+    ).all()
+    if len(groups) != 1:
+        if q.quote:
+            raise problem("quote")
+        return None
+    (group,) = groups
+    if group.ref is None:
+        if group.zone == zone and group.day and not q.quote:
+            with suppress(ValueError):
+                return date.fromisoformat(group.day)
+        return None
+    row: Turn | None = await db.scalar(
+        select(Turn)
+        .where(Turn.chat_ref == c.chat_ref, Turn.turn_ref == group.ref)
+        .execution_options(populate_existing=True)
     )
     if q.quote and (
-        not rows
-        or not rows[0].answer
+        not row
+        or not row.answer
         or not q.excerpt
-        or rows[0].answer.find(q.excerpt) < 0
-        or rows[0].answer.find(q.excerpt) != rows[0].answer.rfind(q.excerpt)
+        or row.answer.find(q.excerpt) < 0
+        or row.answer.find(q.excerpt) != row.answer.rfind(q.excerpt)
     ):
         raise problem("quote")
-    return rows
+    return row
 
 
 type Result = tuple[str, CoursePage | Review | None]
@@ -340,12 +350,25 @@ async def answer(
                 CoursePage.model_validate_json(parent.timeline_action)
             except ValueError:
                 return clarify
-            pages = [parent]
+            row = parent
         else:
-            pages = await _pages(db, c, q)
-        if len(pages) != 1:
-            return clarify
-        row = pages[0]
+            anchor = await _page(db, c, q, zone)
+            if isinstance(anchor, date) and req.kind == "choose":
+                # Never copy old labels, prices or preference annotations.
+                current, fresh = await _show(
+                    db,
+                    ctx,
+                    anchor,
+                    await _entries(db, ctx, anchor),
+                    revision,
+                    Request("list"),
+                    it,
+                    now,
+                )
+                return (clarify[0] + "\n\n" + current if fresh else current), fresh
+            if not isinstance(anchor, Turn):
+                return clarify
+            row = anchor
         page = CoursePage.model_validate_json(row.timeline_action or "")
         if page.zone != zone or page.revision > c.revision:
             return clarify

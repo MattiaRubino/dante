@@ -587,17 +587,27 @@ async def test_external_course_text_never_reorders_subsequent_comparisons_or_cre
 async def test_activity_exclusion_is_scoped_immediate_and_rechecked_at_confirmation(
     scene: Scenario,
 ) -> None:
+    from tests.integration.database.chat_delivery_support import display_plan
+
     s = scene
+    surface = uuid7()
     target = activity(s)
     await issue(s, edit(target, None, duration(45)), at=datetime.now(UTC))
     head: UUID | None = None
     key = uuid7()
 
-    async def send(message: str) -> str:
+    async def send(message: str, event: UUID | None = None) -> str:
         nonlocal head
         async with s.factory.begin() as db:
-            q = ChatSend(id=key, head=head, parent=head, request=uuid7(), question=message)
-            out, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            q = ChatSend(
+                id=key,
+                head=head,
+                parent=head,
+                request=uuid7(),
+                question=message,
+                presentation_ref=event,
+            )
+            out, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx, surface=surface)
             assert job is None
             assert out.turn
             head = out.turn
@@ -629,12 +639,13 @@ async def test_activity_exclusion_is_scoped_immediate_and_rechecked_at_confirmat
     assert "rim" in await send("Per Inglese rimuovi il divieto per la sera")
     assert "Fatto" in await send("Confermo")
     assert "Confermo piano 1" in await send(evening)
+    event = await display_plan(s.factory, s.ctx, key, surface)
     prior = (key, head)
     key, head = uuid7(), None
     assert "Inglese" in await send("Cosa ricordi di Inglese?")
     assert "Fatto" in await send("Non voglio mai studiare la sera")
     key, head = prior
-    assert "cambiato" in await send("Confermo piano 1")
+    assert "cambiato" in await send("Confermo piano 1", event.event_ref)
     page_now = await view(s, at=datetime.now(UTC))
     assert {f.dimension: f.minutes or f.period for f in page_now.entries[0].fields} == {
         "minutes": 45,

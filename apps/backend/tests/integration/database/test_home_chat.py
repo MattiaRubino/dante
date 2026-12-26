@@ -1458,7 +1458,13 @@ async def test_timeline_proposals_are_bound_to_live_session_branch_and_current_p
         assert "10:30-24:00" in actual_free
         assert "00:00-10:00" in actual_free
         assert "Anteprima" in await send(move)
-        assert "Nessuna modifica" in await send("Confermo", zone="America/New_York")
+        changed_zone = await send("Confermo", zone="America/New_York")
+        assert "Nessuna modifica" in changed_zone
+        assert "2090-03-07 14:00" in changed_zone
+        assert "Europe/Rome" in changed_zone
+        assert "2090-03-07 08:00" in changed_zone
+        assert "America/New_York" in changed_zone
+        assert "Quale orario vuoi usare?" in changed_zone
         assert "10:00" in await send(agenda)
         assert "14:30" in await send(move)
         assert "aggiornata" in await send("Confermo", changed=True)
@@ -1711,7 +1717,11 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
 async def test_calendar_edits_verify_every_receipt(
     migrated_database: Any, monkeypatch: pytest.MonkeyPatch, case: str
 ) -> None:
+    from tests.integration.database.chat_delivery_support import display_plan
+
     from dante.context.service import DanteContextService
+    from dante.modules.chat import week
+    from dante.modules.chat.contracts import PresentationV1
     from dante.modules.temporal.authoring import TemporalAuthoringApplication
     from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
     from dante.modules.temporal.session_runtime import SessionApplication
@@ -1724,20 +1734,32 @@ async def test_calendar_edits_verify_every_receipt(
     author = TemporalAuthoringApplication(factory)
     key = uuid4()
     parent: UUID | None = None
+    surface = uuid7()
+    presented: PresentationV1 | None = None
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
 
     async def send(message: str, *, changed: bool = False, english: bool = False) -> str:
-        nonlocal parent
+        nonlocal parent, presented
+        position = week.CONFIRM.get(message.casefold())
+        event = (
+            presented.event_ref
+            if presented and position is not None and position < len(presented.ordered_options)
+            else None
+        )
+        presented = None
         cmd = ChatSend(
             id=key,
             request=uuid4(),
             parent=parent,
             head=parent,
             question=message,
+            presentation_ref=event,
             language="en" if english else "it",
         )
         async with factory.begin() as db:
-            receipt, job = await admit(db, user.principal, cmd, 3600, identity=user)
+            receipt, job = await admit(
+                db, user.principal, cmd, 3600, identity=user, surface=surface if event else None
+            )
             assert job is None
             assert receipt.turn
             parent = receipt.turn
@@ -1748,7 +1770,10 @@ async def test_calendar_edits_verify_every_receipt(
             assert row.answer
             assert row.charge == 0
             assert receipt.timeline_changed == changed, (message, row.answer)
-            return row.answer
+            info = row.answer
+        if case.startswith("week") and ("Confermo piano 1" in info or "Confirm plan 1" in info):
+            presented = await display_plan(factory, user, key, surface)
+        return info
 
     async def apply(message: str, approval: str = "Confermo") -> str:
         info = await send(message)
@@ -1834,12 +1859,12 @@ async def test_calendar_edits_verify_every_receipt(
                     if case == "week_conditional_stale":
                         # A different conversation frees an alternative. The proposed
                         # destination is still free, but moving English is avoidable.
-                        previous = key, parent
-                        key, parent = uuid4(), None
+                        previous = key, parent, presented
+                        key, parent, presented = uuid4(), None, None
                         await apply(
                             "Elimina evento Riunione il 2090-03-07", "Confermo eliminazione"
                         )
-                        key, parent = previous
+                        key, parent, presented = previous
                         assert "cambiato" in await send("Confermo piano 1")
                     else:
                         from dante.modules.temporal import week_solver
@@ -2705,6 +2730,699 @@ async def test_home_clarification_resumes_only_the_two_active_branch_lists(
                     assert "stampa" not in row.answer
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change_kind", ["pin", "archive", "delete"])
+async def test_display_receipt_rechecks_the_locked_revision(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    change_kind: Literal["pin", "archive", "delete"],
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.chat import presentation
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    async with owner_scene(migrated_database, monkeypatch) as s:
+        surface = uuid7()
+        request = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question="Organizza dal 2090-03-07 per 2 giorni dalle 9 alle 12: Ceramica 45 minuti, Lettura 60 minuti",
+        )
+        async with s.factory.begin() as writer:
+            response, job = await admit(
+                writer, s.ctx.principal, request, 3600, identity=s.ctx, surface=surface
+            )
+            assert not job
+            assert response.turn
+        async with s.factory.begin() as reader:
+            # Keep both ORM identities live, without taking any row lock.
+            turn = await reader.get(Turn, response.turn)
+            assert turn
+            conversation = await reader.get(ChatConversationRow, turn.chat_ref)
+            assert conversation
+            event = presentation.manifest(conversation, turn, s.ctx, surface)
+            assert event
+            async with s.factory.begin() as writer:
+                await change(
+                    writer,
+                    s.ctx.principal.account_ref,
+                    ChatChange(
+                        id=request.id,
+                        action=change_kind,
+                        revision=conversation.revision,
+                        turn=turn.turn_ref,
+                    ),
+                )
+            with pytest.raises(
+                ProblemError, match="missing" if change_kind == "delete" else "conflict"
+            ):
+                await presentation.acknowledge(reader, s.ctx, 3600, event)
+        async with s.factory.begin() as db:
+            state = await db.scalar(
+                select(Turn.presentation_state).where(Turn.turn_ref == response.turn)
+            )
+            assert not presentation.stored(state).events
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("language", "ordinal", "separate_days"),
+    [("it", "La seconda", False), ("en", "The first", False), ("it", "Il primo", True)],
+)
+async def test_reordered_views_repeat_only_a_verified_common_scope(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    language: Literal["it", "en"],
+    ordinal: str,
+    separate_days: bool,
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.chat import presentation
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+    from dante.platform.database.mappings.chat import ChatAttemptRow
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (phone, browser):
+        for device in (phone, browser):
+            device.headers["X-Dante-Chat-Surface"] = str(uuid7())
+        author = TemporalAuthoringApplication(s.factory)
+        for day in (8, 9):
+            for hour, name in ((8, "Laboratorio acustica"), (18, "Corso saldatura")):
+                start = datetime(2090, 4, day, hour, 15, tzinfo=UTC).replace(tzinfo=None)
+                await author.create_event(
+                    self_person_ref=s.ctx.self_person_ref,
+                    operation_id=f"schedule:{day}:{hour}",
+                    title=f"{name} {day}",
+                    placement=NamedZoneLocalIntervalPlacement(
+                        start, start + timedelta(minutes=55), "Europe/Rome"
+                    ),
+                )
+        key = uuid7()
+        head = None
+        orders = []
+        it = language == "it"
+        for index, device in enumerate((phone, browser)):
+            day = 9 if separate_days and index else 8
+            query = ("Quali corsi ho il " if it else "Show courses on ") + f"2090-04-0{day}"
+            if index:
+                query += " in ordine inverso" if it else " in reverse order"
+            request = ChatSend(
+                id=key, request=uuid7(), question=query, language=language, parent=head, head=head
+            )
+            response = await device.post("chat/send", json=request.model_dump(mode="json"))
+            assert response.status_code == 200
+            head = UUID(response.json()["turn"])
+            page = (await device.post("chat/window", json={"id": str(key)})).json()
+            message = page["turns"][-1]["answer"]
+            assert (message.index("acustica") < message.index("saldatura")) is (index == 0)
+            event = page["presentation"]
+            assert (await device.post("chat/presented", json=event)).status_code == 204
+            if index == 0:
+                device.headers["X-Dante-Time-Zone"] = "Europe/London"
+                shifted = (await device.post("chat/window", json={"id": str(key)})).json()
+                assert "presentation" not in shifted
+                assert (await device.post("chat/presented", json=event)).status_code == 409
+                device.headers["X-Dante-Time-Zone"] = "Europe/Rome"
+            orders.append(event)
+        choice = ChatSend(
+            id=key, request=uuid7(), head=head, parent=head, language=language, question=ordinal
+        )
+        response = await phone.post("chat/send", json=choice.model_dump(mode="json"))
+        assert response.status_code == 200
+        assert not response.json()["timeline_changed"]
+        page = (await phone.post("chat/window", json={"id": str(key)})).json()
+        message = page["turns"][-1]["answer"]
+        assert ("A quale elenco" if it else "Which list") in message
+        if separate_days:
+            assert "presentation" not in page
+            assert "acustica" not in message
+            assert "saldatura" not in message
+        else:
+            assert "08:15" in message
+            assert "18:15" in message
+            assert "acustica 8" in message
+            assert "saldatura 8" in message
+            assert page["presentation"]["event_ref"] not in {e["event_ref"] for e in orders}
+            assert (await phone.post("chat/presented", json=orders[0])).status_code == 409
+            assert (
+                await phone.post("chat/presented", json=page["presentation"])
+            ).status_code == 204
+        async with s.factory.begin() as db:
+            state = await db.scalar(
+                select(Turn.presentation_state).where(
+                    Turn.turn_ref == UUID(response.json()["turn"])
+                )
+            )
+            assert presentation.stored(state).period_review is None
+            assert not await db.scalar(select(ChatAttemptRow))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("veto", [False, True])
+@pytest.mark.parametrize("new_surface", [True, False])
+async def test_equivalent_options_on_a_new_surface_need_the_new_revision(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, veto: bool, new_surface: bool
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.chat import presentation
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (client, _):
+        chat = uuid7()
+        surface = "X-Dante-Chat-Surface"
+        client.headers[surface] = str(uuid7())
+        head = None
+
+        async def send(question: str, changed: bool = False) -> dict[str, Any]:
+            nonlocal head
+            req = ChatSend(id=chat, request=uuid7(), head=head, parent=head, question=question)
+            answer = await client.post("chat/send", json=req.model_dump(mode="json"))
+            assert answer.status_code == 200
+            assert answer.json()["timeline_changed"] is changed
+            head = UUID(answer.json()["turn"])
+            page = await client.post("chat/window", json={"id": str(chat)})
+            assert page.status_code == 200
+            payload: dict[str, Any] = page.json()
+            return payload
+
+        await send("Crea attività Tessitura il 2090-03-07 alle 12 per 60 minuti")
+        await send("Confermo", True)
+        plan = "Organizza il 2090-03-07 dalle 10 alle 15: Modellismo 60 minuti solo 12-13, sposta Tessitura del 2090-03-07"
+        if veto:
+            plan += ", ma non salvare le mie preferenze"
+        from dante.modules.chat import week
+
+        # A previous ordering policy may have returned the verified pair
+        # in reverse. No substitution of data, planner or storage.
+        with monkeypatch.context() as ordering:
+            if not new_surface:
+                pair = week.equivalent_pair
+                ordering.setattr(
+                    week, "equivalent_pair", lambda snap, first: pair(snap, first)[::-1]
+                )
+            first = await send(plan)
+        old = first["presentation"]
+        assert len(old["ordered_options"]) == 2
+        assert (await client.post("chat/presented", json=old)).status_code == 204
+        if new_surface:
+            client.headers[surface] = str(uuid7())
+        fresh = await send("Preferisco la seconda")
+        message = fresh["turns"][-1]["answer"]
+        assert "Non posso verificare" in message
+        assert "Hai indicato" not in message
+        assert "11:00-12:00" in message
+        assert "13:00-14:00" in message
+        if not new_surface:
+            previous = first["turns"][-1]["answer"]
+            assert (previous.index("11:00-12:00") < previous.index("13:00-14:00")) != (
+                message.index("11:00-12:00") < message.index("13:00-14:00")
+            )
+        event = fresh["presentation"]
+        assert len(event["ordered_options"]) == 2
+        assert set(old["ordered_options"]).isdisjoint(event["ordered_options"])
+        assert event["revision"] > old["revision"]
+        for field in ("view", "revision", "page_ref", "ordered_options", "event_ref"):
+            mixed = {**event, field: old[field]}
+            assert (await client.post("chat/presented", json=mixed)).status_code == 409
+        assert (await client.post("chat/presented", json=event)).status_code == 204
+        decision = ChatSend(
+            id=chat,
+            request=uuid7(),
+            head=head,
+            parent=head,
+            question="Confermo piano 2",
+            presentation_ref=old["event_ref"],
+        )
+        assert (
+            await client.post("chat/send", json=decision.model_dump(mode="json"))
+        ).status_code == 409
+        async with s.factory.begin() as db:
+            state = await db.scalar(select(Turn.presentation_state).where(Turn.turn_ref == head))
+            assert presentation.stored(state).period_review is None
+        with s.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*) FROM dante.schedule_revision_operation"
+            ).fetchone() == (0,)
+        approved = decision.model_copy(update={"presentation_ref": UUID(event["event_ref"])})
+        result = await client.post("chat/send", json=approved.model_dump(mode="json"))
+        assert result.status_code == 200
+        assert result.json()["timeline_changed"]
+        async with s.factory.begin() as db:
+            state = await db.scalar(
+                select(Turn.presentation_state).where(Turn.turn_ref == UUID(result.json()["turn"]))
+            )
+            confirmed = presentation.stored(state)
+            assert confirmed.reply_to == approved.presentation_ref
+            assert (confirmed.period_review is None) is veto
+        with s.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*) FROM dante.schedule_revision_operation"
+            ).fetchone() == (1,)
+
+
+@pytest.mark.asyncio
+async def test_position_without_a_display_cannot_adopt_an_internal_plan(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.temporal.availability import personal_day
+
+    async with owner_scene(migrated_database, monkeypatch) as s:
+        request = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question="Organizza il 2090-05-04 dalle 9 alle 11: Ceramica 35 minuti",
+        )
+        async with s.factory.begin() as db:
+            preview, job = await admit(db, s.ctx.principal, request, 3600, identity=s.ctx)
+            assert job is None
+            assert preview.turn
+            row = await db.get(Turn, preview.turn)
+            assert row
+            assert "Confermo piano 1" in (row.answer or "")
+        answer = ChatSend(
+            id=request.id,
+            request=uuid7(),
+            question="Confermo piano 1",
+            head=preview.turn,
+            parent=preview.turn,
+        )
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, answer, 3600, identity=s.ctx)
+            assert job is None
+            assert not result.timeline_changed
+            assert result.turn
+            refused = await db.get(Turn, result.turn)
+            assert refused
+            assert "Nessuna modifica" in (refused.answer or "")
+        async with s.factory.begin() as db:
+            current = await personal_day(db, s.ctx, date(2090, 5, 4))
+            assert current
+            assert not current.occupied
+
+
+@pytest.mark.asyncio
+async def test_same_option_id_cannot_cross_revisions_with_different_times(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.chat import presentation
+    from dante.modules.temporal.availability import personal_day
+
+    # Simulate one owner option ID reused across revisions. Keep real Home
+    # receipts, persistence and all confirmation checks in place.
+    stable = uuid7()
+    from dante.modules.chat import week
+
+    monkeypatch.setattr(presentation, "option_ref", lambda *_: stable)
+    monkeypatch.setattr(week, "option_ref", lambda *_: stable)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (client, _):
+        client.headers["X-Dante-Chat-Surface"] = str(uuid7())
+        chat = uuid7()
+        head = None
+        events = []
+        for start in (9, 16):
+            question = f"Organizza il 2090-05-04 dalle {start} alle {start + 1}: Ceramica 60 minuti"
+            request = ChatSend(id=chat, request=uuid7(), question=question, head=head, parent=head)
+            response = await client.post("chat/send", json=request.model_dump(mode="json"))
+            assert response.status_code == 200
+            head = UUID(response.json()["turn"])
+            page = (await client.post("chat/window", json={"id": str(chat)})).json()
+            assert f"{start:02}:00" in page["turns"][-1]["answer"]
+            event = page["presentation"]
+            assert event["ordered_options"] == [str(stable)]
+            assert (await client.post("chat/presented", json=event)).status_code == 204
+            events.append(event)
+        first, last = events
+        assert first["revision"] != last["revision"]
+        assert first["event_ref"] != last["event_ref"]
+        choice = ChatSend(
+            id=chat, request=uuid7(), head=head, parent=head, question="Confermo piano 1"
+        )
+        for proof in (None, first["event_ref"]):
+            assert (
+                await client.post(
+                    "chat/send", json=dict(choice.model_dump(mode="json"), presentation_ref=proof)
+                )
+            ).status_code == 409
+        async with s.factory.begin() as db:
+            empty = await personal_day(db, s.ctx, date(2090, 5, 4))
+            assert empty
+            assert not empty.occupied
+        result = await client.post(
+            "chat/send",
+            json=dict(choice.model_dump(mode="json"), presentation_ref=last["event_ref"]),
+        )
+        assert result.status_code == 200
+        assert result.json()["timeline_changed"]
+        async with s.factory.begin() as db:
+            actual = await personal_day(db, s.ctx, date(2090, 5, 4))
+            assert actual
+            (placed,) = actual.occupied
+            assert placed.interval.start == datetime(2090, 5, 4, 14, tzinfo=UTC)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("zone", "utc_start"),
+    [
+        ("Asia/Kathmandu", datetime(2090, 5, 4, 3, 15, tzinfo=UTC)),
+        ("Pacific/Kiritimati", datetime(2090, 5, 3, 19, tzinfo=UTC)),
+    ],
+)
+async def test_display_uses_timeline_zone_but_adoption_requires_current_view(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, zone: str, utc_start: datetime
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.temporal.availability import personal_day
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (client, _):
+        client.headers["X-Dante-Chat-Surface"] = str(uuid7())
+        request = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            view_zone_id=zone,
+            question="Organizza il 2090-05-04 dalle 9 alle 10: Ceramica 60 minuti",
+        )
+        response = await client.post("chat/send", json=request.model_dump(mode="json"))
+        assert response.status_code == 200
+        head = UUID(response.json()["turn"])
+        page = (await client.post("chat/window", json={"id": str(request.id)})).json()
+        assert "09:00" in page["turns"][-1]["answer"]
+        event = page["presentation"]
+        assert (await client.post("chat/presented", json=event)).status_code == 204
+        choice = ChatSend(
+            id=request.id,
+            request=uuid7(),
+            head=head,
+            parent=head,
+            question="Confermo piano 1",
+            presentation_ref=UUID(event["event_ref"]),
+            view_zone_id=zone,
+        )
+        other = None if zone == "Asia/Kathmandu" else "Europe/London"
+        changed_zone = dict(
+            choice.model_dump(mode="json"), request=str(uuid7()), view_zone_id=other
+        )
+        forged = dict(changed_zone, presentation_ref=str(uuid7()))
+        assert (await client.post("chat/send", json=forged)).status_code == 409
+        refused = await client.post("chat/send", json=changed_zone)
+        assert refused.status_code == 200
+        assert not refused.json()["timeline_changed"]
+        assert (await client.post("chat/send", json=changed_zone)).json() == refused.json()
+        review = (await client.post("chat/window", json={"id": str(request.id)})).json()
+        message = review["turns"][-1]["answer"]
+        expected = "2090-05-04 05:15" if other is None else "2090-05-03 20:00"
+        assert zone in message
+        assert "2090-05-04 09:00" in message
+        assert (other or "Europe/Rome") in message
+        assert expected in message, message
+        assert "Quale orario vuoi usare?" in message
+        assert "presentation" not in review
+        assert (
+            await client.post("chat/send", json=choice.model_dump(mode="json"))
+        ).status_code == 409
+        async with s.factory.begin() as db:
+            for day in (3, 4):
+                empty = await personal_day(db, s.ctx, date(2090, 5, day))
+                assert empty
+                assert not empty.occupied
+        # A fresh explicit request and a fresh receipt are necessary.
+        renewed = dict(
+            request.model_dump(mode="json"),
+            request=str(uuid7()),
+            head=review["head"],
+            parent=review["head"],
+        )
+        assert (await client.post("chat/send", json=renewed)).status_code == 200
+        new_page = (await client.post("chat/window", json={"id": str(request.id)})).json()
+        fresh = new_page["presentation"]
+        assert fresh["event_ref"] != event["event_ref"]
+        assert (await client.post("chat/presented", json=fresh)).status_code == 204
+        current = dict(
+            choice.model_dump(mode="json"),
+            request=str(uuid7()),
+            head=fresh["turn"],
+            parent=fresh["turn"],
+        )
+        assert (await client.post("chat/send", json=current)).status_code == 409
+        result = await client.post(
+            "chat/send", json=dict(current, presentation_ref=fresh["event_ref"])
+        )
+        assert result.status_code == 200
+        assert result.json()["timeline_changed"]
+        async with s.factory.begin() as db:
+            actual = await personal_day(db, s.ctx, utc_start.date())
+            assert actual
+            (placed,) = actual.occupied
+            assert placed.interval.start == utc_start
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("routine", [False, True])
+async def test_reordered_view_selects_the_same_series_on_another_weekday(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, routine: bool
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (phone, browser):
+        chat = uuid7()
+        for device in (phone, browser):
+            device.headers["X-Dante-Chat-Surface"] = str(uuid7())
+        head = None
+
+        async def send(
+            device: Any,
+            text: str,
+            *,
+            applied: bool = False,
+            quote: str | None = None,
+            excerpt: str | None = None,
+        ) -> dict[str, Any]:
+            nonlocal head
+            req = ChatSend(
+                id=chat,
+                request=uuid7(),
+                head=head,
+                parent=head,
+                question=text,
+                quote=UUID(quote) if quote else None,
+                excerpt=excerpt,
+            )
+            result = await device.post("chat/send", json=req.model_dump(mode="json"))
+            assert result.status_code == 200
+            assert result.json()["timeline_changed"] is applied
+            head = UUID(result.json()["turn"])
+            page = await device.post("chat/window", json={"id": str(chat)})
+            assert page.status_code == 200
+            body: dict[str, Any] = page.json()
+            if "presentation" in body:
+                assert (
+                    await device.post("chat/presented", json=body["presentation"])
+                ).status_code == 204
+            return body
+
+        from dante.modules.chat.series_windows import rule
+        from dante.modules.intelligence.application.change_intent import Change
+        from dante.modules.temporal.recurring_authoring import (
+            EventAuthoringPolicy,
+            RecurringAuthoringApplication,
+            RoutineAuthoringPolicy,
+        )
+        from dante.modules.temporal.routine_occurrence_materialization import (
+            RoutineOccurrenceMaterializationApplication,
+        )
+
+        start_day = date(2090, 3, 6)
+        create = RecurringAuthoringApplication(s.factory)
+        for title, hour in (("Corso fotografia", 9), ("Laboratorio legno", 15)):
+            spec = rule(
+                Change(
+                    kind="routine",
+                    title=title,
+                    day=start_day,
+                    value="daily",
+                    minute=hour * 60,
+                    occurrence_count=7,
+                ),
+                "Europe/Rome",
+            )
+            if routine:
+                await create.create_routine(
+                    self_person_ref=s.ctx.self_person_ref,
+                    operation_id=f"view:{hour}",
+                    title=title,
+                    life_area_intent=None,
+                    recurrence=spec,
+                    policy=RoutineAuthoringPolicy(
+                        60, None, {"version": 1, "session_capture_mode": "record_and_live"}
+                    ),
+                )
+            else:
+                await create.create_event(
+                    self_person_ref=s.ctx.self_person_ref,
+                    operation_id=f"view:{hour}",
+                    title=title,
+                    life_area_intent=None,
+                    recurrence=spec,
+                    policy=EventAuthoringPolicy("timed", 60, None, None, "manual", ()),
+                )
+        await RoutineOccurrenceMaterializationApplication(s.factory).checkpoint_window(
+            self_person_ref=s.ctx.self_person_ref,
+            operation_id="view:materialize",
+            effective_zone_id="Europe/Rome",
+            start_date=start_day,
+            end_date_exclusive=start_day + timedelta(days=7),
+        )
+        query = "Quali corsi ho il 2090-03-06"
+        first = await send(phone, query + "?")
+        last = await send(browser, query + " in ordine inverso?")
+        for page, normal in ((first, True), (last, False)):
+            shown = page["turns"][-1]["answer"]
+            assert "fotografia" in shown
+            assert "legno" in shown, shown
+            assert (shown.index("fotografia") < shown.index("legno")) is normal
+        # The target day has changed since the display. Recheck even when
+        # the same owner series still exists in both lists.
+        start = datetime(2090, 3, 10, 15, 5, tzinfo=UTC).replace(tzinfo=None)
+        await TemporalAuthoringApplication(s.factory).create_event(
+            self_person_ref=s.ctx.self_person_ref,
+            operation_id="new:overlap",
+            title="Appuntamento privato",
+            placement=NamedZoneLocalIntervalPlacement(
+                start, start + timedelta(minutes=10), "Europe/Rome"
+            ),
+        )
+        for device, source, ordinal, label, other, clock, conflict in (
+            (phone, first, "La seconda", "Laboratorio legno", "Corso fotografia", "15:00", True),
+            (browser, last, "La seconda", "Corso fotografia", "Laboratorio legno", "09:00", False),
+            (browser, last, "Il primo", "Laboratorio legno", "Corso fotografia", "15:00", True),
+        ):
+            result = await send(
+                device, ordinal + ", ma venerdì", quote=source["head"], excerpt=label
+            )
+            message = result["turns"][-1]["answer"]
+            assert "2090-03-10" in message
+            assert clock in message, message
+            assert label in message
+            assert other not in message
+            assert ("sovrapposizione" in message) is conflict
+            assert "Appuntamento privato" not in message
+            assert "Nessuna prenotazione o modifica" in message
+            assert "presentation" not in result
+
+
+@pytest.mark.asyncio
+async def test_batch_across_zones_discloses_both_repeated_hours_without_adoption(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.temporal.availability import personal_day
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (client, _):
+        request = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question=(
+                "Crea evento Pittura il 2090-11-05 alle 06:30 per 15 minuti; "
+                "Crea evento Disegno il 2090-11-05 alle 07:30 per 15 minuti"
+            ),
+        )
+        preview = await client.post("chat/send", json=request.model_dump(mode="json"))
+        assert preview.status_code == 200
+        head = UUID(preview.json()["turn"])
+        answer = ChatSend(
+            id=request.id,
+            request=uuid7(),
+            head=head,
+            parent=head,
+            question="Confirm all changes",
+            language="en",
+            view_zone_id="America/New_York",
+        )
+        result = await client.post("chat/send", json=answer.model_dump(mode="json"))
+        assert result.status_code == 200
+        assert not result.json()["timeline_changed"]
+        page = (await client.post("chat/window", json={"id": str(request.id)})).json()
+        assert "Confermo tutte le modifiche" in page["turns"][-2]["answer"]
+        message = page["turns"][-1]["answer"]
+        assert "2090-11-05 01:30 -0400" in message, message
+        assert "2090-11-05 01:30 -0500" in message
+        assert message.count("Which time do you want to use?") == 1
+        assert "presentation" not in page
+        async with s.factory.begin() as db:
+            empty = await personal_day(db, s.ctx, date(2090, 11, 5))
+            assert empty
+            assert not empty.occupied
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["routine", "evento ricorrente"])
+async def test_series_zone_review_follows_offset_changes_without_creating_occurrences(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.chat.timeline_checks import window as read_timeline
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (client, _):
+        request = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question=f"Crea {kind} Scultura ogni settimana da 2090-03-07 alle 12 per 4 volte",
+        )
+        preview = await client.post("chat/send", json=request.model_dump(mode="json"))
+        assert preview.status_code == 200
+        head = UUID(preview.json()["turn"])
+        answer = ChatSend(
+            id=request.id,
+            request=uuid7(),
+            head=head,
+            parent=head,
+            question="Confermo serie",
+            view_zone_id="America/New_York",
+        )
+        result = await client.post("chat/send", json=answer.model_dump(mode="json"))
+        assert result.status_code == 200
+        assert not result.json()["timeline_changed"]
+        page = (await client.post("chat/window", json={"id": str(request.id)})).json()
+        assert "Confermo serie" in page["turns"][-2]["answer"]
+        message = page["turns"][-1]["answer"]
+        for day, hour in ((7, 6), (14, 7), (21, 7), (28, 6)):
+            assert f"2090-03-{day:02} {hour:02}:00" in message, message
+        assert message.count("\u00d7 2") == 1
+        assert message.count("Quale orario vuoi usare?") == 1
+        async with s.factory.begin() as db:
+            for day in (7, 14, 21, 28):
+                assert not await read_timeline(db, s.ctx, date(2090, 3, day))
 
 
 @pytest.mark.asyncio

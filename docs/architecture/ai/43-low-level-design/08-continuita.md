@@ -25,6 +25,8 @@ La selezione «la seconda» si risolve nell’universo delle opzioni presentate 
 4. Risolvere l’ordinale sulla vista originale. Se l’ordine era filtrato o personalizzato sul client e non è ricostruibile, ripresentare le opzioni consentite. Se l’oggetto è scomparso, nessuna sostituzione per posizione. Se è stato aggiornato, distinguere quale opzione era stata offerta e che cosa è possibile oggi.
 5. Rileggere condizioni correnti e invalidare approvazioni legate a versione o contenuto cambiati. Applicare [C06-04](06-regia.md#c06-04). In caso di ambiguità residua chiedere una sola distinzione utile, evitando di nominare opzioni che il soggetto non può vedere.
 
+**Ripresentazione nella Home privata.** La prova tecnica identifica turno, revisione, superficie, pagina, sessione e ordine. Al riscontro rileggere il ramo e il turno sotto blocco, anche se la sessione applicativa li ha già caricati. Una preferenza ambigua non sposta il consenso sulla vista più recente. Per un elenco di calendario ripetuto, solo una data e un fuso comuni permettono di rileggerne il contenuto attuale senza ulteriore selezione. Non riportare annotazioni o prezzi del vecchio ordine. Per una variante esplicita, individuare prima l’opzione nella vista citata sulla superficie che l’ha ricevuta. Per il piano settimanale ripetere la verifica di tutte le alternative ancora ammissibili. Se cambia l’ordine, chiedere una nuova scelta senza assegnare un voto alla precedente.
+
 ### Esempio ridotto di passaggio fra dispositivi
 
 Alias sintetici. Il telefono ha ricevuto la revisione 7, il browser mostra la revisione 8. La persona risponde dal telefono al messaggio della revisione 7. Le strutture illustrano relazioni logiche interne, senza definire una rotta pubblica.

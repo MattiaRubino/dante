@@ -866,7 +866,10 @@ async def test_partial_day_and_live_session_cannot_reuse_apparently_free_slot(
 async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
     scene: Scenario, case: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from tests.integration.database.chat_delivery_support import display_plan
+
     s = scene
+    surface = uuid7()
     await seed(s)
     third = NEXT + timedelta(days=1)
     start = datetime.combine(third, time(10))
@@ -883,7 +886,9 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
 
     async def send(msg: ChatSend, changed: bool = False) -> ChatTurnRow:
         async with s.factory.begin() as db:
-            result, job = await admit(db, s.ctx.principal, msg, 3600, identity=s.ctx)
+            result, job = await admit(
+                db, s.ctx.principal, msg, 3600, identity=s.ctx, surface=surface
+            )
             assert result.turn
             assert job is None
         async with s.factory.begin() as db:
@@ -899,6 +904,7 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
         id=s.chat, request=uuid4(), head=s.origin.turn, parent=s.origin.turn, question=text
     )
     offered = await send(proposal)
+    display = await display_plan(s.factory, s.ctx, s.chat, surface)
     assert offered.timeline_action
     assert offered.answer
     assert "11:30-12:40" in offered.answer
@@ -958,6 +964,7 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
         parent=offered.turn_ref,
         head=offered.turn_ref,
         question="Confermo piano 1",
+        presentation_ref=display.event_ref,
     )
     result = await send(choice, changed=case == "commit")
     async with s.factory.begin() as db:
@@ -1132,9 +1139,13 @@ async def test_real_home_confirmation_control_and_optional_receipt(
     await seed(s)
     head = s.origin.turn
 
-    async def send(question: str, *, changed: bool = False) -> tuple[str, bool]:
+    async def send(
+        question: str, *, changed: bool = False, zone: str | None = None
+    ) -> tuple[str, bool]:
         nonlocal head
-        msg = ChatSend(id=s.chat, parent=head, head=head, request=uuid4(), question=question)
+        msg = ChatSend(
+            id=s.chat, parent=head, head=head, request=uuid4(), question=question, view_zone_id=zone
+        )
         async with s.factory.begin() as db:
             outcome, job = await admit(
                 db, s.ctx.principal, msg, 3600, identity=s.ctx, notices_available=True
@@ -1182,6 +1193,17 @@ async def test_real_home_confirmation_control_and_optional_receipt(
     assert buttons, text
     assert "10:00\u201311:10 → 11:30\u201312:40" in text
     assert "scartata" in (await send("No"))[0]
+    assert (await send(command + suffix))[1]
+    converted, buttons = await send("Confermo", zone="Europe/London")
+    assert not buttons
+    assert "11:30" in converted
+    assert "Europe/Rome" in converted
+    assert "10:30" in converted
+    assert "Europe/London" in converted
+    assert "Quale orario vuoi usare?" in converted
+    assert "Nessuna proposta" in (await send("Confermo"))[0]
+    async with s.factory.begin() as db:
+        assert await receipt.unread(db, s.ctx, 3600) == 0
     text, buttons = await send(command + suffix)
     assert buttons, text
     notify = any(word in suffix for word in ("notifica", "pannello", "alert"))

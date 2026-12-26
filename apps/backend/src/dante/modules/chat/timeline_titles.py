@@ -8,6 +8,7 @@ from itertools import permutations
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
@@ -137,9 +138,37 @@ async def entries_for_day(
     ):
         raise IncompleteError
     entries = []
-    for item in await window(db, ctx, day):
-        if not include(item.title):
-            continue
+    items = [item for item in await window(db, ctx, day) if include(item.title)]
+    # A materialized routine appears as an Activity in Timeline. Its
+    # schedule links to the occurrence, not directly to the series. Resolve
+    # only the requested activities, in one owner-scoped round trip.
+    activities = {
+        item.schedule_ref
+        for item in items
+        if not isinstance(item, temporal.TimelineExpectedOccurrenceItem)
+        and getattr(item, "activity_ref", None)
+    }
+    occurrences = {
+        x.schedule: x.occurrence
+        for x in proof.occupied
+        if x.schedule in activities and x.occurrence is not None
+    }
+    sources: dict[UUID, UUID] = {}
+    if occurrences:
+        refs = set(occurrences.values())
+        rows = await db.execute(
+            text("""
+            SELECT o.occurrence_ref, o.source_native_ref
+              FROM unnest(CAST(:refs AS uuid[])) AS wanted(ref)
+              CROSS JOIN LATERAL dante.get_self_occurrence(:actor, wanted.ref) o
+             WHERE o.occurrence_ref = wanted.ref AND NOT o.skipped
+            """),
+            {"actor": ctx.self_person_ref, "refs": list(refs)},
+        )
+        sources = {r.occurrence_ref: r.source_native_ref for r in rows}
+        if sources.keys() != refs:
+            raise IncompleteError
+    for item in items:
         if isinstance(item, temporal.TimelineExpectedOccurrenceItem):
             raise IncompleteError
         subject, _ = placement(item, day, ZoneInfo(zone), occupancy=True)
@@ -157,6 +186,8 @@ async def entries_for_day(
             if isinstance(item, temporal.TimelineScheduledOccurrenceItem)
             else getattr(item, "event_ref", None)
         )
+        if item.schedule_ref in occurrences:
+            series = sources[occurrences[item.schedule_ref]]
         key = Option(
             subject=subject,
             schedule=item.schedule_ref,

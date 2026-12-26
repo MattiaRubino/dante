@@ -10,6 +10,7 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tests.integration.database.watch_support import Scenario
 
 from dante.auth.sessions import (
@@ -21,7 +22,8 @@ from dante.auth.sessions import (
     session_secret_verifier,
 )
 from dante.bootstrap.app import create_app
-from dante.modules.chat.contracts import ChatReceipt, ChatSend
+from dante.context.contracts import DanteContext
+from dante.modules.chat.contracts import ChatReceipt, ChatSend, ChatWindow, PresentationV1
 from dante.platform.config.auth import AuthSettings, SmtpSecurity
 from dante.platform.config.settings import Environment, Settings
 from dante.platform.database.mappings.chat import ChatAttemptRow, ChatTurnRow
@@ -66,6 +68,29 @@ EVIDENCE_QUESTION = (
 
 def _key() -> SecretStr:
     return SecretStr(urlsafe_b64encode(token_bytes(32)).rstrip(b"=").decode("ascii"))
+
+
+async def display_plan(
+    factory: async_sessionmaker[AsyncSession], ctx: DanteContext, chat: UUID, surface: UUID
+) -> PresentationV1:
+    """Read the real owner view and acknowledge it before another transaction changes the basis."""
+    from dante.modules.chat import presentation
+    from dante.modules.chat.history import window
+
+    async with factory.begin() as db:
+        page = await window(
+            db,
+            ctx.principal.account_ref,
+            ChatWindow(id=chat),
+            session=ctx.principal.auth_session_ref,
+            ctx=ctx,
+            surface=surface,
+        )
+        event = page.presentation
+        assert event
+    async with factory.begin() as db:
+        await presentation.acknowledge(db, ctx, 3600, event)
+    return event
 
 
 @asynccontextmanager

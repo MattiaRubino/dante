@@ -83,6 +83,18 @@ class Proposal(BaseModel):
     equivalent: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class DisplayedOption:
+    """One position resolved from a server-owned, acknowledged view."""
+
+    turn: UUID
+    revision: int
+    event: UUID
+    zone: str
+    position: int
+    option: UUID
+
+
 @dataclass(frozen=True)
 class Snapshot:
     request: Request
@@ -626,6 +638,13 @@ async def _reject_changed(run: Run, choice: Choice, root: Root | None) -> Never:
     )
 
 
+def unverified_order(run: Run) -> str:
+    return run.say(
+        "Non posso verificare quale proposta intendi. Ricontrollo le opzioni.",
+        "I can\u2019t verify which option you mean. I\u2019ll check the options again.",
+    )
+
+
 async def preview(
     run: Run,
     text: str,
@@ -702,24 +721,24 @@ async def preview(
     prompts = []
     options = result.options
     equivalent = False
-    if (
-        len(options) == 1
-        and result.compared
-        and (original is None or (reviewing and reviewing[0].equivalent))
-    ):
+    # Recompute the same eligible set even if a different device cannot
+    # attest the earlier order. A missing display isn't a narrower request.
+    if len(options) == 1 and result.compared:
         options = equivalent_pair(snap, options[0])
         equivalent = len(options) == 2
     options = verified_options(snap, options, run.ctx.principal.auth_session_ref, revision)
     if reviewing:
         previous, index = reviewing
         # Do not silently substitute a fresh solver order for an earlier list.
-        require(tuple(o.starts for o in options) == tuple(c.starts for c in previous.choices))
+        same_order = tuple(o.starts for o in options) == tuple(c.starts for c in previous.choices)
         parts.insert(
             0,
             run.say(
                 f"Hai indicato il piano {index + 1}. Non ho modificato l\u2019agenda.",
                 f"You indicated plan {index + 1}. I haven\u2019t changed your calendar.",
-            ),
+            )
+            if same_order
+            else unverified_order(run),
         )
     for n, opt in enumerate(options, 1):
         steps = commands(snap, opt)
@@ -804,6 +823,7 @@ async def confirm(
     basis: CommandBasis,
     idle: int,
     client: UUID,
+    display: DisplayedOption,
 ) -> tuple[str, Bundle | occurrence_move.Applied]:
     require(basis.permits(Operation.ACCEPT, parent))
     if (
@@ -817,7 +837,16 @@ async def confirm(
     choice = proposal.choices[index]
     bundle = choice.bundle
     verify_owner(run, bundle)
-    require(bool(bundle.steps) and bundle.revision == revision - 1)
+    require(
+        bool(bundle.steps)
+        and bundle.revision == revision - 1
+        and display.turn == parent.turn_ref
+        and display.revision == bundle.revision
+        and display.zone == run.zone
+        and display.position == index
+        and display.option
+        == option_ref(bundle.session, proposal.stamp, bundle.revision, choice.starts)
+    )
     req = parse(question, run.now.astimezone(ZoneInfo(run.zone)).date())
     require(not req.simulate)
     target = req.protected_move

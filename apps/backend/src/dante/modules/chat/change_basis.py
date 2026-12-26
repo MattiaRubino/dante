@@ -17,6 +17,10 @@ from dante.platform.database.references import NativeRef
 from .timeline_checks import RefusalError
 
 
+def basis_stamp(basis: object) -> str:
+    return sha256(repr(basis).encode()).hexdigest()
+
+
 class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     change: Change
@@ -77,7 +81,7 @@ class Run:
         step = Step(
             change=change,
             subject=subject,
-            stamp=sha256(repr(basis).encode()).hexdigest(),
+            stamp=basis_stamp(basis),
             summary=summary,
             slot=slot,
             schedule=schedule,

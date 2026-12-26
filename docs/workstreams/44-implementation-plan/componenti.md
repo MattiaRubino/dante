@@ -240,6 +240,8 @@ Quattro POST, busta confrontata in admit, percorso a rami, limite pagina e stato
 
 ## 05 · Vista Home e trasporto · ADAPT
 
+**[Versioni presentate](registro.md#versioni-presentate).** `C/presentation.py` ricostruisce la vista del turno, rilegge l’autorizzazione e risolve l’ordine mostrato. `C/courses.py` distingue la citazione da una nuova lettura. `C/timeline_titles.py` collega le attività delle routine alla serie con una sola interrogazione aggiuntiva per giorno quando servono le sorgenti. `C/week.py` conserva la coppia verificabile senza generare un voto.
+
 **H08 · presentazione orale futura.** [Il motore](../../../apps/backend/src/dante/modules/intelligence/application/turn_graph.py) ricava le opzioni interamente riprodotte prima dell’interruzione e usa lo stesso controllo dei riferimenti della vista. Se manca la posizione, la ripresa del piano restituisce solo le alternative autorizzate da riproporre. [Prova interna](registro.md#prove-h08-14). L’adattatore vocale resta futuro e le ricevute Web rimangono separate.
 
 **[B15.2 · stato](registro.md#presentazione-home).** [Home](../../frontend/home/chat.md#presentazione-piani) distingue consegna, documento reso disponibile e conferma esplicita. [Il proprietario del riscontro](../../../apps/backend/src/dante/modules/chat/presentation.py) ricava gli stessi riferimenti del calcolo, lega ordine e revisione al turno e alla superficie e rilegge l’autorizzazione. [La rotta](../../../apps/backend/src/dante/modules/chat/api.py) risponde 204 alla presentazione valida. Ripetere lo stesso evento conserva una ricevuta. La cancellazione rimuove i collegamenti. [Dizionario](../../database/dictionary/tables/chat_turn.json) alla 221. Perdita della risposta al riscontro non autorizza il reinvio del comando. Stato di lettura separato.
@@ -605,6 +607,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [B06](blocchi.md#b06) · [B11](blocchi.md#b11)
 
 **Perimetro** — `C/actions.py, changes.py, calendar_changes.py, series_changes.py, recording_changes.py, plan_changes.py, temporal_gateway.py, week.py, T/personal_plan.py, personal_changes.py`
+
+**[Conferma e fuso](registro.md#versioni-presentate).** `C/service.py` trasmette l’opzione risolta sul riscontro. `C/actions.py` separa la risposta informativa sul cambio di fuso dal comando. `C/week.py` verifica nuovamente la versione e la posizione. `C/series_windows.py` riusa il calcolo civile del produttore con la stessa impronta di `C/change_basis.py`.
 
 [Decisione sulla singola istanza](registro.md#decisione-occorrenza). `C/occurrence_move.py` rivaluta la base di `T/availability.py` prima di applicare la modifica. La protezione dura fino al commit. Una successiva scrittura indipendente conserva la propria identità.
 
