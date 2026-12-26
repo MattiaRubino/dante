@@ -84,6 +84,8 @@ La [decisione D5](../47-personal-knowledge-integration/03-consegna.md#d5) ammett
 
 Il controllo avviene nel dominio autorizzato prima di ordinare o presentare alternative. Un vincolo applicabile e vincolante esclude una proposta incompatibile anche se altre preferenze la favoriscono. Se mancano dati affidabili sul vincolo o sull’alternativa, sospendere il giudizio di compatibilità. Non presentare l’assenza di prove come garanzia di sicurezza. Nessuna modifica automatica di appuntamenti esistenti.
 
+Un [confronto con più alternative](../../../workstreams/44-implementation-plan/registro.md#rilettura-personale) distingue un vincolo incompatibile, una base ancora insufficiente e l’assenza di un vincolo applicabile. Una copia della stessa prova non costituisce una conferma indipendente. Se la base cambia, riesaminare il confronto a partire dalle sole prove rimaste valide.
+
 Usare il minimo esito necessario nel contesto autorizzato. Anche un filtro, una motivazione o il numero di alternative possono rivelare la condizione. Nessun invio al modello esterno per classificare la dichiarazione o applicare il vincolo. Riesaminare il risultato prima della consegna quando cambiano la dichiarazione, il permesso o le prove. Una revoca ferma l’uso anche dei derivati. Valgono il [dominio Consent](../../../domain/concepts/consent.md), l’autonomia D1 e i [controlli di accesso e persistenza](../46-personal-knowledge-lld/02-postgresql.md#d5).
 
 ## Uscita e oblio

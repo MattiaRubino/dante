@@ -52,39 +52,48 @@ async def origin(db: AsyncSession, value: Value) -> tuple[UUID, UUID] | None:
     return (row.chat_ref, row.turn_ref) if row else None
 
 
-async def title(db: AsyncSession, value: Value) -> str:
-    """The optional explanation is visible only on the current accessible branch."""
-    return (
-        await db.scalar(
-            text("""
-        WITH RECURSIVE source AS (
-          SELECT c.chat_ref,c.head_ref,c.title,o.turn_ref
-          FROM dante.memory_habit_origin o
+async def titles(db: AsyncSession, owner: Owner, values: list[Value]) -> dict[UUID, str]:
+    """Resolve only visible revisions, traversing each current chat branch once."""
+    if not values:
+        return {}
+    if any(
+        (v.account_ref, v.self_person_ref) != (owner.account_ref, owner.self_person_ref)
+        for v in values
+    ):
+        raise ValueError("unrelated habit")
+    rows = await db.execute(
+        text("""
+        WITH RECURSIVE wanted(entry_ref,revision) AS (
+          SELECT * FROM unnest(CAST(:entries AS uuid[]),CAST(:revisions AS uuid[]))
+        ), source AS (
+          SELECT o.entry_ref,c.chat_ref,c.head_ref,c.title,o.turn_ref
+          FROM wanted w JOIN dante.memory_habit_origin o USING(entry_ref,revision)
           JOIN dante.chat_conversation c USING(account_ref,chat_ref)
           JOIN dante.chat_turn original ON original.chat_ref=o.chat_ref AND original.turn_ref=o.turn_ref
           WHERE o.account_ref=:account AND o.self_person_ref=:person
-            AND o.entry_ref=:entry AND o.revision=:revision AND NOT c.deleted AND NOT c.archived
+            AND NOT c.deleted AND NOT c.archived
           FOR SHARE OF c,original SKIP LOCKED
+        ), heads AS (
+          SELECT DISTINCT chat_ref,head_ref FROM source
         ), lineage AS (
           SELECT t.chat_ref,t.turn_ref,t.parent_ref,t.status FROM dante.chat_turn t
-          JOIN source s ON s.chat_ref=t.chat_ref AND s.head_ref=t.turn_ref
+          JOIN heads h ON h.chat_ref=t.chat_ref AND h.head_ref=t.turn_ref
           UNION
           SELECT t.chat_ref,t.turn_ref,t.parent_ref,t.status FROM dante.chat_turn t
           JOIN lineage l ON l.chat_ref=t.chat_ref AND l.parent_ref=t.turn_ref
           WHERE l.status<>'deleted'
         )
-        SELECT s.title FROM source s JOIN lineage l USING(chat_ref,turn_ref)
+        SELECT s.entry_ref,s.title FROM source s JOIN lineage l USING(chat_ref,turn_ref)
         WHERE l.status='completed'
     """),
-            {
-                "account": value.account_ref,
-                "person": value.self_person_ref,
-                "entry": value.entry_ref,
-                "revision": value.revision,
-            },
-        )
-        or ""
+        {
+            "account": owner.account_ref,
+            "person": owner.self_person_ref,
+            "entries": [v.entry_ref for v in values],
+            "revisions": [v.revision for v in values],
+        },
     )
+    return {entry: title or "" for entry, title in rows}
 
 
 async def forget(db: AsyncSession, owner: Owner, value: Value | None = None) -> None:

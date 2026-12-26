@@ -369,6 +369,7 @@ async def inventory(db: AsyncSession, owner: Owner) -> DeclarationPage:
         for entry in await habit_store.current(db, owner)
         if entry.habit not in policy.restrictions
     ]
+    titles = await habit_store.titles(db, owner, values)
     items = [
         DeclarationView.model_validate(
             {
@@ -377,7 +378,7 @@ async def inventory(db: AsyncSession, owner: Owner) -> DeclarationPage:
                 "minute": entry.minute,
                 "recorded": entry.saved_at,
                 "corrected": entry.corrected,
-                "source": await habit_store.title(db, entry),
+                "source": titles.get(entry.entry_ref, ""),
             }
         )
         for entry in values

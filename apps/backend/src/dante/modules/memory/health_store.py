@@ -5,7 +5,8 @@ All writes share the permission lock. The transaction belongs to the caller.
 """
 
 import hmac
-from dataclasses import dataclass, replace
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from secrets import token_bytes
@@ -35,6 +36,7 @@ from dante.platform.database.mappings.chat import MemoryHealthStatementRow as St
 from . import health_constraints as policy
 from . import health_permission
 from .owner import MemoryConflictError
+from .source_derivations import Lineage, Ref
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -381,6 +383,16 @@ class Finding:
 
     revision: UUID
     effect: policy.Effect
+    source: Ref | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.revision, UUID) or self.effect not in {
+            "compatible",
+            "incompatible",
+            "unproven",
+            "conflict",
+        }:
+            raise ValueError("invalid comparison evidence")
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -388,6 +400,112 @@ class Comparison:
     proposal: policy.Proposal
     complete: bool
     findings: tuple[Finding, ...]
+    # Only for a locally derived comparison. Direct producer attestations
+    # have no lineage and may not be mixed into this evidence population.
+    lineage: Lineage | None = None
+
+
+def _effects(
+    ctx: DanteContext, entries: dict[UUID, Declaration], comparison: Comparison
+) -> dict[UUID, set[policy.Effect]] | None:
+    graph = comparison.lineage
+    if graph is not None:
+        cut = graph.cut
+        proposal = comparison.proposal
+        if (
+            cut.scope.account != ctx.principal.account_ref
+            or cut.scope.person != ctx.self_person_ref
+            or cut.scope.work != proposal.proposal_revision
+            or cut.revision != proposal.evidence_revision
+            or cut.purpose != proposal.permission
+        ):
+            return None
+    effects: dict[UUID, set[policy.Effect]] = {}
+    for proof in comparison.findings:
+        if proof.revision not in entries:
+            return None
+        if graph is not None:
+            if not isinstance(proof.source, Ref):
+                return None
+            if not graph.admits(proof.source):
+                continue
+        elif proof.source is not None:
+            return None
+        effects.setdefault(proof.revision, set()).add(proof.effect)
+    return effects
+
+
+def _compare(
+    ctx: DanteContext, entries: dict[UUID, Declaration], comparison: Comparison
+) -> policy.Result:
+    if comparison.complete is not True:
+        return "UNAVAILABLE"
+    try:
+        effects = _effects(ctx, entries, comparison)
+    except PermissionError:
+        return "STALE"
+    if effects is None:
+        return "UNAVAILABLE"
+    episodes = []
+    for revision, value in entries.items():
+        evidence = effects.get(revision, {"unproven"})
+        effect: policy.Effect = next(iter(evidence)) if len(evidence) == 1 else "conflict"
+        episodes.append(policy.Episode(value.mode, value.start, value.end, effect))
+        episodes.extend(
+            policy.Episode("intermittent", start, end, effect) for start, end in value.subsequent
+        )
+    snapshot = policy.Snapshot(
+        ctx.principal.account_ref, ctx.self_person_ref, comparison.proposal, True, tuple(episodes)
+    )
+    return policy.evaluate(ctx, comparison.proposal, snapshot)
+
+
+async def _assess_all(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    proposal: policy.Proposal,
+    comparisons: tuple[Comparison, ...],
+    keys: Keys,
+    *,
+    current: Callable[[], bool] | None = None,
+) -> tuple[policy.Result, ...]:
+    """The owner lock covers selection through local use. Never cache across transactions."""
+    await require_interactive(db, ctx, idle)
+    owner = await health_permission.retained(db, ctx, proposal.permission, allow_pause=False)
+    results: tuple[policy.Result, ...]
+    if (
+        (current is not None and current() is not True)
+        or comparisons[0].proposal != proposal
+        or any(
+            item.proposal.permission != proposal.permission
+            or item.proposal.knowledge_revision != owner.store_head
+            for item in comparisons
+        )
+    ):
+        stale: policy.Result = "STALE"
+        results = (stale,) * len(comparisons)
+    else:
+        try:
+            _, rows = await _load(db, owner, keys)
+            entries = {row.revision: _open(keys, owner, row).declaration for row in rows}
+            if len(entries) != len(rows):
+                raise MemoryConflictError
+        except MemoryConflictError:
+            unavailable: policy.Result = "UNAVAILABLE"
+            results = (unavailable,) * len(comparisons)
+        else:
+            results = tuple(_compare(ctx, entries, item) for item in comparisons)
+    await health_permission.require_grant(db, ctx, proposal.permission)
+    await require_interactive(db, ctx, idle, lock=True)
+    for comparison in comparisons:
+        if comparison.lineage is not None:
+            try:
+                comparison.lineage.ensure_current()
+            except PermissionError:
+                stale_result: policy.Result = "STALE"
+                return (stale_result,) * len(comparisons)
+    return results
 
 
 async def assess(
@@ -402,43 +520,92 @@ async def assess(
     comparison: Comparison,
 ) -> policy.Result:
     """Only a current private comparison can affect an alternative."""
+    if purpose != "health_proposals" or recipient != "self":
+        return "RESTRICTED"
+    (result,) = await _assess_all(db, ctx, idle, proposal, (comparison,), keys)
+    return result
 
-    async def read(
-        session: AsyncSession, actor: DanteContext, query: policy.Proposal
-    ) -> policy.Snapshot | None:
-        owner = await health_permission.retained(
-            session, actor, query.permission, allow_pause=False
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Alternatives:
+    """Local only. The producer pins the whole population including proposal evidence."""
+
+    account: UUID
+    person: UUID
+    work: UUID
+    version: UUID
+    comparisons: tuple[Comparison, ...]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Selection:
+    """None of these sets authorizes a calendar change or a clinical assurance."""
+
+    eligible: tuple[UUID, ...]
+    unresolved: frozenset[UUID]
+
+
+async def screen(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    alternatives: Alternatives,
+    *,
+    purpose: str,
+    recipient: str,
+    keys: Keys,
+    current: Callable[[Alternatives], bool],
+    limit: int,
+) -> Selection | None:
+    """Filter before preference ranking. Re-evaluate the exact batch before delivery.
+
+    The local producer must protect its own revisions through consumption.
+    Missing authorization or stale evidence withholds the entire projection.
+    """
+    if (
+        purpose != "health_proposals"
+        or recipient != "self"
+        or alternatives.account != ctx.principal.account_ref
+        or alternatives.person != ctx.self_person_ref
+    ):
+        return None
+    comparisons = alternatives.comparisons
+    if (
+        not isinstance(comparisons, tuple)
+        or type(limit) is not int
+        or not 0 < len(comparisons) <= limit
+        or not isinstance(alternatives.work, UUID)
+        or not isinstance(alternatives.version, UUID)
+    ):
+        return None
+    ids = tuple(c.proposal.proposal_revision for c in comparisons)
+    if (
+        len(set(ids)) != len(ids)
+        or any(not isinstance(ref, UUID) for ref in ids)
+        or any(
+            not isinstance(c.proposal.evidence_revision, UUID) or not isinstance(c.findings, tuple)
+            for c in comparisons
         )
-        account, person = owner.account_ref, owner.self_person_ref
-        if owner.store_head != query.knowledge_revision:
-            current = replace(query, knowledge_revision=owner.store_head)
-            return policy.Snapshot(account, person, current, False, ())
-        if comparison.proposal != query:
-            return policy.Snapshot(account, person, comparison.proposal, False, ())
-        if comparison.complete is not True:
-            return None
-        try:
-            _, rows = await _load(session, owner, keys)
-            entries = tuple(_open(keys, owner, row) for row in rows)
-        except MemoryConflictError:
-            return None
-        effects: dict[UUID, set[policy.Effect]] = {}
-        for proof in comparison.findings:
-            effects.setdefault(proof.revision, set()).add(proof.effect)
-        if effects.keys() - {entry.revision for entry in entries}:
-            return None
-        episodes = []
-        for entry in entries:
-            value = entry.declaration
-            evidence = effects.get(entry.revision, {"unproven"})
-            effect: policy.Effect = next(iter(evidence)) if len(evidence) == 1 else "conflict"
-            episodes.append(policy.Episode(value.mode, value.start, value.end, effect))
-            episodes.extend(
-                policy.Episode("intermittent", start, end, effect)
-                for start, end in value.subsequent
-            )
-        return policy.Snapshot(account, person, query, True, tuple(episodes))
-
-    return await policy.assess(
-        db, ctx, idle, proposal, purpose=purpose, recipient=recipient, read=read
+    ):
+        return None
+    results = await _assess_all(
+        db,
+        ctx,
+        idle,
+        comparisons[0].proposal,
+        comparisons,
+        keys,
+        current=lambda: current(alternatives),
     )
+    eligible = []
+    unresolved = set()
+    for ref, decision in zip(ids, results, strict=True):
+        if decision in {"NO_CONFLICT", "NO_APPLICABLE_RULE"}:
+            eligible.append(ref)
+        elif decision in {"UNKNOWN", "CONFLICT"}:
+            unresolved.add(ref)
+        elif decision != "EXCLUDE":
+            return None
+    if current(alternatives) is not True:
+        return None
+    return Selection(tuple(eligible), frozenset(unresolved))

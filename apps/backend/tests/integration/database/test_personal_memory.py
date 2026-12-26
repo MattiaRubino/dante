@@ -58,6 +58,7 @@ from dante.platform.database.mappings.chat import (
 from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
+from dante.platform.database.runtime import DatabaseRuntime
 from dante.platform.http.problem import ProblemError
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
@@ -5551,21 +5552,47 @@ async def test_lost_ack_replays_once_and_later_receipt_cannot_hide_a_gap(scene: 
             await rebuild(db, s.ctx, now=BASE, independent=damaged)
 
 
-async def test_database_copy_before_erasure_cannot_reopen_personal_memory_or_search(
-    scene: Scenario,
-) -> None:
+@asynccontextmanager
+async def _physical_copy(s: Scenario) -> AsyncIterator[DatabaseRuntime]:
     import psycopg
     from psycopg import sql
     from sqlalchemy.ext.asyncio import AsyncEngine
 
-    from dante.modules.chat.retrieval import recover_cut
     from dante.platform.database.runtime import create_database_runtime
-
-    s = scene
-    from dante.modules.memory import habit_store
 
     source = s.db
     assert source.name.startswith("dante_test_")
+    replica = replace(source, name="dante_test_" + uuid7().hex)
+    admin = source.connection_kwargs(source.cluster.admin_user, source.cluster.admin_password)
+    admin["dbname"] = "postgres"
+    async with s.factory() as session:
+        engine = session.bind
+        assert isinstance(engine, AsyncEngine)
+    await engine.dispose()
+    with psycopg.connect(**admin, autocommit=True) as conn:
+        conn.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
+                sql.Identifier(replica.name), sql.Identifier(source.name)
+            )
+        )
+    try:
+        restored = create_database_runtime(replica.runtime_settings())
+        try:
+            yield restored
+        finally:
+            await restored.dispose()
+    finally:
+        with psycopg.connect(**admin, autocommit=True) as conn:
+            conn.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(replica.name)))
+
+
+async def test_database_copy_before_erasure_cannot_reopen_personal_memory_or_search(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.retrieval import recover_cut
+    from dante.modules.memory import habit_store
+
+    s = scene
     chat = uuid7()
     await _save_time(s, "In ufficio pranzo alle 12", chat)
     await _edit_lunch(s, 780)
@@ -5587,20 +5614,7 @@ async def test_database_copy_before_erasure_cannot_reopen_personal_memory_or_sea
             await manifest(db, s.ctx),
         )
         await rebuild(db, s.ctx, now=BASE, independent=pending, pending=pending)
-    replica = replace(source, name="dante_test_" + uuid7().hex)
-    admin = source.connection_kwargs(source.cluster.admin_user, source.cluster.admin_password)
-    admin["dbname"] = "postgres"
-    async with s.factory() as session:
-        engine = session.bind
-        assert isinstance(engine, AsyncEngine)
-    await engine.dispose()
-    with psycopg.connect(**admin, autocommit=True) as conn:
-        conn.execute(
-            sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
-                sql.Identifier(replica.name), sql.Identifier(source.name)
-            )
-        )
-    try:
+    async with _physical_copy(s) as restored:
         # Only the original sees the committed withdrawal. The recovery
         # input is held by the test outside the restored database.
         await issue(
@@ -5634,26 +5648,19 @@ async def test_database_copy_before_erasure_cannot_reopen_personal_memory_or_sea
                 await rebuild(db, s.ctx, now=BASE, independent=trusted, pending=pending)
             assert not await rebuild(db, s.ctx, now=BASE, independent=trusted, pending=trusted)
 
-        restored = create_database_runtime(replica.runtime_settings())
-        try:
-            for checkpoint in (None, replace(trusted, status="PREPARED"), trusted):
-                async with restored.session_factory.begin() as db:
-                    (old,) = await habit_store.current(db, await locked(db, s.ctx))
-                    with pytest.raises(MemoryConflictError):
-                        await rebuild(db, s.ctx, now=BASE, independent=checkpoint, pending=pending)
-                    assert old.minute == 780
-                    assert await habit_store.origin(db, old) is None
-                    assert await db.scalar(select(Rule.minutes)) == 45
-                    with pytest.raises(MemoryConflictError):
-                        await rebuild(db, s.ctx, now=BASE, independent=checkpoint)
-                    with pytest.raises(MemoryConflictError):
-                        await recover_cut(db, s.ctx, s.chat, independent=checkpoint)
-                await restored.engine.dispose()
-        finally:
-            await restored.dispose()
-    finally:
-        with psycopg.connect(**admin, autocommit=True) as conn:
-            conn.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(replica.name)))
+        for checkpoint in (None, replace(trusted, status="PREPARED"), trusted):
+            async with restored.session_factory.begin() as db:
+                (old,) = await habit_store.current(db, await locked(db, s.ctx))
+                with pytest.raises(MemoryConflictError):
+                    await rebuild(db, s.ctx, now=BASE, independent=checkpoint, pending=pending)
+                assert old.minute == 780
+                assert await habit_store.origin(db, old) is None
+                assert await db.scalar(select(Rule.minutes)) == 45
+                with pytest.raises(MemoryConflictError):
+                    await rebuild(db, s.ctx, now=BASE, independent=checkpoint)
+                with pytest.raises(MemoryConflictError):
+                    await recover_cut(db, s.ctx, s.chat, independent=checkpoint)
+            await restored.engine.dispose()
 
 
 async def test_mixed_restore_cannot_replace_the_latest_erasure(scene: Scenario) -> None:
@@ -6294,6 +6301,55 @@ async def test_protected_intake_checks_branch_and_separates_native_agenda(
         await _submit_private(s, mixed.model_copy(update={"request": uuid7()}), current)
     assert await _submit_private(s, mixed, channel) == retry
     assert await _retained(s, grant, channel.keys) == saved
+
+    # A new isolated conversation on another device cannot make the declaration
+    # a confirmed diagnosis, even after the initial conversation is gone.
+    from dante.modules.memory import health_constraints as policy
+
+    second = await _second_session(s)
+    new_chat = uuid7()
+    q = ChatSend(id=new_chat, request=uuid7(), question="Agenda 2027-03-07")
+    async with s.factory.begin() as db:
+        receipt, job = await admit(db, second.ctx.principal, q, 3600, identity=second.ctx)
+        assert receipt.turn
+        assert job is None
+        assert not receipt.timeline_changed
+    await _change_origin(second, new_chat, "isolate")
+    (entry,) = saved.entries
+    at = entry.declaration.start + DAY
+    items = tuple(
+        store.Comparison(
+            policy.Proposal(grant, uuid7(), uuid7(), at, at + DAY, saved.revision), True, findings
+        )
+        for findings in (
+            (store.Finding(entry.revision, "compatible"),),
+            (
+                store.Finding(entry.revision, "compatible"),
+                store.Finding(entry.revision, "incompatible"),
+            ),
+            (),
+        )
+    )
+    batch = store.Alternatives(owner, second.ctx.self_person_ref, uuid7(), uuid7(), items)
+    async with s.factory.begin() as db:
+        before = await window(db, owner, ChatWindow(id=new_chat))
+        assert before.item.isolated
+        selection = await store.screen(
+            db,
+            second.ctx,
+            3600,
+            batch,
+            keys=channel.keys,
+            purpose="health_proposals",
+            recipient="self",
+            limit=3,
+            current=lambda value: value == batch,
+        )
+        assert selection == store.Selection(
+            (), frozenset(item.proposal.proposal_revision for item in items)
+        )
+        assert await window(db, owner, ChatWindow(id=new_chat)) == before
+    assert await _retained(second, grant, channel.keys) == saved
     assert not seen
 
 
@@ -7717,3 +7773,494 @@ async def test_owner_interruption_recovery_reuses_only_committed_receipts(scene:
                 await rebuild(db, s.ctx, now=BASE, independent=candidate, pending=job)
         assert not await rebuild(db, s.ctx, now=BASE, independent=current, pending=current)
         assert await db.scalar(select(Rule.minutes)) is None
+
+
+async def test_profile_resolves_all_habit_origins_in_one_branch_read(scene: Scenario) -> None:
+    """One current value per type and situation, six inputs on each independent branch."""
+    from sqlalchemy import event, text
+
+    from dante.modules.memory.habits import WEEKDAYS
+
+    s = scene
+    actions = (
+        ("rise", "mi alzo", "get up"),
+        ("wake", "mi sveglio", "wake up"),
+        ("breakfast", "faccio colazione", "have breakfast"),
+        ("lunch", "pranzo", "have lunch"),
+        ("dinner", "ceno", "have dinner"),
+        ("bedtime", "vado a letto", "go to bed"),
+    )
+    sources: dict[str, UUID] = {}
+    expected: dict[tuple[str, str], int] = {}
+    turns: dict[tuple[str, str], UUID] = {}
+    labels: dict[str, str] = {}
+    names: dict[str, str] = dict(WEEKDAYS.items())
+    for i, condition in enumerate(("usual", "home", "office", *WEEKDAYS)):
+        chat = uuid7()
+        sources[condition] = chat
+        parent = None
+        for j, (habit, it, en) in enumerate(actions):
+            minute = i * 6 + j
+            clock = f"13:{minute:02}"
+            if i < 3:
+                question = f"{('Di solito', 'A casa', 'In ufficio')[i]} {it} alle {clock}"
+            elif (i + j) % 2:
+                question = f"Every {condition} I {en} at {clock}"
+            else:
+                question = f"{it} alle {clock} ogni {names[condition]}"
+            parent = await _save_time(s, question, chat, parent)
+            turns[habit, condition] = parent
+            expected[habit, condition] = 780 + minute
+        async with s.factory.begin() as db:
+            labels[condition] = (
+                await window(db, s.ctx.principal.account_ref, ChatWindow(id=chat))
+            ).item.title
+            assert labels[condition]
+
+    async def read(hidden: set[tuple[str, str]]) -> None:
+        calls: list[str] = []
+        async with s.factory.begin() as db:
+            await db.execute(text("SET LOCAL lock_timeout='800ms'"))
+
+            def track(_connection: object, _cursor: object, statement: str, *_args: object) -> None:
+                if "memory_habit_origin" in statement:
+                    calls.append(statement)
+
+            event.listen((await db.connection()).sync_connection, "before_cursor_execute", track)
+            result = await page(db, s.ctx, MemoryQuery(), BASE)
+            assert result.declarations
+            items = result.declarations.items
+            assert [(r.habit, r.condition) for r in items] == sorted(expected)
+            assert {(r.habit, r.condition): r.minute for r in items} == expected
+            for row in items:
+                key = (row.habit, row.condition)
+                assert row.source == ("" if key in hidden else labels[row.condition]), key
+        assert len(calls) == 1
+
+    await read(set())
+    async with s.factory.begin() as writer:
+        assert await writer.get(Turn, turns["dinner", "friday"], with_for_update=True)
+        await read({("dinner", "friday")})
+    await _change_origin(s, sources["monday"], "archive")
+    await _change_origin(s, sources["home"], "delete")
+    await read({key for key in expected if key[1] in ("monday", "home")})
+    await _change_origin(s, sources["monday"], "restore")
+    await read({key for key in expected if key[1] == "home"})
+
+
+async def test_protected_screen_filters_before_ranking_under_one_owner_cut(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy import event
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.memory import health_constraints as policy
+
+    s = scene
+    other_session = await _second_session(s)
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    grant = await _health_choice(s, "grant", None)
+    revision = None
+    revisions = []
+    # Distinct dimensions, including an old episode and a point at proposal time.
+    for mode, start, end in (
+        ("point", BASE, None),
+        ("bounded", BASE - DAY, BASE),
+        ("continuous", BASE, None),
+    ):
+        change = _protected_change(grant)
+        assert change.declaration
+        declaration = change.declaration.model_copy(
+            update={"mode": mode, "start": start, "end": end}
+        )
+        revision = await _persist(
+            s, change.model_copy(update={"declaration": declaration, "expected": revision}), keys
+        )
+        revisions.append(revision)
+    point, old, active = revisions
+    items = []
+    effects: tuple[policy.Effect, ...] = (
+        "incompatible",
+        "compatible",
+        "unproven",
+        "conflict",
+        "compatible",
+    )
+    for effect in effects:
+        query = policy.Proposal(grant, uuid7(), uuid7(), BASE, BASE + DAY, revision)
+        items.append(
+            store.Comparison(
+                query,
+                True,
+                (
+                    store.Finding(point, "incompatible"),
+                    store.Finding(old, "incompatible"),
+                    store.Finding(active, effect),
+                ),
+            )
+        )
+    batch = store.Alternatives(
+        s.ctx.principal.account_ref, s.ctx.self_person_ref, uuid7(), uuid7(), tuple(items)
+    )
+    ids = [item.proposal.proposal_revision for item in items]
+    expected = store.Selection((ids[1], ids[4]), frozenset({ids[2], ids[3]}))
+
+    async def screen(
+        owner: Scenario,
+        b: store.Alternatives,
+        *,
+        recipient: str = "self",
+        purpose: str = "health_proposals",
+        limit: int = 300,
+        checks: tuple[bool, ...] = (True, True),
+    ) -> store.Selection | None:
+        calls: list[str] = []
+        sequence = iter(checks)
+        async with owner.factory.begin() as db:
+
+            def observe(_conn: object, _cursor: object, sql: str, *args: object) -> None:
+                if "memory_health_statement" in sql:
+                    calls.append(sql)
+
+            event.listen((await db.connection()).sync_connection, "before_cursor_execute", observe)
+            result = await store.screen(
+                db,
+                owner.ctx,
+                3600,
+                b,
+                keys=keys,
+                purpose=purpose,
+                recipient=recipient,
+                limit=limit,
+                current=lambda actual: actual == b and next(sequence),
+            )
+            if result is not None:
+                assert len(calls) == 1
+            else:
+                assert len(calls) <= 1
+            return result
+
+    assert await screen(s, batch) == expected
+    assert await screen(other_session, batch) == expected
+    # The preferred first item is excluded. No status or evidence reaches an external recipient.
+    assert await screen(s, batch, recipient="model", checks=()) is None
+    assert await screen(s, batch, purpose="search", checks=()) is None
+    assert await screen(s, batch, checks=(True, False)) is None
+    assert await screen(s, batch, checks=(False,)) is None
+    assert await screen(s, batch, limit=4, checks=()) is None
+    assert await screen(s, replace(batch, comparisons=(items[0], items[0])), checks=()) is None
+    for stale in (
+        replace(items[0], complete=False),
+        replace(items[0], proposal=replace(items[0].proposal, knowledge_revision=uuid7())),
+        replace(items[0], findings=(store.Finding(uuid7(), "compatible"),)),
+    ):
+        assert await screen(s, replace(batch, comparisons=(*items[1:], stale))) is None
+    async with owner_scene(s.db, monkeypatch) as stranger:
+        assert await screen(stranger, batch, checks=()) is None
+    many = tuple(
+        replace(items[i % 5], proposal=replace(items[i % 5].proposal, proposal_revision=uuid7()))
+        for i in range(250)
+    )
+    many_result = await screen(s, replace(batch, comparisons=many))
+    assert many_result
+    assert many_result.eligible == tuple(
+        item.proposal.proposal_revision for i, item in enumerate(many) if i % 5 in (1, 4)
+    )
+    assert len(many_result.unresolved) == 100
+    # The other device changes the last dependency before delivery.
+    snapshot = await _retained(other_session, grant, keys)
+    entry = next(e for e in snapshot.entries if e.revision == active)
+    correction = store.Change(
+        request=uuid7(),
+        permission=grant,
+        expected=revision,
+        target=entry.ref,
+        declaration=entry.declaration.model_copy(update={"value": uuid7()}),
+        confirm_erasure=False,
+    )
+    new = await _persist(other_session, correction, keys)
+    assert await screen(s, batch) is None
+    fresh = replace(
+        batch,
+        version=uuid7(),
+        comparisons=tuple(
+            replace(item, proposal=replace(item.proposal, knowledge_revision=new)) for item in items
+        ),
+    )
+    assert await screen(s, fresh) is None
+    valid = replace(
+        fresh,
+        comparisons=tuple(
+            replace(item, findings=(store.Finding(new, "compatible"),))
+            for item in fresh.comparisons
+        ),
+    )
+    assert await screen(s, valid) == store.Selection(tuple(ids), frozenset())
+    pause = await _health_choice(other_session, "pause", grant)
+    with pytest.raises(MemoryConflictError):
+        await screen(s, valid, checks=())
+    assert len((await _retained(s, pause, keys)).entries) == 3
+    resume = await _health_choice(other_session, "resume", pause)
+    with pytest.raises(MemoryConflictError):
+        await screen(s, valid, checks=())
+    await _health_choice(other_session, "revoke", resume)
+    with pytest.raises(MemoryConflictError):
+        await screen(s, valid, checks=())
+    async with s.factory.begin() as db:
+        assert not await db.scalar(select(HealthStatement))
+        assert not await db.scalar(select(HealthReceipt))
+        # owner_scene seeds exactly one agenda question for each synthetic account.
+        assert set((await db.scalars(select(Turn.turn_ref))).all()) == {
+            s.origin.turn,
+            stranger.origin.turn,
+        }
+        assert not await db.scalar(select(Rule))
+
+
+async def test_protected_screen_matches_individual_cuts_across_uncovered_windows(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory import health_constraints as policy
+
+    s = scene
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    grant = await _health_choice(s, "grant", None)
+    first = _protected_change(grant)
+    assert first.declaration
+    span = first.declaration.model_copy(
+        update={
+            "mode": "intermittent",
+            "end": BASE + DAY,
+            "subsequent": ((BASE + 2 * DAY, BASE + 3 * DAY),),
+        }
+    )
+    version = await _persist(s, first.model_copy(update={"declaration": span}), keys)
+    later = _protected_change(grant)
+    assert later.declaration
+    uncertain = later.declaration.model_copy(
+        update={"mode": "unknown_end", "start": BASE + 4 * DAY}
+    )
+    head = await _persist(
+        s, later.model_copy(update={"declaration": uncertain, "expected": version}), keys
+    )
+    comparisons = []
+    for offset in range(-1, 6):
+        at = BASE + offset * DAY
+        query = policy.Proposal(grant, uuid7(), uuid7(), at, at + DAY, head)
+        comparisons.append(
+            store.Comparison(
+                query,
+                True,
+                (store.Finding(version, "incompatible"), store.Finding(head, "compatible")),
+            )
+        )
+    batch = store.Alternatives(
+        s.ctx.principal.account_ref, s.ctx.self_person_ref, uuid7(), uuid7(), tuple(comparisons)
+    )
+    async with s.factory.begin() as db:
+        results = [
+            await store.assess(
+                db,
+                s.ctx,
+                3600,
+                item.proposal,
+                keys=keys,
+                purpose="health_proposals",
+                recipient="self",
+                comparison=item,
+            )
+            for item in comparisons
+        ]
+        assert results == [
+            "NO_APPLICABLE_RULE",
+            "EXCLUDE",
+            "NO_APPLICABLE_RULE",
+            "EXCLUDE",
+            "NO_APPLICABLE_RULE",
+            "UNKNOWN",
+            "UNKNOWN",
+        ]
+        ids = [item.proposal.proposal_revision for item in comparisons]
+        selected = await store.screen(
+            db,
+            s.ctx,
+            3600,
+            batch,
+            keys=keys,
+            purpose="health_proposals",
+            recipient="self",
+            limit=len(ids),
+            current=lambda b: b == batch,
+        )
+        assert selected == store.Selection((ids[0], ids[2], ids[4]), frozenset(ids[5:]))
+
+
+async def test_protected_restore_requires_the_latest_manifest_at_equal_generation(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.retrieval import recover_cut
+    from dante.modules.memory import habit_store
+
+    s = scene
+    chat = uuid7()
+    await _save_time(s, "In ufficio pranzo alle 12", chat)
+    await _change_origin(s, chat, "delete")
+    grant = await _health_choice(s, "grant", None)
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    await _persist(s, _protected_change(grant), keys)
+
+    async def external() -> Checkpoint:
+        async with s.factory.begin() as db:
+            head = await locked(db, s.ctx)
+            return Checkpoint(
+                head.account_ref,
+                head.self_person_ref,
+                head.memory_generation,
+                head.memory_revision,
+                "COMMITTED",
+                await manifest(db, s.ctx),
+            )
+
+    pending = await external()
+    async with _physical_copy(s) as previous:
+        revoked = await _health_choice(s, "revoke", grant)
+        trusted = await external()
+        assert trusted != pending
+        assert replace(pending, manifest=trusted.manifest) == trusted
+        async with previous.session_factory.begin() as db:
+            assert await db.scalar(select(HealthStatement))
+            assert await manifest(db, s.ctx) == pending.manifest
+            for cut in (None, replace(trusted, status="PREPARED"), trusted):
+                with pytest.raises(MemoryConflictError):
+                    await rebuild(db, s.ctx, now=BASE, independent=cut)
+                with pytest.raises(MemoryConflictError):
+                    await recover_cut(db, s.ctx, s.chat, independent=cut)
+
+    async with _physical_copy(s) as current:
+        for _ in range(2):
+            async with current.session_factory.begin() as db:
+                with pytest.raises(MemoryConflictError):
+                    await rebuild(db, s.ctx, now=BASE, independent=trusted, pending=pending)
+                for invalid in (None, replace(trusted, status="PREPARED")):
+                    with pytest.raises(MemoryConflictError):
+                        await recover_cut(db, s.ctx, s.chat, independent=invalid)
+                await recover_cut(db, s.ctx, s.chat, independent=trusted)
+                (saved,) = await habit_store.current(db, await locked(db, s.ctx))
+                assert saved.minute == 720
+                assert await habit_store.origin(db, saved) is None
+                assert (await permissions.state(db, s.ctx)).revision == revoked
+                with pytest.raises(MemoryConflictError):
+                    await store.review(db, s.ctx, 3600, grant, keys)
+                assert not await db.scalar(select(HealthStatement))
+                assert not await db.scalar(select(HealthReceipt))
+                assert await manifest(db, s.ctx) == trusted.manifest
+            await current.engine.dispose()
+
+
+async def test_protected_screen_recomputes_chains_and_independent_support(scene: Scenario) -> None:
+    from dante.modules.intelligence.application.automation import Cause
+    from dante.modules.memory import health_constraints as policy
+    from dante.modules.memory.contributions import Scope
+    from dante.modules.memory.source_derivations import Entry, Lineage, Ref, Role
+    from dante.modules.memory.source_identity import Cut
+
+    s = scene
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    grant = await _health_choice(s, "grant", None)
+    revision = await _persist(s, _protected_change(grant), keys)
+    person = s.ctx.self_person_ref
+    account = s.ctx.principal.account_ref
+    work, producer = uuid7(), uuid7()
+    scope = Scope(account, person, 1, work)
+    cut = Cut(scope, uuid7(), grant, True)
+
+    def source(*needs: Entry, copy: bool = False) -> Entry:
+        role = Role.LINK if copy else Role.DERIVED if needs else Role.ORIGINAL
+        return Entry(cut, producer, Ref(uuid7(), uuid7()), role, frozenset(r.ref for r in needs))
+
+    a, b, other = source(), source(), source()
+    combined = source(a, b)
+    summary = source(combined, copy=True)
+    index = source(summary)
+    estimate = source(index)
+    echo = source(estimate)
+    chain = (combined, summary, index, estimate, echo)
+    live = cut
+
+    def observe(rows: tuple[Entry, ...], version: Cut) -> store.Comparison:
+        graph = Lineage(
+            version,
+            (replace(row, cut=version) for row in rows),
+            current=lambda c: c == live,
+            limit=20,
+        )
+        query = policy.Proposal(grant, work, version.revision, BASE, BASE + DAY, revision)
+        return store.Comparison(
+            query,
+            True,
+            (
+                store.Finding(revision, "incompatible", combined.ref),
+                store.Finding(revision, "incompatible", echo.ref),
+                store.Finding(revision, "compatible", other.ref),
+            ),
+            graph,
+        )
+
+    async def read(item: store.Comparison) -> store.Selection | None:
+        batch = store.Alternatives(account, person, uuid7(), uuid7(), (item,))
+        async with s.factory.begin() as db:
+            return await store.screen(
+                db,
+                s.ctx,
+                3600,
+                batch,
+                keys=keys,
+                purpose="health_proposals",
+                recipient="self",
+                limit=1,
+                current=lambda actual: actual == batch,
+            )
+
+    unknown = store.Selection((), frozenset({work}))
+    original = observe((a, b, other, *chain), cut)
+    assert original.lineage
+    assert original.lineage.feedback(echo.ref) == Cause.DERIVED
+    assert await read(original) == unknown
+    # The source expires after the three findings but before publication.
+    checks = iter((True, True, True, True, True, False))
+    expiring = Lineage(cut, (a, b, other, *chain), current=lambda _: next(checks), limit=20)
+    assert await read(replace(original, lineage=expiring)) is None
+    assert await read(replace(original, lineage=None)) is None
+    assert await read(replace(original, findings=(store.Finding(revision, "compatible"),))) is None
+    for wrong in (
+        replace(cut, purpose=uuid7()),
+        replace(cut, scope=replace(scope, account=uuid7())),
+        replace(cut, scope=replace(scope, person=uuid7())),
+        replace(cut, scope=replace(scope, work=uuid7())),
+        replace(cut, revision=uuid7()),
+    ):
+        live = wrong
+        mismatch = observe((other,), wrong)
+        assert await read(replace(original, lineage=mismatch.lineage)) is None
+    for missing, kept in ((a, b), (b, a)):
+        live = replace(cut, revision=uuid7())
+        after = observe((*chain, kept, other), live)
+        assert after.lineage
+        assert after.lineage.feedback(echo.ref) == Cause.UNKNOWN
+        assert not any(after.lineage.admits(row.ref) for row in chain)
+        assert await read(original) is None
+        assert await read(after) == store.Selection((work,), frozenset())
+        live = replace(live, revision=uuid7())
+        revised = replace(missing, ref=replace(missing.ref, version=uuid7()))
+        last = observe((kept, revised, *chain), live)
+        assert await read(after) is None
+        assert await read(last) == unknown
+        assert last.lineage
+        assert last.lineage.admits(revised.ref)
+        assert not last.lineage.admits(missing.ref)
+    live = replace(live, revision=uuid7())
+    independent = observe((a, b, *chain), live)
+    assert await read(independent) == store.Selection((), frozenset())
+    assert await _health_choice(s, "revoke", grant)
+    with pytest.raises(MemoryConflictError):
+        await read(independent)

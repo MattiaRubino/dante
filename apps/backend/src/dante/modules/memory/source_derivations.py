@@ -81,7 +81,7 @@ class Lineage:
     ) -> None:
         self.cut = cut
         self._current = current
-        self._check()
+        self.ensure_current()
         if type(limit) is not int or limit < 1:
             raise ValueError("lineage budget")
         self._rows: dict[Ref, Entry] = {}
@@ -109,15 +109,20 @@ class Lineage:
                 continue
             live.add(ref)
         self._live = frozenset(live)
-        self._check()
+        self.ensure_current()
 
-    def _check(self) -> None:
-        if not self.cut.complete or not self._current(self.cut):
+    def ensure_current(self) -> None:
+        if not self.cut.complete or self._current(self.cut) is not True:
             raise PermissionError("stale lineage")
+
+    def admits(self, ref: Ref) -> bool:
+        """Check exact dependency closure in constant time after the initial traversal."""
+        self.ensure_current()
+        return ref in self._live
 
     def roots(self, ref: Ref) -> frozenset[Ref]:
         """A missing or revised prerequisite invalidates the entire dependent chain."""
-        self._check()
+        self.ensure_current()
         if ref not in self._live:
             return frozenset()
         pending = [ref]
@@ -133,12 +138,12 @@ class Lineage:
                 result.add(node)
             else:
                 pending.extend(row.requires)
-        self._check()
+        self.ensure_current()
         return frozenset(result)
 
     def supports(self, alternatives: tuple[tuple[Ref, frozenset[Ref]], ...]) -> frozenset[UUID]:
         """Each independently sufficient group binds every prerequisite by revision."""
-        self._check()
+        self.ensure_current()
         groups: list[Evidence] = []
         for source, necessary in alternatives:
             if source not in self._live or not necessary <= self._live:
@@ -148,16 +153,16 @@ class Lineage:
                 Evidence(source.record, root.record, required) for root in self.roots(source)
             )
         result = surviving(groups, frozenset(r.record for r in self._live))
-        self._check()
+        self.ensure_current()
         return result
 
     def feedback(self, ref: Ref) -> Cause:
         """A read cannot mint a new user gesture, including a rendering of an original."""
-        self._check()
+        self.ensure_current()
         return Cause.DERIVED if ref in self._live else Cause.UNKNOWN
 
     def removal(self, producer: UUID, *, link: Ref | None = None) -> Removal:
-        self._check()
+        self.ensure_current()
         if link is not None:
             row = self._rows.get(link)
             if row is None or row.producer != producer or row.role is not Role.LINK:
@@ -167,7 +172,7 @@ class Lineage:
         for row in self._rows.values():
             if row.producer == producer:
                 owned[row.role].add(row.ref)
-        self._check()
+        self.ensure_current()
         return Removal(
             self.cut,
             producer,

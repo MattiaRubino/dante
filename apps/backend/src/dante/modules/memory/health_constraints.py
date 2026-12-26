@@ -128,6 +128,11 @@ async def assess(
     snapshot = await read(db, ctx, proposal)
     await health_permission.require_grant(db, ctx, proposal.permission)
     await require_interactive(db, ctx, idle, lock=True)
+    return evaluate(ctx, proposal, snapshot)
+
+
+def evaluate(ctx: DanteContext, proposal: Proposal, snapshot: Snapshot | None) -> Result:
+    """Apply the same decision table to a checked snapshot, alone or in a batch."""
     if snapshot is None:
         return "UNAVAILABLE"
     if snapshot.account != ctx.principal.account_ref or snapshot.person != ctx.self_person_ref:

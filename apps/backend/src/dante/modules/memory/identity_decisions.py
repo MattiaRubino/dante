@@ -1,0 +1,184 @@
+"""Private identity decisions for a typed native owner, never a global alias registry."""
+
+from dataclasses import dataclass, replace
+from typing import Protocol
+from uuid import UUID, uuid7
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.context.contracts import DanteContext
+from dante.modules.chat.access import require_interactive
+
+from .owner import MemoryConflictError, locked
+from .source_identity import Card, Cut, Key, Link, References
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Withdrawal:
+    cut: Cut
+    request: UUID
+    proof: UUID
+
+
+type Decision = Link | Withdrawal
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Population:
+    """One complete validity slice. Proofs on a single link are jointly necessary."""
+
+    cut: Cut
+    cards: tuple[Card, ...]
+    links: tuple[Link, ...]
+    evidence: frozenset[UUID]
+
+
+class NativeOwner(Protocol):
+    """Server-only port. Validate scope, purpose, original records and mandate here.
+
+    Use the caller's transaction throughout. Advance the revision on any change
+    of access, membership, evidence or applicability, including time boundaries.
+    """
+
+    async def read(self, db: AsyncSession, expected: Cut) -> Population: ...
+
+    async def receipt(self, db: AsyncSession, expected: Cut, key: UUID) -> Decision | None: ...
+
+    async def commit_change(self, db: AsyncSession, change: Decision, updated: Population) -> bool:
+        """CAS on change.cut, record decision + receipt and invalidate dependents together."""
+        ...
+
+    async def publish(
+        self, db: AsyncSession, expected: Cut, representatives: dict[Key, Key]
+    ) -> bool:
+        """CAS the derived index. Representatives are never native write addresses."""
+        ...
+
+
+async def _admit(db: AsyncSession, ctx: DanteContext, idle: int, expected: Cut) -> None:
+    await require_interactive(db, ctx, idle)
+    scope = expected.scope
+    if not expected.complete or (scope.account, scope.person) != (
+        ctx.principal.account_ref,
+        ctx.self_person_ref,
+    ):
+        raise MemoryConflictError
+    # Covers even disconnected components with no decision rows yet.
+    owner = await locked(db, ctx)
+    if scope.generation != owner.memory_generation:
+        raise MemoryConflictError
+
+
+def _validate(value: Population, limit: int, *, withdrawing: bool) -> None:
+    if type(limit) is not int or len(value.cards) + len(value.links) > limit:
+        raise ValueError("reference budget")
+    pairs: set[tuple[Key, Key]] = set()
+    seen: set[UUID] = set()
+    for item in value.cards:
+        if item.cut != value.cut:
+            raise MemoryConflictError
+    for edge in value.links:
+        pair = min(edge.left, edge.right), max(edge.left, edge.right)
+        if (
+            edge.cut != value.cut
+            or pair in pairs
+            or edge.decision in seen
+            or not edge.proofs
+            or (not edge.proofs <= value.evidence and (edge.same or not withdrawing))
+        ):
+            raise MemoryConflictError
+        pairs.add(pair)
+        seen.add(edge.decision)
+
+
+def _projection(value: Population, limit: int) -> References:
+    _validate(value, limit, withdrawing=False)
+    return References(
+        value.cut,
+        value.cards,
+        value.links,
+        evidence=value.evidence,
+        current=lambda cut: cut == value.cut and cut.complete,
+        limit=limit,
+    )
+
+
+async def apply(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    native: NativeOwner,
+    change: Decision,
+    *,
+    limit: int,
+) -> bool:
+    """An exact replay is a no-op, never an assertion that the old relation still holds."""
+    expected = change.cut
+    await _admit(db, ctx, idle, expected)
+    key = change.request if isinstance(change, Withdrawal) else change.decision
+    if not isinstance(key, UUID):
+        raise MemoryConflictError
+    value = await native.read(db, expected)
+    if replace(value.cut, revision=expected.revision) != expected:
+        raise MemoryConflictError
+    prior = await native.receipt(db, expected, key)
+    if prior is not None:
+        if prior != change:
+            raise MemoryConflictError
+        await require_interactive(db, ctx, idle, lock=True)
+        return False
+    if value.cut != expected:
+        raise MemoryConflictError
+    _validate(value, limit, withdrawing=isinstance(change, Withdrawal))
+    evidence = value.evidence
+    if isinstance(change, Withdrawal):
+        if change.proof not in evidence:
+            raise MemoryConflictError
+        evidence = evidence - {change.proof}
+        # A separation veto cannot be lifted implicitly. Withhold an unresolved
+        # population until its native owner has requalified the separation.
+        links = tuple(
+            item for item in value.links if change.proof not in item.proofs or not item.same
+        )
+    else:
+        links = (*value.links, change)
+    cut = replace(expected, revision=uuid7())
+    updated = Population(
+        cut,
+        tuple(replace(card, cut=cut) for card in value.cards),
+        tuple(replace(edge, cut=cut) for edge in links),
+        evidence,
+    )
+    if isinstance(change, Link):
+        _projection(updated, limit)
+    await require_interactive(db, ctx, idle, lock=True)
+    if not await native.commit_change(db, change, updated):
+        raise MemoryConflictError
+    return True
+
+
+async def rebuild(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    native: NativeOwner,
+    expected: Cut,
+    *,
+    limit: int,
+) -> None:
+    """Treat a delayed job as a request to reread. Never publish its old payload."""
+    await _admit(db, ctx, idle, expected)
+    value = await native.read(db, expected)
+    if value.cut != expected:
+        raise MemoryConflictError
+    view = _projection(value, limit)
+    representatives: dict[Key, Key] = {}
+    for card in value.cards:
+        if card.key not in representatives:
+            group = view.bind(frozenset({card.key}))
+            if not group:
+                raise MemoryConflictError
+            representatives.update(dict.fromkeys(group, min(group)))
+    await require_interactive(db, ctx, idle, lock=True)
+    if not await native.publish(db, expected, representatives):
+        raise MemoryConflictError

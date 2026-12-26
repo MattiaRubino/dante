@@ -75,6 +75,8 @@ La gestione personale resta possibile in pausa per consultazione ed eliminazione
 
 Il confronto locale lega le prove alla versione della singola voce e alla proposta completa, compresa la revisione della raccolta. Prove discordanti sulla stessa revisione producono conflitto. L’assenza di prove su un intervallo rilevante lascia il risultato incerto. Una correzione invalida la proposta precedente. Restano da qualificare ingresso e proiezioni effettive, gestione delle chiavi, rotazione, custodia indipendente e ritiro dalle copie secondo il 47.
 
+Per [più proposte](../../../workstreams/44-implementation-plan/registro.md#rilettura-personale) leggere e aprire la raccolta una sola volta nella transazione. Una prova diretta è distinta da un esito derivato. Per quest’ultimo il produttore locale lega la revisione delle prove alla proposta, alla persona e al permesso. La chiusura delle dipendenze si calcola una volta, poi si controlla l’appartenenza di ogni riferimento con la sua versione. Se nessuna prova valida rimane su una voce applicabile, sospendere il giudizio. Una popolazione incompleta o superata impedisce la restituzione dell’insieme. Verificare anche la copia con generazione ordinaria identica e permesso precedente al ritiro.
+
 ## Versioni e prova
 
 Per un proprietario nuovo, adottare identità stabile e stati revisionati con vincolo univoco (U, id, versione). Registrare predecessore dello stesso aggregato, istante accettato, posizione nella sequenza e tipo di cambiamento. La validità del mondo è un punto, un intervallo o una regola civile esplicita. La validità della versione per ricostruzioni è delimitata dalla sua sostituzione. Per una rettifica parziale preservare i segmenti esterni. Una nuova misura crea un’identità diversa. Per oggetti con storia autonoma già presente riusare il loro riferimento materiale.
@@ -119,6 +121,8 @@ Definire per ogni nuova famiglia tempi effettivi, responsabile, esportazione, fi
 <a id="d1"></a>
 
 ## D1 · Rendere il dato indipendente dalla conversazione
+
+Per il [Profilo](../../../workstreams/44-implementation-plan/registro.md#rilettura-personale) risolvere insieme le coppie esatte di voce e revisione già ammesse. Risalire una sola volta dal ramo corrente di ogni conversazione pertinente. La contesa su un’origine non deve ritardare la lettura delle altre né far sparire un valore personale. In assenza di voci non interrogare le origini.
 
 [Decisione](../45-personal-knowledge-hld/02-decisioni.md#d1) · [K03, K04, K09](01-contratti.md) · [Verifiche](03-accettazione.md#d1) · [Consegna](../../../workstreams/44-implementation-plan/chiusura-ai-conoscenza.md#d1)
 
