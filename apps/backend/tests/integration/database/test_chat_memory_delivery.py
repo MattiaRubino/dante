@@ -264,6 +264,26 @@ async def test_profile_draft_cannot_overwrite_chat_time_or_restore_a_removed_sta
             )
 
 
+async def group_control(
+    client: httpx2.AsyncClient, page: MemoryPage, control: DeclarationControl
+) -> MemoryPage:
+    command = MemoryChange(
+        request=uuid7(),
+        expected=page.revision,
+        zone=page.zone,
+        action="DECLARATION",
+        control=control,
+        confirm_erasure=True,
+    )
+    response = await client.post(
+        "memory/change", json=command.model_dump(mode="json", exclude_unset=True)
+    )
+    assert response.status_code == 200, response.text
+    current = await profile(client)
+    assert current.revision != page.revision
+    return current
+
+
 async def exchange_turn(
     client: httpx2.AsyncClient, q: ChatSend, *, changed: bool = False
 ) -> tuple[ChatReceipt, str]:
@@ -288,6 +308,53 @@ def message(question: str, prior: ChatReceipt | None = None) -> ChatSend:
         head=head,
         parent=head,
     )
+
+
+async def test_withdraw_local_projection_never_replays_previous_value(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    packets: list[ChatRequest] = []
+
+    async def unexpected(packet: ChatRequest) -> ChatResponse:
+        packets.append(packet)
+        raise AssertionError("local projection cannot dispatch")
+
+    monkeypatch.setattr(home, "exchange", unexpected)
+    async with clients(scene) as (client, other):
+        await exchange_turn(client, message("In ufficio pranzo alle 12"))
+        query = message("A che ora pranzo in ufficio?")
+        original, answer = await exchange_turn(client, query)
+        assert "12:00" in answer
+        current = await profile(other)
+        assert current.declarations
+        assert [v.minute for v in current.declarations.items] == [720]
+        for control in (
+            DeclarationControl(operation="BLOCK_HABITS"),
+            DeclarationControl(operation="UNBLOCK_HABITS"),
+        ):
+            current = await group_control(other, current, control)
+            assert current.declarations
+            assert not current.declarations.items
+            assert current.declarations.habits_blocked == (control.operation == "BLOCK_HABITS")
+            for viewer in (client, other):
+                page = await viewer.post("chat/window", json={"id": str(query.id)})
+                assert page.status_code == 200
+                assert page.headers["cache-control"] == "no-store"
+                assert "12:00" not in page.text
+            replay, answer = await exchange_turn(client, query)
+            assert replay == original
+            assert "12:00" not in answer
+            _, fresh = await exchange_turn(other, message(query.question))
+            assert "12:00" not in fresh
+            assert await profile(client) == current
+        async with scene.factory.begin() as db:
+            row = await db.get(ChatTurnRow, original.turn)
+            assert row
+            assert "12:00" not in (row.answer or "")
+            assert not row.timeline_action
+            assert not row.proposal_revision
+            assert not await db.scalar(select(ChatAttemptRow))
+        assert not packets
 
 
 async def test_course_level_and_presence_do_not_follow_from_account_fields(
@@ -618,6 +685,12 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
             if paid and probe in profiles
             else [
                 *profiles,
+                "withdraw-before",
+                "withdraw-during",
+                "withdraw-returned",
+                "withdraw-before-en",
+                "withdraw-during-en",
+                "withdraw-returned-en",
                 "race",
                 "missing",
                 "revoked",
@@ -896,6 +969,7 @@ async def test_structured_delivery(
 
     from dante.modules.chat import move_receipt, service
     from dante.modules.chat.diagnostics import Signal, record
+    from dante.modules.chat.ledger import Ledger
     from dante.modules.intelligence import home_gateway
     from dante.modules.intelligence.application.interpretation_profiles import Profile
     from dante.modules.temporal.availability import personal_day
@@ -914,6 +988,43 @@ async def test_structured_delivery(
     language = "en" if case.endswith("-en") else "it"
     en = language == "en"
     case = case.removesuffix("-en")
+    blocked = case.startswith("withdraw-")
+    withdrawals: list[MemoryPage] = []
+
+    async def revoke() -> None:
+        assert not withdrawals
+        assert not live
+        updated = await group_control(other, before, DeclarationControl(operation="BLOCK_PERIODS"))
+        if case == "withdraw-returned":
+            # Restoring the same permission must not renew an old calculation.
+            updated = await group_control(
+                other, updated, DeclarationControl(operation="UNBLOCK_PERIODS")
+            )
+            assert updated.revision != before.revision
+        withdrawals.append(updated)
+
+    if case == "withdraw-before":
+        from dante.modules.intelligence.contracts.model_access import ProviderInvocationRequest
+
+        claim = Ledger.claim
+
+        async def withdraw_at_claim(ledger: Ledger, request: ProviderInvocationRequest) -> bool:
+            await revoke()
+            return await claim(ledger, request)
+
+        monkeypatch.setattr(Ledger, "claim", withdraw_at_claim)
+    if case == "withdraw-returned":
+        from dante.modules.intelligence.application.dialogue import Answer
+
+        execute = service.execute
+
+        async def withdraw_after_response(ledger: Ledger) -> Answer:
+            result = await execute(ledger)
+            assert result.reason == "published"
+            await revoke()
+            return result
+
+        monkeypatch.setattr(service, "execute", withdraw_after_response)
     queries = {
         "availability": (
             "Find 45 consecutive minutes tomorrow from 3 pm to 6 pm. Do not move anything."
@@ -1029,6 +1140,7 @@ async def test_structured_delivery(
                 str(NEXT),
             )
         )
+        assert body["input"] == [{"role": "user", "content": text}]
         wire = json.loads(text)
         assert wire["profile"] == kind
         anchors = []
@@ -1049,6 +1161,8 @@ async def test_structured_delivery(
         packets.append(packet)
         if live:
             return await actual(packet)
+        if case == "withdraw-during":
+            await revoke()
         if case == "race":
             await exchange_turn(other, message("Per Ceramica preferisco 25 minuti"))
         if case == "missing":
@@ -1115,11 +1229,30 @@ async def test_structured_delivery(
         assert not packets
         cmd = message(query, prior).model_copy(update={"language": language})
         await lose_response(client, "chat/send", cmd.model_dump(mode="json"))
-        if case == "race":
+        if case == "race" or blocked:
             replay = await client.post("chat/send", json=cmd.model_dump(mode="json"))
             assert replay.status_code == 200
             receipt = ChatReceipt.model_validate(replay.json())
             assert receipt.state == "stopped"
+            if blocked:
+                assert not receipt.timeline_changed
+                assert "X-Dante-Chat-Sync" not in replay.headers
+                for viewer in (client, other):
+                    page = await viewer.post("chat/window", json={"id": str(cmd.id)})
+                    assert page.status_code == 200
+                    assert page.headers["cache-control"] == "no-store"
+                    last = page.json()["turns"][-1]
+                    assert last["id"] == str(receipt.turn)
+                    assert last["answer"] is None
+                    assert last["status"] == "stopped"
+                recovered = await client.post(
+                    "chat/outcome", json={"id": str(cmd.id), "request": str(cmd.request)}
+                )
+                assert recovered.status_code == 200
+                assert recovered.headers["cache-control"] == "no-store"
+                assert recovered.json()["turn_state"] == "stopped"
+                assert recovered.json()["sync"] == []
+                assert recovered.json()["parts"] == []
             answer = ""
         else:
             receipt, answer = await exchange_turn(client, cmd)
@@ -1147,7 +1280,27 @@ async def test_structured_delivery(
                 "series": Signal.P2_INVALID,
                 "rollback": Signal.P2_CONFLICT,
             }
-            assert signals == [expected.get(case, Signal.P2_MATCH)]
+            assert signals == [Signal.P2_STALE if blocked else expected.get(case, Signal.P2_MATCH)]
+            if blocked:
+                assert withdrawals == [after]
+                assert not after.entries
+                assert before.declarations
+                assert after.declarations
+                assert after.declarations.periods_blocked == (case != "withdraw-returned")
+                assert after.declarations.items == before.declarations.items
+                assert [v.minute for v in after.declarations.items] == [780]
+                assert row.answer is None
+                assert not row.timeline_action
+                assert not row.proposal_revision
+                assert not row.availability_receipt
+                assert not await db.scalar(
+                    select(MemoryReceiptRow).where(MemoryReceiptRow.request_ref == cmd.request)
+                )
+                if case == "withdraw-before":
+                    assert not packets
+                    assert not attempts
+                    assert row.charge == 0
+                    return
             if case in {"disabled", "capacity"}:
                 if case == "capacity":
                     assert not row.timeline_action
@@ -1163,6 +1316,9 @@ async def test_structured_delivery(
             assert attempt.outcome == "completed"
             assert attempt.route == manifest.digest
             assert attempt.charge > 0
+            if blocked:
+                assert row.charge == attempt.charge
+                return
             if live:
                 print(  # noqa: T201
                     "HOME_PROFILE",

@@ -411,31 +411,38 @@ async def test_duration_after_quoted_example(
 
 
 @pytest.mark.parametrize(
-    ("month", "day", "it", "en"),
+    ("month", "days", "it", "en"),
     [
         (
             3,
-            28,
+            {2026: 29, 2027: 28},
             "Con il cambio dell\u2019ora, questo orario non esiste. Quale altro orario vuoi usare?",
             "The clock change skips this time. What other time would you like to use?",
         ),
         (
             10,
-            31,
+            {2026: 25, 2027: 31},
             "Con il cambio dell\u2019ora, questo orario si verifica due volte. Intendi la prima o la seconda?",
             "This time occurs twice when the clocks change. Do you mean the first or the second?",
         ),
     ],
 )
+@pytest.mark.parametrize("year", [2026, 2027])
 async def test_clock_change_clarification(
     home: Scenario,
+    year: int,
     month: int,
-    day: int,
+    days: dict[int, int],
     it: str,
     en: str,
 ) -> None:
-    home.at = datetime(2027, month, day, 0, 0, tzinfo=UTC) - 240 * MIN
-    occupied = datetime(2027, month, day, 14, tzinfo=UTC)
+    from dante.platform.time import local_day_utc_bounds
+
+    day = days[year]
+    occupied = datetime(year, month, day, 14, tzinfo=UTC)
+    left, right = local_day_utc_bounds(occupied.date(), home.ctx.effective_zone_id)
+    assert right - left == timedelta(hours=23 if month == 3 else 25)
+    home.at = datetime(year, month, day, 0, 0, tzinfo=UTC) - 240 * MIN
     await TemporalActivityApplication(home.factory).create_activity_with_schedule(
         self_person_ref=home.ctx.self_person_ref,
         life_area_ref=ensure_test_life_area(home.db, home.ctx.self_person_ref),

@@ -51,6 +51,8 @@
 
 ## Apprendimento · numeri, scelte e astensione
 
+In PK100 usare un esito finale attestato. Ripetere con e senza intervalli di pratica documentati e verificare che cambino solo le misure del tempo. Trasformare invece quell’esito in sessione aperta riduce a sei gli esiti definiti sulle stesse otto occasioni. Mantenere distinti il contratto di calcolo e il collegamento di ciascuna fonte a quell’esito.
+
 | Caso | Preparazione e azione | Risultato osservabile | Contratto |
 |---|---|---|---|
 | PK100 | Riprodurre le otto occasioni di K35 e togliere poi la prova dell’inventario completo | Prima mediana 30, esiti noti 7/8 e da 5 a 6 completamenti. Dopo niente tasso generale | K35 |

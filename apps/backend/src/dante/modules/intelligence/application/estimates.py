@@ -31,6 +31,7 @@ class Guidance:
 class State(StrEnum):
     COMPLETE = "complete"
     NOT_PERFORMED = "not_performed"
+    INTERRUPTED = "interrupted"  # Attested final outcome, never inferred from a pause.
     UNVERIFIED = "unverified"
     OPEN = "open"
     EXCLUDED = "excluded"
@@ -101,9 +102,14 @@ class Observation:
             raise ValueError("missing origin or revision")
         utc(self.received)
         utc(self.event)
-        if self.state == State.COMPLETE:
+        if self.state == State.INTERRUPTED:
+            if not self.basis:
+                raise ValueError("interruption needs a final outcome")
+            if not self.active and not self.occupied:
+                return
+        if self.state in {State.COMPLETE, State.INTERRUPTED}:
             if not self.active or not self.occupied or not self.basis:
-                raise ValueError("completion needs explicit measurement")
+                raise ValueError("incomplete recording evidence")
             if minutes(self.active + self.occupied) != minutes(self.occupied):
                 raise ValueError("active outside occupation")
             if any(s.end > utc(self.received) for s in self.occupied + self.active):
@@ -129,10 +135,15 @@ class Estimate:
     question: str = "active duration per completed opportunity"
     unit: str = "minute"
     use_limit: str = "descriptive_only"
+    interrupted: int = 0
+    opened: int = 0
+    unverified: int = 0
+    # Without a closed inventory an unobserved opportunity cannot be counted.
+    absent: int | None = None
 
     @property
     def resolved(self) -> int:
-        return self.observed + self.not_performed
+        return self.observed + self.not_performed + self.interrupted
 
     @property
     def coverage(self) -> Fraction | None:
@@ -140,7 +151,10 @@ class Estimate:
 
     @property
     def completions(self) -> tuple[int, int | None]:
-        return self.observed, None if self.expected is None else self.expected - self.not_performed
+        upper = (
+            None if self.expected is None else self.expected - self.not_performed - self.interrupted
+        )
+        return self.observed, upper
 
 
 def estimate(
@@ -171,7 +185,7 @@ def estimate(
     if ambiguous:
         raise ValueError("ambiguous revision")
     sample = []
-    excluded = negative = missing = 0
+    excluded = negative = interrupted = opened = unverified = 0
     active: list[Span] = []
     occupied: list[Span] = []
     ids: set[UUID] = set()
@@ -188,14 +202,21 @@ def estimate(
             excluded += 1
             continue
         ids.add(ref)
-        if r.state == State.COMPLETE:
-            sample.append(minutes(r.active))
+        if r.state in {State.COMPLETE, State.INTERRUPTED}:
+            if r.state == State.COMPLETE:
+                sample.append(minutes(r.active))
+            else:
+                interrupted += 1
             active.extend(r.active)
             occupied.extend(r.occupied)
         elif r.state == State.NOT_PERFORMED:
             negative += 1
+        elif r.state == State.OPEN:
+            opened += 1
+        elif r.state == State.UNVERIFIED:
+            unverified += 1
         else:
-            missing += 1
+            raise ValueError("unsupported observation state")
     total = None
     if population and population.need == cohort.revision and not population.counter:
         size = population.count()
@@ -208,12 +229,12 @@ def estimate(
             and not withdrawn.intersection(population.support)
         ):
             total = size
-            missing += size - len(ids)
+    absent = None if total is None else total - len(ids)
     return Estimate(
         cohort,
         now,
         len(sample),
-        missing,
+        opened + unverified + (absent or 0),
         negative,
         excluded,
         total,
@@ -222,4 +243,8 @@ def estimate(
         minutes(tuple(active)),
         minutes(tuple(occupied)),
         tuple(stamps),
+        interrupted=interrupted,
+        opened=opened,
+        unverified=unverified,
+        absent=absent,
     )

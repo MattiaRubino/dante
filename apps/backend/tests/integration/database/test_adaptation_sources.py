@@ -38,14 +38,21 @@ END = START + 60 * MIN
 DAY = timedelta(days=1)
 
 
-async def create(s: Scenario, op: str, start: datetime = START) -> NativeRef:
+async def create(
+    s: Scenario,
+    op: str,
+    start: datetime = START,
+    *,
+    parts: tuple[str, ...] = ("Part",),
+    length: int = 60,
+) -> NativeRef:
     result = await TemporalAuthoringApplication(s.factory).create_activity(
         self_person_ref=s.ctx.self_person_ref,
         operation_id=op,
         title="Focus",
-        placement=AbsoluteIntervalPlacement(starts_at=start, ends_at=start + 60 * MIN),
-        planned_slices=(None,),
-        planned_slice_names=("Part",),
+        placement=AbsoluteIntervalPlacement(starts_at=start, ends_at=start + length * MIN),
+        planned_slices=(None,) * len(parts),
+        planned_slice_names=parts,
         session_capture_mode="record_and_live",
     )
     return result.item.subject_native_ref
@@ -158,12 +165,14 @@ async def test_real_correction_replaces_paused_duration_and_stop_blocks_delivery
             await describe_recordings(db, s.ctx, request, grant=grant)
 
 
+@pytest.mark.parametrize("parts", [("Part",), ("A", "B", "C")])
 async def test_cascaded_skip_counts_once_and_explicit_memory_is_independent(
     scene: Scenario,
+    parts: tuple[str, ...],
 ) -> None:
     s = scene
     actor = s.ctx.self_person_ref
-    ref = await create(s, "measure:skip")
+    ref = await create(s, "measure:skip", parts=parts)
     request = review(s, ref)
     await SessionApplication(s.factory).write_editor_batch(
         self_person_ref=actor, activity_ref=ref, commands=(), not_performed=(None,)
@@ -188,7 +197,18 @@ async def test_cascaded_skip_counts_once_and_explicit_memory_is_independent(
     grant = await permit(s, request)
     async with s.factory.begin() as db:
         view = await describe_recordings(db, s.ctx, request, grant=grant)
+        marks = list(
+            await db.scalars(
+                text("""
+            SELECT planned_schedule_ref FROM dante.list_self_session_not_performed(:actor)
+            WHERE activity_ref=:activity"""),
+                {"actor": actor, "activity": ref},
+            )
+        )
+        assert marks.count(None) == 1
+        assert len(set(marks)) == 1 + len(parts)
         assert view.result.not_performed == 1
+        assert view.result.interrupted == 0
         assert view.result.observed == 0
         assert view.result.typical is None
         owner = await locked(db, s.ctx)
@@ -399,12 +419,52 @@ async def time_window(s: Scenario, key: UUID, *, statements: list[str] | None = 
         )
 
 
+async def test_midnight_pause_splits_active_time_without_a_second_attempt(scene: Scenario) -> None:
+    from dante.modules.chat.activity_time import elapsed
+    from dante.modules.temporal.recording_evidence import (
+        RecordingPage,
+        measure,
+        measure_pages,
+        recordings,
+    )
+    from dante.platform.time import local_day_utc_bounds
+
+    left, edge = local_day_utc_bounds(START.date(), scene.ctx.effective_zone_id)
+    following, right = local_day_utc_bounds((START + DAY).date(), scene.ctx.effective_zone_id)
+    assert following == edge
+    ref = await create(scene, "measure:midnight", edge - 10 * MIN)
+    attempt = await SessionApplication(scene.factory).write_editor(
+        self_person_ref=scene.ctx.self_person_ref,
+        operation_id="m:midnight",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=edge - 10 * MIN,
+        ended_at=edge + 20 * MIN,
+        pause_ranges=[(edge - 5 * MIN, edge + 5 * MIN)],
+    )
+    async with scene.factory.begin() as db:
+        first = await recordings(db, scene.ctx, frozenset({ref}))
+        second = await recordings(db, scene.ctx, frozenset({ref}))
+    assert [r.session for r in first.attempts[ref]] == [attempt.session_ref]
+    assert elapsed(measure(first, left, edge, right).intervals) == (5, 0)
+    assert elapsed(measure(second, edge, right, right).intervals) == (15, 0)
+    total = measure_pages(
+        (RecordingPage(left, edge, first), RecordingPage(edge, right, second)), left, right, right
+    )
+    assert elapsed(total.intervals) == (20, 0)
+    assert total.closed == 1
+    assert not total.opened
+    assert total == measure(first, left, right, right)
+
+
 async def test_named_activity_time_choices_correction_and_withdrawal(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     s = scene
     actor = s.ctx.self_person_ref
-    ref = await create(s, "measure:a")
+    ref = await create(s, "measure:a", length=45)
     await create(s, "measure:b", START + DAY)
     async with owner_scene(s.db, monkeypatch) as other:
         await create(other, "measure:c", START + 2 * DAY)
@@ -435,7 +495,7 @@ async def test_named_activity_time_choices_correction_and_withdrawal(
         session_ref=None,
         expected_material_state_ref=None,
         started_at=START,
-        ended_at=START + 10 * MIN,
+        ended_at=START + 12 * MIN,
         pause_ranges=[],
     )
     question = "Quanto tempo ho registrato per Focus a gennaio 2026?"
@@ -452,7 +512,7 @@ async def test_named_activity_time_choices_correction_and_withdrawal(
     from dante.modules.chat.activity_time import elapsed
     from dante.modules.temporal.recording_evidence import RecordingPage, measure_pages, recordings
 
-    # Native parent (45 min minus a 10 min pause) and its 10 min child
+    # Native parent (45 min minus a 10 min pause) and its 12 min child
     # are read again under one owner lock. Vary only the page boundaries.
     async with s.factory.begin() as db:
         left_cut = await recordings(db, s.ctx, frozenset({ref}))
@@ -461,7 +521,22 @@ async def test_named_activity_time_choices_correction_and_withdrawal(
         main.session_ref,
         child.session_ref,
     }
-    for split in (1, 5, 10, 15, 20, 25, 35, 45, 59):
+    by_session = {r.session: r for r in left_cut.attempts[ref]}
+    principal = by_session[main.session_ref]
+    component = by_session[child.session_ref]
+    assert principal.schedule is None
+    assert principal.end == principal.start + 45 * MIN
+    assert elapsed(principal.active) == (35, 0)
+    assert component.schedule == planned
+    assert elapsed(component.active) == (12, 0)
+    request = review(s, ref)
+    grant = await permit(s, request)
+    async with s.factory.begin() as db:
+        report = await describe_recordings(db, s.ctx, request, grant=grant)
+        assert report.result.active == 35
+        assert report.result.occupied == 45
+        assert report.result.observed == 1
+    for split in (1, 5, 10, 12, 15, 20, 25, 35, 45, 59):
         edge = START + split * MIN
         front = RecordingPage(START, edge, left_cut)
         back = RecordingPage(edge, END, right_cut)

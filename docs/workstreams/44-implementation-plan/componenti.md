@@ -506,7 +506,7 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 **Regressioni e prove richieste** — [test_private_chat](../../../apps/backend/tests/integration/database/test_home_chat.py) e prove memoria esistenti. Aggiungere sostegno unico o indipendente, revoca durante lavoro, ripristino precedente al ritiro.
 
-**Pubblicazione locale concorrente.** Il [controllo Home](../../../apps/backend/src/dante/modules/chat/access.py) acquisisce contesto applicativo e sessione in quest'ordine al termine della lettura. La [prova PostgreSQL](registro.md#ritiro-consegna) verifica l'esito con revoca confermata o annullata durante l'attesa. Il trasferimento esterno e le conseguenze indirette restano nel residuo di PK134.
+**Pubblicazione locale concorrente.** Il [controllo Home](../../../apps/backend/src/dante/modules/chat/access.py) acquisisce contesto applicativo e sessione in quest'ordine al termine della lettura. La [prova PostgreSQL](registro.md#ritiro-consegna) verifica l'esito con revoca confermata o annullata durante l'attesa. La [prova di consegna](registro.md#ritiro-finestre) copre autorizzazione al trasporto, proiezione effettiva, ritiro durante la richiesta e prima della pubblicazione, rilettura e conseguenze indirette su Home. Il trasporto di prova è controllato. Il trattamento interno del fornitore resta fuori da questa verifica.
 
 **Limite di rientro** — Bloccare derivati e ricostruire sotto barriera. Mai riaprire da copia obsoleta.
 

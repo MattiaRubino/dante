@@ -14,6 +14,7 @@
 |---|---|---|
 | Pianificata futura | Nessuna durata effettiva. | Non ancora un’occasione conclusa. |
 | In corso o in pausa | Solo segmento accertato se chiesto. | Esclusa dalle durate complete. Una pausa non chiude una sessione. |
+| Interruzione attestata come esito finale | Solo intervalli documentati, esclusi dal campione delle durate complete. | Esito risolto senza completamento. Una pausa o la semplice fine di una registrazione non attestano un’interruzione. Vedi [K35](../../personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md). |
 | Da verificare | Mancante per le domande che esigono chiusura. | Conservare nel conteggio delle occasioni attese quando eleggibile. |
 | Non svolta esplicita | Nessun campione di durata di una seduta svolta. | Può contare come occasione non realizzata secondo il criterio. Le figlie a cascata non sono ulteriori scelte indipendenti. |
 | Registrazione pari a zero | Valore osservato se valido per la misura. | Non dedurre automaticamente «non svolta». Verificare regola di completamento. |

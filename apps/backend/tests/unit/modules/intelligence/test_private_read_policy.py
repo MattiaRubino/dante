@@ -88,6 +88,19 @@ def test_publication_requires_current_and_original_authority_for_same_work() -> 
         )
 
 
+def test_publication_rejects_clock_regression_even_with_unchanged_sources() -> None:
+    scope, access = _scope()
+    prior = decide_read(scope, _READ, access, _NOW)
+    for lag in (timedelta(microseconds=1), timedelta(milliseconds=210)):
+        denied = decide_read(scope, _PUBLISH, access, _NOW - lag, admission=prior)
+        assert denied.reason is ReadReason.STALE
+        assert denied.outcome is PolicyDecisionOutcome.DENY
+    assert (
+        decide_read(scope, _PUBLISH, access, _NOW, admission=prior).outcome
+        is PolicyDecisionOutcome.ALLOW
+    )
+
+
 def test_publication_respects_the_earliest_exclusive_expiry() -> None:
     scope, access = _scope()
     prior = decide_read(scope, _READ, access, _NOW)

@@ -3158,6 +3158,157 @@ async def test_future_activity_preference_preserves_the_existing_schedule_and_cu
         assert not await timeline_window(db, s.ctx, day + DAY)
 
 
+@pytest.mark.parametrize(("month", "day", "hours"), [(3, 29, 23), (10, 25, 25)])
+async def test_civil_rule_week_replay_from_another_zone_keeps_original_monday(
+    scene: Scenario, month: int, day: int, hours: int
+) -> None:
+    from dante.platform.time import local_day_utc_bounds
+
+    target = activity(scene, "Pittura")
+    sunday = datetime(2026, month, day, 12, tzinfo=UTC).date()
+    left, right = local_day_utc_bounds(sunday, ZONE)
+    assert right - left == timedelta(hours=hours)
+    now = left + timedelta(minutes=15)
+    assert expiry(now, ZONE) == right
+    base = await issue(scene, edit(target, None, duration(60)), now)
+    command = edit(
+        target,
+        base.applied,
+        FieldChange(weekly=True, dimension="minutes", operation="SET", minutes=30),
+    ).model_copy(update={"week_end": right})
+    accepted = await issue(scene, command, now)
+    assert not accepted.replay
+    abroad = replace(scene.ctx, effective_zone_id="America/New_York")
+    async with scene.factory.begin() as db:
+        replay = await apply(db, abroad, command, right + DAY)
+        assert replay.replay
+        assert replay.applied == accepted.applied
+        rows = await selected_rules(db, await locked(db, abroad), [target], right + DAY)
+        assert len(rows) == 2
+        assert resolve(rows, right - timedelta(microseconds=1), right + DAY).values == (30, None)
+        assert resolve(rows, right, right + DAY).values == (60, None)
+    with pytest.raises(MemoryConflictError):
+        async with scene.factory.begin() as db:
+            await apply(
+                db,
+                abroad,
+                command.model_copy(update={"zone": abroad.effective_zone_id}),
+                right + DAY,
+            )
+    final = await view(scene, at=right + DAY)
+    assert final.revision == accepted.applied
+    assert [v.minutes for v in final.entries[0].fields if v.effective] == [60]
+
+
+async def test_civil_rule_retroactive_correction_and_erasure_override_historical_reads(
+    scene: Scenario,
+) -> None:
+    target = activity(scene, "Scultura")
+    monday = datetime(2027, 1, 11, 10, tzinfo=UTC)
+    tuesday, wednesday = monday + DAY, monday + 2 * DAY
+    original = edit(target, None, duration(45))
+    base = await issue(scene, original, monday)
+    correction = edit(target, base.applied, duration(30)).model_copy(
+        update={"effective_from": monday}
+    )
+    fixed = await issue(scene, correction, wednesday)
+    async with scene.factory.begin() as db:
+        rows = await selected_rules(db, await locked(db, scene.ctx), [target], wednesday)
+        assert len(rows) == 2
+        for known, minutes, revision in (
+            (tuesday, 45, base.applied),
+            (wednesday, 30, fixed.applied),
+        ):
+            field = resolve(rows, monday, known).minutes
+            assert field
+            assert field.minutes == minutes
+            assert field.revision == revision
+            assert field.since_at == monday
+            assert field.confirmed_at == (monday if minutes == 45 else wednesday)
+    erased = await issue(
+        scene,
+        MemoryChange(
+            request=uuid7(),
+            expected=fixed.applied,
+            zone=ZONE,
+            action="FORGET",
+            target=target,
+            confirm_erasure=True,
+        ),
+        wednesday + DAY,
+    )
+    for command in (original, correction):
+        reply = await issue(scene, command, wednesday + DAY)
+        assert reply.replay
+        assert reply.current == erased.applied
+    async with scene.factory.begin() as db:
+        owner = await locked(db, scene.ctx)
+        for known in (monday, tuesday, wednesday, wednesday + DAY):
+            assert not await selected_rules(db, owner, [target], known, inspect=True)
+            assert not (await page(db, scene.ctx, MemoryQuery(), known)).entries
+        assert not await db.scalar(select(Rule).where(Rule.target_ref == target))
+
+
+async def test_civil_rule_mask_does_not_suspend_partial_overlap_ban(scene: Scenario) -> None:
+    target = activity(scene, "Restauro")
+    now = datetime.now(UTC)
+    await issue(
+        scene,
+        edit(
+            target,
+            None,
+            duration(30),
+            FieldChange(weekly=False, dimension="period", operation="SET", period="afternoon"),
+        ),
+        now,
+    )
+
+    async def send(question: str) -> str:
+        ref = await _save_time(scene, question, uuid7())
+        async with scene.factory.begin() as db:
+            row = await db.get(Turn, ref)
+            assert row
+            assert row.answer
+            return row.answer
+
+    assert "Fatto" in await send("Per Restauro mai la sera")
+    plan = "Organizza il 2090-03-07 dalle 17:30 alle 18:01: Restauro"
+
+    async def check_boundary() -> None:
+        accepted = await send(plan + " 30 minuti")
+        assert "17:30" in accepted
+        assert "18:00" in accepted, accepted
+        refused = await send(plan + " 31 minuti")
+        assert "Nessun piano compatibile" in refused, refused
+
+    await check_boundary()
+    now = datetime.now(UTC)
+    before = await view(scene, at=now)
+    masked = edit(
+        target, before.revision, FieldChange(weekly=True, dimension="period", operation="MASK")
+    ).model_copy(update={"week_end": expiry(now, ZONE)})
+    await issue(scene, masked, now)
+    page_now = await view(scene, at=now)
+    (entry,) = page_now.entries
+    assert [(f.dimension, f.minutes, f.masked) for f in entry.fields if f.effective] == [
+        ("minutes", 30, False),
+        ("period", None, True),
+    ]
+    assert [r.band for r in entry.exclusions] == ["evening"]
+    async with scene.factory.begin() as db:
+        from dante.modules.memory.rules import exclusions
+
+        rows = await selected_rules(db, await locked(db, scene.ctx), [target], now)
+        assert resolve(rows, now, now).values == (30, None)
+        assert resolve(rows, expiry(now, ZONE), now).values == (30, "afternoon")
+        assert set(exclusions(rows, now, now)) == {"evening"}
+    assert "sospesa" in await send("Sospendi la memoria")
+    await check_boundary()
+    assert "Indica la durata" in await send(plan)
+    assert "riattivata" in await send("Riattiva la memoria")
+    assert "17:30" in await send(plan)
+
+
 async def test_future_changes_are_addressed_by_field_and_instant_even_across_timezones(
     scene: Scenario,
 ) -> None:
@@ -3183,6 +3334,9 @@ async def test_future_changes_are_addressed_by_field_and_instant_even_across_tim
     first = await view(s, at=datetime.now(UTC))
     assert {f.dimension for f in first.entries[0].fields if f.pending} == {"minutes", "period"}
     assert "?" not in await send("Dal 2090-03-08 per Inglese preferisco 30 minuti")
+    assert "Indica la durata" in await send(
+        "Simula organizza dal 2090-03-07 per 2 giorni dalle 9 alle 11: Inglese"
+    )
     assert "?" not in await send("Per Inglese preferisco 45 minuti")
     now = datetime.now(UTC)
     page = await view(s, at=now)
@@ -3191,9 +3345,29 @@ async def test_future_changes_are_addressed_by_field_and_instant_even_across_tim
     assert pending.minutes == 30
     assert period.period == "morning"
     assert pending.since == period.since
+    async with s.factory.begin() as db:
+        from dante.modules.memory.rules import segments
+
+        active_rows = await selected_rules(db, await locked(db, s.ctx), [target], now)
+        boundary = pending.since
+        assert [
+            (a, b, r.values)
+            for a, b, r in segments(active_rows, boundary - DAY, boundary + DAY, now)
+        ] == [
+            (boundary - DAY, boundary, (45, None)),
+            (boundary, boundary + DAY, (30, "morning")),
+        ]
+    for day, expected in (("07", "45"), ("08", "30")):
+        result = await send(f"Simula organizza il 2090-03-{day} dalle 9 alle 11: Inglese")
+        assert f"09:{expected}" in result, result
     assert "Indica la durata" in await send(
         "Simula organizza dal 2090-03-07 per 2 giorni dalle 9 alle 11: Inglese"
     )
+    explicit = await send(
+        "Simula organizza dal 2090-03-07 per 2 giorni dalle 9 alle 11: Inglese 40 minuti"
+    )
+    assert "09:40" in explicit, explicit
+    assert await view(s, at=datetime.now(UTC)) == page
     stale = edit(target, page.revision, duration(60)).model_copy(
         update={"current_since": current.since}
     )
@@ -3978,7 +4152,7 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(scene: Sc
         preview = await send(plan.format(day=day))
         assert "Confermo piano 2" in preview
         async with s.factory.begin() as db:
-            page = await window(
+            presentation_page = await window(
                 db,
                 s.ctx.principal.account_ref,
                 ChatWindow(id=chat),
@@ -3986,7 +4160,7 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(scene: Sc
                 session=s.ctx.principal.auth_session_ref,
                 surface=surface,
             )
-            event = page.presentation
+            event = presentation_page.presentation
             assert event
             assert len(event.ordered_options) == 2
             await presentation.acknowledge(db, s.ctx, 3600, event)
@@ -4030,6 +4204,26 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(scene: Sc
         assert not await period_choices.suggestions(
             db, await locked(db, s.ctx), datetime.now(UTC), ZONE
         )
+        await db.rollback()
+    # A future preference from a separate conversation suppresses this
+    # inference even before it takes effect, including on a refreshed profile.
+    async with s.factory.begin() as db:
+        future = ChatSend(
+            id=uuid7(), request=uuid7(), question="Dal 2090-03-08 per Inglese preferisco la sera"
+        )
+        result, job = await admit(db, s.ctx.principal, future, 3600, identity=s.ctx)
+        assert not job
+        assert result.state == "completed"
+        updated = await page(db, s.ctx, MemoryQuery(), datetime.now(UTC))
+        assert not updated.deductions
+        assert [f.period for f in updated.entries[0].fields if f.pending] == ["evening"]
+        with pytest.raises(MemoryConflictError):
+            await apply(
+                db,
+                s.ctx,
+                command.model_copy(update={"expected": updated.revision}),
+                datetime.now(UTC),
+            )
         await db.rollback()
     # Losing a display receipt invalidates the previously observed proposal
     # even with the exact same owner revision and calendar.

@@ -61,6 +61,99 @@ def test_complete_median_is_distinct_from_coverage_and_possible_frequency() -> N
     assert partial.completions == (4, None)
 
 
+def test_only_attested_final_interruptions_resolve_outcome_without_completing() -> None:
+    from dante.modules.intelligence.application.criteria import Verdict, frequency
+
+    closed = tuple(row(n) for n in (20, 25, 30, 45, 80))
+    interruption = row(state=State.INTERRUPTED)
+    rows = (*closed, row(state=State.NOT_PERFORMED), interruption, row(state=State.UNVERIFIED))
+    full = proof(*(r.ref for r in rows))
+    result = estimate(GROUP, NOW, rows, population=full)
+    assert (result.typical, result.spread) == (Fraction(30), (Fraction(20), Fraction(80)))
+    assert (result.observed, result.not_performed, result.interrupted, result.missing) == (
+        5,
+        1,
+        1,
+        1,
+    )
+    assert result.coverage == Fraction(7, 8)
+    assert result.completions == (5, 6)
+    assert frequency(result, 7, closed=True).verdict == Verdict.NO
+    assert frequency(result, 6, closed=True).verdict == Verdict.UNKNOWN
+    running = replace(interruption, state=State.OPEN, revision=2)
+    unresolved = estimate(GROUP, NOW, (*rows, running), population=full)
+    assert unresolved.coverage == Fraction(6, 8)
+    assert unresolved.completions == (5, 7)
+    assert (unresolved.opened, unresolved.interrupted) == (1, 0)
+    assert unresolved.typical == result.typical
+    incomplete = estimate(GROUP, NOW, rows)
+    assert incomplete.typical == result.typical
+    assert incomplete.coverage is None
+    assert incomplete.completions == (5, None)
+    assert frequency(incomplete, 7, closed=True).verdict == Verdict.UNKNOWN
+
+    # A partial recording outside the completed intervals contributes only to time.
+    practice = Span(START + DAY, START + DAY + timedelta(minutes=11))
+    elapsed = Span(START + DAY, START + DAY + timedelta(minutes=16))
+    measured = replace(
+        interruption, revision=2, event=practice.start, active=(practice,), occupied=(elapsed,)
+    )
+    revised = estimate(GROUP, NOW, (*rows, measured, measured), population=full)
+    assert revised.active == result.active + 11
+    assert revised.occupied == result.occupied + 16
+    assert revised.typical == result.typical
+    assert revised.completions == result.completions
+    assert revised.coverage == result.coverage
+    withdrawn = estimate(
+        GROUP, NOW, (*rows, measured), population=full, withdrawn=frozenset(measured.basis)
+    )
+    assert withdrawn.coverage is None
+    assert not withdrawn.interrupted
+    assert withdrawn.active == result.active
+    with pytest.raises(ValueError, match="interruption needs a final outcome"):
+        replace(interruption, basis=())
+    with pytest.raises(ValueError, match="incomplete recording evidence"):
+        replace(measured, occupied=())
+    with pytest.raises(ValueError, match="partial attempt is not complete"):
+        replace(measured, state=State.OPEN)
+
+
+def test_open_unverified_absent_declined_and_measured_zero_stay_distinct() -> None:
+    rows = (
+        row(0),
+        row(state=State.NOT_PERFORMED),
+        row(state=State.OPEN),
+        row(state=State.UNVERIFIED),
+    )
+    full = proof(*(r.ref for r in rows), uuid7())
+    result = estimate(GROUP, NOW, rows, population=full)
+    assert result.observed == 1
+    assert result.typical == 0
+    assert result.not_performed == 1
+    assert (result.opened, result.unverified, result.absent, result.missing) == (1, 1, 1, 3)
+    assert result.coverage == Fraction(2, 5)
+    unknown = estimate(GROUP, NOW, rows[1:])
+    assert unknown.typical is None
+    assert unknown.absent is None
+    assert unknown.missing == 2
+
+
+def test_overlapping_activity_attribution_is_not_personal_elapsed_time() -> None:
+    first = row(60)
+    shifted = Span(START + timedelta(minutes=30), START + timedelta(minutes=90))
+    second = replace(row(60), event=shifted.start, active=(shifted,), occupied=(shifted,))
+    individual = [estimate(GROUP, NOW, (r,)) for r in (first, second)]
+    assert sum(r.active for r in individual) == 120
+    for sequence in ((first, second), (second, first, second)):
+        joined = estimate(GROUP, NOW, sequence)
+        assert (joined.active, joined.occupied, joined.observed, joined.typical) == (
+            Fraction(90),
+            Fraction(90),
+            2,
+            Fraction(60),
+        )
+
+
 def test_same_session_on_two_devices_is_one_unit_while_separate_days_stay_distinct() -> None:
     session = row(30)
     following = START + DAY
@@ -141,6 +234,12 @@ def test_correction_moves_unit_without_rewriting_past_or_reviving_withdrawn_basi
         old, event=start, cohort=other, received=NOW + DAY, revision=2, active=spans, occupied=spans
     )
     rows = (new, old)
+    for order in ((old, new), (new, old), (old, new, old)):
+        left = estimate(GROUP, NOW + DAY, order, population=proof(old.ref))
+        assert not left.observed
+        assert left.coverage is None
+        assert left.active == 0
+        assert estimate(other, NOW + DAY, order).active == 45
     assert estimate(GROUP, NOW, rows).typical == 20
     assert estimate(other, NOW, rows).typical is None
     assert estimate(GROUP, NOW + DAY, rows).typical is None

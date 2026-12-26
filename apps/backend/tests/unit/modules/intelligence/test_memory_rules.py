@@ -131,6 +131,47 @@ def test_inferred_band_requires_independent_dates_weeks_and_reversed_exposure() 
         assert review(key, "Inglese", excluded, START, "Europe/Rome") is None
 
 
+@pytest.mark.parametrize("zone", ["Europe/Rome", "America/New_York", "Pacific/Auckland"])
+def test_period_choice_dates_cannot_substitute_for_weeks_or_order_evidence(zone: str) -> None:
+    from dante.modules.memory.period_choices import Decision, review
+
+    key = uuid7()
+    facts = [
+        Decision(
+            uuid7(),
+            (START + (n + 1) * 7 * DAY).date(),
+            START - (n * 7 + 1) * DAY,
+            "morning",
+            "evening",
+            n % 2,
+        )
+        for n in range(6)
+    ]
+
+    def propose(votes: list[Decision]) -> int | None:
+        suggestion = review(key, "Restauro", votes, START, zone)
+        return suggestion.count if suggestion else None
+
+    assert propose(facts) == 6
+    # Planned dates span six weeks. The decisions occurred in one week.
+    assert (
+        propose(
+            [replace(v, at=START - 3 * DAY + timedelta(minutes=i)) for i, v in enumerate(facts)]
+        )
+        is None
+    )
+    biased = [replace(v, other="afternoon") if v.position else v for v in facts]
+    assert propose(biased) is None
+    assert propose([*biased[:-1], facts[-1]]) == 6
+    changed = replace(facts[-1], ref=uuid7(), at=START, period="evening", other="morning")
+    assert propose([changed, *facts]) is None
+    assert propose([*facts, changed]) is None
+    assert propose([*facts, replace(changed, period="morning", other="evening")]) == 6
+    boundary = START - 90 * DAY
+    assert propose([*facts[:-1], replace(facts[-1], at=boundary)]) is None
+    assert propose([*facts[:-1], replace(facts[-1], at=boundary + timedelta(microseconds=1))]) == 6
+
+
 def test_calendar_memory_pair_is_grounded_in_two_independent_directives() -> None:
     agenda = "Move English tomorrow at 14"
     memory = "Remember that for English I prefer 45 minutes"
@@ -548,6 +589,47 @@ def test_start_coverage_and_conflict_do_not_collapse_at_week_and_fold_boundaries
         application(late, early, early, late)
     with pytest.raises(ValueError, match="unresolved_instant"):
         application(end.replace(tzinfo=None), end + half, end, end + DAY)
+
+
+@pytest.mark.parametrize("dimension", ["minutes", "period"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_shorter_exception_replaces_the_longer_one_even_after_expiry(
+    dimension: str, reverse: bool
+) -> None:
+    def rule(
+        generation: int, minutes: int, period: str, start: datetime, end: datetime | None
+    ) -> Rule:
+        return Rule(
+            weekly=end is not None,
+            dimension=dimension,
+            minutes=minutes if dimension == "minutes" else None,
+            period=period if dimension == "period" else None,
+            since_at=start,
+            confirmed_at=start,
+            generation=generation,
+            ends_at=end,
+        )
+
+    base = rule(1, 30, "afternoon", START, None)
+    older = rule(2, 45, "evening", START + DAY, START + 7 * DAY)
+    shorter = rule(3, 60, "morning", START + 2 * DAY, START + 3 * DAY)
+    rows = [base, older, shorter]
+    if reverse:
+        rows.reverse()
+    assert shorter.ends_at is not None
+    assert getattr(resolve(rows, shorter.ends_at, older.confirmed_at), dimension) is older
+    assert [
+        (a, b, getattr(r, dimension))
+        for a, b, r in segments(rows, START, START + 8 * DAY, shorter.confirmed_at)
+    ] == [
+        (START, older.since_at, base),
+        (older.since_at, shorter.since_at, older),
+        (shorter.since_at, shorter.ends_at, shorter),
+        (shorter.ends_at, START + 8 * DAY, base),
+    ]
+    assert (
+        getattr(resolve([shorter, older], START + 4 * DAY, shorter.confirmed_at), dimension) is None
+    )
 
 
 def test_point_week_mask_and_full_day_do_not_share_a_result() -> None:

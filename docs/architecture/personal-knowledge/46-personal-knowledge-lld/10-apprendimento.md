@@ -8,6 +8,8 @@ Dichiarare domanda, unità (tentativo, occasione o scelta), criterio di comparab
 
 Per 8 occasioni ammesse con 5 durate complete (20, 25, 30, 45, 80), una non svolta, una interrotta e una non verificata, mediana delle complete 30, estremi 20 e 80. Se l’interruzione è esito finale noto e non è completamento, gli esiti definiti sono 7 su 8. Completamenti possibili da 5 a 6. La pratica parziale attendibile può entrare nel tempo svolto senza diventare una durata completa. Una sessione iniziata e ancora aperta non prova una durata finale breve. Senza inventario chiuso non esporre 5/8 come tasso generale.
 
+Nel [calcolo interno](../../../../apps/backend/src/dante/modules/intelligence/application/estimates.py) l’esito finale interrotto richiede una base esplicita. Può non avere misure. Se presenti, gli intervalli attivi devono essere contenuti in quelli trascorsi. Il campione delle durate comprende solo completamenti. L’esito interrotto concorre invece alla copertura e riduce il massimo dei completamenti possibili. Le aperture e le osservazioni da verificare hanno conteggi distinti. Le occasioni senza osservazione sono quantificabili solo con un inventario autorizzato chiuso. Senza tale inventario rimangono indeterminati assenza, copertura e massimo. Il lettore delle sessioni non attribuisce l’esito interrotto a partire dalla durata.
+
 ## K36 · Riprodurre il caso verticale delle fasce
 
 Comportamento letto in [period_choices](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/memory/period_choices.py#L54-L204). Queste condizioni appartengono alla proposta di fascia del candidato.

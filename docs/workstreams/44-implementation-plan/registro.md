@@ -26,32 +26,95 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [letture di serie](#serie-ricostruzione), schema candidato `20261226_232`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [prove di consegna e di misura](#ritiro-finestre), schema candidato `20261226_232`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 244 | 0 | 111 | 129 | 0 |
+| [Scenari AC](#profili) | 484 | 245 | 0 | 110 | 129 | 0 |
 | [Varianti V](#varianti) | 50 | 22 | 0 | 24 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **272** | **2** | **298** | **151** | **0** |
-| [Contratti K](#contratti-k) | 48 | 0 | 0 | 39 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 30 | 13 | 43 | 49 | 0 |
-| **Conoscenza personale** | **183** | **30** | **13** | **82** | **58** | **0** |
-| **Totale** | **906** | **302** | **15** | **380** | **209** | **0** |
+| **Chat AI** | **723** | **273** | **2** | **297** | **151** | **0** |
+| [Contratti K](#contratti-k) | 48 | 1 | 0 | 38 | 9 | 0 |
+| [Scenari PK](#scenari-pk) | 135 | 51 | 6 | 29 | 49 | 0 |
+| **Conoscenza personale** | **183** | **52** | **6** | **67** | **58** | **0** |
+| **Totale** | **906** | **325** | **8** | **364** | **209** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 162 | 6 | 77 | 2 | 0 | 85 |
-| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 30 | 3 | 71 | 35 | 0 | 109 |
-| 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 44 | 4 | 69 | 62 | 0 | 135 |
+| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 44 | 0 | 60 | 35 | 0 | 95 |
+| 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 53 | 0 | 64 | 62 | 0 | 126 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 66 | 0 | 122 | 81 | 0 | 203 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 0 | 2 | 41 | 29 | 0 | 72 |
-| **Totale** | **723** | **183** | **906** | **302** | **15** | **380** | **209** | **0** | **604** |
+| **Totale** | **723** | **183** | **906** | **325** | **8** | **364** | **209** | **0** | **581** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="ritiro-finestre"></a>
+### Revoca, recupero e regole temporali
+
+Perimetro prima della modifica · base `033dfbf028300cdb5080d9d56c292588022deb7d` su `codex/phase-2-ai`. PK134, K48 e H18 (C08-11/12) · confrontare invio effettivo, risposta pubblicabile, stato persistito e riletture fra sessioni prima e dopo il ritiro, anche con riattivazione e nella sola resa locale. PK123, K45 · verificare quale derivazione sia autorizzata dopo una conferma persa. PK11–13 e PK93–97 · verificare confini, decorrenza, eccezioni, maschera, rettifica e ritiro, durata su più finestre, cambio d’ora e ripetizione del comando da un altro fuso nel risolutore e nei percorsi che lo usano. Nessuna nuova scelta di prodotto.
+
+**Estensione prima della modifica relativa alle sessioni.** AC11-03, PK51–53, PK55 e PK100–101 · K17/18/20/35. Confrontare parte e principale, intervalli concorrenti, pause a mezzanotte, cascata di tre parti e correzioni in ordine diverso. Tenere separati esito finale interrotto attestato, apertura, non verificato, assenza di dati, zero e dichiarazione di non svolgimento. Esaminare copertura e durata con e senza inventario. Nessuna deduzione di interruzione dalla sola fine di una sessione.
+
+**Estensione prima della modifica relativa alle scelte.** K36–37, PK102–108 · distinguere date pianificate e settimane della decisione, ordini effettivi della stessa coppia, correzione, finestra mobile, revoca della base prima dell’adozione, neutralità e pratica con opzione preimpostata. Non abilitare l’annullamento di gruppi di modifiche o nuove fonti.
+
+**Controprove aggiunte dopo la prima regressione.** Riprodurre il rifiuto in caso di regressione dell’orologio e verificare la parità ammessa. PK96 · includere una finestra senza alcuna durata seguita dalla prima regola futura.
+
+**Riscontri sul worktree della revisione indicata.** Localmente su WSL Ubuntu 24.04, Python del progetto, PostgreSQL isolato, dati sintetici. Nessuna modifica di schema, API pubblica o interfaccia. Stessa definizione di D1–D5. La modifica di comportamento è nel calcolo interno delle stime, le altre righe qualificano percorsi esistenti.
+
+| Perimetro | Evidenza e limite |
+| --- | --- |
+| PK134 · C08-11/12, H18 | `test_chat_memory_delivery.py` · IT/EN con due sessioni autenticate, trasporto controllato e serializzazione Home effettiva. Prima della presa in carico nessun tentativo. Durante la chiamata e dopo risposta con blocco e riattivazione, un solo tentativo contabilizzato. In tutti i casi risposta persa, turno fermo, profilo aggiornato solo dal titolare, nessuna proposta applicata, azione, parte o segnale di sincronizzazione. Rilettura senza cache. Nella resa locale eliminazione e riattivazione degli orari non ripristinano il valore in cronologia, replay o nuova domanda. Si aggiunge alla [contesa prima della pubblicazione](#ritiro-consegna). Nessuna attestazione sulla conservazione interna del fornitore o su copie già esportate. |
+| PK11–13 · K32 · PK93–97 | `test_personal_memory.py`, `test_memory_rules.py`, `test_private_watch.py`, `test_time.py` e consegna serie. Copertura dei due cambi d’ora, fuso originale e ritentativo in altro fuso. La preferenza corrente termina alla decorrenza confermata. Maschera, divieto e pausa mantengono effetti distinti. Durata diversa o mancante su un tratto richiede esplicitazione. Ritiro fisico verificato anche a limiti storici differenti. |
+| AC11-03 · PK51–53, PK55 | `test_adaptation_sources.py` con SessionApplication, lettore nativo e chat. Tre assenze ereditate e una principale producono un esito. Pausa della principale e parte inclusa distinte. Una pausa attraverso la mezzanotte non crea un secondo tentativo. Per le attività concorrenti usata la prova del calcolo ammessa da PK52 in `test_session_estimates.py`, senza forzare scritture incompatibili con Temporal. |
+| PK100–101 · K35 | La prima prova di `test_session_estimates.py` ha dato FAIL, 22 superate e 2 fallite per esito interrotto e dettagli mancanti. [Stime](../../../apps/backend/src/dante/modules/intelligence/application/estimates.py) distingue ora gli esiti e la pratica parziale. Copertura, estremi, soglie, inventario assente, rettifica e revoca della prova controllati. Resta il collegamento di una fonte che attesti esplicitamente l’interruzione finale. |
+| PK102–105, PK107–108 · K36–37 | `test_memory_rules.py` in tre fusi, `test_choice_evidence.py` con controllo manuale positivo, variante preimpostata e perdita del margine dopo esclusione di un periodo. `test_personal_memory.py` con sei scelte reali su database di prova e istanti di decisione distanziati nella fixture. |
+| PK106 e PK123 ancora aperti | Il profilo respinge la proposta superata da una fascia futura anche con revisione aggiornata. Rimane il ripristino del sesto piano. Il piano della prova contiene due operazioni mentre `changes.restore` ammette un solo passo. Per PK123, `memory.admission.paired` tratta due direttive autonome con una richiesta puntuale. La conferma della sola serie non autorizza una derivazione persistente, né un nuovo produttore. Recupero della ricevuta e rilettura restano distinti dal recupero di una scrittura personale. |
+
+**Esecuzioni.** In `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov`. Il primo gruppo `test_chat_memory_delivery.py -k withdraw` ha dato FAIL, 6 fallite e 1 superata. Corrette le attese sul cambiamento della politica e sulla conferma di riattivazione, poi PASS con 8 prove compresa la resa locale. La prima regressione ha dato **FAIL**, 170 superate e 1 rifiuto 403 in `test_series_read_after_lost_confirmation_recomputes_only_the_authorized_projection[it-Serigrafia-4]`. I log della medesima richiesta segnano il controllo iniziale alle 11:56:38.481 UTC e la pubblicazione alle 11:56:38.271 UTC, con esito `stale`. Il tempo osservato è arretrato di 210 ms. Nessuna attribuzione della causa all’infrastruttura senza misurazione ulteriore. Il controllo resta invariato. Controprova deterministica a −210 ms, −1 µs e a parità di istante.
+
+Regressione estesa **PASS**, 253 superate in 299,13 s. Seconda selezione **PASS**, 165 superate in 25,05 s dopo le estensioni sulle scelte, la finestra senza durata e l’orologio. Ripetizione finale **PASS**, 165 in 25,19 s con la controprova della copertura che torna a 6/8 se l’esito interrotto viene corretto in aperto. I gruppi si sovrappongono e non vanno sommati. Argomenti riproducibili nell’ordine indicato, con la stessa base di comando.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/unit/modules/intelligence/test_memory_rules.py \
+  tests/integration/database/test_personal_memory.py::test_civil_rule_mask_does_not_suspend_partial_overlap_ban \
+  tests/integration/database/test_personal_memory.py::test_future_changes_are_addressed_by_field_and_instant_even_across_timezones \
+  tests/integration/database/test_personal_memory.py::test_future_activity_preference_preserves_the_existing_schedule_and_current_rule \
+  tests/integration/database/test_personal_memory.py::test_partial_correction_masks_and_removal_preserve_independent_fields \
+  tests/integration/database/test_chat_memory_delivery.py \
+  tests/unit/platform/test_time.py \
+  tests/integration/database/test_private_watch.py::test_clock_change_clarification \
+  tests/integration/database/test_personal_memory.py::test_civil_rule_week_replay_from_another_zone_keeps_original_monday \
+  tests/integration/database/test_personal_memory.py::test_civil_rule_retroactive_correction_and_erasure_override_historical_reads \
+  tests/integration/database/test_personal_memory.py::test_activity_exclusion_is_scoped_immediate_and_rechecked_at_confirmation \
+  tests/integration/database/test_personal_memory.py::test_legacy_weekly_preference_cannot_cross_zone_or_expiry \
+  tests/unit/modules/intelligence/test_session_estimates.py \
+  tests/unit/modules/intelligence/test_alternative_order.py \
+  tests/unit/modules/intelligence/test_choice_evidence.py \
+  tests/integration/database/test_adaptation_sources.py \
+  tests/unit/modules/intelligence/test_private_read_policy.py
+
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/unit/modules/intelligence/test_memory_rules.py \
+  tests/unit/modules/intelligence/test_session_estimates.py \
+  tests/unit/modules/intelligence/test_alternative_order.py \
+  tests/unit/modules/intelligence/test_choice_evidence.py \
+  tests/integration/database/test_personal_memory.py::test_equivalent_period_requires_a_witnessed_committed_choice \
+  tests/unit/modules/intelligence/test_private_read_policy.py \
+  tests/integration/database/test_personal_memory.py::test_future_changes_are_addressed_by_field_and_instant_even_across_timezones \
+  tests/integration/database/test_adaptation_sources.py::test_midnight_pause_splits_active_time_without_a_second_attempt \
+  tests/integration/database/test_adaptation_sources.py::test_cascaded_skip_counts_once_and_explicit_memory_is_independent \
+  tests/integration/database/test_adaptation_sources.py::test_named_activity_time_choices_correction_and_withdrawal
+```
+
+In `apps/web`, Node 24.19.0 e `node node_modules/vitest/vitest.mjs run src/features/home/ui/ai-surface/chat-transport.test.ts` · **PASS** 54, inclusi cache e recupero. Ruff sui nove file Python modificati e `MYPYPATH=src .venv/bin/mypy` · **PASS** su 718 file dopo correzioni di stile e tipi nelle prove. Dalla radice `python3 tooling/check-test-file-names.py` e `python3 tooling/testing/verify_test_integrity.py` · **PASS** 589 nomi, 591 registrati e rilevati. Gate globale, E2E, B14 e chiamate OpenAI reali **NOT_RUN**. L’iniezione del ritiro richiede un trasporto controllato. Nessun cambiamento a prompt o modello.
+
+**Saldo.** AC11-03, K32, PK11–13, PK51–53, PK55, PK93–97, PK100–105, PK107–108 e PK134. Da 302 a 325 su 906. Chat AI da 272 a 273, conoscenza personale da 30 a 52. Nessun identificativo aggiunto o riaperto. Nessuna chiusura implicita dei gruppi G/H, famiglie, profili o AI-REQ. Prima prova successiva su PK106 con singolo spostamento ripristinabile. Se manca tale percorso, procedere su PK56–57 senza estendere le autorizzazioni.
 
 <a id="ritiro-consegna"></a>
 
@@ -59,7 +122,7 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [lett
 
 **Prima del cambio.** Branch `codex/phase-2-ai`, candidato locale pulito `39860cfdfa9ff95ced9a23554cac27dc447a2aa1`. PK134, K48, C08-11/12 e H18. A ogni pubblicazione o affidamento al trasporto verificare sessione, titolare e revisioni correnti anche quando una scrittura concorrente termina durante l’attesa. In assenza di revoca o in caso di rollback conservare il risultato ammesso. Variare il momento del ritiro prima e dopo l’invio, rileggere il payload serializzato e gli esiti anche dopo perdita della ricevuta. Controllare cache, profilo, azioni, ripetizioni e addebiti. Non mantenere lock durante la chiamata. Per PK123 verificare se un effetto personale ammesso può essere ricostruito separatamente dalla creazione approvata. Non dedurre una preferenza da una serie. Nessun nuovo comportamento di prodotto, E2E, B14 o modifica degli ambienti utente.
 
-**Prima prova e correzione.** `test_publication_waits_for_current_owner_revision_after_session_contention` usa PostgreSQL isolato con due transazioni e attende il blocco effettivo tramite `pg_blocking_pids`. Prima della correzione, la revoca della memoria confermata lasciava pubblicare la risposta. Il solo blocco della sessione leggeva una revisione del profilo precedente al commit concorrente. Ora `chat/access.py` blocca prima il contesto applicativo, secondo l'ordine degli scrittori della memoria, poi legge e blocca la sessione con un nuovo comando SQL. La prova passa sia con revoca confermata, che rifiuta la consegna, sia con rollback, che la consente. Passa anche `test_context_source_rechecked_before_exposure_and_publication`. Comando da `apps/backend`, `.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_adaptation_sources.py tests/integration/database/test_home_chat.py -k "publication_waits or context_source_rechecked_before_exposure_and_publication"`, 3 superate e 73 escluse. Questa prova chiude il difetto concorrente specifico. PK134 resta IN PROGRESS per trasferimento esterno, cache e conseguenze indirette. PK123 resta IN PROGRESS per il recupero della derivazione personale persistente.
+**Prima prova e correzione.** `test_publication_waits_for_current_owner_revision_after_session_contention` usa PostgreSQL isolato con due transazioni e attende il blocco effettivo tramite `pg_blocking_pids`. Prima della correzione, la revoca della memoria confermata lasciava pubblicare la risposta. Il solo blocco della sessione leggeva una revisione del profilo precedente al commit concorrente. Ora `chat/access.py` blocca prima il contesto applicativo, secondo l'ordine degli scrittori della memoria, poi legge e blocca la sessione con un nuovo comando SQL. La prova passa sia con revoca confermata, che rifiuta la consegna, sia con rollback, che la consente. Passa anche `test_context_source_rechecked_before_exposure_and_publication`. Comando da `apps/backend`, `.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_adaptation_sources.py tests/integration/database/test_home_chat.py -k "publication_waits or context_source_rechecked_before_exposure_and_publication"`, 3 superate e 73 escluse. Questa prova chiude il difetto concorrente specifico. A quella revisione PK134 restava IN PROGRESS per trasferimento esterno, cache e conseguenze indirette. Vedi la [prova successiva](#ritiro-finestre). PK123 resta IN PROGRESS per il recupero della derivazione personale persistente.
 
 **Regressione vicina.** Le suite complete `test_adaptation_sources.py` e `test_home_chat.py` hanno dato 75 superate e 1 fallita su PostgreSQL isolato. `test_home_presentation_proves_one_surface_without_approving_or_reading` ha ricevuto 403 in `course()`. La ripetizione mirata dello stesso test è passata, 1 superata e 59 escluse. Il risultato della suite completa resta FAIL. Occorre isolare la causa del 403 prima di dichiarare superata questa regressione. Ruff e mypy passano, il registro dei test è strutturalmente coerente. E2E e B14 non eseguite.
 
@@ -1554,7 +1617,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C11-06 · Scoperta e prova di utilità](../../architecture/ai/43-low-level-design/11-stime.md#c11-06) | [G19](componenti.md#g19) | IN PROGRESS | [B10](#esito-b10) · Diagnostica temporale. Nessuna scoperta attivata, opportunità in B12. |
 | [AC11-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-01 | VERIFIED | [B10](#esito-b10) · Nessun minuto futuro dalla pianificazione. |
 | [AC11-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-01 | VERIFIED | [B10](#esito-b10) · Principale e due parti annidate. Tempo unico e parti misurabili. |
-| [AC11-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-01 | IN PROGRESS | [B10](#esito-b10) · Una sola assenza nella cascata reale principale e parte nominata. Variante con tre figlie da ricomporre. |
+| [AC11-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-01 | VERIFIED | [Consegna e misure](#ritiro-finestre) · Una e tre parti aggiornate da una singola dichiarazione di non svolgimento. Una sola decisione. |
 | [AC11-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-01 | VERIFIED | [B10](#esito-b10) · Zero osservato, verifica e assenza separati. |
 | [AC11-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-02 | VERIFIED | [B10](#esito-b10) · Dieci scelte senza alternativa praticabile escluse. |
 | [AC11-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-02 | VERIFIED | [B10](#esito-b10) · Terza opzione non presentata esclusa dal confronto. |
@@ -2361,7 +2424,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | ID e fonte | Tappa | Stato | Contratto | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
 | [K31](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | IN PROGRESS | Coordinate di una lettura | [Regole](#pk-regole) | Esplicitare tempo di validità, conoscenza e diritti correnti nella lettura trasversale e nella simulazione. |
-| [K32](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | IN PROGRESS | Applicare il risolutore competente | [Regole](#pk-regole) | Provare selezione alla data candidata, divieti, maschere e durate diverse nella stessa ricerca. |
+| [K32](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | VERIFIED | Applicare il risolutore competente | [Regole](#pk-regole) | [Consegna e misure](#ritiro-finestre) · Livelli per campo e data, sostituzione breve, scadenza, divieti, maschera, durata variabile o mancante e ripiego esplicito. |
 | [K33](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | TODO | Rettificare un tratto | [Regole](#pk-regole) | Dimostrare la rettifica del solo tratto interessato, conservando i due lati e la storia lecita. |
 | [K34](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | IN PROGRESS | Invalidare la regione effettivamente toccata | [Routine](#pk-routine) | La correzione mensile è osservata. Estendere l’invalidazione a finestre mobili, gruppi e vecchie coordinate. |
 
@@ -2369,9 +2432,9 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 | ID e fonte | Tappa | Stato | Contratto | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
-| [K35](../../architecture/personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md) | 3 | IN PROGRESS | Preparazione della popolazione | [Stime](#pk-stime) | Dichiarare la popolazione completa, le lacune e l’unità prima di ogni tasso. |
-| [K36](../../architecture/personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md) | 3 | IN PROGRESS | Riprodurre il caso verticale delle fasce | [Scelte](#pk-scelte) | Riscontrati filtri per data, settimane e ordine. Provare sostituzione, inversione della stessa coppia e proposta scaduta. |
-| [K37](../../architecture/personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md) | 3 | IN PROGRESS | Tenere separato il confronto E2 | [Confronto](#pk-confronto) | Mantenere E2 distinto dall’adozione. Ripetere confronto su esposizione, posizione, automatismi e fonte ritirata. |
+| [K35](../../architecture/personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md) | 3 | IN PROGRESS | Preparazione della popolazione | [Stime](#pk-stime) | [Consegna e misure](#ritiro-finestre) · Copertura, interruzione e rettifica nel calcolo interno. Restano qualificazione delle fonti trasversali e collegamento del produttore di interruzioni finali. |
+| [K36](../../architecture/personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md) | 3 | IN PROGRESS | Riprodurre il caso verticale delle fasce | [Scelte](#pk-scelte) | [Consegna e misure](#ritiro-finestre) · Date, settimane, ordine, limiti e fascia futura verificati. Rimane il ripristino del sesto piano di PK106. |
+| [K37](../../architecture/personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md) | 3 | IN PROGRESS | Tenere separato il confronto E2 | [Confronto](#pk-confronto) | [Consegna e misure](#ritiro-finestre) · Posizione, periodo dominante e preselezione verificati. Resta il confronto operativo esteso oltre due alternative. |
 | [K38](../../architecture/personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md) | 5 | IN PROGRESS | Qualificazione per famiglia | [Confronto](#pk-confronto) | Qualificare ogni famiglia su storia e confronto separati, copertura e astensioni. |
 
 #### K39 · Gestione
@@ -2392,7 +2455,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Scrittura e rilettura senza copie concorrenti | [Serie](#pk-serie) | [Scrittura e ricevuta della serie](#serie-consegna), [rettifica manuale](#ingressi-durata). Resta il recupero separato della derivazione personale in caso di guasto. |
 | [K46](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Instradare una lettura per domanda | [Identità](#pk-identita) | [Risoluzione della serie](#serie-ricostruzione) per titolo e inizio. Restano scopi e dimensioni con prove di proprietari diversi. |
 | [K47](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Avanzamento di una serie di attività | [Routine](#pk-routine) | [Conteggi, rettifiche e cambio di segmento](#serie-ricostruzione). Resta l’estensione ammessa dello storico tra segmenti provati e il raccordo con valutazioni e obiettivi. |
-| [K48](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Dal risultato al consumatore | [Routine](#pk-routine) | Controllare scopo, cache e versione fino al destinatario. Preservare il limite essenziale del risultato. |
+| [K48](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Dal risultato al consumatore | [Routine](#pk-routine) | [Consegna e misure](#ritiro-finestre) · Revoca e proiezioni esercitate in Home. Resta la verifica delle altre destinazioni e dei derivati fuori sessione. |
 
 <a id="scenari-pk"></a>
 
@@ -2412,9 +2475,9 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK08](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IMPLEMENTED | K08–10 | [Orari](#pk-orari) | [Origine D1](#origine-d1) · Durata e orario indipendenti in due sessioni, ritiro in entrambi gli ordini. Restano varianti trasversali su dispositivi e ripristino. |
 | [PK09](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K01, K03 | [Regole](#pk-regole) | Da lunedì · Ripetere su serie, sola regola, ambiguità e due omonimi senza creare lezioni implicite. |
 | [PK10](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | VERIFIED | K03, K05 | [Regole](#pk-regole) | [Durata, maschera ed eccezione](#profilo-pagine) · Tre attività materializzate e finestre native invariate. |
-| [PK11](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K04–05 | [Regole](#pk-regole) | Divieto serale · Provare 17.30–18.00 e 17.30–18.01 anche con memoria in pausa. |
-| [PK12](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K05, K07 | [Regole](#pk-regole) | Lunedì civile · Unire cambio d’ora, ripetizione in altro fuso e conflitto sulla stessa chiave. |
-| [PK13](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | IN PROGRESS | K04–05, K09 | [Regole](#pk-regole) | Rettifica · Confrontare la conoscenza di martedì con mercoledì e impedire recupero dopo il ritiro. |
+| [PK11](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | VERIFIED | K04–05 | [Regole](#pk-regole) | [Consegna e misure](#ritiro-finestre) · 17.30–18 ammesso e minuto ulteriore escluso, prima e durante la pausa. |
+| [PK12](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | VERIFIED | K05, K07 | [Regole](#pk-regole) | [Consegna e misure](#ritiro-finestre) · Lunedì locale dopo giornate da 23 e 25 ore. Ricevuta invariata a New York e cambio del fuso nella chiave respinto. |
+| [PK13](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 2 | VERIFIED | K04–05, K09 | [Regole](#pk-regole) | [Consegna e misure](#ritiro-finestre) · Lunedì a 45 o 30 minuti secondo il limite di conoscenza. Ritiro e ripetizione dei due comandi senza ripristino. |
 | [PK14](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | IN PROGRESS | K06 | [Scelte](#pk-scelte) | Sei scelte · Comporre inversione, giorni duplicati e alternativa invisibile fino alla decisione di adozione. |
 | [PK15](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 3 | IN PROGRESS | K03, K09 | [Scelte](#pk-scelte) | Rifiuto · Ripetere con copia, traduzione e dichiarazione successiva distinguendo i due blocchi. |
 | [PK16](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md) | 1 | IN PROGRESS | K01, K04 | [Salute](#pk-salute) | [Ingresso F08](#f08-ingresso) · Dichiarazioni dirette, casi incerti, rifiuto e conflitto provati. Restano vocabolario qualificato e controllo nella proposta. |
@@ -2457,11 +2520,11 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK48](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K16/19 | [Ingresso](#pk-ingresso) | Altri 3,2 km · Tenere distinti racconto ed episodio nativo fino alla disambiguazione. |
 | [PK49](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | VERIFIED | K16/22 | [Ingresso](#pk-ingresso) | [Chat e incarichi](#incarico-chat) · Traduzione, negazione e citazione senza scritture personali, misure o eventi. |
 | [PK50](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | VERIFIED | K14/16 | [Ingresso](#pk-ingresso) | [Dichiarazioni dirette](#memoria-discreta) · Due proposte concorrenti nel formato precedente. Sì superato rifiutato, reinvio legato al turno e correzione conservata. Verificato anche il reinvio della dichiarazione diretta dopo rettifica. |
-| [PK51](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17/18 | [Tempi](#pk-tempi) | Sessione e parte · Provare insieme 35 attivi, 45 trascorsi e 12 della parte senza duplicazione. |
-| [PK52](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17/18 | [Tempi](#pk-tempi) | Sovrapposizione · Dimostrare 90 minuti personali e distinguere i 120 attribuiti per attività. |
-| [PK53](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17/20 | [Stime](#pk-stime) | Cinque esiti · Confrontare apertura, incertezza, non svolta, zero verificato e assenza. |
+| [PK51](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17/18 | [Tempi](#pk-tempi) | [Consegna e misure](#ritiro-finestre) · 35 attivi su 45 trascorsi, parte di 12 separata. Chat, stima e dieci tagli di pagina. |
+| [PK52](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17/18 | [Tempi](#pk-tempi) | [Consegna e misure](#ritiro-finestre) · Calcolo di due attività concorrenti. 90 minuti personali, 120 sommando le attribuzioni, anche invertendo e duplicando. |
+| [PK53](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17/20 | [Stime](#pk-stime) | [Consegna e misure](#ritiro-finestre) · Apertura, non verificato, assenza dall’inventario, zero e non svolta distinti. Cascata ricondotta alla principale. |
 | [PK54](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | TODO | K17 | [Tempi](#pk-tempi) | Invito · Distinguere presenza prevista e parziale supportata senza ricavare durata dall’invito. |
-| [PK55](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17/18 | [Tempi](#pk-tempi) | Mezzanotte · Verificare 5 e 15 minuti sui due giorni e un solo tentativo globale. |
+| [PK55](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17/18 | [Tempi](#pk-tempi) | [Consegna e misure](#ritiro-finestre) · Pausa a mezzanotte. 5 e 15 minuti nelle due giornate, 20 totali e un tentativo globale. |
 | [PK56](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17 | [Tempi](#pk-tempi) | Ora ripetuta · Combinare durata senza istanti, due offset e rifiuto circoscritto del piano. |
 | [PK57](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | IN PROGRESS | K17/19 | [Routine](#pk-routine) | Domenica e lunedì · Cambiare una sola pausa dopo lo spostamento e ricalcolare entrambe le settimane. |
 | [PK58](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K18/19 | [Mondi](#pk-mondi) | Distanza · Riconciliare totale e tre parti, poi bloccare il totale dopo la quarta discordante. |
@@ -2504,11 +2567,11 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK90](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | TODO | K31/33 | [Regole](#pk-regole) | Tratto centrale · Confrontare il giorno 6 prima e dopo rettifica del 9, mantenendo valido il 7. |
 | [PK91](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | TODO | K33 | [Regole](#pk-regole) | Perdita della prova · Restituire incertezza solo nel tratto interessato. |
 | [PK92](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | IN PROGRESS | K31/34 | [Ripresa](#pk-ripresa) | Simulazione storica · Applicare il divieto corrente anche al recupero da cache di una data precedente. |
-| [PK93](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | IMPLEMENTED | K32 | [Regole](#pk-regole) | Base attuale e futura · Verificare che una modifica odierna termini alla decorrenza confermata. |
-| [PK94](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | IMPLEMENTED | K32 | [Regole](#pk-regole) | Eccezione breve · Provare che dopo la scadenza si torni alla base, mai alla vecchia eccezione. |
-| [PK95](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | IMPLEMENTED | K32 | [Regole](#pk-regole) | Maschera · Congiungere in prova durata 30, fascia mascherata e divieto serale attivo. |
-| [PK96](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | IN PROGRESS | K32 | [Regole](#pk-regole) | Due finestre · Dimostrare la richiesta esplicita di durata fra 30 e 45 minuti. |
-| [PK97](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | IN PROGRESS | K31 | [Tempi](#pk-tempi) | Cambio d’ora · Verificare giornate da 23 e 25 ore e distinzione fra domanda e politica della serie. |
+| [PK93](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | VERIFIED | K32 | [Regole](#pk-regole) | [Consegna e misure](#ritiro-finestre) · La correzione odierna mantiene la decorrenza confermata. 45 minuti prima, 30 dopo. |
+| [PK94](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | VERIFIED | K32 | [Regole](#pk-regole) | [Consegna e misure](#ritiro-finestre) · Sostituzione breve su entrambi i campi e in entrambi gli ordini. Dopo la scadenza base o nessuna regola. |
+| [PK95](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | VERIFIED | K32 | [Regole](#pk-regole) | [Consegna e misure](#ritiro-finestre) · Durata 30, maschera settimanale e divieto serale restano distinti. |
+| [PK96](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | VERIFIED | K32 | [Regole](#pk-regole) | [Consegna e misure](#ritiro-finestre) · Richiesta di durata tra 45 e 30 o dato mancante e 30. Esplicitare 40 consente la simulazione senza mutare il profilo. |
+| [PK97](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | VERIFIED | K31 | [Tempi](#pk-tempi) | [Consegna e misure](#ritiro-finestre) · Roma 2026 e 2027, 23 e 25 ore. Chiarimento bilingue per la domanda, politica della serie distinta. |
 | [PK98](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | IN PROGRESS | K34 | [Stime](#pk-stime) | Finestra mobile · Ricalcolare le due posizioni e il confine aperto dopo rettifica. |
 | [PK99](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | TODO | K31/34 | [Regole](#pk-regole) | Traccia scaduta · Distinguere simulazione con algoritmo nuovo e decisione storica attestabile. |
 
@@ -2516,15 +2579,15 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 | ID e fonte | Tappa | Stato | Raccordo K | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
-| [PK100](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IN PROGRESS | K35 | [Stime](#pk-stime) | Otto occasioni · Riprodurre mediana 30, copertura 7/8 e da 5 a 6 esiti. Ripetere senza inventario. |
-| [PK101](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IN PROGRESS | K35 | [Stime](#pk-stime) | Uscita dalla coorte · Consegnare le revisioni nei due ordini dopo la correzione. |
-| [PK102](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IMPLEMENTED | K36 | [Scelte](#pk-scelte) | Sei date in una settimana · Ricondurre il rifiuto osservato alla settimana della decisione. |
-| [PK103](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IMPLEMENTED | K36 | [Scelte](#pk-scelte) | Coppie diverse · Dimostrare che due ordini su avversari differenti non bastano. |
-| [PK104](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IMPLEMENTED | K36 | [Scelte](#pk-scelte) | Ultimo voto · Rettificare sulla stessa data e verificare il ritiro della proposta, senza settimo voto. |
-| [PK105](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IMPLEMENTED | K36 | [Scelte](#pk-scelte) | Limite aperto · Affiancare al rifiuto a 90 giorni esatti la prova appena all’interno. |
-| [PK106](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IN PROGRESS | K36 | [Scelte](#pk-scelte) | Proposta aperta · Provare ripristino del sesto piano e inserimento di una fascia futura prima dell’adozione. |
-| [PK107](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IN PROGRESS | K37 | [Confronto](#pk-confronto) | Neutralità E2 · Combinare posizione costante e perdita del vantaggio rimuovendo una settimana. |
-| [PK108](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IN PROGRESS | K35/37 | [Confronto](#pk-confronto) | Programma imposto · Simulare preselezione e pratica reale separata, nessun voto. |
+| [PK100](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K35 | [Stime](#pk-stime) | [Consegna e misure](#ritiro-finestre) · Interruzione finale documentata. Mediana 30, copertura 7/8, completamenti da 5 a 6. Nessun tasso generale senza inventario. |
+| [PK101](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K35 | [Stime](#pk-stime) | [Consegna e misure](#ritiro-finestre) · Entrambi gli ordini e duplicato dopo rettifica. Coorte lasciata senza contributo e vecchia copertura invalidata. |
+| [PK102](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K36 | [Scelte](#pk-scelte) | [Consegna e misure](#ritiro-finestre) · Sei settimane di collocazioni e una sola settimana decisionale. Nessuna proposta in tre fusi. |
+| [PK103](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K36 | [Scelte](#pk-scelte) | [Consegna e misure](#ritiro-finestre) · Avversari diversi non compensano l’ordine. Variante con la stessa coppia invertita ammessa. |
+| [PK104](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K36 | [Scelte](#pk-scelte) | [Consegna e misure](#ritiro-finestre) · Ultima scelta discordante sulla stessa data, due ordini. La correzione concorde conserva sei voti. |
+| [PK105](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K36 | [Scelte](#pk-scelte) | [Consegna e misure](#ritiro-finestre) · Limite escluso a 90 giorni esatti, incluso un microsecondo dopo, nei tre fusi. |
+| [PK106](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | IN PROGRESS | K36 | [Scelte](#pk-scelte) | [Consegna e misure](#ritiro-finestre) · Una fascia futura impedisce l’adozione, anche aggiornando la revisione. Resta il ripristino ammesso del sesto piano. |
+| [PK107](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K37 | [Confronto](#pk-confronto) | [Consegna e misure](#ritiro-finestre) · Neutralità con posizione costante e con margine dipendente da una settimana. Controprova distribuita. |
+| [PK108](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K35/37 | [Confronto](#pk-confronto) | [Consegna e misure](#ritiro-finestre) · L’opzione preimpostata non vota. Stessa pratica registrata e confronto indipendente con scelta manuale. |
 | [PK109](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 5 | IN PROGRESS | K38 | [Confronto](#pk-confronto) | Contaminazione · Escludere radici comuni e dichiarare copertura e casi comuni a parità di astensione. |
 | [PK110](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | VERIFIED | K39 | [Profilo](#pk-profilo) | [Chromium](#controlli-browser) · [Profilo e chat](#profilo-pagine) · 104 campi, 25+1 attività e riepilogo limitato. |
 | [PK111](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 1 | VERIFIED | K40 | [Profilo](#pk-profilo) | [Chromium](#controlli-browser) · [Ordine](#ricerca-profilo) · Parità e inserimento su PostgreSQL, seconda pagina obsoleta respinta anche in Chromium. |
@@ -2544,7 +2607,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK120](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–44 | [Ingresso](#pk-ingresso) | [Durate e comando autonomo](#ingressi-durata) · Stadio del campo a parità di quantità, due sessioni, ripetizione e correzione senza promozione personale. |
 | [PK121](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–45 | [Ingresso](#pk-ingresso) | [Durate e comando autonomo](#ingressi-durata) · Comando indipendente con veto IT/EN. Conferma ripetuta e scelta tra piani senza apprendimento. |
 | [PK122](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–45 | [Tempi](#pk-tempi) | [Durate e comando autonomo](#ingressi-durata) · Sessione manuale, lettura, pausa, correzione, replay e conflitto senza turni o modello. |
-| [PK123](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | [Ricevuta e rilettura separata](#serie-ricostruzione) dopo perdita della conferma. Manca il recupero della derivazione personale persistente autorizzata. La serie da sola non abilita la scrittura. |
+| [PK123](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | [Consegna e misure](#ritiro-finestre) · Recupero nativo distinto dalla rilettura. La richiesta composta non abilita la derivazione persistente dalla serie. Manca il recupero autonomo della derivazione autorizzata. |
 | [PK124](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K45 | [Serie](#pk-serie) | [Consegna della serie](#serie-consegna) · Finestre, soglie, risposta persa, conferme concorrenti, regola cambiata e ripristino atomico. |
 | [PK125](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K45/47 | [Serie](#pk-serie) | [Consegna della serie](#serie-consegna) · 105 lunedì verificati in PostgreSQL, una sola serie, nessun consuntivo. |
 | [PK126](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K45 | [Serie](#pk-serie) | [Consegna della serie](#serie-consegna) · Anniversario mancante e coordinate native di entrambi i cambi d’ora, anche a termine esclusivo. |
@@ -2555,7 +2618,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK131](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K46–47 | [Routine](#pk-routine) | [Rilettura](#serie-ricostruzione) · Salto, spostamento e questa e successive. Ritiro del risultato precedente alla sostituzione. |
 | [PK132](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K47 | [Routine](#pk-routine) | [Rilettura](#serie-ricostruzione) · Serie aperta, ritiro e ripristino dell’ultima fonte, fino a 31 salti. Nessuna previsione globale. |
 | [PK133](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K47–48 | [Routine](#pk-routine) | [Rilettura](#serie-ricostruzione) · 24 date su 30 con almeno una sessione conclusa, 25 sessioni, 1.080 minuti. Nessun livello o completamento implicito. |
-| [PK134](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K48 | [Accesso](#pk-accesso) | [Rilettura locale](#serie-ricostruzione) dopo ritiro di una fonte. Resta la revoca fra calcolo, invio e pubblicazione con confronto di contenuto inviato, cache e conseguenze indirette. |
+| [PK134](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K48 | [Accesso](#pk-accesso) | [Consegna e misure](#ritiro-finestre) · Prima, durante e dopo il trasporto controllato, con riattivazione e risposta persa. Rilettura locale, cache, addebiti e assenza di effetti. |
 | [PK135](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K48 | [Routine](#pk-routine) | [Risposta locale](#serie-ricostruzione) · Tre limiti di byte sulle buste di dialogo. Dato e copertura interi, nessun invio o totale persistito. |
 
 <a id="evidenze"></a>

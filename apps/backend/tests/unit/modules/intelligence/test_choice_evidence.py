@@ -131,6 +131,16 @@ def test_eight_recordings_at_nineteen_out_of_ten_forced_offers_never_vote() -> N
     assert result.typical == 45
     assert not rank(tuple(offers)).support
     assert rank(tuple(offers)).ordered == NEUTRAL
+    # Both options were feasible and seen in both orders. Confirming the
+    # programme default still cannot turn the recorded practice into a vote.
+    manual = tuple(
+        replace(h, root=o.root) for o, h in zip(offers, (*history(), *history()[:4]), strict=True)
+    )
+    assert rank(manual).ordered == NEUTRAL[::-1]
+    preset = tuple(replace(o, default=B.ref) for o in manual)
+    assert not rank(preset).support
+    assert rank(preset).ordered == NEUTRAL
+    assert estimate(group, NOW, tuple(sessions), population=population) == result
     assert not estimate(
         group, NOW, tuple(sessions), population=replace(population, sources=())
     ).coverage
@@ -216,6 +226,24 @@ def test_neutral_without_qualified_policy_or_equivalence_never_reads_history() -
 
 
 def test_order_bias_dominant_period_and_decisive_single_choice_require_abstention() -> None:
+    periods = (uuid7(), uuid7(), uuid7())
+    constant = tuple(episode(periods[i // 2], True, A if i == 5 else B) for i in range(6))
+    assert rank(constant).ordered == NEUTRAL
+    # Only the first block supplies a margin. Both positions support B
+    # overall, but removing that block leaves two tied blocks.
+    dependent = (
+        *(episode(periods[0], bool(i % 2)) for i in range(6)),
+        episode(periods[1], True),
+        episode(periods[1], True, A),
+        episode(periods[2], False),
+        episode(periods[2], False, A),
+    )
+    assert rank(dependent).ordered == NEUTRAL
+    assert not rank(dependent).support
+    assert (
+        rank((*dependent, episode(periods[1], False), episode(periods[2], True))).ordered
+        == NEUTRAL[::-1]
+    )
     one_position = tuple(episode(uuid7(), False) for _ in range(8))
     assert not rank(one_position).support
     first_always = tuple(episode(uuid7(), True, A) for _ in range(4)) + one_position
