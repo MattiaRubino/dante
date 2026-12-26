@@ -129,7 +129,8 @@
       "AI-HABIT-CORRECTION",
       "AI-HEALTH-STORAGE",
       "AI-ROUTINE-INVENTORY",
-      "AI-CALENDAR-SKIPS"
+      "AI-CALENDAR-SKIPS",
+      "AI-PREFERENCE-TARGETS"
     ],
     "standalone_entries": {
       "tables": 274,
@@ -139,11 +140,11 @@
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 572
+      "physical_indexes": 576
     },
     "constraints": {
-      "foreign_keys": 487,
-      "check_constraints": 687
+      "foreign_keys": 489,
+      "check_constraints": 688
     }
   },
   "technical_foundation": {

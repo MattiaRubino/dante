@@ -233,7 +233,8 @@
               "AI-HABIT-CORRECTION",
               "AI-HEALTH-STORAGE",
               "AI-ROUTINE-INVENTORY",
-              "AI-CALENDAR-SKIPS"
+              "AI-CALENDAR-SKIPS",
+              "AI-PREFERENCE-TARGETS"
             ]
           }
         },
@@ -578,7 +579,8 @@
                   "AI-HABIT-CORRECTION",
                   "AI-HEALTH-STORAGE",
                   "AI-ROUTINE-INVENTORY",
-                  "AI-CALENDAR-SKIPS"
+                  "AI-CALENDAR-SKIPS",
+                  "AI-PREFERENCE-TARGETS"
                 ]
               }
             }

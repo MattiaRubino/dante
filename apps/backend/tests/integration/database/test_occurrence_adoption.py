@@ -55,7 +55,7 @@ NEXT = DAY + timedelta(days=1)
 TARGET = datetime.combine(DAY, time(11, 30))
 
 
-async def seed(s: Scenario) -> None:
+async def seed(s: Scenario) -> UUID:
     actor = s.ctx.self_person_ref
     routine = await RecurringAuthoringApplication(s.factory).create_routine(
         self_person_ref=actor,
@@ -97,6 +97,60 @@ async def seed(s: Scenario) -> None:
         end_date_exclusive=NEXT + timedelta(days=1),
         effective_zone_id=ZONE,
     )
+
+    return routine.source_ref
+
+
+async def test_conditional_week_uses_only_the_free_dimension_of_the_native_series(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.change_basis import Run
+    from dante.modules.intelligence.application.week_intent import parse
+
+    s = scene
+    ref = await seed(s)
+    now = datetime.now(UTC)
+    request = parse(
+        f"Organizza dal {DAY} per 3 giorni dalle 10 alle 16: Inglese 40 minuti, sposta solo Inglese del {DAY} solo se necessario",
+        now.date(),
+    )
+
+    async def proposal() -> week.Snapshot:
+        async with s.factory.begin() as db, db.begin_nested():
+            return await week.snapshot(await Run.bind(db, s.ctx, now, True), request)
+
+    before = await proposal()
+    with s.admin() as conn:
+        conn.execute(
+            """INSERT INTO dante.activity_preference(
+            account_ref,self_person_ref,routine_ref,field_ref,weekly,minutes,period,zone_id,since_at,confirmed_at,revision,dimension,disposition,generation,origin)
+            SELECT account_ref,self_person_ref,%s,%s,false,35,NULL,'Europe/Rome',%s,%s,%s,'minutes','SET',memory_generation,'SETTINGS'
+            FROM dante.account_application_context WHERE account_ref=%s""",
+            (ref, uuid7(), now, now, uuid7(), s.ctx.principal.account_ref),
+        )
+    duration_only = await proposal()
+    # Writes advance the availability root even when the feasible plan is unchanged.
+    assert duration_only.week == before.week
+    assert duration_only.instance == before.instance
+    with s.admin() as conn:
+        conn.execute(
+            """INSERT INTO dante.activity_preference(
+            account_ref,self_person_ref,routine_ref,field_ref,weekly,minutes,period,zone_id,since_at,confirmed_at,revision,dimension,disposition,generation,origin)
+            SELECT account_ref,self_person_ref,%s,%s,false,NULL,'afternoon','Europe/Rome',%s,%s,%s,'period','SET',memory_generation,'SETTINGS'
+            FROM dante.account_application_context WHERE account_ref=%s""",
+            (ref, uuid7(), now, now, uuid7(), s.ctx.principal.account_ref),
+        )
+    after = await proposal()
+    assert after != before
+    task, move_job = after.week.jobs
+    assert not task.preferred_starts
+    assert task.minutes == 40
+    assert move_job.preferred_starts[0] == (720, 1080)
+    assert move_job.minutes == 70
+    assert before.instance == after.instance
+    explicit, _ = await offer(s)
+    assert explicit.start == TARGET
+    assert explicit.end - explicit.start == timedelta(minutes=70)
 
 
 async def offer(s: Scenario, *, notify: bool = True) -> tuple[move.Offer, CommandBasis]:

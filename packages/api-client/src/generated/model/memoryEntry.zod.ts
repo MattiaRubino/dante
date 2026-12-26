@@ -59,6 +59,12 @@ export const MemoryEntry = /*#__PURE__*/ zod.object({
   ),
   name: /*#__PURE__*/ zod.string(),
   retired: /*#__PURE__*/ zod.boolean(),
+  series: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.enum(['routine', 'event']),
+      /*#__PURE__*/ zod.null(),
+    ]),
+  ),
   target: /*#__PURE__*/ zod.uuid(),
 });
 

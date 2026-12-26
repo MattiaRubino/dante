@@ -526,7 +526,7 @@ it.each([
   },
 );
 
-it.each(['same', 'changed', 'account'] as const)(
+it.each(['same', 'changed', 'account', 'mixed'] as const)(
   'keeps the complete inventory on one revision when the second page is %s',
   async (version) => {
     await i18n.changeLanguage('it');
@@ -542,6 +542,7 @@ it.each(['same', 'changed', 'account'] as const)(
     const cursor = 'a'.repeat(64);
     const entries = Array.from({ length: 26 }, (_, index) => ({
       name: 'Attività ' + String(index + 1),
+      series: version === 'mixed' && index === 0 ? 'routine' : undefined,
       target: crypto.randomUUID(),
       retired: false,
       exclusions: [],
@@ -616,7 +617,7 @@ it.each(['same', 'changed', 'account'] as const)(
     );
     const display = render(renderFor(session));
     const more = await screen.findByRole('button', {
-      name: 'Mostra altre attività',
+      name: version === 'mixed' ? 'Mostra altre voci' : 'Mostra altre attività',
     });
     expect(screen.getAllByRole('region')).toHaveLength(25);
     expect(screen.queryByText('Attività 26')).toBeNull();
@@ -665,6 +666,46 @@ it.each(['same', 'changed', 'account'] as const)(
       throw new Error('Expected private list request');
     expect(JSON.parse(body)).toEqual({ scope: 'personal', cursor });
     expect(fetcher).toHaveBeenCalledTimes(version === 'account' ? 3 : 2);
+    if (version === 'mixed') {
+      expect(
+        screen.getByRole('region', { name: 'Serie · Attività 1' }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Dimentica preferenze della serie',
+        }),
+      );
+      expect(screen.getByText(/La serie resta in calendario/)).toBeTruthy();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      fetcher
+        .mockResolvedValueOnce(
+          Response.json({
+            applied: revision,
+            current: revision,
+            replay: false,
+          }),
+        )
+        .mockResolvedValue(
+          Response.json({ ...first, more: null, entries: entries.slice(1) }),
+        );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Conferma eliminazione' }),
+      );
+      await waitFor(() => expect(fetcher.mock.calls[2]).toBeDefined());
+      const sent = fetcher.mock.calls[2]?.[1]?.body;
+      if (typeof sent !== 'string') throw new Error('Expected typed request');
+      expect(JSON.parse(sent)).toMatchObject({
+        action: 'FORGET',
+        series: 'routine',
+        target: entries[0]?.target,
+        confirm_erasure: true,
+      });
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('region', { name: 'Serie · Attività 1' }),
+        ).toBeNull(),
+      );
+    }
   },
 );
 
@@ -1107,7 +1148,11 @@ it('rereads the owner when a scheduled change becomes effective without a revisi
   }
 });
 
-async function openScheduledEditor(period: boolean, cancel: boolean) {
+async function openScheduledEditor(
+  period: boolean,
+  cancel: boolean,
+  series?: 'routine' | 'event',
+) {
   await i18n.changeLanguage('it');
   const revision = crypto.randomUUID();
   const target = crypto.randomUUID();
@@ -1138,6 +1183,7 @@ async function openScheduledEditor(period: boolean, cancel: boolean) {
   };
   const entry = {
     target,
+    series,
     name: 'Inglese',
     retired: false,
     fields: [base, pending],
@@ -1181,6 +1227,7 @@ async function openScheduledEditor(period: boolean, cancel: boolean) {
   const button = await screen.findByRole('button', {
     name: cancel ? /^Rimuovi · .*Europe\/Rome/ : /^Modifica · .*Europe\/Rome/,
   });
+  if (series) expect(screen.getByText('Serie · Inglese')).toBeTruthy();
   expect(screen.getByText(/^Dal .*Europe\/Rome/)).toBeTruthy();
   expect(screen.getByText(period ? /Mattina/ : /45 min/)).toBeTruthy();
   fireEvent.click(button);
@@ -1258,9 +1305,16 @@ it.each([
   },
 );
 
-it.each(['SET', 'CANCEL_PENDING'] as const)(
-  'reviews a scheduled %s without replacing the current value',
-  async (operation) => {
+it.each([
+  ['SET', undefined],
+  ['CANCEL_PENDING', undefined],
+  ['SET', 'routine'],
+  ['CANCEL_PENDING', 'routine'],
+  ['SET', 'event'],
+  ['CANCEL_PENDING', 'event'],
+] as const)(
+  'reviews a scheduled %s on %s without replacing the current value',
+  async (operation, series) => {
     const cancel = operation === 'CANCEL_PENDING';
     const {
       page,
@@ -1273,7 +1327,7 @@ it.each(['SET', 'CANCEL_PENDING'] as const)(
       revision,
       target,
       since,
-    } = await openScheduledEditor(false, cancel);
+    } = await openScheduledEditor(false, cancel, series);
     fetcher
       .mockResolvedValueOnce(
         Response.json({ applied: next, current: next, replay: false }),
@@ -1318,6 +1372,8 @@ it.each(['SET', 'CANCEL_PENDING'] as const)(
         },
       ],
     });
+    if (series) expect(sent).toHaveProperty('series', series);
+    else expect(sent).not.toHaveProperty('series');
     expect(sent).not.toHaveProperty('current_since');
     expect(screen.getByText(/45 min/)).toBeTruthy();
     expect(screen.queryByText(/30 min/)).toBeNull();
@@ -1496,12 +1552,12 @@ it.each([
   ],
   [
     'BLOCK_PERIODS',
-    'Preferenze di fascia oraria delle attività · Non memorizzare questo tipo di informazione',
+    'Preferenze di fascia oraria di attività e serie · Non memorizzare questo tipo di informazione',
     'lunch',
   ],
   [
     'REJECT_PERIODS',
-    'Preferenze di fascia oraria delle attività · Non dedurlo più',
+    'Preferenze di fascia oraria di attività e serie · Non dedurlo più',
     'lunch',
   ],
   ['CORRECT', 'Correggi orario', 'wake'],

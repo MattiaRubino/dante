@@ -238,7 +238,8 @@ async def suggestions(
             Rule.target_ref.in_([item.target for item in eligible]),
         )
     ):
-        rules[rule.target_ref].append(rule)
+        if rule.target_ref is not None:
+            rules[rule.target_ref].append(rule)
     result = []
     for suggestion in eligible:
         rows = rules[suggestion.target]

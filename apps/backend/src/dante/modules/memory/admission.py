@@ -14,7 +14,7 @@ from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.platform.time import local_day_utc_bounds
 
 from .claims import Profile, preference_profile
-from .rules import Dimension, FieldChange, MemoryChange, Period, expiry
+from .rules import Dimension, FieldChange, MemoryChange, Period, SeriesKind, expiry
 
 _PERIOD: dict[str, Period] = {
     "al mattino": "morning",
@@ -254,6 +254,23 @@ class SeriesPair:
     change: Change
     memory: str
     ambiguous: bool
+    series: SeriesKind | None = None
+
+    def binding(self, revision: UUID | None, zone: str) -> str:
+        # The source does not exist until Temporal accepts the proposal.
+        identity = (self.change.model_dump_json(), self.series, self.memory, revision, zone)
+        return sha256(repr(identity).encode()).hexdigest()
+
+
+def scope_answer(text: str) -> str | None:
+    if any(c in text for c in "?\r\n"):
+        return None
+    token = normalized(text)
+    if token in {"attività", "l'attività", "attivita", "l'attivita", "the activity", "activity"}:
+        return "activity"
+    if token in {"la serie", "serie", "questa serie", "the series", "series", "this series"}:
+        return "series"
+    return None
 
 
 def series_pair(text: str, accepted: datetime, zone: str) -> SeriesPair | None:
@@ -290,6 +307,22 @@ def series_pair(text: str, accepted: datetime, zone: str) -> SeriesPair | None:
         choice = declaration(memory)
         if not choice or choice.cancel:
             continue
+        name = normalized(choice.title)
+        kind: SeriesKind = "event" if change.event else "routine"
+        if not explicit:
+            marker = re.fullmatch(
+                r"(?:(?:questa|questo|la|this|the) |l')?(serie|series|routine|evento ricorrente|recurring event)(?: (.+))?",
+                name,
+            )
+            if marker:
+                noun, subject = marker.groups()
+                if subject and subject != normalized(change.title):
+                    continue
+                if (noun == "routine" and change.event) or (
+                    noun in {"evento ricorrente", "recurring event"} and not change.event
+                ):
+                    continue
+                return SeriesPair(agenda, change, memory, False, kind)
         return SeriesPair(
             agenda,
             change,
@@ -307,6 +340,7 @@ class SeriesPreference:
     work: UUID
     parent: UUID
     receipt: str
+    session: UUID
 
     @staticmethod
     def binding(command: MemoryChange) -> str:

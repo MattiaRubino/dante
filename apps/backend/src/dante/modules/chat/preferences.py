@@ -86,6 +86,12 @@ class Reply:
     declaration: MemoryChange | None = None
 
 
+PERIOD_BLOCKED = (
+    "Le preferenze di fascia oraria di attività e serie sono bloccate in Profilo → Conoscenza personale. Nessuna preferenza salvata.",
+    "Activity and series time preferences are blocked in Profile → Personal knowledge. No preference saved.",
+)
+
+
 def literal(title: str) -> str:
     # Render source data as inline code, never as a link or markup.
     return "\u0060" + " ".join(title.replace("\u0060", "'").split())[:160] + "\u0060"
@@ -320,10 +326,7 @@ async def preference(
         or revision
         or (instruction and instruction.operation == "prefer")
     ) and (await declarations.load(db, owner)).periods_blocked:
-        return say(
-            "Le preferenze di fascia oraria delle attività sono bloccate in Profilo → Conoscenza personale. Nessuna preferenza salvata.",
-            "Activity time preferences are blocked in Profile → Personal knowledge. No preference saved.",
-        )
+        return say(*PERIOD_BLOCKED)
     blocked = say(
         "Questa fascia è esclusa per l\u2019attività. Prima rimuovi il divieto.",
         "This time is excluded for this activity. Remove the restriction first.",

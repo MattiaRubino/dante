@@ -39,6 +39,7 @@ from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
 
+from . import targets as subjects
 from .owner import MemoryConflictError, locked, selected_rules
 from .rules import layers
 
@@ -102,6 +103,13 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
                 & root.quote_ref.is_(None)
                 & root.quotation.is_(None)
                 & Receipt.chat_result.in_(("adopted", "corrected"))
+            )
+            | (
+                (confirmation.parent_ref == direct.root_ref)
+                & (confirmation.expected_head == root.turn_ref)
+                & root.timeline_action.is_not(None)
+                & confirmation.timeline_action.is_not(None)
+                & Receipt.chat_result.in_(("adopted", "corrected"))
             ),
             confirmation.chat_ref == root.chat_ref,
             direct.account_ref == Rule.account_ref,
@@ -111,7 +119,9 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
             direct.generation == adoption.generation,
             direct.purpose == Support.purpose,
             adoption.origin == "CHAT",
-            adoption.target_ref == Rule.target_ref,
+            adoption.target_ref.is_not_distinct_from(Rule.target_ref),
+            adoption.routine_ref.is_not_distinct_from(Rule.routine_ref),
+            adoption.event_ref.is_not_distinct_from(Rule.event_ref),
             adoption.dimension == Rule.dimension,
             adoption.weekly == Rule.weekly,
             adoption.ends_at.is_not_distinct_from(Rule.ends_at),
@@ -216,7 +226,7 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
 
     await db.refresh(owner, ["chat_summaries", "declaration_control"])
     feed(
-        "personal-memory-v7",
+        "personal-memory-v8",
         owner.declaration_control,
         owner.chat_summaries,
         account,
@@ -332,11 +342,11 @@ async def rebuild(
     )
     if any(field.generation > owner.memory_generation for field in fields):
         raise MemoryConflictError
-    targets = {r.target_ref for r in fields}
-    allowed = await selected_rules(db, owner, list(targets), now)
-    current = [
-        r
-        for ref in targets
-        for r in layers([row for row in allowed if row.target_ref == ref], now, now).values()
-    ]
+    groups: dict[subjects.Key, list[Rule]] = {}
+    for kind in subjects.KINDS:
+        refs = {ref for row in fields for ref, scope in [subjects.key(row)] if scope == kind}
+        if refs:
+            for rule in await selected_rules(db, owner, list(refs), now, series=kind):
+                groups.setdefault(subjects.key(rule), []).append(rule)
+    current = [r for rows in groups.values() for r in layers(rows, now, now).values()]
     return frozenset(await explanations(db, ctx, current))

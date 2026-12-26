@@ -26,7 +26,7 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alla [preferenza esplicita nella richiesta di serie](#preferenza-serie), schema candidato `20261226_232`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino agli [ambiti della preferenza](#ambiti-personali), schema candidato `20261226_233`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -36,22 +36,73 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alla [pref
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
 | **Chat AI** | **723** | **308** | **2** | **292** | **121** | **0** |
 | [Contratti K](#contratti-k) | 48 | 2 | 0 | 37 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 60 | 6 | 21 | 48 | 0 |
-| **Conoscenza personale** | **183** | **62** | **6** | **58** | **57** | **0** |
-| **Totale** | **906** | **370** | **8** | **350** | **178** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 61 | 6 | 20 | 48 | 0 |
+| **Conoscenza personale** | **183** | **63** | **6** | **57** | **57** | **0** |
+| **Totale** | **906** | **371** | **8** | **349** | **178** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 162 | 6 | 77 | 2 | 0 | 85 |
-| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 61 | 0 | 56 | 22 | 0 | 78 |
+| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 62 | 0 | 55 | 22 | 0 | 77 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 71 | 0 | 56 | 52 | 0 | 108 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 75 | 0 | 121 | 73 | 0 | 194 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 1 | 2 | 40 | 29 | 0 | 71 |
-| **Totale** | **723** | **183** | **906** | **370** | **8** | **350** | **178** | **0** | **536** |
+| **Totale** | **723** | **183** | **906** | **371** | **8** | **349** | **178** | **0** | **535** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="ambiti-personali"></a>
+### F05 · Ambiti della preferenza e proposte
+
+**Prima della modifica** · base locale pulita `ca7965bacce839568eac10933c016bbf0ff046aa`, schema 232, PK123, K43/K45, H09/H13/H15 e D1. Decisione del proprietario. Usare l’identità tipizzata del bersaglio. Durata e fascia di una serie riguardano quella serie. La conoscenza guida nuove proposte sulle dimensioni libere. Non modificare la collocazione o la durata già stabilita. Nessuna estensione a omonimi o adesione implicita da un orario. Verificare un aggiornamento in avanti con dati, integrità e proprietari, ambiguità, perdita di risposta, modifica nel Profilo, cancellazione e uso da parte dei pianificatori. Aggiornare insieme Dictionary, contratti, client e interfaccia. Mantenere separata la convalida globale.
+
+**Prima verifica.** Database temporaneo e Dictionary 8/8, quattro prove iniziali di consultazione, generazione OpenAPI e client, tipi web e 98 casi Profilo/trasporto. Nella prima matrice PostgreSQL 10/18. Otto confronti includevano la reperibilità della chat cancellata fra i dati da preservare. Verificare separatamente il legame disponibile prima e assente dopo, mantenendo identica ogni altra proprietà (D1). Estendere la consegna HTTP alle due famiglie native e verificare lo stato materiale prima e dopo le operazioni personali.
+
+**Secondo riscontro.** 23/23 PostgreSQL isolato, inclusi avanzamento con dati 214 → 232 → 233, vincoli sul bersaglio, due lingue, entrambe le risposte alla domanda, D1 e modifiche concorrenti. Per ciascuna famiglia la consegna HTTP persa dopo 63 occorrenze e due checkpoint copre sia il recupero sia il secondo errore della sola preferenza. Prossimo confine · proposta settimanale con una singola occorrenza materializzata. Conservare l’intera durata, leggere la provenienza e la revisione native, confrontare la fascia per giorno e rispettare precedenza dell’istanza ed esclusioni come in 46.13.
+
+**Pianificazione.** Prima prova 4/5. La scrittura di una durata fa avanzare la versione aggregata delle disponibilità. Il confronto deve riguardare tutti i dati del piano e la sua istanza, senza imporre che la versione globale si fermi. Seconda prova 5/5, inclusi scelta alternativa, conflitto con sessione e rollback. Aggiunta al confine personale la matrice durata e fascia libere o fissate su entrambi i tipi di serie, con rifiuto della revisione superata e rettifica concorrente.
+
+**Catalogo.** Anche il secondo controllo di riconciliazione catalogo, ACL e mapping in `test_current_catalog.py` deve seguire la revisione 233. Le prove storiche che applicano la 232 prima dell’avanzamento la mantengono esplicitamente.
+
+**Regressione in corso.** Il primo comando misto di pytest ha eseguito 30 prove e prodotto 58 errori di preparazione per fixture PostgreSQL mancanti dopo il passaggio al modulo Dictionary. Ripetere i due gruppi separati e conservare entrambi i risultati. Le 381 verifiche di regole, interpretazione, piani e confini architetturali e i sette controlli del secondo catalogo sono passati insieme (388/388).
+
+**Decisione sul Profilo** · Approvati «Dimentica preferenze della serie», conferma con conservazione della serie, riepilogo globale esteso e «Mostra altre voci» per elenco misto. Includere attività e serie in un unico gruppo di preferenze di fascia, nella conferma e nella cancellazione. Verificare anche la conservazione di durate, divieti e calendario. Nessuna deduzione automatica da una serie.
+
+**Ripristino indipendente.** La nuova proiezione della tabella entra nel manifesto personale. Versionare il formato e provare la ricostruzione delle spiegazioni per entrambi i tipi di serie e il rifiuto della vecchia attestazione dopo D1. Non ricavare dal database da controllare un’attestazione sostitutiva in produzione.
+
+**Riscontro sul candidato** · Fixture reali PostgreSQL isolate, dati sintetici. Esecuzioni sovrapposte, da non sommare come requisiti diversi.
+
+| Prova | Risultato osservato |
+|---|---|
+| `temp/scopes_pg.log` | 82/82 · creazione, consegna HTTP autenticata con risposta persa, due finestre, concorrenza, modifica della ricorrenza, esiti separati, sessioni, pianificazione, paginazione, persistenza e autorizzazioni. Copre i 58 errori di preparazione del comando misto. |
+| `temp/scope_dict.log` | 7/7 · Dictionary separato con catalogo PostgreSQL. |
+| `temp/scope_group.log` | 24/24 · dopo l’estensione del gruppo, blocco e cancellazione delle fasce di attività e serie. Durate e calendario preservati. La prova del gruppo controlla anche le esclusioni esplicite delle attività. |
+| `temp/subjects_vitest.log` | 99/99 · Profilo e trasporto. Identità della bozza, comandi di modifica, eliminazione confermata, lista mista e testi del gruppo. Typecheck web ed ESLint sui quattro file modificati superati. |
+| Struttura | 589 nomi, registro 591/591 (477 ancora UNREVIEWED). Ruff e formato su 24 percorsi. Mypy su 721 sorgenti. Rigenerati OpenAPI e client. |
+
+**Riproduzione mirata** · Ambiente backend WSL con PostgreSQL di prova, da `apps/backend`. Il primo gruppo include i due proprietari della prova PK123, il secondo esercita la scelta di orario, le regressioni e la migrazione. Eseguire separatamente la riconciliazione del Dictionary.
+
+```bash
+.venv/bin/python -m pytest -q --no-cov --tb=short \
+  tests/integration/database/test_personal_memory.py::test_series_recovers_only_the_explicit_activity_preference \
+  tests/integration/database/test_chat_memory_delivery.py::test_series_delivery_lost_after_personal_retry \
+  tests/integration/database/test_personal_memory.py::test_group_rejection_and_erasure_prevent_reinference_but_keep_explicit_constraints
+.venv/bin/python -m pytest -q --no-cov --tb=short \
+  tests/integration/database/test_occurrence_adoption.py::test_conditional_week_uses_only_the_free_dimension_of_the_native_series \
+  tests/integration/database/test_occurrence_adoption.py::test_conditional_week_protects_the_whole_occurrence_and_other_days \
+  tests/integration/database/test_migrations.py::test_confirmed_preferences_split_without_new_consent
+.venv/bin/python -m pytest -q --no-cov tests/test_database_dictionary_scope.py tests/integration/database/test_database_current_catalog.py
+```
+
+Da `apps/web` eseguire `pnpm typecheck` e `pnpm exec vitest run src/features/access/ui/memory-settings.test.tsx src/features/home/ui/ai-surface/chat-transport.test.ts`. Nessun E2E, B14 globale o modello esterno. Il controllo riguarda il percorso locale deterministico. La migrazione è stata eseguita solo nelle basi temporanee.
+
+**Attestazione v8** · `temp/scope_proofs.log` 19/19 sul formato finale, compresi i 15 casi della richiesta di serie e quattro regressioni di ripristino. Il ripristino legge le spiegazioni delle due proprietà adottate. Con la chat eliminata rifiuta l’attestazione precedente. Nessuna nuova importazione della fonte.
+
+**Esito** · PK123 VERIFIED per il caso di consegna e ripresa personale, compresa la [verifica del confine di transazione](#confine-transazione). Prove sia su Routine sia su Evento ricorrente. Tappa 2 a 62/139, conoscenza personale 63/183, AI 308/723, totale 371/906. Restano 535 righe da verificare. K45 rimane IN PROGRESS.
+
+**Limiti verificati.** La regola opera per identità e proprietà sui bersagli ammessi. Il lettore delle proposte è provato con entrambe le famiglie e le quattro combinazioni di inizio e durata. Il consumatore connesso è la proposta settimanale di spostamento di un’occorrenza di routine. Mancano ancora il percorso di proposta su un Evento ricorrente e la proposta di nuova durata per una serie esistente. L’acquisizione in chat qui coperta richiede la creazione e la dichiarazione nello stesso messaggio o il chiarimento diretto dell’ambito. La ripetizione manuale isolata per una serie già creata e la comprensione linguistica libera non sono dimostrate. La modifica personale indipendente è disponibile dal Profilo. Il completamento delle altre scritture e riletture di K45 resta distinto dal singolo scenario.
 
 <a id="preferenza-serie"></a>
 ### PK123 · Preferenza esplicita nella richiesta di una serie
@@ -1421,7 +1472,7 @@ PASS sei casi con sessioni concorrenti, blocco di conversazione e turno, titolo 
 
 **Decisione vigente.** [Account → Profilo → Conoscenza personale](../../frontend/app-shell/memory.md) raccoglie dichiarazioni, deduzioni, preferenze e divieti della persona. Le informazioni pertinenti ammesse sono valutate automaticamente, senza interruttore generale o per categoria. Restano vincolanti la fonte, le esclusioni e il rifiuto delle deduzioni. **Account → Impostazioni → Memoria** gestisce le sintesi tra chat. «Isola chat» impedisce lo scambio di sintesi in entrambe le direzioni. L’isolamento lascia disponibili le informazioni personali ammesse. La [modalità temporanea](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-01) è un caso distinto, rinviato dal proprietario in AC09-12.
 
-**Perimetro effettivo.** La chat gestisce dichiarazioni di orario per sveglia, alzata, colazione, pranzo, cena e momento di coricarsi in un insieme delimitato di forme italiane e inglesi. Ogni orario conserva tipo, condizione e fonte. Il profilo permette di correggere o ritirare una voce e di intervenire sui gruppi «Orari abituali» e «Preferenze di fascia oraria delle attività». Restano disponibili le regole per attività e il blocco degli acquisti. Il riconoscimento generale e i percorsi specialistici restano aperti. Il confronto dei corsi usa l’inizio di ogni alternativa. L’agenda usa il riepilogo della giornata. Base ed eccezione esplicite della stessa attività si applicano [nel turno della dichiarazione](#memoria-discreta). Un divieto orario diretto e univoco si applica subito. I piani settimanali escludono anche le sovrapposizioni parziali. Il [contratto dei comandi](../../architecture/ai/43-low-level-design/09-controllo.md#c09-14) distingue pausa, ritiro immediato e cancellazione di una regola adottata.
+**Perimetro effettivo.** La chat gestisce dichiarazioni di orario per sveglia, alzata, colazione, pranzo, cena e momento di coricarsi in un insieme delimitato di forme italiane e inglesi. Ogni orario conserva tipo, condizione e fonte. Il profilo permette di correggere o ritirare una voce e di intervenire sui gruppi «Orari abituali» e «Preferenze di fascia oraria di attività e serie» (estensione [F05](#ambiti-personali)). Restano disponibili le regole per attività e il blocco degli acquisti. Il riconoscimento generale e i percorsi specialistici restano aperti. Il confronto dei corsi usa l’inizio di ogni alternativa. L’agenda usa il riepilogo della giornata. Base ed eccezione esplicite della stessa attività si applicano [nel turno della dichiarazione](#memoria-discreta). Un divieto orario diretto e univoco si applica subito. I piani settimanali escludono anche le sovrapposizioni parziali. Il [contratto dei comandi](../../architecture/ai/43-low-level-design/09-controllo.md#c09-14) distingue pausa, ritiro immediato e cancellazione di una regola adottata.
 
 **Scenari aperti.** AC09-45 richiede ancora le [varianti D1](../../architecture/personal-knowledge/46-personal-knowledge-lld/03-accettazione.md#d1). AC09-09, 29, 43 e 44 dipendono da importazioni documentali rinviate dal proprietario. La Timeline permette di verificare orario e sovrapposizioni nel perimetro locale. La chat temporanea di AC09-12 è rinviata. AC09-50 richiede H19, H20 e H24 per custodia indipendente e ripristino operativo.
 
@@ -2848,7 +2899,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | --- | ---: | --- | --- | --- | --- |
 | [K43](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Comporre un candidato da tre tipi di ingresso | [Ingresso](#pk-ingresso) | [Tre ingressi per durate](#ingressi-durata), terzo produttore simulato. Estendere alle altre famiglie con identità e prove proprie. |
 | [K44](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Classificazione, autorizzazione e destinazione | [Salute](#pk-salute) | [Classificazione per stadio e uso massimo](#ingressi-durata) sulle durate. Estendere alle altre famiglie e alla raccolta protetta secondo D5. |
-| [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Scrittura e rilettura senza copie concorrenti | [Serie](#pk-serie) | [Scrittura e ricevuta della serie](#serie-consegna), [rettifica manuale](#ingressi-durata). [Ripresa personale](#preferenza-serie) verificata per l’attività. Resta il bersaglio di serie. |
+| [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Scrittura e rilettura senza copie concorrenti | [Serie](#pk-serie) | [Scrittura e ricevuta della serie](#serie-consegna), [rettifica manuale](#ingressi-durata). [Ripresa personale](#ambiti-personali) verificata per attività, routine ed evento ricorrente. Restano gli altri percorsi K45 e le proposte di serie non collegate. |
 | [K46](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Instradare una lettura per domanda | [Identità](#pk-identita) | [Risoluzione della serie](#serie-ricostruzione) per titolo e inizio. Restano scopi e dimensioni con prove di proprietari diversi. |
 | [K47](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Avanzamento di una serie di attività | [Routine](#pk-routine) | [Conteggi, rettifiche e cambio di segmento](#serie-ricostruzione). Resta l’estensione ammessa dello storico tra segmenti provati e il raccordo con valutazioni e obiettivi. |
 | [K48](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Dal risultato al consumatore | [Routine](#pk-routine) | [Consegna e misure](#ritiro-finestre) · Revoca e proiezioni esercitate in Home. Resta la verifica delle altre destinazioni e dei derivati fuori sessione. |
@@ -3003,7 +3054,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK120](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–44 | [Ingresso](#pk-ingresso) | [Durate e comando autonomo](#ingressi-durata) · Stadio del campo a parità di quantità, due sessioni, ripetizione e correzione senza promozione personale. |
 | [PK121](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–45 | [Ingresso](#pk-ingresso) | [Durate e comando autonomo](#ingressi-durata) · Comando indipendente con veto IT/EN. Conferma ripetuta e scelta tra piani senza apprendimento. |
 | [PK122](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K43–45 | [Tempi](#pk-tempi) | [Durate e comando autonomo](#ingressi-durata) · Sessione manuale, lettura, pausa, correzione, replay e conflitto senza turni o modello. |
-| [PK123](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | IN PROGRESS | K45 | [Serie](#pk-serie) | [Ripristino e misure](#prove-ripristino) · Ricevuta e rilettura distinte. La creazione della serie non autorizza la derivazione personale. [Ripresa personale](#preferenza-serie) verificata per l’attività. Resta il bersaglio di serie. |
+| [PK123](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K45 | [Serie](#pk-serie) | [Ripristino e misure](#prove-ripristino) · Ricevuta e rilettura distinte. La creazione della serie non autorizza la derivazione personale. [Ripresa personale](#ambiti-personali) verificata per attività, routine ed evento ricorrente. |
 | [PK124](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K45 | [Serie](#pk-serie) | [Consegna della serie](#serie-consegna) · Finestre, soglie, risposta persa, conferme concorrenti, regola cambiata e ripristino atomico. |
 | [PK125](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K45/47 | [Serie](#pk-serie) | [Consegna della serie](#serie-consegna) · 105 lunedì verificati in PostgreSQL, una sola serie, nessun consuntivo. |
 | [PK126](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md) | 2 | VERIFIED | K45 | [Serie](#pk-serie) | [Consegna della serie](#serie-consegna) · Anniversario mancante e coordinate native di entrambi i cambi d’ora, anche a termine esclusivo. |

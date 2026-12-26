@@ -186,6 +186,44 @@ class ActivityPreferenceRow(Base):
             name="fk_preference_activity",
             ondelete="CASCADE",
         ),
+        ForeignKeyConstraint(
+            ["routine_ref", "self_person_ref"],
+            ["dante.routine_intention.routine_ref", "dante.routine_intention.self_person_ref"],
+            name="fk_preference_routine",
+            ondelete="CASCADE",
+        ),
+        Index(
+            "uq_preference_routine_generation",
+            "account_ref",
+            "self_person_ref",
+            "routine_ref",
+            "weekly",
+            "dimension",
+            "generation",
+            unique=True,
+            postgresql_where=text("routine_ref IS NOT NULL"),
+        ),
+        ForeignKeyConstraint(
+            ["event_ref", "self_person_ref"],
+            ["dante.event_expectation.event_ref", "dante.event_expectation.self_person_ref"],
+            name="fk_preference_event",
+            ondelete="CASCADE",
+        ),
+        Index(
+            "uq_preference_event_generation",
+            "account_ref",
+            "self_person_ref",
+            "event_ref",
+            "weekly",
+            "dimension",
+            "generation",
+            unique=True,
+            postgresql_where=text("event_ref IS NOT NULL"),
+        ),
+        CheckConstraint(
+            "num_nonnulls(target_ref, routine_ref, event_ref) = 1 AND (target_ref IS NOT NULL OR disposition <> 'EXCLUDE')",
+            name="subject",
+        ),
         CheckConstraint(
             "(disposition='SET' AND ( (dimension='minutes' AND minutes IS NOT NULL AND minutes BETWEEN 1 AND 1440 AND period IS NULL) OR (dimension='period' AND minutes IS NULL AND period IS NOT NULL AND period IN ('morning','afternoon','evening')))) OR (disposition='MASK' AND weekly AND minutes IS NULL AND period IS NULL AND dimension IN ('minutes','period')) OR (disposition='EXCLUDE' AND NOT weekly AND minutes IS NULL AND period IS NOT NULL AND period IN ('morning','afternoon','evening','night') AND dimension='exclude_' || period AND origin='CHAT')",
             name="value",
@@ -206,7 +244,9 @@ class ActivityPreferenceRow(Base):
     )
     account_ref: Mapped[UUID] = mapped_column(primary_key=True)
     self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
-    target_ref: Mapped[UUID]
+    target_ref: Mapped[UUID | None]
+    routine_ref: Mapped[UUID | None]
+    event_ref: Mapped[UUID | None]
     weekly: Mapped[bool]
     minutes: Mapped[int | None]
     period: Mapped[str | None] = mapped_column(Text)

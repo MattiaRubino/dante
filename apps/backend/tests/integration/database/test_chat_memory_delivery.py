@@ -1929,8 +1929,14 @@ async def test_series_confirmation_cannot_suspend_a_replaced_recurrence(
 
 
 @pytest.mark.parametrize("permanent", [False, True])
+@pytest.mark.parametrize("for_series", [False, True])
+@pytest.mark.parametrize("routine", [False, True])
 async def test_series_delivery_lost_after_personal_retry(
-    scene: Scenario, monkeypatch: pytest.MonkeyPatch, permanent: bool
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    permanent: bool,
+    for_series: bool,
+    routine: bool,
 ) -> None:
     from typing import Any
     from uuid import UUID
@@ -1952,7 +1958,8 @@ async def test_series_delivery_lost_after_personal_retry(
 
     attempts: list[UUID] = []
     creations: list[str] = []
-    create = RecurringAuthoringApplication.create_event
+    method = "create_routine" if routine else "create_event"
+    create = getattr(RecurringAuthoringApplication, method)
     save = owner.apply
 
     async def observed_create(self: RecurringAuthoringApplication, **kwargs: Any) -> Any:
@@ -1969,14 +1976,17 @@ async def test_series_delivery_lost_after_personal_retry(
             await db.execute(text("DO $$ BEGIN RAISE SQLSTATE '55P03'; END $$"))
         return result
 
-    monkeypatch.setattr(RecurringAuthoringApplication, "create_event", observed_create)
+    monkeypatch.setattr(RecurringAuthoringApplication, method, observed_create)
     monkeypatch.setattr(owner, "apply", interrupted)
     async with clients(scene) as (creator, reader):
         initial = await profile(reader)
         offer, info = await exchange_turn(
             creator,
             message(
-                "Per Stampa preferisco 25 minuti la sera; Crea evento ricorrente Laboratorio ogni giorno dal 2090-03-07 alle 12 per 63 volte"
+                ("Per questa serie" if for_series else "Per Stampa")
+                + " preferisco 25 minuti la sera; Crea "
+                + ("routine" if routine else "evento ricorrente")
+                + " Laboratorio ogni giorno dal 2090-03-07 alle 12 per 63 volte"
             ),
         )
         assert "25 min" in info
@@ -2010,12 +2020,18 @@ async def test_series_delivery_lost_after_personal_retry(
             assert "Preferenza salvata" in answer
             assert status.json()["parts"][0]["result"] == "adopted"
             (entry,) = current.entries
+            assert entry.series == (("routine" if routine else "event") if for_series else None)
+            assert (entry.target == target) is (not for_series)
             assert {f.dimension: f.minutes or f.period for f in entry.fields} == {
                 "minutes": 25,
                 "period": "evening",
             }
         with scene.admin() as conn:
-            assert conn.execute("SELECT count(*) FROM dante.event").fetchone() == (1,)
+            assert conn.execute(
+                "SELECT count(*) FROM dante.routine"
+                if routine
+                else "SELECT count(*) FROM dante.event"
+            ).fetchone() == (1,)
             assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (
                 63,
             )

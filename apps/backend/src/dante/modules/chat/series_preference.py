@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.turn_graph import prepare
-from dante.modules.memory import owner
-from dante.modules.memory.admission import SeriesPair, SeriesPreference, series_pair
+from dante.modules.memory import declarations, owner
+from dante.modules.memory.admission import ActivityClaim, SeriesPair, SeriesPreference
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -18,7 +18,7 @@ from . import actions, origin, presentation
 from .access import require_interactive
 from .change_basis import Bundle
 from .contracts import ChatSend, problem
-from .preferences import Reply, preference
+from .preferences import PERIOD_BLOCKED, Reply, literal, preference
 
 
 async def preview(
@@ -79,6 +79,43 @@ async def preview(
         zone=ctx.effective_zone_id,
         locale=q.language,
     )
+    if pair.series:
+        declaration = ActivityClaim.from_source(claim)
+        if not declaration or declaration.erase:
+            raise problem("conflict")
+        it = q.language == "it"
+        if account.memory_paused:
+            return (
+                Reply(
+                    ("La memoria è sospesa." if it else "Memory is paused.")
+                    + "\n\n"
+                    + result.reply.text
+                ),
+                ticket,
+                None,
+            )
+        if (
+            any(f.period for f in declaration.fields)
+            and (await declarations.load(db, account)).periods_blocked
+        ):
+            return (
+                Reply(PERIOD_BLOCKED[0 if it else 1] + "\n\n" + result.reply.text),
+                ticket,
+                None,
+            )
+        label = (
+            ("Serie" if it else "Series")
+            + " · "
+            + literal(pair.change.title)
+            + " · `"
+            + pair.memory
+            + "`"
+        )
+        return (
+            Reply(label + "\n\n" + result.reply.text),
+            ticket,
+            pair.binding(account.memory_revision, ctx.effective_zone_id),
+        )
     personal = await preference(
         db, ctx, q.model_copy(update={"question": pair.memory}), None, now, account, basis, claim
     )
@@ -113,7 +150,15 @@ async def settle(
         or parent.request_language is None
     ):
         raise problem("conflict")
-    pair = series_pair(parent.question, parent.created_at, parent.read_zone)
+    pair = await owner.series_source(
+        db,
+        basis.conversation,
+        parent.question,
+        parent.parent_ref,
+        parent.created_at,
+        parent.read_zone,
+        ctx.principal.auth_session_ref,
+    )
     if not pair or pair.ambiguous or pair.change != ticket.steps[0].change:
         raise problem("conflict")
     source = prepare(
@@ -129,7 +174,13 @@ async def settle(
     # Persist the provisional head in Home's transaction so the memory
     # owner can independently verify the applied successor, even on retry.
     await db.flush()
-    proof = SeriesPreference(source, basis.turn, parent.turn_ref, ticket.model_dump_json())
+    proof = SeriesPreference(
+        source,
+        basis.turn,
+        parent.turn_ref,
+        ticket.model_dump_json(),
+        ctx.principal.auth_session_ref,
+    )
     for attempt in range(2):
         await require_interactive(db, ctx, idle, lock=True)
         try:

@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261226_232"
+_CURRENT_HEAD = "20261226_233"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -499,8 +499,29 @@ def test_confirmed_preferences_split_without_new_consent(
             FROM dante.activity_preference WHERE account_ref=%s ORDER BY temporary""",
             (account,),
         ).fetchall()
+    command.upgrade(alembic_config, "20261226_232")
+    with psycopg.connect(**credentials) as conn:
+        fields = conn.execute(
+            "SELECT to_jsonb(p) FROM dante.activity_preference p ORDER BY field_ref"
+        ).fetchall()
+        assert len(fields) == 3
     command.upgrade(alembic_config, "head")
     with psycopg.connect(**credentials) as conn:
+        assert (
+            conn.execute(
+                """SELECT to_jsonb(p) - 'routine_ref' - 'event_ref' FROM dante.activity_preference p
+            WHERE routine_ref IS NULL AND event_ref IS NULL ORDER BY field_ref"""
+            ).fetchall()
+            == fields
+        )
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute("UPDATE dante.activity_preference SET target_ref=NULL")
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute("UPDATE dante.activity_preference SET routine_ref=target_ref")
+        with pytest.raises(psycopg.errors.ForeignKeyViolation), conn.transaction():
+            conn.execute(
+                "UPDATE dante.activity_preference SET event_ref=target_ref,target_ref=NULL"
+            )
         assert (
             conn.execute(
                 """SELECT weekly,max(minutes),max(period),zone_id,since_at,ends_at,confirmed_at,revision

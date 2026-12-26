@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 from dante.platform.time import local_day_utc_bounds
 
+type SeriesKind = Literal["routine", "event"]
 type Dimension = Literal["minutes", "period"]
 type Band = Literal["morning", "afternoon", "evening", "night"]
 BANDS: dict[Band, tuple[int, int]] = {
@@ -110,6 +111,7 @@ class MemoryChange(BaseModel):
     inference: UUID | None = None
     confirm_erasure: bool = Field(default=False, strict=True)
     target: UUID | None = None
+    series: SeriesKind | None = Field(default=None, exclude_if=lambda value: value is None)
     changes: tuple[FieldChange, ...] = Field(default=(), max_length=4)
     zone: str = Field(min_length=1, max_length=255)
     # The origin week shown to the user. Revalidate it at adoption.
@@ -158,6 +160,8 @@ class MemoryChange(BaseModel):
             raise ValueError("confirm_exact_erasure")
         if (self.action in ("EDIT", "FORGET")) != (self.target is not None):
             raise ValueError("invalid_target")
+        if self.series and (not self.target or self.release or self.inference):
+            raise ValueError("invalid_series_scope")
         if self.release and (
             self.action != "EDIT" or self.changes or self.effective_from is not None
         ):

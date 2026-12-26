@@ -8,7 +8,7 @@
     "name": "activity_preference",
     "ownership_class": "dante_owned"
   },
-  "purpose": "Self-only activity rules. Start preferences and explicit scheduling exclusions are independently scoped under the same owner and availability trigger.",
+  "purpose": "Self-only preference fields for exactly one Activity, Routine or recurring Event. Explicit exclusions are specific to activities. The rules guide new choices without editing the calendar.",
   "classification": {
     "persistence_role": "activity_preference",
     "canonicality": "technical",
@@ -18,12 +18,16 @@
     "authority_sources": [
       "docs/architecture/ai/43-low-level-design/09-regole.md",
       "docs/architecture/ai/43-low-level-design/09-controllo.md",
-      "docs/architecture/ai/43-low-level-design/dati-personali.md"
+      "docs/architecture/ai/43-low-level-design/dati-personali.md",
+      "docs/architecture/personal-knowledge/46-personal-knowledge-lld/13-regole-personali.md",
+      "docs/architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md"
     ],
     "domain_concepts": [
       "Account",
       "Person",
-      "Activity"
+      "Activity",
+      "Routine",
+      "Event"
     ],
     "logical_families": [
       "Intelligence"
@@ -70,7 +74,7 @@
       {
         "name": "target_ref",
         "postgres_type": "uuid",
-        "nullable": false,
+        "nullable": true,
         "default": {
           "kind": "none",
           "expression": null
@@ -234,6 +238,30 @@
         "meaning": "LEGACY, CHAT or SETTINGS. An adopted rule survives deletion of chat.",
         "semantic_type": null,
         "value_contract": "LEGACY, CHAT or SETTINGS. An adopted rule survives deletion of chat."
+      },
+      {
+        "name": "routine_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exact routine source for a series preference.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
+      },
+      {
+        "name": "event_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exact event source for a series preference.",
+        "semantic_type": null,
+        "value_contract": "Validated by typed Home commands and owner constraints."
       }
     ],
     "primary_key": {
@@ -298,6 +326,56 @@
         "reference_family": null,
         "cardinality": "many_to_one",
         "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      },
+      {
+        "name": "fk_preference_routine",
+        "columns": [
+          "routine_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "routine_intention",
+          "columns": [
+            "routine_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      },
+      {
+        "name": "fk_preference_event",
+        "columns": [
+          "event_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "event_expectation",
+          "columns": [
+            "event_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
       }
     ],
     "unique_constraints": [],
@@ -322,6 +400,14 @@
         "name": "ck_activity_preference_lineage",
         "expression_contract": "uuid_extract_version(field_ref) IS NOT DISTINCT FROM 7 AND generation>0 AND origin IN ('LEGACY','CHAT','SETTINGS')",
         "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_activity_preference_subject",
+        "expression_contract": "num_nonnulls(target_ref, routine_ref, event_ref) = 1 AND (target_ref IS NOT NULL OR disposition <> 'EXCLUDE')",
+        "reason": "Require one typed subject. Never reinterpret an activity exclusion as a series preference.",
         "enforced": true,
         "validated": true,
         "no_inherit": false
@@ -358,6 +444,46 @@
           "generation"
         ],
         "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Support ownership, independent evidence removal and ordered version resolution.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_preference_routine_generation",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "routine_ref",
+          "weekly",
+          "dimension",
+          "generation"
+        ],
+        "predicate": "(routine_ref IS NOT NULL)",
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Support ownership, independent evidence removal and ordered version resolution.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_preference_event_generation",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "event_ref",
+          "weekly",
+          "dimension",
+          "generation"
+        ],
+        "predicate": "(event_ref IS NOT NULL)",
         "include": [],
         "source": "explicit_index",
         "reason": "Support ownership, independent evidence removal and ordered version resolution.",

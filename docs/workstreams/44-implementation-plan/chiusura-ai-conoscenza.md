@@ -95,7 +95,7 @@ Applicare il [controllo delle regole oltre gli esempi](verifiche.md#generalita) 
 
 L’ordine governa le dipendenze. I rischi di accesso, perdita di dati, doppio effetto o ripristino di un divieto si correggono appena emergono. Valgono sempre [il controllo dei cicli](cicli-automazioni.md) e le garanzie dell’intero 42/43.
 
-Per [PK123](registro.md#preferenza-serie) distinguere il primo collegamento alla preferenza di una Activity dal bersaglio esplicito Routine o Evento ricorrente. Le prove di consegna devono perdere la risposta dopo la scrittura della serie e il recupero personale. Mantenere separati i riferimenti delle due parti.
+Per [PK123](registro.md#ambiti-personali) distinguere il bersaglio Activity da Routine ed Evento ricorrente. Perdere la risposta dopo la scrittura della serie e il recupero personale. Mantenere separati i riferimenti delle due parti. Per K45 verificare anche la disponibilità effettiva dei consumatori, distinguendo proposte con valori liberi, spostamento e cambio di durata. Non trasferire una preferenza attraverso il titolo.
 
 Per il [confine di transazione](registro.md#confine-transazione) verificare anche la prima istruzione differita dopo la scadenza del punto di ripristino, il rollback della ricevuta e la conferma arrivata dalla sessione errata per prima. Per PK123 applicare [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k45) distinguendo stato dell’agenda e preferenza autonoma.
 

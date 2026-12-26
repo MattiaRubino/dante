@@ -51,7 +51,7 @@ export const shell = {
     REJECT: 'Non dedurlo più',
     ALLOW_INFERENCE: 'Riabilita la deduzione dell’orario comune',
     habitGroup: 'Orari abituali',
-    periodGroup: 'Preferenze di fascia oraria delle attività',
+    periodGroup: 'Preferenze di fascia oraria di attività e serie',
     BLOCK_HABITS: 'Non memorizzare questo tipo di informazione',
     UNBLOCK_HABITS: 'Rimuovi i divieti sugli orari abituali',
     BLOCK_PERIODS: 'Non memorizzare questo tipo di informazione',
@@ -59,7 +59,7 @@ export const shell = {
     REJECT_PERIODS: 'Non dedurlo più',
     ALLOW_PERIODS: 'Consenti deduzioni sulle fasce',
     periodBlockScope:
-      'Eliminare le preferenze di fascia di tutte le attività, anche settimanali, e bloccarne di nuove? Durate e divieti espliciti restano invariati.',
+      'Eliminare le preferenze di fascia di tutte le attività e serie, anche settimanali, e bloccarne di nuove? Durate e divieti espliciti restano invariati.',
     periodRejectScope:
       'Blocca le deduzioni sulle fasce di tutte le attività. Le scelte che indichi tu restano disponibili.',
     BLOCK_PURCHASE: 'Non memorizzare i miei acquisti',
@@ -112,6 +112,7 @@ export const shell = {
     afternoon: 'Pomeriggio',
     evening: 'Sera',
     night: 'Notte',
+    series: 'Serie',
     excludedTime: 'Fascia esclusa',
     releaseTime: 'Rimuovere il divieto per questa fascia?',
     base: 'Di norma',
@@ -137,7 +138,11 @@ export const shell = {
     scope:
       'Conserverai chat, attività, appuntamenti e monitoraggi. Questa operazione è irreversibile.',
     clearAll:
-      'Eliminare le dichiarazioni e le preferenze di tutte le attività, anche nelle altre pagine, compresi divieti orari, eccezioni, versioni precedenti e collegamenti alle fonti?',
+      'Eliminare le dichiarazioni e le preferenze di tutte le attività e serie, anche nelle altre pagine, compresi divieti orari, eccezioni, versioni precedenti e collegamenti alle fonti?',
+    forgetSeries: 'Dimentica preferenze della serie',
+    clearSeries:
+      'Eliminare tutte le preferenze di questa serie, comprese eccezioni, versioni precedenti e collegamenti alle fonti? La serie resta in calendario.',
+    moreEntries: 'Mostra altre voci',
     clearOne:
       'Eliminare tutte le preferenze di questa attività, compresi divieti orari, eccezioni, versioni precedenti e collegamenti alle fonti?',
     clearField: 'Eliminare solo questo campo e le sue versioni precedenti?',

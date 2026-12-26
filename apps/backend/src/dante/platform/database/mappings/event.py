@@ -60,6 +60,7 @@ class EventExpectationRow(Base):
             ondelete="NO ACTION",
             deferrable=False,
         ),
+        Index("uq_event_expectation_preference_owner", "event_ref", "self_person_ref", unique=True),
         Index(
             "ix_event_expectation_self_person_created",
             "self_person_ref",

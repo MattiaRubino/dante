@@ -2,9 +2,11 @@
 
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from hashlib import sha256
 from uuid import UUID, uuid7
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 from sqlalchemy import delete, func, insert, or_, select, text
@@ -39,19 +41,21 @@ from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
 
-from . import bands, contributions, declarations, habit_store, habits, period_choices
+from . import bands, contributions, declarations, habit_store, habits, period_choices, targets
 from .admission import (
     ActivityClaim,
     ChatApproval,
     DirectPreference,
     PeriodRevision,
+    SeriesPair,
     SeriesPreference,
     direct,
     paired,
     period_revision,
+    scope_answer,
     series_pair,
 )
-from .rules import Band, MemoryChange, exclusions, expiry, layers, upcoming
+from .rules import Band, MemoryChange, SeriesKind, exclusions, expiry, layers, upcoming
 
 
 class MemoryConflictError(Exception):
@@ -141,6 +145,51 @@ async def period_subject(
         if rule is not None and rule.period == change.previous:
             candidates.append((ref, title))
     return candidates[0] if len(candidates) == 1 else None
+
+
+async def series_source(
+    db: AsyncSession,
+    branch: UUID,
+    text: str,
+    parent: UUID | None,
+    at: datetime,
+    zone: str,
+    session: UUID,
+) -> SeriesPair | None:
+    """Only a live direct child can disambiguate a previously asked question."""
+    choice = scope_answer(text)
+    if not choice or not parent:
+        return series_pair(text, at, zone)
+    row = (
+        await db.execute(
+            select(Turn.question, Turn.created_at, Turn.presentation_state).where(
+                Turn.chat_ref == branch,
+                Turn.turn_ref == parent,
+                Turn.model == "boundary",
+                Turn.read_zone == zone,
+                Turn.status == "completed",
+                Turn.timeline_action.is_(None),
+                Turn.parent_ref.is_not_distinct_from(Turn.expected_head),
+                Turn.quote_ref.is_(None),
+                Turn.source_ref.is_(None),
+                Turn.quotation.is_(None),
+            )
+        )
+    ).one_or_none()
+    if not row or json.loads(row.presentation_state or "{}").get("series_question") != str(session):
+        return None
+    local = ZoneInfo(zone)
+    if (
+        at < row.created_at
+        or row.created_at.astimezone(local).date() != at.astimezone(local).date()
+    ):
+        return None
+    pair = series_pair(row.question, row.created_at, zone)
+    if not pair or not pair.ambiguous:
+        return None
+    if choice == "activity":
+        return replace(pair, ambiguous=False)
+    return replace(pair, ambiguous=False, series="event" if pair.change.event else "routine")
 
 
 async def _verify_proposal(
@@ -291,12 +340,25 @@ async def _verify_proposal(
     pair = paired(original.question, original.created_at, command.zone)
     content = pair.memory if pair else original.question
     if isinstance(approval, SeriesPreference):
-        series = series_pair(original.question, original.created_at, command.zone)
+        series = await series_source(
+            db,
+            turn.branch,
+            original.question,
+            original.parent_ref,
+            original.created_at,
+            command.zone,
+            approval.session,
+        )
         if (
             not series
             or series.ambiguous
+            or series.series != command.series
             or json.loads(original.presentation_state or "{}").get("series_preference")
-            != approval.binding(command)
+            != (
+                series.binding(command.expected, command.zone)
+                if command.series
+                else approval.binding(command)
+            )
         ):
             raise MemoryConflictError
         content = series.memory
@@ -319,6 +381,17 @@ async def _verify_proposal(
             source = proof.for_owner(source)
         except ValueError as exc:
             raise MemoryConflictError from exc
+    if command.series:
+        if not isinstance(approval, SeriesPreference) or not series:
+            raise MemoryConflictError
+        claim = ActivityClaim.from_source(source)
+        if (
+            not claim
+            or not claim.permits(command)
+            or command.target != await bound_target(db, person, approval, series)
+        ):
+            raise MemoryConflictError
+        return
     previous = await db.get(Turn, original.parent_ref) if original.parent_ref else None
     instruction = await bands.contextual(db, account, person, turn.branch, source.text, previous)
     if command.scheduled_for and (instruction or period_revision(source.text)):
@@ -380,6 +453,33 @@ async def _verify_proposal(
             raise MemoryConflictError
 
 
+async def bound_target(
+    db: AsyncSession, person: UUID, proof: SeriesPreference, pair: SeriesPair
+) -> UUID:
+    """Only a verified receipt can supply the as-yet unknown native identity."""
+    if not pair.series:
+        raise MemoryConflictError
+    try:
+        receipt = json.loads(proof.receipt)
+        (step,) = receipt["steps"]
+        ref = UUID(step["subject"])
+        state = UUID(step["recurrence_state"])
+        if (
+            receipt["state"] != "applied"
+            or receipt["applied_turn"] != str(proof.work)
+            or receipt["session"] != str(proof.session)
+            or receipt["actor"] != str(person)
+            or receipt["owner"] != str(proof.turn.owner)
+            or step["change"] != pair.change.model_dump(mode="json")
+        ):
+            raise MemoryConflictError
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise MemoryConflictError from exc
+    if state != await targets.current(db, person, pair.series, ref):
+        raise MemoryConflictError
+    return ref
+
+
 async def adopt_series_preference(
     db: AsyncSession,
     ctx: DanteContext,
@@ -405,30 +505,45 @@ async def adopt_series_preference(
     )
     if not claim or claim.erase or not claim.fields:
         raise MemoryConflictError
-    matches = list(
-        await db.scalars(
-            select(Activity.activity_ref)
-            .where(
-                Activity.self_person_ref == owner.self_person_ref,
-                Activity.retired_at.is_(None),
-                func.lower(Activity.title) == func.lower(claim.title),
-            )
-            .limit(2)
-        )
-    )
-    if len(matches) != 1:
+    root = await db.get(Turn, proof.parent)
+    if not root or proof.session != ctx.principal.auth_session_ref:
         raise MemoryConflictError
+    pair = await series_source(
+        db, source.branch, source.text, root.parent_ref, source.accepted, source.zone, proof.session
+    )
+    if not pair or pair.ambiguous or pair.memory != memory:
+        raise MemoryConflictError
+    if pair.series:
+        target = await bound_target(db, owner.self_person_ref, proof, pair)
+    else:
+        matches = list(
+            await db.scalars(
+                select(Activity.activity_ref)
+                .where(
+                    Activity.self_person_ref == owner.self_person_ref,
+                    Activity.retired_at.is_(None),
+                    func.lower(Activity.title) == func.lower(claim.title),
+                )
+                .limit(2)
+            )
+        )
+        if len(matches) != 1:
+            raise MemoryConflictError
+        target = matches[0]
     command = MemoryChange(
         request=proof.work,
         expected=owner.memory_revision,
         action="EDIT",
-        target=matches[0],
+        target=target,
+        series=pair.series,
         changes=claim.fields,
         zone=source.zone,
         week_end=claim.week_end,
         scheduled_for=claim.scheduled_for,
     )
-    if proof.binding(command) != stamp:
+    if (
+        pair.binding(owner.memory_revision, source.zone) if pair.series else proof.binding(command)
+    ) != stamp:
         raise MemoryConflictError
     await apply(db, ctx, command, now, proposal=proof)
 
@@ -552,16 +667,31 @@ async def apply(
     scope = [Rule.account_ref == account, Rule.self_person_ref == person]
     if target:
         await lock_roots(db, person)
-        scope.append(Rule.target_ref == target)
+        scope.append(targets.column(command.series) == target)
+        if command.series:
+            if proposal is not None and not isinstance(proposal, SeriesPreference):
+                raise MemoryConflictError
+            if proposal is None and not await db.scalar(
+                select(Rule.field_ref).where(*scope).limit(1)
+            ):
+                raise MemoryConflictError
+            if command.action == "EDIT" and not await targets.current(
+                db, person, command.series, target
+            ):
+                raise MemoryConflictError
         if command.action == "FORGET" and not await db.scalar(
             select(Rule.field_ref).where(*scope).limit(1)
         ):
             raise MemoryConflictError
-        if command.action == "EDIT" and not await db.scalar(
-            select(Activity.activity_ref).where(
-                Activity.activity_ref == target,
-                Activity.self_person_ref == person,
-                Activity.retired_at.is_(None),
+        if (
+            command.action == "EDIT"
+            and not command.series
+            and not await db.scalar(
+                select(Activity.activity_ref).where(
+                    Activity.activity_ref == target,
+                    Activity.self_person_ref == person,
+                    Activity.retired_at.is_(None),
+                )
             )
         ):
             raise MemoryConflictError
@@ -569,7 +699,9 @@ async def apply(
     if command.scheduled_for is not None:
         if not target or command.scheduled_for <= now:
             raise MemoryConflictError
-        pending = upcoming(await selected_rules(db, owner, [target], now, inspect=True), now)
+        pending = upcoming(
+            await selected_rules(db, owner, [target], now, inspect=True, series=command.series), now
+        )
         for change in command.changes:
             matching = next(
                 (
@@ -587,7 +719,11 @@ async def apply(
         if not target or proposal is not None:
             raise MemoryConflictError
         change = command.changes[0]
-        active = layers(await selected_rules(db, owner, [target], now, inspect=True), now, now)
+        active = layers(
+            await selected_rules(db, owner, [target], now, inspect=True, series=command.series),
+            now,
+            now,
+        )
         shown = active.get((change.weekly, change.dimension))
         if not shown or shown.since_at != command.current_since:
             raise MemoryConflictError
@@ -610,7 +746,9 @@ async def apply(
     ):
         raise MemoryConflictError
     if target and any(c.period for c in command.changes):
-        denied = exclusions(await selected_rules(db, owner, [target], now), now, now)
+        denied = exclusions(
+            await selected_rules(db, owner, [target], now, series=command.series), now, now
+        )
         if any(c.period in denied for c in command.changes):
             raise MemoryConflictError
     if command.inference is not None:
@@ -630,7 +768,9 @@ async def apply(
             result = "withdrawn"
         elif command.action == "EDIT" and target:
             current = layers(
-                await selected_rules(db, owner, [target], now), command.scheduled_for or now, now
+                await selected_rules(db, owner, [target], now, series=command.series),
+                command.scheduled_for or now,
+                now,
             )
             replaced = any(
                 (prior_field := current.get((field.weekly, field.dimension))) is not None
@@ -674,7 +814,7 @@ async def apply(
         owner.chat_summaries = command.action == "SUMMARIES_ON"
     if command.action in {"PAUSE", "RESUME"}:
         owner.memory_paused = command.action == "PAUSE"
-    if (
+    if not command.series and (
         (command.control and command.control.operation in {"REJECT_PERIODS", "BLOCK_PERIODS"})
         or command.action in {"FORGET", "FORGET_ALL"}
         or any(c.dimension == "period" and not c.weekly for c in command.changes)
@@ -714,7 +854,9 @@ async def apply(
             Rule(
                 account_ref=account,
                 self_person_ref=person,
-                target_ref=target,
+                target_ref=target if not command.series else None,
+                routine_ref=target if command.series == "routine" else None,
+                event_ref=target if command.series == "event" else None,
                 weekly=op.weekly,
                 minutes=op.minutes,
                 period=op.period,
@@ -924,10 +1066,18 @@ async def withdraw_chat(db: AsyncSession, account: UUID, chat: UUID, now: dateti
 
 
 async def selected_rules(
-    db: AsyncSession, owner: Owner, refs: Sequence[UUID], known: datetime, *, inspect: bool = False
+    db: AsyncSession,
+    owner: Owner,
+    refs: Sequence[UUID],
+    known: datetime,
+    *,
+    inspect: bool = False,
+    series: SeriesKind | None = None,
 ) -> list[Rule]:
     if not refs or (owner.memory_paused and not inspect):
         return []
+    if series:
+        return await targets.fields(db, owner, [(ref, series) for ref in refs], known)
     query = (
         select(Rule)
         .join(Activity, Activity.activity_ref == Rule.target_ref)
@@ -950,29 +1100,6 @@ def _title_matches(search: str) -> ColumnElement[bool]:
     # never grants access to source titles, excerpts or other chat data.
     title = func.regexp_replace(Activity.title, "[[:space:]]+", " ", "g")
     return func.strpos(func.lower(title), search) > 0
-
-
-async def inventory_boundary(
-    db: AsyncSession, owner: Owner, now: datetime, search: str
-) -> datetime | None:
-    """Next change to this owner's visible fields without a write, including other zones."""
-    start = func.min(Rule.since_at).filter(Rule.since_at > now)
-    end = func.min(Rule.ends_at).filter(Rule.ends_at > now)
-    query = (
-        select(start, end)
-        .join_from(Rule, Activity, Activity.activity_ref == Rule.target_ref)
-        .where(
-            Rule.account_ref == owner.account_ref,
-            Rule.self_person_ref == owner.self_person_ref,
-            Activity.self_person_ref == owner.self_person_ref,
-            Rule.generation <= owner.memory_generation,
-            Rule.confirmed_at <= now,
-        )
-    )
-    if search:
-        query = query.where(_title_matches(search))
-    row = (await db.execute(query)).one()
-    return min((instant for instant in row if instant is not None), default=None)
 
 
 async def inventory(

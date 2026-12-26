@@ -15,6 +15,7 @@ from dante.modules.memory.admission import (
     anchored,
     paired,
     period_revision,
+    scope_answer,
     series_pair,
 )
 from dante.modules.memory.claims import Profile
@@ -227,6 +228,51 @@ def test_series_needs_its_own_direct_declaration(
         f"{series}. {preference}. Per Altro preferisco la sera",
     ):
         assert series_pair(text, START, "Europe/Rome") is None
+
+
+@pytest.mark.parametrize(
+    ("agenda", "preference", "kind"),
+    [
+        (
+            "Crea routine Riordino ogni settimana dal 2090-03-07 alle 12 per 7 volte",
+            "Per la routine Riordino preferisco 47 minuti",
+            "routine",
+        ),
+        (
+            "Crea evento ricorrente Mercato ogni giorno dal 2090-03-07 alle 12 per 3 volte",
+            "Per questo evento ricorrente preferisco la mattina",
+            "event",
+        ),
+        (
+            "Create event series Design weekly from 2090-03-07 at 10 for 3 times",
+            "For this series I prefer 55 minutes",
+            "event",
+        ),
+        (
+            "Crea routine Passeggiata ogni giorno dal 2090-05-01 alle 12 per 20 volte",
+            "Per questa serie preferisco la sera",
+            "routine",
+        ),
+    ],
+)
+def test_identity_follows_the_explicit_subject_in_both_orders(
+    agenda: str, preference: str, kind: str
+) -> None:
+    for phrase in (agenda + ". " + preference, preference + "; " + agenda):
+        pair = series_pair(phrase, START, "Europe/Rome")
+        assert pair
+        assert pair.series == kind
+        assert not pair.ambiguous
+        assert pair.memory == preference
+    for other in (
+        "Per la serie Altra preferisco la sera",
+        "For the routine Elsewhere I prefer 25 minutes",
+    ):
+        assert series_pair(agenda + ". " + other, START, "Europe/Rome") is None
+    assert scope_answer("La serie?") is None
+    assert scope_answer("Non la serie") is None
+    assert scope_answer("L\u2019attività.") == "activity"
+    assert scope_answer("The series") == "series"
 
 
 def test_series_matching_title_requires_explicit_activity_scope() -> None:

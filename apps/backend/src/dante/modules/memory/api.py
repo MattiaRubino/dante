@@ -18,24 +18,22 @@ from dante.platform.http.problem import ProblemError
 
 from . import declarations as personal
 from . import health_permission, period_choices
+from . import targets as subjects
 from .evidence import explanations
 from .owner import (
     MemoryConflictError,
     MemoryResult,
     apply,
-    inventory,
-    inventory_boundary,
     locked,
-    selected_rules,
 )
-from .rules import Band, MemoryChange, exclusions, expiry, layers, resolve, upcoming
+from .rules import Band, MemoryChange, SeriesKind, exclusions, expiry, layers, resolve, upcoming
 
 router = APIRouter(prefix="/api/v1/memory", tags=["memory"])
 Context = Annotated[DanteContext, Depends(require_mutating_dante_context)]
 
 
 def _cursor(
-    after: UUID,
+    after: subjects.Key,
     ctx: DanteContext,
     revision: UUID | None,
     generation: int,
@@ -49,7 +47,7 @@ def _cursor(
         map(
             str,
             (
-                "memory-target-asc-v4",
+                "memory-target-asc-v5",
                 after,
                 ctx.principal.account_ref,
                 ctx.principal.auth_session_ref,
@@ -63,7 +61,11 @@ def _cursor(
             ),
         )
     )
-    return urlsafe_b64encode(after.bytes + sha256(stamp.encode()).digest()).decode("ascii")
+    return urlsafe_b64encode(
+        after[0].bytes
+        + bytes([subjects.KINDS.index(after[1])])
+        + sha256(stamp.encode()).digest()[:31]
+    ).decode("ascii")
 
 
 class MemoryQuery(BaseModel):
@@ -97,6 +99,7 @@ class Exclusion(BaseModel):
 
 class MemoryEntry(BaseModel):
     target: UUID
+    series: SeriesKind | None = Field(default=None, exclude_if=lambda value: value is None)
     name: str
     retired: bool
     fields: list[MemoryField]
@@ -151,24 +154,30 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
             more=None,
         )
     search = " ".join(q.search.lower().split())
-    after = None
-    boundary = None
+    after: subjects.Key | None = None
     if q.cursor is not None:
         try:
-            after = UUID(bytes=b64decode(q.cursor, altchars=b"-_", validate=True)[:16])
-        except ValueError:
+            token = b64decode(q.cursor, altchars=b"-_", validate=True)
+            after = UUID(bytes=token[:16]), subjects.KINDS[token[16]]
+        except ValueError, IndexError:
             raise MemoryConflictError from None
-        boundary = await inventory_boundary(db, owner, now, search)
-        if q.cursor != _cursor(
-            after, ctx, owner.memory_revision, owner.memory_generation, week, boundary, search
-        ) or not await inventory(db, owner, now, target=after, search=search):
+    targets, boundary = await subjects.inventory(db, owner, now, after, search)
+    if after is not None:
+        if (
+            not targets
+            or targets[0][:2] != after
+            or q.cursor
+            != _cursor(
+                after, ctx, owner.memory_revision, owner.memory_generation, week, boundary, search
+            )
+        ):
             raise MemoryConflictError
-    targets = await inventory(db, owner, now, after=after, limit=26, search=search)
-    rows = await selected_rules(db, owner, [t[0] for t in targets[:25]], now, inspect=True)
+        targets = targets[1:]
+    rows = await subjects.fields(db, owner, [(t[0], t[1]) for t in targets[:25]], now)
     links = await explanations(db, ctx, rows)
     entries = []
-    for ref, name, retired in targets[:25]:
-        relevant = [row for row in rows if row.target_ref == ref]
+    for ref, series, name, retired in targets[:25]:
+        relevant = [row for row in rows if subjects.key(row) == (ref, series)]
         use = resolve(relevant, now, now)
         present = [row for _, row in sorted(layers(relevant, now, now).items())]
         fields = [
@@ -199,14 +208,17 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
         ]
         entries.append(
             MemoryEntry(
-                target=ref, name=name, retired=retired, fields=fields, exclusions=constraints
+                target=ref,
+                series=series,
+                name=name,
+                retired=retired,
+                fields=fields,
+                exclusions=constraints,
             )
         )
-    if after is None and len(targets) > 25:
-        boundary = await inventory_boundary(db, owner, now, search)
     more = (
         _cursor(
-            targets[24][0],
+            (targets[24][0], targets[24][1]),
             ctx,
             owner.memory_revision,
             owner.memory_generation,

@@ -1,0 +1,146 @@
+"""Owner-scoped identity and inventory for personal preferences."""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import or_, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
+
+from dante.platform.database.mappings.application_context import (
+    AccountApplicationContextRow as Owner,
+)
+from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
+
+from .rules import SeriesKind
+
+KINDS: tuple[SeriesKind | None, ...] = (None, "routine", "event")
+type Key = tuple[UUID, SeriesKind | None]
+
+
+def key(row: Rule) -> Key:
+    if row.routine_ref is not None:
+        return row.routine_ref, "routine"
+    if row.event_ref is not None:
+        return row.event_ref, "event"
+    if row.target_ref is None:
+        raise ValueError("missing_subject")
+    return row.target_ref, None
+
+
+def column(kind: SeriesKind | None) -> InstrumentedAttribute[UUID | None]:
+    if kind == "routine":
+        return Rule.routine_ref
+    if kind == "event":
+        return Rule.event_ref
+    return Rule.target_ref
+
+
+async def current(db: AsyncSession, person: UUID, kind: SeriesKind, ref: UUID) -> UUID | None:
+    sql = (
+        "SELECT material_state_ref FROM dante.get_self_routine_recurrence(:person,:ref)"
+        if kind == "routine"
+        else "SELECT material_state_ref FROM dante.get_self_event_recurrence(:person,:ref)"
+    )
+    state = await db.scalar(text(sql), {"person": person, "ref": ref})
+    return state if isinstance(state, UUID) else None
+
+
+# Keep the namespaces distinct even if two native identifiers happen to coincide.
+# Only the already authorized routine reader exposes source titles to the runtime.
+_INVENTORY = text("""
+WITH fields AS MATERIALIZED (
+  SELECT coalesce(target_ref, routine_ref, event_ref) AS ref,
+         CASE WHEN target_ref IS NOT NULL THEN 0 WHEN routine_ref IS NOT NULL THEN 1 ELSE 2 END AS kind,
+         since_at, ends_at
+    FROM dante.activity_preference
+   WHERE account_ref=:account AND self_person_ref=:person
+     AND generation<=:generation AND confirmed_at<=:at
+     AND (ends_at IS NULL OR ends_at>:at)
+), names AS (
+    SELECT a.activity_ref AS ref, 0 AS kind, a.title, a.retired_at IS NOT NULL AS retired
+      FROM dante.activity_intention a WHERE a.self_person_ref=:person
+    UNION ALL
+    SELECT r.routine_ref, 1, r.title, r.lifecycle_state='ended'
+      FROM dante.list_self_routines(:person) r WHERE EXISTS (SELECT FROM fields WHERE kind=1)
+    UNION ALL
+    SELECT e.event_ref, 2, e.title, false
+      FROM dante.event_expectation e WHERE e.self_person_ref=:person
+), items AS (
+    SELECT ref,kind,title,retired,
+           least(min(since_at) FILTER (WHERE since_at>:at),min(ends_at)) AS boundary
+      FROM fields JOIN names USING(ref,kind)
+     WHERE :term='' OR strpos(lower(regexp_replace(title,'[[:space:]]+',' ','g')),:term)>0
+     GROUP BY ref,kind,title,retired
+), checked AS (
+    SELECT *, min(boundary) OVER () AS next_change FROM items
+)
+SELECT ref,kind,title,retired,next_change FROM checked
+ WHERE CAST(:after AS uuid) IS NULL OR (ref,kind) >= (CAST(:after AS uuid),:kind)
+ ORDER BY ref,kind LIMIT 27
+""")
+
+
+async def inventory(
+    db: AsyncSession, owner: Owner, now: datetime, after: Key | None, term: str
+) -> tuple[list[tuple[UUID, SeriesKind | None, str, bool]], datetime | None]:
+    rows = (
+        await db.execute(
+            _INVENTORY,
+            {
+                "account": owner.account_ref,
+                "person": owner.self_person_ref,
+                "generation": owner.memory_generation,
+                "at": now,
+                "term": term,
+                "after": after[0] if after else None,
+                "kind": KINDS.index(after[1]) if after else 0,
+            },
+        )
+    ).all()
+    return [(r.ref, KINDS[r.kind], r.title, r.retired) for r in rows], rows[
+        0
+    ].next_change if rows else None
+
+
+async def fields(db: AsyncSession, owner: Owner, keys: list[Key], at: datetime) -> list[Rule]:
+    if not keys:
+        return []
+    predicates = [
+        column(kind).in_(refs) for kind in KINDS if (refs := [ref for ref, k in keys if k == kind])
+    ]
+    return list(
+        await db.scalars(
+            select(Rule).where(
+                Rule.account_ref == owner.account_ref,
+                Rule.self_person_ref == owner.self_person_ref,
+                Rule.generation <= owner.memory_generation,
+                Rule.confirmed_at <= at,
+                or_(*predicates),
+            )
+        )
+    )
+
+
+async def proposal_fields(
+    db: AsyncSession,
+    owner: Owner,
+    kind: SeriesKind,
+    ref: UUID,
+    state: UUID,
+    known: datetime,
+    *,
+    open_duration: bool,
+    open_start: bool,
+) -> list[Rule]:
+    """Only free dimensions of a live series can inform a proposal."""
+    if owner.memory_paused or not (open_start or open_duration):
+        return []
+    if state != await current(db, owner.self_person_ref, kind, ref):
+        return []
+    return [
+        row
+        for row in await fields(db, owner, [(ref, kind)], known)
+        if (open_duration and row.dimension == "minutes")
+        or (open_start and row.dimension == "period")
+    ]

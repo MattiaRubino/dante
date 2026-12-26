@@ -44,6 +44,9 @@ class RoutineIntentionRow(Base):
         CheckConstraint("lifecycle_state IN ('active','paused','ended')", name="lifecycle"),
         CheckConstraint("source_revision>=1", name="revision"),
         Index(
+            "uq_routine_intention_preference_owner", "routine_ref", "self_person_ref", unique=True
+        ),
+        Index(
             "ix_routine_intention_self_person_created",
             "self_person_ref",
             "created_at",

@@ -33,11 +33,12 @@ from dante.modules.intelligence.application.timeline_intent import extraction, i
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan, memory_exclusion
 from dante.modules.memory import period_choices
-from dante.modules.memory.admission import DirectPreference, Pair, direct, paired, series_pair
+from dante.modules.memory.admission import DirectPreference, Pair, direct, paired
 from dante.modules.memory.owner import (
     MemoryConflictError,
     prepare_chat_transition,
     register_declaration,
+    series_source,
 )
 from dante.modules.memory.owner import (
     apply as apply_memory,
@@ -446,7 +447,15 @@ async def admit(
             if personal_request:
                 route = "personal"
                 reading = None
-            series = series_pair(q.question, now, view.effective_zone_id)
+            series = await series_source(
+                db,
+                existing.chat_ref if existing else q.id,
+                q.question,
+                q.parent,
+                now,
+                view.effective_zone_id,
+                view.principal.auth_session_ref,
+            )
             pair = None if series else paired(q.question, now, view.effective_zone_id)
             if pair or series:
                 route = "mixed"
@@ -1098,6 +1107,7 @@ async def admit(
         summary_key=summary_key,
         summary_excluded=summary_excluded,
         deferred_agenda=deferred_agenda,
+        series_question=principal.auth_session_ref if series and series.ambiguous else None,
         series_preference=series_stamp,
         declaration_revision=declaration_revision,
         daily_generation=daily_generation,
@@ -1121,6 +1131,7 @@ async def admit(
             or display.lists
             or display.summary_key
             or display.deferred_agenda
+            or display.series_question
             or display.series_preference
             or display.summary_excluded
             or display.declaration_revision

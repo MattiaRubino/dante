@@ -10453,6 +10453,16 @@
             ],
             "title": "Scheduled For"
           },
+          "series": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeriesKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "target": {
             "anyOf": [
               {
@@ -10511,6 +10521,16 @@
           "retired": {
             "title": "Retired",
             "type": "boolean"
+          },
+          "series": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeriesKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "target": {
             "format": "uuid",
@@ -20248,6 +20268,10 @@
         ],
         "title": "ScopedProfileEditStateResponse",
         "type": "object"
+      },
+      "SeriesKind": {
+        "enum": ["routine", "event"],
+        "type": "string"
       },
       "SessionCommand": {
         "additionalProperties": false,

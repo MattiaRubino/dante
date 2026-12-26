@@ -53,15 +53,15 @@ export const shell = {
     REJECT: 'Stop inferring this',
     ALLOW_INFERENCE: 'Allow common time inference again',
     habitGroup: 'Usual times',
-    periodGroup: 'Activity time preferences',
+    periodGroup: 'Activity and series time preferences',
     BLOCK_HABITS: 'Do not remember this type of information',
     UNBLOCK_HABITS: 'Remove restrictions on usual times',
     BLOCK_PERIODS: 'Do not remember this type of information',
-    UNBLOCK_PERIODS: 'Allow new activity time preferences',
+    UNBLOCK_PERIODS: 'Allow new activity and series time preferences',
     REJECT_PERIODS: 'Stop inferring this',
     ALLOW_PERIODS: 'Allow activity time inferences',
     periodBlockScope:
-      'Remove time preferences for all activities, including weekly choices, and block new ones? Durations and explicit exclusions are preserved.',
+      'Remove time preferences for all activities and series, including weekly choices, and block new ones? Durations and explicit exclusions are preserved.',
     periodRejectScope:
       'Stop inferring preferred times for all activities. Your own choices remain available.',
     BLOCK_PURCHASE: 'Do not remember my purchases',
@@ -114,6 +114,7 @@ export const shell = {
     afternoon: 'Afternoon',
     evening: 'Evening',
     night: 'Night',
+    series: 'Series',
     excludedTime: 'Excluded time',
     releaseTime: 'Remove the restriction for this time?',
     base: 'Default',
@@ -139,7 +140,11 @@ export const shell = {
     scope:
       'Chats, activities, appointments and monitors are preserved. This action cannot be undone.',
     clearAll:
-      'Delete statements and preferences for all activities across all pages, including time restrictions, exceptions, prior versions and source links?',
+      'Delete statements and preferences for all activities and series across all pages, including time restrictions, exceptions, prior versions and source links?',
+    forgetSeries: 'Forget series preferences',
+    clearSeries:
+      'Delete all preferences for this series, including exceptions, prior versions and source links? The series stays on your calendar.',
+    moreEntries: 'Show more entries',
     clearOne:
       'Delete all preferences for this activity, including time restrictions, exceptions, prior versions and source links?',
     clearField: 'Remove just this field and its previous versions?',

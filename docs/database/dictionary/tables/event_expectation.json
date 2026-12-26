@@ -203,6 +203,22 @@
         "valid": true,
         "ready": true,
         "live": true
+      },
+      {
+        "name": "uq_event_expectation_preference_owner",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "event_ref",
+          "self_person_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Enforce the series source and self person as one reference for personal preferences.",
+        "valid": true,
+        "ready": true,
+        "live": true
       }
     ],
     "triggers": [

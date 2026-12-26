@@ -6,6 +6,8 @@
 
 ## C09-13 · Cosa deve poter vedere e cambiare la persona
 
+Per una preferenza riferita alla serie mostrare «Serie · [titolo]». Ricerca e modifica devono conservare il tipo e l’identità del bersaglio attraverso il cambio di pagina o revisione. A parità di nome l’attività rimane indipendente. [Regole personali](../../personal-knowledge/46-personal-knowledge-lld/13-regole-personali.md#c09-05).
+
 La vista privata [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md) resta raggiungibile anche senza la chat originale. Le modifiche nella vista e in chat usano lo stesso proprietario e la stessa revisione. Una modifica preserva le dimensioni omesse e supera il solo valore concorrente nello stesso ambito. Un’eccezione temporanea conserva la propria scadenza. La cancellazione di una voce adottata richiede riepilogo e conferma esplicita sul perimetro mostrato. Il ripensamento immediato su una dichiarazione segue [C09-14](#c09-14).
 
 **Account → Impostazioni → Memoria** gestisce le sintesi tra chat. L’apertura di questa vista non deve richiedere l’inventario personale. Il permesso per le sintesi riguarda soltanto la proiezione degli argomenti ammessi. [C09-01](09-ammissione.md#c09-01) distingue la chat isolata dalla conversazione temporanea.

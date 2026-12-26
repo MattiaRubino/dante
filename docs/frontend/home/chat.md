@@ -106,7 +106,9 @@ L’anteprima riporta il conteggio effettivo, la prima e l’ultima data, l’or
 
 «Crea routine Tornio ogni giorno dal 2090-03-07 alle 10 per 3 volte. Per Ceramica preferisco 35 minuti la mattina». L’anteprima mostra anche la dichiarazione per l’attività già presente. La serie da sola non insegna né una durata né una fascia. Se il titolo è ambiguo Dante chiede se intendi l’attività o la serie. Per precisare l’attività puoi scrivere «Per l’attività Ceramica preferisco 35 minuti la mattina» nella richiesta.
 
-Alla conferma Dante ricontrolla la preferenza. Se la modifichi dal Profilo nel frattempo, il vecchio messaggio non la sovrascrive. Se fallisce solo il salvataggio personale, la serie resta in agenda. Dopo un guasto temporaneo Dante può riprovare la preferenza una volta. Se non riesce, vedi «Serie creata. Non ho salvato la preferenza. Puoi ripetere solo la preferenza.» [Perimetro verificato](../../workstreams/44-implementation-plan/registro.md#preferenza-serie).
+Per riferirti alla serie che stai creando puoi dire «Per questa serie preferisco la mattina». Se Dante ti ha chiesto di distinguere i due ambiti, rispondi «La serie» oppure «L’attività» direttamente nella stessa chat e sessione. Vedrai l’anteprima prima della creazione. La [voce nel Profilo](../app-shell/memory.md) resta separata dall’agenda.
+
+Alla conferma Dante ricontrolla la preferenza. Se la modifichi dal Profilo nel frattempo, il vecchio messaggio non la sovrascrive. Se fallisce solo il salvataggio personale, la serie resta in agenda. Dopo un guasto temporaneo Dante può riprovare la preferenza una volta. Se non riesce, vedi «Serie creata. Non ho salvato la preferenza. Puoi ripetere solo la preferenza.» [Perimetro verificato](../../workstreams/44-implementation-plan/registro.md#ambiti-personali).
 
 <a id="piano-condizionato"></a>
 

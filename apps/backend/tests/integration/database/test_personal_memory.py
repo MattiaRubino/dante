@@ -4474,6 +4474,12 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
         ("revised", True),
         ("namesake", False),
         ("ambiguous", False),
+        ("routine_scope", False),
+        ("event_scope", True),
+        ("choose_series", False),
+        ("choose_activity", True),
+        ("series_retry", True),
+        ("series_revised", False),
         ("declined", True),
     ],
 )
@@ -4495,8 +4501,19 @@ async def test_series_recovers_only_the_explicit_activity_preference(
         if english
         else "Crea routine Tornio ogni giorno dal 2090-03-07 alle 10 per 3 volte. Per Ceramica preferisco 35 minuti la mattina"
     )
-    if case in {"ambiguous", "explicit"}:
-        question = question.replace("Tornio", "Ceramica")
+    for_series = case in {
+        "routine_scope",
+        "event_scope",
+        "choose_series",
+        "series_retry",
+        "series_revised",
+    }
+    if for_series or case in {"ambiguous", "explicit", "choose_activity"}:
+        question = question.replace("Tornio", "Ceramica").replace("Workshop", "Ceramica")
+    if for_series and case != "choose_series":
+        question = question.replace("Per Ceramica", "Per questa serie").replace(
+            "For Ceramica", "For this series"
+        )
     if case == "explicit":
         question = question.replace("Per Ceramica", "Per l'attività Ceramica")
     preview = ChatSend(
@@ -4516,11 +4533,22 @@ async def test_series_recovers_only_the_explicit_activity_preference(
 
     offer = await send(preview)
     assert not (await view(s)).entries
-    if case == "ambiguous":
+    if case == "ambiguous" or case.startswith("choose_"):
         assert offer.answer
-        assert "attività o la serie" in offer.answer
+        assert ("activity or the series" if english else "attività o la serie") in offer.answer
         assert not offer.timeline_action
-        return
+        if case == "ambiguous":
+            return
+        offer = await send(
+            preview.model_copy(
+                update={
+                    "head": offer.turn_ref,
+                    "parent": offer.turn_ref,
+                    "request": uuid7(),
+                    "question": "la serie" if for_series else "the activity",
+                }
+            )
+        )
     assert offer.timeline_action
     assert offer.answer
     assert "35 min" in offer.answer
@@ -4547,13 +4575,17 @@ async def test_series_recovers_only_the_explicit_activity_preference(
             split = series_pair(original.question, original.created_at, ZONE)
             assert split
             unconfirmed = SeriesPreference(
-                source, uuid7(), original.turn_ref, offer.timeline_action
+                source,
+                uuid7(),
+                original.turn_ref,
+                offer.timeline_action,
+                s.ctx.principal.auth_session_ref,
             )
             with pytest.raises(personal_owner.MemoryConflictError):
                 await personal_owner.adopt_series_preference(
                     db, s.ctx, unconfirmed, split.memory, stamp, datetime.now(UTC)
                 )
-    if case == "revised":
+    if case in {"revised", "series_revised"}:
         await issue(s, edit(target, None, duration(60)), datetime.now(UTC))
     elif case == "namesake":
         activity(s, "Ceramica")
@@ -4569,7 +4601,7 @@ async def test_series_recovers_only_the_explicit_activity_preference(
         await db.flush()
         if case == "denied":
             await db.execute(text("DO $$ BEGIN RAISE SQLSTATE '42501'; END $$"))
-        if case == "failed" or (case == "retry" and len(attempts) == 1):
+        if case == "failed" or (case in {"retry", "series_retry"} and len(attempts) == 1):
             await db.execute(text("DO $$ BEGIN RAISE SQLSTATE '55P03'; END $$"))
         return revision
 
@@ -4585,7 +4617,16 @@ async def test_series_recovers_only_the_explicit_activity_preference(
     )
     accepted = await send(answer, changed=not decline)
     assert (await send(answer, changed=not decline)).turn_ref == accepted.turn_ref
-    expected = {"ok": 1, "explicit": 1, "retry": 2, "failed": 2, "denied": 1}.get(case, 0)
+    expected = {
+        "ok": 1,
+        "explicit": 1,
+        "retry": 2,
+        "failed": 2,
+        "denied": 1,
+        "choose_activity": 1,
+        "series_retry": 2,
+        "series_revised": 0,
+    }.get(case, int(for_series))
     assert attempts == [accepted.turn_ref] * expected
     with s.admin() as conn:
         assert conn.execute("SELECT count(*) FROM dante.routine").fetchone() == (
@@ -4599,8 +4640,15 @@ async def test_series_recovers_only_the_explicit_activity_preference(
         )
     saved = await view(s, at=datetime.now(UTC))
     assert accepted.answer
-    if case in {"ok", "retry", "explicit"}:
+    if (for_series and case != "series_revised") or case in {
+        "ok",
+        "retry",
+        "explicit",
+        "choose_activity",
+    }:
         (entry,) = saved.entries
+        assert entry.series == (("event" if english else "routine") if for_series else None)
+        assert (entry.target == target) is (not for_series)
         assert {field.dimension for field in entry.fields} == {"minutes", "period"}
         assert any(field.minutes == 35 for field in entry.fields)
         assert any(field.period == "morning" for field in entry.fields)
@@ -4616,6 +4664,17 @@ async def test_series_recovers_only_the_explicit_activity_preference(
             assert isinstance(part, MemoryPart)
             assert part.result == "adopted"
             account = s.ctx.principal.account_ref
+            prior_head = Checkpoint(
+                account,
+                s.ctx.self_person_ref,
+                saved.generation,
+                saved.revision,
+                "COMMITTED",
+                await manifest(db, s.ctx),
+            )
+            assert len(
+                await rebuild(db, s.ctx, now=datetime.now(UTC), independent=prior_head)
+            ) == len(entry.fields)
             current = await window(db, account, ChatWindow(id=chat))
             await change(
                 db,
@@ -4624,14 +4683,137 @@ async def test_series_recovers_only_the_explicit_activity_preference(
                     id=chat, action="delete", turn=accepted.turn_ref, revision=current.item.revision
                 ),
             )
-        assert (await view(s, at=datetime.now(UTC))).entries == saved.entries
+        assert all(field.source_available for field in entry.fields)
+        async with s.factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await rebuild(db, s.ctx, now=datetime.now(UTC), independent=prior_head)
+        detached = await view(s, at=datetime.now(UTC))
+        assert detached.entries == [
+            entry.model_copy(
+                update={
+                    "fields": [
+                        f.model_copy(update={"source_available": False}) for f in entry.fields
+                    ]
+                }
+            )
+        ]
+
+        def agenda_snapshot() -> list[object]:
+            with s.admin() as conn:
+                return [
+                    conn.execute(sql).fetchall()
+                    for sql in (
+                        "SELECT to_jsonb(g) FROM dante.occurrence_generation g ORDER BY 1",
+                        "SELECT to_jsonb(p) FROM dante.routine_occurrence_policy p ORDER BY 1",
+                        "SELECT to_jsonb(p) FROM dante.event_occurrence_policy p ORDER BY 1",
+                        "SELECT to_jsonb(p) FROM dante.occurrence_generation_calendar p ORDER BY 1",
+                    )
+                ]
+
         with s.admin() as conn:
             assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (
                 3,
             )
-    elif case == "revised":
-        assert saved.entries[0].fields[0].minutes == 60
-        assert "did not save" in accepted.answer
+        if for_series:
+            before = agenda_snapshot()
+            assert entry.series
+            now = datetime.now(UTC)
+            from dante.modules.memory import targets as subjects
+            from dante.modules.memory.rules import resolve as resolve_rules
+
+            async with s.factory.begin() as db:
+                owner = await personal_owner.locked(db, s.ctx)
+                kind = entry.series
+                state = await subjects.current(db, owner.self_person_ref, kind, entry.target)
+                assert state
+                for open_duration, open_start in (
+                    (True, True),
+                    (False, True),
+                    (True, False),
+                    (False, False),
+                ):
+                    rows = await subjects.proposal_fields(
+                        db,
+                        owner,
+                        kind,
+                        entry.target,
+                        state,
+                        now,
+                        open_duration=open_duration,
+                        open_start=open_start,
+                    )
+                    assert resolve_rules(rows, now, now).values == (
+                        35 if open_duration else None,
+                        "morning" if open_start else None,
+                    )
+                assert not await subjects.proposal_fields(
+                    db, owner, kind, entry.target, uuid7(), now, open_duration=True, open_start=True
+                )
+            update = edit(entry.target, detached.revision, duration(65))
+            with pytest.raises(MemoryConflictError):
+                await issue(
+                    s, update.model_copy(update={"series": "routine" if english else "event"}), now
+                )
+            updated = await issue(s, update.model_copy(update={"series": entry.series}), now)
+            slot = FieldChange(weekly=False, dimension="period", operation="SET", period="evening")
+            await issue(s, edit(target, updated.current, duration(20), slot), datetime.now(UTC))
+            both = await view(s, MemoryQuery(search="cEraMiCa"), datetime.now(UTC))
+            assert {
+                (e.series, e.target, f.minutes) for e in both.entries for f in e.fields if f.minutes
+            } == {(None, target, 20), (entry.series, entry.target, 65)}
+            if case in {"routine_scope", "event_scope"}:
+                from dante.modules.memory.rules import DeclarationControl
+
+                assert {f.period for e in both.entries for f in e.fields if f.period} == {
+                    "evening",
+                    "morning",
+                }
+                await issue(
+                    s,
+                    MemoryChange(
+                        request=uuid7(),
+                        expected=both.revision,
+                        action="DECLARATION",
+                        zone=ZONE,
+                        control=DeclarationControl(operation="BLOCK_PERIODS"),
+                        confirm_erasure=True,
+                    ),
+                    datetime.now(UTC),
+                )
+                both = await view(s, at=datetime.now(UTC))
+                assert sorted(f.minutes or 0 for e in both.entries for f in e.fields) == [20, 65]
+                for e in both.entries:
+                    with pytest.raises(MemoryConflictError):
+                        await issue(
+                            s,
+                            edit(e.target, both.revision, slot).model_copy(
+                                update={"series": e.series}
+                            ),
+                            datetime.now(UTC),
+                        )
+            await issue(
+                s,
+                MemoryChange(
+                    request=uuid7(),
+                    expected=both.revision,
+                    action="FORGET",
+                    target=entry.target,
+                    series=entry.series,
+                    zone=ZONE,
+                    confirm_erasure=True,
+                ),
+                datetime.now(UTC),
+            )
+            (remaining,) = (await view(s, at=datetime.now(UTC))).entries
+            assert remaining.target == target
+            assert remaining.series is None
+            assert before == agenda_snapshot()
+    elif case in {"revised", "series_revised"}:
+        (prior,) = saved.entries
+        assert prior.target == target
+        assert prior.series is None
+        assert prior.fields[0].minutes == 60
+        assert ("did not save" if english else "Non ho salvato") in accepted.answer
     else:
         assert not saved.entries
         if case in {"failed", "namesake", "denied"}:

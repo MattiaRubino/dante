@@ -10,6 +10,10 @@
 
 Distinguere chi possiede la regola, a chi si applica, quale oggetto descrive, quale proprietà cambia e in quali circostanze. La chiave logica di ricerca comprende compartimento, titolare, soggetto, famiglia, identificatore stabile del bersaglio, dimensione e scopo. Condizione, validità, livello e revisione distinguono le possibili disposizioni sulla stessa chiave. Il titolo è un ausilio alla risoluzione. Una rinomina non sposta automaticamente la regola su un’altra attività.
 
+**Preferenza per una serie.** Identificare insieme tipo e riferimento nativo. Una stessa parola può nominare un’attività, una routine e un evento ricorrente diversi. Ammettere dalla richiesta di creazione solo una dichiarazione autonoma, con [riscontro del produttore](15-scambi.md#serie-lunghe). La scelta fra due ambiti precisa quella dichiarazione. Non dedurre la preferenza dalla frequenza, dagli orari o dalla conferma della sola agenda.
+
+Per una proposta nuova valutare separatamente durata e fascia d’inizio sulla serie corrente. Ignorare le dimensioni già decise. Uno spostamento conserva la durata dell’occorrenza. Se l’inizio è libero la fascia può orientare le alternative ammissibili. Rispettare i divieti, le scelte esplicite e la decisione più specifica sull’istanza, inclusa una maschera. Una rettifica personale non riscrive il calendario. Alla conferma rileggere il contesto applicabile. Una serie diversa, anche omonima, non eredita il valore.
+
 | Dimensione | Valore e unità | Semantica del caso iniziale |
 |---|---|---|
 | Durata preferita | Minuti interi positivi. Il candidato accetta 1–1.440 per la propria grammatica. | Obiettivo morbido riferito alla durata del blocco. Temporal verifica i limiti reali dell’attività e la compatibilità con sessioni e offerta. |

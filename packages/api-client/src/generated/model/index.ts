@@ -470,6 +470,7 @@ export * from './scopedProfileEditPreviewResponse.zod';
 export * from './scopedProfileEditProtectedOccurrence.zod';
 export * from './scopedProfileEditResponse.zod';
 export * from './scopedProfileEditStateResponse.zod';
+export * from './seriesKind.zod';
 export * from './sessionCommand.zod';
 export * from './sessionDurationEvaluationResponse.zod';
 export * from './sessionEditorAttempt.zod';

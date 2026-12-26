@@ -18,6 +18,7 @@ from dante.modules.intelligence.application.change_intent import Change
 from dante.modules.intelligence.application.criteria import Alternative, exact, order
 from dante.modules.intelligence.application.turn_policy import memory_exclusion
 from dante.modules.intelligence.application.week_intent import Request, option_ref, parse
+from dante.modules.memory import targets
 from dante.modules.memory.owner import selected_rules
 from dante.modules.memory.rules import BANDS, exclusions, segments
 from dante.modules.temporal import application as cal
@@ -25,6 +26,7 @@ from dante.modules.temporal import availability, personal_plan
 from dante.modules.temporal import week_solver as ws
 from dante.modules.temporal.availability_guard import Root, lock_roots, read_root
 from dante.modules.temporal.execution_window import recorded_sessions
+from dante.modules.temporal.occurrence import OccurrenceApplication
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -117,7 +119,11 @@ def _duration_required() -> RefusalError:
 
 
 async def _civil_rules(
-    run: Run, request: Request, jobs: list[ws.Job], sources: dict[int, UUID]
+    run: Run,
+    request: Request,
+    jobs: list[ws.Job],
+    sources: dict[int, UUID],
+    instance: personal_plan.Source | None,
 ) -> list[str]:
     """Bind each move by identity. A new task can use only an unambiguous active title."""
     owner = await run.db.get(Owner, run.ctx.principal.account_ref)
@@ -187,14 +193,41 @@ async def _civil_rules(
             if len(durations) != 1 or not (minutes := durations.pop()) or minutes >= ws.DAY:
                 raise _duration_required()
             jobs[i] = replace(jobs[i], minutes=minutes)
-        if not rules:
+        series_rules = []
+        if item.single_instance and not item.prefer and not owner.memory_paused:
+            if not instance or not instance.occurrence or sources.get(i) != instance.activity:
+                raise personal_plan.ProtectedPlanError
+            # Only a materialized routine has an Activity instance. Resolve its
+            # actual parent instead of treating a title as a series identity.
+            native = await OccurrenceApplication(run.factory).get(
+                self_person_ref=run.actor, occurrence_ref=instance.occurrence
+            )
+            if native.governing_recurrence_state_ref and not native.skipped:
+                series_rules = await targets.proposal_fields(
+                    run.db,
+                    owner,
+                    "routine",
+                    native.source_native_ref,
+                    native.governing_recurrence_state_ref,
+                    run.now,
+                    open_duration=False,
+                    open_start=True,
+                )
+        if not rules and not series_rules:
             continue
         forbidden = tuple(sorted(BANDS[key] for key in exclusions(rules, run.now, run.now)))
         preferred: list[ws.Span | None] = []
         if not owner.memory_paused and not item.prefer:
             for d in range(request.days):
                 start, end = local_day_utc_bounds(request.first + timedelta(days=d), run.zone)
-                windows = segments(rules, max(run.now, start), end, run.now)
+                left = max(run.now, start)
+                windows = segments(
+                    [r for r in rules if r.dimension == "period"], left, end, run.now
+                )
+                # A decision (including a mask) on the instance wins. A
+                # change within a day cannot be reduced to a day-wide score.
+                if series_rules and len(windows) == 1 and windows[0][2].period is None:
+                    windows = segments(series_rules, left, end, run.now)
                 period = windows[0][2].period if len(windows) == 1 else None
                 preferred.append(
                     next(
@@ -211,7 +244,11 @@ async def _civil_rules(
                         candidates[0],
                         forbidden,
                         preferred,
-                        sorted(str(r.field_ref) for r in rules),
+                        sorted(
+                            str(r.field_ref)
+                            for r in (*rules, *series_rules)
+                            if use_duration or r.dimension != "minutes"
+                        ),
                     )
                 )
             )
@@ -312,7 +349,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
         )
         for item in request.items
     ]
-    if proof := await _civil_rules(run, request, jobs, sources):
+    if proof := await _civil_rules(run, request, jobs, sources, instance):
         evidence.append(proof)
     week = ws.Week(
         tuple(days),

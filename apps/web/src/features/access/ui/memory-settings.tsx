@@ -31,6 +31,7 @@ type Action = Pick<
   | 'action'
   | 'changes'
   | 'target'
+  | 'series'
   | 'confirm_erasure'
   | 'control'
   | 'release'
@@ -76,7 +77,10 @@ function currentForReview(
   if (draft?.kind !== 'edit' || page.paused) return;
   const { field } = draft;
   const entry = entries.find(
-    (e) => e.target === draft.entry.target && !e.retired,
+    (e) =>
+      e.target === draft.entry.target &&
+      (e.series ?? null) === (draft.entry.series ?? null) &&
+      !e.retired,
   );
   if (field.dimension === 'period' && page.declarations?.periods_blocked)
     return;
@@ -127,6 +131,8 @@ function MemoryView({
 }: Props) {
   const { t, i18n } = useTranslation('common');
   const l = t(($) => $.common.shell.memory, { returnObjects: true });
+  const entryTitle = (entry: MemoryEntry) =>
+    entry.series ? l.series + ' · ' + entry.name : entry.name;
   const labels = t(($) => $.common.shell.account.preferences, {
     returnObjects: true,
   });
@@ -203,6 +209,7 @@ function MemoryView({
           p.entries.some(
             (entry) =>
               entry.target === draft.entry.target &&
+              (entry.series ?? null) === (draft.entry.series ?? null) &&
               entry.retired === draft.entry.retired &&
               (!('field' in draft) ||
                 entry.fields.some(
@@ -385,6 +392,7 @@ function MemoryView({
     void save({
       action: 'EDIT',
       target: entry.target,
+      series: entry.series ?? undefined,
       changes: [change],
       scheduled_for: field?.pending ? field.since : undefined,
       current_since: field && !field.pending ? field.since : undefined,
@@ -620,7 +628,7 @@ function MemoryView({
     return (
       <form
         ref={review}
-        aria-label={'entry' in draft ? draft.entry.name : l.all}
+        aria-label={'entry' in draft ? entryTitle(draft.entry) : l.all}
         onKeyDown={reviewKey}
         className="settings-edit memory-review"
         onSubmit={(event) => {
@@ -629,6 +637,7 @@ function MemoryView({
             void save({
               action: 'EDIT',
               target: draft.entry.target,
+              series: draft.entry.series ?? undefined,
               release: draft.band,
               confirm_erasure: true,
             });
@@ -680,12 +689,13 @@ function MemoryView({
             void save({
               action: 'FORGET',
               target: draft.entry.target,
+              series: draft.entry.series ?? undefined,
               confirm_erasure: true,
             });
           else void save({ action: 'FORGET_ALL', confirm_erasure: true });
         }}
       >
-        <h3>{'entry' in draft ? draft.entry.name : l.all}</h3>
+        <h3>{'entry' in draft ? entryTitle(draft.entry) : l.all}</h3>
         {f && (
           <p>
             {f.pending
@@ -747,7 +757,9 @@ function MemoryView({
                 : draft.kind === 'release'
                   ? l.releaseTime + ' · ' + l[draft.band]
                   : draft.kind === 'forget'
-                    ? l.clearOne
+                    ? draft.entry.series
+                      ? l.clearSeries
+                      : l.clearOne
                     : f?.pending
                       ? l.cancelPending
                       : l.clearField}{' '}
@@ -1071,9 +1083,13 @@ function MemoryView({
         !deductions.length &&
         !showCommon && <p role="status">{labels.notFound}</p>}
       {entries.map((entry) => (
-        <section key={entry.target} aria-label={entry.name}>
+        <section
+          key={JSON.stringify([entry.series, entry.target])}
+          aria-label={entryTitle(entry)}
+        >
           <h3 tabIndex={-1}>
-            {entry.name} {entry.retired && l.retired}
+            {entryTitle(entry)}{' '}
+            {entry.retired && (entry.series ? l.inactive : l.retired)}
           </h3>
           {entry.exclusions?.map(({ band, recorded }) => (
             <div className="memory-field" key={band}>
@@ -1182,7 +1198,7 @@ function MemoryView({
             data-review=""
             onClick={() => choose({ kind: 'forget', entry })}
           >
-            {l.forget}
+            {entry.series ? l.forgetSeries : l.forget}
           </button>
         </section>
       ))}
@@ -1195,7 +1211,7 @@ function MemoryView({
             void query.fetchNextPage();
           }}
         >
-          {l.more}
+          {entries.some((entry) => entry.series) ? l.moreEntries : l.more}
         </button>
       )}
     </fieldset>,
