@@ -1212,6 +1212,20 @@ async def test_live_day_and_confirmed_memory_across_private_branches(
             assert row.model == "boundary"
             assert row.charge == 0
             assert not await attempts(db, row)
+            from dante.modules.chat.activity_time import unavailable
+
+            if row.answer == unavailable(q.language == "it"):
+                page = await window(
+                    db,
+                    person.principal.account_ref,
+                    ChatWindow(id=key),
+                    ctx=person,
+                    session=person.principal.auth_session_ref,
+                    idle=3600,
+                )
+                projected = page.turns[-1].answer
+                assert projected
+                return projected
             return row.answer
 
     try:
@@ -1771,6 +1785,18 @@ async def test_calendar_edits_verify_every_receipt(
             assert row.charge == 0
             assert receipt.timeline_changed == changed, (message, row.answer)
             info = row.answer
+            if case == "month":
+                page = await window(
+                    db,
+                    user.principal.account_ref,
+                    ChatWindow(id=key),
+                    ctx=user,
+                    session=user.principal.auth_session_ref,
+                    idle=3600,
+                )
+                projected = page.turns[-1].answer
+                assert projected
+                info = projected
         if case.startswith("week") and ("Confermo piano 1" in info or "Confirm plan 1" in info):
             presented = await display_plan(factory, user, key, surface)
         return info

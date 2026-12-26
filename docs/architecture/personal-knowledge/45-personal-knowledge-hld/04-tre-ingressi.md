@@ -87,6 +87,8 @@ Separare il testo nelle proposizioni che condividono soggetto e dipendenze. Clas
 
 ## 5. Timeline come ingresso operativo
 
+Il tempo personale è la durata coperta almeno una volta dai segmenti attivi. Una sessione compresa in un’altra conserva la propria identità. Il conteggio delle sessioni e la somma delle durate attribuite alle singole attività rispondono a domande diverse. Per l’evento distinguere l’invito, il suo svolgimento e la presenza della persona. [Misure e prove](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove).
+
 Una definizione di attività descrive ciò che si potrebbe fare. La pianificazione ne colloca un’istanza. Una sessione registra esecuzione e pause. Una rilevazione misura qualcosa. Un criterio valuta la rilevazione. La presenza di un evento non dimostra partecipazione. La cancellazione di un appuntamento non autorizza a inventare un esito negativo.
 
 - Distinguere aperta, da verificare, non svolta, conclusa con valore zero e registrazione assente. Solo il proprietario può attestare uno zero effettivo.

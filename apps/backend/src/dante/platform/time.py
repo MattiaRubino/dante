@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as datetime_time
@@ -126,6 +127,20 @@ def normalize_utc_instant(value: datetime) -> datetime:
     if value.tzinfo is None or value.utcoffset() is None:
         raise InvalidInstantError("application instants must be timezone-aware")
     return value.astimezone(UTC)
+
+
+def covered_duration(intervals: Iterable[tuple[datetime, datetime]]) -> timedelta:
+    """Elapsed time of a union. Compare instants even across a repeated wall hour."""
+    spans = sorted((normalize_utc_instant(a), normalize_utc_instant(b)) for a, b in intervals)
+    elapsed = timedelta()
+    edge = None
+    for start, end in spans:
+        if end < start:
+            raise ValueError("inverted span")
+        if edge is None or end > edge:
+            elapsed += end - (start if edge is None else max(start, edge))
+            edge = end
+    return elapsed
 
 
 def validate_iana_timezone(zone_id: str) -> ZoneInfo:

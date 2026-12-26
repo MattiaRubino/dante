@@ -37,6 +37,8 @@ Le ancore storiche nel 43 continuano a indirizzare il lettore alla regola condiv
 
 ## 2. Cosa esiste e dove si interrompe il percorso
 
+[Misure e prove](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) distingue la rilettura mensile raggiungibile in Home dalle letture interne di partecipazione e obiettivi. Gli strumenti di un Mondo, la prova individuale di presenza e i parziali esterni sono simulati. Il riscontro PostgreSQL riguarda i dati nativi. Nessuna di queste prove attiva un produttore esterno.
+
 | Confine | Riscontro verificabile | Lacuna da chiudere prima di dichiarare la capacità |
 |---|---|---|
 | Linguaggio e memoria | [service.py](../../../../apps/backend/src/dante/modules/chat/service.py) instrada il turno, [personal.py](../../../../apps/backend/src/dante/modules/chat/personal.py) riconosce un perimetro di atti e [admission.py](../../../../apps/backend/src/dante/modules/memory/admission.py) tratta proposte e risposte | La presenza di riconoscitori e dello schema proposto memory_claim_v1 non prova classificazione generale di PK.F01–F10, applicazione uniforme di K43–44 o classificazione multilingue aperta |

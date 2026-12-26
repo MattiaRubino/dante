@@ -106,6 +106,8 @@ Se il modello ha formulato una domanda «Hai completato 5 km?» e la risposta è
 
 ## K17 · Ingresso dalla Timeline
 
+Nel [caso verificato](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) la stessa sessione su più pagine conta una volta. La parte distinta conta anche quando è interamente inclusa nella principale. La prova personale di presenza deve riferirsi al soggetto e alla versione corrente dell’evento realizzato. Finché il produttore di presenza è assente, la durata personale resta ignota. Una rilevazione di obiettivo conserva il proprio criterio anche quando si simula una soglia diversa.
+
 Per ogni intervallo chiedere al proprietario disponibilità della versione, soggetti ammessi, precisione, inizio e fine, pause, gerarchia e stato di registrazione. Evitare di desumere l’esecuzione dal titolo, dal colore o dal fatto che la data sia nel passato.
 
 - **Sessione assoluta.** Ritagliare gli intervalli attivi alla finestra civile risolta. Normalizzare in istanti prima della sottrazione. Contare un tentativo chiuso una volta per il conteggio globale. Un tentativo a cavallo di due giorni può contribuire minuti a entrambi. Specificare se il numero giornaliero conta inizi o sessioni con attività nel giorno.
@@ -116,6 +118,8 @@ Per ogni intervallo chiedere al proprietario disponibilità della versione, sogg
 - **Obiettivo.** Distinguere rilevazione diretta e valore derivato da sessione. Se una misura deriva dalla sessione, entrambe mantengono la stessa base di calcolo. Non creare un secondo fatto di tempo.
 
 ## K18 · Algebra dei valori
+
+Nel [contratto con strumenti simulati](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) la popolazione è attestata dal proprietario per significato, esecuzione e revisione. Per le raccolte distinguere oggetti, appartenenze ed episodi di completamento attestati. Per le giacenze partire da un inventario per deposito. All’interno del perimetro certificato ricomporre tutte le gambe del trasferimento, sospendere in caso di squilibrio o ordine incerto rispetto a un inventario. Un nuovo conteggio fisico aggiorna la base e segnala lo scarto. Solo uno scarico qualificato come consumo incrementa il consumo.
 
 | Modalità | Operatore ammesso | Caso limite |
 |---|---|---|

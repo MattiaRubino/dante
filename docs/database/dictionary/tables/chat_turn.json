@@ -144,7 +144,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Validated public reply only.",
+        "meaning": "Validated public reply. For bound monthly session totals this stores the localized fallback. Recompute the value only on the current authorized head.",
         "semantic_type": null,
         "value_contract": "Validated by the conversation service and table constraints."
       },

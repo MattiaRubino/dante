@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261226_233"
+_CURRENT_HEAD = "20261226_234"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -221,6 +221,55 @@ def test_chat_upgrade_preserves_existing_account_and_is_replayable(
     assert _current_revisions(db) == {_CURRENT_HEAD}
 
 
+def test_monthly_projection_upgrade_keeps_unrelated_answers_and_read_identity(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    from dante.modules.chat.activity_time import unavailable
+
+    command.upgrade(alembic_config, "20261226_233")
+    db = provisioned_database
+    credentials = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    owner, chat = uuid7(), uuid7()
+    bound = '{"recorded_month":"2026-03-01","activity_time":null}'
+    cases = [
+        ("it", "boundary", bound, unavailable(True)),
+        ("en", "boundary", bound, unavailable(False)),
+        ("it", "fixture", bound, "keep"),
+        ("it", "boundary", '{"recorded_month":null}', "keep"),
+        ("en", "boundary", "{}", "keep"),
+        ("en", "boundary", None, "keep"),
+    ]
+    expected = {}
+    with psycopg.connect(**credentials) as conn:
+        conn.execute(
+            "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
+            (owner,),
+        )
+        conn.execute(
+            """INSERT INTO dante.chat_conversation
+           (chat_ref,account_ref,client_ref,title,pinned,archived,deleted,revision,updated_at)
+           VALUES (%s,%s,%s,'synthetic',false,false,false,1,now())""",
+            (chat, owner, uuid7()),
+        )
+        for lang, model, marker, reply in cases:
+            turn = uuid7()
+            conn.execute(
+                """INSERT INTO dante.chat_turn
+             (turn_ref,chat_ref,request_ref,question,answer,status,model,reserved,charge,created_at,read_zone,request_language,presentation_state)
+             VALUES (%s,%s,%s,'question',%s,'completed',%s,0,0,now(),'Europe/Rome',%s,%s)""",
+                (turn, chat, uuid7(), "47 min" if reply != "keep" else reply, model, lang, marker),
+            )
+            expected[turn] = ("question", reply, 0, marker)
+    for _ in range(2):
+        command.upgrade(alembic_config, "head")
+        with psycopg.connect(**credentials) as conn:
+            rows = conn.execute(
+                "SELECT turn_ref,question,answer,charge,presentation_state FROM dante.chat_turn WHERE chat_ref=%s",
+                (chat,),
+            )
+            assert {r[0]: r[1:] for r in rows} == expected
+
+
 def test_historical_reversible_head_round_trips_to_base_and_back(
     provisioned_database: Any,
     alembic_config: Config,
@@ -375,7 +424,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve verified calendar skip coverage"):
+    with pytest.raises(RuntimeError, match="Preserve private monthly projections"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}

@@ -849,8 +849,7 @@ async def admit(
                     reply = Reply(activity_time.unavailable(q.language == "it"))
                 elif anchor.recorded_month and not anchor.activity_time:
                     recorded_month = month_change.apply(anchor.recorded_month)
-                    corrected = facts.Question(ReadOperation.SESSIONS, recorded_month)
-                    reply = Reply(await facts.answer(db, view, corrected, q.language == "it", now))
+                    reply = Reply(activity_time.unavailable(q.language == "it"))
                 else:
                     limited = True
         elif fact:
@@ -878,12 +877,15 @@ async def admit(
                     reply = Reply(activity_time.unavailable(q.language == "it"))
                 elif fact.operation is ReadOperation.SESSIONS and fact.title and fact.day:
                     reply = Reply(activity_time.clarification(q.language == "it"))
+                elif (
+                    fact.operation is ReadOperation.SESSIONS
+                    and fact.day
+                    and not (fact.title or fact.selection or fact.historical)
+                ):
+                    recorded_month = fact.day
+                    reply = Reply(activity_time.unavailable(q.language == "it"))
                 else:
                     reply = Reply(await facts.answer(db, view, fact, q.language == "it", now))
-                    if fact.operation is ReadOperation.SESSIONS and not (
-                        fact.title or fact.selection or fact.historical
-                    ):
-                        recorded_month = fact.day
         elif reading:
             if parent and parent.timeline_day:
                 kind = reading.kind

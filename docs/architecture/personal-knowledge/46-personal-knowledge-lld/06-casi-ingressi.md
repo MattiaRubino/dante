@@ -2,7 +2,7 @@
 
 [PK01–33](03-accettazione.md) · [K13–K22](04-acquisizione.md) · [Guida a Codex](../47-personal-knowledge-integration/04-guida-codex.md)
 
-**Tutti i casi seguenti sono proposte non eseguite.** M = strumento di un Mondo futuro, C = chat, T = Timeline. Le prove con M devono distinguere un produttore simulato da un’interazione realmente disponibile. Riutilizzare account e profili di PK01–33. Ogni caso controlla anche assenza di mutazioni inattese nelle altre fonti e assenza di materiale non autorizzato nel contesto AI.
+Stati ed evidenze nel [registro 44](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove). M = strumento di un Mondo futuro, C = chat, T = Timeline. Le prove con M devono distinguere un produttore simulato da un’interazione realmente disponibile. Riutilizzare account e profili di PK01–33. Ogni caso controlla anche assenza di mutazioni inattese nelle altre fonti e assenza di materiale non autorizzato nel contesto AI.
 
 ## Strumenti e configurazione
 

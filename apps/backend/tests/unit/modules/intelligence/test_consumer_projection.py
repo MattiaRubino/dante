@@ -355,3 +355,41 @@ def test_month_uses_only_completed_active_time_clipped_once() -> None:
     assert result.open_count == result.completed == 1
     with pytest.raises(ValueError, match="conflicting"):
         aggregate((row, row.model_copy(update={"ended_at": None})), start, end)
+
+
+@pytest.mark.parametrize("reverse", [True, False])
+def test_month_unions_distinct_attempts_but_counts_each_completed_identity(reverse: bool) -> None:
+    from zoneinfo import ZoneInfo
+
+    rome = ZoneInfo("Europe/Rome")
+    start = datetime(2026, 10, 25, 2, 0, tzinfo=rome)
+    middle = start.replace(fold=1)
+    end = start.replace(hour=3)
+    a = SessionPanelVisual(
+        activity_ref=uuid7(),
+        session_ref=uuid7(),
+        planned_schedule_ref=None,
+        started_at=start,
+        ended_at=end,
+        pause_ranges=[
+            SessionPanelPauseRange(
+                started_at=start.replace(minute=40), ended_at=middle.replace(minute=20)
+            )
+        ],
+    )
+    b = SessionPanelVisual(
+        activity_ref=uuid7(),
+        session_ref=uuid7(),
+        planned_schedule_ref=uuid7(),
+        started_at=start.replace(minute=30),
+        ended_at=middle.replace(minute=5),
+        pause_ranges=[],
+    )
+    rows = (a, b, a)
+    result = aggregate(rows[::-1] if reverse else (b, a, b), start, end)
+    assert result.active == timedelta(minutes=105)
+    assert result.completed == 2
+    assert aggregate(rows, start, middle).active == timedelta(hours=1)
+    assert aggregate(rows, middle, end).active == timedelta(minutes=45)
+    with pytest.raises(ValueError, match="conflicting"):
+        aggregate((a, a.model_copy(update={"started_at": middle})), start, end)

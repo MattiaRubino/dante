@@ -2,7 +2,7 @@
 
 [Guida e mappa dei contratti](05-guida-integrata.md) · [PK01–33](../46-personal-knowledge-lld/03-accettazione.md) · [PK34–69](../46-personal-knowledge-lld/06-casi-ingressi.md)
 
-**Specificati, senza esecuzione.** Usare l’ambiente logico di 46.3. Per ogni scenario registrare stato iniziale, azione, risultato tipizzato, differenze ammesse, effetti vietati e ripetizione. Riutilizzare le prove native di 47.4 prima di aggiungerne. Dove uno strumento è simulato attestare solo il contratto. Nessuna prova sintetica dimostra l’integrazione in produzione.
+Stati ed evidenze nel [registro 44](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove). Usare l’ambiente logico di 46.3. Per ogni scenario registrare stato iniziale, azione, risultato tipizzato, differenze ammesse, effetti vietati e ripetizione. Riutilizzare le prove native di 47.4 prima di aggiungerne. Dove uno strumento è simulato attestare solo il contratto. Nessuna prova sintetica dimostra l’integrazione in produzione.
 
 ## Rappresentazione · produttore, validazione e persistenza
 

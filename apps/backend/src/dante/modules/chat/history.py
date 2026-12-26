@@ -22,6 +22,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from . import (
     activity_time,
+    facts,
     move_receipt,
     occurrence_move,
     personal,
@@ -488,12 +489,23 @@ async def window(
             and not (head.quote_ref or head.quotation or head.source_ref)
         ):
             await db.refresh(head, ["presentation_state"])
-            scope = presentation.stored(head.presentation_state).activity_time
-            if scope:
+            binding = presentation.stored(head.presentation_state)
+            scope, month = binding.activity_time, binding.recorded_month
+            if bool(scope) != bool(month):
                 async with private_read(db, ctx, idle, head.turn_ref, ReadOperation.SESSIONS):
-                    brief, activity_options = await activity_time.project(
-                        db, ctx, scope, head.request_language == "it", datetime.now(UTC)
-                    )
+                    it = head.request_language == "it"
+                    if scope:
+                        brief, activity_options = await activity_time.project(
+                            db, ctx, scope, it, datetime.now(UTC)
+                        )
+                    elif month and month.day == 1:
+                        brief = await facts.answer(
+                            db,
+                            ctx,
+                            facts.Question(ReadOperation.SESSIONS, month),
+                            it,
+                            datetime.now(UTC),
+                        )
     page = ChatPage(
         item=item(c, head.status),
         head=c.head_ref,

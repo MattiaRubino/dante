@@ -11,11 +11,19 @@ from enum import Enum
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.estimates import Span, utc
 from dante.modules.intelligence.application.timeline_intent import parse
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.modules.temporal.availability import Basis
 from dante.modules.temporal.recording_evidence import Attempt, Recordings
+from dante.platform.database.mappings.application_context import (
+    AccountApplicationContextRow as Owner,
+)
+from dante.platform.time import covered_duration
 
 from .admission import ActivityClaim
 
@@ -291,4 +299,81 @@ def practice(scope: Scope, items: Iterable[Duration]) -> tuple[Span, ...]:
         and item.stage is Stage.PERFORMED
         and item.origin.attempt.end is not None
         for a, b in item.origin.attempt.active
+    )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Attendance:
+    """A trusted person's participation cut, never an Event Actual or a response to an invitation."""
+
+    scope: Scope
+    event: UUID
+    actual_state: UUID
+    revision: UUID
+    visits: tuple[Span, ...]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Participation:
+    expected: str | None
+    occurred: bool | None
+    attended: timedelta | None
+    basis: UUID | None
+
+
+async def require_scope(db: AsyncSession, ctx: DanteContext, scope: Scope) -> None:
+    if scope.person != ctx.self_person_ref or scope.account != ctx.principal.account_ref:
+        raise PermissionError("unavailable contribution")
+    generation = await db.scalar(
+        select(Owner.memory_generation)
+        .where(Owner.account_ref == scope.account, Owner.self_person_ref == scope.person)
+        .with_for_update()
+    )
+    if generation != scope.generation:
+        raise PermissionError("unavailable contribution")
+
+
+async def participation(
+    db: AsyncSession,
+    ctx: DanteContext,
+    scope: Scope,
+    event: UUID,
+    *,
+    proof: Attendance | None = None,
+) -> Participation:
+    """Internal, authorized read. No personal attendance producer is enabled by default."""
+    await require_scope(db, ctx, scope)
+    # Read both native facets in a single snapshot. An invitee may be someone else.
+    row = (
+        await db.execute(
+            text("""
+        SELECT p.requirement_code, a.realization_occurred, a.material_state_ref
+        FROM dante.event_expectation e
+        LEFT JOIN LATERAL dante.list_self_event_expected_participation(:actor,e.event_ref) p
+            ON p.participant_person_ref=:actor
+        LEFT JOIN LATERAL dante.get_self_subject_actual(:actor,'event',e.event_ref) a ON TRUE
+        WHERE e.self_person_ref=:actor AND e.event_ref=:event
+    """),
+            {"actor": scope.person, "event": event},
+        )
+    ).one_or_none()
+    if not row:
+        raise PermissionError("unavailable participation")
+    if proof is None:
+        return Participation(row.requirement_code, row.realization_occurred, None, None)
+    if (
+        proof.scope != scope
+        or proof.event != event
+        or row.realization_occurred is not True
+        or proof.actual_state != row.material_state_ref
+        or not isinstance(proof.revision, UUID)
+        or not proof.visits
+        or any(span.end <= span.start for span in proof.visits)
+    ):
+        raise PermissionError("unavailable participation")
+    return Participation(
+        row.requirement_code,
+        True,
+        covered_duration((span.start, span.end) for span in proof.visits),
+        proof.revision,
     )

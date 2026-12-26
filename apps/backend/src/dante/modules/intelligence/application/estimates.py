@@ -8,6 +8,8 @@ from statistics import median
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from dante.platform.time import covered_duration
+
 from .evidence import EvidenceBundle
 
 
@@ -58,12 +60,7 @@ class Span:
 
 def minutes(intervals: tuple[Span, ...]) -> Fraction:
     """Union on the same personal resource, including overlapping parent and child."""
-    elapsed = timedelta()
-    edge = None
-    for span in sorted(intervals):
-        if edge is None or span.end > edge:
-            elapsed += span.end - (span.start if edge is None else max(span.start, edge))
-            edge = span.end
+    elapsed = covered_duration((span.start, span.end) for span in intervals)
     return Fraction(elapsed // timedelta(microseconds=1), 60_000_000)
 
 

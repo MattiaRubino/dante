@@ -18,6 +18,8 @@ Il passaggio E1 → E2 non è automatico. Una persona può lavorare sempre di se
 
 ## Chi osserva cosa
 
+Per le [misure personali](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) tenere distinte le identità delle registrazioni e la quantità effettiva. Due registrazioni simultanee possono sostenere un solo intervallo di tempo personale. Un riscontro già attribuito a un obiettivo non diventa una nuova osservazione indipendente quando è presentato in una seconda vista.
+
 | Evento | Conoscenza prodotta | Limite |
 |---|---|---|
 | Generazione di cinque alternative | Spazio ricercato e capacità del metodo. | La persona potrebbe non averne vista nessuna. |

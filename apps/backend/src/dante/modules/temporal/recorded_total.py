@@ -7,6 +7,8 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.platform.time import covered_duration
+from dante.platform.time import normalize_utc_instant as instant
 
 from .availability_guard import lock_roots
 from .execution_window import SESSION_VISUAL_READ, SessionPanelVisual
@@ -23,16 +25,36 @@ class RecordedTotal:
 def aggregate(
     rows: tuple[SessionPanelVisual, ...], start: datetime, end: datetime
 ) -> RecordedTotal:
-    if start.utcoffset() is None or end.utcoffset() is None or start >= end:
+    start, end = instant(start), instant(end)
+    if start >= end:
         raise ValueError("invalid recording interval")
     seen: dict[UUID, SessionPanelVisual] = {}
-    total = timedelta()
+    spans: list[tuple[datetime, datetime]] = []
     pending = completed = 0
 
-    def clipped(left: datetime, right: datetime) -> timedelta:
-        return max(timedelta(), min(end, right) - max(start, left))
+    def include(left: datetime, right: datetime) -> None:
+        a, b = max(start, left), min(end, right)
+        if a < b:
+            spans.append((a, b))
 
-    for row in rows:
+    for raw in rows:
+        # A session spanning two reads has one identity. Pydantic's native
+        # datetime equality alone conflates the two folds of a local hour.
+        row = raw.model_copy(
+            update={
+                "started_at": instant(raw.started_at),
+                "ended_at": instant(raw.ended_at) if raw.ended_at else None,
+                "pause_ranges": [
+                    p.model_copy(
+                        update={
+                            "started_at": instant(p.started_at),
+                            "ended_at": instant(p.ended_at) if p.ended_at else None,
+                        }
+                    )
+                    for p in raw.pause_ranges
+                ],
+            }
+        )
         if row.session_ref in seen:
             if row != seen[row.session_ref]:
                 raise ValueError("conflicting session revisions")
@@ -50,16 +72,17 @@ def aggregate(
         for pause in row.pause_ranges:
             if pause.ended_at is None or not cursor <= pause.started_at <= pause.ended_at <= stop:
                 raise ValueError("unverified pause")
-            total += clipped(cursor, pause.started_at)
+            include(cursor, pause.started_at)
             cursor = pause.ended_at
-        total += clipped(cursor, stop)
+        include(cursor, stop)
         completed += 1
-    return RecordedTotal(total, completed, pending)
+    return RecordedTotal(covered_duration(spans), completed, pending)
 
 
 async def recorded_total(
     db: AsyncSession, ctx: DanteContext, start: datetime, end: datetime
 ) -> RecordedTotal | None:
+    start, end = instant(start), instant(end)
     if not timedelta() < end - start <= timedelta(days=32):
         return None
     await lock_roots(db, ctx.self_person_ref)

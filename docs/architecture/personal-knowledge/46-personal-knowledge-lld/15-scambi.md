@@ -90,6 +90,8 @@ Prima del commit di Home applicare il punto 5. Se la serie è stata creata e fal
 
 ## K46 · Instradare una lettura per domanda
 
+Per il [totale mensile personale](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) applicare K17 anche fra attività diverse. Rileggere la fonte alla riapertura dell’ultimo turno autorizzato nel fuso della richiesta. Memorizzare il riferimento civile e il messaggio di indisponibilità usato per le attività. La cronologia non ripubblica minuti o conteggi precedenti. I turni privi di riferimento strutturato non si riconoscono per somiglianza del testo.
+
 Nella [rettifica del mese in Home](../../../frontend/home/chat.md#orario-e-tempo-registrato) il mese civile di un totale generale e l’ambito di una singola attività o routine sono alternative distinte. Per quest’ultimo cambiare solo il periodo, mantenere identificativi, base della scelta e ambiguità residue e ricontrollare la fonte alla consegna. Per un totale generale eseguire una nuova lettura delle registrazioni. La proiezione della conversazione non conserva il valore calcolato come premessa riutilizzabile. Se il riferimento manca, è incompatibile o è stato ritirato non ripiegare sull’intera agenda.
 
 Specializzare K04 con una richiesta interna che indica esattamente **che cosa** misurare. Il server stabilisce la vista autorizzata. Le espressioni in linguaggio naturale e i riferimenti interni provengono da percorsi distinti.

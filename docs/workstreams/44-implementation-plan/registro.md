@@ -22,11 +22,11 @@
 
 <a id="completamento"></a>
 
-### Avanzamento congiunto · tappe 1 e 2 in corso
+### Avanzamento congiunto · cinque tappe
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [serie esistenti](#serie-esistenti), schema candidato `20261226_233`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [misure e prove](#misure-e-prove), schema candidato `20261226_234`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -35,23 +35,107 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [seri
 | [Varianti V](#varianti) | 50 | 22 | 0 | 24 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
 | **Chat AI** | **723** | **308** | **2** | **292** | **121** | **0** |
-| [Contratti K](#contratti-k) | 48 | 2 | 0 | 37 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 61 | 6 | 20 | 48 | 0 |
-| **Conoscenza personale** | **183** | **63** | **6** | **57** | **57** | **0** |
-| **Totale** | **906** | **371** | **8** | **349** | **178** | **0** |
+| [Contratti K](#contratti-k) | 48 | 2 | 0 | 42 | 4 | 0 |
+| [Scenari PK](#scenari-pk) | 135 | 79 | 6 | 20 | 30 | 0 |
+| **Conoscenza personale** | **183** | **81** | **6** | **62** | **34** | **0** |
+| **Totale** | **906** | **389** | **8** | **354** | **155** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 162 | 6 | 77 | 2 | 0 | 85 |
-| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 62 | 0 | 55 | 22 | 0 | 77 |
-| 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 71 | 0 | 56 | 52 | 0 | 108 |
-| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 75 | 0 | 121 | 73 | 0 | 194 |
+| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 63 | 0 | 55 | 21 | 0 | 76 |
+| 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 87 | 0 | 61 | 31 | 0 | 92 |
+| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 76 | 0 | 121 | 72 | 0 | 193 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 1 | 2 | 40 | 29 | 0 | 71 |
-| **Totale** | **723** | **183** | **906** | **371** | **8** | **349** | **178** | **0** | **535** |
+| **Totale** | **723** | **183** | **906** | **389** | **8** | **354** | **155** | **0** | **517** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="misure-e-prove"></a>
+### K13–20, K24–26 e K45–48 · Misure, riscontri e rilettura
+
+**Prima delle modifiche.** Candidato locale pulito `53e6c7be8c0fd17f47a479ddc6f426265ef22584`, schema 233. Base 371/906. Invariante di Session, 43.11, 46.4 e 46.15. Su uno stesso intervallo il totale attivo personale conta ogni istante una volta, anche con più attività, parti, pause e pagine. Il totale mensile generale somma oggi gli intervalli, a differenza dei percorsi per attività, serie e stima. Confrontare prima e dopo rettifica e con orologi ripetuti. Tenere separati previsione di partecipazione, evento realizzato e prova personale. Per le misure dei futuri strumenti verificare separatamente il contratto con produttori simulati secondo 46.6, senza abilitarli né creare copie persistenti. Prove mirate, nessun B14 globale.
+
+**Riproduzione** · `temp/measures_red.log` FAIL 3/3. Con una principale di 45 minuti, pausa di 10 e parte di 12, la lettura generale restituisce 47 al posto di 35 nel database PostgreSQL di prova. Due casi con l’ora ripetuta falliscono nel calcolo locale. Verificare anche la lettura dopo modifica della pausa e dopo ritiro di entrambe le sessioni.
+
+**Primo riscontro** · `temp/measures_first.log` PASS 2, FAIL 1. Il ricalcolo mensile sulla vecchia risposta rimane a 35 minuti dopo la correzione a 40. La guida Home descrive esplicitamente la somma delle sessioni e la proiezione dinamica delle sole attività e routine. Chiarire la distinzione con la regola sul tempo personale prima di consolidare il comportamento. Lavorare indipendentemente su partecipazione e misure.
+
+**Partecipazione.** `temp/event_baseline.log` FAIL 2/2 per assenza del lettore. Le capacità native espongono l’attesa per persona e l’Actual dell’evento. La presenza personale è un’altra fonte. Esercitare le due prime letture con PostgreSQL e la terza con un riscontro tipizzato sintetico vincolato a persona, evento, revisione e richiesta. Nessuna deduzione di assenza da una fonte mancante.
+
+**Contratti dei produttori.** `temp/event_first.log` PASS 2/2 per PK54, attesa obbligatoria e facoltativa, durata personale sintetica 26 su 60, altri soggetti esclusi e Actual rettificato. Per PK34–36/38–39/43/45–46/58/60 usare la definizione versionata e l’autorizzazione del produttore come limite, versioni per record e perimetro di esecuzione. Verificare ritiri, conflitti, copertura e cambi di unità con calcolo in memoria su dati sintetici come prescritto da 44 e 46.5.
+
+**Decisione del proprietario.** Nel totale generale della persona unire i segmenti attivi. Una principale con 35 minuti attivi e una parte inclusa di 12 minuti contano 35 minuti e due sessioni. Alla riapertura ricalcolare solo l’ultima risposta autorizzata. Usare per la cronologia lo stesso testo di indisponibilità dell’attività. Coprire i vecchi turni identificati dal mese strutturato con una migrazione in avanti e provare che i turni estranei restino intatti.
+
+**Sessioni e valori.** `temp/month_projection.log` PASS 4/4 su riapertura, rettifica, ritiro e periodo richiesto in entrambe le lingue, anche da due dispositivi. `temp/measure_upgrade.log` PASS 13/13 su migrazione da 233, Replay, testa, preferenze preesistenti e catalogo. `temp/measures_pg.log` PASS 46/46 per i gruppi di regressione prima del raccordo con i risultati degli obiettivi. `temp/objective_projection.log` PASS 2/2 con obiettivi PostgreSQL, soglie e parziali sintetici, rifiuto su correzione della misura. `temp/measure_units2.log` PASS 93/93 sul calcolo dei valori e sulle proiezioni. Proseguire con PK74–76 e PK78. Il totale fra fonti richiede stessa semantica, dimensioni compatibili, radici disgiunte oppure dettaglio verificato, autorizzazioni confermate prima della consegna.
+
+**Verifica congiunta.** `temp/measures_live.log` PASS 48/48 su PostgreSQL isolato, `temp/measures_units_final.log` PASS 494/494 incluse storie lunghe, correzione per identità e ricostruzione delle radici comuni, `temp/measures_dictionary.log` PASS 6/6. Per PK37/40/69 estendere lo stesso contratto sintetico. Invarianti prima della modifica: oggetto, appartenenza e transizione hanno identità separate. Una vista o una copia non attestano un nuovo completamento. Saldo per risorsa e per deposito, trasferimento interno bilanciato, differenza di inventario distinta dal consumo esplicito. Con chat e modello disabilitati il produttore simulato deve poter rettificare e ritirare senza modificare agenda o profilo.
+
+**Evidenza finale del gruppo.** Dal candidato 53e6c7be8 al contenuto di questo incremento con migrazione 234. La correzione in Home è raggiungibile nel ramo attivo. La risposta mostrata passa da 35 a 40 minuti dopo la correzione di una pausa e a zero dopo il ritiro. Sessione diversa e cronologia non recuperano il vecchio totale. La migrazione sostituisce le risposte storiche riconoscibili dal mese strutturato. Non tenta di identificare dal testo i turni anteriori a quel riferimento. Eseguita solo su PostgreSQL di prova.
+
+| Confine | Riscontro |
+| --- | --- |
+| [Home](../../../apps/backend/tests/integration/database/test_home_chat.py), [fonti](../../../apps/backend/tests/integration/database/test_adaptation_sources.py) e [proiezioni](../../../apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py) | Rilettura generale e per attività, cambio mese, ritiro, identità distinte, ordine invertito, istanti nell’ora ripetuta. PK54 verifica attesa obbligatoria e facoltativa e Actual nativi. La prova individuale di presenza è sintetica. PK43 e PK58 usano rilevazione, valutazione e correzione PostgreSQL, parziali e riesame ipotetico in memoria. PK69 esercita il produttore simulato con chat spenta, nessuna invocazione del modello, verifica della generazione e conteggi invariati di attività, eventi, routine, sessioni, turni, tentativi, ricevute e preferenze. |
+| [Contratti di misura](../../../apps/backend/tests/unit/modules/intelligence/test_source_measurements.py) | PK34–40, PK43/45/46/58/60/74–76/78. Identità e versioni indipendenti dall’ordine. Scheda in tutti i sei ordini. Riconsegna e ricostruzione su 129 record con etichette IT/EN esterne al calcolo. Ritiro prima della consegna. Perimetri, denominatori, dettaglio condiviso, conversioni, scarti fisici e contatori verificati separatamente. Nessun produttore dei Mondi attivato. |
+| [Migrazione](../../../apps/backend/migrations/versions/20261226_234_project_monthly_time.py) e [prova](../../../apps/backend/tests/integration/database/test_migrations.py) | Passaggio 233 → 234, turni estranei conservati, rifiuto della discesa. Nessuna nuova tabella o API pubblica. |
+
+**Riproduzione dal repository in WSL** · File locali in `temp/` esclusi dal versionamento. Nell’ordine, `measures_units_release.log` PASS 498/498, `measure_upgrade.log` PASS 13/13, `measures_live.log` PASS 48/48 prima dell’aggiunta di PK69, `measures_pg_checked.log` PASS 6/6 sui casi interessati dopo l’estensione, `measures_dictionary.log` PASS 6/6. La terza selezione sul candidato finale include anche PK69. Esecuzioni sovrapposte, non sommare i conteggi.
+
+```bash
+cd apps/backend
+db=tests/integration/database
+tem=tests/integration/temporal
+ai=tests/unit/modules/intelligence
+run() { .venv/bin/python -m pytest -q --tb=short --no-cov "$@"; }
+run \
+  $ai/test_source_measurements.py \
+  $ai/test_session_estimates.py \
+  tests/unit/temporal/test_objective_measurements.py \
+  $ai/test_consumer_projection.py \
+  $ai/test_choice_evidence.py \
+  $ai/test_alternative_order.py \
+  $ai/test_reference_resolution.py \
+  $ai/test_turn_orchestration.py \
+  $ai/test_plan_verification.py \
+  $ai/test_dialogue_turn.py \
+  $ai/test_private_read_policy.py \
+  tests/unit/test_architecture_boundaries.py \
+  tests/unit/temporal/test_schedule_dual_zone_boundaries.py \
+  tests/test_recurrence_fingerprint.py \
+  tests/test_temporal_timeline.py \
+  tests/test_occurrence_evaluator.py \
+  tests/test_occurrence_edit_scope.py \
+  $ai/test_memory_rules.py
+run \
+  $db/test_migrations.py::test_monthly_projection_upgrade_keeps_unrelated_answers_and_read_identity \
+  $db/test_migrations.py::test_chat_upgrade_preserves_existing_account_and_is_replayable \
+  $db/test_migrations.py::test_current_repository_head_refuses_downgrade_by_design \
+  $db/test_migrations.py::test_fresh_database_reaches_the_single_repository_head \
+  $db/test_migrations.py::test_confirmed_preferences_split_without_new_consent \
+  $db/test_database_current_catalog.py \
+  $db/test_current_catalog.py
+run \
+  $db/test_adaptation_sources.py \
+  $db/test_home_chat.py::test_live_day_and_confirmed_memory_across_private_branches \
+  $db/test_home_chat.py::test_calendar_edits_verify_every_receipt[month] \
+  $db/test_home_chat.py::test_home_presentation_proves_one_surface_without_approving_or_reading \
+  $tem/test_session_hierarchy.py \
+  $tem/test_session_pause_resume.py \
+  $tem/test_session_recording_editor.py \
+  $tem/test_planned_session_execution_link.py \
+  $tem/test_objective_definition_result_correction.py \
+  $tem/test_responsibility_participation_person_journey.py \
+  $tem/test_actual_realization.py
+run \
+  $db/test_adaptation_sources.py::test_manual_producer_versions_with_dialogue_and_model_disabled \
+  $db/test_adaptation_sources.py::test_event_expectation_and_shared_realization_never_supply_personal_minutes \
+  $db/test_adaptation_sources.py::test_objective_result_is_one_measurement_across_views_thresholds_and_corrections \
+  $db/test_adaptation_sources.py::test_named_activity_time_choices_correction_and_withdrawal
+run tests/test_database_dictionary_scope.py
+```
+
+**Controlli e residuo.** PASS nomi e integrità del registro (592 file censiti, 592 scoperti, 477 non revisionati), Ruff e formato sui 15 file Python, mypy su 724 sorgenti. Prima della chiusura corretti rilievi statici su import, tipi, nome locale e asserzioni composte. Da 371 a 389 identificativi verificati su 906, di cui 18 nuovi scenari PK nel perimetro descritto. Contratti K complessivi aperti. Da proseguire con PK41–42/44, conflitti tra più fonti, migrazioni semantiche, ritiro nelle altre destinazioni e ingresso dei produttori reali quando disponibili. Mancano misure prestazionali di produzione e verifiche con produttori effettivi. Nessun test con modello esterno per questi calcoli deterministici. Nessuna validazione globale B14 o E2E.
 
 <a id="serie-esistenti"></a>
 ### K45 · Risoluzione delle serie esistenti
@@ -2924,14 +3008,14 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 | ID e fonte | Tappa | Stato | Contratto | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
-| [K13](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 3 | TODO | Dichiarare la semantica alla configurazione | [Schema](#pk-schema) | Qualificare versione e significato di un campo prima di consentirne qualsiasi uso esterno al produttore. |
-| [K14](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 3 | IN PROGRESS | Identità del contributo | [Ingresso](#pk-ingresso) | Identità dei comandi locali disponibile. Distinguere episodio, contributo, incarnazione, copia e consegna fuori ordine. |
-| [K15](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 3 | TODO | Ingresso strutturato dai Mondi | [Mondi](#pk-mondi) | Provare le cinque capacità dello strumento con produttori simulati. Tenere separata l’attivazione reale. |
+| [K13](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 3 | IN PROGRESS | Dichiarare la semantica alla configurazione | [Schema](#pk-schema) | [Misure e prove](#misure-e-prove) · Versione, modalità e scala controllate alla lettura. Resta la qualificazione in configurazione. |
+| [K14](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 3 | IN PROGRESS | Identità del contributo | [Ingresso](#pk-ingresso) | [Misure e prove](#misure-e-prove) · Verificate consegne, copie e transizioni simulate. Resta la successione delle incarnazioni fra proprietari. |
+| [K15](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 3 | IN PROGRESS | Ingresso strutturato dai Mondi | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Adattatori verificati su dati sintetici. Restano programma, percorso e ciclo completo dei produttori. |
 | [K16](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 1 | IN PROGRESS | Ingresso dalla chat | [Ingresso](#pk-ingresso) | Estendere la separazione fra dichiarazione, citazione, comando e rettifica a più segmenti e lingue. |
-| [K17](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 2 | IN PROGRESS | Ingresso dalla Timeline | [Tempi](#pk-tempi) | Riconciliare attività, evento, sessione e obiettivo nella lettura autorizzata. Separare durata attesa e presenza reale. |
-| [K18](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 3 | IN PROGRESS | Algebra dei valori | [Tempi](#pk-tempi) | Unione degli intervalli disponibile. Verificare unità, contatori, reset, rapporti e valori incompleti. |
-| [K19](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 3 | IN PROGRESS | Riconciliare prima di aggregare | [Tempi](#pk-tempi) | La deduplicazione delle sessioni non copre ancora racconto, strumento e totale nativo della stessa uscita. |
-| [K20](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 2 | IN PROGRESS | Risposta interna minima | [Routine](#pk-routine) | Restituire quantità, basi e lacune tipizzate anche quando il consumatore dispone di un budget ridotto. |
+| [K17](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 2 | IN PROGRESS | Ingresso dalla Timeline | [Tempi](#pk-tempi) | [Misure e prove](#misure-e-prove) · Attesa e svolgimento nativi distinti dalla presenza simulata, obiettivo e sessioni riletti. Restano altre combinazioni di stato e fonte. |
+| [K18](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 3 | IN PROGRESS | Algebra dei valori | [Tempi](#pk-tempi) | [Misure e prove](#misure-e-prove) · Intervalli, unità, contatori, giacenze e rapporti esercitati. Restano scale ordinali e casi incompleti delle altre famiglie. |
+| [K19](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 3 | IN PROGRESS | Riconciliare prima di aggregare | [Tempi](#pk-tempi) | [Misure e prove](#misure-e-prove) · Totali e dettagli della stessa base riconciliati. Restano conflitti transitivi e collegamenti fra fonti indipendenti. |
+| [K20](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 2 | IN PROGRESS | Risposta interna minima | [Routine](#pk-routine) | [Misure e prove](#misure-e-prove) · Copertura e budget per produttore simulato e combinazione. Resta la consegna alle altre destinazioni. |
 | [K21](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 4 | IN PROGRESS | Ammissione progressiva e ritiro | [Ripresa](#pk-ripresa) | Rendere revocabili le autorizzazioni per campo, anche nelle migrazioni dei produttori simulati. |
 | [K22](../../architecture/personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md) | 4 | IN PROGRESS | Arresto delle catene | [Prove](#pk-prove) | Verificare che un risultato riletto dal produttore non diventi un contributo o una nuova azione. |
 
@@ -2940,9 +3024,9 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | ID e fonte | Tappa | Stato | Contratto | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
 | [K23](../../architecture/personal-knowledge/46-personal-knowledge-lld/07-schema.md) | 3 | TODO | Risoluzione della definizione | [Schema](#pk-schema) | Collegare risoluzione per ID stabile, versione e proprietario ai campi configurabili. |
-| [K24](../../architecture/personal-knowledge/46-personal-knowledge-lld/07-schema.md) | 3 | TODO | Validazione prima del calcolo | [Schema](#pk-schema) | Verificare struttura, limiti, assenze e duplicati prima di persistenza e calcolo. |
-| [K25](../../architecture/personal-knowledge/46-personal-knowledge-lld/07-schema.md) | 3 | TODO | Calcoli e campi derivati | [Schema](#pk-schema) | Provare firme, unità, dipendenze, cicli e radici condivise fra formule. |
-| [K26](../../architecture/personal-knowledge/46-personal-knowledge-lld/07-schema.md) | 3 | TODO | Evoluzione dello schema | [Schema](#pk-schema) | Separare rinomina e cambio semantico. Interrompere e riprendere la migrazione senza nuovi usi impliciti. |
+| [K24](../../architecture/personal-knowledge/46-personal-knowledge-lld/07-schema.md) | 3 | IN PROGRESS | Validazione prima del calcolo | [Schema](#pk-schema) | [Misure e prove](#misure-e-prove) · Limiti e identità verificati in lettura. Restano definizioni annidate e validazione in scrittura. |
+| [K25](../../architecture/personal-knowledge/46-personal-knowledge-lld/07-schema.md) | 3 | IN PROGRESS | Calcoli e campi derivati | [Schema](#pk-schema) | [Misure e prove](#misure-e-prove) · Scale e radici condivise fra somme. Restano firma, grafo e cicli delle formule. |
+| [K26](../../architecture/personal-knowledge/46-personal-knowledge-lld/07-schema.md) | 3 | IN PROGRESS | Evoluzione dello schema | [Schema](#pk-schema) | [Misure e prove](#misure-e-prove) · Rinomina e incompatibilità semantica distinte. Resta la migrazione interrompibile. |
 
 #### K27 · Identità
 
@@ -2986,10 +3070,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | --- | ---: | --- | --- | --- | --- |
 | [K43](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Comporre un candidato da tre tipi di ingresso | [Ingresso](#pk-ingresso) | [Tre ingressi per durate](#ingressi-durata), terzo produttore simulato. Estendere alle altre famiglie con identità e prove proprie. |
 | [K44](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Classificazione, autorizzazione e destinazione | [Salute](#pk-salute) | [Classificazione per stadio e uso massimo](#ingressi-durata) sulle durate. Estendere alle altre famiglie e alla raccolta protetta secondo D5. |
-| [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Scrittura e rilettura senza copie concorrenti | [Serie](#pk-serie) | [Scrittura e ricevuta della serie](#serie-consegna), [rettifica manuale](#ingressi-durata). [Ripresa personale](#ambiti-personali) verificata per attività, routine ed evento ricorrente. [Serie esistenti](#serie-esistenti) per preferenze autonome e proposte aggiuntive in chat. Restano da verificare gli altri scambi di K45. |
-| [K46](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Instradare una lettura per domanda | [Identità](#pk-identita) | [Risoluzione della serie](#serie-ricostruzione) per titolo e inizio. Restano scopi e dimensioni con prove di proprietari diversi. |
+| [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Scrittura e rilettura senza copie concorrenti | [Serie](#pk-serie) | [Scrittura e ricevuta della serie](#serie-consegna), [rettifica manuale](#ingressi-durata). [Ripresa personale](#ambiti-personali) verificata per attività, routine ed evento ricorrente. [Serie esistenti](#serie-esistenti) per preferenze autonome e proposte aggiuntive in chat. Restano da verificare gli altri scambi di K45. [Misure e prove](#misure-e-prove) · Rilettura mensile alla riapertura e cronologia senza valore derivato per i mesi identificati. |
+| [K46](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Instradare una lettura per domanda | [Identità](#pk-identita) | [Risoluzione della serie](#serie-ricostruzione) per titolo e inizio. Restano scopi e dimensioni con prove di proprietari diversi. [Misure e prove](#misure-e-prove) · Distinti tempo personale e attribuzioni, partecipazione ed esito nativo. |
 | [K47](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Avanzamento di una serie di attività | [Routine](#pk-routine) | [Conteggi, rettifiche e cambio di segmento](#serie-ricostruzione). Resta l’estensione ammessa dello storico tra segmenti provati e il raccordo con valutazioni e obiettivi. |
-| [K48](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Dal risultato al consumatore | [Routine](#pk-routine) | [Consegna e misure](#ritiro-finestre) · Revoca e proiezioni esercitate in Home. Resta la verifica delle altre destinazioni e dei derivati fuori sessione. |
+| [K48](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Dal risultato al consumatore | [Routine](#pk-routine) | [Consegna e misure](#ritiro-finestre) · Revoca e proiezioni esercitate in Home. Resta la verifica delle altre destinazioni e dei derivati fuori sessione. [Misure e prove](#misure-e-prove) · Verificati ritiro e correzione del totale generale in Home. |
 
 <a id="scenari-pk"></a>
 
@@ -3037,19 +3121,19 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 | ID e fonte | Tappa | Stato | Raccordo K | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
-| [PK34](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K13–15 | [Mondi](#pk-mondi) | Registro · Due semine distinte, riinvio identico e conflitto a contenuto variato. |
-| [PK35](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K13/18 | [Mondi](#pk-mondi) | Misura · Separare posizione 80, incremento 120 e obiettivo senza consuntivo. |
-| [PK36](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K18 | [Mondi](#pk-mondi) | Contatore · Provare 90, 105, 4 con e senza azzeramento attestato. |
-| [PK37](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K14/15 | [Mondi](#pk-mondi) | Raccolta · Distinguere due viste, copia e due letture della stessa opera. |
-| [PK38](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K15/18 | [Mondi](#pk-mondi) | Checklist · Dimostrare 2/3 e ripartenza indipendente per il viaggio successivo. |
-| [PK39](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K14/15 | [Mondi](#pk-mondi) | Scheda · Riordino e correzione da 26 a 27 senza cambiare il modello da 30. |
-| [PK40](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K15/18 | [Mondi](#pk-mondi) | Movimenti · Trasferimento interno conserva 8, consumo porta a 7 una sola volta. |
+| [PK34](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K13–15 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Registro simulato, due record uguali, riconsegna e conflitto della stessa revisione. |
+| [PK35](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K13/18 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Posizione 80, incremento 120, rifiuto del piano e del cambio di modalità nel taglio simulato. |
+| [PK36](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K18 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Contatore simulato, differenza 19 con reset verificato. Rifiuto se la revisione precedente cambia. |
+| [PK37](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K14/15 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Raccolta simulata, viste e copie distinte dalle transizioni. Un oggetto con zero, uno o due completamenti. |
+| [PK38](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K15/18 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Checklist simulata, esclusione, copertura e due esecuzioni indipendenti con 2/3 e 0/3. |
+| [PK39](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K14/15 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Scheda simulata, 26 poi 27 dopo riordino. Modello da 30 escluso dal consuntivo. |
+| [PK40](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K15/18 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Movimenti simulati, trasferimenti bilanciati, consumi espliciti, rettifiche e scarti fisici separati. |
 | [PK41](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K13/15/17 | [Mondi](#pk-mondi) | Programma · Variarne il modello futuro preservando lo svolto ed escludendo un voto imposto. |
 | [PK42](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K15/17 | [Mondi](#pk-mondi) | Percorso · Spostare l’appuntamento senza cambiare traguardo o attribuire presenza. |
-| [PK43](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K15/18 | [Mondi](#pk-mondi) | Obiettivo · Riesaminare una misura contro due soglie conservando il criterio originario. |
+| [PK43](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K15/18 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Obiettivo PostgreSQL e misura simulata, soglie 3 e 4 su 3,2. Criterio originale conservato dopo il riesame. |
 | [PK44](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K13/21 | [Mondi](#pk-mondi) | Peso · Separare oggetto, persona e soggetto mancante. Per la persona applicare D5. |
-| [PK45](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K13/18 | [Mondi](#pk-mondi) | Unità · Convertire metri in chilometri, rifiutare chilogrammi e preservare identità dopo rinomina. |
-| [PK46](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K18/20 | [Mondi](#pk-mondi) | Rapporti · Dimostrare 10/12 sulle prove ammesse e mantenere visibile il denominatore mancante. |
+| [PK45](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K13/18 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Scala esatta e identità del campione simulato. 3200 m diventano 3,2 km. Dimensioni diverse respinte anche con sigla uguale. |
+| [PK46](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K18/20 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Rapporto simulato 10/12. Terza prova senza denominatore identificata. Nessun verdetto complessivo. |
 | [PK47](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K14/19/20 | [Mondi](#pk-mondi) | Corsa · Eseguire i dieci passaggi del 46.5 tracciando episodio, quantità, versione ed effetti. |
 | [PK48](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K16/19 | [Ingresso](#pk-ingresso) | Altri 3,2 km · Tenere distinti racconto ed episodio nativo fino alla disambiguazione. |
 | [PK49](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 1 | VERIFIED | K16/22 | [Ingresso](#pk-ingresso) | [Chat e incarichi](#incarico-chat) · Traduzione, negazione e citazione senza scritture personali, misure o eventi. |
@@ -3057,13 +3141,13 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK51](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17/18 | [Tempi](#pk-tempi) | [Consegna e misure](#ritiro-finestre) · 35 attivi su 45 trascorsi, parte di 12 separata. Chat, stima e dieci tagli di pagina. |
 | [PK52](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17/18 | [Tempi](#pk-tempi) | [Consegna e misure](#ritiro-finestre) · Calcolo di due attività concorrenti. 90 minuti personali, 120 sommando le attribuzioni, anche invertendo e duplicando. |
 | [PK53](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17/20 | [Stime](#pk-stime) | [Consegna e misure](#ritiro-finestre) · Apertura, non verificato, assenza dall’inventario, zero e non svolta distinti. Cascata ricondotta alla principale. |
-| [PK54](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | TODO | K17 | [Tempi](#pk-tempi) | Invito · Distinguere presenza prevista e parziale supportata senza ricavare durata dall’invito. |
+| [PK54](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17 | [Tempi](#pk-tempi) | [Misure e prove](#misure-e-prove) · Attesa e svolgimento PostgreSQL non danno minuti. Presenza personale simulata 26 su 60, revoca alla rettifica. |
 | [PK55](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17/18 | [Tempi](#pk-tempi) | [Consegna e misure](#ritiro-finestre) · Pausa a mezzanotte. 5 e 15 minuti nelle due giornate, 20 totali e un tentativo globale. |
 | [PK56](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17 | [Tempi](#pk-tempi) | [Ripristino e misure](#prove-ripristino) · Durata senza istanti separata dalle due occorrenze dell’ora ripetuta. Rifiuto del solo orizzonte non supportato. |
 | [PK57](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 2 | VERIFIED | K17/19 | [Routine](#pk-routine) | [Ripristino e misure](#prove-ripristino) · Spostamento fra settimane, sola pausa e ritorno. Rilettura delle due finestre e delle istanze adiacenti. |
-| [PK58](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K18/19 | [Mondi](#pk-mondi) | Distanza · Riconciliare totale e tre parti, poi bloccare il totale dopo la quarta discordante. |
+| [PK58](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K18/19 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Totale PostgreSQL e tre parziali simulati misurano 3 km una volta. Con il quarto il totale è sospeso. |
 | [PK59](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K19 | [Identità](#pk-identita) | Triangolo · Provare conflitto transitivo e distacco con percorso alternativo. |
-| [PK60](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | TODO | K14/19 | [Mondi](#pk-mondi) | Fuori ordine · Consegnare v2, v1, v2 e rifiutare due corpi diversi con la stessa versione. |
+| [PK60](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | VERIFIED | K14/19 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Simulazione paginata, versioni fuori ordine e ricostruzione equivalenti. Conflitto irriducibile e ritiro. |
 | [PK61](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | IN PROGRESS | K14/22 | [Ripresa](#pk-ripresa) | Tre interruzioni · Collegare commit, deposito e conferma alle prove di una sola applicazione. |
 | [PK62](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | IN PROGRESS | K20/21 | [Ripresa](#pk-ripresa) | Tre pagine · Perdere la seconda, invalidare il cursore e ritirare la fonte durante la ripresa. |
 | [PK63](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | TODO | K15/21 | [Mondi](#pk-mondi) | Vista e strumento · Separare rimozione del collegamento e cancellazione del produttore con dati misti. |
@@ -3072,7 +3156,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK66](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | TODO | K22 | [Mondi](#pk-mondi) | Rientro · Provare strumento, Timeline, chat e suggerimento con una sola radice e zero nuove azioni. |
 | [PK67](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | IN PROGRESS | K13/21 | [Ripresa](#pk-ripresa) | Cambio parser e definizione · Sospendere la generazione precedente senza recupero retroattivo. |
 | [PK68](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 4 | IN PROGRESS | K21/22 | [Ripresa](#pk-ripresa) | Ripristino e lavoro pendente · Scartare la vecchia generazione alla riconciliazione delle revoche. |
-| [PK69](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | TODO | K13–15/21 | [Mondi](#pk-mondi) | Operazioni manuali · Simulare inserimento, correzione e ritiro a chat e modello spenti. |
+| [PK69](../../architecture/personal-knowledge/46-personal-knowledge-lld/06-casi-ingressi.md) | 3 | VERIFIED | K13–15/21 | [Mondi](#pk-mondi) | [Misure e prove](#misure-e-prove) · Inserimento, modifica e ritiro simulati con chat spenta. Nessuna chiamata al modello o nuova voce nelle otto tabelle rilevate. |
 
 #### PK70 · Schema, identità e tempo
 
@@ -3082,11 +3166,11 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK71](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K23/26 | [Schema](#pk-schema) | Rinomina · Stabilità dei riferimenti dopo inversione delle opzioni. |
 | [PK72](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K24 | [Schema](#pk-schema) | Valori assenti · Separare zero, ignoto, non applicabile, omissione e rimozione. |
 | [PK73](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K24 | [Schema](#pk-schema) | Input non valido · Respingere chiavi duplicate, booleani come quantità e proprietà inattese. |
-| [PK74](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K24 | [Schema](#pk-schema) | Tentativi · Rettificare per identità dopo riordino senza alterare gli altri. |
-| [PK75](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K24/25 | [Schema](#pk-schema) | Unità · Aggregare 800 m e 1,2 km senza includere i 2 km di obiettivo. |
-| [PK76](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K26 | [Schema](#pk-schema) | Cambio semantico · Impedire il riuso della somma fra posizione e incremento. |
+| [PK74](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K24 | [Schema](#pk-schema) | [Misure e prove](#misure-e-prove) · Tentativi simulati, cambia solo la revisione della seconda riga per identità stabile. |
+| [PK75](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K24/25 | [Schema](#pk-schema) | [Misure e prove](#misure-e-prove) · Somma esatta su fonti simulate disgiunte, 800 m e 1,2 km. Obiettivo escluso. |
+| [PK76](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K26 | [Schema](#pk-schema) | [Misure e prove](#misure-e-prove) · Proiezione simulata, posizione e incremento incompatibili anche con la medesima unità. |
 | [PK77](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K25 | [Schema](#pk-schema) | Ciclo · Rifiutare tre formule collegate da un alias prima di qualunque effetto. |
-| [PK78](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K25 | [Schema](#pk-schema) | Radice condivisa · Sospendere la somma di aggregati e deduplicare dai dettagli. |
+| [PK78](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | VERIFIED | K25 | [Schema](#pk-schema) | [Misure e prove](#misure-e-prove) · Radici comuni simulate, rifiuto senza dettagli. Ricostruzione e pagine duplicate concordi. Versioni discordanti respinte. |
 | [PK79](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K23/26 | [Schema](#pk-schema) | Migrazione · Ritirare un campo durante l’abilitazione senza pubblicazione tardiva. |
 | [PK80](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K27/28 | [Identità](#pk-identita) | Persone omonime · Limitare candidati e conteggi all’account prima di cercare il bene. |
 | [PK81](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 3 | TODO | K28 | [Identità](#pk-identita) | Diacritici · Nessuna attribuzione dalla sola pagina caricata dopo normalizzazione. |

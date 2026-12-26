@@ -30,6 +30,8 @@ Lo stato di qualificazione è per coppia definizione–uso. Un campo può essere
 
 ## K25 · Calcoli e campi derivati
 
+Nel [contratto di lettura](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) la somma fra produttori è ammessa solo per incrementi della stessa grandezza e per lo stesso scopo autorizzato. Convertire sulla scala esatta dichiarata dalla versione dell’unità. Con una radice o un episodio in comune richiedere i dettagli e riconciliare prima di sommare. Una revisione discordante o l’assenza del dettaglio necessario impedisce il totale. Ripetere il controllo dell’autorizzazione composta prima della consegna.
+
 Un operatore riceve una firma tipizzata con grana, insieme delle radici, finestra, comportamento dei mancanti, unità d’uscita, precisione, versione e classe di trattamento. Funzioni iniziali ammissibili se previste dal produttore — conteggio distinto, ultimo valore con spareggio esplicito, somma, rapporto, unione di intervalli, confronto con soglia. Nessuna esecuzione diretta di codice o SQL liberamente forniti.
 
 Costruire le dipendenze dalle identità dei campi, risolvendo anche alias e collegamenti ad altre viste. Rifiutare in configurazione dipendenze circolari, anche indirette. A esecuzione verificare di nuovo profondità, numero di contributi, limite temporale e generazione. Calcolo in ordine delle dipendenze. Separare l’errore di una derivazione da un ingresso nativo riuscito. Non produrre risultati parziali etichettati come completi.
