@@ -36,6 +36,14 @@ async def current_access(
 ) -> InteractiveAccess | None:
     # Select columns, not potentially stale identity-map entities. Do not lock
     # the session across a Temporal read: a concurrent logout must be able to win.
+    if publishing:
+        # Memory writers lock the context before their final session check.
+        # Use the same order, then read the current values in a new statement.
+        await db.execute(
+            select(AccountApplicationContextRow.self_person_ref)
+            .where(AccountApplicationContextRow.account_ref == principal.account_ref)
+            .with_for_update(read=True)
+        )
     query = (
         select(
             AuthSessionRow.account_ref,
@@ -150,7 +158,7 @@ async def private_read(
         record(Signal.FAILED)
         raise
     record(Signal.USED)
-    # Hold the final session lock through the caller's short commit only.
+    # Hold the final owner and session locks through the caller's short commit.
     publication = decide_read(
         request,
         PolicyBoundary.PUBLICATION,

@@ -1496,3 +1496,66 @@ async def test_series_read_rechecks_placement_skip_and_following_revision(
     assert stale.head == initial.head
     assert "Non posso verificare" in (stale.turns[-1].answer or "")
     assert "da verificare" not in stale.model_dump_json()
+
+
+@pytest.mark.parametrize("commit", [True, False])
+async def test_publication_waits_for_current_owner_revision_after_session_contention(
+    scene: Scenario, commit: bool
+) -> None:
+    from dante.modules.chat.access import private_read
+    from dante.modules.intelligence.application.private_read import ReadOperation
+    from dante.platform.http.problem import ProblemError
+
+    # A session row update can make the final joined read wait while another
+    # transaction commits a new policy. The initial statement snapshot is old.
+    s = scene
+    started = asyncio.Event()
+    release = asyncio.Event()
+    pid = 0
+
+    async def publish() -> str:
+        nonlocal pid
+        async with s.factory.begin() as db:
+            pid = int((await db.scalar(text("SELECT pg_backend_pid()"))) or 0)
+            async with private_read(db, s.ctx, 3600, uuid7(), ReadOperation.HISTORY):
+                started.set()
+                await release.wait()
+                return "protected"
+
+    async with asyncio.timeout(10):
+        task = asyncio.create_task(publish())
+        try:
+            await started.wait()
+            async with s.factory.begin() as writer:
+                await writer.execute(
+                    text("SELECT 1 FROM dante.auth_session WHERE auth_session_ref=:ref FOR UPDATE"),
+                    {"ref": s.ctx.principal.auth_session_ref},
+                )
+                await apply(
+                    writer,
+                    s.ctx,
+                    MemoryChange(
+                        request=uuid7(), action="PAUSE", expected=None, zone=s.ctx.effective_zone_id
+                    ),
+                    datetime.now(UTC),
+                )
+                await writer.flush()
+                release.set()
+                while not await writer.scalar(
+                    text("SELECT pg_backend_pid()=ANY(pg_blocking_pids(:pid))"), {"pid": pid}
+                ):
+                    assert not task.done()
+                    await asyncio.sleep(0.01)
+                if not commit:
+                    await writer.rollback()
+            if commit:
+                with pytest.raises(ProblemError, match=r"^chat\.session$") as refused:
+                    await task
+                assert refused.value.status == 403
+            else:
+                assert await task == "protected"
+        finally:
+            release.set()
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
