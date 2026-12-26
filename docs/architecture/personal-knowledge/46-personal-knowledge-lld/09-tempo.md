@@ -18,6 +18,8 @@ Per finestre spezzare ai confini noti, risolvere sul bordo sinistro e ricomporre
 
 ## K33 · Rettificare un tratto
 
+Nel [lettore per relazione](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) la revisione del produttore disambigua accettazioni allo stesso istante. Il taglio autorizzato identifica la popolazione di versioni leggibili. La ricostruzione usa una ricerca sui tempi di accettazione, poi una sui segmenti ordinati della versione. La mancanza di copertura non attesta un diniego. Il controllo attuale si applica anche a una versione già in memoria.
+
 Per una relazione rettificabile su [1,12) e rettifica esplicita [5,7) al tempo K2, chiudere la visibilità della vecchia versione a K2 e registrare nella stessa unità [1,5), [5,7), [7,12). I due segmenti residui conservano la base, il tratto centrale la nuova decisione. Un semplice ritiro della copertura centrale crea una lacuna. Evitare segmenti vuoti. Una correzione oltre i limiti della fonte richiede titolo per i tratti aggiuntivi. Non ricostruire porzioni vietate per oblio.
 
 Validare revisione dell’intera chiave coinvolta, suddividere tutte le sovrapposizioni pertinenti e verificare vincoli sul risultato. Conflitto tra due editor richiede rilettura. Il replay dello stesso comando restituisce l’esito originale ancora lecito. Proteggere solo le proiezioni esclusive correnti con vincoli per proprietario, relazione, granularità e intervallo. Conservare separatamente supporti discordanti. Una rettifica della fonte non riscrive il calendario già eseguito.

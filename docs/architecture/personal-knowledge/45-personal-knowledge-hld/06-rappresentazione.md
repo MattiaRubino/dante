@@ -54,6 +54,8 @@ Separare il contenuto originale autorizzato dalla sua interpretazione. Una stess
 
 ## 4. Come configurare un campo senza obbligare l’utente a progettare un database
 
+Il [contratto di lettura e modifica](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) separa anche la presentazione delle opzioni dalla loro identità. Un valore locale privo di qualificazione resta consultabile nello strumento autorizzato. La successiva qualificazione di un campo non autorizza automaticamente i record precedenti.
+
 Mostrare una domanda alla volta solo se cambia le operazioni disponibili. Il template precompila le risposte note. Per «Livello» chiedere anzitutto «Di cosa indica il livello?». Se riguarda l’acqua di un acquario, offrire misura e unità. Se riguarda una lingua, offrire autovalutazione o risultato di una prova. Se indica il livello interno di un gioco, consentire una scala locale. La somiglianza linguistica non attiva equivalenze.
 
 Prima di confermare presentare due inserimenti di esempio, un valore mancante e una correzione. Dichiarare cosa apparirà nel riepilogo, quali usi personali sono abilitati e cosa rimane soltanto nello strumento. Un’opzione «Per ora solo qui» conserva l’utilità della configurazione. Il suo significato va rispettato anche durante future reindicizzazioni.

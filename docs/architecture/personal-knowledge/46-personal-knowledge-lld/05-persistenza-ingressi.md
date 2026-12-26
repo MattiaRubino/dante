@@ -91,6 +91,8 @@ Per aggregati su più proprietari conservare un insieme di revisioni, ad esempio
 
 ## 6. Esempio verificabile · evoluzione del totale di corsa
 
+Le [prove della sequenza](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) distinguono il ritiro per uno scopo dalla cancellazione nativa. Nel primo caso il record continua a esistere per gli usi ammessi dal proprietario. Per il recupero di una proiezione differita confrontare il taglio del lavoro con quello indipendente prima di accedere alla copia restaurata.
+
 | Passo | Mutazione autorevole | Stato del totale per il periodo |
 |---|---|---|
 | 1 | Target 3 km, nessun risultato | Nessuna misura registrata. Non affermare che la persona abbia corso zero |

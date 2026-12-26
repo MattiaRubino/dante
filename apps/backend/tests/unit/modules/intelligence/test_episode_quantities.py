@@ -1,0 +1,224 @@
+"""Only structured linguistic output and the future producer are simulated."""
+
+import json
+from dataclasses import replace
+from datetime import UTC, datetime
+from fractions import Fraction
+from uuid import uuid7
+
+import pytest
+
+from dante.modules.intelligence.application.interpretation import (
+    Answer,
+    Candidate,
+    Limits,
+    Terminal,
+    interpret,
+    prepare_view,
+)
+from dante.modules.intelligence.application.interpretation_profiles import Profile
+from dante.modules.intelligence.application.turn_graph import prepare
+from dante.modules.intelligence.contracts.bounded_json import Bounds
+from dante.modules.memory.contributions import Scope
+from dante.modules.memory.episode_quantities import Reading, corroborate, reconcile, reported
+from dante.modules.memory.measurements import Unit
+from dante.modules.memory.source_derivations import Ref
+from dante.modules.memory.source_identity import Cut
+
+CUT = Cut(Scope(uuid7(), uuid7(), 7, uuid7()), uuid7(), uuid7(), True)
+LIMITS = Limits(Bounds(16384, 10, 1024, 64), 12, 100, 16384, 32000, 4096, 1024, 5000, 100)
+
+
+def proposal(
+    language: str, message: str, value: str, position: int, act: str = "report"
+) -> Candidate:
+    padding = ["Unrelated. " if language == "en" else "Altro. "] * 100
+    padding.insert(position, message + ". ")
+    turn = prepare(
+        "".join(padding),
+        owner=CUT.scope.account,
+        branch=uuid7(),
+        request=uuid7(),
+        revision=3,
+        accepted=datetime(2026, 1, 1, tzinfo=UTC),
+        zone="Europe/Rome",
+        locale=language,
+    )
+    view = prepare_view(turn, Profile.MEMORY, uuid7(), LIMITS, allowed=True)
+    data = {
+        "profile": "memory_claim_v1",
+        "claims": [
+            {
+                "local": "x",
+                "kind": "episode",
+                "act": act,
+                "anchors": [{"segment": f"s{position + 1}", "quote": value, "role": "value"}],
+            }
+        ],
+        "links": [],
+    }
+    return interpret(
+        view,
+        Answer(view.binding, Terminal.COMPLETE, json.dumps(data).encode()),
+        allowed=True,
+        current=turn,
+        elapsed_ms=1,
+    )
+
+
+@pytest.mark.parametrize(
+    ("language", "message", "quote", "code", "amount"),
+    [
+        ("it", "Ho corso altri 3,2 km", "3,2 km", "km", Fraction(16, 5)),
+        ("en", "I ran another 3.2 km", "3.2 km", "km", Fraction(16, 5)),
+        ("it", "Ho raccolto ancora 17,8 kg", "17,8 kg", "kg", Fraction(89, 5)),
+        ("en", "I printed 167 sheets", "167 sheets", "sheets", Fraction(167)),
+    ],
+)
+@pytest.mark.parametrize("position", [0, 51, 100])
+def test_unresolved_report_is_not_an_extra_native_result(
+    language: str, message: str, quote: str, code: str, amount: Fraction, position: int
+) -> None:
+    candidate = proposal(language, message, quote, position)
+    unit = Unit(code, uuid7(), uuid7())
+    claim = reported(CUT, candidate.intake, candidate, unit)
+    assert claim
+    assert claim.amount == amount
+    assert claim.episode is None
+    recorded = Reading(CUT, Ref(uuid7(), uuid7()), amount, unit, uuid7())
+    expected = frozenset({claim.origin, recorded.origin})
+    pending = reconcile(
+        CUT, (claim, recorded), unit, expected=expected, current=lambda c: c == CUT, limit=2
+    )
+    assert not pending.complete
+    assert pending.confirmed == amount
+    assert pending.pending == {claim.origin}
+    with pytest.raises(PermissionError):
+        corroborate(claim, recorded, authorized=lambda *_: False)
+    assert reported(CUT, replace(candidate.intake, revision=4), candidate, unit) is None
+    assert (
+        reported(
+            replace(CUT, scope=replace(CUT.scope, account=uuid7())),
+            candidate.intake,
+            candidate,
+            unit,
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("message", "quote", "act"),
+    [
+        ("Ho fatto 13 km", "3 km", "report"),
+        ("Ho fatto 3 km", "3 km", "hypothetical"),
+        ("Ho fatto 3 km", "3 km", "retract"),
+        ("Ho fatto 3 km", "3 km", "unresolved"),
+        ("Ho fatto 3 km", "3 km", "remember"),
+        ("Ho fatto 3.2 km", "3.2 km", "report"),
+    ],
+)
+def test_invalid_or_unrelated_candidates_cannot_supply_a_quantity(
+    message: str, quote: str, act: str
+) -> None:
+    data = proposal("it", message, quote, 0, act)
+    assert reported(CUT, data.intake, data, Unit("km", uuid7(), uuid7())) is None
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("position", [0, 100])
+def test_incremental_and_rebuilt_measurements_agree_at_every_transition(
+    language: str, position: int
+) -> None:
+    metres = Unit("m", uuid7(), uuid7())
+    km = Unit("km", metres.dimension, uuid7(), Fraction(1000))
+    first = Reading(CUT, Ref(uuid7(), uuid7()), Fraction(3500), metres, uuid7())
+    corrected = replace(first, origin=replace(first.origin, version=uuid7()), amount=Fraction(3200))
+    second = Reading(CUT, Ref(uuid7(), uuid7()), Fraction(16, 5), km, uuid7())
+    quote = "3,2 km" if language == "it" else "3.2 km"
+    candidate = proposal(
+        language, ("Altri " if language == "it" else "Another ") + quote, quote, position
+    )
+    claim = reported(CUT, candidate.intake, candidate, km)
+    assert claim
+    linked = corroborate(
+        claim, second, authorized=lambda c, a, b: (c, a, b) == (CUT, claim.origin, second.origin)
+    )
+    # Every notification triggers a read of authoritative material versions.
+    steps: list[tuple[tuple[Reading, ...], tuple[Reading, ...], int, int | None, bool]] = [
+        ((), (), 0, None, False),
+        ((first,), (first,), 1, 3500, True),
+        ((first,), (first, first, first), 1, 3500, True),
+        ((corrected,), (corrected, first), 1, 3200, True),
+        ((corrected,), (first, corrected, first), 1, 3200, True),
+        ((corrected, second), (second, corrected), 2, 6400, True),
+        ((corrected, second, claim), (claim, corrected, second), 2, 6400, False),
+        ((corrected, second, linked), (corrected, second, linked, corrected), 2, 6400, True),
+        ((corrected, second, linked), (corrected, second, linked), 2, 6400, True),
+        ((second, linked), (corrected, second, linked), 1, 3200, True),
+    ]
+    for canonical, deliveries, count, total, complete in steps:
+        inventory = frozenset(r.origin for r in canonical)
+        for delivery in (canonical, deliveries, tuple(reversed(deliveries)) * 2):
+            result = reconcile(
+                CUT, delivery, metres, expected=inventory, current=lambda c: c == CUT, limit=10
+            )
+            assert result.complete is complete
+            assert result.confirmed == total
+            assert len({key for key, _ in result.evidence}) == count
+            assert result.evidence == {
+                (r.episode, r.origin) for r in canonical if r.episode is not None
+            }
+            assert result.pending == {r.origin for r in canonical if r.episode is None}
+    with pytest.raises(ValueError, match="incomplete inventory"):
+        reconcile(
+            CUT,
+            (first,),
+            metres,
+            expected=frozenset({corrected.origin}),
+            current=lambda _: True,
+            limit=2,
+        )
+    with pytest.raises(ValueError, match="conflicting episode"):
+        corroborate(claim, first, authorized=lambda *_: True)
+    with pytest.raises(ValueError, match="conflicting revision"):
+        reconcile(
+            CUT,
+            (first, replace(first, amount=Fraction(1))),
+            metres,
+            expected=frozenset({first.origin}),
+            current=lambda _: True,
+            limit=2,
+        )
+    checks = iter([True, False])
+    with pytest.raises(PermissionError):
+        reconcile(
+            CUT,
+            (first,),
+            metres,
+            expected=frozenset({first.origin}),
+            current=lambda _: next(checks),
+            limit=2,
+        )
+
+
+def test_a_link_is_not_an_independent_measurement_after_correction_or_withdrawal() -> None:
+    unit = Unit("units", uuid7(), uuid7())
+    original = Reading(CUT, Ref(uuid7(), uuid7()), Fraction(9), unit, uuid7())
+    statement = Reading(CUT, Ref(uuid7(), uuid7()), Fraction(9), unit, None)
+    linked = corroborate(statement, original, authorized=lambda *_: True)
+    corrected = replace(
+        original, origin=replace(original.origin, version=uuid7()), amount=Fraction(8)
+    )
+    for rows in [(linked,), (linked, corrected), (corrected, linked)]:
+        result = reconcile(
+            CUT,
+            rows,
+            unit,
+            expected=frozenset(r.origin for r in rows),
+            current=lambda _: True,
+            limit=2,
+        )
+        assert not result.complete
+        assert result.pending == {statement.origin}
+        assert result.confirmed == (8 if corrected in rows else None)

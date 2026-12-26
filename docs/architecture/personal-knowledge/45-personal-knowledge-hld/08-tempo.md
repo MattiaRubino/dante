@@ -4,6 +4,8 @@
 
 ## Tre domande che danno risposte diverse
 
+La [ricostruzione per relazione](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) distingue disponibilità, proprietà e fatti storici anche fra esemplari omonimi. Una verifica riferita a una sola abilità ha un proprio intervallo. La scadenza lascia consultabile l’esito storico nei limiti del permesso corrente.
+
 Il 2 aprile registri la disponibilità di una fotocamera dal 1° al 12 aprile escluso. Il 9 scopri che dal 5 al 7 escluso non potevi utilizzarla e correggi l’intervallo. Il 10 ritiri il permesso di utilizzarla per i suggerimenti.
 
 | Richiesta sulla giornata del 6 | Esito | Motivo |

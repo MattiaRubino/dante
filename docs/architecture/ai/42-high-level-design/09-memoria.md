@@ -24,6 +24,8 @@ La scelta B+C consente di individuare autonomamente informazioni utili e costrui
 
 ## Il caso della corsa, del pranzo e della fotocamera
 
+Nel [confronto delle misure](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) il racconto senza riferimento certo resta separato dal totale registrato. Anche dopo un collegamento esplicito, la rettifica della misura richiede di verificare nuovamente quel collegamento. Il testo della chat non conserva da solo il valore che il produttore ha ritirato.
+
 Scenario sintetico. La persona scrive «Oggi voglio andare a correre, mangio alle 12 e ho comprato una macchina fotografica». Nessun incarico attivo. Il turno può essere utile senza produrre tre scritture.
 
 | Passaggio | Interpretazione lecita | Uso e durata proposti | Conseguenza da evitare |

@@ -2673,3 +2673,238 @@ async def test_source_links_cannot_merge_distinct_recordings_or_remove_native_ev
     assert after.path(a.key, b.key) == (a.key, d.key, b.key)
     assert not after.path(a.key, candidate.key)
     assert await read() == (left, right)
+
+
+async def test_declared_practice_does_not_inflate_overlapping_native_hours(scene: Scenario) -> None:
+    from dante.modules.memory import contributions as c
+    from dante.modules.temporal.recording_evidence import recordings
+
+    s = scene
+    actor = s.ctx.self_person_ref
+    ref = await create(s, "practice:source")
+    sessions = SessionApplication(s.factory)
+    async with s.factory.begin() as db:
+        planned = await db.scalar(
+            text("""SELECT schedule_ref FROM dante.get_self_activity_schedule_roles(
+            :actor,CAST(ARRAY[:activity] AS uuid[])) WHERE role_code='planned'"""),
+            {"actor": actor, "activity": ref},
+        )
+        assert planned is not None
+    for i in range(6):
+        await sessions.record_manual(
+            self_person_ref=actor,
+            operation_id=f"practice:day:{i}",
+            activity_ref=ref,
+            started_at=START + i * DAY,
+            ended_at=START + i * DAY + timedelta(hours=20),
+        )
+    await sessions.write_editor(
+        self_person_ref=actor,
+        operation_id="practice:child",
+        activity_ref=ref,
+        planned_schedule_ref=ScopedRecordRef(planned),
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[],
+    )
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
+        cut = await recordings(db, s.ctx, frozenset({ref}))
+        report = c.ReportedPractice(
+            scope,
+            ref,
+            uuid7(),
+            uuid7(),
+            Span(START - 10 * DAY, START + 4 * DAY),
+            timedelta(hours=200),
+        )
+        period = Span(START, START + 6 * DAY)
+        result = c.compare_practice(
+            scope, report, cut, period, now=period.end, current=lambda q: q == report
+        )
+        assert result.recorded == timedelta(hours=120)
+        assert result.closed == 7
+        assert result.reported.duration == timedelta(hours=200)
+        assert result.reported.period != result.period
+        assert result.versions == cut.versions
+        partial = c.compare_practice(
+            scope, report, cut, Span(START, END), now=period.end, current=lambda _: True
+        )
+        assert partial.recorded == timedelta(hours=1)
+        assert partial.reported == report
+        for other in (
+            replace(report, activity=uuid7()),
+            replace(report, scope=replace(scope, person=uuid7())),
+        ):
+            with pytest.raises(PermissionError):
+                c.compare_practice(
+                    scope, other, cut, period, now=period.end, current=lambda _: True
+                )
+        stages = iter([True, False])
+        with pytest.raises(PermissionError):
+            c.compare_practice(
+                scope, report, cut, period, now=period.end, current=lambda _: next(stages)
+            )
+    with s.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.memory_receipt").fetchone() == (0,)
+
+
+async def test_two_native_observations_reconcile_with_statement_and_stale_notification(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from decimal import Decimal
+    from fractions import Fraction
+
+    from dante.modules.memory.contributions import Scope
+    from dante.modules.memory.episode_quantities import Reading, corroborate, native, reconcile
+    from dante.modules.memory.measurements import Unit, objective_quantity
+    from dante.modules.memory.source_derivations import Ref
+    from dante.modules.memory.source_identity import Cut
+
+    s = scene
+    actor = s.ctx.self_person_ref
+    unit = Unit("km", uuid7(), uuid7())
+    metres = Unit("m", unit.dimension, uuid7(), Fraction(1, 1000))
+    async with s.factory.begin() as db:
+        head = await locked(db, s.ctx)
+        scope = Scope(head.account_ref, actor, head.memory_generation, uuid7())
+    cut = Cut(scope, uuid7(), uuid7(), True)
+    targets = [uuid7(), uuid7()]
+    activities = [await create(s, f"distance:run:{i}", START + i * DAY, parts=()) for i in range(2)]
+
+    def counts() -> tuple[int, ...]:
+        with s.admin() as conn:
+            totals = conn.execute("""SELECT (SELECT count(*) FROM dante.observation),
+            (SELECT count(*) FROM dante.memory_receipt),(SELECT count(*) FROM dante.activity_intention),
+            (SELECT count(*) FROM dante.session)""").fetchone()
+            assert totals
+            return tuple(totals)
+
+    async def actual(i: int) -> Reading:
+        async with s.factory.begin() as db:
+            value = await objective_quantity(
+                db, s.ctx, scope, "activity", activities[i], targets[i], unit
+            )
+            assert value
+            with pytest.raises(PermissionError):
+                native(replace(cut, scope=replace(scope, account=uuid7())), value)
+            return native(cut, value)
+
+    async def observe(i: int, amount: str) -> Reading:
+        params = {
+            "actor": actor,
+            "op": f"distance:define:{i}",
+            "target": targets[i],
+            "subject": activities[i],
+        }
+        async with s.factory.begin() as db:
+            await db.execute(
+                text("""SELECT * FROM dante.create_self_temporal_objective(
+             :actor,:op,repeat('a',64),:target,'activity',:subject,
+             'Distance','quantity','gte',3,NULL,NULL,'km',0)"""),
+                params,
+            )
+            assert (
+                await objective_quantity(
+                    db, s.ctx, scope, "activity", activities[i], targets[i], unit
+                )
+                is None
+            )
+        async with s.factory.begin() as db:
+            await db.execute(
+                text("""SELECT * FROM dante.record_self_temporal_objective_result(
+              :actor,:op,repeat('b',64),:target,:observation,:state,NULL,:amount,NULL,NULL)"""),
+                {
+                    **params,
+                    "op": f"distance:record:{i}",
+                    "observation": uuid7(),
+                    "state": uuid7(),
+                    "amount": Decimal(amount),
+                },
+            )
+        return await actual(i)
+
+    before = counts()
+    first = await observe(0, "3.5")
+    assert first.amount == Fraction(7, 2)
+    duplicate = reconcile(
+        cut,
+        (first, first, first, first),
+        metres,
+        expected=frozenset({first.origin}),
+        current=lambda c: c == cut,
+        limit=4,
+    )
+    assert duplicate.confirmed == 3500
+    assert len(duplicate.evidence) == 1
+    async with s.factory.begin() as db:
+        await db.execute(
+            text("""SELECT * FROM dante.correct_self_temporal_objective_result(
+            :actor,'distance:correct',repeat('c',64),:target,:observation,:state,NULL,3.2,NULL,NULL,:expected)"""),
+            {
+                "actor": actor,
+                "target": targets[0],
+                "observation": uuid7(),
+                "state": uuid7(),
+                "expected": first.origin.version,
+            },
+        )
+    revised = await actual(0)
+    assert revised.origin != first.origin
+    assert revised.amount == Fraction(16, 5)
+    second = await observe(1, "3.2")
+    baseline = counts()
+    assert baseline[0] == before[0] + 3
+    assert baseline[1:] == before[1:]
+    claim = Reading(cut, Ref(uuid7(), uuid7()), second.amount, unit, None)
+    linked = corroborate(
+        claim, second, authorized=lambda c, a, b: (c, a, b) == (cut, claim.origin, second.origin)
+    )
+    for report, permitted, expected, complete in [
+        (claim, (revised, second), 6400, False),
+        (linked, (revised, second), 6400, True),
+        (linked, (second,), 3200, True),
+    ]:
+        inventory = frozenset(v.origin for v in (*permitted, report))
+        result = reconcile(
+            cut,
+            (first, second, report, revised, first),
+            metres,
+            expected=inventory,
+            current=lambda c: c == cut,
+            limit=5,
+        )
+        assert result.confirmed == expected
+        assert result.complete is complete
+        assert len(result.evidence) == len(permitted) + int(complete)
+        assert counts() == baseline
+    # Withdrawal is from this projection only. The native objective is still there.
+    assert await actual(0) == revised
+    assert await actual(1) == second
+
+    # Exercise the current Home boundary separately from the structured adapter.
+    # No provider is called. A dialogue reservation is not a recording command.
+    from dante.modules.intelligence.adapters.outbound.model import home
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    for question in ("Ho corso altri 3,2 km", "I ran another 3.2 km", "Ho raccolto altri 3,2 kg"):
+        async with s.factory.begin() as db:
+            receipt, job = await admit(
+                db,
+                s.ctx.principal,
+                ChatSend(id=uuid7(), request=uuid7(), question=question),
+                3600,
+                identity=s.ctx,
+            )
+            assert receipt.turn
+            assert job is not None
+            await db.flush()
+            assert await db.scalar(text("SELECT count(*) FROM dante.observation")) == baseline[0]
+            assert await db.scalar(text("SELECT count(*) FROM dante.memory_receipt")) == baseline[1]
+            await db.rollback()
+        assert counts() == baseline

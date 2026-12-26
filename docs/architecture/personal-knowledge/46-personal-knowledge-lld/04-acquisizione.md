@@ -140,6 +140,8 @@ Quantità e denaro richiedono precisione dichiarata. Usare aritmetica decimale o
 
 ## K19 · Riconciliare prima di aggregare
 
+Per [ore ed episodi](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) la finestra dichiarata resta distinta da quella registrata. Per misure finali sullo stesso significato e sulla stessa grana, il produttore fornisce l’inventario ammesso. La stessa revisione in più viste resta un solo contributo. Una misura riferita senza identità lascia incompleto il totale complessivo. Un collegamento verificato vale per la coppia esatta di revisioni. Al cambio della fonte riesaminare l’associazione anche a quantità invariata.
+
 1. Filtrare per scopo, persona, tempo e revisione. Risolvere lo stato presso il proprietario. Un ritiro più recente prevale su un messaggio tardivo.
 2. Separare le dimensioni, le modalità e la popolazione. Non sommare durata attiva a durata trascorsa, né allenamenti pianificati con quelli svolti.
 3. Collassare i percorsi che raggiungono la stessa versione della stessa fonte. Se dal grafo arrivano versioni diverse della stessa radice, rileggere prima di scegliere.

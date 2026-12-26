@@ -5575,6 +5575,18 @@ async def test_database_copy_before_erasure_cannot_reopen_personal_memory_or_sea
     assert [(v.minute, v.source) for v in before_copy.items] == [(780, "")]
     target = activity(s)
     first = await issue(s, edit(target, (await view(s)).revision, duration(45)))
+    # Freeze the independent input of a worker admitted before the backup.
+    async with s.factory.begin() as db:
+        head = await locked(db, s.ctx)
+        pending = Checkpoint(
+            head.account_ref,
+            head.self_person_ref,
+            head.memory_generation,
+            head.memory_revision,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+        await rebuild(db, s.ctx, now=BASE, independent=pending, pending=pending)
     replica = replace(source, name="dante_test_" + uuid7().hex)
     admin = source.connection_kwargs(source.cluster.admin_user, source.cluster.admin_password)
     admin["dbname"] = "postgres"
@@ -5617,12 +5629,18 @@ async def test_database_copy_before_erasure_cannot_reopen_personal_memory_or_sea
             )
             assert not await rebuild(db, s.ctx, now=BASE, independent=trusted)
             await recover_cut(db, s.ctx, s.chat, independent=trusted)
+            # Old job finishes after the new generation has been admitted.
+            with pytest.raises(MemoryConflictError):
+                await rebuild(db, s.ctx, now=BASE, independent=trusted, pending=pending)
+            assert not await rebuild(db, s.ctx, now=BASE, independent=trusted, pending=trusted)
 
         restored = create_database_runtime(replica.runtime_settings())
         try:
             for checkpoint in (None, replace(trusted, status="PREPARED"), trusted):
                 async with restored.session_factory.begin() as db:
                     (old,) = await habit_store.current(db, await locked(db, s.ctx))
+                    with pytest.raises(MemoryConflictError):
+                        await rebuild(db, s.ctx, now=BASE, independent=checkpoint, pending=pending)
                     assert old.minute == 780
                     assert await habit_store.origin(db, old) is None
                     assert await db.scalar(select(Rule.minutes)) == 45
@@ -7620,3 +7638,82 @@ async def test_series_identity_and_profile_search_preserve_diacritics(
     entries = (await view(scene, at=datetime.now(UTC))).entries
     assert [row.target for row in entries] == [first]
     assert [f.minutes for f in entries[0].fields] == [47]
+
+
+async def test_owner_interruption_recovery_reuses_only_committed_receipts(scene: Scenario) -> None:
+    """Delivery can disappear at any boundary. Only PostgreSQL owns the effect."""
+    s = scene
+    target = activity(s)
+    cmd = edit(target, None, duration(45))
+    before = await view(s)
+
+    async def interrupt() -> None:
+        async with s.factory.begin() as db:
+            tentative = await apply(db, s.ctx, cmd, BASE)
+            assert not tentative.replay
+            await db.flush()
+            raise RuntimeError("before commit")
+
+    with pytest.raises(RuntimeError, match="before commit"):
+        await interrupt()
+    rolled = await view(s)
+    assert rolled.generation == before.generation
+    assert not rolled.entries
+    # Crash after commit, before any consumer received the notification.
+    async with s.factory.begin() as db:
+        committed = await apply(db, s.ctx, cmd, BASE)
+        assert not committed.replay
+    recovered = await view(s)
+    assert recovered.revision == committed.applied
+    assert recovered.generation == before.generation + 1
+    assert recovered.entries[0].fields[0].minutes == 45
+    async with s.factory.begin() as db:
+        trusted = Checkpoint(
+            s.ctx.principal.account_ref,
+            s.ctx.self_person_ref,
+            recovered.generation,
+            recovered.revision,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+        await rebuild(db, s.ctx, now=BASE, independent=trusted, pending=trusted)
+    # The receipt is durable but the transport lost its acknowledgement.
+    for replay in await asyncio.gather(issue(s, cmd), issue(s, cmd)):
+        assert replay.replay
+        assert replay.applied == committed.applied
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.memory_receipt WHERE request_ref=%s", (cmd.request,)
+        ).fetchone() == (1,)
+    remove = MemoryChange(
+        request=uuid7(),
+        action="FORGET",
+        target=target,
+        expected=committed.applied,
+        confirm_erasure=True,
+        zone=ZONE,
+    )
+    result = await issue(s, remove)
+    # Both invalidation and acknowledgment are lost. The old index is still in hand.
+    for replay in await asyncio.gather(issue(s, remove), issue(s, remove)):
+        assert replay.replay
+        assert replay.applied == result.applied
+    new = await view(s)
+    assert not new.entries
+    assert new.generation == before.generation + 2
+    async with s.factory.begin() as db:
+        current = replace(
+            trusted,
+            generation=new.generation,
+            revision=new.revision,
+            manifest=await manifest(db, s.ctx),
+        )
+        for candidate, job in (
+            (trusted, trusted),
+            (current, trusted),
+            (replace(current, manifest=trusted.manifest), current),
+        ):
+            with pytest.raises(MemoryConflictError):
+                await rebuild(db, s.ctx, now=BASE, independent=candidate, pending=job)
+        assert not await rebuild(db, s.ctx, now=BASE, independent=current, pending=current)
+        assert await db.scalar(select(Rule.minutes)) is None

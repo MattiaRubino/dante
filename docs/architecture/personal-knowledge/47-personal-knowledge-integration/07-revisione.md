@@ -37,6 +37,8 @@ Le ancore storiche nel 43 continuano a indirizzare il lettore alla regola condiv
 
 ## 2. Cosa esiste e dove si interrompe il percorso
 
+Per [campi, storia e dipendenze](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) l’ammissione Home di un racconto libero e l’adattatore di riconciliazione sono confini distinti. Un racconto che prosegue in dialogo non scrive una registrazione. Il contratto tipizzato conserva il dubbio e richiede un’associazione autorizzata per un totale completo. I test su F04 simulano la classificazione e il riscontro del rifiuto. Rimangono da qualificare la raccolta F04 effettiva, la disponibilità dei Mondi e l’instradamento completo dal linguaggio libero.
+
 [Fonti, identità e rettifiche](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) distingue la verifica HTTP e PostgreSQL delle anteprime e dei nomi dal raccordo con i produttori dei Mondi. Il controllo puntuale D5 verifica l’autorizzazione nativa senza acquisire valori clinici. Le associazioni esterne restano simulate. La prova del percorso alternativo riguarda il risultato interno. Restano da qualificare la spiegazione all’utente, le scritture concorrenti di riconciliazione e il ritiro sugli indici persistenti.
 
 [Misure e prove](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) distingue la rilettura mensile raggiungibile in Home dalle letture interne di partecipazione e obiettivi. Gli strumenti di un Mondo, la prova individuale di presenza e i parziali esterni sono simulati. Il riscontro PostgreSQL riguarda i dati nativi. Nessuna di queste prove attiva un produttore esterno.

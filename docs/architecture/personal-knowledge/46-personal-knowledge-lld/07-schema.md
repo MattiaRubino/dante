@@ -21,6 +21,8 @@ Lo stato di qualificazione è per coppia definizione–uso. Un campo può essere
 
 ## K24 · Validazione prima del calcolo
 
+Nel [contratto scalare](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) le chiavi del comando sono ID canonici. La revisione attesa è quella dell’intero record. Sono ammessi testo, opzione per ID e quantità decimale esatta senza esponente. L’assenza esplicita distingue ignoto, non rilevato, non applicabile, sospeso e ritirato. Convalidare i vincoli del record risultante prima del passaggio al produttore. Negli usi derivati l’autorità deve coprire lo scopo e la versione del record, anche a fine lettura. Il calcolo delle dipendenze comprende gli alias e non esegue espressioni libere.
+
 1. Decodificare secondo schema dichiarato con limiti espliciti su byte, campi, cardinalità, profondità e complessità delle formule. Se il profilo tecnico non dichiara limiti, non autorizzare l’esecuzione di formule utente. Rifiutare chiavi duplicate prima della conversione a JSONB, proprietà inattese nei comandi e tipi impliciti come booleano per quantità.
 2. Distinguere campo omesso in modifica, valore esplicitamente eliminato, valore noto zero, ignoto, non rilevato, non applicabile e sospeso. Un valore nascosto per permesso non è uno stato del dato. Non restituire al chiamante un marcatore che riveli la presenza di materiale vietato.
 3. Per quantità confrontare prima significato e soggetto, poi unità e base di conversione. Per scale ordinali consentire ordinamento interno alla stessa versione. Per liste di opzioni usare identificativi, mai posizione o etichetta tradotta. Un’opzione ritirata rimane leggibile nello storico senza renderla selezionabile.

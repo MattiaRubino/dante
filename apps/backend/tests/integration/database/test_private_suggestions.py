@@ -498,8 +498,34 @@ async def test_indexed_suggestion_and_summary_cannot_become_independent_support(
     (card,) = (await svc.visit(source.panel)).cards
     copies = frozenset({uuid7(), uuid7()})
     assert not surviving([Evidence(ref, card.ref) for ref in copies], copies)
-    for k, ref in zip(source.pages, copies, strict=True):
-        candidate = replace(source.course, target=uuid7(), cause=Cause.DERIVED, cause_ref=ref)
+    from dante.modules.memory.contributions import Scope
+    from dante.modules.memory.source_derivations import Entry, Lineage, Ref, Role
+    from dante.modules.memory.source_identity import Cut
+
+    ctx = source.scene.ctx
+    cut = Cut(
+        Scope(ctx.principal.account_ref, ctx.self_person_ref, 1, uuid7()), uuid7(), uuid7(), True
+    )
+    tool = uuid7()
+    native = Entry(cut, tool, Ref(uuid7(), uuid7()), Role.ORIGINAL)
+    rows = [native]
+    # Timeline -> summary -> index -> estimate -> actual panel -> echo.
+    for record in (uuid7(), uuid7(), uuid7(), uuid7(), card.ref, *copies):
+        rows.append(
+            Entry(cut, uuid7(), Ref(record, uuid7()), Role.DERIVED, frozenset({rows[-1].ref}))
+        )
+    lineage = Lineage(cut, rows, current=lambda c: c == cut, limit=32)
+    assert lineage.roots(rows[-1].ref) == {native.ref}
+    corrected = replace(native, ref=replace(native.ref, version=uuid7()))
+    updated = Lineage(cut, [corrected, *rows[1:]], current=lambda c: c == cut, limit=32)
+    assert all(not updated.roots(r.ref) for r in rows[1:])
+    for k, node in zip(source.pages, rows[-2:], strict=True):
+        candidate = replace(
+            source.course,
+            target=uuid7(),
+            cause=lineage.feedback(node.ref),
+            cause_ref=node.ref.record,
+        )
         source.pages[k] = Snapshot(k, (candidate,))
     again = source.service()
     assert not (await again.visit(source.panel)).cards

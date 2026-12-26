@@ -300,16 +300,24 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
 
 
 async def rebuild(
-    db: AsyncSession, ctx: DanteContext, *, now: datetime, independent: Checkpoint | None
+    db: AsyncSession,
+    ctx: DanteContext,
+    *,
+    now: datetime,
+    independent: Checkpoint | None,
+    pending: Checkpoint | None = None,
 ) -> frozenset[UUID]:
     """Rebuild the local source index from canonical rows, never by trusting imported values.
 
+    A deferred job must supply its admission cut as pending. Never retag
+    a result from a previous generation with the current restore proof.
     The caller supplies the latest attested head, never an HTTP parameter.
     With a gap or an unresolved withdrawal the restored family stays isolated.
     """
     owner = await locked(db, ctx)
     if (
         not independent
+        or (pending is not None and pending != independent)
         or independent.status != "COMMITTED"
         or (independent.account, independent.person, independent.generation, independent.revision)
         != (

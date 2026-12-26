@@ -256,6 +256,8 @@ class ObjectiveQuantity:
     unit: Unit
     amount: Fraction
     components: Result | None
+    scope: Scope
+    subject: UUID
 
     @property
     def complete(self) -> bool:
@@ -324,6 +326,8 @@ async def objective_quantity(
         unit,
         Fraction(row.observed_numeric),
         result,
+        scope,
+        subject,
     )
 
 

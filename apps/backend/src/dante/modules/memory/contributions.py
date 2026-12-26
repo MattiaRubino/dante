@@ -6,7 +6,7 @@ owner's subsequent permission to use a result separate. No write port.
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from enum import Enum
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -19,7 +19,7 @@ from dante.modules.intelligence.application.estimates import Span, utc
 from dante.modules.intelligence.application.timeline_intent import parse
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.modules.temporal.availability import Basis
-from dante.modules.temporal.recording_evidence import Attempt, Recordings
+from dante.modules.temporal.recording_evidence import Attempt, Recordings, measure
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -378,3 +378,64 @@ async def participation(
         covered_duration((span.start, span.end) for span in proof.visits),
         proof.revision,
     )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ReportedPractice:
+    """An already admitted statement, never a request to record a session."""
+
+    scope: Scope
+    activity: UUID
+    source: UUID
+    revision: UUID
+    period: Span
+    duration: timedelta
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class PracticeComparison:
+    reported: ReportedPractice
+    period: Span
+    recorded: timedelta
+    versions: tuple[tuple[UUID, str], ...]
+    closed: int
+    opened: int
+
+
+def compare_practice(
+    scope: Scope,
+    statement: ReportedPractice,
+    cut: Recordings,
+    period: Span,
+    *,
+    now: datetime,
+    current: Callable[[ReportedPractice], bool],
+) -> PracticeComparison:
+    """Two origins and two windows. No additive or qualification operation."""
+    if (
+        statement.scope != scope
+        or cut.root.person != scope.person
+        or cut.attempts.keys() != {statement.activity}
+        or not current(statement)
+    ):
+        raise PermissionError("unavailable practice")
+    if (
+        not all(
+            isinstance(v, UUID) for v in (statement.source, statement.revision, statement.activity)
+        )
+        or statement.period.start >= statement.period.end
+        or statement.duration < timedelta()
+    ):
+        raise ValueError("invalid statement")
+    recorded = measure(cut, period.start, period.end, now)
+    result = PracticeComparison(
+        statement,
+        period,
+        covered_duration(recorded.intervals),
+        cut.versions,
+        recorded.closed,
+        recorded.opened,
+    )
+    if not current(statement):
+        raise PermissionError("unavailable practice")
+    return result
