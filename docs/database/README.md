@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261225_230` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261226_232` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -13,13 +13,19 @@
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
 
+## Routine progress on the candidate
+
+[Revision 231](../../apps/backend/migrations/versions/20261225_231_routine_inventory_seed.py) adds one [self-scoped read](dictionary/routines/get_self_routine_inventory_seed.json) for the existing routine inventory. It reuses the source index and keeps skipped and unscheduled occurrences reachable. No new table, direct table permission or data backfill. The deployment remains forward-only.
+
+[Revision 232](../../apps/backend/migrations/versions/20261226_232_calendar_skip_coverage.py) exposes [skipped coordinates](dictionary/routines/list_self_skipped_calendar_coordinates.json) for availability proofs on self-owned events and routines. The candidate has 274 tables, 5 views and 283 routines.
+
 ## Activity time restrictions
 
 Revision `20261223_224` extends the value constraint on [activity_preference](dictionary/tables/activity_preference.json). A permanent EXCLUDE row has its own dimension per civil band. Duration, preferred start, weekly overrides and their source links remain independent. Owner revisions, the activity availability trigger and existing privileges still apply. The schema counts do not change. Drain old readers before enabling writes. Deploy the forward migration and matching readers together. Downgrading would lose the meaning of existing restrictions.
 
 ## Protected self declarations
 
-Revision [20261224_229](../../apps/backend/migrations/versions/20261224_229_health_storage.py) adds the nullable collection revision on [permission](dictionary/tables/memory_health_permission.json), [authenticated receipts](dictionary/tables/memory_health_receipt.json) and [current sealed declarations](dictionary/tables/memory_health_statement.json). The candidate has 274 tables, 5 views, 281 routines, 222 triggers, 572 indexes, 487 foreign keys and 687 checks. No chat import or new grant. The permission revision is independent of the collection revision. Full revocation removes the receipts and cascades to the envelopes within the same transaction. No key is required to revoke. The runtime cannot update either new relation in place.
+Revision [20261224_229](../../apps/backend/migrations/versions/20261224_229_health_storage.py) adds the nullable collection revision on [permission](dictionary/tables/memory_health_permission.json), [authenticated receipts](dictionary/tables/memory_health_receipt.json) and [current sealed declarations](dictionary/tables/memory_health_statement.json). At revision 229 the candidate had 274 tables, 5 views, 281 routines, 222 triggers, 572 indexes, 487 foreign keys and 687 checks. No chat import or new grant. The permission revision is independent of the collection revision. Full revocation removes the receipts and cascades to the envelopes within the same transaction. No key is required to revoke. The runtime cannot update either new relation in place.
 
 Stop earlier writers before upgrading. Schedule the permission table lock, deploy matching readers and writers and verify the upgraded catalog. Recovery uses the v7 manifest across permission, receipts and statements. Retain the prior attestation, reconcile the old cut under the corresponding version before upgrade and obtain an independent v7 checkpoint of the verified cut before resuming recovery. Never promote a restored copy to its own authority. Forward recovery only. Keys and positive input remain synthetic under [D5](../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5).
 

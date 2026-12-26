@@ -102,7 +102,7 @@ class Basis:
     request: Question
     occupied: tuple[Occupation, ...]
     policy: str = "own_dante_calendar/continuous/v1"
-    expansion: str = "native_calendar/v1"
+    expansion: str = "native_calendar/v2"
 
 
 @dataclass(frozen=True, slots=True)

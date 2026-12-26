@@ -54,6 +54,8 @@ La corrispondenza resta «laboratorio». Se il telefono ha inviato soltanto «la
 - **Voce e streaming.** Distinguere generato, trasmesso, presentato e interrotto. Una seconda alternativa generata ma mai riprodotta non fornisce un referente affidabile. Per l’audio serve una posizione di riproduzione associata al contenuto. Se manca, riproporre le alternative. Nessuna trascrizione provvisoria autorizza un effetto.
 - **Modalità temporanea.** Applicare separatamente impostazioni di lettura della memoria, scrittura della memoria, salvataggio della cronologia e continuità autorizzata del lavoro. Se il profilo temporaneo esclude una di queste operazioni, non riprodurla tramite sintesi, strumenti o cache. I controlli necessari all’autorità rimangono in vigore.
 
+**Routine omonime in Home.** Per il [consuntivo](../../../frontend/home/chat.md#tempo-registrato-per-una-routine), il turno corrente può offrire l’inizio di due serie distinguibili secondo [K46](../../personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k46). Il pulsante e la risposta scritta seguono la stessa risoluzione. La data da sola vale solo se univoca. Una terza omonima invalida l’intera scelta, anche quando il testo selezionato sembra ancora corretto. Le pagine precedenti non espongono i pulsanti né riutilizzano il risultato come fonte.
+
 <a id="c08-10"></a>
 
 ## C08-10 · Compressione e riuso

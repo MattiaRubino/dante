@@ -558,6 +558,8 @@ Nessun servizio di monitoraggio autonomo identificato. L’outbox email appartie
 
 Per le [letture mirate](registro.md#consuntivo-routine) `C/facts.py` e `C/activity_time.py` distinguono attività e routine. `T/series_progress.py` confronta le coordinate attese con l’inventario nativo e mantiene le date senza attività. `T/recording_evidence.py` fornisce sessioni e segmenti attivi per la misura personale. Il totale mensile generale delle sessioni conserva una semantica distinta.
 
+La [rilettura delle serie](registro.md#serie-ricostruzione) entra nell’inventario dalla routine attiva anche senza attività. Per due omonime il lettore confronta in un lotto gli inizi della storia nativa e il canale riusa la scelta per data e ora. Una singola lettura degli esiti distingue l’intera attività dalle parti. La verifica di disponibilità in `T/availability_sources.py` consulta i salti di eventi e routine in un solo lotto quando restano coordinate scoperte. Il lettore rifiuta prove incomplete o superate.
+
 Letture giornaliere e di sessione, controlli locali su orari e occupazioni. La modalità joined_serializable verifica isolamento del padre. Non dimostra copertura di ogni scrittore.
 
 **Intervento** — Assess del dominio con WINDOW, NO_WINDOW, UNKNOWN, DENIED. Radice per persona, appartenenza, base ed epoca. Proteggere tutti gli scrittori equivalenti prima di promettere disponibilità.

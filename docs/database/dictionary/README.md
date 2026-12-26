@@ -24,6 +24,12 @@ Current checked-out DB Reference
 
 A mismatch is a defect. Protected `main` remains integration authority; candidate branch truth remains explicitly separate until integration.
 
+## Routine inventory on the candidate
+
+The [inventory anchor](routines/get_self_routine_inventory_seed.json) locates an existing occurrence by active routine and person. The [bounded inventory](routines/list_self_recurrence_edit_occurrences.json) still checks ownership and coverage. See [revision 231](../README.md#routine-progress-on-the-candidate).
+
+The [skip reader](routines/list_self_skipped_calendar_coordinates.json) matches missing calendar candidates by source, governing state and full coordinate. It returns at most 10,001 rows including the overflow sentinel, without reasons or titles.
+
 ## Memory outcomes on the candidate
 
 `20261223_220` adds the optional [chat disposition](tables/memory_receipt.json) and one consistency check. The existing table and runtime grants remain in place.

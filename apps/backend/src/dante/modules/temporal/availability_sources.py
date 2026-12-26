@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.modules.temporal.occurrence import (
     MAX_CHECKPOINT_DAYS,
     MAX_CHECKPOINT_OCCURRENCES,
+    CalendarCoordinate,
     OccurrenceCandidate,
     _history_entry,
     _occurrence,
@@ -145,8 +146,10 @@ async def verify_expansion(
                 )
         if seen != placed:
             raise IncompleteError("occurrence_binding")
+    missing: set[tuple[UUID, OccurrenceCandidate]] = set()
     budget = MAX_CHECKPOINT_OCCURRENCES
     for family, source in sources:
+        scheduled = materialized.get(source, set())
         if family not in ("routine", "event"):
             raise IncompleteError("source")
         history = tuple(
@@ -180,6 +183,55 @@ async def verify_expansion(
                 history, start_date=day, end_date_exclusive=right, effective_zone_id=zone
             )
             budget -= len(required)
-            if budget < 0 or not materialized.get(source, set()).issuperset(required):
+            if budget < 0:
                 raise IncompleteError("unproven_expansion")
+            missing.update((source, item) for item in required if item not in scheduled)
             day = right
+    if missing:
+        await _verify_skips(db, actor, missing)
+
+
+async def _verify_skips(
+    db: AsyncSession, actor: UUID, missing: set[tuple[UUID, OccurrenceCandidate]]
+) -> None:
+    """Only explicit skips can close unplaced coordinates. Never subtract busy intervals."""
+    days: list[date] = []
+    sources: set[UUID] = set()
+    for source, item in missing:
+        if not isinstance(item.coordinate, CalendarCoordinate):
+            raise IncompleteError("recurrence_family")
+        days.append(item.coordinate.generated_date)
+        sources.add(source)
+    rows = (
+        await db.execute(
+            text("""
+            SELECT * FROM dante.list_self_skipped_calendar_coordinates(
+                :actor, CAST(:sources AS uuid[]), :first, :stop)
+        """),
+            {
+                "actor": actor,
+                "sources": list(sources),
+                "first": min(days),
+                "stop": max(days) + timedelta(days=1),
+            },
+        )
+    ).all()
+    if len(rows) > MAX_CHECKPOINT_OCCURRENCES:
+        raise IncompleteError("inventory_limit")
+    for row in rows:
+        coordinate = CalendarCoordinate(
+            "calendar_wall_clock",
+            row.generated_date,
+            row.generated_wall_time,
+            row.clock_basis_code,
+            row.zone_id,
+            row.resolved_at,
+        )
+        missing.discard(
+            (
+                row.source_native_ref,
+                OccurrenceCandidate(row.governing_recurrence_state_ref, coordinate),
+            )
+        )
+    if missing:
+        raise IncompleteError("unproven_expansion")

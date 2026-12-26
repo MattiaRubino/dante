@@ -5,7 +5,7 @@ import secrets
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid7
 
 import psycopg
@@ -34,7 +34,7 @@ from dante.modules.temporal.availability_cycle import claim_step
 from dante.modules.temporal.availability_guard import UnprotectedError, lock_roots, restartable
 from dante.modules.temporal.availability_necessity import Freedom, Necessity, Problem, compare
 from dante.modules.temporal.event_occurrence_policy import EventOccurrencePolicyApplication
-from dante.modules.temporal.occurrence import OccurrencePersistenceError
+from dante.modules.temporal.occurrence import OccurrenceApplication, OccurrencePersistenceError
 from dante.modules.temporal.recurrence import CalendarRecurrence
 from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
 from dante.modules.temporal.routine import RoutineApplication
@@ -286,13 +286,8 @@ async def test_unqualified_day_and_disabled_writer_are_not_negative_proofs(
             conn.execute("ALTER TABLE dante.schedule ENABLE TRIGGER av_schedule")
 
 
-@pytest.mark.asyncio
-async def test_interruption_generation_and_exception_from_another_day(
-    calendar: Calendar, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    factory = calendar.factory
-    actor = calendar.ctx.self_person_ref
-    rule = CalendarRecurrence(
+def _daily_rule() -> CalendarRecurrence:
+    return CalendarRecurrence(
         family_code="calendar_wall_clock",
         range_kind="open",
         expected_occurrence_count=None,
@@ -311,6 +306,15 @@ async def test_interruption_generation_and_exception_from_another_day(
         nonexistent_local_time_policy="skip_civil_candidate",
         ambiguous_local_time_policy="earlier",
     )
+
+
+@pytest.mark.asyncio
+async def test_interruption_generation_and_exception_from_another_day(
+    calendar: Calendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    factory = calendar.factory
+    actor = calendar.ctx.self_person_ref
+    rule = _daily_rule()
     created = await RecurringAuthoringApplication(factory).create_event(
         self_person_ref=actor,
         operation_id="protected:event",
@@ -611,3 +615,79 @@ async def test_source_creation_waits_for_checkpoint_root_before_locking_person(
     assert await create() == (ref, True)
     async with calendar.factory.begin() as db:
         assert await lock_roots(db, actor) == committed
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("owner", ["event", "routine"])
+async def test_explicit_skips_cover_only_exact_owned_calendar_candidates(
+    calendar: Calendar,
+    owner: Literal["event", "routine"],
+) -> None:
+    actor = calendar.ctx.self_person_ref
+    author = RecurringAuthoringApplication(calendar.factory)
+    method = author.create_routine if owner == "routine" else author.create_event
+    rule = replace(_daily_rule(), wall_times=(time(10), time(16)))
+    first = rule.effective_from
+    stop = first + timedelta(days=2)
+    result = await method(
+        self_person_ref=actor,
+        operation_id="skips:create",
+        title="Series",
+        life_area_intent=None,
+        recurrence=rule,
+    )
+    native = OccurrenceApplication(calendar.factory)
+    batch = await native.checkpoint(
+        owner=owner,
+        self_person_ref=actor,
+        source_ref=result.source_ref,
+        operation_id="skips:checkpoint",
+        start_date=first,
+        end_date_exclusive=stop,
+        effective_zone_id=ZONE,
+    )
+    assert len(batch.occurrences) == 4
+    for i, item in enumerate(batch.occurrences):
+        assert (await calendar.read()).limit == "unproven_expansion"
+        await native.skip(
+            self_person_ref=actor,
+            occurrence_ref=item.occurrence_ref,
+            operation_id=f"skips:skip:{i}",
+            reason="private",
+        )
+    proof = await calendar.read()
+    assert proof.status == Status.WINDOW, proof.limit
+    async with calendar.factory.begin() as db:
+        assert await verify(db, calendar.ctx, proof, until=DEADLINE)
+        for person, source, expected in (
+            (actor, result.source_ref, 2),
+            (uuid7(), result.source_ref, 0),
+            (actor, uuid7(), 0),
+        ):
+            rows = (
+                (
+                    await db.execute(
+                        text(
+                            "SELECT * FROM dante.list_self_skipped_calendar_coordinates(:actor,CAST(:sources AS uuid[]),:start,:stop)"
+                        ),
+                        {
+                            "actor": person,
+                            "sources": [source],
+                            "start": first,
+                            "stop": first + timedelta(days=1),
+                        },
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            assert len(rows) == expected
+            if expected:
+                assert {row["generated_wall_time"] for row in rows} == set(rule.wall_times)
+            for row in rows:
+                assert row["generated_date"] == first
+                assert "reason" not in row
+    await calendar.create()
+    assert (await calendar.read()).status == Status.NO_WINDOW
+    async with calendar.factory.begin() as db:
+        assert not await verify(db, calendar.ctx, proof, until=DEADLINE)

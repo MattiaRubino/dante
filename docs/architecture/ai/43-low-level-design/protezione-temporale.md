@@ -52,6 +52,12 @@ I riferimenti puntano a `codex/phase-2-ai` a `d4ccaf605`. Un ingresso Python pu�
 
 <a id="multicommit"></a>
 
+### Salti nella prova delle date di calendario
+
+Per eventi e routine una collocazione mancante può corrispondere a un salto esplicito già registrato. Nella stessa lettura protetta, confrontare con il [lettore dei salti](../../../database/dictionary/routines/list_self_skipped_calendar_coordinates.json) soltanto le fonti e il periodo ancora scoperti. Devono coincidere titolare, fonte, stato della regola, data, ora, base temporale, fuso e istante risolto. Ignorare le occorrenze sostituite. Un salto non libera altre occupazioni. Una collocazione ancora associata a un salto e una data priva di riscontro impediscono la prova.
+
+Il candidato usa `native_calendar/v2`. Se le collocazioni bastano non consulta i salti. Altrimenti effettua una sola lettura delimitata, con una riga di controllo oltre il massimo di 10.000. Un superamento interrompe la prova. Riconvalidare alla decisione anche se la fascia sembrava libera. [Riscontri](../../../workstreams/44-implementation-plan/registro.md#serie-ricostruzione).
+
 ## Materializzazione con transazioni indipendenti
 
 Il [percorso esistente](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/temporal/routine_occurrence_materialization.py#L1040-L1066) usa il lock transazionale legato alla sorgente. Prima può riparare una coordinata in una transazione separata. Il gate successivo resta in una sessione mentre checkpoint e scritture di politica sono affidati ad altri proprietari. Un padre che possiede la guardia personale e aspetta una transazione figlia che la richiede può fermarsi indefinitamente. Una parte dell’attesa è applicativa e può sfuggire al rilevatore di deadlock SQL.

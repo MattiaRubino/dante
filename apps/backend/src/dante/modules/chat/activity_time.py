@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
@@ -147,6 +148,45 @@ async def matching(db: AsyncSession, ctx: DanteContext, title: str) -> tuple[UUI
     )
 
 
+async def routine_options(
+    db: AsyncSession, ctx: DanteContext, *, title: str | None = None, source: UUID | None = None
+) -> tuple[str, dict[UUID, str]] | None:
+    # Admission and clarification must not keep an aborted transaction
+    # or consult another source when a read grant has been withdrawn.
+    try:
+        async with db.begin_nested():
+            return await _routine_options(db, ctx, title=title, source=source)
+    except DBAPIError as exc:
+        if exc.connection_invalidated or getattr(exc.orig, "sqlstate", None) != "42501":
+            raise
+        return None
+
+
+async def _routine_options(
+    db: AsyncSession, ctx: DanteContext, *, title: str | None = None, source: UUID | None = None
+) -> tuple[str, dict[UUID, str]] | None:
+    identities = await series_progress.identities(db, ctx, title=title, source=source)
+    if not identities:
+        return None
+    if len(identities) == 1:
+        # Keep existing single-source presentation states valid.
+        return sha256(repr(identities[0]).encode()).hexdigest(), {identities[0][0]: ""}
+    starts = await series_progress.starts(db, ctx, identities)
+    if not starts:
+        return None
+    zone = ZoneInfo(ctx.effective_zone_id)
+    labels = {}
+    for ref, instant in starts.items():
+        local = instant.astimezone(zone)
+        labels[ref] = f"{local.date().isoformat()} · {local:%H:%M}"
+    if len(set(labels.values())) != 2:
+        return None
+    basis = sha256(
+        repr((ctx.self_person_ref, ctx.effective_zone_id, identities, starts, labels)).encode()
+    ).hexdigest()
+    return basis, labels
+
+
 async def resolve(
     db: AsyncSession, ctx: DanteContext, month: date, title: str, *, routine: bool = False
 ) -> Scope | None:
@@ -154,14 +194,16 @@ async def resolve(
     if title in {"quella", "quello", "that", "that one", "questa", "this one"}:
         return None
     if routine:
-        identified = await series_progress.identify(db, ctx, title=title)
-        if not identified:
+        offered = await routine_options(db, ctx, title=title)
+        if not offered:
             return None
+        basis, labels = offered
+        refs = tuple(labels)
         return Scope(
             month=month,
-            targets=(identified[0],),
-            chosen=identified[0],
-            basis=sha256(repr(identified).encode()).hexdigest(),
+            targets=refs,
+            chosen=refs[0] if len(refs) == 1 else None,
+            basis=basis,
             routine=True,
         )
     refs = await matching(db, ctx, title)
@@ -177,8 +219,15 @@ async def select_option(
     db: AsyncSession, ctx: DanteContext, scope: Scope, token: str
 ) -> Scope | None:
     await lock_roots(db, ctx.self_person_ref)
-    fresh = await options(db, ctx, scope.targets)
-    if scope.chosen or not fresh or fresh[0] != scope.basis:
+    if scope.chosen or not scope.targets:
+        return None
+    if scope.routine:
+        fresh = await routine_options(db, ctx, source=scope.targets[0])
+        if not fresh or tuple(fresh[1]) != scope.targets:
+            return None
+    else:
+        fresh = await options(db, ctx, scope.targets)
+    if not fresh or fresh[0] != scope.basis:
         return None
     candidates = [
         ref
@@ -203,13 +252,17 @@ async def project(
     if start >= end:
         return unavailable(it), None
     if scope.routine:
-        if not scope.chosen or scope.targets != (scope.chosen,):
-            return unavailable(it), None
-        current = await series_progress.identify(db, ctx, source=scope.chosen)
-        if not current or sha256(repr(current).encode()).hexdigest() != scope.basis:
+        if not scope.targets:
             return unavailable(it), None
         try:
             async with db.begin_nested():
+                current = await _routine_options(db, ctx, source=scope.targets[0])
+                if not current or current[0] != scope.basis or tuple(current[1]) != scope.targets:
+                    return unavailable(it), None
+                if not scope.chosen and len(scope.targets) == 2:
+                    return clarification(it), sorted(current[1].values())
+                if not scope.chosen or scope.chosen not in scope.targets:
+                    return unavailable(it), None
                 report = await series_progress.report(
                     db,
                     ctx,
@@ -220,6 +273,12 @@ async def project(
                     end,
                     now,
                 )
+        except DBAPIError as exc:
+            # Only a withdrawn read capability is an unavailable projection.
+            # Connection loss, transaction aborts and programming errors still
+            # belong to the transaction owner.
+            if exc.connection_invalidated or getattr(exc.orig, "sqlstate", None) != "42501":
+                raise
         except (
             PermissionError,
             ValueError,
@@ -227,12 +286,14 @@ async def project(
             OccurrenceSourceNotFoundError,
             OccurrenceCheckpointLimitError,
         ):
-            return (
-                "Non posso verificare tutte le date della routine."
-                if it
-                else "I can't verify every date of the routine."
-            ), None
-        return progress_text(report, month, zone, it), None
+            pass
+        else:
+            return progress_text(report, month, zone, it), None
+        return (
+            "Non posso verificare tutte le date della routine."
+            if it
+            else "I can't verify every date of the routine."
+        ), None
     fresh = await options(db, ctx, scope.targets)
     if not fresh or fresh[0] != scope.basis:
         return unavailable(it), None

@@ -231,7 +231,9 @@
               "AI-HEALTH-PERMISSION",
               "AI-HEALTH-PAUSE",
               "AI-HABIT-CORRECTION",
-              "AI-HEALTH-STORAGE"
+              "AI-HEALTH-STORAGE",
+              "AI-ROUTINE-INVENTORY",
+              "AI-CALENDAR-SKIPS"
             ]
           }
         },
@@ -574,7 +576,9 @@
                   "AI-HEALTH-PERMISSION",
                   "AI-HEALTH-PAUSE",
                   "AI-HABIT-CORRECTION",
-                  "AI-HEALTH-STORAGE"
+                  "AI-HEALTH-STORAGE",
+                  "AI-ROUTINE-INVENTORY",
+                  "AI-CALENDAR-SKIPS"
                 ]
               }
             }

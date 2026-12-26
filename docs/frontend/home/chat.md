@@ -75,7 +75,9 @@ Alla richiesta di anno puoi rispondere «2026». Alla richiesta di giorno puoi r
 
 ### Tempo registrato per una routine
 
-«Quanto tempo ho registrato per la routine Inglese a gennaio 2026?» richiede una routine attiva identificabile per titolo. La parola «routine» distingue la serie da un’attività singola omonima. La lettura non crea date né attività e non avvia sessioni. In una nuova chat, anche isolata, l’accesso dipende dai dati nativi ancora disponibili.
+«Quanto tempo ho registrato per la routine Inglese a gennaio 2026?» richiede una routine attiva. La parola «routine» distingue la serie da un’attività singola omonima. La lettura non crea date né attività e non avvia sessioni. In una nuova chat, anche isolata, l’accesso dipende dai dati nativi ancora disponibili.
+
+Quando due routine hanno lo stesso titolo, Dante propone due pulsanti con giorno e ora d’inizio delle serie nel fuso dell’agenda. Puoi anche scrivere la risposta. Se iniziano nello stesso giorno, indica anche l’ora. Se i due inizi coincidono, mancano informazioni certe o le omonime sono più di due, Dante chiede un dettaglio. Il riepilogo riguarda solo la serie scelta. Se cambiano le opzioni, la scelta precedente perde validità.
 
 Il riepilogo distingue due periodi di riferimento.
 
@@ -83,6 +85,8 @@ Il riepilogo distingue due periodi di riferimento.
 - Per data originaria indica quante occorrenze dovute hanno almeno una registrazione conclusa. Due tentativi nello stesso giorno possono riferirsi alla stessa occorrenza. Un esito «non svolta» su una parte non chiude l’intera attività. Le date saltate sono escluse e le istanze mancanti restano da verificare.
 
 Se correggi una sessione di gennaio spostandola a febbraio, cambia il mese a cui sono attribuiti i minuti. La sua occorrenza conserva la data originaria. Una serie aperta non ha un totale finale noto. Con inventario incompleto, versioni incompatibili o riferimenti ambigui Dante non espone un totale esatto. Il tempo registrato non certifica il raggiungimento di obiettivi o competenze.
+
+Se manca il permesso di leggere l’ultimo dato necessario, il riepilogo rimane indisponibile. Riaprendo la conversazione Dante ricontrolla i dati accessibili. Può ricostruire il risultato senza ripetere la creazione della serie. Una modifica della regola può rendere superata la richiesta precedente. Anche un mese con tutte le date saltate rimane consultabile se la copertura è verificabile.
 
 ### Cambiare la durata prima della conferma
 

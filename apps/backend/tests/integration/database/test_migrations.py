@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261225_230"
+_CURRENT_HEAD = "20261226_232"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -375,7 +375,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve independent weekday declarations"):
+    with pytest.raises(RuntimeError, match="Preserve verified calendar skip coverage"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
@@ -393,6 +393,8 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20261224_227", "Preserve independent health pauses"),
         ("20261224_228", "Preserve independent personal time corrections"),
         ("20261224_229", "Preserve protected personal withdrawals"),
+        ("20261225_230", "Preserve independent weekday declarations"),
+        ("20261225_231", "Preserve scoped routine inventory reads"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(

@@ -1628,3 +1628,240 @@ async def test_series_concurrent_confirmations_commit_one_revision(
                 "SELECT count(*) FROM dante.occurrence_checkpoint_operation WHERE source_native_ref=%s",
                 (created.routine_ref,),
             ).fetchone() == (2,)
+
+
+@pytest.mark.parametrize(
+    ("language", "title", "count"), [("it", "Serigrafia", 4), ("en", "Field Notes", 9)]
+)
+async def test_series_read_after_lost_confirmation_recomputes_only_the_authorized_projection(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, language: str, title: str, count: int
+) -> None:
+    from dataclasses import replace
+    from datetime import UTC, date, datetime, time, tzinfo
+    from uuid import UUID
+
+    from dante.modules.chat import history, presentation
+    from dante.modules.chat.change_basis import Bundle
+    from dante.modules.chat.contracts import ChatPage
+    from dante.modules.temporal.occurrence import OccurrenceApplication
+    from dante.modules.temporal.recurrence import CalendarRecurrence, RecurrenceApplication
+    from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
+    from dante.modules.temporal.routine import RoutineApplication
+
+    class AfterSeries:
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return datetime(2090, 4, 10, 12, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    it = language == "it"
+    actor = scene.ctx.self_person_ref
+
+    def send(text: str, prior: ChatReceipt | None = None) -> ChatSend:
+        return message(text, prior).model_copy(update={"language": language})
+
+    async with clients(scene) as (creator, reader):
+
+        async def page(key: UUID) -> ChatPage:
+            response = await reader.post("chat/window", json={"id": str(key)})
+            assert response.status_code == 200, response.text
+            assert response.headers["cache-control"] == "no-store"
+            return ChatPage.model_validate(response.json())
+
+        initial = await profile(reader)
+        command = (
+            f"Crea routine {title} ogni giorno dal 2090-03-01 alle 12 per {count} volte"
+            if it
+            else f"Create routine {title} daily from 2090-03-01 at 12 for {count} times"
+        )
+        preview, info = await exchange_turn(creator, send(command))
+        assert f"x {count} " in info, info
+        request = send("Confermo serie" if it else "Confirm series", preview)
+        await lose_response(creator, "chat/send", request.model_dump(mode="json"))
+        routines = RoutineApplication(scene.factory)
+        (item,) = [r for r in await routines.list(self_person_ref=actor) if r.title == title]
+        snapshot = await RecurrenceApplication(scene.factory).get(
+            owner="routine", self_person_ref=actor, owner_ref=item.routine_ref
+        )
+        assert snapshot
+        monkeypatch.setattr(history, "datetime", AfterSeries)
+        query = send(
+            f"Quanto tempo ho registrato per la routine {title} a marzo 2090?"
+            if it
+            else f"How much time did I record for the routine {title} in March 2090?"
+        )
+        waiting = await reader.post("chat/send", json=query.model_dump(mode="json"))
+        assert waiting.status_code == 200
+        head = ChatReceipt.model_validate(waiting.json())
+        async with scene.factory.begin() as db:
+            row = await db.get(ChatTurnRow, head.turn)
+            assert row
+            await db.refresh(row, ["presentation_state"])
+            scope = presentation.stored(row.presentation_state).activity_time
+            assert scope
+            assert scope.routine
+            assert scope.chosen == item.routine_ref
+
+        # Remove the last input to the live projection in this disposable DB.
+        # Neither the source command nor its receipt depends on that read.
+        with scene.admin() as conn:
+            conn.execute(
+                "REVOKE EXECUTE ON FUNCTION dante.list_self_routine_occurrence_activities(uuid,uuid[]) FROM dante_runtime"
+            )
+        try:
+            failed = await page(query.id)
+            assert ("Non posso verificare tutte" if it else "I can't verify every") in (
+                failed.turns[-1].answer or ""
+            )
+            confirmation, _ = await exchange_turn(creator, request, changed=True)
+            async with scene.factory.begin() as db:
+                logged = await db.get(ChatTurnRow, confirmation.turn)
+                assert logged
+                assert logged.timeline_action
+                applied = Bundle.model_validate_json(logged.timeline_action)
+                (step,) = applied.steps
+                assert step.subject == item.routine_ref
+                assert step.recurrence_state == snapshot.material_state_ref
+        finally:
+            with scene.admin() as conn:
+                conn.execute(
+                    "GRANT EXECUTE ON FUNCTION dante.list_self_routine_occurrence_activities(uuid,uuid[]) TO dante_runtime"
+                )
+        assert confirmation.turn
+        assert await profile(reader) == initial
+        for key, action in [(preview.id, "delete"), (query.id, "isolate")]:
+            state = await page(key)
+            body = {"id": str(key), "revision": state.item.revision, "action": action}
+            if action == "delete":
+                body["turn"] = str(confirmation.turn)
+            assert (await reader.post("chat/change", json=body)).status_code == 200
+        current = await page(query.id)
+        assert current.item.isolated
+        assert current.head == head.turn
+        marker = f"{count} senza attività collegata" if it else f"{count} without a linked activity"
+        assert marker in (current.turns[-1].answer or "")
+        assert (await page(query.id)).turns == current.turns
+        # D1 withdraws the explanation, invalidating older generations.
+        after = await profile(reader)
+        assert after.revision != initial.revision
+        assert after.generation == initial.generation + 1
+        assert after == initial.model_copy(
+            update={"revision": after.revision, "generation": after.generation}
+        )
+        assert [r for r in await routines.list(self_person_ref=actor) if r.title == title] == [item]
+        with scene.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*) FROM dante.occurrence_generation WHERE source_native_ref=%s",
+                (item.routine_ref,),
+            ).fetchone() == (count,)
+            assert conn.execute("SELECT count(*) FROM dante.session").fetchone() == (0,)
+            assert conn.execute("SELECT count(*) FROM dante.chat_attempt").fetchone() == (0,)
+
+        # Fresh chat *after* withdrawal. Cross a real history page before
+        # naming the routine without using an excerpt, summary or receipt.
+        filler = "Cosa ho il 2090-05-04?" if it else "What is on my calendar on 2090-05-04?"
+        prior, _ = await exchange_turn(reader, send(filler))
+        state = await page(prior.id)
+        assert (
+            await reader.post(
+                "chat/change",
+                json={
+                    "id": str(prior.id),
+                    "revision": state.item.revision,
+                    "action": "isolate",
+                },
+            )
+        ).status_code == 200
+        for _ in range(19):
+            response = await reader.post(
+                "chat/send", json=send(filler, prior).model_dump(mode="json")
+            )
+            assert response.status_code == 200
+            prior = ChatReceipt.model_validate(response.json())
+        fresh, answer = await exchange_turn(reader, send(query.question, prior))
+        assert marker in answer
+        later = await page(fresh.id)
+        assert later.item.isolated
+        assert later.older
+        older = await reader.post(
+            "chat/window", json={"id": str(fresh.id), "before": str(later.turns[0].id)}
+        )
+        assert older.status_code == 200
+        assert marker not in older.text
+        assert title not in older.text
+        other = await RecurringAuthoringApplication(scene.factory).create_routine(
+            self_person_ref=actor,
+            operation_id="independent:like-name",
+            title=title,
+            life_area_intent=None,
+            recurrence=snapshot.recurrence,
+        )
+        assert marker not in ((await page(query.id)).turns[-1].answer or "")
+        assert marker not in ((await page(fresh.id)).turns[-1].answer or "")
+        for noun in ("quella" if it else "that one", title):
+            fresh, ambiguous = await exchange_turn(
+                reader, send(query.question.replace(title, noun), fresh)
+            )
+            assert ("Quale attività" if it else "Which activity") in ambiguous
+            assert marker not in ambiguous
+
+            assert not (await page(fresh.id)).turns[-1].activity_options
+
+        # Same day, distinct verified starts. Neither the title nor just
+        # the day suffices. Exercise both the button and the free text path.
+        assert isinstance(snapshot.recurrence, CalendarRecurrence)
+        await RecurrenceApplication(scene.factory).replace(
+            owner="routine",
+            self_person_ref=actor,
+            owner_ref=other.source_ref,
+            operation_id="independent:later",
+            expected_material_state_ref=other.recurrence_material_state_ref,
+            recurrence=replace(
+                snapshot.recurrence, wall_times=(time(16),), expected_occurrence_count=2
+            ),
+        )
+        await OccurrenceApplication(scene.factory).checkpoint(
+            owner="routine",
+            self_person_ref=actor,
+            source_ref=other.source_ref,
+            operation_id="independent:materialize",
+            start_date=date(2090, 3, 1),
+            end_date_exclusive=date(2090, 4, 1),
+            effective_zone_id=scene.ctx.effective_zone_id,
+        )
+        labels = ["2090-03-01 · 12:00", "2090-03-01 · 16:00"]
+        second_marker = "2 senza attività collegata" if it else "2 without a linked activity"
+        for choice_text, include, exclude in (
+            (labels[0], marker, second_marker),
+            (
+                "quella del 1 marzo 2090 alle 16" if it else "on 2090-03-01 at 16:00",
+                second_marker,
+                marker,
+            ),
+        ):
+            fresh, question = await exchange_turn(reader, send(query.question, fresh))
+            assert marker not in question
+            assert second_marker not in question
+            assert (await page(fresh.id)).turns[-1].activity_options == labels, question
+            fresh, _ = await exchange_turn(reader, send("2090-03-01", fresh))
+            assert (await page(fresh.id)).turns[-1].activity_options == labels
+            fresh, picked = await exchange_turn(reader, send(choice_text, fresh))
+            assert include in picked, picked
+            assert exclude not in picked
+            assert not any(t.activity_options for t in (await page(fresh.id)).turns)
+        fresh, _ = await exchange_turn(reader, send(query.question, fresh))
+        assert (await page(fresh.id)).turns[-1].activity_options == labels
+        await RecurringAuthoringApplication(scene.factory).create_routine(
+            self_person_ref=actor,
+            operation_id="independent:third",
+            title=title,
+            life_area_intent=None,
+            recurrence=snapshot.recurrence,
+        )
+        fresh, stale = await exchange_turn(reader, send(labels[0], fresh))
+        assert marker not in stale
+        assert second_marker not in stale
+        for turn in (await page(fresh.id)).turns:
+            assert not turn.activity_options
+            assert marker not in (turn.answer or "")
+            assert second_marker not in (turn.answer or "")

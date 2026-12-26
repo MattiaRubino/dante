@@ -1,0 +1,120 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "routine:dante.list_self_skipped_calendar_coordinates",
+    "type": "routine",
+    "schema": "dante",
+    "name": "list_self_skipped_calendar_coordinates",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Witness explicitly skipped calendar occurrences for the self-owned sources of a bounded availability proof. Return only recurrence identity and coordinate.",
+  "classification": {
+    "persistence_role": "occurrence_capability",
+    "canonicality": "capability_surface",
+    "family": "Calendar availability"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/protezione-temporale.md",
+      "docs/architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md"
+    ],
+    "domain_concepts": [
+      "Occurrence",
+      "Routine",
+      "Event",
+      "Recurrence"
+    ],
+    "logical_families": [
+      "Routine",
+      "Event",
+      "Occurrence",
+      "Recurrence"
+    ],
+    "reference_families": [
+      "NativeRef"
+    ],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-CALENDAR-SKIPS",
+    "alembic_revision": "20261226_232",
+    "sqlalchemy": {
+      "mode": "none",
+      "module": null,
+      "symbol": null
+    },
+    "runtime_acl_stage": "AI-CALENDAR-SKIPS"
+  },
+  "structure": {
+    "columns": [],
+    "primary_key": null,
+    "foreign_keys": [],
+    "unique_constraints": [],
+    "check_constraints": [],
+    "indexes": [],
+    "triggers": [],
+    "table": null,
+    "view": null,
+    "routine": {
+      "routine_kind": "function",
+      "language": "sql",
+      "argument_types": [
+        "uuid",
+        "uuid[]",
+        "date",
+        "date"
+      ],
+      "return_type": "TABLE(source_native_ref uuid, governing_recurrence_state_ref uuid, generated_date date, generated_wall_time time without time zone, clock_basis_code text, zone_id text, resolved_at timestamp with time zone)",
+      "security": "DEFINER",
+      "volatility": "STABLE",
+      "parallel_safety": "RESTRICTED",
+      "leakproof": false,
+      "function_search_path": [
+        "pg_catalog",
+        "dante",
+        "pg_temp"
+      ],
+      "direct_runtime_execute": true
+    }
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Self-owned Event or active Routine and self-owned skip, bounded by sources and half-open local dates.",
+    "chronology": "Superseded occurrences excluded. A new governing state must match independently.",
+    "immutability_policy": "Read only. Inventory verification and permission checks remain required."
+  },
+  "lifecycle": {
+    "retention": "Bounded derived read only; no new stored facts.",
+    "redaction": null,
+    "retirement_tombstone": null,
+    "delete_behavior": "No runtime delete or write capability."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "EXECUTE",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Exclude foreign and superseded occurrences. Never expose the skip reason.",
+      "Reject incomplete coverage, including overflow beyond 10000 coordinates.",
+      "Keep independently occupied intervals and recheck the protected basis."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_protected_availability.py",
+      "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py"
+    ],
+    "staged_evidence": []
+  }
+}

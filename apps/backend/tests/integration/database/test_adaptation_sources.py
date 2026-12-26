@@ -378,8 +378,17 @@ async def ask_time(s: Scenario, key: UUID, question: str, parent: UUID | None = 
         assert receipt.turn
 
 
-async def time_window(s: Scenario, key: UUID) -> ChatPage:
+async def time_window(s: Scenario, key: UUID, *, statements: list[str] | None = None) -> ChatPage:
+    from sqlalchemy import event
+
     async with s.factory.begin() as db:
+        if statements is not None:
+            # This connection is scoped to this projection. No values or
+            # credentials are collected, only the SQL sent by the reader.
+            def track(_connection: object, _cursor: object, statement: str, *_args: object) -> None:
+                statements.append(statement)
+
+            event.listen((await db.connection()).sync_connection, "before_cursor_execute", track)
         return await window(
             db,
             s.ctx.principal.account_ref,
@@ -440,6 +449,39 @@ async def test_named_activity_time_choices_correction_and_withdrawal(
     page = await time_window(s, key)
     assert "35 min" in (page.turns[-1].answer or "")
     assert not any(t.activity_options for t in page.turns)
+    from dante.modules.chat.activity_time import elapsed
+    from dante.modules.temporal.recording_evidence import RecordingPage, measure_pages, recordings
+
+    # Native parent (45 min minus a 10 min pause) and its 10 min child
+    # are read again under one owner lock. Vary only the page boundaries.
+    async with s.factory.begin() as db:
+        left_cut = await recordings(db, s.ctx, frozenset({ref}))
+        right_cut = await recordings(db, s.ctx, frozenset({ref}))
+    assert {attempt.session for attempt in left_cut.attempts[ref]} == {
+        main.session_ref,
+        child.session_ref,
+    }
+    for split in (1, 5, 10, 15, 20, 25, 35, 45, 59):
+        edge = START + split * MIN
+        front = RecordingPage(START, edge, left_cut)
+        back = RecordingPage(edge, END, right_cut)
+        total = measure_pages((front, back), START, END, END)
+        assert total.closed == 2
+        assert total.opened == 0
+        assert elapsed(total.intervals) == (35, 0)
+        for incomplete in ((front,), (back,), (back, front), (front, front, back)):
+            with pytest.raises(ValueError, match="incomplete recording coverage"):
+                measure_pages(incomplete, START, END, END)
+    front = RecordingPage(START, START + 5 * MIN, left_cut)
+    back = RecordingPage(START + 5 * MIN, END, right_cut)
+    foreign = replace(right_cut, root=replace(right_cut.root, person=uuid7()))
+    with pytest.raises(ValueError, match="changed recording basis"):
+        measure_pages((front, replace(back, cut=foreign)), START, END, END)
+    inconsistent = replace(
+        right_cut, attempts={ref: [replace(right_cut.attempts[ref][0], revision=uuid7())]}
+    )
+    with pytest.raises(ValueError, match="conflicting attempt"):
+        measure_pages((front, replace(back, cut=inconsistent)), START, END, END)
     await sessions.write_editor(
         self_person_ref=actor,
         operation_id="m:fix",
@@ -453,6 +495,10 @@ async def test_named_activity_time_choices_correction_and_withdrawal(
     )
     page = await time_window(s, key)
     assert "40 min" in (page.turns[-1].answer or "")
+    async with s.factory.begin() as db:
+        changed_cut = await recordings(db, s.ctx, frozenset({ref}))
+    with pytest.raises(ValueError, match="changed recording basis"):
+        measure_pages((front, replace(back, cut=changed_cut)), START, END, END)
     # An activity selected among homonyms stays scoped after a period correction.
     await ask_time(s, key, "Correggi il totale a febbraio", page.head)
     page = await time_window(s, key)
@@ -539,8 +585,53 @@ async def test_named_activity_never_uses_an_obsolete_choice_or_an_unrelated_tota
     assert not page.turns[-1].activity_options
 
 
+async def _check_local_report_budget(
+    s: Scenario, patch: pytest.MonkeyPatch, question: str, expected: str
+) -> None:
+    from dante.modules.chat import service
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.contracts.model_access import ConversationExchange
+    from dante.platform.database.mappings.chat import ChatTurnRow
+
+    # Measure the actual serialized envelopes without sending anything.
+    # An external explanation would have to keep the limitations as well.
+    models = {route.model for route in home_gateway.catalogue()}
+
+    def sizes(value: str) -> list[int]:
+        pair = ConversationExchange(1, question, value)
+        return [
+            home_gateway.route_size(model, "Spiegami il risultato", (pair,)) for model in models
+        ]
+
+    number_only = max(sizes("1080 min"))
+    whole = sizes(expected)
+    assert number_only < min(whole)
+
+    def unexpected(*args: object, **kwargs: object) -> None:
+        pytest.fail("A numeric report must not delegate to dialogue")
+
+    with patch.context() as local:
+        local.setattr(home_gateway, "available", lambda: True)
+        local.setattr(service, "prepare", unexpected)
+        for limit in (number_only, min(whole) - 1, max(whole)):
+            local.setattr(home_gateway, "LIMITS", replace(home_gateway.LIMITS, input_bytes=limit))
+            key = uuid7()
+            await ask_time(s, key, question)
+            answer = await time_window(s, key)
+            assert answer.turns[-1].answer == expected
+            async with s.factory.begin() as db:
+                row = await db.get(ChatTurnRow, answer.head)
+                assert row
+                assert "1080" not in (row.answer or "")
+                assert not await db.scalar(text("SELECT count(*) FROM dante.chat_attempt"))
+
+
+@pytest.mark.parametrize(("split_index", "correct_split"), [(0, False), (4, True)])
 async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
     scene: Scenario,
+    split_index: int,
+    correct_split: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from datetime import date
 
@@ -641,7 +732,7 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
     attempts = []
     for i, ref in enumerate(items[:24]):
         base = datetime(2026, 1, i + 1, 9, tzinfo=UTC)
-        for offset, duration in [(0, 20), (25, 25)] if i == 0 else [(0, 45)]:
+        for offset, duration in [(0, 20), (25, 25)] if i == split_index else [(0, 45)]:
             attempts.append(
                 await sessions.record_manual(
                     self_person_ref=actor,
@@ -677,7 +768,7 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
 
     async with s.factory.begin() as db:
         with pytest.raises(ValueError, match="unverified recording coverage"):
-            await recordings(db, s.ctx, frozenset({items[0]}), max_attempts=1)
+            await recordings(db, s.ctx, frozenset({items[split_index]}), max_attempts=1)
     incomplete = await time_window(s, key)
     assert "1080" not in (incomplete.turns[-1].answer or "")
     assert await refs() == items
@@ -690,11 +781,28 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
         end_date_exclusive=date(2026, 1, 31),
         effective_zone_id="Europe/Rome",
     )
-    partial = await time_window(s, key)
-    assert "1 senza attività collegata" in (partial.turns[-1].answer or "")
+    partial_sql: list[str] = []
+    partial = await time_window(s, key, statements=partial_sql)
+    partial_answer = partial.turns[-1].answer or ""
+    assert "1 senza attività collegata" in partial_answer
+    assert "parti segnate come non svolte · 1" in partial_answer
+    assert "24 su 30" in partial_answer
+    assert "4 non svolte e 2 da verificare" in partial_answer
+    assert "1080 min" in partial_answer
+    if correct_split:
+        await _check_local_report_budget(s, monkeypatch, question, partial_answer)
     assert await refs() == items
     await generate(date(2026, 1, 30), date(2026, 1, 31))
-    complete = await time_window(s, key)
+    complete_sql: list[str] = []
+    complete = await time_window(s, key, statements=complete_sql)
+    assert len(complete_sql) == len(partial_sql)
+    for statements in (partial_sql, complete_sql):
+        sql = " ".join(statements)
+        assert sql.count("dante.get_self_routine_inventory_seed(") == 1
+        assert sql.count("dante.list_self_session_not_performed(") == 1
+        assert sql.count("dante.list_self_routine_occurrence_activities(") == 1
+        assert "dante.get_self_materialized_activity_occurrence(" not in sql
+        assert "dante.list_self_expected_occurrences_in_window(" not in sql
     assert complete.item.isolated
     answer = complete.turns[-1].answer or ""
     assert "1080 min" in answer, answer
@@ -703,11 +811,54 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
     assert "4 non svolte" in answer
     assert "2 da verificare" in answer
     assert "B1" not in answer
+    # Only the native quantities and their scope are supported. Any added
+    # level, grade, forecast or claim of completion changes the assertion.
+    assert answer == (
+        "2026-01 · Europe/Rome\n\n"
+        "Nel mese hai registrato **1080 min** di tempo attivo in 25 sessioni concluse, "
+        "al netto di pause e sovrapposizioni.\n\n"
+        "Per data originaria, 24 su 30 occorrenze con almeno una sessione conclusa, "
+        "4 non svolte e 2 da verificare. Occorrenze con singole parti segnate come non svolte · 1."
+    )
     assert len(await refs()) == 30
 
     assert "senza attività collegata" not in answer
     assert "parti segnate come non svolte · 1" in answer
+    if not correct_split:
+        await _check_local_report_budget(s, monkeypatch, question, answer)
     corrected = datetime(2026, 2, 2, 9, tzinfo=UTC)
+    if correct_split:
+        # Move only the second attempt of Monday's pair. The other attempt
+        # and the due date stay in January. No new occurrence is created.
+        moved = attempts[split_index + 1]
+        assert moved.session_ref != attempts[split_index].session_ref
+        assert (first + split_index * DAY).weekday() == 0
+        changed = await sessions.write_editor(
+            self_person_ref=actor,
+            operation_id="move-one-of-two",
+            activity_ref=items[split_index],
+            session_ref=moved.session_ref,
+            expected_material_state_ref=moved.timing_material_state_ref,
+            planned_schedule_ref=None,
+            started_at=corrected,
+            ended_at=corrected + 25 * MIN,
+            pause_ranges=[],
+        )
+        assert changed.session_ref == moved.session_ref
+        assert changed.timing_material_state_ref != moved.timing_material_state_ref
+        month = (await time_window(s, key)).turns[-1].answer or ""
+        assert "1055 min" in month
+        assert "24 sessioni concluse" in month
+        assert "24 su 30" in month
+        later = uuid7()
+        await ask_time(s, later, question.replace("gennaio", "febbraio"))
+        moved_answer = (await time_window(s, later)).turns[-1].answer or ""
+        assert "25 min" in moved_answer
+        assert "1 sessione conclusa" in moved_answer
+        assert "Nessuna data dovuta" in moved_answer
+        assert len(await refs()) == 30
+        assert (await time_window(s, key)).turns[-1].answer == month
+        return
     await sessions.write_editor(
         self_person_ref=actor,
         operation_id="moved-recording",
@@ -744,6 +895,7 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
 
 async def test_open_routine_reports_only_the_proven_month_without_creating_activities(
     scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from datetime import date
 
@@ -784,6 +936,23 @@ async def test_open_routine_reports_only_the_proven_month_without_creating_activ
         effective_zone_id="Europe/Rome",
     )
     assert len(result.occurrences) == 31
+    seed = text("SELECT dante.get_self_routine_inventory_seed(:actor,:source)")
+    async with owner_scene(s.db, monkeypatch) as other, s.factory.begin() as db:
+        assert await db.scalar(seed, {"actor": actor, "source": receipt.source_ref}) in {
+            occurrence.occurrence_ref for occurrence in result.occurrences
+        }
+        assert (
+            await db.scalar(
+                seed, {"actor": other.ctx.self_person_ref, "source": receipt.source_ref}
+            )
+            is None
+        )
+        assert await db.scalar(seed, {"actor": actor, "source": uuid7()}) is None
+        assert not await db.scalar(
+            text(
+                "SELECT has_table_privilege(current_user, 'dante.occurrence_generation', 'SELECT')"
+            )
+        )
     key = uuid7()
     await ask_time(s, key, "Quanto tempo ho registrato per la routine Chitarra a gennaio 2026?")
     page = await time_window(s, key)
@@ -791,6 +960,23 @@ async def test_open_routine_reports_only_the_proven_month_without_creating_activ
     assert "Serie aperta" in answer, answer
     assert "31 da verificare" in answer
     assert "0 min" not in answer
+    assert "%" not in answer
+    # A missing last source invalidates the entire aggregate, even on a
+    # previously successful open horizon. The persisted fallback is neutral.
+    with s.admin() as conn:
+        conn.execute(
+            "REVOKE EXECUTE ON FUNCTION dante.list_self_routine_occurrence_activities(uuid,uuid[]) FROM dante_runtime"
+        )
+    try:
+        withheld = await time_window(s, key)
+        assert withheld.turns[-1].answer == "Non posso verificare tutte le date della routine."
+        assert "31 da verificare" not in withheld.model_dump_json()
+    finally:
+        with s.admin() as conn:
+            conn.execute(
+                "GRANT EXECUTE ON FUNCTION dante.list_self_routine_occurrence_activities(uuid,uuid[]) TO dante_runtime"
+            )
+    assert (await time_window(s, key)).turns[-1].answer == answer
     await native.skip(
         self_person_ref=actor,
         occurrence_ref=result.occurrences[0].occurrence_ref,
@@ -801,6 +987,20 @@ async def test_open_routine_reports_only_the_proven_month_without_creating_activ
     answer = updated.turns[-1].answer or ""
     assert "30 da verificare" in answer, answer
     assert "Date saltate escluse dal conteggio · 1" in answer
+    # A calendar can have no visible seed left. Skipped dates still carry
+    # native evidence even when no Activity has ever been materialized.
+    for index, occurrence in enumerate(result.occurrences[1:], 1):
+        await native.skip(
+            self_person_ref=actor,
+            occurrence_ref=occurrence.occurrence_ref,
+            operation_id=f"open:skip:{index}",
+            reason=None,
+        )
+    final = (await time_window(s, key)).turns[-1].answer or ""
+    assert "Date saltate escluse dal conteggio · 31" in final, final
+    assert "Nessuna data dovuta" in final
+    assert "Serie aperta" in final
+    assert "0 min" not in final
     async with s.factory.begin() as db:
         assert not await db.scalar(
             text("SELECT count(*) FROM dante.activity_intention WHERE self_person_ref=:actor"),
@@ -1133,3 +1333,166 @@ async def test_duration_contributions_keep_three_origins_without_recounting(
     with scene.admin() as conn:
         assert conn.execute("SELECT count(*) FROM dante.activity_preference").fetchone() == (0,)
         assert conn.execute("SELECT count(*) FROM dante.memory_receipt").fetchone() == (0,)
+
+
+async def test_series_read_rechecks_placement_skip_and_following_revision(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import date, time, tzinfo
+
+    from dante.modules.chat import history
+    from dante.modules.chat.series_windows import rule
+    from dante.modules.intelligence.application.change_intent import Change
+    from dante.modules.temporal.availability import Question, Window, assess
+    from dante.modules.temporal.occurrence import OccurrenceApplication
+    from dante.modules.temporal.recurring_authoring import (
+        RecurringAuthoringApplication,
+        RoutineAuthoringPolicy,
+    )
+    from dante.modules.temporal.recurring_series_edit import RecurringSeriesEditApplication
+    from dante.modules.temporal.routine_occurrence_materialization import (
+        RoutineOccurrenceMaterializationApplication,
+    )
+
+    class AfterSeries:
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return datetime(2090, 4, 10, 12, tzinfo=UTC).astimezone(tz)
+
+    s = scene
+    actor = s.ctx.self_person_ref
+    first = date(2090, 3, 1)
+    stop = first + 5 * DAY
+    zone = s.ctx.effective_zone_id
+    spec = rule(
+        Change(
+            kind="routine",
+            title="Ceramica",
+            day=first,
+            value="daily",
+            minute=600,
+            until_exclusive=stop,
+        ),
+        zone,
+    )
+    created = await RecurringAuthoringApplication(s.factory).create_routine(
+        self_person_ref=actor,
+        operation_id="study:window",
+        title="Ceramica",
+        life_area_intent=None,
+        recurrence=spec,
+        policy=RoutineAuthoringPolicy(
+            duration_minutes=60,
+            reminder_lead_minutes=None,
+            activity_template={
+                "version": 1,
+                "placement_protected": False,
+                "placement_kind": "timed",
+                "root_window": {"start_offset_minutes": 0, "duration_minutes": 60},
+                "session_capture_mode": "record_and_live",
+                "child_guard_mode": "none",
+                "reality_mode": "manual",
+                "objectives": [],
+                "activity_intervals": [],
+                "planned_slices": [],
+                "children": [],
+            },
+        ),
+    )
+    native = OccurrenceApplication(s.factory)
+    result = await native.checkpoint(
+        owner="routine",
+        self_person_ref=actor,
+        source_ref=created.source_ref,
+        operation_id="study:dates",
+        start_date=first,
+        end_date_exclusive=stop,
+        effective_zone_id=zone,
+    )
+    assert len(result.occurrences) == 5
+    reader = uuid7()
+    question = "Quanto tempo ho registrato per la routine Ceramica a marzo 2090?"
+    await ask_time(s, reader, question)
+    monkeypatch.setattr(history, "datetime", AfterSeries)
+    initial = await time_window(s, reader)
+    assert "5 da verificare" in (initial.turns[-1].answer or "")
+    await native.skip(
+        self_person_ref=actor,
+        occurrence_ref=result.occurrences[0].occurrence_ref,
+        operation_id="study:skip",
+        reason=None,
+    )
+    await RoutineOccurrenceMaterializationApplication(s.factory).checkpoint_window(
+        self_person_ref=actor,
+        operation_id="study:bind",
+        start_date=first,
+        end_date_exclusive=stop,
+        effective_zone_id=zone,
+    )
+    after_skip = (await time_window(s, reader)).turns[-1].answer or ""
+    assert "4 da verificare" in after_skip, after_skip
+    assert "Date saltate escluse dal conteggio · 1" in after_skip
+
+    other = uuid7()
+    async with s.factory.begin() as db:
+        target = datetime(2090, 3, 2, 11, 30, tzinfo=UTC)
+        proof = await assess(
+            db,
+            s.ctx,
+            Question(Window(target, target + 60 * MIN), 60, zone),
+            until=datetime.now(UTC) + DAY,
+        )
+        assert proof.complete, proof.limit
+    await ask_time(s, other, "Sposta solo Ceramica del 2090-03-02 alle 12:30")
+    proposal = await time_window(s, other)
+    assert "12:30" in (proposal.turns[-1].answer or ""), proposal.turns[-1].answer
+    async with s.factory.begin() as db:
+        applied, job = await admit(
+            db,
+            s.ctx.principal,
+            ChatSend(
+                id=other,
+                request=uuid7(),
+                head=proposal.head,
+                parent=proposal.head,
+                question="Confermo",
+            ),
+            3600,
+            identity=s.ctx,
+        )
+        assert not job
+        assert applied.timeline_changed
+    assert (await time_window(s, reader)).turns[-1].answer == after_skip
+    selected = result.occurrences[3].occurrence_ref
+    series = RecurringSeriesEditApplication(s.factory)
+    loaded = await series.source(self_person_ref=actor, selected_occurrence_ref=selected)
+    revised = replace(loaded.recurrence, effective_from=first + 3 * DAY, wall_times=(time(14),))
+    preview = await series.preview(
+        self_person_ref=actor,
+        selected_occurrence_ref=selected,
+        requested_scope="this_and_following",
+        expected_revision=loaded.edit_revision,
+        expected_state_ref=loaded.recurrence_state_ref,
+        effective_zone_id=zone,
+        proposed_recurrence=revised,
+        proposed_structure=loaded.structure_snapshot,
+        profile_patch=None,
+    )
+    await series.accept(
+        self_person_ref=actor,
+        selected_occurrence_ref=selected,
+        requested_scope="this_and_following",
+        expected_revision=loaded.edit_revision,
+        expected_state_ref=loaded.recurrence_state_ref,
+        effective_zone_id=zone,
+        proposed_recurrence=revised,
+        proposed_structure=loaded.structure_snapshot,
+        profile_patch=None,
+        expected_fingerprint=preview.fingerprint,
+        operation_id="study:following",
+    )
+    stale = await time_window(s, reader)
+    assert stale.head == initial.head
+    assert "Non posso verificare" in (stale.turns[-1].answer or "")
+    assert "da verificare" not in stale.model_dump_json()

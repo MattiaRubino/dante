@@ -1,7 +1,8 @@
 """Owned recording projection. No schedule duration, title or inferred outcome."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -31,10 +32,16 @@ class Recordings:
     versions: tuple[tuple[UUID, str], ...] = field(repr=False)
     attempts: dict[UUID, list[Attempt]] = field(repr=False)
     skipped: frozenset[UUID]
+    partial_marks: frozenset[UUID] = frozenset()
 
 
 async def recordings(
-    db: AsyncSession, ctx: DanteContext, refs: frozenset[UUID], *, max_attempts: int | None = None
+    db: AsyncSession,
+    ctx: DanteContext,
+    refs: frozenset[UUID],
+    *,
+    max_attempts: int | None = None,
+    include_parts: bool = False,
 ) -> Recordings:
     """One current cut including empty targets, pauses, revisions and withdrawals."""
     person = ctx.self_person_ref
@@ -59,15 +66,22 @@ async def recordings(
     """),
         args,
     )
-    skipped = frozenset(
-        await db.scalars(
-            text("""
-        SELECT activity_ref FROM dante.list_self_session_not_performed(:actor)
-        WHERE activity_ref=ANY(CAST(:refs AS uuid[])) AND planned_schedule_ref IS NULL
+    # Resolve whole-activity and schedule-level outcomes in one native read.
+    # Consumers which only need the root do not receive partial outcomes.
+    marks = await db.execute(
+        text("""
+        SELECT activity_ref, bool_or(planned_schedule_ref IS NULL) AS whole
+        FROM dante.list_self_session_not_performed(:actor)
+        WHERE activity_ref=ANY(CAST(:refs AS uuid[]))
+          AND (:parts OR planned_schedule_ref IS NULL)
+        GROUP BY activity_ref
     """),
-            args,
-        )
+        dict(args, parts=include_parts),
     )
+    skipped: set[UUID] = set()
+    partial: set[UUID] = set()
+    for ref, whole in marks:
+        (skipped if whole else partial).add(ref)
     rows = await db.execute(
         text("""
         SELECT ref, s.* FROM unnest(CAST(:refs AS uuid[])) AS ref
@@ -103,7 +117,9 @@ async def recordings(
                 tuple(active),
             )
         )
-    return Recordings(root, tuple(versions.tuples()), attempts, skipped)
+    return Recordings(
+        root, tuple(versions.tuples()), attempts, frozenset(skipped), frozenset(partial)
+    )
 
 
 @dataclass(frozen=True)
@@ -113,31 +129,105 @@ class TimeSlice:
     opened: int
 
 
+@dataclass(frozen=True, slots=True)
+class RecordingPage:
+    """A half-open range with full native attempts, never precomputed totals."""
+
+    start: datetime
+    end: datetime
+    cut: Recordings
+
+
+def _instant(value: datetime) -> datetime:
+    if value.utcoffset() is None:
+        raise ValueError("invalid measurement window")
+    return value.astimezone(UTC)
+
+
+def _same_attempt(left: Attempt, right: Attempt) -> bool:
+    # Equal wall clocks during a fold can denote different instants.
+    # A repeated object from the same cut needs no new conversions.
+    if left is right:
+        return True
+    return (
+        left.revision == right.revision
+        and left.schedule == right.schedule
+        and _instant(left.start) == _instant(right.start)
+        and (_instant(left.end) if left.end else None)
+        == (_instant(right.end) if right.end else None)
+        and len(left.active) == len(right.active)
+        and all(
+            _instant(a) == _instant(c) and _instant(b) == _instant(d)
+            for (a, b), (c, d) in zip(left.active, right.active, strict=True)
+        )
+    )
+
+
 def measure(cut: Recordings, start: datetime, end: datetime, now: datetime) -> TimeSlice:
-    """Clip by execution time, verifying each native attempt before union."""
-    if start.tzinfo is None or end.tzinfo is None or not start < end <= now:
+    """A complete monthly cut needs no extra round trips or artificial page breaks."""
+    return measure_pages((RecordingPage(start, end, cut),), start, end, now)
+
+
+def measure_pages(
+    pages: Iterable[RecordingPage], start: datetime, end: datetime, now: datetime
+) -> TimeSlice:
+    """Reconcile a contiguous read before exposing counts or intervals.
+
+    Pages carry the same owner-locked source revisions. An attempt spanning
+    a boundary has the same full native identity on both sides. Clip once to
+    the requested interval, then let the personal-time consumer take the union.
+    """
+    start, end, now = _instant(start), _instant(end), _instant(now)
+    if not start < end <= now:
         raise ValueError("invalid measurement window")
     seen: dict[UUID, tuple[UUID, Attempt]] = {}
     spans: list[tuple[datetime, datetime]] = []
     opened = closed = 0
-    for ref, attempts in cut.attempts.items():
-        for attempt in attempts:
-            if attempt.session in seen:
-                if seen[attempt.session] != (ref, attempt):
-                    raise ValueError("conflicting attempt")
-                continue
-            seen[attempt.session] = (ref, attempt)
-            if attempt.start >= end or (attempt.end and attempt.end <= start):
-                continue
-            if not attempt.end:
-                opened += 1
-                continue
-            if attempt.end <= attempt.start or attempt.end > now:
-                raise ValueError("invalid recording interval")
-            closed += 1
-            spans.extend(
-                (max(left, start), min(right, end))
-                for left, right in attempt.active
-                if left < end and right > start
-            )
+    cursor = start
+    basis = None
+    for page in pages:
+        left, right = _instant(page.start), _instant(page.end)
+        if left != cursor or not left < right <= end:
+            raise ValueError("incomplete recording coverage")
+        cursor = right
+        cut = page.cut
+        version = (cut.root, cut.versions, cut.skipped, cut.partial_marks)
+        if basis is None:
+            basis = version
+        elif basis != version:
+            raise ValueError("changed recording basis")
+        if len(cut.attempts) != len(cut.versions) or cut.attempts.keys() != {
+            ref for ref, _ in cut.versions
+        }:
+            raise ValueError("incomplete recording scope")
+        for ref, attempts in cut.attempts.items():
+            for attempt in attempts:
+                if attempt.session in seen:
+                    old_ref, previous = seen[attempt.session]
+                    if old_ref != ref or not _same_attempt(previous, attempt):
+                        raise ValueError("conflicting attempt")
+                    continue
+                began = _instant(attempt.start)
+                stopped = _instant(attempt.end) if attempt.end else None
+                if began >= right or (stopped and stopped <= left):
+                    continue
+                seen[attempt.session] = (ref, attempt)
+                if stopped is None:
+                    if attempt.active:
+                        raise ValueError("open measurement")
+                    opened += 1
+                    continue
+                if not attempt.active or stopped <= began or stopped > now:
+                    raise ValueError("invalid recording interval")
+                closed += 1
+                edge = began
+                for a, b in attempt.active:
+                    a, b = _instant(a), _instant(b)
+                    if not edge <= a <= b <= stopped:
+                        raise ValueError("invalid active interval")
+                    edge = b
+                    if a < end and b > start:
+                        spans.append((max(a, start), min(b, end)))
+    if cursor != end:
+        raise ValueError("incomplete recording coverage")
     return TimeSlice(tuple(spans), closed, opened)

@@ -1,7 +1,7 @@
 """Owner-only routine report. Reading never creates dates, Activities or Sessions."""
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import text
@@ -12,8 +12,12 @@ from dante.context.contracts import DanteContext
 from .availability_guard import lock_roots
 from .home_read_plan import prepare_home_read
 from .occurrence import (
+    MAX_CHECKPOINT_DAYS,
     CalendarCoordinate,
     OccurrenceCandidate,
+    OccurrenceCheckpointLimitError,
+    OccurrenceInputError,
+    RecurrenceHistoryEntry,
     _history_entry,
     evaluate_open_calendar_allowance,
     evaluate_recurrence_history,
@@ -21,7 +25,7 @@ from .occurrence import (
 from .occurrence_edit_inventory import OccurrenceEditInventoryApplication
 from .recording_evidence import TimeSlice, measure, recordings
 from .recurrence import CalendarRecurrence
-from .recurring_series_reconciliation import MAX_SERIES_INVENTORY
+from .recurring_series_reconciliation import MAX_SERIES_INVENTORY, MAX_SERIES_SCAN_DAYS
 
 
 @dataclass(frozen=True)
@@ -37,10 +41,13 @@ class Progress:
     open_series: bool
 
 
-async def identify(
+type Identity = tuple[UUID, int, UUID]
+
+
+async def identities(
     db: AsyncSession, ctx: DanteContext, *, title: str | None = None, source: UUID | None = None
-) -> tuple[UUID, int, UUID] | None:
-    """Bind the unambiguous active source, not a homonymous Activity."""
+) -> tuple[Identity, ...]:
+    """Resolve the complete one- or two-source set. Never truncate namesakes."""
     await lock_roots(db, ctx.self_person_ref)
     await prepare_home_read(db)
     rows = (
@@ -52,21 +59,105 @@ async def identify(
         LEFT JOIN dante.routine_recurrence_current_history h ON h.routine_ref=r.routine_ref AND h.current_until_at IS NULL
         WHERE lower(r.title)=lower(coalesce(CAST(:title AS text),
             (SELECT title FROM owned WHERE routine_ref=CAST(:source AS uuid))))
-        LIMIT 2
+        ORDER BY r.routine_ref LIMIT 3
     """),
             {"actor": ctx.self_person_ref, "title": title, "source": source},
         )
     ).all()
-    if len(rows) != 1:
-        return None
-    r = rows[0]
-    if (
-        r.lifecycle_state != "active"
-        or not r.material_state_ref
-        or (source and r.routine_ref != source)
+    if not 1 <= len(rows) <= 2 or any(
+        r.lifecycle_state != "active" or not r.material_state_ref for r in rows
     ):
+        return ()
+    if source and all(r.routine_ref != source for r in rows):
+        return ()
+    return tuple((r.routine_ref, r.source_revision, r.material_state_ref) for r in rows)
+
+
+def _first_start(history: tuple[RecurrenceHistoryEntry, ...], zone: str) -> datetime | None:
+    """Find the first scheduled instant, not the rule boundary or first visible placement."""
+    dates: list[date] = []
+    last_stop = None
+    for entry in history:
+        spec = entry.recurrence
+        if not isinstance(spec, CalendarRecurrence):
+            return None
+        dates.append(spec.effective_from)
+        # Later states replace the old suffix from their effective date.
+        last_stop = spec.effective_until
+    # A fully replaced bootstrap may have no wall time. Check actual
+    # candidates after the native evaluator has removed superseded ones.
+    if not dates or (min(dates) - date.min).days < 4:
         return None
-    return r.routine_ref, r.source_revision, r.material_state_ref
+    cursor = min(dates) - timedelta(days=2)
+    budget = MAX_SERIES_SCAN_DAYS
+    while budget > 0:
+        if (date.max - cursor).days <= MAX_CHECKPOINT_DAYS + 2:
+            return None
+        if last_stop and (cursor - last_stop).days >= 2:
+            return None
+        stop = cursor + timedelta(days=MAX_CHECKPOINT_DAYS)
+        for day, entry in zip(dates, history, strict=True):
+            left = day if entry.recurrence.range_kind == "expected_count" else max(day, cursor)
+            budget -= max(1, (stop - left).days + 4)
+        if budget < 0:
+            return None
+        candidates = evaluate_recurrence_history(
+            history, start_date=cursor, end_date_exclusive=stop, effective_zone_id=zone
+        )
+        if candidates:
+            starts = []
+            for item in candidates:
+                if (
+                    not isinstance(item.coordinate, CalendarCoordinate)
+                    or not item.coordinate.resolved_at
+                ):
+                    return None
+                starts.append(item.coordinate.resolved_at)
+            return min(starts)
+        cursor = stop
+    return None
+
+
+async def starts(
+    db: AsyncSession, ctx: DanteContext, choices: tuple[Identity, ...]
+) -> dict[UUID, datetime] | None:
+    """Read both rule histories together, under the same lock as identities()."""
+    histories: dict[UUID, list[RecurrenceHistoryEntry]] = {ref: [] for ref, _, _ in choices}
+    rows = (
+        (
+            await db.execute(
+                text("""
+        SELECT x.ref, h.* FROM unnest(CAST(:refs AS uuid[])) AS x(ref)
+        CROSS JOIN LATERAL dante.list_self_routine_recurrence_history(:actor,x.ref) AS h
+        ORDER BY x.ref,h.current_from_at,h.material_state_ref LIMIT :bound
+    """),
+                {
+                    "actor": ctx.self_person_ref,
+                    "refs": list(histories),
+                    "bound": MAX_SERIES_INVENTORY + 1,
+                },
+            )
+        )
+        .mappings()
+        .all()
+    )
+    if len(rows) > MAX_SERIES_INVENTORY:
+        return None
+    for row in rows:
+        histories[row["ref"]].append(_history_entry(row))
+    result = {}
+    for ref, _, state in choices:
+        history = histories[ref]
+        if not history or history[-1].material_state_ref != state:
+            return None
+        try:
+            first = _first_start(tuple(history), ctx.effective_zone_id)
+        except OccurrenceCheckpointLimitError, OccurrenceInputError, OverflowError:
+            return None
+        if not first:
+            return None
+        result[ref] = first
+    return result
 
 
 async def report(
@@ -121,27 +212,11 @@ async def report(
         )
         if set(admitted) != expected:
             raise ValueError("unverified open horizon")
-    # Resolve a seed without invoking Timeline materialization. The complete
-    # inventory also contains unscheduled dates and dates moved outside this month.
+    # Anchor by source. Neither a visible date nor a linked Activity is
+    # required, even if the whole month was skipped or moved elsewhere.
     seed = await db.scalar(
-        text("""
-      SELECT o.occurrence_ref FROM dante.activity_intention a
-      CROSS JOIN LATERAL dante.get_self_occurrence(:actor,
-          dante.get_self_materialized_activity_occurrence(:actor,a.activity_ref)) o
-      WHERE a.self_person_ref=:actor AND o.source_native_ref=:source
-        AND NOT dante.is_self_recurring_occurrence_superseded(:actor,o.occurrence_ref)
-      LIMIT 1
-    """),
-        args,
+        text("SELECT dante.get_self_routine_inventory_seed(:actor,:source)"), args
     )
-    if not seed:
-        seed = await db.scalar(
-            text("""
-            SELECT occurrence_ref FROM dante.list_self_expected_occurrences_in_window(
-                :actor,:start,:stop,:zone) WHERE source_native_ref=:source LIMIT 1
-        """),
-            dict(args, start=first, stop=stop, zone=ctx.effective_zone_id),
-        )
     if not seed:
         raise ValueError("no verified inventory")
     inventory = await OccurrenceEditInventoryApplication(
@@ -201,7 +276,7 @@ async def report(
             TimeSlice((), 0, 0),
             allowance is not None,
         )
-    cut = await recordings(db, ctx, refs, max_attempts=MAX_SERIES_INVENTORY)
+    cut = await recordings(db, ctx, refs, max_attempts=MAX_SERIES_INVENTORY, include_parts=True)
     if root != cut.root:
         raise ValueError("unverified cut")
     recorded = {
@@ -209,15 +284,6 @@ async def report(
         for ref, attempts in cut.attempts.items()
         if any(a.end and a.end <= now for a in attempts)
     }
-    scheduled_marks = set(
-        await db.scalars(
-            text("""
-        SELECT DISTINCT activity_ref FROM dante.list_self_session_not_performed(:actor)
-        WHERE activity_ref=ANY(CAST(:refs AS uuid[])) AND planned_schedule_ref IS NOT NULL
-    """),
-            {"actor": actor, "refs": list(refs)},
-        )
-    )
     cohort = {by_id[x] for x in due if x in by_id}
     if cut.skipped & recorded:
         raise ValueError("contradictory status")
@@ -230,7 +296,7 @@ async def report(
         len(due) - closed - missed,
         skipped,
         len(due) - len(cohort),
-        len(cohort & (scheduled_marks - cut.skipped)),
+        len(cohort & cut.partial_marks),
         measure(cut, start, end, now),
         allowance is not None,
     )

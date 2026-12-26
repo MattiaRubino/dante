@@ -181,3 +181,136 @@ def test_retired_member_invalidates_old_population_instead_of_becoming_missing()
     result = estimate(GROUP, NOW, (a, b, retired), population=refreshed)
     assert result.coverage == 1
     assert result.observed == 1
+
+
+@pytest.mark.parametrize(
+    "day", [datetime(2027, 3, 28, tzinfo=UTC), datetime(2027, 10, 31, tzinfo=UTC)]
+)
+@pytest.mark.parametrize("width", [1, 7, 23, 60, 120])
+def test_execution_pages_preserve_elapsed_time_across_civil_clock_changes(
+    day: datetime, width: int
+) -> None:
+    from dante.modules.temporal.availability_guard import Root
+    from dante.modules.temporal.recording_evidence import (
+        Attempt,
+        RecordingPage,
+        Recordings,
+        measure_pages,
+    )
+
+    zone = ZoneInfo("Europe/Rome")
+    ref = uuid7()
+    end = day + timedelta(hours=2)
+    root = Root(uuid7(), 1, 1, 1, 1)
+
+    def stamp(n: int) -> datetime:
+        return (day + timedelta(minutes=n)).astimezone(zone)
+
+    main = Attempt(
+        uuid7(),
+        None,
+        uuid7(),
+        stamp(-5),
+        stamp(125),
+        ((stamp(-5), stamp(50)), (stamp(65), stamp(125))),
+    )
+    child = Attempt(uuid7(), uuid7(), uuid7(), stamp(45), stamp(55), ((stamp(45), stamp(55)),))
+    running = Attempt(uuid7(), None, uuid7(), stamp(100), None, ())
+    pages = []
+    for offset in range(0, 120, width):
+        stop = min(120, offset + width)
+        rows = [
+            a
+            for a in (running, child, main)
+            if a.start.astimezone(UTC) < stamp(stop).astimezone(UTC)
+            and (a.end is None or a.end.astimezone(UTC) > stamp(offset).astimezone(UTC))
+        ]
+        cut = Recordings(root, ((ref, "v1"),), {ref: rows}, frozenset())
+        pages.append(RecordingPage(stamp(offset), stamp(stop), cut))
+    result = measure_pages(pages, stamp(0), stamp(120), end + DAY)
+    assert result.closed == 2
+    assert result.opened == 1
+    # Subtract 15 minutes of pause, restore only the independent 5 minutes
+    # when the child is active and the parent is paused.
+    assert minutes(tuple(Span(a, b) for a, b in result.intervals)) == 110
+    with pytest.raises(ValueError, match="incomplete recording coverage"):
+        measure_pages(pages[:-1], stamp(0), stamp(120), end + DAY)
+
+
+def test_duplicate_attempt_cannot_change_fold_with_the_same_clock_and_revision() -> None:
+    from dante.modules.temporal.availability_guard import Root
+    from dante.modules.temporal.recording_evidence import (
+        Attempt,
+        RecordingPage,
+        Recordings,
+        measure_pages,
+    )
+
+    start = datetime(2027, 10, 31, tzinfo=UTC)
+    end = start + timedelta(hours=2)
+    ref = uuid7()
+    zone = ZoneInfo("Europe/Rome")
+    edge = (start + timedelta(minutes=30)).astimezone(zone)
+    attempt = Attempt(uuid7(), None, uuid7(), start, end, ((start, edge),))
+    original = Recordings(
+        Root(uuid7(), 1, 1, 1, 1), ((ref, "same"),), {ref: [attempt]}, frozenset()
+    )
+    boundary = start + timedelta(hours=1)
+    first = RecordingPage(start, boundary, original)
+
+    def later(stamp: datetime) -> RecordingPage:
+        duplicate = replace(attempt, active=((start, stamp),))
+        return RecordingPage(boundary, end, replace(original, attempts={ref: [duplicate]}))
+
+    same = measure_pages((first, later(edge.astimezone(UTC))), start, end, end)
+    assert same.closed == 1
+    assert same.intervals == ((start, start + timedelta(minutes=30)),)
+    with pytest.raises(ValueError, match="conflicting attempt"):
+        measure_pages((first, later(edge.replace(fold=1))), start, end, end)
+
+
+def test_routine_start_uses_first_real_candidate_across_gaps_and_checkpoint_windows() -> None:
+    from datetime import date, time
+
+    from dante.modules.temporal.occurrence import RecurrenceHistoryEntry
+    from dante.modules.temporal.recurrence import CalendarRecurrence
+    from dante.modules.temporal.series_progress import _first_start
+
+    zone = "Europe/Rome"
+    spec = CalendarRecurrence(
+        family_code="calendar_wall_clock",
+        range_kind="open",
+        expected_occurrence_count=None,
+        effective_from=date(2027, 3, 28),
+        effective_until=None,
+        pattern_code="daily",
+        interval_count=1,
+        clock_basis_code="named_zone",
+        zone_id=zone,
+        pattern_anchor_date=None,
+        wall_times=(time(2, 30),),
+        weekdays=(),
+        month_days=(),
+        ordinal_weekdays=(),
+        year_month_days=(),
+        nonexistent_local_time_policy="skip_civil_candidate",
+        ambiguous_local_time_policy="earlier",
+    )
+
+    def start_of(rule: CalendarRecurrence) -> datetime | None:
+        return _first_start((RecurrenceHistoryEntry(uuid7(), NOW, None, rule),), zone)
+
+    assert start_of(spec) == datetime(2027, 3, 29, 0, 30, tzinfo=UTC)
+    assert start_of(replace(spec, wall_times=())) is None
+    assert (
+        start_of(replace(spec, range_kind="until_boundary", effective_until=date(2027, 3, 29)))
+        is None
+    )
+    distant = replace(
+        spec,
+        pattern_code="weekly_weekdays",
+        weekdays=(1,),
+        pattern_anchor_date=date(2027, 3, 22),
+        interval_count=16,
+    )
+    assert start_of(distant) == datetime(2027, 7, 12, 0, 30, tzinfo=UTC)

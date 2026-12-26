@@ -127,13 +127,15 @@
       "AI-HEALTH-PERMISSION",
       "AI-HEALTH-PAUSE",
       "AI-HABIT-CORRECTION",
-      "AI-HEALTH-STORAGE"
+      "AI-HEALTH-STORAGE",
+      "AI-ROUTINE-INVENTORY",
+      "AI-CALENDAR-SKIPS"
     ],
     "standalone_entries": {
       "tables": 274,
       "views": 5,
-      "routines": 281,
-      "total": 560
+      "routines": 283,
+      "total": 562
     },
     "embedded_objects": {
       "triggers": 222,
