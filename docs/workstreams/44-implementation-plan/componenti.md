@@ -520,6 +520,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 [Stime delle registrazioni](registro.md#permesso-stime). Il chiamante interno fornisce al [lettore](../../../apps/backend/src/dante/modules/chat/adaptation.py) una decisione indipendente `RecordingGrant` sulla richiesta esatta. La consegna richiede una decisione corrente con la stessa identità, sessione e generazione. Il lettore verifica l’accesso prima e dopo Temporal. La pausa mai impostata non concede questa autorità. Il profilo storico delle preferenze conserva le [letture giornaliera e puntuale](registro.md#viste-mezzogiorno). Questo ingresso interno non espone nuovi comandi Home.
 
+[Ripristino e misure](registro.md#prove-ripristino). Il costruttore degli identificativi in [week_intent](../../../apps/backend/src/dante/modules/intelligence/application/week_intent.py) è condiviso fra anteprima, presentazione e verifica della coppia in [period_choices](../../../apps/backend/src/dante/modules/memory/period_choices.py). Il [confronto interno](../../../apps/backend/src/dante/modules/intelligence/application/adaptation_review.py) mantiene separati gli esiti di durata e gli accordi E2. Nessuna adozione automatica.
+
 Scelta numerata e fatti di esecuzione non provano libertà o presentazione di tutte le alternative.
 
 **Intervento** — E0 contesto, E1 stime con copertura, E2 spareggio reversibile fra alternative comparabili. Separare metodo, risultato e implementazione. Includere coorti, sensibilità e revisione.

@@ -29,7 +29,7 @@ from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
 from dante.modules.temporal.session_recording_deletion import SessionRecordingDeletions
 from dante.modules.temporal.session_runtime import SessionApplication
-from dante.platform.database.references import NativeRef, ScopedRecordRef
+from dante.platform.database.references import MaterialStateRef, NativeRef, ScopedRecordRef
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
 START = datetime(2026, 1, 7, 9, tzinfo=UTC)
@@ -701,6 +701,93 @@ async def _check_local_report_budget(
                 assert not await db.scalar(text("SELECT count(*) FROM dante.chat_attempt"))
 
 
+async def _recheck_adjacent_weeks(scene: Scenario, source: UUID, refs: list[NativeRef]) -> None:
+    from datetime import date
+
+    from dante.modules.chat.activity_time import elapsed
+    from dante.modules.temporal.recording_evidence import recordings
+    from dante.modules.temporal.series_progress import report
+    from dante.platform.time import local_day_utc_bounds
+
+    zone = scene.ctx.effective_zone_id
+    actor = scene.ctx.self_person_ref
+    sessions = SessionApplication(scene.factory)
+    monday = date(2026, 1, 12)
+    start, boundary, end = [local_day_utc_bounds(monday + n * DAY, zone)[0] for n in (-7, 0, 7)]
+    windows = ((monday - 7 * DAY, start, boundary), (monday, boundary, end))
+    target = refs[10]  # Sunday 11 January. Each adjacent date has one other session.
+    around = frozenset(refs[9:12])
+    request = review(scene, target)
+    requests = [
+        replace(
+            request,
+            cohort=replace(request.cohort, window=Span(a, b)),
+            opportunities=((target, boundary - 12 * 60 * MIN),),
+        )
+        for _, a, b in windows
+    ]
+    grants = [await permit(scene, q) for q in requests]
+
+    async def verify(
+        totals: tuple[int, int], attempts: tuple[int, int], active: tuple[int, int]
+    ) -> None:
+        async with scene.factory.begin() as db:
+            for index, (day, left, right) in enumerate(windows):
+                progress = await report(db, scene.ctx, source, day, day + 7 * DAY, left, right, end)
+                assert (progress.due, progress.with_recording) == (7, 7)
+                assert progress.time.closed == attempts[index]
+                assert elapsed(progress.time.intervals) == (totals[index], 0)
+                view = await describe_recordings(
+                    db, scene.ctx, requests[index], grant=grants[index]
+                )
+                assert view.result.active == active[index]
+                assert view.result.observed == int(active[index] > 0)
+
+    async with scene.factory.begin() as db:
+        initial = await recordings(db, scene.ctx, around)
+        (original,) = initial.attempts[target]
+    assert original.start == datetime(2026, 1, 11, 9, tzinfo=UTC)
+    await verify((315, 315), (7, 7), (45, 0))
+    session = original
+    moved = datetime(2026, 1, 12, 13, tzinfo=UTC)
+    for op, when, paused in (
+        ("move", moved, False),
+        ("pause", moved, True),
+        ("back", original.start, True),
+    ):
+        async with scene.factory.begin() as db:
+            previous = [
+                await describe_recordings(db, scene.ctx, q, grant=grant)
+                for q, grant in zip(requests, grants, strict=True)
+            ]
+        saved = await sessions.write_editor(
+            self_person_ref=actor,
+            operation_id="weeks:" + op,
+            activity_ref=target,
+            planned_schedule_ref=None,
+            session_ref=NativeRef(session.session),
+            expected_material_state_ref=MaterialStateRef(session.revision),
+            started_at=when,
+            ended_at=when + 45 * MIN,
+            pause_ranges=[(when + 10 * MIN, when + 20 * MIN)] if paused else [],
+        )
+        async with scene.factory.begin() as db:
+            for prior, grant in zip(previous, grants, strict=True):
+                assert await recheck(db, scene.ctx, prior, grant) is None
+            current = await recordings(db, scene.ctx, around)
+            for neighbour in (refs[9], refs[11]):
+                assert current.attempts[neighbour] == initial.attempts[neighbour]
+            (session,) = current.attempts[target]
+            assert session.session == original.session
+            assert session.revision == saved.timing_material_state_ref
+        if op == "move":
+            await verify((270, 360), (6, 8), (0, 45))
+        elif op == "pause":
+            await verify((270, 350), (6, 8), (0, 35))
+        else:
+            await verify((305, 315), (7, 7), (35, 0))
+
+
 @pytest.mark.parametrize(("split_index", "correct_split"), [(0, False), (4, True)])
 async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
     scene: Scenario,
@@ -957,6 +1044,12 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
     january = await time_window(s, another)
     assert "1035 min" in (january.turns[-1].answer or "")
     assert "24 su 30" in (january.turns[-1].answer or "")
+    all_items = await refs()
+    assert len(all_items) == 30
+    assert all_items[:-1] == items
+    await _recheck_adjacent_weeks(s, receipt.source_ref, all_items)
+    assert await refs() == all_items
+    assert "1025 min" in ((await time_window(s, key)).turns[-1].answer or "")
     await RecurringAuthoringApplication(s.factory).create_routine(
         self_person_ref=actor,
         operation_id="other-same-title",
@@ -964,8 +1057,10 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
         life_area_intent=None,
         recurrence=spec,
     )
-    assert "1035 min" not in (await time_window(s, key)).model_dump_json()
-    assert "1035 min" not in (await time_window(s, another)).model_dump_json()
+    for selected_key in (key, another):
+        ambiguous = (await time_window(s, selected_key)).model_dump_json()
+        assert "1035 min" not in ambiguous
+        assert "1025 min" not in ambiguous
 
 
 async def test_open_routine_reports_only_the_proven_month_without_creating_activities(
@@ -1304,6 +1399,70 @@ async def test_manual_recording_and_correction_without_dialogue(
         assert actual.intervals == ((START, START + 10 * MIN), (START + 18 * MIN, END - 7 * MIN))
     assert counts() == before
     transport.assert_not_awaited()
+
+
+async def test_fold_keeps_proven_instants_separate_from_unlocated_duration(scene: Scenario) -> None:
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.chat.activity_time import elapsed
+    from dante.modules.memory import contributions as c
+    from dante.modules.temporal.recording_evidence import measure, recordings
+    from dante.platform.time import local_day_utc_bounds
+
+    actor = scene.ctx.self_person_ref
+    zone = scene.ctx.effective_zone_id
+    clock = ZoneInfo(zone)
+    # The same wall time recurs one hour later in Rome.
+    first, second = (
+        datetime(2026, 10, 25, 2, 30, tzinfo=clock, fold=i).astimezone(UTC) for i in (0, 1)
+    )
+    assert second - first == 60 * MIN
+    ref = await create(scene, "fold:planned", first)
+    sessions = SessionApplication(scene.factory)
+    for n, start in enumerate((first, second)):
+        await sessions.record_manual(
+            self_person_ref=actor,
+            operation_id=f"fold:{n}",
+            activity_ref=ref,
+            started_at=start,
+            ended_at=start + 15 * MIN,
+        )
+    async with scene.factory.begin() as db:
+        owner = await locked(db, scene.ctx)
+        scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
+        cut = await recordings(db, scene.ctx, frozenset({ref}))
+        field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PERFORMED, "minutes")
+        sample = c.Sample(field, uuid7(), uuid7(), uuid7(), actor, actor, 41)
+        unlocated = c.tool(
+            scope,
+            field,
+            lambda bound, definition: sample,
+            grant=c.ToolGrant(scope, frozenset({field})),
+        )
+        assert unlocated
+        assert unlocated.amount == 41 * MIN
+        assert not c.practice(scope, (unlocated,))
+        evidence = c.sessions(scope, cut, ref)
+        assert c.practice(scope, (*evidence, unlocated)) == c.practice(scope, evidence)
+        left, right = local_day_utc_bounds(first.date(), zone)
+        whole = measure(cut, left, right, right)
+        assert whole.closed == 2
+        assert elapsed(whole.intervals) == (30, 0)
+        for start in (first, second):
+            assert measure(cut, start, start + 30 * MIN, right).intervals == (
+                (start, start + 15 * MIN),
+            )
+    query = uuid7()
+    await ask_time(scene, query, "Quanto tempo ho registrato per Focus a ottobre 2026?")
+    answer = (await time_window(scene, query)).turns[-1].answer or ""
+    assert "30 min" in answer, answer
+    # The planning restriction is local to the affected horizon.
+    for day, expected in (("2090-10-29", "cambio d'ora"), ("2090-10-30", "09:30")):
+        key = uuid7()
+        await ask_time(scene, key, f"Simula organizza il {day} dalle 9 alle 11: Focus 30 minuti")
+        text_value = (await time_window(scene, key)).turns[-1].answer or ""
+        assert expected in text_value, text_value
+    assert (await time_window(scene, query)).turns[-1].answer == answer
 
 
 async def test_duration_contributions_keep_three_origins_without_recounting(

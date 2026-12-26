@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
-from uuid import uuid4, uuid7
+from uuid import UUID, uuid4, uuid7
 
 import pytest
 from alembic import command
@@ -370,6 +370,63 @@ async def test_proof_cannot_survive_a_changed_basis(scene: Scenario, reason: str
         current = await personal_day(db, s.ctx, DAY)
         assert current
         assert any(p.state == plan.source.state for p in current.occupied)
+
+
+async def test_partial_day_and_live_session_cannot_reuse_apparently_free_slot(
+    scene: Scenario,
+) -> None:
+    from dante.modules.temporal.availability import Question, Status, assess, verify
+    from dante.modules.temporal.availability_sources import placements
+    from dante.modules.temporal.schedule import DateSpanPlacement
+
+    s = scene
+    await seed(s)
+    actor = s.ctx.self_person_ref
+    plan, basis = await offer(s)
+    request = Question.civil(TARGET, TARGET + timedelta(minutes=70), ZONE, 70)
+    until = datetime.now(UTC) + timedelta(minutes=10)
+
+    async def current_series() -> dict[UUID, tuple[UUID, UUID]]:
+        async with s.factory.begin() as db:
+            return {
+                r.schedule_ref: (r.occurrence_ref, r.material_state_ref)
+                for r in await placements(db, actor)
+                if r.occurrence_ref
+            }
+
+    original = await current_series()
+    assert len(original) == 2
+    async with s.factory.begin() as db:
+        initial = await assess(db, s.ctx, request, until=until)
+        assert initial.status == Status.WINDOW
+        assert initial.first == request.span
+    # Another session commits a day-only constraint after the preview.
+    await TemporalAuthoringApplication(s.factory).create_activity(
+        self_person_ref=actor,
+        operation_id="study:unresolved",
+        title="Laboratorio",
+        placement=DateSpanPlacement(DAY, NEXT),
+    )
+    async with s.factory.begin() as db:
+        partial = await assess(db, s.ctx, request, until=until)
+        assert partial.status == Status.UNKNOWN
+        assert partial.limit == "day_policy"
+        assert partial.first is None
+        assert not await verify(db, s.ctx, initial, until=until)
+    await SessionApplication(s.factory).start(
+        self_person_ref=actor,
+        subject_kind="activity",
+        subject_native_ref=NativeRef(plan.source.activity),
+        operation_id="study:session-change",
+    )
+    with pytest.raises(ProtectedPlanError):
+        await accept(s, basis)
+    async with s.factory.begin() as db:
+        fresh = await assess(db, s.ctx, request, until=until)
+        assert fresh.status == Status.UNKNOWN
+        assert not fresh.first
+        assert not await db.scalar(select(PlanMoveReceiptRow))
+    assert await current_series() == original
 
 
 @pytest.mark.parametrize("case", ["commit", "alternative", "session", "rollback"])

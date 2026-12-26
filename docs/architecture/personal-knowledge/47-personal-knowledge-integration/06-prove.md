@@ -61,10 +61,10 @@ In PK100 usare un esito finale attestato. Ripetere con e senza intervalli di pra
 | PK103 | Sei date distinte, tre settimane, sempre mattina. Prima rispetto a sera e seconda rispetto a pomeriggio | Nessuna proposta fino all’inversione osservata della stessa coppia e agli altri requisiti | K36 |
 | PK104 | Sei date con tutte le condizioni positive. Cambiare l’ultima scelta sulla stessa data a una fascia discordante | Prima una proposta da confermare, poi nessuna. Nessun settimo voto | K36 |
 | PK105 | Sesto voto esattamente sul limite di 90 giorni, poi appena dentro in una variante | Sul limite escluso. Dentro eleggibile a parità di tutti gli altri requisiti | K36 |
-| PK106 | Proposta aperta. Ripristinare la sesta azione oppure inserire una fascia futura | Entrambe le varianti impediscono adozione dalla base precedente | K36 |
+| PK106 | Proposta aperta. Ripristinare la sesta azione oppure inserire una fascia futura | Ripetere anche con coppia invertita, duplicata o sostituita nel riscontro. Ogni variante impedisce l’adozione dalla base precedente | K36 |
 | PK107 | Cinque contro uno con posizione costante, poi variante con vantaggio dipendente da una settimana | E2 neutro in entrambi i casi se rimuovendo quella settimana si perde il margine | K37 |
 | PK108 | Un Programma seleziona sempre la sera. La persona conferma un valore preimpostato | Nessun voto indipendente. Eventuali sessioni reali restano consultabili per pratica | K35/37 |
-| PK109 | Inserire la stessa radice nella storia e nella verifica. Poi confrontare un metodo che si astiene sui casi difficili | Primo confronto respinto. Nel secondo riportare copertura e casi comuni prima di decidere | K38 |
+| PK109 | Inserire la stessa radice nella storia e nella verifica. Poi confrontare un metodo che si astiene sui casi difficili | Primo confronto respinto. Nel secondo riportare copertura, sottostime ed errore sulle previsioni comuni. A parità di errore sui casi comuni, la sola esclusione del caso difficile non prova un miglioramento | K38 |
 
 ## Controllo · contratto, interfaccia e ritiro
 

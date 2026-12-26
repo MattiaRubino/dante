@@ -7,7 +7,7 @@ from datetime import date, datetime, time, timedelta
 from hashlib import sha256
 from time import monotonic
 from typing import Literal, Never
-from uuid import UUID, uuid5
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict
@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.modules.intelligence.application.change_intent import Change
 from dante.modules.intelligence.application.criteria import Alternative, exact, order
 from dante.modules.intelligence.application.turn_policy import memory_exclusion
-from dante.modules.intelligence.application.week_intent import Request, parse
+from dante.modules.intelligence.application.week_intent import Request, option_ref, parse
 from dante.modules.memory.owner import selected_rules
 from dante.modules.memory.rules import BANDS, exclusions, segments
 from dante.modules.temporal import application as cal
@@ -447,10 +447,6 @@ def describe(run: Run, snap: Snapshot, option: ws.Option, index: int) -> str:
         )
     )
     return "\n".join(lines)
-
-
-def option_ref(session: UUID, stamp: str, revision: int, starts: tuple[int | None, ...]) -> UUID:
-    return uuid5(session, repr((stamp, revision, starts)))
 
 
 def equivalent_pair(snap: Snapshot, first: ws.Option) -> tuple[ws.Option, ...]:

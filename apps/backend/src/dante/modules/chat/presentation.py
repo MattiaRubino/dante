@@ -14,6 +14,7 @@ from dante.modules.intelligence.application.turn_graph import (
     PresentedView,
     resolve_reference,
 )
+from dante.modules.intelligence.application.week_intent import option_ref
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
@@ -123,7 +124,7 @@ def manifest(
         ):
             return None
     options = [
-        week.option_ref(session, proposal.stamp, conversation.revision, choice.starts)
+        option_ref(session, proposal.stamp, conversation.revision, choice.starts)
         for choice in proposal.choices
     ]
     if len(set(options)) != len(options):

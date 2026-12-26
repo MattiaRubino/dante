@@ -73,6 +73,8 @@ Il ritorno include `problem_rev, verified_candidates, rejected_reasons, unresolv
 4. Distinguere preferenza stimata, indicazione corrente e criterio rigido. Consentire E2 solo sulle classi residue definite. A parità usare ordine neutro stabile e identificatore riproducibile, registrare il criterio di esposizione disponibile a C11-02. Non presentare quel dettaglio tecnico come motivo personale.
 5. Richiedere, se utile, almeno una soluzione con diversa conseguenza prioritaria. Se il generatore restituisce tre slittamenti dello stesso piano, una narrativa differente non crea nuove alternative. Il sistema può mostrare una scelta sola e dichiarare il limite.
 
+Nel [motore di ordinamento](../../../../apps/backend/src/dante/modules/intelligence/application/criteria.py) i costi arrivano già orientati e su scale definite dal proprietario. L’aggiunta di alternative non cambia le scale. Se l’intero gruppo soddisfa la prova di equivalenza di E2, tutti i costi sono esatti e identici e non esistono precedenze da calcolare a coppie. Mantenere l’ordine neutro con identificatore a parità di posizione. L’eventuale spareggio successivo richiede i [presupposti di C11-04](11-stime.md#c11-04).
+
 **Sensibilità del caso guida.** Su A e B ipotizzare un costo aggiuntivo p, espresso in minuti equivalenti per serata occupata, e nessun altro criterio. I costi diventano 140 + p e 150. B vince per p > 10. Questa soglia aiuta a formulare «ti conviene tenere libera la sera anche se richiede una preparazione in più?». Non attribuire p alla persona. Se il weekend è prezioso il confronto deve includerlo esplicitamente. Una priorità assoluta della sera evita del tutto la conversione.
 
 <a id="c12-06"></a>

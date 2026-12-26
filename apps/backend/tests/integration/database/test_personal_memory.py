@@ -1014,6 +1014,77 @@ async def test_sleep_inputs_never_combine_or_survive_targeted_withdrawal(
     assert seen[-1].messages == seen[0].messages
 
 
+@pytest.mark.parametrize("block", [False, True])
+async def test_rejected_period_cannot_return_through_quoted_translations_or_copies(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, block: bool
+) -> None:
+    from dante.modules.memory.rules import DeclarationControl
+
+    target = activity(scene, "Restauro")
+    first = "Per Restauro preferisco la mattina."
+    english = "For Restauro I prefer the morning."
+    replies = scripted_replies(monkeypatch, first, english, first)
+    chat = uuid7()
+
+    async def generated(
+        question: str, parent: UUID | None = None, excerpt: str | None = None
+    ) -> UUID:
+        q = ChatSend(
+            id=chat,
+            request=uuid7(),
+            head=parent,
+            parent=parent,
+            quote=parent,
+            excerpt=excerpt,
+            question=question,
+        )
+        async with scene.factory.begin() as db:
+            receipt, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+            assert job
+            assert receipt.turn
+        await complete(scene.factory, job)
+        return receipt.turn
+
+    example = await generated("Scrivi un esempio di preferenza per una lezione.")
+    current = await view(scene, at=datetime.now(UTC))
+    operation = DeclarationControl(operation="BLOCK_PERIODS" if block else "REJECT_PERIODS")
+    await issue(
+        scene,
+        MemoryChange(
+            request=uuid7(),
+            expected=current.revision,
+            action="DECLARATION",
+            zone=ZONE,
+            control=operation,
+            confirm_erasure=block,
+        ),
+        datetime.now(UTC),
+    )
+    blocked = await view(scene, at=datetime.now(UTC))
+    translated = await generated("Traduci il passaggio citato in inglese.", example, first)
+    copy = await generated("Ripeti la frase citata in italiano.", translated, english)
+    assert len(replies) == 3
+    async with scene.factory.begin() as db:
+        for ref, expected in ((example, first), (translated, english), (copy, first)):
+            row = await db.get(Turn, ref)
+            assert row
+            assert row.answer == expected
+            assert not row.proposal_revision
+    assert await view(scene, at=datetime.now(UTC)) == blocked
+    await _save_time(scene, "Per Restauro preferisco la mattina", uuid7())
+    after = await view(scene, at=datetime.now(UTC))
+    assert after.declarations
+    assert not after.deductions
+    if block:
+        assert after.declarations.periods_blocked
+        assert not after.entries
+    else:
+        assert after.declarations.periods_rejected
+        (stored,) = after.entries
+        assert stored.target == target
+        assert [f.period for f in stored.fields] == ["morning"]
+
+
 async def test_group_rejection_and_erasure_prevent_reinference_but_keep_explicit_constraints(
     scene: Scenario,
 ) -> None:
@@ -4111,7 +4182,10 @@ async def test_namesake_blocks_both_proposal_and_adoption_without_creating_an_ac
         ).fetchone() == (2,)
 
 
-async def test_equivalent_period_requires_a_witnessed_committed_choice(scene: Scenario) -> None:
+@pytest.mark.parametrize("restore", [False, True])
+async def test_equivalent_period_requires_a_witnessed_committed_choice(
+    scene: Scenario, restore: bool
+) -> None:
     from dante.modules.chat import presentation
     from dante.modules.memory import period_choices
 
@@ -4149,8 +4223,14 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(scene: Sc
         if i:
             await send(f"Sposta Inglese dal 2090-03-{6 + i:02d} al {day} alle 12")
             assert "Timeline aggiornata" in await send("Confermo")
+        # A continuous three-hour break forces only one reversible move
+        # away from noon. Both mirror slots preserve exactly the same rest.
+        if restore and i == 5:
+            plan = (
+                "Organizza il {day} dalle 10 alle 15: sposta Inglese del {day}, riposo 180 minuti"
+            )
         preview = await send(plan.format(day=day))
-        assert "Confermo piano 2" in preview
+        assert "Confermo piano 2" in preview, preview
         async with s.factory.begin() as db:
             presentation_page = await window(
                 db,
@@ -4196,6 +4276,48 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(scene: Sc
         changes=(offer.change(),),
         inference=offer.basis,
     )
+    if restore:
+        assert "ripristinato" in await send("Annulla spostamento")
+        restored = await view(s, at=datetime.now(UTC))
+        assert not restored.deductions
+        assert not restored.entries
+        assert restored.revision == state.revision
+        with pytest.raises(MemoryConflictError):
+            await issue(s, command, datetime.now(UTC))
+        assert not (await view(s, at=datetime.now(UTC))).entries
+        assert "Deduzione da 6 scelte" not in await send("Quando preferisco fare Inglese?")
+        return
+
+    # A two-element receipt alone cannot establish that the alternative
+    # really was presented in its recorded position.
+    assert event
+    first, second = event.ordered_options
+    for events in (
+        (),
+        (event, event),
+        (event.model_copy(update={"id": uuid7()}),),
+        (event.model_copy(update={"turn": uuid7()}),),
+        (event.model_copy(update={"revision": event.revision + 1}),),
+        (event.model_copy(update={"ordered_options": [first]}),),
+        (event.model_copy(update={"ordered_options": [second, first]}),),
+        (event.model_copy(update={"ordered_options": [first, first]}),),
+        (event.model_copy(update={"ordered_options": [first, uuid7()]}),),
+    ):
+        async with s.factory.begin() as db:
+            prior = await db.get(Turn, event.turn)
+            assert prior
+            await db.refresh(prior, ["presentation_state"])
+            record = presentation.stored(prior.presentation_state)
+            prior.presentation_state = record.model_copy(
+                update={"events": events}
+            ).model_dump_json()
+            await db.flush()
+            assert not await period_choices.suggestions(
+                db, await locked(db, s.ctx), datetime.now(UTC), ZONE
+            )
+            with pytest.raises(MemoryConflictError):
+                await apply(db, s.ctx, command, datetime.now(UTC))
+            await db.rollback()
     with pytest.raises(MemoryConflictError):
         await issue(s, command.model_copy(update={"inference": uuid7()}), datetime.now(UTC))
     async with s.factory.begin() as db:

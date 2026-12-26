@@ -202,14 +202,18 @@ def independent(
                 or vote(old) != vote(row)
             ):
                 ambiguous.add(key)
-    start = max(utc(frontier.since), now - history)
+    # The rolling horizon is (now - history, now]. An authorization
+    # applies from its own inclusive instant, independently of expiry.
+    since = utc(frontier.since)
+    expired = now - history
     candidates = [
         r
         for k, r in latest.items()
         if k not in retired
         and k not in ambiguous
         and r.comparison == frontier.comparison
-        and start <= utc(r.selected_at) <= now
+        and expired < utc(r.selected_at) <= now
+        and utc(r.selected_at) >= since
     ]
     accepted = [(row.root, v) for row in candidates if (v := vote(row)) is not None]
     counts = Counter(root for root, _ in accepted)
@@ -291,6 +295,7 @@ def rank_tie(
         or frontier.policy != policy.revision
         or frontier.comparison != comparison
         or frontier.revocation < 0
+        or now < utc(frontier.since)
     ):
         return fallback
     rows = read()

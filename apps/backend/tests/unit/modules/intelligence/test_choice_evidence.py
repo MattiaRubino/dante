@@ -225,6 +225,45 @@ def test_neutral_without_qualified_policy_or_equivalence_never_reads_history() -
     assert not rank_tie((A, B), Q, NOW, P, replace(LIVE, permitted=False), forbidden).support
 
 
+def test_future_authorization_prevents_even_reading_history() -> None:
+    def forbidden() -> tuple[Episode, ...]:
+        pytest.fail("history requested before authorization")
+
+    live = replace(LIVE, since=NOW + timedelta(microseconds=1))
+    result = rank_tie((A, B), Q, NOW, P, live, forbidden)
+    assert result.ordered == NEUTRAL
+    assert not result.support
+
+
+def test_paired_review_filters_before_authorization_even_when_neutral() -> None:
+    before = episode(uuid7(), True, A, at=NOW)
+    live = replace(LIVE, since=NOW + timedelta(microseconds=1))
+    current = episode(uuid7(), False, A, at=live.since)
+    report = compare(history(), (before, current), NOW, P, live)
+    assert (report.eligible, report.unsupported, report.abstained) == (1, 1, 1)
+    assert report.adapted_matches == report.neutral_matches == 1
+    assert [s.period for s in report.strata] == [current.period]
+
+
+@pytest.mark.parametrize("preferred", [A, B])
+def test_equivalent_groups_keep_neutral_order_within_each_class(preferred: Alternative) -> None:
+    rows = tuple(
+        episode(p, first, preferred) for p in (uuid7(), uuid7(), uuid7()) for first in (True, False)
+    )
+    options = tuple(
+        replace(x, ref=uuid7(), neutral=i) for i, x in enumerate((B, A, A, B, A, B, B), 1)
+    )
+    neutral = tuple(x.ref for x in options)
+    expected = tuple(x.ref for x in options if x.feature == preferred.feature) + tuple(
+        x.ref for x in options if x.feature != preferred.feature
+    )
+    for supplied in (options, options[::-1], (*options[3:], *options[:3])):
+        ranking = rank_tie(supplied, Q, NOW, P, LIVE, lambda: rows)
+        assert ranking.neutral == neutral
+        assert ranking.deliver(LIVE, NOW) == expected
+        assert ranking.deliver(replace(LIVE, permitted=False), NOW) == neutral
+
+
 def test_order_bias_dominant_period_and_decisive_single_choice_require_abstention() -> None:
     periods = (uuid7(), uuid7(), uuid7())
     constant = tuple(episode(periods[i // 2], True, A if i == 5 else B) for i in range(6))
@@ -307,6 +346,27 @@ def test_paired_review_excludes_forced_and_future_or_shared_evidence() -> None:
         compare((*rows, free), (forced,), NOW, P, LIVE)
 
 
+def test_paired_review_preserves_disagreement_and_display_strata() -> None:
+    rows = history()
+    period = uuid7()
+    gain = episode(period, True, B, at=NOW)
+    loss = episode(period, False, A, at=NOW)
+    expired = episode(uuid7(), False, A, at=NOW + P.history)
+    sample = (gain, loss, expired)
+    report = compare(rows, sample, NOW, P, LIVE)
+    assert (report.eligible, report.unsupported, report.abstained) == (3, 0, 1)
+    assert (report.adapted_only, report.neutral_only) == (1, 1)
+    assert (report.adapted_matches, report.neutral_matches) == (2, 2)
+    assert report == compare(rows, tuple(reversed(sample)), NOW, P, LIVE)
+    strata = {(s.period, s.first): s for s in report.strata}
+    assert len(strata) == 3
+    assert strata[period, 1].adapted_only == 1
+    assert strata[period, -1].neutral_only == 1
+    assert strata[expired.period, -1].abstained == 1
+    with pytest.raises(ValueError, match="leaking episode"):
+        compare(rows, (gain, replace(loss, root=gain.root)), NOW, P, LIVE)
+
+
 def test_current_rule_and_ban_precede_adaptation_and_do_not_consult_profile() -> None:
     def forbidden() -> tuple[Episode, ...]:
         pytest.fail("explicit instruction must prevail")
@@ -327,6 +387,50 @@ def test_one_informative_period_cannot_carry_otherwise_balanced_periods() -> Non
     )
     assert len(independent(rows, LIVE, NOW, P.history)) == 8
     assert not rank(rows).support
+
+
+def test_sliding_history_expires_one_choice_without_neutralizing_fresh_evidence() -> None:
+    start = NOW - P.history
+    tick = timedelta(microseconds=1)
+    votes = history()
+    old = episode(uuid7(), True, at=start)
+    current = rank((*votes, old))
+    assert current.ordered == NEUTRAL[::-1]
+    assert set(current.support) == {x.decision for x in votes}
+    for instant, included in (
+        (start - tick, False),
+        (start, False),
+        (start + tick, True),
+        (NOW, True),
+        (NOW + tick, False),
+    ):
+        entry = episode(uuid7(), True, at=instant)
+        assert bool(independent((entry,), LIVE, NOW, P.history)) is included
+    # The independent authorization boundary is inclusive and may be later.
+    recent = replace(LIVE, since=NOW - DAY)
+    assert len(independent(votes, recent, NOW, P.history)) == 6
+    assert not independent(votes, replace(recent, since=NOW - DAY + tick), NOW, P.history)
+
+
+def test_corrected_decision_moves_rolling_expiry_in_both_directions() -> None:
+    tick = timedelta(microseconds=1)
+    older = NOW - 3 * DAY
+    newer = NOW - DAY
+    for original, corrected in ((older, newer), (newer, older)):
+        displayed = episode(uuid7(), True, at=newer)
+        first = replace(displayed, selected_at=original)
+        replacement = replace(displayed, selected_at=corrected, revision=2, received=NOW)
+        for order in ((first, replacement), (replacement, first, first)):
+            for at in (
+                original + P.history - tick,
+                original + P.history,
+                corrected + P.history - tick,
+                corrected + P.history,
+            ):
+                actual = independent(order, LIVE, at, P.history)
+                assert [v.selected_at for v in actual] == (
+                    [corrected] if at < corrected + P.history else []
+                )
 
 
 def test_revised_decisions_use_their_current_time_and_expire_even_without_new_input() -> None:

@@ -6,10 +6,11 @@ from datetime import date, datetime, timedelta
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.modules.intelligence.application.week_intent import option_ref
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -91,6 +92,25 @@ async def enabled(db: AsyncSession, owner: Owner) -> bool:
     return not (controls.periods_rejected or controls.periods_blocked)
 
 
+class _DisplayProof(BaseModel):
+    """Narrow projection, without chat text or the rest of the agenda."""
+
+    model_config = ConfigDict(strict=True, frozen=True, extra="forbid")
+    session: UUID
+    stamp: str = Field(min_length=1)
+    revision: int = Field(gt=0)
+    options: tuple[UUID, UUID]
+    starts: tuple[tuple[int | None, ...], tuple[int | None, ...]]
+
+    def matches(self) -> bool:
+        left, right = self.starts
+        if not left or len(left) != len(right) or left == right:
+            return False
+        return self.options == tuple(
+            option_ref(self.session, self.stamp, self.revision, plan) for plan in self.starts
+        )
+
+
 # Only committed, witnessed selections on the owner's live branch. No text
 # or answer is read. A new review must reproduce the selected steps, not
 # trust an ordinal detached from the display that authorized the decision.
@@ -107,15 +127,30 @@ WITH RECURSIVE path(chat_ref,turn_ref) AS (
  WHERE t.status<>'deleted' AND t.parent_ref IS NOT NULL
 )
 SELECT t.turn_ref,t.created_at,CAST(t.presentation_state AS jsonb)->>'period_review',
-       chosen.i,chosen.step->'slot'->>0 AS slot, other.step->'slot'->>0 AS alternative
+       chosen.i,chosen.step->'slot'->>0 AS slot, other.step->'slot'->>0 AS alternative,
+       CAST(jsonb_build_object(
+           'session',result->'session','stamp',offered->'stamp','revision',display.item->'revision',
+           'options',display.item->'ordered_options',
+           'starts',jsonb_build_array(offered->'choices'->0->'starts',offered->'choices'->1->'starts')
+       ) AS text) AS witness
 FROM path JOIN dante.chat_turn t USING(chat_ref,turn_ref)
 JOIN dante.chat_turn p ON p.turn_ref=t.parent_ref AND p.chat_ref=t.chat_ref
+JOIN dante.chat_conversation c ON c.chat_ref=t.chat_ref
 CROSS JOIN LATERAL (SELECT CAST(t.timeline_action AS jsonb) AS result,
     CAST(p.timeline_action AS jsonb) AS offered, CAST(t.presentation_state AS jsonb) AS proof) j
+CROSS JOIN LATERAL (
+    SELECT jsonb_agg(e)->0 AS item
+    FROM jsonb_array_elements(CASE
+        WHEN jsonb_typeof(CAST(p.presentation_state AS jsonb)->'events')='array'
+        THEN CAST(p.presentation_state AS jsonb)->'events' ELSE '[]' END) e
+    WHERE e->>'event_ref'=proof->>'reply_to'
+    HAVING count(*)=1
+) display
 CROSS JOIN LATERAL (VALUES (0),(1)) pos(i)
 CROSS JOIN LATERAL (SELECT pos.i, offered->'choices'->pos.i->'bundle' AS bundle,
     offered->'choices'->pos.i->'bundle'->'steps'->0 AS step) chosen
-CROSS JOIN LATERAL (SELECT offered->'choices'->(1-pos.i)->'bundle'->'steps'->0 AS step) other
+CROSS JOIN LATERAL (SELECT offered->'choices'->(1-pos.i)->'bundle' AS bundle,
+    offered->'choices'->(1-pos.i)->'bundle'->'steps'->0 AS step) other
 WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p.model='boundary'
   AND t.created_at>:since AND t.created_at<=:now
   AND t.source_ref IS NULL AND t.quote_ref IS NULL AND p.source_ref IS NULL AND p.quote_ref IS NULL
@@ -129,9 +164,16 @@ WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p
   AND chosen.step->>'subject'=proof->>'period_review'
   AND other.step->>'subject'=proof->>'period_review'
   AND chosen.step->'change'->>'kind'='move' AND other.step->'change'->>'kind'='move'
-  AND EXISTS (SELECT FROM jsonb_array_elements(CAST(p.presentation_state AS jsonb)->'events') e
-              WHERE e->>'event_ref'=proof->>'reply_to' AND e->>'turn'=CAST(p.turn_ref AS text)
-              AND jsonb_array_length(e->'ordered_options')=2)
+  AND offered->>'state'='pending'
+  AND CASE WHEN jsonb_typeof(offered->'choices')='array' THEN jsonb_array_length(offered->'choices')=2 ELSE false END
+  AND display.item->>'id'=CAST(c.client_ref AS text)
+  AND display.item->>'turn'=CAST(p.turn_ref AS text)
+  AND display.item->'revision'=chosen.bundle->'revision'
+  AND display.item->'revision'=other.bundle->'revision'
+  AND chosen.bundle->>'state'='pending' AND other.bundle->>'state'='pending'
+  AND other.bundle->>'owner'=:account_text AND other.bundle->>'actor'=:actor
+  AND other.bundle->>'session'=result->>'session' AND other.bundle->>'zone'=:zone
+  AND chosen.step->'schedule'=other.step->'schedule'
   AND NOT EXISTS (SELECT FROM dante.chat_turn u WHERE u.chat_ref=t.chat_ref AND u.parent_ref=t.turn_ref
                   AND u.status='completed' AND CAST(u.timeline_action AS jsonb)->>'state'='restored')
 """)
@@ -158,12 +200,18 @@ async def suggestions(
         },
     )
     groups: dict[UUID, list[Decision]] = defaultdict(list)
-    async for ref, at, target, i, start, alternative in records:
-        a, b = datetime.fromisoformat(start), datetime.fromisoformat(alternative)
+    async for ref, at, target, i, start, alternative, witness in records:
+        try:
+            if not _DisplayProof.model_validate_json(witness).matches():
+                continue
+            activity = UUID(target)
+            a, b = datetime.fromisoformat(start), datetime.fromisoformat(alternative)
+        except ValueError, TypeError:
+            continue
         left = band(a.hour * 60 + a.minute)
         right = band(b.hour * 60 + b.minute)
         if left and right and left != right and a.date() == b.date():
-            groups[UUID(target)].append(Decision(ref, a.date(), at, left, right, i))
+            groups[activity].append(Decision(ref, a.date(), at, left, right, i))
     if not groups:
         return []
     names = await db.execute(

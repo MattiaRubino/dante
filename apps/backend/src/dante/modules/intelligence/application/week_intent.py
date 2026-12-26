@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from uuid import UUID, uuid5
 
 from .timeline_intent import qualified
 
@@ -68,6 +69,11 @@ class Request:
     @property
     def protected_move(self) -> int | None:
         return next((i for i, item in enumerate(self.items) if item.if_needed), None)
+
+
+def option_ref(session: UUID, stamp: str, revision: int, starts: tuple[int | None, ...]) -> UUID:
+    """Same immutable option identity in planning, display and evidence review."""
+    return uuid5(session, repr((stamp, revision, starts)))
 
 
 def looks_like(text: str) -> bool:

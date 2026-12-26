@@ -183,6 +183,10 @@ def order(options: tuple[Alternative, ...]) -> Menu:
     if len({x.ref for x in options}) != len(options) or len({len(x.costs) for x in options}) > 1:
         raise ValueError("inconsistent alternatives")
     stable = sorted(options, key=lambda x: (x.neutral, x.ref))
+    # A proven tie contains only complete, verified alternatives with
+    # identical exact costs. Its precedence graph has no edges.
+    if comparable(options):
+        return Menu(tuple(stable), frozenset(), (), (), ())
     full = [x for x in stable if x.status == "verified" and not x.residual]
     # Compare only within the same goal and method. Calls for incomparable
     # decisions retain their owner order. Keep trade-offs for presentation.

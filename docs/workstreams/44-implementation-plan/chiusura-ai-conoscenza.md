@@ -97,7 +97,7 @@ L’ordine governa le dipendenze. I rischi di accesso, perdita di dati, doppio e
 
 Prima di ampliare il riconoscimento delle ricorrenze controllare [K45/K47](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md#serie-lunghe) e le [varianti PK123–127](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md#serie-lunghe). Il limite di 62 date locali del singolo checkpoint è distinto dal limite del parser.
 
-Per le [prove di consegna e di misura](registro.md#ritiro-finestre) distinguere l’interruzione finale attestata da una pausa, la somma per attività dal tempo personale e le finestre della decisione dalle date pianificate. Riesaminare PK106 con ripristino ammesso dal proprietario del piano.
+Per le [prove di consegna e di misura](registro.md#ritiro-finestre) distinguere l’interruzione finale attestata da una pausa, la somma per attività dal tempo personale e le finestre della decisione dalle date pianificate. Per [PK106](registro.md#prove-ripristino) mantenere la prova di ripristino del singolo spostamento e la rilettura della coppia originale anche a revisione personale invariata.
 
 Per [PK127–133](registro.md#serie-ricostruzione) separare recupero della ricevuta, ricalcolo richiesto e salvataggio personale. Ripetere la lettura dopo salto, spostamento, sostituzione del segmento e perdita dell’ultima fonte. Verificare anche la disponibilità condivisa di eventi e routine prima dello spostamento. Il caso di derivazione persistente di PK123 rimane separato.
 

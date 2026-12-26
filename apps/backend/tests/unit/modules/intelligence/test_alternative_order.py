@@ -47,6 +47,54 @@ def test_lexicographic_priority_reverses_tradeoff_without_erasing_other_plans() 
     assert time_first.verified[0].ref == a.ref
 
 
+@pytest.mark.parametrize("scale", [1, 60, 97])
+@pytest.mark.parametrize("time_first", [False, True])
+def test_extreme_alternatives_preserve_owner_cost_anchors(scale: int, time_first: bool) -> None:
+    from itertools import permutations
+
+    def plan(minutes: int, interruptions: int, position: int) -> Alternative:
+        value = Fraction(minutes, scale)
+        costs = (Bounds(value, value), exact(interruptions))
+        return Alternative(uuid7(), S, costs if time_first else costs[::-1], position)
+
+    a, b = plan(140, 2, 1), plan(150, 1, 2)
+    baseline = order((b, a))
+    assert baseline.verified == ((a, b) if time_first else (b, a))
+    assert not baseline.dominated
+    for extra in (plan(1, 10**6, 3), plan(10**6, 0, 3), plan(10**6, 10**6, 3)):
+        for supplied in permutations((a, b, extra)):
+            menu = order(supplied)
+            pair = tuple(x for x in menu.verified if x.ref != extra.ref)
+            assert pair == baseline.verified
+            assert not menu.dominated.intersection((a.ref, b.ref))
+            for item, minutes in ((a, 140), (b, 150)):
+                time = item.costs[0 if time_first else 1]
+                assert time == Bounds(Fraction(minutes, scale), Fraction(minutes, scale))
+
+
+def test_exact_equivalence_keeps_owner_order_without_pairwise_dominance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.intelligence.application import criteria
+
+    def unexpected(a: Alternative, b: Alternative) -> bool:
+        pytest.fail("pairwise comparison within a proved equivalence")
+
+    items = tuple(
+        Alternative(uuid7(), S, (exact(1), exact(140)), i % 17, ("am", "pm")[i % 2])
+        for i in range(512)
+    )
+    expected = tuple(sorted(items, key=lambda x: (x.neutral, x.ref)))
+    monkeypatch.setattr(criteria, "dominates", unexpected)
+    for source in (items, items[::-1]):
+        menu = order(source)
+        assert menu.verified == expected
+        assert not menu.dominated
+        assert not menu.conditional
+        assert not menu.partial
+        assert not menu.unavailable
+
+
 def test_overlapping_costs_and_unknown_criteria_remain_incomparable() -> None:
     a = Alternative(uuid7(), S, (Bounds(Fraction(130), Fraction(155)),), 1)
     b = replace(a, ref=uuid7(), costs=(Bounds(Fraction(120), Fraction(140)),), neutral=2)
@@ -124,3 +172,44 @@ def test_duration_report_counts_abstention_and_rejects_future_evidence() -> None
         durations((replace(forecast, evidence_through=NOW + DAY),))
     with pytest.raises(ValueError, match="duplicate"):
         durations((forecast, forecast))
+
+
+def test_duration_comparison_exposes_abstention_on_difficult_units() -> None:
+    from dante.modules.intelligence.application.adaptation_review import compare_durations
+
+    easy = Forecast(uuid7(), NOW, NOW - DAY, NOW + DAY, Fraction(25), Fraction(25))
+    hard = replace(easy, decision=uuid7(), minutes=Fraction(30), actual=Fraction(90))
+    better = replace(easy, decision=uuid7(), minutes=Fraction(50), actual=Fraction(40))
+    reference = (easy, hard, better)
+    selective = (replace(hard, minutes=None), replace(better, minutes=Fraction(30)), easy)
+    result = compare_durations(reference, selective)
+    assert result.reference.coverage == 1
+    assert result.candidate.coverage == Fraction(2, 3)
+    assert result.reference.mean_absolute_error == Fraction(70, 3)
+    assert result.candidate.mean_absolute_error == 5
+    assert result.common_reference.eligible == 2
+    assert (
+        result.common_reference.mean_absolute_error == result.common_candidate.mean_absolute_error
+    )
+    assert result.common_reference.underestimated == 0
+    assert result.common_candidate.underestimation_rate == Fraction(1, 2)
+    assert result.common_candidate.mean_shortfall == 10
+    assert result == compare_durations(tuple(reversed(reference)), tuple(reversed(selective)))
+    no_prediction = compare_durations(reference, tuple(replace(r, minutes=None) for r in reference))
+    assert no_prediction.candidate.coverage == 0
+    assert no_prediction.common_candidate.eligible == 0
+    assert no_prediction.common_reference.mean_absolute_error is None
+    assert no_prediction.candidate.underestimation_rate is None
+    assert no_prediction.candidate.mean_shortfall is None
+    assert compare_durations((), ()).reference.coverage is None
+
+    for other in (
+        selective[:-1],
+        (*selective, hard),
+        (*selective[:-1], replace(easy, actual=Fraction(26))),
+        (*selective[:-1], replace(easy, predicted=NOW + timedelta(seconds=1))),
+        (*selective[:-1], replace(easy, observed_at=NOW + 2 * DAY)),
+        (*selective[:-1], replace(easy, evidence_through=NOW + DAY)),
+    ):
+        with pytest.raises(ValueError, match=r"unpaired|duplicate|future"):
+            compare_durations(reference, other)

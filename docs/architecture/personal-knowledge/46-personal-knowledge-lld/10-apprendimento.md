@@ -20,9 +20,13 @@ Comportamento letto in [period_choices](https://github.com/MattiaRubino/dante/bl
 4. Entrambe le posizioni osservate e almeno una medesima coppia in entrambi gli ordini. Mattina prima rispetto a sera e mattina seconda rispetto a pomeriggio non bastano. Sopprimere se esiste livello di fascia attuale o impostazione futura pertinente oppure fascia esclusa.
 5. Mostrare ipotesi legata alla base verificabile. Alla conferma ricostruire la base e validare il riepilogo. Se mutata, non applicare quella proposta. Adozione della sola fascia base. Il rifiuto attuale copre tutte le attività. La granularità alternativa rimane D3.
 
+Per la coppia settimanale ricostruire i due identificativi nello stesso ordine della presentazione, usando sessione, impronta della proposta, revisione e partenze dei rispettivi piani. Il riscontro indicato dalla risposta deve essere unico e riferirsi alla conversazione e al turno di anteprima. I due piani riguardano lo stesso calendario e la stessa attività. Scartare anche una coppia della lunghezza corretta se invertita, duplicata o sostituita. Dopo il ripristino ammesso dal proprietario del piano, riesaminare la proposta anche a revisione personale invariata.
+
 ## K37 · Tenere separato il confronto E2
 
 [choices](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/intelligence/application/choices.py#L115-L245) verifica attore e destinatario, vista e riscontro, opzioni effettivamente esposte, selezione manuale, fattibilità, indipendenza, firma di comparabilità e assenza di preselezione. Rifiutare voti derivati da automazioni, trascinamenti obbligati o risposte senza prova di esposizione. Un ritiro invalida la base. Non convertire il conteggio K36 in voti E2.
+
+Usare l’istante rettificato della scelta. Il limite storico esclude l’estremo iniziale e include quello finale. Il permesso decorre invece dal suo istante iniziale incluso. Applicare separatamente i due vincoli anche quando coincidono. Prima della decorrenza restituire l’ordine neutro senza leggere lo storico. Nella verifica successiva una decisione anteriore alla decorrenza rimane fuori dal denominatore e dalle astensioni.
 
 Per la direzione binaria contare A e B indipendenti. Con n voti e vantaggio assoluto v, richiedere minimi qualificati di episodi e periodi, segno non nullo, v ≥ n × margine, e v−1 ≥ (n−1) × margine. Verificare vantaggio positivo in ciascuna posizione, assenza di periodo contrario e margine conservato togliendo ciascun periodo. Con 5 contro 1 tutti esposti nello stesso ordine restare neutrali. Riesaminare autorizzazione e base alla consegna. Per più opzioni applicare il criterio già definito in C11-04, senza ordinare coppie potenzialmente cicliche.
 
@@ -36,6 +40,8 @@ Separare per tempo di ricezione la storia dall’insieme successivo, senza radic
 | Proposta | Ammissibili, mostrate, ignorate, accettate, rettificate, rifiutate, ripresentazioni dopo veto | Anche una ripresentazione vietata o un’autopromozione |
 | E2 | Stesso insieme binario, accordi neutri e adattati, vantaggi e perdite discordanti, non supportati, astensioni, strati per periodo e posizione | Nessuna politica approvata, vantaggio instabile o alterazione dei vincoli |
 | Integrità | Ritiri rispettati, duplicati, radici contaminate, azioni fuori scopo | Violazione confermata. Spegnere l’uso dipendente e ricostruire |
+
+Per le durate richiedere gli stessi identificativi, gli stessi istanti di previsione e osservazione e lo stesso esito. Dichiarare ogni astensione. Un caso mancante invalida il confronto. Calcolare la copertura su tutti gli ammissibili, la frequenza di sottostima sulle previsioni e lo scarto medio sulle sole sottostime. Un denominatore nullo lascia la misura indeterminata. Ripetere il confronto sulle unità previste da entrambi. Per E2 distinguere i due versi del disaccordo anche in ciascuna combinazione di periodo e posizione iniziale.
 
 Prima di qualsiasi prova successiva fissare popolazione, riferimento, copertura minima, differenza utile, tolleranza alle regressioni e regola di ritorno. In assenza di tali condizioni nessuna promozione. Analisi per unità indipendenti, mantenendo separate le ripetizioni dello stesso individuo dalle evidenze di generalità. Nessuna raccolta supplementare implicita per produrre queste misure.
 
