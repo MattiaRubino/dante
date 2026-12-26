@@ -11,7 +11,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.modules.intelligence.application.change_intent import Change
@@ -32,7 +32,9 @@ from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
 from dante.platform.database.mappings.chat import ActivityPreferenceRow, ChatTurnRow
+from dante.platform.database.titles import title_expression
 from dante.platform.time import local_day_utc_bounds, resolve_local_time
+from dante.platform.titles import title_key
 
 from . import changes, occurrence_move
 from .access import require_interactive
@@ -142,7 +144,7 @@ async def _civil_rules(
                     .where(
                         Activity.self_person_ref == run.actor,
                         Activity.retired_at.is_(None),
-                        func.lower(Activity.title) == func.lower(item.title),
+                        title_expression(Activity.title) == title_expression(item.title),
                     )
                     .limit(2)
                 )
@@ -162,7 +164,7 @@ async def _civil_rules(
                 .where(
                     Activity.self_person_ref == run.actor,
                     Activity.retired_at.is_(None),
-                    func.lower(Activity.title) == func.lower(item.title),
+                    title_expression(Activity.title) == title_expression(item.title),
                     ActivityPreferenceRow.account_ref == owner.account_ref,
                     ActivityPreferenceRow.self_person_ref == run.actor,
                     ActivityPreferenceRow.disposition == "EXCLUDE",
@@ -291,7 +293,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
                 [
                     x
                     for x in rows
-                    if hasattr(x, "activity_ref") and x.title.casefold() == item.title.casefold()
+                    if hasattr(x, "activity_ref") and title_key(x.title) == title_key(item.title)
                 ]
             )
             if not isinstance(
@@ -338,7 +340,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
             original=origin if item.source else None,
             after=item.after,
             focused=item.focused,
-            recovery=item.title.casefold() if item.recovery else "",
+            recovery=title_key(item.title) if item.recovery else "",
             allowed=(
                 ((item.source - request.first).days,)
                 if item.single_instance and item.source
@@ -927,7 +929,7 @@ async def confirm(
     require(len(selected) == len(bundle.steps))
     for command, step in zip(selected, bundle.steps, strict=True):
         require(
-            command.title.casefold() == step.change.title.casefold()
+            title_key(command.title) == title_key(step.change.title)
             and command.model_copy(update={"title": step.change.title}) == step.change
         )
     if snap.instance is not None and selected[0].kind == "move":

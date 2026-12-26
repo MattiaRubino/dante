@@ -1715,6 +1715,9 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
         "count_series",
         "rollback_series",
         "stale_series",
+        "stale_event_series",
+        "unrelated_series",
+        "other_series_kind",
         "event",
         "schedule",
         "details",
@@ -2073,6 +2076,9 @@ async def test_calendar_edits_verify_every_receipt(
             "civil_series",
             "count_series",
             "stale_series",
+            "stale_event_series",
+            "unrelated_series",
+            "other_series_kind",
         }:
             from dante.modules.chat.change_basis import Bundle
             from dante.modules.temporal.occurrence import (
@@ -2114,20 +2120,38 @@ async def test_calendar_edits_verify_every_receipt(
                     "Crea routine Lingua ogni settimana dal 2092-02-29 alle 18 per un anno"
                 )
                 assert inventory() == before
+            if case == "stale_event_series":
+                request = request.replace("routine", "evento ricorrente")
             preview = await send(request)
             assert str(last) in preview, preview
             assert f"x {count} " in preview
             if case == "civil_series":
                 assert "Fine esclusa 2096-01-04" in preview
             assert inventory() == before
-            if case == "stale_series":
+            if case in {
+                "stale_series",
+                "stale_event_series",
+                "unrelated_series",
+                "other_series_kind",
+            }:
                 old_key, old_parent = key, parent
                 key, parent = uuid4(), None
-                await apply(request.replace("10 volte", "3 volte"), "Confermo serie")
+                other = request.replace("10 volte", "3 volte")
+                if case == "unrelated_series":
+                    other = other.replace("Lingua", "Cinema")
+                elif case == "other_series_kind":
+                    other = other.replace("routine", "evento ricorrente")
+                elif case == "stale_event_series":
+                    other = other.replace("Lingua", "LINGUA")
+                await apply(other, "Confermo serie")
                 current = inventory()
                 key, parent = old_key, old_parent
-                assert "Nessuna modifica" in await send("Confermo serie")
-                assert inventory() == current
+                if case.startswith("stale_"):
+                    assert "Nessuna modifica" in await send("Confermo serie")
+                    assert inventory() == current
+                    assert "Timeline aggiornata" in await apply(request, "Confermo serie")
+                else:
+                    assert "Timeline aggiornata" in await send("Confermo serie", changed=True)
                 return
             if case == "rollback_series":
                 native = OccurrenceApplication.checkpoint

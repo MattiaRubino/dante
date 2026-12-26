@@ -101,6 +101,8 @@ Per le [serie esistenti](registro.md#serie-esistenti) ripetere dichiarazione, sc
 
 Per [misure e prove](registro.md#misure-e-prove) ripetere la lettura mensile anche con sovrapposizioni fra attività, ora ripetuta, correzione, ritiro e cronologia. Per PK34–46/54/58/60/69/74–78 separare ingressi nativi, verifiche dei contratti e strumenti futuri. Ripetere i calcoli dopo riordino, riconsegna e ritiro dei permessi. Verificare il perimetro di ciascuna riga nel registro.
 
+Per [fonti, identità e rettifiche](registro.md#fonti-identita) verificare i titoli equivalenti e quelli distinti in lettura, proposta, scrittura e ricerca. Confrontare la conferma in due conversazioni e il reinvio dello stesso comando. Per PK41/42/44/59/62/67/80–89 distinguere dati PostgreSQL e contratti sintetici. Verificare conflitti anche transitivi e a consegna invertita. Non dedurre dalla proiezione la disponibilità di un archivio di riconciliazioni.
+
 Per il [confine di transazione](registro.md#confine-transazione) verificare anche la prima istruzione differita dopo la scadenza del punto di ripristino, il rollback della ricevuta e la conferma arrivata dalla sessione errata per prima. Per PK123 applicare [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k45) distinguendo stato dell’agenda e preferenza autonoma.
 
 Per le [versioni presentate](registro.md#versioni-presentate) cambiare separatamente sessione, superficie, ordine, revisione, zona e disponibilità. Verificare anche la variante con serie nativa, una base senza durata e le transizioni in date diverse. Confrontare l’esito sia con gli intervalli effettivi sia con la memoria delle scelte. Una nuova vista da sola non equivale a una decisione.

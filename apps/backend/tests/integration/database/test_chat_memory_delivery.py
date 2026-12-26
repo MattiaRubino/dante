@@ -2339,3 +2339,55 @@ async def test_series_read_after_lost_confirmation_recomputes_only_the_authorize
             assert not turn.activity_options
             assert marker not in (turn.answer or "")
             assert second_marker not in (turn.answer or "")
+
+
+@pytest.mark.parametrize("kind", ["routine", "evento ricorrente"])
+async def test_series_concurrent_distinct_previews_recheck_inventory(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    import asyncio
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with clients(scene) as (first, second):
+
+        async def preview(client: httpx2.AsyncClient, name: str, count: int) -> ChatSend:
+            receipt, answer = await exchange_turn(
+                client,
+                message(f"Crea {kind} {name} ogni giorno dal 2090-03-07 alle 12 per {count} volte"),
+            )
+            assert f"x {count} " in answer
+            return message("Confermo serie", receipt)
+
+        left = await preview(first, "Straße", 3)
+        right = await preview(second, "STRASSE", 5)
+        assert left.id != right.id
+
+        async def send(client: httpx2.AsyncClient, cmd: ChatSend) -> ChatReceipt | None:
+            response = await client.post("chat/send", json=cmd.model_dump(mode="json"))
+            if response.status_code == 409:
+                assert response.json()["code"] == "chat.conflict"
+                return None
+            assert response.status_code == 200, response.text
+            return ChatReceipt.model_validate(response.json())
+
+        # Overlapping SERIALIZABLE snapshots may abort one transaction before it
+        # can retain a receipt. A later snapshot can commit a refusal directly.
+        results = await asyncio.gather(send(first, left), send(second, right))
+        assert sum(r.timeline_changed for r in results if r) == 1
+        for client, cmd, prior in zip((first, second), (left, right), results, strict=True):
+            retry = await send(client, cmd)
+            assert retry
+            if prior:
+                assert retry == prior
+            else:
+                assert not retry.timeline_changed
+                assert await send(client, cmd) == retry
+            if not retry.timeline_changed:
+                page = await client.post("chat/window", json={"id": str(cmd.id)})
+                assert "Nessuna modifica" in page.json()["turns"][-1]["answer"]
+        with scene.admin() as conn:
+            assert conn.execute("""SELECT count(*), count(DISTINCT source_native_ref)
+                FROM dante.occurrence_generation""").fetchone() == (
+                3 if results[0] and results[0].timeline_changed else 5,
+                1,
+            )

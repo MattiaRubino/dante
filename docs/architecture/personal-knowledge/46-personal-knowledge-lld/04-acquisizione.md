@@ -66,6 +66,8 @@ Tutti i riferimenti devono essere verificati nel perimetro della persona. Una st
 
 ## K15 · Ingresso strutturato dai Mondi
 
+Per [Programma e Percorso](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) il produttore attesta la versione effettivamente assegnata e l’identità dell’esecuzione, oppure tappa, criterio e prova. La sessione si rilegge alla fonte anche dopo una correzione. L’aggiunta o lo spostamento di un appuntamento non modifica un traguardo già attestato senza data. Una misura puntuale sulla persona richiede il soggetto verificato, la versione corrente e lo scopo locale D5. Il solo punto non dimostra un vincolo valido per un intervallo.
+
 Per un futuro strumento, il contratto minimo del proprietario espone cinque capacità logiche. Non richiede chiamate HTTP fra moduli dello stesso processo.
 
 1. Descrivere i campi disponibili e le versioni applicabili al caso d’uso. Se lo strumento è in bozza o è una vista, non generare una nuova osservazione personale dal rendering.

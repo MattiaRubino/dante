@@ -2327,3 +2327,349 @@ async def test_manual_producer_versions_with_dialogue_and_model_disabled(
             pending.add(versions)
         assert counts() == before
         transport.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("title", "alias"), [("Caffè", "CAFFE\u0300"), ("Straße", "STRASSE"), ("Σίσυφος", "ΣΊΣΥΦΟΣ")]
+)
+async def test_equivalent_titles_require_current_personal_choice(
+    scene: Scenario, title: str, alias: str
+) -> None:
+    from dante.modules.chat.activity_time import matching
+
+    actor = scene.ctx.self_person_ref
+
+    async def add(label: str, days: int) -> UUID:
+        result = await TemporalAuthoringApplication(scene.factory).create_activity(
+            self_person_ref=actor,
+            operation_id=f"equivalent:{days}",
+            title=label,
+            placement=AbsoluteIntervalPlacement(
+                starts_at=START + days * DAY, ends_at=END + days * DAY
+            ),
+            planned_slices=(),
+            planned_slice_names=(),
+            session_capture_mode="record_and_live",
+        )
+        return result.item.subject_native_ref
+
+    first = await add(title, 0)
+    async with scene.factory.begin() as db:
+        assert await matching(db, scene.ctx, alias) == (first,)
+    second = await add(alias, 1)
+    async with scene.factory.begin() as db:
+        assert set(await matching(db, scene.ctx, title)) == {first, second}
+    key = uuid7()
+    await ask_time(scene, key, f"Quanto tempo ho registrato per {alias} a gennaio 2026?")
+    page = await time_window(scene, key)
+    assert page.turns[-1].activity_options == ["2026-01-07 · 10:00", "2026-01-08 · 10:00"]
+    await add(title, 2)
+    stale = await time_window(scene, key)
+    assert not stale.turns[-1].activity_options
+    assert "min" not in (stale.turns[-1].answer or "")
+
+
+async def test_assigned_execution_tracks_only_the_original_native_recording(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory import contributions as c
+    from dante.modules.memory import linked_sources as links
+
+    actor = scene.ctx.self_person_ref
+    activity = await create(scene, "assignment:activity")
+    sessions = SessionApplication(scene.factory)
+    result = await sessions.record_manual(
+        self_person_ref=actor,
+        operation_id="assignment:record",
+        activity_ref=activity,
+        started_at=START,
+        ended_at=END,
+    )
+    async with scene.factory.begin() as db:
+        owner = await locked(db, scene.ctx)
+        scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
+    assigned = uuid7()
+    link = links.Assignment(
+        scope, uuid7(), uuid7(), assigned, uuid7(), activity, result.session_ref, uuid7()
+    )
+    # Only the future program owner is simulated. A new template does not reassign the past.
+    catalog = {link.execution: link}
+    templates = {link.program: assigned}
+
+    async def read(ref: links.Assignment) -> links.Execution | None:
+        async with scene.factory.begin() as db:
+            return await links.execution(
+                db,
+                scene.ctx,
+                scope,
+                ref,
+                current=lambda record: catalog.get(record.execution) == record,
+            )
+
+    initial = await read(link)
+    assert initial
+    assert initial.recording.amount == 60 * MIN
+    templates[link.program] = uuid7()
+    assert templates[link.program] != initial.assignment.assigned_version
+    assert await read(link) == initial
+    with pytest.raises(PermissionError):
+        await read(replace(link, assigned_version=templates[link.program]))
+    await sessions.write_editor(
+        self_person_ref=actor,
+        operation_id="assignment:correct",
+        activity_ref=activity,
+        planned_schedule_ref=None,
+        session_ref=result.session_ref,
+        expected_material_state_ref=result.timing_material_state_ref,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[(START + 7 * MIN, START + 19 * MIN)],
+    )
+    revised = await read(link)
+    assert revised
+    assert revised.assignment == initial.assignment
+    assert revised.recording.root == initial.recording.root
+    assert revised.recording.revision != initial.recording.revision
+    assert revised.recording.amount == 48 * MIN
+    assert revised.recording.maximum is c.Use.NATIVE
+    other = replace(link, execution=uuid7(), session=uuid7())
+    catalog[other.execution] = other
+    assert await read(other) is None
+    del catalog[link.execution]
+    with pytest.raises(PermissionError):
+        await read(link)
+    with scene.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.activity_preference").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM dante.memory_receipt").fetchone() == (0,)
+
+
+async def test_undated_milestone_is_independent_of_native_appointment(scene: Scenario) -> None:
+    from dante.modules.memory import contributions as c
+    from dante.modules.memory import linked_sources as links
+    from dante.modules.temporal.schedule import TemporalScheduleApplication
+
+    actor = scene.ctx.self_person_ref
+    async with scene.factory.begin() as db:
+        owner = await locked(db, scene.ctx)
+        scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
+    step = links.Milestone(scope, uuid7(), uuid7(), uuid7(), uuid7(), uuid7(), True, None)
+    event: UUID | None = None
+
+    async def read() -> links.Checkpoint:
+        async with scene.factory.begin() as db:
+            return await links.checkpoint(
+                db,
+                scene.ctx,
+                scope,
+                step,
+                event=event,
+                current=lambda candidate, subject: candidate == step and subject == event,
+            )
+
+    original = await read()
+    assert original.participation is None
+    created = await TemporalAuthoringApplication(scene.factory).create_event(
+        self_person_ref=actor,
+        operation_id="path:create",
+        title="Laboratorio",
+        placement=AbsoluteIntervalPlacement(starts_at=START, ends_at=END),
+    )
+    event = created.item.subject_native_ref
+    before = await read()
+    schedule = created.schedule
+    assert schedule
+    moved = await TemporalScheduleApplication(scene.factory).revise_schedule(
+        self_person_ref=actor,
+        operation_id="path:move",
+        schedule_ref=schedule.schedule_ref,
+        expected_material_state_ref=schedule.material_state_ref,
+        placement=AbsoluteIntervalPlacement(starts_at=START + DAY, ends_at=END + DAY),
+    )
+    assert moved.material_state_ref != schedule.material_state_ref
+    after = await read()
+    assert before == after
+    assert after.milestone == original.milestone
+    assert after.milestone.when is None
+    assert after.participation == c.Participation(None, None, None, None)
+    decisions = iter([True, False])
+    async with scene.factory.begin() as db:
+        with pytest.raises(PermissionError):
+            await links.checkpoint(
+                db, scene.ctx, scope, step, event=event, current=lambda *_: next(decisions)
+            )
+
+
+async def test_protected_point_needs_the_current_self_and_local_proposal_permission(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory import contributions as c
+    from dante.modules.memory import health_constraints as policy
+    from dante.modules.memory import health_permission as permissions
+    from dante.modules.memory import linked_sources as links
+    from dante.modules.memory.owner import MemoryConflictError
+    from dante.modules.memory.source_identity import Key, Kind
+
+    actor = scene.ctx.self_person_ref
+    me = Key(Kind.PERSON, uuid7(), actor, uuid7())
+    async with scene.factory.begin() as db:
+        owner = await locked(db, scene.ctx)
+        scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
+    field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.OBSERVED, "kg")
+    grant = c.ToolGrant(scope, frozenset({field}))
+    point = links.PersonalPoint(scope, me, actor, field, uuid7(), START)
+    proposal = policy.Proposal(uuid7(), uuid7(), point.revision, START, END)
+    reads = []
+
+    def current(value: links.PersonalPoint) -> bool:
+        reads.append(value.revision)
+        return value == point
+
+    async def assess(value: links.PersonalPoint, recipient: str = "self") -> policy.Result:
+        async with scene.factory.begin() as db:
+            return await links.protected_point(
+                db,
+                scene.ctx,
+                scope,
+                3600,
+                proposal,
+                value,
+                owner=me,
+                grant=grant,
+                current=current,
+                purpose="health_proposals",
+                recipient=recipient,
+            )
+
+    with pytest.raises(MemoryConflictError):
+        await assess(point)
+    command = permissions.HealthPermissionChoice(
+        request=uuid7(),
+        expected=None,
+        purpose="health_proposals",
+        notice_version=1,
+        decision="grant",
+        confirm_erasure=False,
+    )
+    async with scene.factory.begin() as db:
+        permission = await permissions.decide(db, scene.ctx, command, START)
+    assert permission.revision
+    proposal = replace(proposal, permission=permission.revision)
+    for wrong in (
+        None,
+        replace(me, native=uuid7()),
+        replace(me, incarnation=uuid7()),
+        replace(me, kind=Kind.ITEM),
+        replace(me, kind=Kind.MODEL),
+    ):
+        assert await assess(replace(point, subject=wrong)) == "RESTRICTED"
+    assert await assess(replace(point, author=uuid7())) == "RESTRICTED"
+    assert await assess(point, "model") == "RESTRICTED"
+    assert not reads
+    assert await assess(point) == "NO_APPLICABLE_RULE"
+    assert reads == [point.revision, point.revision]
+    async with scene.factory.begin() as db:
+        await permissions.decide(
+            db,
+            scene.ctx,
+            command.model_copy(
+                update={"request": uuid7(), "expected": permission.revision, "decision": "pause"}
+            ),
+            END,
+        )
+    with pytest.raises(MemoryConflictError):
+        await assess(point)
+    assert len(reads) == 2
+    with scene.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.memory_health_statement").fetchone() == (0,)
+
+
+async def test_selected_reference_does_not_name_a_target_in_another_chat(scene: Scenario) -> None:
+    first = await create(scene, "selection:first")
+    await create(scene, "selection:second", START + DAY)
+    await SessionApplication(scene.factory).record_manual(
+        self_person_ref=scene.ctx.self_person_ref,
+        operation_id="selection:record",
+        activity_ref=first,
+        started_at=START,
+        ended_at=START + 38 * MIN,
+    )
+    left, right = uuid7(), uuid7()
+    question = "Quanto tempo ho registrato per Focus a gennaio 2026?"
+    await ask_time(scene, left, question)
+    prompt = await time_window(scene, left)
+    choices = prompt.turns[-1].activity_options
+    assert choices
+    await ask_time(scene, left, choices[0], prompt.head)
+    chosen = await time_window(scene, left)
+    assert "38 min" in (chosen.turns[-1].answer or "")
+    await ask_time(scene, right, question)
+    repeated = await time_window(scene, right)
+    assert repeated.turns[-1].activity_options == choices
+    assert "38 min" not in repeated.model_dump_json()
+    with scene.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.activity_preference").fetchone() == (0,)
+
+
+async def test_source_links_cannot_merge_distinct_recordings_or_remove_native_evidence(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory import contributions as c
+    from dante.modules.memory.source_identity import Card, Cut, Key, Kind, Link, References
+    from dante.modules.temporal.recording_evidence import recordings
+
+    first = await create(scene, "link:first")
+    second = await create(scene, "link:second", START + DAY)
+    actor = scene.ctx.self_person_ref
+    for i, ref in enumerate((first, second)):
+        await SessionApplication(scene.factory).record_manual(
+            self_person_ref=actor,
+            operation_id=f"link:record:{i}",
+            activity_ref=ref,
+            started_at=START + i * DAY,
+            ended_at=END + i * DAY,
+        )
+
+    async def read() -> tuple[c.Duration, c.Duration]:
+        async with scene.factory.begin() as db:
+            cut = await recordings(db, scene.ctx, frozenset({first, second}))
+            return c.sessions(scope, cut, first)[0], c.sessions(scope, cut, second)[0]
+
+    async with scene.factory.begin() as db:
+        owner = await locked(db, scene.ctx)
+        scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
+    left, right = await read()
+    producer = uuid7()
+    view = Cut(scope, uuid7(), uuid7(), True)
+
+    def native(duration: c.Duration) -> Card:
+        assert isinstance(duration.revision, UUID)
+        ref = duration.root[0]
+        return Card(view, Key(Kind.SESSION, producer, ref, ref), duration.revision, ())
+
+    a, candidate = native(left), native(right)
+    b, d = (Card(view, Key(Kind.SESSION, uuid7(), uuid7(), uuid7()), uuid7(), ()) for _ in range(2))
+    proof = uuid7()
+
+    def link(x: Card, y: Card, same: bool = True) -> Link:
+        return Link(view, uuid7(), x.key, y.key, same, frozenset({proof}))
+
+    def project(*links: Link) -> References:
+        return References(
+            view,
+            (a, b, candidate, d),
+            links,
+            evidence=frozenset({proof}),
+            current=lambda active: active == view,
+            limit=12,
+        )
+
+    veto = link(a, candidate, False)
+    ab = link(a, b)
+    with pytest.raises(ValueError, match="veto"):
+        project(ab, link(b, candidate), veto)
+    remaining = (link(a, d), link(d, b), veto)
+    assert project(ab, *remaining).path(a.key, b.key) == (a.key, b.key)
+    after = project(*remaining)
+    assert after.path(a.key, b.key) == (a.key, d.key, b.key)
+    assert not after.path(a.key, candidate.key)
+    assert await read() == (left, right)

@@ -3,6 +3,7 @@
 from dante.modules.intelligence.application.change_intent import Change
 from dante.modules.temporal.plan_dependency import PlanDependencyApplication
 from dante.modules.temporal.plan_work import PlanWorkApplication
+from dante.platform.titles import title_key
 
 from .change_basis import Run, Step, require, unique
 from .preferences import literal
@@ -15,11 +16,11 @@ async def dependency(run: Run, c: Change) -> Step:
         [
             p
             for p in await source.list(self_person_ref=run.actor)
-            if p.title.casefold() == c.title.casefold()
+            if title_key(p.title) == title_key(c.title)
         ]
     )
-    first = unique([x for x in plan.steps if x.title.casefold() == c.value.casefold()])
-    last = unique([x for x in plan.steps if x.title.casefold() == c.dependent.casefold()])
+    first = unique([x for x in plan.steps if title_key(x.title) == title_key(c.value)])
+    last = unique([x for x in plan.steps if title_key(x.title) == title_key(c.dependent)])
     require(first.activity_ref and last.activity_ref and first.activity_ref != last.activity_ref)
     edges = await graph.list(self_person_ref=run.actor, plan_ref=plan.plan_ref)
     pair = [

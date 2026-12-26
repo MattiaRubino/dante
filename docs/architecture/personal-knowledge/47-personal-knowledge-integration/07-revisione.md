@@ -37,6 +37,8 @@ Le ancore storiche nel 43 continuano a indirizzare il lettore alla regola condiv
 
 ## 2. Cosa esiste e dove si interrompe il percorso
 
+[Fonti, identità e rettifiche](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) distingue la verifica HTTP e PostgreSQL delle anteprime e dei nomi dal raccordo con i produttori dei Mondi. Il controllo puntuale D5 verifica l’autorizzazione nativa senza acquisire valori clinici. Le associazioni esterne restano simulate. La prova del percorso alternativo riguarda il risultato interno. Restano da qualificare la spiegazione all’utente, le scritture concorrenti di riconciliazione e il ritiro sugli indici persistenti.
+
 [Misure e prove](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) distingue la rilettura mensile raggiungibile in Home dalle letture interne di partecipazione e obiettivi. Gli strumenti di un Mondo, la prova individuale di presenza e i parziali esterni sono simulati. Il riscontro PostgreSQL riguarda i dati nativi. Nessuna di queste prove attiva un produttore esterno.
 
 | Confine | Riscontro verificabile | Lacuna da chiudere prima di dichiarare la capacità |

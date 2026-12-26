@@ -17,6 +17,8 @@ Il [modello logico storico](https://github.com/MattiaRubino/dante/blob/e03d12949
 
 ## Quali collegamenti servono
 
+Nel [perimetro esercitato](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) un titolo con le stesse lettere e gli stessi accenti conserva il proprio significato indipendentemente dalla codifica Unicode. Una ricerca più larga può proporre candidati, ma non autorizza un’attribuzione. La scelta puntuale rimane legata alla singola menzione. Un collegamento fra viste non assegna la proprietà di un bene e non moltiplica gli episodi.
+
 | Relazione | Direzione e limiti | Impiego |
 |---|---|---|
 | Alias | Etichetta verso referente entro lingua, ambito e periodo. Omonimia possibile | Ricerca e presentazione |

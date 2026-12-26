@@ -63,13 +63,16 @@ WITH candidates AS MATERIALIZED (
   SELECT r.routine_ref AS ref,'routine' AS kind,r.title
   FROM dante.list_self_routines(:person) r
   WHERE :routine AND r.lifecycle_state='active'
-    AND lower(regexp_replace(trim(r.title),'[[:space:]]+',' ','g'))=lower(:name)
+    AND normalize(casefold(normalize(regexp_replace(trim(r.title),'[[:space:]]+',' ','g')) COLLATE "pg_unicode_fast"))
+      = normalize(casefold(normalize(CAST(:name AS text)) COLLATE "pg_unicode_fast"))
   UNION ALL
   SELECT e.event_ref, 'event', e.title FROM dante.event_expectation e
   WHERE :event AND e.self_person_ref=:person
-    AND lower(regexp_replace(trim(e.title),'[[:space:]]+',' ','g'))=lower(:name)
+    AND normalize(casefold(normalize(regexp_replace(trim(e.title),'[[:space:]]+',' ','g')) COLLATE "pg_unicode_fast"))
+      = normalize(casefold(normalize(CAST(:name AS text)) COLLATE "pg_unicode_fast"))
 )
-SELECT c.ref,c.kind,c.title,s.material_state_ref FROM candidates c
+SELECT c.ref,c.kind,CASE WHEN CAST(:maximum AS integer) IS NOT NULL THEN c.title END AS title,
+       s.material_state_ref FROM candidates c
 CROSS JOIN LATERAL (
     SELECT material_state_ref, effective_from_date,effective_from_instant
     FROM dante.get_self_routine_recurrence(:person,c.ref) WHERE c.kind='routine'
@@ -80,8 +83,29 @@ CROSS JOIN LATERAL (
 WHERE s.material_state_ref IS NOT NULL AND (CAST(:ref AS uuid) IS NULL OR c.ref=CAST(:ref AS uuid)) AND
     (CAST(:day AS date) IS NULL OR coalesce(s.effective_from_date,
         (s.effective_from_instant AT TIME ZONE :zone)::date)=CAST(:day AS date))
-LIMIT 2
+ORDER BY c.ref,c.kind
+LIMIT CAST(:maximum AS integer)
 """)
+
+
+async def versions(
+    db: AsyncSession, person: UUID, title: str, kind: SeriesKind, zone: str
+) -> tuple[tuple[UUID, UUID], ...]:
+    """Full native identity set for a creation preview, not a truncated candidate list."""
+    rows = await db.execute(
+        _MATCH,
+        {
+            "person": person,
+            "maximum": None,
+            "name": " ".join(title.split()),
+            "routine": kind == "routine",
+            "event": kind == "event",
+            "ref": None,
+            "day": None,
+            "zone": zone,
+        },
+    )
+    return tuple((row.ref, row.material_state_ref) for row in rows)
 
 
 async def matching(
@@ -93,6 +117,7 @@ async def matching(
         _MATCH,
         {
             "person": person,
+            "maximum": 2,
             "name": name.title,
             "ref": ref,
             "routine": name.kind != "event",
@@ -128,7 +153,7 @@ WITH fields AS MATERIALIZED (
     SELECT ref,kind,title,retired,
            least(min(since_at) FILTER (WHERE since_at>:at),min(ends_at)) AS boundary
       FROM fields JOIN names USING(ref,kind)
-     WHERE :term='' OR strpos(lower(regexp_replace(title,'[[:space:]]+',' ','g')),:term)>0
+     WHERE :term='' OR strpos(normalize(casefold(normalize(regexp_replace(title,'[[:space:]]+',' ','g')) COLLATE "pg_unicode_fast")),normalize(casefold(normalize(CAST(:term AS text)) COLLATE "pg_unicode_fast")))>0
      GROUP BY ref,kind,title,retired
 ), checked AS (
     SELECT *, min(boundary) OVER () AS next_change FROM items

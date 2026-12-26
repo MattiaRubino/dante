@@ -79,6 +79,8 @@ Una notifica accorpata basta per una vista di stato corrente se il proprietario 
 
 ## 5. Rilettura coerente e recupero
 
+Nel [lettore AI](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) il controllo della coppia definizione e interprete si applica ai dati interpretati. I fatti nativi rimangono separati. Alla ripartenza si elaborano solo contributi attualmente autorizzati. Un vecchio record non acquisisce un nuovo significato perché è stato riconsegnato in una pagina recente.
+
 1. Aprire una generazione di lavoro separata dalla vista pubblicata. Acquisire per ogni fonte un confine verificabile e il riferimento alla politica corrente. Una versione solo per oggetto non dimostra l’assenza di oggetti aggiunti alla pagina successiva.
 2. Scorrere le pagine sullo stesso insieme ordinato, con cursore opaco legato a persona, filtro e revisione. Conservare avanzamento provvisorio separato dal cursore completo. Se il produttore non può garantire stabilità, ripartire su nuova base entro budget.
 3. Rappresentare anche eliminazioni e uscite dal perimetro. Rigiocare le variazioni successive al punto di partenza con deduplicazione. Per una finestra di tempo considerare gli estremi pre e post correzione.

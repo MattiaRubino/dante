@@ -13,6 +13,7 @@ from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.temporal.availability_guard import lock_roots
 from dante.modules.temporal.recorded_total import recorded_total
 from dante.platform.time import classify_local_time, local_day_utc_bounds
+from dante.platform.titles import title_key
 
 from .temporal_gateway import placement
 from .timeline_checks import window
@@ -79,7 +80,7 @@ def month_change(text: str) -> MonthChange | None:
         r"(?:correggi il totale (?:a|ad|per)|il totale (?:però |pero )?era di|"
         r"(?:correct|change) the total to|(?:actually,? )?the total was for) "
         r"([a-z]+)(?: (?:del )?([0-9]{4}))?",
-        " ".join(text.casefold().split()).removesuffix("."),
+        " ".join(title_key(text).split()).removesuffix("."),
     )
     if not match or not (month := month_number(match[1])):
         return None
@@ -90,7 +91,7 @@ def month_change(text: str) -> MonthChange | None:
 
 
 def recognize(text: str, today: date) -> Question | None:
-    value = " ".join(text.casefold().split()).rstrip("?.!")
+    value = " ".join(title_key(text).split()).rstrip("?.!")
     activity = re.fullmatch(
         r"(?:quanto (?:tempo )?ho registrato per|quanto tempo ho dedicato a|how much time did i record for) "
         r"([\wÀ-ÿ'\u2019 -]{1,80}?) (?:a|ad|nel|in) ([a-z]+)(?: (?:del )?(\d{4}))?",
@@ -189,7 +190,7 @@ async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now
     if not q.day:
         return "Per quale giorno?" if it else "Which day?"
     await lock_roots(db, ctx.self_person_ref)
-    matching = [item for item in await window(db, ctx, q.day) if item.title.casefold() == q.title]
+    matching = [item for item in await window(db, ctx, q.day) if title_key(item.title) == q.title]
     if len(matching) > 1:
         return "Quale appuntamento intendi?" if it else "Which appointment do you mean?"
     if matching:

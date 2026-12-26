@@ -4,11 +4,14 @@ from dataclasses import replace
 from uuid import UUID, uuid5
 
 from dante.modules.intelligence.application.change_intent import Change
+from dante.modules.memory import targets
+from dante.modules.temporal.availability_guard import lock_roots
 from dante.modules.temporal.schedule import undo_schedule_unschedule_in_session
 from dante.platform.database.references import ScopedRecordRef
+from dante.platform.titles import title_key
 
 from .calendar_changes import check_free, entry, interval, verify
-from .change_basis import Bundle, Run, Step, require
+from .change_basis import Bundle, Run, Step, basis_stamp, require
 from .plan_changes import dependency
 from .preferences import literal
 from .recording_changes import recording
@@ -73,6 +76,23 @@ async def process(run: Run, c: Change) -> Step:
     return await entry(run, c)
 
 
+async def _series_basis(run: Run, steps: tuple[Step, ...]) -> str | None:
+    """Check all creation scopes before the first write, including empty inventories."""
+    names = sorted(
+        {(s.change.event, title_key(s.change.title)) for s in steps if s.change.kind == "routine"}
+    )
+    if not names:
+        return None
+    await lock_roots(run.db, run.actor)
+    versions = []
+    for event, title in names:
+        refs = await targets.versions(
+            run.db, run.actor, title, "event" if event else "routine", run.zone
+        )
+        versions.append((event, title, refs))
+    return basis_stamp(tuple(versions))
+
+
 async def preview(
     run: Run, items: tuple[Change, ...], revision: int, *, reviewed_move: Step | None = None
 ) -> Bundle:
@@ -118,6 +138,7 @@ async def preview(
         revision=revision,
         zone=run.zone,
         steps=tuple(steps),
+        series_basis=await _series_basis(run, tuple(steps)),
     )
 
 
@@ -127,6 +148,7 @@ def key(turn: UUID, index: int) -> str:
 
 async def commit(run: Run, bundle: Bundle, turn: UUID) -> Bundle:
     run.check_transaction()
+    require(bundle.series_basis == await _series_basis(run, bundle.steps))
     applied = []
     for index, step in enumerate(bundle.steps):
         result = await process(replace(run, expected=step, operation=key(turn, index)), step.change)

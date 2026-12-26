@@ -7,7 +7,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +23,9 @@ from dante.modules.temporal.occurrence import (
 from dante.modules.temporal.recording_evidence import measure, recordings
 from dante.modules.temporal.recurring_series_reconciliation import MAX_SERIES_INVENTORY
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
+from dante.platform.database.titles import title_expression
 from dante.platform.time import local_day_utc_bounds
+from dante.platform.titles import title_key
 
 from .facts import month_number
 
@@ -107,7 +109,7 @@ async def options(
     ).all()
     if (
         tuple(row.activity_ref for row in rows) != refs
-        or len({row.title.casefold() for row in rows}) != 1
+        or len({title_key(row.title) for row in rows}) != 1
     ):
         return None
     zone = ZoneInfo(ctx.effective_zone_id)
@@ -140,7 +142,7 @@ async def matching(db: AsyncSession, ctx: DanteContext, title: str) -> tuple[UUI
             .where(
                 Activity.self_person_ref == ctx.self_person_ref,
                 Activity.retired_at.is_(None),
-                func.lower(Activity.title) == func.lower(title),
+                title_expression(Activity.title) == title_expression(title),
             )
             .order_by(Activity.activity_ref)
             .limit(3)

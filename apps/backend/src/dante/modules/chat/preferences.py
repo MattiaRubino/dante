@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
@@ -55,6 +55,7 @@ from dante.platform.database.mappings.application_context import (
 )
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+from dante.platform.database.titles import title_expression
 from dante.platform.time import local_day_utc_bounds
 
 from .adaptation import declared
@@ -509,7 +510,7 @@ async def preference(
                 .where(
                     Activity.self_person_ref == actor,
                     Activity.retired_at.is_(None),
-                    func.lower(Activity.title) == func.lower(title),
+                    title_expression(Activity.title) == title_expression(title),
                 )
                 .limit(2)
             )

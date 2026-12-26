@@ -24,6 +24,7 @@ from dante.modules.temporal.recurrence import CalendarRecurrence, RecurrenceAppl
 from dante.modules.temporal.routine_occurrence_policy import RoutineOccurrencePolicyApplication
 from dante.platform.database.mappings.chat import ChatConversationRow, ChatTurnRow
 from dante.platform.time import resolve_local_time
+from dante.platform.titles import title_key
 
 from . import move_receipt
 from .access import require_interactive
@@ -83,7 +84,7 @@ async def _snapshot(
         [
             x
             for x in await window(db, ctx, day)
-            if hasattr(x, "activity_ref") and x.title.casefold() == title.casefold()
+            if hasattr(x, "activity_ref") and title_key(x.title) == title_key(title)
         ]
     )
     if not isinstance(row, TimelineNamedZoneLocalActivityItem) or row.title != title:
@@ -239,9 +240,7 @@ async def accept(
     if not parent.timeline_action:
         raise personal_plan.ProtectedPlanError
     plan = Offer.model_validate_json(parent.timeline_action)
-    return await apply_reviewed(
-        db, ctx, plan, basis=basis, parent=parent, idle=idle, client=client
-    )
+    return await apply_reviewed(db, ctx, plan, basis=basis, parent=parent, idle=idle, client=client)
 
 
 async def apply_reviewed(

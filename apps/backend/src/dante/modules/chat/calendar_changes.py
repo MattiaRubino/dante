@@ -12,6 +12,7 @@ from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.event import TemporalEventApplication
 from dante.modules.temporal.placement_lock import PlacementLockApplication
 from dante.modules.temporal.schedule_reminder import ScheduleReminderApplication
+from dante.platform.titles import title_key
 
 from .change_basis import Run, Step, require, unique
 from .preferences import literal
@@ -96,7 +97,7 @@ async def place(run: Run, c: Change) -> Step:
                 [
                     x
                     for x in await events.list_postponed(self_person_ref=actor)
-                    if x.title.casefold() == c.title.casefold()
+                    if title_key(x.title) == title_key(c.title)
                 ]
             )
             ref = postponed.event_ref
@@ -107,7 +108,7 @@ async def place(run: Run, c: Change) -> Step:
                 [
                     x
                     for x in await activity.list_unplaced(self_person_ref=actor)
-                    if x.title.casefold() == c.title.casefold()
+                    if title_key(x.title) == title_key(c.title)
                 ]
             )
             ref = unplaced.activity_ref
@@ -163,7 +164,7 @@ async def entry(run: Run, c: Change) -> Step:
             x
             for x in rows
             if hasattr(x, "event_ref" if c.event else "activity_ref")
-            and x.title.casefold() == c.title.casefold()
+            and title_key(x.title) == title_key(c.title)
         ]
     )
     if not isinstance(

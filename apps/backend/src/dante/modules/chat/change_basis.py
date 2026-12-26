@@ -44,6 +44,7 @@ class Bundle(BaseModel):
     revision: int
     zone: str
     steps: tuple[Step, ...]
+    series_basis: str | None = None
     applied_turn: UUID | None = None
     inverse: Step | None = None
 

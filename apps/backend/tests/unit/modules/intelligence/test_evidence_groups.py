@@ -18,7 +18,14 @@ from dante.modules.intelligence.application.evidence import (
     SourceSlice,
     evaluate,
 )
-from dante.modules.intelligence.application.source_pages import Change, Origin, Page, Scope, scan
+from dante.modules.intelligence.application.source_pages import (
+    Change,
+    Interpretation,
+    Origin,
+    Page,
+    Scope,
+    scan,
+)
 from dante.modules.intelligence.contracts.context import (
     ContextReadinessState,
 )
@@ -312,3 +319,83 @@ def test_failed_continuation_after_empty_page_keeps_source_closed_to_use(reason:
     }
     assert not result.reading.facts
     assert not result.independent
+
+
+@pytest.mark.parametrize("conflict", ["withdrawal", "origin", "content"])
+def test_conflicting_redelivery_of_an_older_revision_invalidates_all_orders(conflict: str) -> None:
+    from itertools import permutations
+
+    s = scope()
+    first = Change(fact(), Origin.INDEPENDENT, 1)
+    different = {
+        "withdrawal": replace(first, withdrawn=True),
+        "origin": replace(first, origin=Origin.ECHO),
+        "content": replace(first, fact=replace(first.fact, root=uuid7())),
+    }[conflict]
+    latest = replace(first, revision=2)
+    for a, b, c in permutations((first, different, latest)):
+        pages = {
+            None: Page(s, None, "a", (a,)),
+            "a": Page(s, "a", "b", (b,)),
+            "b": Page(s, "b", None, (c,)),
+        }
+        read = scan(s, pages.get, lambda: s, max_pages=3, max_changes=3)
+        assert not read.reading.facts
+        assert not read.independent
+        assert read.reading.source.gaps == {Gap.CONFLICT}
+
+
+@pytest.mark.parametrize(
+    "reason", ["missing", "cursor", "withdrawn", "parser", "definition", "old_row"]
+)
+def test_failed_three_page_rebuild_requires_a_fresh_authorized_cut(reason: str) -> None:
+    version = Interpretation(uuid7(), uuid7())
+    initial = replace(scope(), interpretation=version)
+    revised = (
+        replace(version, parser=uuid7())
+        if reason == "parser"
+        else replace(version, definition=uuid7())
+    )
+    old = Change(fact(), Origin.INDEPENDENT, 1, interpretation=version)
+    calls: list[str | None] = []
+    current: Scope | None = initial
+
+    def fetch(cursor: str | None) -> Page | None:
+        nonlocal current
+        calls.append(cursor)
+        if cursor is None:
+            return Page(initial, None, "two", (old,))
+        if cursor == "two":
+            if reason == "missing":
+                return None
+            if reason == "cursor":
+                return Page(initial, "invalid", "three", ())
+            if reason == "withdrawn":
+                current = None
+            if reason in {"parser", "definition"}:
+                current = replace(initial, interpretation=revised)
+            return Page(initial, cursor, "three", ())
+        return Page(initial, cursor, None, (replace(old, interpretation=revised),))
+
+    blocked = scan(initial, fetch, lambda: current, max_pages=3, max_changes=4)
+    assert blocked.reading.source.gaps == {Gap.INCOMPLETE if reason == "missing" else Gap.STALE}
+    assert not blocked.reading.facts
+    assert not blocked.independent
+    assert calls == ([None, "two", "three"] if reason == "old_row" else [None, "two"])
+
+    new = replace(initial, interpretation=revised, generation=2, snapshot=b"fresh")
+    fresh = Change(fact(), Origin.INDEPENDENT, 1, interpretation=revised)
+    pages = {
+        None: Page(new, None, "first", (fresh,)),
+        "first": Page(new, "first", "last", ()),
+        "last": Page(new, "last", None, (fresh,)),
+    }
+    result = scan(new, pages.get, lambda: new, max_pages=3, max_changes=2)
+    assert result.reading.source.closed
+    assert result.reading.facts == (fresh.fact,)
+    assert result.independent == {fresh.fact.root}
+    replay = scan(
+        new, lambda _: Page(new, None, None, (old,)), lambda: new, max_pages=1, max_changes=1
+    )
+    assert not replay.reading.facts
+    assert replay.reading.source.gaps == {Gap.STALE}

@@ -19,6 +19,18 @@ class Origin(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class Interpretation:
+    """Owner-attested versions for interpreted data. Native facts use neither."""
+
+    definition: UUID
+    parser: UUID
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.definition, UUID) or not isinstance(self.parser, UUID):
+            raise ValueError("missing interpretation revision")
+
+
+@dataclass(frozen=True, slots=True)
 class Scope:
     need: Need
     connection: UUID
@@ -30,6 +42,7 @@ class Scope:
     order: str = "stable_id"
     guarantee: Guarantee = Guarantee.BOUNDED_COMPLETE
     count: bool = False
+    interpretation: Interpretation | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +51,7 @@ class Change:
     origin: Origin
     revision: int
     withdrawn: bool = False
+    interpretation: Interpretation | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +105,9 @@ def scan(
     visited: set[str | None] = set()
     cursor = None
     staged: dict[UUID, Change] = {}
+    # A newer version must not mask two different deliveries of an older one.
+    # This map lives only for the scan and is bounded by the same change budget.
+    seen: dict[tuple[UUID, int], Change] = {}
     remaining = max_changes
     for _ in range(max_pages):
         if current() != scope:
@@ -125,8 +142,14 @@ def scan(
         for item in page.changes:
             ref = item.fact.ref
             previous = staged.get(ref)
-            if item.revision < 1 or (
-                previous and previous.revision == item.revision and item != previous
+            if item.interpretation != scope.interpretation:
+                return blocked(Gap.STALE)
+            if (
+                type(item.revision) is not int
+                or item.revision < 1
+                or type(item.withdrawn) is not bool
+                or not isinstance(item.origin, Origin)
+                or seen.setdefault((ref, item.revision), item) != item
             ):
                 return blocked(Gap.CONFLICT)
             if previous is None or item.revision > previous.revision:
@@ -148,6 +171,8 @@ def scan(
             independent = frozenset(
                 item.fact.root for item in live if item.origin == Origin.INDEPENDENT
             )
+            if budget and not budget.live(datetime.now(UTC)):
+                return blocked(Gap.BUDGET)
             return Snapshot(reading, independent)
         if not cursor.strip():
             return blocked(Gap.INCOMPLETE)

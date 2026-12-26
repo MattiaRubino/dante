@@ -32,6 +32,7 @@ class Stage(Enum):
     PLAN = "plan"
     OPEN = "open"
     PERFORMED = "performed"
+    OBSERVED = "observed"
     PREFERENCE = "preference"
 
 

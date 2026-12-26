@@ -5,13 +5,14 @@ from dataclasses import dataclass, replace
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.mappings.chat import MemoryReceiptRow as Receipt
+from dante.platform.database.titles import title_expression
 
 from .admission import TARGET, YES, normalized, series_name
 from .rules import Band, FieldChange
@@ -167,7 +168,7 @@ async def subject(db: AsyncSession, person: UUID, request: Directive) -> Activit
                 Activity.retired_at.is_(None),
                 Activity.activity_ref == request.reference
                 if request.reference
-                else func.lower(Activity.title) == func.lower(request.title),
+                else title_expression(Activity.title) == title_expression(request.title),
             )
             .limit(2)
         )

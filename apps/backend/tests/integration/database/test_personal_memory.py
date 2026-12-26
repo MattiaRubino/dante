@@ -7597,3 +7597,26 @@ async def test_series_free_time_requires_the_exact_calendar_and_question(scene: 
             replace(basis, request=replace(query, minutes=2)),
         ):
             assert verified_basis(scene.ctx, query, replace(evidence, basis=other)) is None
+
+
+async def test_equivalent_activity_titles_block_writing_the_first_match(scene: Scenario) -> None:
+    activity(scene, "Straße")
+    activity(scene, "STRASSE")
+    await _save_time(scene, "Per Strasse preferisco 47 minuti la sera", uuid7())
+    assert not (await view(scene, at=datetime.now(UTC))).entries
+
+
+@pytest.mark.parametrize("event", [False, True])
+async def test_series_identity_and_profile_search_preserve_diacritics(
+    scene: Scenario, event: bool
+) -> None:
+    first = await _existing_series(scene, event=event, title="Straße")
+    await _save_time(scene, "Per la serie STRASSE preferisco 47 minuti", uuid7())
+    entries = (await view(scene, MemoryQuery(search="strasse"), datetime.now(UTC))).entries
+    assert [row.target for row in entries] == [first]
+    assert not (await view(scene, MemoryQuery(search="strassè"), datetime.now(UTC))).entries
+    await _existing_series(scene, event=event, title="STRASSE", start="2090-05-04")
+    await _save_time(scene, "Per la serie Strasse preferisco 62 minuti", uuid7())
+    entries = (await view(scene, at=datetime.now(UTC))).entries
+    assert [row.target for row in entries] == [first]
+    assert [f.minutes for f in entries[0].fields] == [47]

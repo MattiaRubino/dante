@@ -10,6 +10,8 @@ La richiesta interna dichiara soggetto, ruolo cercato, tipi ammessi, istante e u
 
 ## K28 · Generare e giudicare candidati
 
+Nel [candidato](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) la chiave esatta di confronto dei titoli dell’agenda usa NFC, confronto Unicode senza distinzione di maiuscole e nuovamente NFC. Il titolo visualizzato resta quello nativo. Per le letture di attività e serie in Home valgono le regole del rispettivo proprietario per la scelta univoca. Nel contratto generale anche il confronto senza diacritici produce solo candidati. Una scelta circoscritta lega menzione, incarico, versione del riferimento e perimetro corrente.
+
 1. Limitare prima per proprietario, autorizzazioni attuali, tipo compatibile, ambito e intervallo ricercabile. Se manca un legame tra gli ambiti, fermarsi. Non trasferire dati di terzi a servizi di riconciliazione.
 2. Verificare chiave nativa e risoluzioni accettate ancora valide. Una contraddizione strutturale sospende l’associazione anche a fronte di una chiave nota. Un nome cambiato da solo non è una contraddizione.
 3. Per fallback, recuperare per alias autorizzato, forma Unicode normalizzata e contesto esplicito, poi eventualmente similarità. Preservare la forma originale nella fonte. Usare ordinamento stabile per classe di evidenza, riscontri indipendenti e chiave opaca. Limite di ricerca raggiunto significa insieme incompleto. Anche un unico candidato testuale rimane una proposta.
@@ -23,6 +25,8 @@ Relazione logica con ID decisione, estremi originari, ambito, tipo, base, validi
 Nella stessa unità atomica verificare idempotenza e versioni, serializzare gli insiemi coinvolti in ordine stabile, rileggere i membri e applicare i veti tra **tutti** i membri. Se l’insieme cambia, ripetere da una nuova lettura. Bloccare A=B e B=C quando A e C sono distinti. Una conferma non supera un veto senza revoca esplicita. Per collegamenti estesi mostrare le conseguenze prima della conferma. Se il perimetro non è verificabile per intero, rinviare la riconciliazione. Registrare decisione e invalidazione insieme. Una rappresentazione canonica è una proiezione ricostruibile, mai il solo indirizzo di scrittura.
 
 ## K30 · Separazione e propagazione
+
+La [proiezione locale](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) ricostruisce le componenti dalle decisioni fornite dal proprietario per uno scopo e una revisione. Restituisce il percorso superstite e sospende un’attribuzione comune divenuta incerta. Interrompe il calcolo quando manca la base di un veto. Il controllo dei collegamenti in lettura non implementa la scrittura concorrente di K29 né un indice persistente.
 
 Revocare il legame, chiudere la generazione di lettura interessata e ricostruire le componenti dalle sole decisioni superstiti ammesse. Se rimane un percorso alternativo, spiegare che scollegare una coppia non basta e richiedere la partizione voluta. Non recidere altri legami in silenzio. Riassegnare automaticamente solo record con bersaglio originario univoco. Quelli introdotti sulla vista comune senza base sufficiente restano in attesa. Non clonarli in entrambi i gruppi.
 

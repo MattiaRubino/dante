@@ -40,6 +40,7 @@ from dante.platform.database.mappings.chat import (
 from dante.platform.database.mappings.chat import (
     MemorySupportRow as Support,
 )
+from dante.platform.database.titles import title_expression
 
 from . import bands, contributions, declarations, habit_store, habits, period_choices, targets
 from .admission import (
@@ -133,7 +134,7 @@ async def period_subject(
                     .where(
                         Activity.self_person_ref == owner.self_person_ref,
                         Activity.retired_at.is_(None),
-                        func.lower(Activity.title) == func.lower(change.title),
+                        title_expression(Activity.title) == title_expression(change.title),
                     )
                     .limit(2)
                 )
@@ -590,7 +591,7 @@ async def _verify_proposal(
         .where(
             Activity.self_person_ref == person,
             Activity.retired_at.is_(None),
-            func.lower(Activity.title) == func.lower(title),
+            title_expression(Activity.title) == title_expression(title),
         )
         .limit(2)
     )
@@ -676,7 +677,7 @@ async def adopt_series_preference(
                 .where(
                     Activity.self_person_ref == owner.self_person_ref,
                     Activity.retired_at.is_(None),
-                    func.lower(Activity.title) == func.lower(claim.title),
+                    title_expression(Activity.title) == title_expression(claim.title),
                 )
                 .limit(2)
             )
@@ -1255,7 +1256,7 @@ def _title_matches(search: str) -> ColumnElement[bool]:
     # Only the authorized activity name is searchable. A literal substring
     # never grants access to source titles, excerpts or other chat data.
     title = func.regexp_replace(Activity.title, "[[:space:]]+", " ", "g")
-    return func.strpos(func.lower(title), search) > 0
+    return func.strpos(title_expression(title), title_expression(search)) > 0
 
 
 async def inventory(

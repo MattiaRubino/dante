@@ -57,8 +57,8 @@ async def identities(
         SELECT r.routine_ref,r.source_revision,h.material_state_ref,r.lifecycle_state
         FROM owned r
         LEFT JOIN dante.routine_recurrence_current_history h ON h.routine_ref=r.routine_ref AND h.current_until_at IS NULL
-        WHERE lower(r.title)=lower(coalesce(CAST(:title AS text),
-            (SELECT title FROM owned WHERE routine_ref=CAST(:source AS uuid))))
+        WHERE normalize(casefold(normalize(r.title) COLLATE "pg_unicode_fast"))=normalize(casefold(normalize(coalesce(CAST(:title AS text),
+            (SELECT title FROM owned WHERE routine_ref=CAST(:source AS uuid)))) COLLATE "pg_unicode_fast"))
         ORDER BY r.routine_ref LIMIT 3
     """),
             {"actor": ctx.self_person_ref, "title": title, "source": source},

@@ -73,6 +73,8 @@ Subito dopo un totale di settembre 2026 puoi scrivere «Correggi il totale a ott
 
 Per «Quanto tempo ho registrato per Inglese a gennaio 2026?» Dante cerca l’attività personale per titolo. Se trova due omonime con inizi distinguibili, la risposta mostra due pulsanti con giorno e ora nel fuso dell’agenda. Il campo di scrittura resta disponibile per precisare, per esempio «quella del 7 gennaio alle 10». Se il riferimento manca o resta ambiguo Dante chiede un chiarimento. Un orario da solo non autorizza una lettura in un’altra conversazione. La scelta vale sul turno corrente e viene ricontrollata prima dell’uso.
 
+Il confronto dei titoli riconosce le forme Unicode equivalenti anche quando un accento è codificato separatamente. Distingue invece i titoli con e senza accento. La scelta di un’attività in una chat non risolve automaticamente lo stesso nome in un’altra. Se cambiano le corrispondenze, Dante ricontrolla l’elenco prima di usare la scelta.
+
 La misura riguarda il tempo attivo della persona su quell’attività. Il lettore considera solo gli intervalli registrati e conclusi che ricadono nel mese. Esclude le pause e conta una sola volta le sovrapposizioni fra sessioni e parti. Distingue sessioni aperte e assenza di registrazioni concluse. Una nuova lettura autorizzata del turno attivo verifica le correzioni e i ritiri alla fonte, anche in una chat isolata. La cronologia conserva un messaggio di indisponibilità al posto del totale dinamico. La cancellazione della chat lascia intatte le registrazioni nell’agenda.
 
 Alla richiesta di anno puoi rispondere «2026». Alla richiesta di giorno puoi rispondere «2027-03-07». Il completamento usa soltanto la domanda precedente dello stesso ramo e dello stesso fuso, senza ripescare vecchie risposte. Se l’ora locale si ripete, Dante evita di scegliere autonomamente lo scarto da UTC.
@@ -103,6 +105,8 @@ Dopo un’anteprima di creazione di una singola attività o di un evento da 45 m
 Per un conteggio esplicito, ad esempio «Crea evento ricorrente Visita ogni settimana da 2027-03-21 alle 02:30 per 3 volte», si applica il limite di Temporal di 730 occorrenze. Con il salto dell’ora del 28 marzo in Europe/Rome si ottengono il 21 marzo, il 4 e l’11 aprile. Con termine al 5 aprile escluso rimangono le prime due date. Per l’ora autunnale ripetuta si usa il primo istante.
 
 L’anteprima riporta il conteggio effettivo, la prima e l’ultima data, l’ora, il fuso e l’eventuale termine esclusivo. Con «Confermo serie» la creazione riguarda un’unica serie, anche quando il calendario genera le date in più finestre. Con «No» la proposta viene scartata. Queste forme giornaliere e settimanali non prenotano una durata e non registrano lavoro svolto.
+
+Puoi creare più serie con lo stesso titolo. Se fra anteprima e conferma cambia l’insieme delle serie omonime dello stesso tipo, richiedi una nuova anteprima. Un evento ricorrente omonimo non invalida da solo la creazione di una routine e viceversa. [Verifiche sulla conferma](../../workstreams/44-implementation-plan/registro.md#fonti-identita).
 
 ### Preferenza nella stessa richiesta
 

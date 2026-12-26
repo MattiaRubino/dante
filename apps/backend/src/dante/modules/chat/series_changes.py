@@ -13,6 +13,7 @@ from dante.modules.temporal.personal_plan import ProtectedPlanError
 from dante.modules.temporal.recurrence import CalendarRecurrence, RecurrenceApplication
 from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
 from dante.modules.temporal.routine import RoutineApplication, RoutineMutationKind
+from dante.platform.titles import title_key
 
 from . import series_windows
 from .change_basis import Run, Step, require, unique
@@ -35,7 +36,7 @@ async def series(run: Run, c: Change) -> Step:
                 x
                 for x in rows
                 if isinstance(x, TimelineExpectedOccurrenceItem)
-                and x.title.casefold() == c.title.casefold()
+                and title_key(x.title) == title_key(c.title)
             ]
         )
         occurrence = await occurrences.get(
@@ -225,7 +226,7 @@ async def series(run: Run, c: Change) -> Step:
     matches = [
         x
         for x in await source.list(self_person_ref=actor)
-        if x.title.casefold() == c.title.casefold()
+        if title_key(x.title) == title_key(c.title)
     ]
     routine = unique(matches)
     rule = await rules.get(owner="routine", self_person_ref=actor, owner_ref=routine.routine_ref)

@@ -26,6 +26,8 @@ Il seguito «anzi 30, solo questa volta» è ancora più istruttivo. Un laborato
 
 ## Scelta per Dante
 
+Una lettura distribuita su più pagine può sostenere la risposta solo se tutte le parti conservano lo stesso significato. Se il produttore cambia definizione o interprete durante la lettura, scartare i risultati provvisori. Anche un conflitto fra copie di una revisione ormai superata rende inaffidabile quella lettura. [Verifiche](../../../workstreams/44-implementation-plan/registro.md#fonti-identita).
+
 Userei **stato esplicito del lavoro, cronologia mirata e letture progressive delle fonti**. Il coordinamento resta nel monolite modulare sul server. L’applicazione conosce mandato, significato delle fonti e stato corrente. Gli adattatori preparano soltanto ciò che serve a ciascun destinatario. PostgreSQL rimane il riferimento dei domini che possiedono i dati. Nessun servizio separato, archivio universale di prompt o indice vettoriale obbligatorio per risolvere una posizione già identificata.
 
 ```mermaid

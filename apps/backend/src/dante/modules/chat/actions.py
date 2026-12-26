@@ -27,6 +27,7 @@ from dante.modules.temporal import authoring, personal_plan
 from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.http.problem import ProblemError
 from dante.platform.time import resolve_local_time
+from dante.platform.titles import title_key
 
 from . import changes as group
 from . import course_types, move_receipt, occurrence_move, origin, series_windows, week
@@ -183,7 +184,7 @@ async def propose(
         matches = [
             row
             for row in rows
-            if hasattr(row, "activity_ref") and row.title.casefold() == title.casefold()
+            if hasattr(row, "activity_ref") and title_key(row.title) == title_key(title)
         ]
         if not matches:
             raise RefusalError(

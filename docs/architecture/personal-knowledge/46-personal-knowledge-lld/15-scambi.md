@@ -65,6 +65,8 @@ Per scritture locali applicare [C09-10](14-consolidamento-ritiro.md#c09-10). Il 
 
 ### K45 e K47 · Dalla conferma della serie al riferimento per la lettura
 
+Nella [creazione da Home](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) verificare anche la base delle serie omonime. Per ogni coppia tipo e titolo della richiesta, conservare un’impronta delle identità ordinate e delle revisioni di ricorrenza correnti della persona, incluso l’insieme vuoto. Ricontrollare sotto il blocco del proprietario prima della prima scrittura del gruppo. Una base diversa o assente nella vecchia proposta richiede un’altra anteprima. Richieste nuove possono creare omonimi. Il controllo non altera le regole native su quantità, durata o date.
+
 [Analisi e casi PK123–127](../47-personal-knowledge-integration/07-revisione.md#serie-lunghe). Specifica interna per il percorso autorizzato. Nessuna nuova API pubblica è presupposta.
 
 1. **Interpretazione.** Separare intervallo di ricorrenza, numero di occorrenze, termine civile esclusivo e durata della singola seduta. Il campo storico `minutes` trasporta qui un conteggio. Convertirlo esplicitamente al confine. Una durata in anni non è un numero fisso di settimane. Chiarire eventuali ambiguità su tipo di oggetto, partenza, fine e zona prima dell’anteprima.

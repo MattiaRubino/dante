@@ -18,6 +18,7 @@ from dante.modules.temporal.reality_objective_api import validate_session_source
 from dante.modules.temporal.session_recording_deletion import SessionRecordingDeletions
 from dante.modules.temporal.session_runtime import SessionApplication, SessionView
 from dante.platform.time import local_day_utc_bounds
+from dante.platform.titles import title_key
 
 from .change_basis import Run, Step, require, unique
 from .preferences import literal
@@ -52,7 +53,7 @@ async def recording(run: Run, c: Change) -> Step:
                     cal.TimelineCoarseLocalPeriodActivityItem,
                 ),
             )
-            and x.title.casefold() == c.title.casefold()
+            and title_key(x.title) == title_key(c.title)
         ]
     )
     ref = match.activity_ref

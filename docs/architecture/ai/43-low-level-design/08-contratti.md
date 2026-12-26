@@ -72,6 +72,8 @@ RuntimeInterpretationFrame specifica istante di riferimento, zona, lingua e, qua
 
 ## C08-03 · Acquisizione, verifica e conflitti
 
+Per il [lettore paginato](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) legare il cursore al perimetro corrente. Per i contributi interpretati controllare le revisioni sia della definizione sia dell’interprete su ogni contributo. Ricordare entro il budget della richiesta tutte le coppie riferimento e revisione già viste. Un ritiro o una provenienza differente a parità di coppia invalida l’intera lettura, in qualunque ordine di consegna.
+
 1. **Scegliere la garanzia.** COMPLETE_REQUIRED per un inventario completo del perimetro richiesto. BOUNDED_COMPLETE per un insieme delimitato dichiarato. BEST_EFFORT per orientamento. SAMPLE_ACCEPTABLE soltanto se un campione soddisfa davvero la domanda. Non convertire il livello in base a quanto si è riusciti a recuperare.
 2. **Definire l’universo ammissibile.** Titolare, soggetto, attore e rappresentato, scopo, ramo, fonte, tempo, classi escluse e trasformazioni ammesse. Applicare i vincoli durante l’acquisizione, anche nella ricerca approssimata. Un indice che non può garantire isolamento sufficiente non è utilizzabile per quella ricerca.
 3. **Preferire la fonte più diretta.** Riferimento univoco → lettura per identità e revisione. Conteggio → aggregazione del proprietario. Oggetti collegati → attraversamento limitato. Passaggio ignoto → ricerca ammessa e rilettura della fonte. Una preferenza appresa non sostituisce una registrazione corrente.
