@@ -218,7 +218,14 @@ def estimate(
         else:
             raise ValueError("unsupported observation state")
     total = None
-    if population and population.need == cohort.revision and not population.counter:
+    # In this inventory the required references are opportunity IDs. General
+    # fact bundles instead carry dependency IDs distinct from their roots.
+    if (
+        population
+        and population.need == cohort.revision
+        and not population.counter
+        and population.covers(population.support)
+    ):
         size = population.count()
         if (
             size is not None

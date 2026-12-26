@@ -468,6 +468,38 @@ async def test_freed_alternative_outside_the_target_and_changed_epoch_require_ne
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("day", "hours"), [(date(2027, 3, 28), 23), (date(2027, 10, 31), 25), (date(2027, 5, 20), 24)]
+)
+async def test_personal_day_closes_at_the_next_civil_midnight(
+    calendar: Calendar, day: date, hours: int
+) -> None:
+    from dante.modules.temporal.availability import personal_day
+
+    tomorrow = day + timedelta(days=1)
+    whole = Question.civil(
+        datetime.combine(day, time()), datetime.combine(tomorrow, time()), ZONE, hours * 60
+    )
+    assert whole.span.end - whole.span.start == timedelta(hours=hours)
+    assert (await calendar.read(whole)).first == whole.span
+    await calendar.create(whole.span.end - MIN)
+    assert (await calendar.read(whole)).status == Status.NO_WINDOW
+    async with calendar.factory.begin() as db:
+        current = await personal_day(db, calendar.ctx, day)
+        following = await personal_day(db, calendar.ctx, tomorrow)
+        assert current
+        assert following
+        assert current.request.span == whole.span
+        assert following.request.span.start == whole.span.end
+        (last,) = current.occupied
+        (first,) = following.occupied
+        assert last.schedule == first.schedule
+        assert last.state == first.state
+        assert last.interval.start == whole.span.end - MIN
+        assert first.interval.end == whole.span.end + 39 * MIN
+
+
+@pytest.mark.asyncio
 async def test_dual_zone_fold_and_previous_day_carry_in_keep_absolute_bounds(
     calendar: Calendar,
 ) -> None:

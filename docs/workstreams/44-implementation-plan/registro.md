@@ -26,32 +26,87 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alla [revisione dei piani](#ricerca-piani), schema candidato `20261226_232`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [decisioni concorrenti](#decisione-occorrenza), schema candidato `20261226_232`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 6 | 0 | 157 | 17 | 0 |
-| [Scenari AC](#profili) | 484 | 258 | 0 | 106 | 120 | 0 |
+| [Contratti C](#profili) | 180 | 6 | 0 | 160 | 14 | 0 |
+| [Scenari AC](#profili) | 484 | 271 | 0 | 103 | 110 | 0 |
 | [Varianti V](#varianti) | 50 | 22 | 0 | 24 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **286** | **2** | **294** | **141** | **0** |
+| **Chat AI** | **723** | **299** | **2** | **294** | **128** | **0** |
 | [Contratti K](#contratti-k) | 48 | 2 | 0 | 37 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 60 | 6 | 21 | 48 | 0 |
 | **Conoscenza personale** | **183** | **62** | **6** | **58** | **57** | **0** |
-| **Totale** | **906** | **348** | **8** | **352** | **198** | **0** |
+| **Totale** | **906** | **361** | **8** | **352** | **185** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 162 | 6 | 77 | 2 | 0 | 85 |
-| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 49 | 0 | 56 | 34 | 0 | 90 |
+| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 59 | 0 | 56 | 24 | 0 | 80 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 70 | 0 | 57 | 52 | 0 | 109 |
-| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 66 | 0 | 122 | 81 | 0 | 203 |
+| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 69 | 0 | 122 | 78 | 0 | 200 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 1 | 2 | 40 | 29 | 0 | 71 |
-| **Totale** | **723** | **183** | **906** | **348** | **8** | **352** | **198** | **0** | **558** |
+| **Totale** | **723** | **183** | **906** | **361** | **8** | **352** | **185** | **0** | **545** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="decisione-occorrenza"></a>
+### Decisioni concorrenti e disponibilità di una singola occorrenza
+
+**Perimetro prima della modifica** · base `8284c56ba545a71765ce34c05132989f39fbfd57` pulita su `codex/phase-2-ai`. H10/15/16 · AC10-14, AC15-01/04/08/09/16/17/19, AC16-01/03. Verificare su PostgreSQL e sul trasporto Home autenticato la revisione mostrata, l’identità completa della richiesta e la decisione unica. Due accessi concorrenti con la stessa richiesta devono ritrovare la stessa ricevuta, anche dopo un conflitto di serializzazione. Un contenuto diverso o una nuova chiave non riaprono la proposta. Distinguere account, sessione, portata, consenso, rifiuto e nuova intenzione. Controllare insieme agenda, ricevute native, avvisi e turni. Sul calendario verificare l’ultimo spazio prima e dopo l’inserimento di un evento, estremi semiaperti, sovrapposizioni e ordine effettivo delle scritture. Nessuna estensione di mandato, memoria, interfaccia o modello. Regressione mirata, senza B14.
+
+**Perimetro aggiuntivo prima delle prove di stima** · H10–12, AC10-08 e regressione AC11-11/12/16, AC12-06. La simulazione controlla le dipendenze, mentre la descrizione delle sessioni usa il conteggio senza confrontare gli identificativi obbligatori con l’inventario. Verificare anche la stessa fonte con due revisioni discordanti in ogni ordine. In presenza di incongruenze conservare solo le osservazioni autorizzate, senza dedurre il totale, il tasso, un limite superiore o un piano. Distinguere le radici dei fatti dalle loro dipendenze e mantenere il conteggio per origine. Prove mirate del motore e PostgreSQL con permesso interno.
+
+**Estensione prima delle prove di persistenza** · H19, AC19-02/04/07 e prosecuzione AC15-09. Verificare anche la chiusura del turno dopo la decisione, lo scarto della stessa chiave a parità di chat ma ora o canale diversi, il recupero del solo seguito dopo cancellazione dal servizio corrente. Confrontare giorni civili consecutivi su PostgreSQL nei due cambi d’ora, compreso l’ultimo minuto. Nessuna modifica di schema.
+
+**Prima delle prove sulla coda** · AC15-12/19 e AC16-09. Verificare l’ultimo posto disponibile per due effetti concorrenti e il divieto di riuso dopo stop, scadenza o correzione. Con un controllo preso e uno in attesa, far rilevare il termine sia alla coda sia a chi restituisce l’osservazione. Verificare la liberazione di entrambe le posizioni, le generazioni, l’assenza di pubblicazione e la ricevuta accessibile. I contatori storici di lavoro del singolo mandato restano distinti dalle prenotazioni attive.
+
+| Prove e confini | Risultato osservato |
+| --- | --- |
+| [Home](../../../apps/backend/src/dante/modules/chat/api.py), [servizio](../../../apps/backend/src/dante/modules/chat/service.py), [prove](../../../apps/backend/tests/integration/database/test_occurrence_adoption.py) | `test_decision_race_replays_only_the_exact_request` sospende il secondo invio dopo la lettura iniziale PostgreSQL e completa il primo. Otto combinazioni di domanda, decisione e chiave. Una sola decisione. Una sola revisione se vince il consenso. Il recupero dopo aborto cerca una volta la ricevuta e non riesegue il comando. Lo stop successivo ritrova il turno completato. |
+| AC15-01/04, AC16-03 e AC19-04/07 | `test_move_metadata_cannot_self_approve_a_single_occurrence`, `test_same_question_after_intervening_move_uses_current_state` e `test_deleted_chat_cannot_reopen_move_but_requested_notice_survives`. Due sessioni e due account sintetici, campo di portata aggiuntivo, richiesta alterata, riuso, revoca e chat eliminata. La domanda nuova considera la posizione corrente. Dopo eliminazione la sola notifica richiesta sopravvive e resta da leggere fino all’apertura. |
+| H10/15/19 | `test_last_window_is_guarded_in_both_commit_orders` attesta l’attesa con `pg_blocking_pids` in entrambi gli ordini. Identità e versione puntuale non bastano a garantire disponibilità. `test_reviewed_interval_edges` confronta lettura e adozione. [Giorni civili](../../../apps/backend/tests/integration/database/test_protected_availability.py) di 23, 24 e 25 ore con una registrazione a cavallo della mezzanotte. |
+| H10–12 | [Stime](../../../apps/backend/tests/unit/modules/intelligence/test_session_estimates.py) e [rilettura delle sessioni](../../../apps/backend/tests/integration/database/test_adaptation_sources.py). `test_population_requires_consistent_sources_and_all_mandatory_members` e `test_recording_population_gap_withholds_total_and_plan` verificano inventario incompleto, fonti discordanti, assenza del permesso e neutralità di un duplicato identico. Descrizione, consegna, frequenza e simulazione rispettano il limite. Nessuna nuova deduzione personale. |
+| H15–16 | [Coda](../../../apps/backend/tests/integration/database/test_durable_work.py) e [monitoraggi](../../../apps/backend/tests/integration/database/test_private_watch.py). Ultima quota per posizione o costo, stop e invalidazione della presa precedente. `test_expired_backlog_releases_claim_and_pending_check` verifica due osservatori al termine e oltre. Entrambi i controlli diventano CANCELLED, la generazione avanza una volta, nessun worker residuo e nessuna scheda. EXPIRED resta leggibile. |
+
+**Esecuzioni locali** · WSL, ambiente backend del progetto, PostgreSQL isolato, dati sintetici e trasporto HTTP ASGI. Prima prova del doppio clic FAIL, 1 fallita e 4 superate in `temp/decision_before.log`. Il secondo clic uguale riceveva 409. Dopo la correzione PASS 5/5. Prima prova delle stime FAIL 3/3 in `temp/population_before.log`, il totale era determinato anche senza tutte le unità obbligatorie. Selezioni intermedie PASS 8, 10, 65 e 124. Corrette due invocazioni senza esito utile per quoting e percorso errato. Corretti import, formato, asserzioni e il ritorno ORM non tipizzato rilevato da mypy.
+
+**Regressioni mirate** · Comandi da `apps/backend`. Selezioni sovrapposte, non sommare. `temp/decision_combined.log` PASS 207 in 250,61 s. La selezione è partita prima dell’annotazione locale del risultato di `_prior`. `temp/decision_queue.log` PASS 38 in 133,04 s sul candidato finale, compresi i percorsi modificati di recupero, le nuove prove sulla coda e i controlli dopo logout. Log locali ignorati.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/integration/database/test_occurrence_adoption.py \
+  tests/integration/database/test_protected_availability.py \
+  tests/integration/database/test_home_chat.py::test_home_http_scope_and_telemetry_at_success_refusal_and_failure \
+  tests/integration/database/test_home_chat.py::test_proposal_continuation_replay_and_new_gesture_keep_distinct_authority \
+  tests/integration/database/test_home_chat.py::test_turn_outcome_scopes_request_beyond_window_without_replaying \
+  tests/unit/modules/intelligence/test_session_estimates.py \
+  tests/unit/modules/intelligence/test_evidence_groups.py \
+  tests/unit/modules/intelligence/test_choice_evidence.py \
+  tests/unit/modules/intelligence/test_plan_verification.py \
+  tests/unit/modules/intelligence/test_private_read_policy.py \
+  tests/integration/database/test_adaptation_sources.py::test_recording_population_gap_withholds_total_and_plan \
+  tests/integration/database/test_adaptation_sources.py::test_revise_active_minute_simulation_under_current_authority \
+  tests/integration/database/test_adaptation_sources.py::test_real_correction_replaces_paused_duration_and_stop_blocks_delivery \
+  tests/unit/test_architecture_boundaries.py \
+  tests/integration/database/test_private_watch.py::test_chat_deletion_preserves_independent_revision_and_stop_fences \
+  tests/integration/database/test_private_watch.py::test_replay_after_stop_and_broken_source_cannot_create_new_work
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/integration/database/test_durable_work.py \
+  tests/integration/database/test_private_watch.py::test_last_gate_after_claim_prevents_forbidden_publication \
+  tests/integration/database/test_private_watch.py::test_autonomous_server_recovers_after_logout_without_chat_session \
+  tests/integration/database/test_occurrence_adoption.py::test_decision_race_replays_only_the_exact_request \
+  tests/integration/database/test_occurrence_adoption.py::test_deleted_chat_cannot_reopen_move_but_requested_notice_survives \
+  tests/integration/database/test_occurrence_adoption.py::test_same_question_after_intervening_move_uses_current_state \
+  tests/integration/database/test_occurrence_adoption.py::test_move_metadata_cannot_self_approve_a_single_occurrence
+```
+
+**Controlli sul candidato** · In `apps/web` con Node 24.19.0, `node node_modules/vitest/vitest.mjs run src/features/home/ui/ai-surface/chat-transport.test.ts` PASS 54. In `apps/backend`, Ruff check e format --check sui nove file Python e mypy su 719 sorgenti PASS. Dalla radice `python3 tooling/check-test-file-names.py`, `python3 tooling/testing/verify_test_integrity.py` e `git diff --check` PASS. 589 nomi, 591/591 file registrati, 477 ancora da riesaminare secondo lo strumento. Integrità strutturale distinta dalla revisione funzionale.
+
+**Saldo e limiti** · 13 scenari verificati, AC10-14, AC15-04/08/09/12/16/17/19, AC16-03/09, AC19-02/04/07. Nessun identificativo aggiunto o riaperto. AI da 286 a 299 su 723, conoscenza personale invariata a 62 su 183, insieme da 348 a 361 su 906. Restano 545 righe. G19/23/25, H10–12/15/16/19. Restano validi D1–D5 e i confini di prodotto. Nessuna modifica di interfaccia, API pubblica o schema. Nessuna qualifica trasversale automatica. Prima prova successiva su AC15-07/10 e AC19-03, scelta legata alla revisione mostrata dopo riordino o cambio di fuso. Restano aperti operatore delegato, effetti esterni, proiezioni per i fornitori e PK123. Il 403 storico resta sotto osservazione. Modello esterno NOT_RUN per la natura deterministica delle prove. E2E e B14 globale NOT_RUN.
 
 <a id="ricerca-piani"></a>
 ### Pianificazione, revisione e vincoli di ricerca
@@ -1681,13 +1736,13 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC10-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | IN PROGRESS | [B09](#esito-b09) · Titolare diverso e famiglia non ammessa. Nessun totale deducibile dal risultato. |
 | [AC10-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | VERIFIED | [B09](#esito-b09) · Tre origini distinte visibili senza attestazione di totale dopo il declassamento. |
 | [AC10-07](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | VERIFIED | [B09](#esito-b09) · Pagina vuota seguita da ciclo, nessun rilascio del campione. |
-| [AC10-08](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | IN PROGRESS | [B09](#esito-b09) · Totale vietato dal lettore, richiesta privata senza conteggi. |
+| [AC10-08](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-02 | IN PROGRESS | [B09](#esito-b09) · Totale vietato dal lettore, richiesta privata senza conteggi. [Decisioni concorrenti](#decisione-occorrenza) · Inventario privo del permesso di contare, descrizione senza totale, frequenza limitata e piano negato. Resta il controllo sulle proiezioni per i fornitori. |
 | [AC10-09](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-03 | IN PROGRESS | [B09](#esito-b09) · B2-17 distinto da B2-71. Nessuna riscrittura attiva. |
 | [AC10-10](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-03 | IN PROGRESS | [B09](#esito-b09) · Deduplicazione per origine. Fusione di varianti non attivata. |
 | [AC10-11](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-03 | VERIFIED | [B09](#esito-b09) · Altro titolare e ramo parallelo esclusi dalla ricerca e dal contesto. |
 | [AC10-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-04 | IN PROGRESS | [B09](#esito-b09) · Dipendenza mancante e rettifica. Applicazione al piano rinviata a B11. |
 | [AC10-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-04 | IN PROGRESS | [B09](#esito-b09) · Conflitto tipizzato senza azione. Non provata la presentazione della scadenza. |
-| [AC10-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-05 | IN PROGRESS | [B09](#esito-b09) · Cambio di versione di un turno non selezionato. Resta la prova aggregata sul calendario. |
+| [AC10-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-05 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · B09 e calendario. Ultimo spazio invalidato dalla nuova occupazione. Identità e versione originarie intatte, insieme riletto. |
 | [AC10-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-05 | IN PROGRESS | [B09](#esito-b09) · Ritiro concorrente e vecchia revisione tardiva simulata. Nessun ritorno applicativo alla vecchia generazione. |
 | [AC10-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-05 | IN PROGRESS | [B09](#esito-b09) · Confronto della revisione e delle chiavi durante il cambio fisico, a parità di definizione. |
 | [AC10-17](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac10) | C10-06 | TODO | — |
@@ -1847,30 +1902,30 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 |---|---|---|---|
 | [C15-01 · Soggetto, capacità e perimetro](../../architecture/ai/43-low-level-design/15-mandati.md#c15-01) | [G03](componenti.md#g03) | IN PROGRESS | [B01](#esito-b01) · Ambito personale del servizio. Restano delega, esecuzione autonoma e altri destinatari nei blocchi proprietari. |
 | [C15-02 · Espansione delle conseguenze](../../architecture/ai/43-low-level-design/15-mandati.md#c15-02) | [G03](componenti.md#g03) | IN PROGRESS | [B01](#esito-b01) · Proposta, preferenza e rifiuto di un campo di portata aggiuntivo. [B03](#esito-b03) copre clausole e anteprima sintetiche. [B10](#esito-b10) distingue esposizione, scelta libera e necessità. [B11](#esito-b11) integra la singola istanza. Restano gli altri profili. |
-| [C15-03 · Proposta e conferma della versione mostrata](../../architecture/ai/43-low-level-design/15-mandati.md#c15-03) | [G23](componenti.md#g23) | IN PROGRESS | [B01](#esito-b01) · Prosecuzione verificata e replay locale. [B03](#esito-b03) controlla le radici su fixture. Rientro da coda e radice durevole in B05 e B11. |
-| [C15-04 · Delega a risultato e iniziativa](../../architecture/ai/43-low-level-design/15-mandati.md#c15-04) | [G03](componenti.md#g03) | TODO | — |
+| [C15-03 · Proposta e conferma della versione mostrata](../../architecture/ai/43-low-level-design/15-mandati.md#c15-03) | [G23](componenti.md#g23) | IN PROGRESS | [B01](#esito-b01) · Prosecuzione verificata e replay locale. [B03](#esito-b03) controlla le radici su fixture. Rientro da coda e radice durevole in B05 e B11. [Decisioni concorrenti](#decisione-occorrenza) · Decisione concorrente sul ramo Home. Restano riordino fra dispositivi e ripresentazione dopo cambio di zona. |
+| [C15-04 · Delega a risultato e iniziativa](../../architecture/ai/43-low-level-design/15-mandati.md#c15-04) | [G03](componenti.md#g03) | IN PROGRESS | [Decisioni concorrenti](#decisione-occorrenza) · Ultima quota dei controlli locali. Restano le altre forme di delega. |
 | [C15-05 · Verifica finale e scelta di percorso](../../architecture/ai/43-low-level-design/15-mandati.md#c15-05) | [G03](componenti.md#g03) | IN PROGRESS | [B11](#esito-b11) · Lettura della ricevuta sotto autorità corrente, revisione e verifica finale. [Serie native](#serie-native) con controllo della versione e delle coordinate. Rami senza servizio componibile esclusi. |
-| [C15-06 · Quando una condizione è realmente garantibile](../../architecture/ai/43-low-level-design/15-mandati.md#c15-06) | [G23](componenti.md#g23) | TODO | — |
-| [C15-07 · Stop, correzione e operazioni inverse](../../architecture/ai/43-low-level-design/15-mandati.md#c15-07) | [G23](componenti.md#g23) | TODO | — |
-| [AC15-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-01 | IN PROGRESS | [B01](#esito-b01) · Confronto HTTP tra estraneo e inesistente. [B02](#esito-b02) copre il cambio di identità sul client. Resta la verifica con operatore e incarico in esercizio. |
+| [C15-06 · Quando una condizione è realmente garantibile](../../architecture/ai/43-low-level-design/15-mandati.md#c15-06) | [G23](componenti.md#g23) | IN PROGRESS | [Decisioni concorrenti](#decisione-occorrenza) · Guardia del calendario personale e limiti al commit verificati su una singola istanza. Restano fonti e combinazioni ulteriori. |
+| [C15-07 · Stop, correzione e operazioni inverse](../../architecture/ai/43-low-level-design/15-mandati.md#c15-07) | [G23](componenti.md#g23) | IN PROGRESS | [Decisioni concorrenti](#decisione-occorrenza) · Stop corrente verificato per proposta e controllo. Resta il ciclo delle inverse e dei servizi esterni. |
+| [AC15-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-01 | IN PROGRESS | [Decisioni concorrenti](#decisione-occorrenza) · Con due titolari reali di prova, accettazione copiata e lettura dell’esito altrui indistinguibili dall’inesistente. Resta il caso dell’operatore delegato. |
 | [AC15-02](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-01 | VERIFIED | [B11](#esito-b11) · Sola anteprima nella Home reale senza biglietto eseguibile o pulsanti di adozione. |
 | [AC15-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | VERIFIED | [B11](#esito-b11) · [B03](#esito-b03) e prova operativa di 70 minuti. Il verificatore del corso respinge la preparazione soppressa. |
-| [AC15-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | IN PROGRESS | [B01](#esito-b01) · Proposta, preferenza e rifiuto di un campo di portata aggiuntivo. [B03](#esito-b03) copre clausole e anteprima sintetiche. [B10](#esito-b10) distingue esposizione, scelta libera e necessità. [B11](#esito-b11) integra la singola istanza. Restano gli altri profili. |
+| [AC15-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Anteprima e conferma della singola istanza respingono this_and_following e all. Nessuna revisione, decisione o ricevuta. La conferma valida resta disponibile. |
 | [AC15-05](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | TODO | — |
 | [AC15-06](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-02 | TODO | — |
 | [AC15-07](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-03 | TODO | — |
-| [AC15-08](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-03 | TODO | — |
-| [AC15-09](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-03 | TODO | — |
+| [AC15-08](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-03 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Doppio invio prima e dopo commit. Risposta identica, una decisione, una sola revisione nativa se accettata. |
+| [AC15-09](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-03 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Otto combinazioni di ordine, decisione e chiave. La contendente incompatibile trova il conflitto. Lo stop successivo ritrova il turno completato. |
 | [AC15-10](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-03 | TODO | — |
 | [AC15-11](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-04 | TODO | — |
-| [AC15-12](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-04 | TODO | — |
+| [AC15-12](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-04 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Due segnali verso posizioni diverse competono sull’ultima unità. RESERVED e LIMIT sia sulla quota di nodi sia sul costo. |
 | [AC15-13](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-04 | IN PROGRESS | [B11](#esito-b11) · Una sola occorrenza cambia. [B10](#esito-b10) resta neutro in Home. Nessuna preferenza appresa in produzione. |
 | [AC15-14](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-05 | TODO | — |
 | [AC15-15](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-05 | VERIFIED | [B11](#esito-b11) · Sessione avviata dopo la proposta, errore specifico e posizione invariata. |
-| [AC15-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-06 | TODO | — |
-| [AC15-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-06 | TODO | — |
+| [AC15-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-06 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Attesa verificata fra connessioni PostgreSQL nei due ordini. Se vince l’evento il piano decade. Se vince lo spostamento la ricevuta resta valida anche dopo l’inserimento. |
+| [AC15-17](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-06 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Contatto ammesso a entrambe le estremità. Sovrapposizioni di un minuto, interne e totali escluse. Una sola revisione dopo ripetizione. |
 | [AC15-18](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-06 | TODO | — |
-| [AC15-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-07 | TODO | — |
+| [AC15-19](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-07 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · No impedisce il riuso della base. Lo stop di un monitoraggio incrementa la generazione, impedisce la pubblicazione tardiva e conserva STOPPED nella ricevuta corrente. |
 | [AC15-20](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac15) | C15-07 | TODO | — |
 
 <a id="h16"></a>
@@ -1881,7 +1936,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C16-01 · Identità e vincoli di unicità](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-01) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
+| [C16-01 · Identità e vincoli di unicità](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-01) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. [Decisioni concorrenti](#decisione-occorrenza) · Distinta la nuova volontà dal replay sullo stesso ramo Home. Resta il recupero fra conversazioni. |
 | [C16-02 · Macchine a stati separate](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-02) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
 | [C16-03 · Ammissione, prenotazione e scadenza della presa](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-03) | [G20](componenti.md#g20) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
 | [C16-04 · Transazione della modifica e seguito](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-04) | [G23](componenti.md#g23) | IN PROGRESS | [B11](#esito-b11) · e1 ed eventuale obbligo e2 in un unico commit. [Serie native](#serie-native) con ripristino dopo errore nella seconda finestra. [B07](#centro-notifiche) resta distinto. Nessuna promessa composta per proposte accettabili altrove. |
@@ -1890,13 +1945,13 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C16-07 · Cambio di versione, ripristino e diagnosi](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-07) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
 | [AC16-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | VERIFIED | [B05](#esito-b05) · Stessa chiave e durata diversa, conflitto. |
 | [AC16-02](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
-| [AC16-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | TODO | — |
+| [AC16-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Dopo due spostamenti il replay ritrova il primo turno. La stessa domanda con chiave e testa nuove propone dalla seconda posizione. |
 | [AC16-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
 | [AC16-05](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | TODO | — |
 | [AC16-06](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | TODO | — |
 | [AC16-07](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-03 | VERIFIED | [B05](#esito-b05) · Prima del commit nessun lavoro. Ripetizione sul primario, una prenotazione. |
 | [AC16-08](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-03 | VERIFIED | [B05](#esito-b05) · Presa scaduta, stesso controllo e generazione incrementata. Scrittura tardiva rifiutata. |
-| [AC16-09](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-03 | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
+| [AC16-09](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-03 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Alla scadenza e oltre, sia la coda sia il completamento chiudono con EXPIRED. Nessuna presa residua o pubblicazione. Esito leggibile. |
 | [AC16-10](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-04 | VERIFIED | [B11](#esito-b11) · [B05](#esito-b05) e permesso di inserimento negato. Nessuna revisione nativa orfana. |
 | [AC16-11](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-04 | VERIFIED | [B11](#esito-b11) · Recupero di e2 dopo perdita della pubblicazione e rimozione della chat. Una sola revisione nativa. |
 | [AC16-12](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-04 | TODO | — |
@@ -2002,18 +2057,18 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C19-08 · Durata e ritiro per famiglia](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-08) | [G18](componenti.md#g18) | TODO | — |
 | [C19-09 · Migrazione ed evoluzione](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-09) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
 | [AC19-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-01 | TODO | — |
-| [AC19-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-01 | TODO | — |
+| [AC19-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-01 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · PostgreSQL, Roma. Due mezzanotti civili consecutive delimitano 23, 24 o 25 ore. L’ultimo minuto occupato si riflette nella lettura. |
 | [AC19-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-02 | TODO | — |
-| [AC19-04](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-02 | TODO | — |
+| [AC19-04](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-02 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Eliminazione dal servizio fra e1 ed e2. Proposta e consenso non riutilizzabili, posizione intatta e sola scheda richiesta recuperabile e apribile. |
 | [AC19-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | TODO | — |
 | [AC19-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | VERIFIED | [B05](#esito-b05) · Due ammissioni con la stessa busta restituiscono lo stesso incarico. |
-| [AC19-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | TODO | — |
+| [AC19-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Stessa chiave con cambio di ora o richiesta di notifica, conflitto HTTP e nessun seguito aggiunto alla proposta originale. |
 | [AC19-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Attesa osservata dal PID PostgreSQL. Rilettura READ COMMITTED e aborto sullo snapshot fisso. |
 | [AC19-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · La chiave è la persona. Proiezione completa prima di filtri e presentazione. |
 | [AC19-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Rimozione fuori fascia. Stesso primo intervallo, base respinta, nuova verifica necessaria. |
 | [AC19-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Trigger disabilitato su Schedule, esito UNKNOWN. Nessun uso della lettura incompleta. |
 | [AC19-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Due richieste inverse su coppia di radici e trasferimento SQL sotto rollback. Entrambe le revisioni cambiano. |
-| [AC19-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | IN PROGRESS | [B06](#esito-b06) · Conflitto rilevato sullo snapshot fisso. Ripetizione limitata agli aborti certi. [B11](#esito-b11) rivalida la proposta originale. |
+| [AC19-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | IN PROGRESS | [B06](#esito-b06) · Conflitto rilevato sullo snapshot fisso. Ripetizione limitata agli aborti certi. [B11](#esito-b11) rivalida la proposta originale. [Decisioni concorrenti](#decisione-occorrenza) · Dopo aborto della conferma Home una sola ricerca della ricevuta. Nessun nuovo tentativo di applicazione. Resta il profilo che consente la ripetizione integrale. |
 | [AC19-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
 | [AC19-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | TODO | — |
 | [AC19-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | TODO | — |

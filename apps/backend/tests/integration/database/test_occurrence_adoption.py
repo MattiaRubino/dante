@@ -9,8 +9,9 @@ from uuid import UUID, uuid4, uuid7
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tests.integration.database.watch_support import Scenario, owner_scene
 from tests.integration.database.watch_support import scene as scene
 
@@ -171,6 +172,11 @@ async def test_move_metadata_cannot_self_approve_a_single_occurrence(
             question="Confermo",
         )
         for q in (request.model_copy(update={"id": uuid7(), "request": uuid7()}), confirm):
+            for scope in ("this_and_following", "all"):
+                widened = await a.post(
+                    "chat/send", json={**q.model_dump(mode="json"), "scope": scope}
+                )
+                assert widened.status_code == 422
             for field in ("approved", "occurrence_id", "operation_id", "proposal_id"):
                 value = True if field == "approved" else str(preview.turn)
                 resp = await a.post("chat/send", json={**q.model_dump(mode="json"), field: value})
@@ -181,6 +187,10 @@ async def test_move_metadata_cannot_self_approve_a_single_occurrence(
                 )
                 assert not await db.scalar(select(PlanMoveReceiptRow))
                 assert not await db.scalar(select(ChatAttemptRow))
+        with scene.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*) FROM dante.schedule_revision_operation"
+            ).fetchone() == (0,)
         # The invalid wire did not consume the request. Only the valid consent
         # can move this occurrence. Its replay cannot produce another receipt.
         committed = await a.post("chat/send", json=confirm.model_dump(mode="json"))
@@ -193,6 +203,429 @@ async def test_move_metadata_cannot_self_approve_a_single_occurrence(
         assert replay.json()["turn"] == str(accepted.turn)
         async with scene.factory.begin() as db:
             assert len((await db.scalars(select(PlanMoveReceiptRow))).all()) == 1
+
+
+@pytest.mark.parametrize(
+    ("winner", "delayed", "same_key"),
+    [
+        ("Confermo", "Confermo", True),
+        ("Confermo", "No", True),
+        ("No", "Confermo", True),
+        ("No", "No", True),
+        ("No", "No", False),
+        ("No", "Confermo", False),
+        ("Confermo", "No", False),
+        ("Confermo", "Confermo", False),
+    ],
+)
+async def test_decision_race_replays_only_the_exact_request(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, winner: str, delayed: str, same_key: bool
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+
+    from dante.modules.chat import protected_intake
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    await seed(scene)
+    async with clients(scene) as (client, _):
+        preview = ChatSend(
+            id=uuid7(), request=uuid7(), question=f"Sposta solo Inglese del {DAY} alle 11:30"
+        )
+        response = await client.post("chat/send", json=preview.model_dump(mode="json"))
+        assert response.status_code == 200
+        head = UUID(response.json()["turn"])
+        decision = ChatSend(id=preview.id, request=uuid7(), head=head, parent=head, question=winner)
+        first = decision.model_dump(mode="json")
+        second = dict(first, question=delayed)
+        if not same_key:
+            second["request"] = str(uuid7())
+
+        # Pause after the first real PostgreSQL snapshot. The competing send
+        # commits before this transaction takes the owner admission lock.
+        entered, release = asyncio.Event(), asyncio.Event()
+        serialize = protected_intake.serialize
+
+        async def hold_first(db: AsyncSession, account: UUID) -> None:
+            if not entered.is_set():
+                await db.execute(text("SELECT txid_current_snapshot()"))
+                entered.set()
+                await release.wait()
+            await serialize(db, account)
+
+        with monkeypatch.context() as gates:
+            gates.setattr(protected_intake, "serialize", hold_first)
+            async with asyncio.timeout(15), asyncio.TaskGroup() as group:
+                pending = group.create_task(client.post("chat/send", json=second))
+                await entered.wait()
+                committed = await client.post("chat/send", json=first)
+                release.set()
+        assert committed.status_code == 200
+        moved = winner == "Confermo"
+        assert committed.json()["timeline_changed"] is moved
+        exact = same_key and winner == delayed
+        for result in (pending.result(), await client.post("chat/send", json=second)):
+            assert result.status_code == (200 if exact else 409)
+            if exact:
+                assert result.json() == committed.json()
+        stopped = await client.post(
+            "chat/change",
+            json={"id": str(preview.id), "action": "stop", "turn": committed.json()["turn"]},
+        )
+        assert stopped.status_code == 200
+        assert stopped.json()["state"] == "completed"
+        again = await client.post("chat/send", json=first)
+        assert again.json() == committed.json()
+        with scene.admin() as conn:
+            assert conn.execute(
+                """SELECT count(*) FROM dante.chat_turn WHERE parent_ref=%s""", (head,)
+            ).fetchone() == (1,)
+            assert conn.execute(
+                "SELECT count(*) FROM dante.schedule_revision_operation"
+            ).fetchone() == (int(moved),)
+            assert conn.execute("SELECT notice_state FROM dante.plan_move_receipt").fetchall() == (
+                [("NONE",)] if moved else []
+            )
+
+
+async def _event(s: Scenario, left: int, right: int) -> None:
+    await TemporalAuthoringApplication(s.factory).create_event(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id=f"busy:{left}:{right}",
+        title="Prova tecnica",
+        placement=NamedZoneLocalIntervalPlacement(
+            TARGET + timedelta(minutes=left), TARGET + timedelta(minutes=right), ZONE
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("left", "right", "allowed"),
+    [
+        (-15, 0, True),
+        (-15, 1, False),
+        (70, 85, True),
+        (69, 85, False),
+        (0, 70, False),
+        (12, 34, False),
+    ],
+)
+async def test_reviewed_interval_edges(
+    scene: Scenario, left: int, right: int, allowed: bool
+) -> None:
+    from dante.modules.temporal.availability import Question, Status, assess
+
+    await seed(scene)
+    await _event(scene, left, right)
+    question = Question.civil(TARGET, TARGET + timedelta(minutes=70), ZONE, 70)
+    async with scene.factory.begin() as db:
+        evidence = await assess(
+            db, scene.ctx, question, until=datetime.now(UTC) + timedelta(minutes=5)
+        )
+        assert evidence.status == (Status.WINDOW if allowed else Status.NO_WINDOW)
+        assert evidence.first == (question.span if allowed else None)
+        before = await personal_day(db, scene.ctx, DAY)
+        assert before
+    if allowed:
+        plan, basis = await offer(scene, notify=False)
+        outcome = await accept(scene, basis)
+        assert outcome == await accept(scene, basis)
+        async with scene.factory.begin() as db:
+            after = await personal_day(db, scene.ctx, DAY)
+            assert after
+            (moved,) = [x for x in after.occupied if x.schedule == plan.source.schedule]
+            assert moved.interval == question.span
+            assert moved.state == outcome.result
+            assert [x for x in after.occupied if not x.occurrence] == [
+                x for x in before.occupied if not x.occurrence
+            ]
+    else:
+        with pytest.raises(ProtectedPlanError):
+            await offer(scene)
+        async with scene.factory.begin() as db:
+            assert before == await personal_day(db, scene.ctx, DAY)
+    with scene.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation"
+        ).fetchone() == (int(allowed),)
+        assert conn.execute("SELECT count(*) FROM dante.plan_move_receipt").fetchone() == (
+            int(allowed),
+        )
+
+
+@pytest.mark.parametrize("event_first", [True, False])
+async def test_last_window_is_guarded_in_both_commit_orders(
+    scene: Scenario, event_first: bool
+) -> None:
+    from dante.modules.temporal.availability import Question, Status, assess, verify
+
+    s = scene
+    await seed(s)
+    plan, basis = await offer(s, notify=False)
+    request = Question.civil(TARGET, plan.end, ZONE, 70)
+    until = datetime.now(UTC) + timedelta(minutes=10)
+    async with s.factory.begin() as db:
+        initial = await assess(db, s.ctx, request, until=until)
+        assert initial.status == Status.WINDOW
+        assert initial.first == request.span
+        following = await personal_day(db, s.ctx, NEXT)
+        assert following
+
+    async def decide(db: AsyncSession) -> receipt.Evidence:
+        parent = await db.get(ChatTurnRow, s.origin.turn)
+        assert parent
+        return await confirm_instance(db, s.ctx, confirmation(s), parent, basis, 3600)
+
+    async def occupy(db: AsyncSession) -> None:
+        joined = async_sessionmaker(await db.connection(), join_transaction_mode="create_savepoint")
+        await _event(replace(s, factory=joined), 65, 75)
+
+    async with s.factory.begin() as holder, s.factory.begin() as waiter:
+        pid = await waiter.scalar(text("SELECT pg_backend_pid()"))
+        if event_first:
+            await occupy(holder)
+            assert not await verify(holder, s.ctx, initial, until=until)
+            after_insert = await assess(holder, s.ctx, request, until=until)
+            assert after_insert.status == Status.NO_WINDOW
+            assert after_insert.first is None
+            assert after_insert.basis
+            assert initial.basis
+            assert after_insert.basis.roots != initial.basis.roots
+            current = await personal_day(holder, s.ctx, DAY)
+            assert current
+            assert [(x.schedule, x.state) for x in current.occupied if x.occurrence] == [
+                (plan.source.schedule, plan.source.state)
+            ]
+        else:
+            committed = await decide(holder)
+
+        async def second() -> None:
+            if event_first:
+                with pytest.raises(ProtectedPlanError):
+                    await decide(waiter)
+            else:
+                await occupy(waiter)
+
+        async with asyncio.timeout(10), asyncio.TaskGroup() as group:
+            task = group.create_task(second())
+            while not await holder.scalar(
+                text("SELECT pg_backend_pid()=ANY(pg_blocking_pids(:pid))"), {"pid": pid}
+            ):
+                assert not task.done()
+                await asyncio.sleep(0.01)
+            await holder.commit()
+    async with s.factory.begin() as db:
+        after = await personal_day(db, s.ctx, DAY)
+        other = await personal_day(db, s.ctx, NEXT)
+        assert after
+        assert other
+        assert other.occupied == following.occupied
+        assert len(after.occupied) == 2
+        (instance,) = [x for x in after.occupied if x.occurrence]
+        assert instance.schedule == plan.source.schedule
+        assert instance.state == (plan.source.state if event_first else committed.result)
+        assert (instance.interval == request.span) is not event_first
+        assert not await verify(db, s.ctx, initial, until=until)
+        assert len((await db.scalars(select(PlanMoveReceiptRow))).all()) == int(not event_first)
+    if not event_first:
+        assert await accept(s, basis) == committed
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation"
+        ).fetchone() == (int(not event_first),)
+
+
+async def test_declined_offer_rejects_cached_authorization(scene: Scenario) -> None:
+    await seed(scene)
+    plan, basis = await offer(scene)
+    async with scene.factory.begin() as db:
+        declined, job = await admit(
+            db, scene.ctx.principal, confirmation(scene, "No"), 3600, identity=scene.ctx
+        )
+        assert not job
+        assert declined.turn
+        assert not declined.timeline_changed
+        row = await db.get(ChatTurnRow, declined.turn)
+        assert row
+        assert row.answer
+        assert "scartata" in row.answer
+    with pytest.raises(ProtectedPlanError):
+        await accept(scene, basis)
+    async with scene.factory.begin() as db:
+        current = await personal_day(db, scene.ctx, DAY)
+        assert current
+        (instance,) = current.occupied
+        assert instance.state == plan.source.state
+        assert not await db.scalar(select(PlanMoveReceiptRow))
+        assert not await receipt.unread(db, scene.ctx, 3600)
+
+
+async def test_same_question_after_intervening_move_uses_current_state(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+
+    from dante.modules.chat.service import replay_committed
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    await seed(scene)
+    async with clients(scene) as (client, other_device):
+        chat = uuid7()
+        command = f"Sposta solo Inglese del {DAY} alle 11:30"
+
+        async def send(question: str, parent: UUID | None) -> tuple[ChatSend, UUID, bool]:
+            q = ChatSend(id=chat, request=uuid7(), head=parent, parent=parent, question=question)
+            res = await client.post("chat/send", json=q.model_dump(mode="json"))
+            assert res.status_code == 200
+            return q, UUID(res.json()["turn"]), res.json()["timeline_changed"]
+
+        original, first, changed = await send(command, None)
+        for correction in (command.replace("11:30", "11:45"), command + ". Mandami una notifica"):
+            altered = original.model_copy(update={"question": correction})
+            conflict = await client.post("chat/send", json=altered.model_dump(mode="json"))
+            assert conflict.status_code == 409
+        assert not changed
+        foreign_view = await other_device.post("chat/window", json={"id": str(chat)})
+        assert foreign_view.status_code == 200
+        assert not foreign_view.json()["turns"][-1]["instance_decision"]
+        approval, applied, changed = await send("Confermo", first)
+        assert changed
+        _, second, changed = await send(f"Sposta solo Inglese del {DAY} alle 14:25", applied)
+        assert not changed
+        _, latest, changed = await send("Confermo", second)
+        assert changed
+        for request, turn in ((original, first), (approval, applied)):
+            result = await client.post("chat/send", json=request.model_dump(mode="json"))
+            assert result.status_code == 200
+            assert result.json()["turn"] == str(turn)
+        _, again, changed = await send(command, latest)
+        assert not changed
+        assert again != first
+        page = await client.post("chat/window", json={"id": str(chat)})
+        shown = page.json()["turns"][-1]
+        assert shown["instance_decision"]
+        assert "14:25" in shown["answer"]
+        assert "11:30" in shown["answer"]
+        assert "10:00" not in shown["answer"]
+        async with scene.factory.begin() as db:
+            day = await personal_day(db, scene.ctx, DAY)
+            assert day
+            (actual,) = day.occupied
+            rows = (await db.scalars(select(PlanMoveReceiptRow))).all()
+            assert len(rows) == 2
+            by_proposal = {r.proposal_ref: r for r in rows}
+            assert by_proposal[first].result_state == by_proposal[second].prior_state
+            assert by_proposal[second].result_state == actual.state
+            assert (await replay_committed(db, scene.ctx, approval, 3600)).turn == applied
+            for key, value in (
+                ("question", "No"),
+                ("language", "en"),
+                ("view_zone_id", "UTC"),
+                ("presentation_ref", uuid7()),
+                ("head", latest),
+                ("parent", latest),
+                ("source", first),
+                ("quote", second),
+                ("excerpt", "Confermo"),
+                ("request", uuid7()),
+                ("id", uuid7()),
+            ):
+                with pytest.raises(ProblemError, match="conflict"):
+                    await replay_committed(
+                        db, scene.ctx, approval.model_copy(update={key: value}), 3600
+                    )
+        async with owner_scene(scene.db, monkeypatch) as stranger:
+            async with stranger.factory.begin() as db:
+                with pytest.raises(ProblemError, match="conflict"):
+                    await replay_committed(db, stranger.ctx, approval, 3600)
+            async with clients(stranger) as (other, _):
+                for route, body in (
+                    ("send", approval.model_dump(mode="json")),
+                    ("outcome", {"id": str(chat), "request": str(approval.request)}),
+                ):
+                    copied = await other.post("chat/" + route, json=body)
+                    absent = await other.post("chat/" + route, json=dict(body, id=str(uuid7())))
+                    assert copied.status_code == absent.status_code == 404
+                    assert copied.json()["code"] == absent.json()["code"]
+                    assert str(applied) not in copied.text
+        with scene.admin() as conn:
+            conn.execute(
+                "UPDATE dante.auth_session SET revoked_at=clock_timestamp(),revocation_reason_code='logout' WHERE auth_session_ref=%s",
+                (scene.ctx.principal.auth_session_ref,),
+            )
+        async with scene.factory.begin() as db:
+            with pytest.raises(ProblemError, match="session"):
+                await replay_committed(db, scene.ctx, approval, 3600)
+
+
+async def test_deleted_chat_cannot_reopen_move_but_requested_notice_survives(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.service import replay_committed
+
+    s = scene
+    await seed(s)
+    proposal = confirmation(s, f"Sposta solo Inglese del {DAY} alle 11:30. Mandami una notifica")
+    async with s.factory.begin() as db:
+        preview, job = await admit(
+            db, s.ctx.principal, proposal, 3600, identity=s.ctx, notices_available=True
+        )
+        assert not job
+        assert preview.turn
+    decision = ChatSend(
+        id=s.chat, parent=preview.turn, head=preview.turn, request=uuid7(), question="Confermo"
+    )
+    async with s.factory.begin() as db:
+        result, job = await admit(
+            db, s.ctx.principal, decision, 3600, identity=s.ctx, notices_available=True
+        )
+        assert not job
+        assert result.timeline_changed
+        assert result.turn
+    async with s.factory.begin() as db:
+        chat = await db.scalar(
+            select(ChatConversationRow).where(ChatConversationRow.client_ref == s.chat)
+        )
+        assert chat
+        move_row = await db.scalar(select(PlanMoveReceiptRow))
+        assert move_row
+        assert move_row.notice_state == "PENDING"
+        placement = move_row.result_state
+        await change(
+            db,
+            s.ctx.principal.account_ref,
+            ChatChange(id=s.chat, action="delete", revision=chat.revision, turn=result.turn),
+        )
+    for msg in (proposal, decision):
+        async with s.factory.begin() as db:
+            with pytest.raises(ProblemError, match="missing"):
+                await admit(db, s.ctx.principal, msg, 3600, identity=s.ctx, notices_available=True)
+        async with s.factory.begin() as db:
+            with pytest.raises(ProblemError, match="conflict"):
+                await replay_committed(db, s.ctx, msg, 3600)
+            erased = await db.scalar(
+                select(ChatTurnRow).where(ChatTurnRow.request_ref == msg.request)
+            )
+            assert erased
+            assert erased.status == "deleted"
+            assert not erased.question
+            assert erased.timeline_action is None
+    (done,) = await receipt.recover(s.factory, s.ctx, 3600)
+    assert done.result == placement
+    assert done.notice == "PUBLISHED"
+    assert not await receipt.recover(s.factory, s.ctx, 3600)
+    async with s.factory.begin() as db:
+        current = await personal_day(db, s.ctx, DAY)
+        assert current
+        (instance,) = current.occupied
+        assert instance.state == placement
+        (card,) = await receipt.cards(db, s.ctx, 3600)
+        assert await receipt.unread(db, s.ctx, 3600) == 1
+        await receipt.cards(db, s.ctx, 3600, open_ref=card.ref)
+        assert await receipt.unread(db, s.ctx, 3600) == 0
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation"
+        ).fetchone() == (1,)
 
 
 async def test_second_occurrence_preserves_the_first_and_the_adopted_base(scene: Scenario) -> None:

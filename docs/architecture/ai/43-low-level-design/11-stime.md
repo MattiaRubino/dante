@@ -63,6 +63,8 @@ Proiettare le proprietà minime necessarie, per esempio presenza di un’alterna
 
 **Esempio.** Otto occasioni concluse eleggibili. Cinque sedute complete di 30, 35, 40, 50 e 60 minuti, una non svolta e due da verificare. Mediana delle complete 40. Stati conosciuti 6 su 8. Se conta ogni seduta completa, il numero finale è fra 5 e 7 su 8 sotto quelle ipotesi. La frequenza condizionata alle sole occasioni risolte è 5 su 6 e risponde a una domanda diversa. Il margine di 10 minuti necessario a prepararsi rimane esterno ai minuti di esercizio. Se i due mancanti sono sistematicamente le attività più lunghe, la mediana osservata può sottostimare la durata tipica.
 
+Per il conteggio delle occasioni, ogni unità obbligatoria deve appartenere all’inventario della popolazione richiesta. Due letture della stessa fonte con revisioni o permessi discordanti impediscono la chiusura. Una ripetizione identica è neutra. Restano descrivibili le misure autorizzate indipendentemente dal totale. Senza denominatore verificato restano ignoti copertura e limite superiore dei completamenti, anche con zero osservazioni. La distinzione fra unità e dipendenze in [H10](10-prove.md#c10-02) resta valida per i fatti che condividono una stessa origine.
+
 <a id="c11-04"></a>
 
 ## C11-04 · E2 come spareggio reversibile

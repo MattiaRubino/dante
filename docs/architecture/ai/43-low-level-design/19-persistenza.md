@@ -95,6 +95,8 @@ Per uno scrittore serializzabile che interagisce con la nuova guardia usare scri
 | Lock scaduto, annullamento di query o tempo insufficiente | Determinare se la transazione si è chiusa senza commit. Con aborto certo indicare indisponibilità temporanea, con incertezza passare alla ricerca di esito. |
 | Connessione persa mentre il commit poteva riuscire | Cercare sul proprietario autorevole. Un’assenza su replica o durante un failover non prova mancata applicazione. Niente nuova identità di effetto. |
 
+Nel profilo Home di [C16-01](16-ripresa.md#c16-01), dopo un aborto certo per `40001` o `40P01` è ammessa una sola ricerca della ricevuta sul primario, in una transazione nuova. Verificare di nuovo sessione, titolare, conversazione accessibile e identità completa della richiesta, inclusi ramo, lingua, citazione, fuso e vista presentata. Il recupero non ammette comandi. Se la ricevuta manca, la richiesta diverge o la seconda transazione incontra ancora contesa, conservare il conflitto. Un diniego di accesso impedisce la restituzione. Un eventuale seguito già autorizzato mantiene la propria identità.
+
 Il limite operativo iniziale più prudente, finché manca una classe qualificata, è zero ripetizioni automatiche. Il profilo può abilitare un numero finito di ripetizioni entro il termine originario. Le attese di pool, lock, query e transazione consumano lo stesso tempo utile.
 
 <a id="c19-06"></a>

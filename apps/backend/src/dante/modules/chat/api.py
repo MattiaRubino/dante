@@ -34,7 +34,7 @@ from .diagnostics import Signal, record
 from .history import change, library, outcome, window
 from .ledger import recover
 from .move_receipt import publish_requested
-from .service import admit, complete
+from .service import admit, complete, replay_committed
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
 Context = Annotated[DanteContext, Depends(require_mutating_dante_context)]
@@ -144,32 +144,42 @@ async def send(
     factory = sessions(request)
     notifications = for_owner(request, ctx)
     cadence = await notifications.cadence() if notifications else None
-    try:
-        async with factory.begin() as db:
-            receipt, job = await admit(
-                db,
-                ctx.principal,
-                q,
-                get_auth_service(request).session_idle_seconds,
-                identity=ctx,
-                watch_cadence=cadence,
-                notices_available=notifications is not None,
-                surface=_surface(request),
-                require_display=_outcome_enabled(request),
-            )
-            if (
-                receipt.state == "completed"
-                and receipt.turn is not None
-                and not receipt.timeline_changed
-                and await chat_result(
-                    db, ctx.principal.account_ref, ctx.self_person_ref, receipt.turn
+    idle = get_auth_service(request).session_idle_seconds
+    # The second transaction can only read a committed receipt. Retrying
+    # admission could execute a different or previously uncommitted command.
+    for recovery in (False, True):
+        try:
+            async with factory.begin() as db:
+                if recovery:
+                    receipt, job = await replay_committed(db, ctx, q, idle), None
+                else:
+                    receipt, job = await admit(
+                        db,
+                        ctx.principal,
+                        q,
+                        idle,
+                        identity=ctx,
+                        watch_cadence=cadence,
+                        notices_available=notifications is not None,
+                        surface=_surface(request),
+                        require_display=_outcome_enabled(request),
+                    )
+                memory_sync = (
+                    receipt.state == "completed"
+                    and receipt.turn is not None
+                    and not receipt.timeline_changed
+                    and await chat_result(
+                        db, ctx.principal.account_ref, ctx.self_person_ref, receipt.turn
+                    )
                 )
-            ):
-                response.headers["X-Dante-Chat-Sync"] = "memory"
-    except DBAPIError as exc:
-        if getattr(exc.orig, "sqlstate", None) in {"40001", "40P01"}:
-            raise problem("conflict") from exc
-        raise
+            break
+        except DBAPIError as exc:
+            if getattr(exc.orig, "sqlstate", None) not in {"40001", "40P01"}:
+                raise
+            if recovery:
+                raise problem("conflict") from exc
+    if memory_sync:
+        response.headers["X-Dante-Chat-Sync"] = "memory"
     if receipt.timeline_changed:
         record(Signal.CHANGE_RECEIPT)
         if notifications is not None and receipt.turn is not None:

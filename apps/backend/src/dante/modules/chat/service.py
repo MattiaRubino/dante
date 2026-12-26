@@ -95,6 +95,37 @@ from .planner import Plan, prepare
 from .preferences import Reply, preference
 
 
+async def _prior(db: AsyncSession, conversation: UUID, request: UUID) -> Turn | None:
+    prior: Turn | None = await db.scalar(
+        select(Turn)
+        .options(undefer(Turn.presentation_state))
+        .where(Turn.chat_ref == conversation, Turn.request_ref == request)
+    )
+    return prior
+
+
+async def replay_committed(
+    db: AsyncSession, ctx: DanteContext, q: ChatSend, idle: int
+) -> ChatReceipt:
+    """Resolve contention from a fresh snapshot. Never admit a new command here."""
+    await require_interactive(db, ctx, idle)
+    if protected_content.excluded(q.question) or protected_content.excluded(q.excerpt):
+        raise problem("protected_content", 422)
+    account = ctx.principal.account_ref
+    await protected_intake.serialize(db, account)
+    chat = await owned(db, account, q.id)
+    if not chat or chat.deleted:
+        raise problem("conflict")
+    prior = await _prior(db, chat.chat_ref, q.request)
+    if not prior:
+        raise problem("conflict")
+    replay = origin.resolve(
+        chat.chat_ref, chat.revision, prior.turn_ref, Operation.RECEIPT, q, None
+    )
+    async with private_read(db, ctx, idle, replay.turn, ReadOperation.RECEIPT):
+        return _replay(q, prior)
+
+
 def _replay(q: ChatSend, prior: Turn) -> ChatReceipt:
     if (
         prior.question,
@@ -502,15 +533,7 @@ async def admit(
             revision=1,
             updated_at=datetime.now(UTC),
         )
-    prior = (
-        None
-        if creating
-        else await db.scalar(
-            select(Turn)
-            .options(undefer(Turn.presentation_state))
-            .where(Turn.chat_ref == c.chat_ref, Turn.request_ref == q.request)
-        )
-    )
+    prior = None if creating else await _prior(db, c.chat_ref, q.request)
     if prior:
         # A previous admission proves history, never the right to see it now.
         if identity:

@@ -41,6 +41,35 @@ def proof(*refs: UUID) -> EvidenceBundle:
     return EvidenceBundle(GROUP.revision, (source,), ids, frozenset(), ids, frozenset())
 
 
+@pytest.mark.parametrize("observations", [(), (17,), (19, 42, 127)])
+def test_population_requires_consistent_sources_and_all_mandatory_members(
+    observations: tuple[int, ...],
+) -> None:
+    rows = tuple(row(n) for n in observations)
+    full = proof(*(r.ref for r in rows))
+    (source,) = full.sources
+    revised = replace(source, revision=b"revised")
+    for invalid in (
+        replace(full, required=full.required | {uuid7()}),
+        replace(full, sources=(source, revised)),
+        replace(full, sources=(revised, source)),
+        replace(full, sources=(replace(source, allow_count=False),)),
+        replace(full, sources=(replace(source, exhausted=False),)),
+        replace(full, sources=()),
+    ):
+        result = estimate(GROUP, NOW, rows, population=invalid)
+        assert result == estimate(GROUP, NOW, rows)
+        assert result.completions == (len(rows), None)
+        assert (
+            criteria.frequency(result, len(rows) + 1, closed=True).verdict
+            == criteria.Verdict.UNKNOWN
+        )
+    for valid in (full, replace(full, sources=(source, source)), replace(full, sources=(revised,))):
+        result = estimate(GROUP, NOW, rows, population=valid)
+        assert result.expected == len(rows)
+        assert criteria.frequency(result, len(rows) + 1, closed=True).verdict == criteria.Verdict.NO
+
+
 def test_complete_median_is_distinct_from_coverage_and_possible_frequency() -> None:
     rows = (
         *(row(n) for n in (30, 35, 40, 50, 60)),

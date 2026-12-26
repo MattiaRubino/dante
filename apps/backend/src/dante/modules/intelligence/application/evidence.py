@@ -61,11 +61,15 @@ class EvidenceBundle:
 
     @property
     def complete(self) -> bool:
-        return (
-            bool(self.sources)
-            and not self.unresolved
-            and all(source.closed for source in self.sources)
-        )
+        if not self.sources or self.unresolved:
+            return False
+        # A repeated identical slice is harmless. Distinct cuts or grants
+        # for one source cannot form a single authoritative inventory.
+        seen: dict[UUID, SourceSlice] = {}
+        for source in self.sources:
+            if not source.closed or seen.setdefault(source.source, source) != source:
+                return False
+        return True
 
     def count(self) -> int | None:
         if not self.complete or not all(source.allow_count for source in self.sources):

@@ -291,6 +291,51 @@ async def test_revise_stop_and_chat_retirement_keep_the_historical_mandate(scene
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("observer", ["queue", "worker"])
+@pytest.mark.parametrize("late", [0, 17])
+async def test_expired_backlog_releases_claim_and_pending_check(
+    scene: Scenario, observer: str, late: int
+) -> None:
+    s = scene
+    key = await s.envelope()
+    issued = await s.submit(key)
+    extra = Signal(issued.watch, uuid7(), 1, 2, 1)
+    async with s.factory.begin() as db:
+        reserved = await consume(db, s, s.fence, extra, live=Ceiling(2, 2))
+        assert reserved.result == "RESERVED"
+    s.at = BASE + 15 * MIN
+    cached = await s.acquire()
+    assert cached
+    sample = s.window()
+    async with s.factory.begin() as db:
+        checks = (await db.scalars(select(Check).order_by(Check.slot))).all()
+        assert [c.state for c in checks] == ["HELD", "DUE"]
+        before = {c.check_ref: c.generation for c in checks}
+    s.at = SPEC.deadline + late * MIN
+    if observer == "queue":
+        assert await s.acquire() is None
+    else:
+        assert await finish(s.factory, s, cached, sample, s) == "EXPIRED"
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(s.factory, s, cached, sample, s)
+    assert await s.acquire() is None
+    assert await s.submit(key) == replace(issued, current="EXPIRED")
+    async with s.factory.begin() as db:
+        checks = (await db.scalars(select(Check))).all()
+        assert {c.check_ref: c.generation for c in checks} == {
+            ref: g + 1 for ref, g in before.items()
+        }
+        for c in checks:
+            assert c.state == "CANCELLED"
+            assert c.worker_ref is None
+            assert c.lease_until is None
+        assert (await lookup(db, s, s.fence.owner, key)).state == "EXPIRED"
+        assert not await db.scalar(select(Publication))
+        with pytest.raises(WorkError, match="stale_mandate"):
+            await consume(db, s, s.fence, extra, live=Ceiling(2, 2))
+
+
+@pytest.mark.asyncio
 async def test_missing_grid_positions_do_not_become_successful_observations(
     scene: Scenario,
 ) -> None:

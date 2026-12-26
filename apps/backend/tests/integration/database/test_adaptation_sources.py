@@ -735,6 +735,47 @@ async def _simulation_permit(s: Scenario, request: Review) -> SimulationGrant:
     return SimulationGrant(uuid7(), uuid7(), await permit(s, request), problem)
 
 
+async def test_recording_population_gap_withholds_total_and_plan(scene: Scenario) -> None:
+    s = scene
+    ref = await create(s, "measure:population")
+    await SessionApplication(s.factory).write_editor(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="m:recorded",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[],
+    )
+    request = _closed_window(review(s, ref), ref)
+    proof = request.population
+    assert proof
+    (source,) = proof.sources
+    for incomplete in (
+        replace(proof, required=proof.required | {uuid7()}),
+        replace(proof, sources=(source, replace(source, revision=b"new-cut"))),
+        replace(proof, sources=(replace(source, allow_count=False),)),
+    ):
+        limited = replace(request, population=incomplete)
+        grant = await _simulation_permit(s, limited)
+        async with s.factory.begin() as db:
+            view = await describe_recordings(db, s.ctx, limited, grant=grant.recordings)
+            assert view.result.active == 60
+            assert view.result.expected is None
+            assert view.result.coverage is None
+        async with s.factory.begin() as db:
+            current = await recheck(db, s.ctx, view, grant.recordings)
+            assert current
+            assert current.completions == (1, None)
+
+        async def authorize(current_grant: SimulationGrant = grant) -> SimulationGrant:
+            return current_grant
+
+        assert await simulate(s.factory, s.ctx, authorize, seconds=3) is None
+
+
 async def test_revise_active_minute_simulation_under_current_authority(scene: Scenario) -> None:
 
     s = scene

@@ -518,6 +518,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 **Perimetro** — `C/week.py describe/confirm, W/conversation.tsx, Temporal Session e Actual`
 
+[Validità del totale](registro.md#decisione-occorrenza). `I/application/evidence.py` verifica la coerenza di ogni fonte. `I/application/estimates.py` confronta le unità obbligatorie con l’inventario prima di determinare copertura e massimo dei completamenti. La regola vale anche per le letture che non alimentano una simulazione.
+
 [Stime delle registrazioni](registro.md#permesso-stime). Il chiamante interno fornisce al [lettore](../../../apps/backend/src/dante/modules/chat/adaptation.py) una decisione indipendente `RecordingGrant` sulla richiesta esatta. La consegna richiede una decisione corrente con la stessa identità, sessione e generazione. Il lettore verifica l’accesso prima e dopo Temporal. La pausa mai impostata non concede questa autorità. Il profilo storico delle preferenze conserva le [letture giornaliera e puntuale](registro.md#viste-mezzogiorno). Questo ingresso interno non espone nuovi comandi Home.
 
 [Ripristino e misure](registro.md#prove-ripristino). Il costruttore degli identificativi in [week_intent](../../../apps/backend/src/dante/modules/intelligence/application/week_intent.py) è condiviso fra anteprima, presentazione e verifica della coppia in [period_choices](../../../apps/backend/src/dante/modules/memory/period_choices.py). Il [confronto interno](../../../apps/backend/src/dante/modules/intelligence/application/adaptation_review.py) mantiene separati gli esiti di durata e gli accordi E2. Nessuna adozione automatica.
@@ -604,6 +606,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 **Perimetro** — `C/actions.py, changes.py, calendar_changes.py, series_changes.py, recording_changes.py, plan_changes.py, temporal_gateway.py, week.py, T/personal_plan.py, personal_changes.py`
 
+[Decisione sulla singola istanza](registro.md#decisione-occorrenza). `C/occurrence_move.py` rivaluta la base di `T/availability.py` prima di applicare la modifica. La protezione dura fino al commit. Una successiva scrittura indipendente conserva la propria identità.
+
 Per le [serie finite](registro.md#serie-native) `C/series_windows.py` usa il valutatore di Temporal per l’anteprima. La creazione su una sola sorgente verifica versione e coordinate di ogni finestra prima dell’esito applicato. La connessione dei produttori viene acquisita entro il punto di ripristino del gruppo.
 
 Ticket, Bundle, conferma su ramo e revisione, transazione serializzabile, passi e verifica delle ricevute. Parte della composizione operativa vive in Chat.
@@ -641,6 +645,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B01](blocchi.md#b01) · [B05](blocchi.md#b05)
 
 **Perimetro** — `C/service.py prior, history.py change, ledger.py, infrastruttura recovery`
+
+[Recupero in contesa](registro.md#decisione-occorrenza). `C/api.py` apre una sola transazione di recupero per gli aborti ammessi di [C19-05](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-05). `C/service.py replay_committed` riusa il confronto integrale di `_replay` e la politica di lettura privata. Nessuna nuova ammissione o prenotazione.
 
 Identità del turno locale, proposta e ricevuta testuale sul turno. Cancellazione azzera timeline_action. Recovery PostgreSQL non classifica gli effetti nel tratto perduto.
 
