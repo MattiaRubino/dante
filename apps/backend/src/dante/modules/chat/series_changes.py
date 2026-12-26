@@ -176,13 +176,7 @@ async def series(run: Run, c: Change) -> Step:
                 == rule
             )
         return step
-    matches = [
-        x
-        for x in await source.list(self_person_ref=actor)
-        if x.title.casefold() == c.title.casefold()
-    ]
     if c.kind == "routine":
-        require(not matches)
         spec = series_windows.rule(c, run.zone)
         until = spec.effective_until
         windows = series_windows.preview(spec, run.now, run.zone)
@@ -228,6 +222,11 @@ async def series(run: Run, c: Change) -> Step:
                 }
             )
         return step
+    matches = [
+        x
+        for x in await source.list(self_person_ref=actor)
+        if x.title.casefold() == c.title.casefold()
+    ]
     routine = unique(matches)
     rule = await rules.get(owner="routine", self_person_ref=actor, owner_ref=routine.routine_ref)
     kind: RoutineMutationKind

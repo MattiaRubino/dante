@@ -34,7 +34,7 @@ Il cambio di account, di sessione o di sezione tra profilo e memoria delle chat 
 
 Quando apri una conferma di rimozione con la tastiera, il focus parte da «Annulla». Tab e Maiusc+Tab restano sui comandi della conferma. Prima dell’invio, Esc annulla e torna al comando di partenza se la vista è ancora la stessa. Dopo la rimozione puoi ripartire da «Cerca». «Mostra altre attività» porta al primo titolo aggiunto all’elenco delle preferenze. La navigazione nel Profilo non cambia l’agenda.
 
-Una preferenza di routine o evento ricorrente compare come **Serie · [titolo]**. Puoi cambiare o eliminare la preferenza anche dopo aver eliminato la chat. La voce dell’attività con lo stesso nome resta separata. Il calendario mantiene gli orari e le durate già fissati. Per una proposta di spostamento la fascia può aiutare a scegliere fra orari liberi.
+Una preferenza di routine o evento ricorrente compare come **Serie · [titolo]**. Puoi cambiare o eliminare la preferenza anche dopo aver eliminato la chat. La voce dell’attività con lo stesso nome resta separata. Il calendario mantiene gli orari e le durate già fissati. Per una proposta di spostamento la fascia può aiutare a scegliere fra orari liberi. Puoi anche dichiarare la preferenza [in chat](../home/chat.md) dopo la creazione. Quando chiedi un orario per una sessione aggiuntiva, la durata salvata serve solo se ometti quella desiderata.
 
 ## Dichiarazioni, deduzioni e divieti
 

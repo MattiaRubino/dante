@@ -132,6 +132,8 @@ La [baseline AI-03B](https://github.com/MattiaRubino/dante/blob/950384e7c899c005
 
 **Serie e conoscenza personale.** La conferma di un impegno ricorrente riguarda l’agenda. Una preferenza dichiarata autonomamente nello stesso messaggio può guidare scelte ancora aperte per il bersaglio indicato. Se attività e serie sono entrambe plausibili, chiarire l’ambito prima di proporre la creazione. La sola preferenza lascia invariati gli impegni già fissati. [Contratto fra proprietari](../../personal-knowledge/46-personal-knowledge-lld/15-scambi.md#serie-lunghe).
 
+Per una serie già presente, una dichiarazione diretta e univoca consente di salvare o aggiornare la preferenza. Se manca l’identità, chiedere il tipo e la data di inizio. Distinguere la richiesta di un orario possibile per una sessione aggiuntiva dalla decisione di inserirla. La prima richiede una lettura dell’agenda e si conclude con una risposta in chat.
+
 ## Quando apprendere senza interrompere la persona
 
 Userei tre momenti diversi. Il comando esplicito, la rettifica, la pausa e il divieto vengono trattati nel turno. L’identificazione di possibili informazioni durevoli avviene solo negli ambiti ammessi e può essere differita se non cambia la risposta. Il consolidamento fra episodi può avvenire sul server quando esistono nuove prove o una correzione, con recupero degli arretrati. Nessun obbligo di scansionare ogni notte l’intera vita della persona.

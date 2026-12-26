@@ -36,6 +36,7 @@ class Record(BaseModel):
     summary_excluded: bool = False
     deferred_agenda: bool = False
     series_question: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+    series_detail: str | None = Field(default=None, exclude_if=lambda value: value is None)
     series_preference: str | None = Field(default=None, exclude_if=lambda value: value is None)
     period_review: UUID | None = None
     inference: UUID | None = None

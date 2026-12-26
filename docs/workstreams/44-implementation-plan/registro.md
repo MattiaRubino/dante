@@ -26,7 +26,7 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino agli [ambiti della preferenza](#ambiti-personali), schema candidato `20261226_233`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [serie esistenti](#serie-esistenti), schema candidato `20261226_233`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -52,6 +52,93 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino agli [ambi
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="serie-esistenti"></a>
+### K45 · Risoluzione delle serie esistenti
+
+**Prima delle modifiche.** Base `e01b5c684f2d36b9dc78a13c51e75871fef9f6e5`, ramo di lavoro pulito, schema 233. 371/906. F05, K43/K45, PK123, C09/H09, H13/H15. La dichiarazione autonoma passa dal lettore di Activity anche con un qualificatore di serie. Un’attività chiamata come l’intera locuzione può quindi ricevere la modifica destinata alla serie. La protezione riguarda ogni titolo, entrambe le lingue e sia Routine sia Evento ricorrente. Dimostrare assenza di scritture sull’omonima, separazione dall’agenda, risoluzione verificata al commit e ripetibilità. Verificare anche la decisione sulle proposte a orario libero e il rispetto dei valori già fissati. Prove mirate, nessuna convalida globale.
+
+**Difetto riprodotto** · `temp/existing_red.log` FAIL 3/3, titolo letterale. Prima prova PostgreSQL di `test_missing_series_never_edits_a_literal_activity_namesake` su italiano e inglese. Il proprietario approva il salvataggio diretto della preferenza chiara per la serie esistente e la domanda «Quale serie intendi? Indica il tipo e la data di inizio.» per risolvere l’ambiguità. Per entrambi i tipi di serie autorizza una proposta in sola lettura con giorno, orario, durata e fuso. La durata esplicita prevale sulla preferenza, la fascia ordina soltanto le disponibilità dimostrate.
+
+**Prima correzione** · `temp/existing_base.log` PASS 5/5. Tre mancate corrispondenze lasciano invariato il Profilo. Lettura, rettifica e invio ripetuto scelgono la routine o l’evento corretto anche con due attività dai nomi coincidenti. Estendere la prova alla risposta breve, all’aggiornamento fra domanda e risposta e al rifiuto di un bersaglio sostituito.
+
+**Omonimie.** `temp/existing_detail.log` FAIL 7/7 in preparazione. Il ramo di creazione di `chat/series_changes.py` esigeva che non esistesse alcuna routine dello stesso nome, anche creando un evento. Allineare al produttore nativo come da decisione sulla parità degli ingressi. Distinguere due richieste indipendenti dalla ripetizione della stessa conferma. Mantenere la selezione univoca per sospensione, ripresa e termine. Riprovare anche la concorrenza della stessa anteprima e la sostituzione di regola.
+
+**Secondo riscontro.** `temp/existing_detail2.log` PASS 6, FAIL 3. Dopo la correzione della creazione, selezione per data e tipo, ambiguità residua e regressioni di conferma riuscite. Tre risposte senza una base valida finivano nel dialogo generico, rilevato con fornitore spento. Devono restare locali con esito di chiarimento, nessuna lettura da altro ramo, nessuna scrittura o coda esterna.
+
+**Verifica proposta in lettura.** Con una serie nativa, durata salvata e fascia, occupare esattamente l’inizio della fascia con un impegno indipendente. Chiedere prima una durata implicita poi una esplicita, in due lingue. Verificare che gli intervalli non si sovrappongano, che il Profilo rimanga identico, che non venga preparato alcun comando e che il numero di occorrenze non cambi. Per l’evidenza di disponibilità incompleta mantenere la risposta prudente già prevista.
+
+**Riscontro sulla disponibilità.** `temp/existing_suggestions.log` PASS 12, FAIL 2. Chiarimenti e scritture riusciti. La sola creazione in chat ha prodotto tre coordinate per serie senza collocazione completa. Temporal rifiuta giustamente di attestare una finestra libera. Verificare il rifiuto, poi fornire durata e collocazione dal produttore nativo delle occorrenze nella preparazione del test. Non trasformare i minuti preferiti nella durata degli impegni già esistenti.
+
+**Tempo dimostrato.** `temp/existing_live.log` PASS 2/2 PostgreSQL. Per entrambi i tipi di serie, prima nessuna attestazione di spazio libero e poi, con collocazioni native complete, inizio libero alle 18:23, durata preferita di 47 minuti o esplicita di 25, ripetizione senza effetti. Estensione della verifica a divieti, recupero della sola preferenza dopo un errore, durata mancante, protezione del riferimento, calendario civile e cambi d’ora.
+
+**Estensione prima della correzione.** `temp/existing_extended_red.log` FAIL 4, PASS 3. Due risposte numeriche deviate sul dialogo, un divieto su attività omonima e un recupero «questa serie» senza campo salvato. Vincolare le risposte brevi al tipo di domanda e la ripresa della creazione alla ricevuta applicata, riletta con la regola nativa corrente.
+
+**Ripresa mirata.** `temp/existing_extended.log` PASS 7/7. Dopo la correzione la pausa esclude i valori personali, una durata esplicita nella risposta completa la lettura, un divieto su serie non modifica l’attività omonima e la ricevuta della routine consente il recupero senza una seconda creazione. `temp/existing_unit.log` PASS 395. Estendere al caso con due chiarimenti consecutivi e alla sostituzione del destinatario al commit.
+
+**Controlli delle letture.** `temp/existing_final.log` PASS 88/88 su PostgreSQL. `temp/existing_coverage.log` PASS 30/30 dopo aver condiviso il controllo della base di disponibilità tra lettura personale e proposta. I due gruppi si sovrappongono. La scelta del tipo con data seguita dai minuti passa. Separando ulteriormente ambito, tipo e data in risposte successive la seconda precisazione perde il contesto, `temp/existing_staged_red.log` FAIL 1/1. Ogni risposta deve poter soltanto restringere le precedenti, anche al commit.
+
+**Riproduzione sul candidato locale** · WSL, da `apps/backend`, dati sintetici e basi di prova PostgreSQL isolate. I selettori indicano i casi, compresi quelli ampliati dopo il primo passaggio. I log sotto `temp/` sono locali. Il conteggio della prima regressione precede i due casi aggiunti sul chiarimento in più passaggi.
+
+```bash
+db=tests/integration/database
+ai=tests/unit/modules/intelligence
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  $db/test_personal_memory.py::test_additional_series_slot_is_private_read_only_and_respects_free_time \
+  $db/test_personal_memory.py::test_series_detail_is_bound_to_the_live_branch_and_original_fields \
+  $db/test_personal_memory.py::test_missing_series_never_edits_a_literal_activity_namesake \
+  $db/test_personal_memory.py::test_existing_series_receives_only_its_own_direct_declaration \
+  $db/test_personal_memory.py::test_existing_series_rechecks_native_identity_before_commit \
+  $db/test_chat_memory_delivery.py::test_series_concurrent_confirmations_commit_one_revision \
+  $db/test_chat_memory_delivery.py::test_series_confirmation_cannot_suspend_a_replaced_recurrence \
+  $db/test_personal_memory.py::test_series_recovers_only_the_explicit_activity_preference \
+  $db/test_personal_memory.py::test_calendar_and_memory_have_independent_decisions_and_live_previews \
+  $db/test_personal_memory.py::test_generated_claim_of_approval_and_mixed_restriction_do_not_adopt \
+  $db/test_personal_memory.py::test_direct_declaration_adopts_both_layers_once_without_a_confirmation \
+  $db/test_personal_memory.py::test_direct_correction_replay_and_context_use_the_committed_activity \
+  $db/test_personal_memory.py::test_direct_declaration_rejects_substituted_fields_before_commit \
+  $db/test_personal_memory.py::test_chat_adoption_requires_the_exact_fields_of_the_live_proposal \
+  $db/test_personal_memory.py::test_namesake_blocks_both_proposal_and_adoption_without_creating_an_activity \
+  $db/test_personal_memory.py::test_preference_mask_and_removal_leave_materialized_routine_unchanged \
+  $db/test_personal_memory.py::test_retroactive_revision_never_preempts_the_agreed_future_boundary \
+  $db/test_chat_memory_delivery.py::test_wrong_session_cannot_consume_the_live_confirmation \
+  $db/test_chat_memory_delivery.py::test_series_and_checkpoints_roll_back_with_home_receipt \
+  $db/test_home_chat.py::test_series_zone_review_follows_offset_changes_without_creating_occurrences \
+  $db/test_home_chat.py::test_reordered_view_selects_the_same_series_on_another_weekday \
+  $db/test_home_chat.py::test_timeline_proposals_are_bound_to_live_session_branch_and_current_placement \
+  $db/test_occurrence_adoption.py::test_real_home_confirmation_control_and_optional_receipt \
+  $db/test_chat_memory_delivery.py::test_series_delivery_reconciles_exact_civil_coordinates \
+  $db/test_chat_memory_delivery.py::test_series_read_after_lost_confirmation_recomputes_only_the_authorized_projection \
+  $db/test_chat_memory_delivery.py::test_independent_calendar_command_with_local_memory_veto \
+  $db/test_chat_memory_delivery.py::test_series_delivery_lost_after_personal_retry \
+  $db/test_occurrence_adoption.py::test_conditional_week_uses_only_the_free_dimension_of_the_native_series \
+  $db/test_occurrence_adoption.py::test_conditional_week_protects_the_whole_occurrence_and_other_days \
+  $db/test_personal_memory.py::test_activity_exclusion_is_scoped_immediate_and_rechecked_at_confirmation
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  $db/test_personal_memory.py::test_series_free_time_requires_the_exact_calendar_and_question \
+  $db/test_personal_memory.py::test_additional_series_slot_is_private_read_only_and_respects_free_time \
+  $db/test_home_chat.py::test_availability_excludes_private_material_before_rendering \
+  $db/test_protected_availability.py
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  $ai/test_choice_evidence.py \
+  $ai/test_alternative_order.py \
+  $ai/test_reference_resolution.py \
+  $ai/test_turn_orchestration.py \
+  $ai/test_plan_verification.py \
+  $ai/test_dialogue_turn.py \
+  $ai/test_private_read_policy.py \
+  tests/unit/test_architecture_boundaries.py \
+  tests/unit/temporal/test_schedule_dual_zone_boundaries.py \
+  tests/test_recurrence_fingerprint.py \
+  tests/test_temporal_timeline.py \
+  tests/test_occurrence_evaluator.py \
+  tests/test_occurrence_edit_scope.py \
+  $ai/test_memory_rules.py
+```
+
+**Ambito verificato e residuo.** Dichiarazione e modifica dei campi di durata e fascia, controllo del proprietario, stessa richiesta ripetuta, omonimie, recupero dalla ricevuta e disponibilità in chat. Proposte per un solo giorno, italiano e inglese, nomi arbitrari nella grammatica locale, giorni della settimana, date ISO e riferimenti relativi. Copertura delle dimensioni nuove o lasciate libere, nessuna stima della fine di un impegno dalla preferenza. Il controllo riguarda il percorso locale, senza invocazioni esterne. Rimangono da qualificare la lingua libera oltre le forme riconosciute, gli altri consumatori e i restanti scambi di K45, inclusa la rilettura dopo rettifica di sessione. Cambiare gli orari già fissati resta un comando distinto. Nessun aggiornamento dello schema, delle API pubbliche o del client.
+
+**Esito dell’incremento.** `temp/existing_staged.log` PASS 19/19 su PostgreSQL dopo l’ultima modifica. I primi cinque selettori del gruppo database sopra, compresi ambito → tipo → data, scelta contraddittoria, richiesta di durata dopo il tipo e sostituzione del bersaglio. `temp/existing_unit_staged.log` PASS 395/395 sul gruppo unitario finale, compresi sette giorni in due lingue, maschera, spazio esatto ed entrambi i cambi d’ora. Dalla radice `python3 tooling/check-test-file-names.py` PASS 589 e `python3 tooling/testing/verify_test_integrity.py` PASS strutturale 591/591 (477 UNREVIEWED). Da `apps/backend` Ruff check e format --check PASS sui 13 file Python dell’incremento, `MYPYPATH=src .venv/bin/mypy` PASS 722 sorgenti. NOT_RUN per E2E e B14 globale, in attesa del via. K45 IN PROGRESS, PK123 invariato, 371/906 VERIFIED e 535 ancora da verificare.
 
 <a id="ambiti-personali"></a>
 ### F05 · Ambiti della preferenza e proposte
@@ -102,7 +189,7 @@ Da `apps/web` eseguire `pnpm typecheck` e `pnpm exec vitest run src/features/acc
 
 **Esito** · PK123 VERIFIED per il caso di consegna e ripresa personale, compresa la [verifica del confine di transazione](#confine-transazione). Prove sia su Routine sia su Evento ricorrente. Tappa 2 a 62/139, conoscenza personale 63/183, AI 308/723, totale 371/906. Restano 535 righe da verificare. K45 rimane IN PROGRESS.
 
-**Limiti verificati.** La regola opera per identità e proprietà sui bersagli ammessi. Il lettore delle proposte è provato con entrambe le famiglie e le quattro combinazioni di inizio e durata. Il consumatore connesso è la proposta settimanale di spostamento di un’occorrenza di routine. Mancano ancora il percorso di proposta su un Evento ricorrente e la proposta di nuova durata per una serie esistente. L’acquisizione in chat qui coperta richiede la creazione e la dichiarazione nello stesso messaggio o il chiarimento diretto dell’ambito. La ripetizione manuale isolata per una serie già creata e la comprensione linguistica libera non sono dimostrate. La modifica personale indipendente è disponibile dal Profilo. Il completamento delle altre scritture e riletture di K45 resta distinto dal singolo scenario.
+**Limiti al termine di questo incremento, prima delle [serie esistenti](#serie-esistenti).** La regola opera per identità e proprietà sui bersagli ammessi. Il lettore delle proposte è provato con entrambe le famiglie e le quattro combinazioni di inizio e durata. Il consumatore connesso è la proposta settimanale di spostamento di un’occorrenza di routine. Mancano ancora il percorso di proposta su un Evento ricorrente e la proposta di nuova durata per una serie esistente. L’acquisizione in chat qui coperta richiede la creazione e la dichiarazione nello stesso messaggio o il chiarimento diretto dell’ambito. La ripetizione manuale isolata per una serie già creata e la comprensione linguistica libera non sono dimostrate. La modifica personale indipendente è disponibile dal Profilo. Il completamento delle altre scritture e riletture di K45 resta distinto dal singolo scenario.
 
 <a id="preferenza-serie"></a>
 ### PK123 · Preferenza esplicita nella richiesta di una serie
@@ -2899,7 +2986,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | --- | ---: | --- | --- | --- | --- |
 | [K43](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Comporre un candidato da tre tipi di ingresso | [Ingresso](#pk-ingresso) | [Tre ingressi per durate](#ingressi-durata), terzo produttore simulato. Estendere alle altre famiglie con identità e prove proprie. |
 | [K44](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 1 | IN PROGRESS | Classificazione, autorizzazione e destinazione | [Salute](#pk-salute) | [Classificazione per stadio e uso massimo](#ingressi-durata) sulle durate. Estendere alle altre famiglie e alla raccolta protetta secondo D5. |
-| [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Scrittura e rilettura senza copie concorrenti | [Serie](#pk-serie) | [Scrittura e ricevuta della serie](#serie-consegna), [rettifica manuale](#ingressi-durata). [Ripresa personale](#ambiti-personali) verificata per attività, routine ed evento ricorrente. Restano gli altri percorsi K45 e le proposte di serie non collegate. |
+| [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Scrittura e rilettura senza copie concorrenti | [Serie](#pk-serie) | [Scrittura e ricevuta della serie](#serie-consegna), [rettifica manuale](#ingressi-durata). [Ripresa personale](#ambiti-personali) verificata per attività, routine ed evento ricorrente. [Serie esistenti](#serie-esistenti) per preferenze autonome e proposte aggiuntive in chat. Restano da verificare gli altri scambi di K45. |
 | [K46](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Instradare una lettura per domanda | [Identità](#pk-identita) | [Risoluzione della serie](#serie-ricostruzione) per titolo e inizio. Restano scopi e dimensioni con prove di proprietari diversi. |
 | [K47](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Avanzamento di una serie di attività | [Routine](#pk-routine) | [Conteggi, rettifiche e cambio di segmento](#serie-ricostruzione). Resta l’estensione ammessa dello storico tra segmenti provati e il raccordo con valutazioni e obiettivi. |
 | [K48](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md) | 2 | IN PROGRESS | Dal risultato al consumatore | [Routine](#pk-routine) | [Consegna e misure](#ritiro-finestre) · Revoca e proiezioni esercitate in Home. Resta la verifica delle altre destinazioni e dei derivati fuori sessione. |

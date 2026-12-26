@@ -82,6 +82,10 @@ Prima del commit di Home applicare il punto 5. Se la serie è stata creata e fal
 
 **Ambito della regola.** L’attività è identificata dal suo proprietario. Per la richiesta con una serie, [ancorare la preferenza](../../../workstreams/44-implementation-plan/registro.md#preferenza-serie) all’identità e alla revisione mostrate. Prima di salvarla rileggere il testo della proposta, la conferma applicata come successore diretto e il riferimento nativo. Il riscontro dell’anteprima da solo non autorizza il salvataggio. Se si intende la serie, distinguere Routine ed Evento ricorrente e mostrare «Serie · [titolo]» nel Profilo. Durata e fascia guidano soltanto proposte sulla stessa serie. Nessuna modifica alle date fissate, nessuna propagazione ad attività o serie omonime.
 
+**Dopo la creazione.** Una nuova dichiarazione autonoma accede direttamente al proprietario delle preferenze. Per «questa serie» subito dopo la conferma, verificare il turno precedente dello stesso ramo, account, persona, sessione, fuso, unico passo di creazione applicato, tipo, riferimento e revisione della ricorrenza. Una richiesta autonoma per titolo usa invece le ricorrenze correnti autorizzate. Ricostruire il comando dal testo d’origine anche dopo una precisazione e verificare di nuovo destinatario e campi sotto blocco. Una nuova dichiarazione non riapre la creazione.
+
+**Sessione aggiuntiva in sola lettura.** Temporal deve attestare la copertura della giornata nel fuso dell’agenda. Separare intervalli certamente liberi, indisponibilità e prova incompleta. Una durata personale non completa un impegno privo di termine. Fra gli inizi possibili, considerare solo quelli per cui entra l’intera durata richiesta o, in sua assenza, quella personale applicabile all’inizio. Preferire gli inizi nella fascia scelta e ammettere gli altri se necessario. Misurare i minuti trascorsi sulla linea temporale anche nei cambi d’ora. Una richiesta di proposta non consuma l’orario e non produce un’istanza, una sessione registrata o un comando da confermare.
+
 <a id="k46"></a>
 
 ## K46 · Instradare una lettura per domanda

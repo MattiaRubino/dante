@@ -13,7 +13,7 @@ from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.mappings.chat import MemoryReceiptRow as Receipt
 
-from .admission import TARGET, YES, normalized
+from .admission import TARGET, YES, normalized, series_name
 from .rules import Band, FieldChange
 
 BAND_NAMES: dict[Band, tuple[str, str]] = {
@@ -155,6 +155,8 @@ async def contextual(
 
 
 async def subject(db: AsyncSession, person: UUID, request: Directive) -> Activity | None:
+    if request.title and series_name(request.title):
+        return None
     if not request.reference and not request.title:
         return None
     matches = list(

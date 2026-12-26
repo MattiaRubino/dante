@@ -2016,6 +2016,19 @@ async def test_series_delivery_lost_after_personal_retry(
             assert current == initial
             assert not status.json()["parts"]
             assert "Non ho salvato la preferenza" in answer
+            if for_series:
+                permanent = False
+                _, saved_answer = await exchange_turn(
+                    creator, message("Per questa serie preferisco 25 minuti la sera", restored)
+                )
+                (recovered,) = (await profile(reader)).entries
+                assert recovered.series == ("routine" if routine else "event")
+                assert {f.dimension: f.minutes or f.period for f in recovered.fields} == {
+                    "minutes": 25,
+                    "period": "evening",
+                }
+                assert "25 min" in saved_answer
+                assert len(creations) == 1
         else:
             assert "Preferenza salvata" in answer
             assert status.json()["parts"][0]["result"] == "adopted"

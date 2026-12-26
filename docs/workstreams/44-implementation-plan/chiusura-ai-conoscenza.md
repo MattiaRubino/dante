@@ -97,6 +97,8 @@ L’ordine governa le dipendenze. I rischi di accesso, perdita di dati, doppio e
 
 Per [PK123](registro.md#ambiti-personali) distinguere il bersaglio Activity da Routine ed Evento ricorrente. Perdere la risposta dopo la scrittura della serie e il recupero personale. Mantenere separati i riferimenti delle due parti. Per K45 verificare anche la disponibilità effettiva dei consumatori, distinguendo proposte con valori liberi, spostamento e cambio di durata. Non trasferire una preferenza attraverso il titolo.
 
+Per le [serie esistenti](registro.md#serie-esistenti) ripetere dichiarazione, scelta fra omonimi e rettifica dopo la creazione, anche quando il primo salvataggio personale è fallito. Verificare a parte la ricerca di un intervallo per una sessione aggiuntiva. L’orario proposto in chat richiede copertura completa e non genera alcuna prenotazione. Conservare aperto K45 fino alla verifica di tutti gli altri scambi previsti da 46.15.
+
 Per il [confine di transazione](registro.md#confine-transazione) verificare anche la prima istruzione differita dopo la scadenza del punto di ripristino, il rollback della ricevuta e la conferma arrivata dalla sessione errata per prima. Per PK123 applicare [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k45) distinguendo stato dell’agenda e preferenza autonoma.
 
 Per le [versioni presentate](registro.md#versioni-presentate) cambiare separatamente sessione, superficie, ordine, revisione, zona e disponibilità. Verificare anche la variante con serie nativa, una base senza durata e le transizioni in date diverse. Confrontare l’esito sia con gli intervalli effettivi sia con la memoria delle scelte. Una nuova vista da sola non equivale a una decisione.

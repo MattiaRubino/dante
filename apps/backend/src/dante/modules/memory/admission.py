@@ -273,6 +273,145 @@ def scope_answer(text: str) -> str | None:
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class SeriesName:
+    title: str
+    kind: SeriesKind | None = None
+    start: date | None = None
+    invalid: bool = False
+    pointing: bool = False
+
+
+_SERIES = re.compile(
+    r"(?:(?:questa|questo|la|this|the) |l')?(serie|series|routine|evento ricorrente|recurring event)(?: (.+))?"
+)
+_START = re.compile(
+    r"(?:(.+) )?(?:(?:iniziat[ao]|partit[ao]) (?:il |dal )?|dal |del |starting (?:on )?|started (?:on )?|from )(\d{4}-\d\d-\d\d)"
+)
+
+
+def series_name(value: str) -> SeriesName | None:
+    """A reserved series marker cannot fall back to an Activity, even with no title."""
+    matched = _SERIES.fullmatch(normalized(value))
+    if not matched:
+        return None
+    noun, title = matched.groups()
+    kind: SeriesKind | None = (
+        "routine"
+        if noun == "routine"
+        else "event"
+        if noun in {"evento ricorrente", "recurring event"}
+        else None
+    )
+    start = None
+    if title and (dated := _START.fullmatch(title)):
+        title = dated[1]
+        try:
+            start = date.fromisoformat(dated[2])
+        except ValueError:
+            return SeriesName("", kind, invalid=True)
+    return SeriesName(
+        title or "",
+        kind,
+        start,
+        pointing=not title and normalized(value).startswith(("questa ", "questo ", "this ")),
+    )
+
+
+def activity_name(title: str) -> str | None:
+    match = re.fullmatch(r"(?:l'attivit[àa]|(?:the )?activity) (.+)", normalized(title))
+    return match[1] if match else None
+
+
+def detail_minutes(value: str) -> int | None:
+    match = re.fullmatch(r"([0-9]{1,4})(?: *(?:minuti|min|minutes))?\.?", value.strip(), re.I)
+    return int(match[1]) if match and 1 <= int(match[1]) <= 1440 else None
+
+
+_ONLY_DATE = re.compile(r"(?:(?:il|dal|del|on|from) )?([0-9]{4}-[0-9]{2}-[0-9]{2})")
+
+
+def narrow_series(subject: SeriesName, answers: tuple[str, ...]) -> SeriesName | None:
+    """Combine independent type and start selectors without widening prior choices."""
+    for answer in answers:
+        if not detail_answer(answer):
+            return None
+        dated = _ONLY_DATE.fullmatch(normalized(answer))
+        selected = series_name("series starting " + dated[1] if dated else answer)
+        if (
+            not selected
+            or selected.invalid
+            or selected.title
+            or (subject.kind and selected.kind and selected.kind != subject.kind)
+            or (subject.start and selected.start and selected.start != subject.start)
+        ):
+            return None
+        subject = SeriesName(
+            subject.title, selected.kind or subject.kind, selected.start or subject.start
+        )
+    return subject
+
+
+def detail_answer(value: str) -> bool:
+    if re.search(r"[?!;\r\n]", value):
+        return False
+    label = series_name(value)
+    return bool(
+        scope_answer(value)
+        or _ONLY_DATE.fullmatch(normalized(value))
+        or (
+            label
+            and not label.title
+            and (
+                label.start
+                or label.invalid
+                or normalized(value)
+                in {
+                    "routine",
+                    "la routine",
+                    "the routine",
+                    "evento ricorrente",
+                    "l'evento ricorrente",
+                    "recurring event",
+                    "the recurring event",
+                }
+            )
+        )
+    )
+
+
+def clarified_declaration(original: str, answer: str, previous: tuple[str, ...] = ()) -> str | None:
+    """Replace only the target of an admitted declaration, never its other fields."""
+    parsed = _parse(original)
+    if not parsed or not detail_answer(answer):
+        return None
+    choice, match, _ = parsed
+    named = series_name(choice.title)
+    title = named.title if named else choice.title
+    if not title or activity_name(choice.title):
+        return None
+    if scope_answer(answer) == "activity":
+        if named or previous:
+            return None
+        new = "the activity " + title
+    else:
+        if not named and not previous and _ONLY_DATE.fullmatch(normalized(answer)):
+            return None
+        narrowed = narrow_series(named or SeriesName(title), (*previous, answer))
+        if not narrowed:
+            return None
+        kind, start = narrowed.kind, narrowed.start
+        noun = {"routine": "routine", "event": "recurring event", None: "series"}[kind]
+        new = noun + " " + title + (" starting " + start.isoformat() if start else "")
+    text = normalized(original)
+    left, right = match.span(2)
+    result = text[:left] + new + text[right:]
+    after = declaration(result)
+    if not after or after.fields() != choice.fields() or after.date_phrase != choice.date_phrase:
+        return None
+    return result
+
+
 def series_pair(text: str, accepted: datetime, zone: str) -> SeriesPair | None:
     """One direct creation and one independent declaration, in either order."""
     if re.search(r"""[\r\n?!«»“”"\u2018\x60]|(?:^|\s)'""", text):
@@ -310,17 +449,15 @@ def series_pair(text: str, accepted: datetime, zone: str) -> SeriesPair | None:
         name = normalized(choice.title)
         kind: SeriesKind = "event" if change.event else "routine"
         if not explicit:
-            marker = re.fullmatch(
-                r"(?:(?:questa|questo|la|this|the) |l')?(serie|series|routine|evento ricorrente|recurring event)(?: (.+))?",
-                name,
-            )
+            marker = series_name(name)
             if marker:
-                noun, subject = marker.groups()
-                if subject and subject != normalized(change.title):
-                    continue
-                if (noun == "routine" and change.event) or (
-                    noun in {"evento ricorrente", "recurring event"} and not change.event
+                if (
+                    marker.invalid
+                    or marker.start
+                    or (marker.title and marker.title != normalized(change.title))
                 ):
+                    continue
+                if marker.kind and marker.kind != kind:
                     continue
                 return SeriesPair(agenda, change, memory, False, kind)
         return SeriesPair(

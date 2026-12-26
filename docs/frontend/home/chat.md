@@ -110,6 +110,12 @@ Per riferirti alla serie che stai creando puoi dire «Per questa serie preferisc
 
 Alla conferma Dante ricontrolla la preferenza. Se la modifichi dal Profilo nel frattempo, il vecchio messaggio non la sovrascrive. Se fallisce solo il salvataggio personale, la serie resta in agenda. Dopo un guasto temporaneo Dante può riprovare la preferenza una volta. Se non riesce, vedi «Serie creata. Non ho salvato la preferenza. Puoi ripetere solo la preferenza.» [Perimetro verificato](../../workstreams/44-implementation-plan/registro.md#ambiti-personali).
 
+### Serie già in agenda
+
+Puoi scrivere «Per la serie Coro preferisco 45 minuti la sera». Se la serie è chiara, Dante salva la preferenza nel Profilo e lascia il calendario com’è. Subito dopo la conferma della creazione, nella stessa chat e sessione, puoi anche dire «Per questa serie preferisco 45 minuti la sera». Se la serie è ambigua, alla domanda «Quale serie intendi? Indica il tipo e la data di inizio.» puoi rispondere, per esempio, «La routine iniziata il 2027-03-11». Se indichi prima il tipo e Dante trova ancora più serie, puoi precisare la data nel messaggio successivo.
+
+Con «Quando potrei aggiungere una sessione della serie Coro venerdì?» ricevi una proposta in chat con giorno, orario, fuso e durata. Dante cerca spazio nella fascia preferita e può suggerire un altro orario libero. Se specifichi una durata, usa quella. Se non ne ha una, puoi rispondere alla domanda sui minuti anche solo con «30 minuti». Se un impegno ha un inizio ma manca il termine necessario a verificare la disponibilità, Dante lo segnala senza indicare uno spazio incerto. [Verifiche sulle serie esistenti](../../workstreams/44-implementation-plan/registro.md#serie-esistenti).
+
 <a id="piano-condizionato"></a>
 
 ## Pianificare conservando un orario

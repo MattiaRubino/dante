@@ -7236,3 +7236,364 @@ async def test_health_permission_routes_accept_only_the_current_self_and_notice(
         app.dependency_overrides[require_mutating_dante_context] = lambda: stale
         assert (await client.post("permission", json=query)).status_code == 403
         assert (await client.post("permission/decide", json=withdraw)).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("title", "phrase"),
+    [
+        ("la serie Restauro", "Per la serie Restauro preferisco 47 minuti la sera"),
+        ("the recurring event Debate", "For the recurring event Debate I prefer 55 minutes"),
+        ("la routine Argilla", "Per la routine Argilla preferisco la mattina"),
+        ("la serie Restauro", "Per la serie Restauro mai la sera"),
+    ],
+)
+async def test_missing_series_never_edits_a_literal_activity_namesake(
+    scene: Scenario, title: str, phrase: str
+) -> None:
+    activity(scene, title)
+    before = await view(scene, at=datetime.now(UTC))
+    await _save_time(scene, phrase, uuid7())
+    assert await view(scene, at=datetime.now(UTC)) == before
+
+
+async def _existing_series(
+    s: Scenario, *, event: bool, title: str, start: str = "2090-03-07"
+) -> UUID:
+    chat = uuid7()
+    noun = "evento ricorrente" if event else "routine"
+    preview = await _save_time(
+        s, f"Crea {noun} {title} ogni giorno dal {start} alle 10 per 3 volte", chat
+    )
+    done = await _save_time(s, "Confermo serie", chat, preview)
+    async with s.factory.begin() as db:
+        row = await db.get(Turn, done)
+        assert row
+        assert row.timeline_action
+        from dante.modules.chat.change_basis import Bundle
+
+        receipt = Bundle.model_validate_json(row.timeline_action)
+        assert receipt.state == "applied"
+        (step,) = receipt.steps
+        assert step.subject
+        return step.subject
+
+
+@pytest.mark.parametrize("event", [False, True])
+async def test_existing_series_receives_only_its_own_direct_declaration(
+    scene: Scenario, event: bool
+) -> None:
+    s = scene
+    title = "Coro" if event else "Restauro"
+    ref = await _existing_series(s, event=event, title=title)
+    activity(s, title)
+    activity(s, "la serie " + title)
+    query = ChatSend(
+        id=uuid7(), request=uuid7(), question=f"Per la serie {title} preferisco 47 minuti la sera"
+    )
+    async with s.factory.begin() as db:
+        answer, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+        assert not job
+        assert not answer.timeline_changed
+        assert answer.turn
+        row = await db.get(Turn, answer.turn)
+        assert row
+        assert row.answer
+        assert "47 min" in row.answer
+        assert row.timeline_action is None
+    async with s.factory.begin() as db:
+        replay, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+        assert replay == answer
+        assert not job
+    saved = await view(s, at=datetime.now(UTC))
+    (entry,) = saved.entries
+    assert entry.series == ("event" if event else "routine")
+    assert entry.target == ref
+    assert all(f.source_available for f in entry.fields)
+    assert {f.dimension: f.minutes or f.period for f in entry.fields} == {
+        "minutes": 47,
+        "period": "evening",
+    }
+    kind = "recurring event" if event else "routine"
+    await _save_time(s, f"For the {kind} {title} I prefer 55 minutes", uuid7())
+    current = await view(s, at=datetime.now(UTC))
+    assert current.generation == saved.generation + 1
+    assert {f.dimension: f.minutes or f.period for f in current.entries[0].fields} == {
+        "minutes": 55,
+        "period": "evening",
+    }
+    read = await _save_time(s, f"Preferenze per la serie {title}", uuid7())
+    async with s.factory.begin() as db:
+        record = await db.get(Turn, read)
+        assert record
+        assert record.answer
+        assert "55 min" in record.answer
+    with s.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (3,)
+
+
+@pytest.mark.parametrize(
+    "detail",
+    [
+        "routine",
+        "event",
+        "activity",
+        "changed",
+        "repeat",
+        "invalid",
+        "other",
+        "staged",
+        "contradiction",
+    ],
+)
+async def test_series_detail_is_bound_to_the_live_branch_and_original_fields(
+    scene: Scenario, detail: str
+) -> None:
+    s = scene
+    title = "Circolo"
+    activity_ref = activity(s, title)
+    first = await _existing_series(s, event=False, title=title)
+    second = await _existing_series(s, event=False, title=title, start="2090-04-04")
+    event = await _existing_series(s, event=True, title=title, start="2090-04-04")
+    chat = uuid7()
+    question = (
+        "Per Circolo preferisco 53 minuti la sera"
+        if detail in {"activity", "staged", "contradiction"}
+        else "Per la serie Circolo preferisco 53 minuti la sera"
+    )
+    ask: UUID | None = await _save_time(s, question, chat)
+    async with s.factory.begin() as db:
+        prompt = await db.get(Turn, ask)
+        assert prompt
+        assert prompt.answer
+        assert (
+            "attività o la serie"
+            if detail in {"activity", "staged", "contradiction"}
+            else "Quale serie intendi?"
+        ) in prompt.answer
+        assert not prompt.timeline_action
+    assert not (await view(s, at=datetime.now(UTC))).entries
+    if detail in {"staged", "contradiction"}:
+        for response in ("la serie", "la routine"):
+            ask = await _save_time(s, response, chat, ask)
+            assert not (await view(s, at=datetime.now(UTC))).entries
+            async with s.factory.begin() as db:
+                stage = await db.get(Turn, ask)
+                assert stage
+                assert "Quale serie intendi?" in (stage.answer or "")
+    if detail == "changed":
+        await _existing_series(s, event=False, title=title, start="2090-06-05")
+    reply = {
+        "contradiction": "the recurring event starting on 2090-04-04",
+        "staged": "2090-04-04",
+        "event": "the recurring event starting on 2090-04-04",
+        "activity": "l'attività",
+        "repeat": "la routine",
+        "invalid": "la routine iniziata il 2090-02-31",
+    }.get(detail, "La routine iniziata il 2090-04-04")
+    if detail == "other":
+        chat, ask = uuid7(), None
+    async with s.factory.begin() as db:
+        result, job = await admit(
+            db,
+            s.ctx.principal,
+            ChatSend(id=chat, request=uuid7(), question=reply, head=ask, parent=ask),
+            3600,
+            identity=s.ctx,
+        )
+        assert not result.timeline_changed
+    saved = await view(s, at=datetime.now(UTC))
+    if detail in {"changed", "invalid", "repeat", "other", "contradiction"}:
+        assert not saved.entries
+        return
+    assert not job
+    (entry,) = saved.entries
+    assert (
+        entry.target
+        == {"staged": second, "event": event, "routine": second, "activity": activity_ref}[detail]
+    )
+    assert entry.target != first
+    assert {field.dimension: field.minutes or field.period for field in entry.fields} == {
+        "minutes": 53,
+        "period": "evening",
+    }
+
+
+@pytest.mark.parametrize("event", [False, True])
+async def test_additional_series_slot_is_private_read_only_and_respects_free_time(
+    scene: Scenario, event: bool
+) -> None:
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+
+    s = scene
+    title = "Quartetto" if event else "Modellismo"
+    from datetime import date
+
+    from dante.modules.temporal.event_occurrence_policy import EventOccurrencePolicyApplication
+    from dante.modules.temporal.routine_occurrence_materialization import (
+        RoutineOccurrenceMaterializationApplication,
+    )
+    from dante.modules.temporal.routine_occurrence_policy import RoutineOccurrencePolicyApplication
+
+    ref = await _existing_series(s, event=event, title=title)
+    await _save_time(s, f"Per la serie {title} preferisco 47 minuti la sera", uuid7())
+    question = f"Quando potrei aggiungere una sessione della serie {title} il 2090-03-08?"
+    incomplete = await _save_time(s, question, uuid7())
+    async with s.factory.begin() as db:
+        initial = await db.get(Turn, incomplete)
+        assert initial
+        assert initial.answer == "Non riesco a verificare tutta la fascia."
+        assert initial.timeline_action is None
+    # The native editor independently establishes 70 minutes. The earlier
+    # preference must never provide an end time for existing occurrences.
+    person = s.ctx.self_person_ref
+    if event:
+        await EventOccurrencePolicyApplication(s.factory).set(
+            self_person_ref=person,
+            event_ref=ref,
+            placement_kind="timed",
+            duration_minutes=70,
+            duration_days=None,
+            reminder_lead_minutes=None,
+        )
+    else:
+        await RoutineOccurrencePolicyApplication(s.factory).set(
+            self_person_ref=person,
+            routine_ref=ref,
+            duration_minutes=70,
+            reminder_lead_minutes=None,
+            activity_template={"version": 1, "session_capture_mode": "record_and_live"},
+        )
+    await RoutineOccurrenceMaterializationApplication(s.factory).checkpoint_window(
+        self_person_ref=person,
+        operation_id="existing:confirmed",
+        start_date=date(2090, 3, 7),
+        end_date_exclusive=date(2090, 3, 10),
+        effective_zone_id=ZONE,
+    )
+    start = datetime.fromisoformat("2090-03-08T18:00")
+    await TemporalAuthoringApplication(s.factory).create_event(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="existing:busy",
+        title="Privato",
+        placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(minutes=23), ZONE),
+    )
+    profile = await view(s, at=datetime.now(UTC))
+    for language, phrase, end, duration in (
+        (
+            "it",
+            f"Quando potrei aggiungere una sessione della serie {title} il 2090-03-08?",
+            "19:10",
+            47,
+        ),
+        (
+            "en",
+            f"When can I schedule another session for the series {title} on 2090-03-08 for 25 minutes?",
+            "18:48",
+            25,
+        ),
+    ):
+        q = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question=phrase,
+            language="en" if language == "en" else "it",
+        )
+        async with s.factory.begin() as db:
+            response, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert not response.timeline_changed
+            assert response.turn
+            row = await db.get(Turn, response.turn)
+            assert row
+            assert row.answer
+            assert f"2090-03-08 18:23\u2013{end} ({ZONE}) · {duration} min" in row.answer
+            assert "Privato" not in row.answer
+            assert row.timeline_action is None
+        async with s.factory.begin() as db:
+            assert await admit(db, s.ctx.principal, q, 3600, identity=s.ctx) == (response, None)
+    assert await view(s, at=datetime.now(UTC)) == profile
+    await issue(
+        s, MemoryChange(request=uuid7(), expected=profile.revision, action="PAUSE", zone=ZONE)
+    )
+    chat = uuid7()
+    if event:
+        await _existing_series(s, event=False, title=title, start="2090-05-04")
+    ask = await _save_time(s, question, chat)
+    if event:
+        async with s.factory.begin() as db:
+            scope = await db.get(Turn, ask)
+            assert scope
+            assert "Quale serie intendi?" in (scope.answer or "")
+        ask = await _save_time(s, "L'evento ricorrente iniziato il 2090-03-07", chat, ask)
+    async with s.factory.begin() as db:
+        prompt = await db.get(Turn, ask)
+        assert prompt
+        assert prompt.answer == "Quanti minuti consecutivi ti servono?"
+    result = await _save_time(s, "28 minuti", chat, ask)
+    async with s.factory.begin() as db:
+        slot = await db.get(Turn, result)
+        assert slot
+        assert not slot.timeline_action
+        assert slot.answer
+        assert "00:00\u201300:28" in slot.answer
+        assert "28 min" in slot.answer
+    assert (await view(s, at=datetime.now(UTC))).paused
+    with s.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (
+            6 if event else 3,
+        )
+
+
+@pytest.mark.parametrize("event", [False, True])
+async def test_existing_series_rechecks_native_identity_before_commit(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, event: bool
+) -> None:
+    from typing import Any
+
+    from dante.modules.chat import service
+    from dante.modules.chat.preferences import preference as route
+
+    s = scene
+    intended = await _existing_series(s, event=event, title="Plastica")
+    other = await _existing_series(s, event=event, title="Acquerello")
+    before = await view(s, at=datetime.now(UTC))
+
+    async def substitute(*args: Any, **kwargs: Any) -> Any:
+        reply = await route(*args, **kwargs)
+        assert reply
+        assert reply.declaration
+        assert reply.declaration.target == intended
+        return replace(reply, declaration=reply.declaration.model_copy(update={"target": other}))
+
+    monkeypatch.setattr(service, "preference", substitute)
+    q = ChatSend(id=uuid7(), request=uuid7(), question="Per la serie Plastica preferisco 47 minuti")
+    with pytest.raises(ProblemError, match="conflict"):
+        async with s.factory.begin() as db:
+            await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+    assert await view(s, at=datetime.now(UTC)) == before
+    async with s.factory.begin() as db:
+        assert not await db.scalar(select(Turn).where(Turn.request_ref == q.request))
+
+
+async def test_series_free_time_requires_the_exact_calendar_and_question(scene: Scenario) -> None:
+    from dante.modules.chat.availability import verified_basis
+    from dante.modules.temporal.availability import Question, Window, assess
+
+    start = datetime(2090, 5, 21, tzinfo=UTC)
+    query = Question(Window(start, start + timedelta(days=1)), 1, ZONE)
+    async with scene.factory.begin() as db:
+        evidence = await assess(
+            db, scene.ctx, query, until=datetime.now(UTC) + timedelta(minutes=1)
+        )
+        basis = evidence.basis
+        assert basis
+        assert verified_basis(scene.ctx, query, evidence) == basis
+        for other in (
+            replace(basis, account=uuid7()),
+            replace(basis, session=uuid7()),
+            replace(basis, roots=()),
+            replace(basis, display_zone="Asia/Tokyo"),
+            replace(basis, request=replace(query, minutes=2)),
+        ):
+            assert verified_basis(scene.ctx, query, replace(evidence, basis=other)) is None

@@ -33,9 +33,19 @@ from dante.modules.intelligence.application.timeline_intent import extraction, i
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan, memory_exclusion
 from dante.modules.memory import period_choices
-from dante.modules.memory.admission import DirectPreference, Pair, direct, paired
+from dante.modules.memory.admission import (
+    DirectPreference,
+    Pair,
+    clarified_declaration,
+    detail_answer,
+    direct,
+    paired,
+    series_name,
+)
 from dante.modules.memory.owner import (
     MemoryConflictError,
+    detail_source,
+    detail_stamp,
     prepare_chat_transition,
     register_declaration,
     series_source,
@@ -67,6 +77,7 @@ from . import (
     protected_content,
     protected_intake,
     series_preference,
+    series_suggestion,
     summaries,
     timeline_titles,
     week,
@@ -299,6 +310,9 @@ async def admit(
     pair = None
     series = None
     series_stamp = None
+    detail = None
+    suggestion = None
+    previous_detail = None
     deferred_agenda = False
     declaration_revision = None
     daily_generation = None
@@ -456,6 +470,33 @@ async def admit(
                 view.effective_zone_id,
                 view.principal.auth_session_ref,
             )
+            if not series:
+                previous_detail = await detail_source(
+                    db, view.self_person_ref, view.principal.auth_session_ref, intake, q.parent
+                )
+                if previous_detail:
+                    detail = clarified_declaration(
+                        previous_detail[0], q.question, previous_detail[1]
+                    )
+                suggestion = (
+                    series_suggestion.recognize(intake, *previous_detail)
+                    if previous_detail
+                    else series_suggestion.recognize(intake)
+                )
+                if detail or suggestion:
+                    route = "series_detail" if detail else "series_suggestion"
+                    personal_request = summary = course = fact = reading = None
+                elif (
+                    previous_detail
+                    or series_suggestion.addressed(intake)
+                    or (
+                        route == "dialogue"
+                        and detail_answer(q.question)
+                        and series_name(q.question)
+                    )
+                ):
+                    route = "clarify"
+                    personal_request = summary = course = fact = reading = None
             pair = None if series else paired(q.question, now, view.effective_zone_id)
             if pair or series:
                 route = "mixed"
@@ -621,14 +662,14 @@ async def admit(
         and route == "dialogue"
         and not (q.source or q.quote or q.excerpt)
     ):
-        suggestion = await presentation.resolve(
+        displayed_choice = await presentation.resolve(
             db, view, idle, c, parent, surface, None, indicated + 1
         )
-        if suggestion:
-            shown = suggestion.position
+        if displayed_choice:
+            shown = displayed_choice.position
 
     requested = Operation.DIALOGUE
-    if pair or series:
+    if pair or series or detail:
         requested = Operation.PREFERENCE
     elif personal_request:
         requested = {
@@ -638,7 +679,7 @@ async def admit(
             "retract": Operation.CONTROL,
             "declare": Operation.PREFERENCE,
         }.get(personal_request.kind, Operation.DIALOGUE)
-    elif reading or fact or course or title_query or summary or month_change:
+    elif suggestion or reading or fact or course or title_query or summary or month_change:
         requested = Operation.READ
     elif route == "revise_duration":
         requested = Operation.REVISE
@@ -730,6 +771,14 @@ async def admit(
             reply, ticket, series_stamp = await series_preference.preview(
                 db, view, q, parent, now, owner, basis, series, idle
             )
+        elif suggestion:
+            summary_excluded = True
+            async with private_read(db, view, idle, turn, ReadOperation.AVAILABILITY) as access:
+                if not access.valid_until:
+                    raise problem("session", 403)
+                reply = await series_suggestion.answer(
+                    db, view, owner, suggestion, now, access.valid_until, q.language == "it"
+                )
         elif personal_request:
             # Like an explicit preference, intake can advance the owner revision.
             # Cross-chat reading happens only inside the protected window projection.
@@ -872,7 +921,7 @@ async def admit(
                 await require_interactive(db, view, idle, lock=True)
             action = (
                 None
-                if pair
+                if pair or detail
                 else await actions.handle(
                     db,
                     view,
@@ -898,7 +947,11 @@ async def admit(
                 # A local veto cannot fall through to a personal write or a model.
                 raise problem("conflict")
             else:
-                memory = q.model_copy(update={"question": pair.memory}) if pair else q
+                memory = (
+                    q.model_copy(update={"question": pair.memory if pair else detail})
+                    if pair or detail
+                    else q
+                )
                 try:
                     claim_source = prepare_intake(
                         memory.question,
@@ -1108,6 +1161,17 @@ async def admit(
         summary_excluded=summary_excluded,
         deferred_agenda=deferred_agenda,
         series_question=principal.auth_session_ref if series and series.ambiguous else None,
+        series_detail=await detail_stamp(
+            db, view.self_person_ref, principal.auth_session_ref, minutes=reply.ask_minutes
+        )
+        if view
+        and reply
+        and not pair
+        and (
+            reply.ask_minutes
+            or (reply.clarify_series and (not previous_detail or len(previous_detail[1]) < 2))
+        )
+        else None,
         series_preference=series_stamp,
         declaration_revision=declaration_revision,
         daily_generation=daily_generation,
@@ -1131,6 +1195,7 @@ async def admit(
             or display.lists
             or display.summary_key
             or display.deferred_agenda
+            or display.series_detail
             or display.series_question
             or display.series_preference
             or display.summary_excluded

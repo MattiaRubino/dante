@@ -8,6 +8,10 @@
 
 Per una preferenza riferita alla serie mostrare «Serie · [titolo]». Ricerca e modifica devono conservare il tipo e l’identità del bersaglio attraverso il cambio di pagina o revisione. A parità di nome l’attività rimane indipendente. [Regole personali](../../personal-knowledge/46-personal-knowledge-lld/13-regole-personali.md#c09-05).
 
+Per una serie esistente la dichiarazione chiara si applica direttamente. Se manca un riscontro univoco chiedere «Quale serie intendi? Indica il tipo e la data di inizio.» («Which series do you mean? Specify the type and start date.»). Ambito, tipo e data possono arrivare in risposte successive. Ogni precisazione deve conservare i vincoli precedenti, la durata, la fascia e la decorrenza della preferenza. Rifiutare la sostituzione del destinatario al salvataggio.
+
+Per una richiesta di disponibilità aggiuntiva rendere giorno, intervallo locale, durata e fuso. In caso di ambiguità dell’ora mostrare anche gli scarti UTC. Se mancano sia una durata richiesta sia un valore personale utilizzabile, riprendere la domanda sui minuti consecutivi. La risposta completa la lettura solo nel contesto della domanda. Nessun comando di agenda e nessuna nuova preferenza derivano dalla lettura.
+
 La vista privata [Account → Profilo → Conoscenza personale](../../../frontend/app-shell/memory.md) resta raggiungibile anche senza la chat originale. Le modifiche nella vista e in chat usano lo stesso proprietario e la stessa revisione. Una modifica preserva le dimensioni omesse e supera il solo valore concorrente nello stesso ambito. Un’eccezione temporanea conserva la propria scadenza. La cancellazione di una voce adottata richiede riepilogo e conferma esplicita sul perimetro mostrato. Il ripensamento immediato su una dichiarazione segue [C09-14](#c09-14).
 
 **Account → Impostazioni → Memoria** gestisce le sintesi tra chat. L’apertura di questa vista non deve richiedere l’inventario personale. Il permesso per le sintesi riguarda soltanto la proiezione degli argomenti ammessi. [C09-01](09-ammissione.md#c09-01) distingue la chat isolata dalla conversazione temporanea.

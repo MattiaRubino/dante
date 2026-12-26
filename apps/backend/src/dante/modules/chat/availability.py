@@ -23,7 +23,13 @@ from dante.modules.intelligence.application.turn_results import (
 )
 from dante.modules.intelligence.contracts.context import BasisManifest, ContextResourceConstraints
 from dante.modules.intelligence.contracts.references import NativeRefBinding
-from dante.modules.temporal.availability import AvailabilityEvidence, Question, Status, assess
+from dante.modules.temporal.availability import (
+    AvailabilityEvidence,
+    Basis,
+    Question,
+    Status,
+    assess,
+)
 from dante.modules.watches import authority
 
 from .access import private_read, require_interactive
@@ -54,7 +60,7 @@ class Historical(BaseModel):
             raise problem("unavailable", 503) from None
 
 
-def _free(evidence: AvailabilityEvidence) -> tuple[tuple[datetime, datetime], ...]:
+def free_windows(evidence: AvailabilityEvidence) -> tuple[tuple[datetime, datetime], ...]:
     """Pass the complete clipped complement. No titles or subject identifiers."""
     basis = evidence.basis
     if not basis:
@@ -72,11 +78,11 @@ def _free(evidence: AvailabilityEvidence) -> tuple[tuple[datetime, datetime], ..
     return tuple(free)
 
 
-def _calendar_basis(
-    ctx: DanteContext, context: Context, call: Call, result: UUID, evidence: AvailabilityEvidence
-) -> BasisManifest | None:
+def verified_basis(
+    ctx: DanteContext, request: Question, evidence: AvailabilityEvidence
+) -> Basis | None:
+    """Only reuse evidence for this exact private calendar, session and query."""
     basis = evidence.basis
-    q = call.query
     if (
         not evidence.complete
         or not basis
@@ -84,8 +90,20 @@ def _calendar_basis(
         or basis.session != ctx.principal.auth_session_ref
         or basis.display_zone != ctx.effective_zone_id
         or tuple(r.person for r in basis.roots) != (ctx.self_person_ref,)
-        or basis.request != Question.civil(q.window_start, q.window_end, q.zone, q.duration_minutes)
+        or basis.request != request
     ):
+        return None
+    return basis
+
+
+def _calendar_basis(
+    ctx: DanteContext, context: Context, call: Call, result: UUID, evidence: AvailabilityEvidence
+) -> BasisManifest | None:
+    q = call.query
+    basis = verified_basis(
+        ctx, Question.civil(q.window_start, q.window_end, q.zone, q.duration_minutes), evidence
+    )
+    if not basis:
         return None
     root = basis.roots[0]
     span = basis.request.span
@@ -151,7 +169,7 @@ async def answer(
                 evidence.observed,
                 session.valid_until,
                 evidence.complete,
-                _free(evidence) if basis else (),
+                free_windows(evidence) if basis else (),
                 basis,
             )
             (matched,) = reconcile((call,), (reply,))

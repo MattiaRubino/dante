@@ -17,7 +17,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.interpretation_profiles import Profile
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
-from dante.modules.temporal.availability_guard import lock_roots
+from dante.modules.temporal.availability_guard import lock_roots, read_root
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -47,12 +47,18 @@ from .admission import (
     ChatApproval,
     DirectPreference,
     PeriodRevision,
+    SeriesName,
     SeriesPair,
     SeriesPreference,
+    activity_name,
+    clarified_declaration,
+    detail_answer,
+    detail_minutes,
     direct,
     paired,
     period_revision,
     scope_answer,
+    series_name,
     series_pair,
 )
 from .rules import Band, MemoryChange, SeriesKind, exclusions, expiry, layers, upcoming
@@ -118,6 +124,8 @@ async def period_subject(
     """An implicit subject is a proposal only. Require exactly one live matching base."""
     matches: list[tuple[UUID, str]]
     if change.title:
+        if series_name(change.title):
+            return None
         matches = list(
             (
                 await db.execute(
@@ -192,12 +200,129 @@ async def series_source(
     return replace(pair, ambiguous=False, series="event" if pair.change.event else "routine")
 
 
+async def existing_series(
+    db: AsyncSession,
+    owner: Owner,
+    session: UUID,
+    source: Intake,
+    parent: UUID | None,
+    name: SeriesName,
+) -> list[targets.Series]:
+    """Resolve an explicit title or a direct reference to the just-created series."""
+    person = owner.self_person_ref
+    if not name.pointing:
+        return await targets.matching(db, person, name, source.zone)
+    if not parent or name.start or name.invalid or not direct(source):
+        return []
+    receipt = await db.scalar(
+        select(Turn.timeline_action).where(
+            Turn.chat_ref == source.branch,
+            Turn.turn_ref == parent,
+            Turn.model == "boundary",
+            Turn.status == "completed",
+            Turn.read_zone == source.zone,
+            Turn.parent_ref.is_not_distinct_from(Turn.expected_head),
+            Turn.source_ref.is_(None),
+            Turn.quotation.is_(None),
+            Turn.quote_ref.is_(None),
+        )
+    )
+    if not receipt:
+        return []
+    try:
+        bundle = json.loads(receipt)
+        (step,) = bundle["steps"]
+        change = step["change"]
+        if (
+            bundle["state"] != "applied"
+            or bundle["applied_turn"] != str(parent)
+            or bundle["session"] != str(session)
+            or bundle["actor"] != str(person)
+            or bundle["owner"] != str(owner.account_ref)
+            or bundle["zone"] != source.zone
+            or change["kind"] != "routine"
+        ):
+            return []
+        kind: SeriesKind = "event" if change["event"] else "routine"
+        ref, state = UUID(step["subject"]), UUID(step["recurrence_state"])
+        title = change["title"]
+    except ValueError, KeyError, TypeError, AttributeError:
+        return []
+    if (name.kind and name.kind != kind) or not isinstance(title, str):
+        return []
+    matches = await targets.matching(db, person, SeriesName(title, kind), source.zone, ref=ref)
+    return [s for s in matches if s.state == state]
+
+
+async def detail_stamp(
+    db: AsyncSession, person: UUID, session: UUID, *, minutes: bool = False
+) -> str:
+    return sha256(repr((session, await read_root(db, person), minutes)).encode()).hexdigest()
+
+
+async def detail_source(
+    db: AsyncSession, person: UUID, session: UUID, source: Intake, parent: UUID | None
+) -> tuple[str, tuple[str, ...]] | None:
+    minutes = detail_minutes(source.text) is not None
+    if not parent or not direct(source) or not (minutes or detail_answer(source.text)):
+        return None
+    previous: UUID | None = parent
+    answers: list[str] = []
+    # One original question, plus scope, type and start date. Never walk
+    # arbitrary history or treat an ordinary message as a pending prompt.
+    for _ in range(4):
+        if not previous:
+            return None
+        current = await _detail_turn(db, person, session, source, previous, minutes and not answers)
+        if not current:
+            return None
+        question, previous = current
+        if not detail_answer(question):
+            return question, tuple(reversed(answers))
+        answers.append(question)
+    return None
+
+
+async def _detail_turn(
+    db: AsyncSession, person: UUID, session: UUID, source: Intake, parent: UUID, minutes: bool
+) -> tuple[str, UUID | None] | None:
+    row = (
+        await db.execute(
+            select(Turn.question, Turn.created_at, Turn.presentation_state, Turn.parent_ref).where(
+                Turn.chat_ref == source.branch,
+                Turn.turn_ref == parent,
+                Turn.model == "boundary",
+                Turn.read_zone == source.zone,
+                Turn.status == "completed",
+                Turn.timeline_action.is_(None),
+                Turn.parent_ref.is_not_distinct_from(Turn.expected_head),
+                Turn.source_ref.is_(None),
+                Turn.quotation.is_(None),
+                Turn.quote_ref.is_(None),
+            )
+        )
+    ).one_or_none()
+    if not row:
+        return None
+    stamp = json.loads(row.presentation_state or "{}").get("series_detail")
+    zone = ZoneInfo(source.zone)
+    if (
+        not stamp
+        or row.created_at > source.accepted
+        or row.created_at.astimezone(zone).date() != source.accepted.astimezone(zone).date()
+        or stamp != await detail_stamp(db, person, session, minutes=minutes)
+    ):
+        return None
+    return str(row.question), row.parent_ref
+
+
 async def _verify_proposal(
     db: AsyncSession,
     owner: Owner,
     approval: ChatApproval | DirectPreference | SeriesPreference,
     command: MemoryChange,
     now: datetime,
+    session: UUID,
 ) -> None:
     """Rebuild the approved patch from the current source, never from assistant output."""
     account, person = owner.account_ref, owner.self_person_ref
@@ -339,6 +464,10 @@ async def _verify_proposal(
         return
     pair = paired(original.question, original.created_at, command.zone)
     content = pair.memory if pair else original.question
+    if isinstance(approval, DirectPreference) and not pair and not proof:
+        prior = await detail_source(db, person, session, turn, original.parent_ref)
+        if prior:
+            content = clarified_declaration(prior[0], turn.text, prior[1]) or content
     if isinstance(approval, SeriesPreference):
         series = await series_source(
             db,
@@ -381,6 +510,23 @@ async def _verify_proposal(
             source = proof.for_owner(source)
         except ValueError as exc:
             raise MemoryConflictError from exc
+    if isinstance(approval, DirectPreference):
+        declared = ActivityClaim.from_source(source)
+        series_subject = series_name(declared.title) if declared else None
+        if series_subject or command.series:
+            if (
+                not declared
+                or not series_subject
+                or not command.series
+                or not declared.permits(command)
+            ):
+                raise MemoryConflictError
+            found = await existing_series(
+                db, owner, session, source, original.parent_ref, series_subject
+            )
+            if len(found) != 1 or (found[0].ref, found[0].kind) != (command.target, command.series):
+                raise MemoryConflictError
+            return
     if command.series:
         if not isinstance(approval, SeriesPreference) or not series:
             raise MemoryConflictError
@@ -429,6 +575,14 @@ async def _verify_proposal(
     claim = ActivityClaim.from_source(source)
     if not claim or not claim.permits(command):
         raise MemoryConflictError
+    title = claim.title
+    if isinstance(approval, DirectPreference):
+        explicit_activity = activity_name(title)
+        if not explicit_activity and await targets.matching(
+            db, person, SeriesName(title), command.zone
+        ):
+            raise MemoryConflictError
+        title = explicit_activity or title
     # The activity owner lock has already been taken. Check the title again
     # here, including a namesake created since the preview.
     matches = await db.scalars(
@@ -436,7 +590,7 @@ async def _verify_proposal(
         .where(
             Activity.self_person_ref == person,
             Activity.retired_at.is_(None),
-            func.lower(Activity.title) == func.lower(claim.title),
+            func.lower(Activity.title) == func.lower(title),
         )
         .limit(2)
     )
@@ -669,7 +823,9 @@ async def apply(
         await lock_roots(db, person)
         scope.append(targets.column(command.series) == target)
         if command.series:
-            if proposal is not None and not isinstance(proposal, SeriesPreference):
+            if proposal is not None and not isinstance(
+                proposal, (SeriesPreference, DirectPreference)
+            ):
                 raise MemoryConflictError
             if proposal is None and not await db.scalar(
                 select(Rule.field_ref).where(*scope).limit(1)
@@ -759,7 +915,7 @@ async def apply(
         ):
             raise MemoryConflictError
     if proposal is not None:
-        await _verify_proposal(db, owner, proposal, command, now)
+        await _verify_proposal(db, owner, proposal, command, now, ctx.principal.auth_session_ref)
     result = None
     if chat_control:
         result = "suspended" if command.action == "PAUSE" else "resumed"

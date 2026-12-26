@@ -13,21 +13,27 @@ from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.timeline_intent import qualified
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.modules.memory import bands, declarations, period_choices
+from dante.modules.memory import targets as subjects
 from dante.modules.memory.admission import (
     TARGET,
     YES,
     ActivityClaim,
     ChatApproval,
+    SeriesName,
+    activity_name,
     declaration,
     direct,
     normalized,
     paired,
     period_revision,
+    series_name,
     starts_on,
 )
 from dante.modules.memory.owner import (
+    MemoryConflictError,
     adopt_exclusion,
     apply,
+    existing_series,
     inventory,
     period_subject,
     selected_rules,
@@ -84,12 +90,23 @@ class Reply:
     revision: UUID | None = None
     inference: UUID | None = None
     declaration: MemoryChange | None = None
+    clarify_series: bool = False
+    ask_minutes: bool = False
 
 
 PERIOD_BLOCKED = (
     "Le preferenze di fascia oraria di attività e serie sono bloccate in Profilo → Conoscenza personale. Nessuna preferenza salvata.",
     "Activity and series time preferences are blocked in Profile → Personal knowledge. No preference saved.",
 )
+
+
+def series_question(it: bool, *, clarify: bool = False) -> Reply:
+    return Reply(
+        "Quale serie intendi? Indica il tipo e la data di inizio."
+        if it
+        else "Which series do you mean? Specify the type and start date.",
+        clarify_series=clarify,
+    )
 
 
 def literal(title: str) -> str:
@@ -472,7 +489,20 @@ async def preference(
         return Reply(("Fatto. " if it else "Done. ") + summary)
     title = choice.title if choice else target[2] if target else None
     selected = None
-    if title:
+    live = None
+    named = series_name(title) if title else None
+    explicit_activity = activity_name(title) if title else None
+    if named:
+        if cancelling or forgetting or deciding:
+            return say("Non ho effettuato modifiche.", "No changes made.")
+        found = await existing_series(
+            db, owner, ctx.principal.auth_session_ref, intake, q.parent, named
+        )
+        if len(found) != 1:
+            return series_question(it, clarify=bool(choice and named.title))
+        live = found[0]
+    elif title:
+        title = explicit_activity or title
         matches = list(
             await db.scalars(
                 select(Activity)
@@ -490,8 +520,29 @@ async def preference(
                 "I need a unique activity title. Nothing changed.",
             )
         selected = matches[0]
-    if choice and selected:
-        known = await selected_rules(db, owner, [selected.activity_ref], now, inspect=cancelling)
+        if (
+            choice
+            and not explicit_activity
+            and not deciding
+            and not cancelling
+            and await subjects.matching(db, actor, SeriesName(title), ctx.effective_zone_id)
+        ):
+            return Reply(
+                "Per la preferenza intendi l\u2019attività o la serie?"
+                if it
+                else "Is the preference for the activity or the series?",
+                clarify_series=True,
+            )
+    if choice and (selected or live):
+        if live:
+            ref, label_title = live.ref, ("Serie" if it else "Series") + " · " + literal(live.title)
+        elif selected:
+            ref, label_title = selected.activity_ref, literal(selected.title)
+        else:
+            raise MemoryConflictError
+        known = await selected_rules(
+            db, owner, [ref], now, inspect=cancelling, series=live.kind if live else None
+        )
         scheduled = None
         if choice.date_phrase:
             accepted = parent.created_at if deciding and parent else now
@@ -504,7 +555,7 @@ async def preference(
         denied = exclusions(known, now, now)
         if any(c.period in denied for c in choice.fields()):
             return blocked
-        label = literal(selected.title) + " · " + describe(choice.minutes, choice.period, it)
+        label = label_title + " · " + describe(choice.minutes, choice.period, it)
         if scheduled:
             if choice.cancel:
                 existing = next(
@@ -520,7 +571,7 @@ async def preference(
                         "Non trovo questo cambio programmato. Nessuna modifica.",
                         "I can't find this scheduled change. Nothing changed.",
                     )
-                label = literal(selected.title) + " · " + _details(existing, it)
+                label = label_title + " · " + _details(existing, it)
             label += _starting(scheduled, ctx.effective_zone_id, it)
         until = expiry(now, ctx.effective_zone_id) if choice.bounded else None
         if choice.exception:
@@ -535,7 +586,7 @@ async def preference(
             if basis.operation is Operation.CORRECT and (
                 not basis.permits(Operation.CORRECT, parent)
                 or not parent
-                or parent.proposal_activity_ref != selected.activity_ref
+                or parent.proposal_activity_ref != ref
                 or parent.proposal_revision != owner.memory_revision
             ):
                 return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
@@ -547,7 +598,7 @@ async def preference(
                     if it
                     else "Cancel only this scheduled change?"
                 )
-                return Reply(label + "\n\n" + prompt, selected.activity_ref, owner.memory_revision)
+                return Reply(label + "\n\n" + prompt, ref, owner.memory_revision)
             if all(
                 (field := current.get((change.weekly, change.dimension))) is not None
                 and (not scheduled or field.since_at == scheduled)
@@ -576,7 +627,8 @@ async def preference(
                     request=basis.turn,
                     expected=owner.memory_revision,
                     action="EDIT",
-                    target=selected.activity_ref,
+                    target=ref,
+                    series=live.kind if live else None,
                     changes=choice.fields(),
                     zone=ctx.effective_zone_id,
                     week_end=until,
@@ -585,7 +637,7 @@ async def preference(
             )
         if parent is None:
             raise ValueError("Invalid local request state")
-        if parent.proposal_activity_ref != selected.activity_ref:
+        if parent.proposal_activity_ref != ref:
             return say(
                 "L'attività è cambiata. Non ho salvato nulla.",
                 "The activity changed. Nothing saved.",
@@ -597,7 +649,7 @@ async def preference(
                 request=basis.turn,
                 expected=parent.proposal_revision,
                 action="EDIT",
-                target=selected.activity_ref,
+                target=ref,
                 changes=choice.fields(),
                 zone=ctx.effective_zone_id,
                 week_end=until,
@@ -677,13 +729,23 @@ async def preference(
                 else f"Inferred from {offer.count} choices. Save this time as the default across chats? It replaces no preferences and stays if you delete the chat."
             )
             return Reply(label + "\n\n" + note, offer.target, owner.memory_revision, offer.basis)
-    targets = await inventory(
-        db, owner, now, target=selected.activity_ref if selected else None, limit=101
+    if live:
+        targets = [(live.ref, ("Serie" if it else "Series") + " · " + live.title, False)]
+    else:
+        targets = await inventory(
+            db, owner, now, target=selected.activity_ref if selected else None, limit=101
+        )
+    rows = await selected_rules(
+        db,
+        owner,
+        [ref for ref, _, _ in targets],
+        now,
+        inspect=inspecting,
+        series=live.kind if live else None,
     )
-    rows = await selected_rules(db, owner, [ref for ref, _, _ in targets], now, inspect=inspecting)
     lines: list[str] = []
     for ref, name, retired in targets[:100]:
-        entries = [r for r in rows if r.target_ref == ref]
+        entries = [r for r in rows if subjects.key(r) == (ref, live.kind if live else None)]
         limits = [
             ("fascia esclusa" if it else "excluded time")
             + " · "

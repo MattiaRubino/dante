@@ -1066,3 +1066,134 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
     assert changed
     with pytest.raises(ValueError, match="conflicting"):
         c.distinct(scope, (evidence, changed))
+
+
+@pytest.mark.parametrize(
+    ("it", "en", "offset"),
+    [
+        ("lunedì", "Monday", 7),
+        ("martedì", "Tuesday", 1),
+        ("mercoledì", "Wednesday", 2),
+        ("giovedì", "Thursday", 3),
+        ("venerdì", "Friday", 4),
+        ("sabato", "Saturday", 5),
+        ("domenica", "Sunday", 6),
+        ("oggi", "today", 0),
+        ("domani", "tomorrow", 1),
+        ("dopodomani", "2027-03-24", 2),
+    ],
+)
+def test_series_slot_matches_calendar_days_in_both_languages(it: str, en: str, offset: int) -> None:
+    from dante.modules.chat.series_suggestion import recognize
+
+    first = recognize(source(f"Quando potrei aggiungere una sessione della serie Teatro {it}?"))
+    second = recognize(
+        source(
+            f"When can I schedule another occurrence of the recurring event Arcade on {en} for 31 minutes?"
+        )
+    )
+    assert first
+    assert second
+    assert first.day == second.day == (START + DAY * offset).date()
+    assert first.subject.title == "teatro"
+    assert first.minutes is None
+    assert second.subject.kind == "event"
+    assert second.minutes == 31
+
+
+def test_series_detail_cannot_replace_the_scope_day_or_duration() -> None:
+    from dante.modules.chat.series_suggestion import recognize
+
+    question = "Quando posso aggiungere una sessione da 60 minuti della routine Yoga iniziata il 2027-03-11 domani?"
+    initial = recognize(source(question))
+    assert initial
+    assert initial.minutes == 60
+    assert initial.subject.start
+    assert initial.subject.start.isoformat() == "2027-03-11"
+    assert recognize(source(question, external=True)) is None
+    assert recognize(source("25 minuti"), question) is None
+    opened = "When can I add another session of the series Yoga tomorrow?"
+    assert recognize(source("60 minutes"), opened, ("the routine", "2027-03-11")) == initial
+    assert recognize(source("60 minutes"), opened, ("the routine", "the recurring event")) is None
+    assert recognize(source("60 minutes"), opened, ("2027-03-11", "2027-03-13")) is None
+    assert recognize(source("l'evento ricorrente"), question) is None
+    assert recognize(source("routine dal 2027-04-04"), question) is None
+    assert recognize(source("routine iniziata il 2027-03-11"), question) == initial
+    for invalid in ("2027-02-31", "2026-03-11", "domani per 17 minuti"):
+        assert recognize(source(question.replace("domani", invalid))) is None
+    for value in (0, 1441):
+        assert recognize(source(question.replace("60", str(value)))) is None
+
+
+@pytest.mark.parametrize(("month", "day", "start", "end"), [(3, 28, 1, 3), (10, 31, 2, 2)])
+def test_series_duration_is_elapsed_time_across_both_clock_transitions(
+    month: int, day: int, start: int, end: int
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.chat.series_suggestion import Request, select_slot
+    from dante.modules.memory.admission import SeriesName
+
+    zone = ZoneInfo("Europe/Rome")
+    left = datetime(2027, month, day, 0, 30, tzinfo=UTC)
+    right = left + timedelta(hours=1)
+    query = Request(SeriesName("art"), left.date(), 60)
+    exact = select_slot(((left, right),), [], query, START, zone)
+    assert exact
+    assert exact.start == left
+    assert exact.end == right
+    assert exact.start.astimezone(zone).hour == start
+    assert exact.end.astimezone(zone).hour == end
+    assert select_slot(((left + timedelta(seconds=1), right),), [], query, START, zone) is None
+
+
+def test_series_period_is_a_soft_start_preference_while_duration_must_fit() -> None:
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.chat.series_suggestion import Request, select_slot
+    from dante.modules.memory.admission import SeriesName
+
+    zone = ZoneInfo("Europe/Rome")
+    late = START + timedelta(hours=7)
+    query = Request(SeriesName("choir"), START.date(), None)
+    rows = [
+        Rule(
+            weekly=False,
+            dimension="minutes",
+            minutes=45,
+            since_at=START,
+            confirmed_at=START,
+            generation=1,
+            disposition="SET",
+        ),
+        Rule(
+            weekly=False,
+            dimension="period",
+            period="evening",
+            since_at=START,
+            confirmed_at=START,
+            generation=1,
+            disposition="SET",
+        ),
+    ]
+    free = ((START, START + timedelta(hours=1)), (late, late + timedelta(minutes=44)))
+    earlier = select_slot(free, rows, query, START, zone)
+    assert earlier
+    assert earlier.start == START
+    later = select_slot(free, rows, replace(query, minutes=44), START, zone)
+    assert later
+    assert later.start == late
+    rows.append(
+        Rule(
+            weekly=True,
+            dimension="period",
+            since_at=late,
+            ends_at=late + DAY,
+            confirmed_at=START,
+            generation=2,
+            disposition="MASK",
+        )
+    )
+    masked = select_slot(free, rows, replace(query, minutes=44), START, zone)
+    assert masked
+    assert masked.start == START

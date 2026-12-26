@@ -1,0 +1,219 @@
+"""A private read for one additional slot. No action, schedule or recurrence mutation."""
+
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.change_intent import as_day
+from dante.modules.intelligence.application.timeline_intent import qualified
+from dante.modules.intelligence.application.turn_graph import Intake, Mode
+from dante.modules.memory import targets
+from dante.modules.memory.admission import (
+    SeriesName,
+    detail_minutes,
+    narrow_series,
+    normalized,
+    series_name,
+    starts_on,
+)
+from dante.modules.memory.rules import BANDS, segments
+from dante.modules.temporal.availability import Question, Window, assess
+from dante.platform.database.mappings.application_context import (
+    AccountApplicationContextRow as Owner,
+)
+from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
+from dante.platform.time import local_day_utc_bounds
+
+from .availability import free_windows, verified_basis
+from .preferences import Reply, literal, series_question
+
+_DURATION = r"(\d{1,4}) (?:minuti|minutes|min)"
+_PREFIX = (
+    r"(?:quando (?:posso|potrei|potremmo)|when (?:can|could) (?:i|we)) "
+    r"(?:aggiungere|inserire|pianificare|programmare|add|schedule|plan) "
+    r"(?:(?:una|un'altra|a|another|an extra) )?(?:sessione|occorrenza|session|occurrence)"
+    rf"(?: (?:da|di|for) {_DURATION})? "
+    r"(?:della |dell'|del |per |of |for |to )?"
+)
+_REQUEST = re.compile(
+    _PREFIX + r"(.+?)"
+    rf"(?: (?:da|di|per|for) {_DURATION})?"
+    r" (?:il |on )?(oggi|domani|dopodomani|today|tomorrow|\d{4}-\d\d-\d\d|"
+    r"luned[ìi]|marted[ìi]|mercoled[ìi]|gioved[ìi]|venerd[ìi]|sabato|domenica|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+    rf"(?: (?:da|di|per|for) {_DURATION})?"
+)
+
+
+def addressed(source: Intake) -> bool:
+    """Keep incomplete or inconsistent requests for a private series local."""
+    text = normalized(source.text)
+    start = re.match(_PREFIX, text)
+    return bool(start and series_name(text[start.end() :]))
+
+
+@dataclass(frozen=True, slots=True)
+class Request:
+    subject: SeriesName
+    day: date
+    minutes: int | None
+
+
+def recognize(
+    source: Intake, prior: str | None = None, selected: tuple[str, ...] = ()
+) -> Request | None:
+    if len(source.segments) != 1 or source.segments[0].mode is not Mode.DIRECT:
+        return None
+    match = _REQUEST.fullmatch(normalized(prior or source.text))
+    if not match:
+        return None
+    before, title, middle, day, last = match.groups()
+    subject = series_name(title)
+    if not subject or not subject.title or subject.invalid or qualified(title):
+        return None
+    lengths = [int(x) for x in (before, middle, last) if x]
+    if len(lengths) > 1 or (lengths and not 1 <= lengths[0] <= 1440):
+        return None
+    if prior and (amount := detail_minutes(source.text)):
+        if lengths:
+            return None
+        lengths.append(amount)
+    elif prior:
+        selected = (*selected, source.text)
+    if selected:
+        subject = narrow_series(subject, selected)
+        if not subject:
+            return None
+    zone = ZoneInfo(source.zone)
+    today = source.accepted.astimezone(zone).date()
+    try:
+        if day[0].isdigit() or day in {"oggi", "domani", "dopodomani", "today", "tomorrow"}:
+            target = as_day(day, today)
+        else:
+            instant = starts_on("from " + day, source.accepted, source.zone)
+            if not instant:
+                return None
+            target = instant.astimezone(zone).date()
+    except ValueError, OverflowError:
+        return None
+    if target < today or target == date.max:
+        return None
+    return Request(subject, target, lengths[0] if lengths else None)
+
+
+def select_slot(
+    free: tuple[tuple[datetime, datetime], ...],
+    rules: list[Rule],
+    request: Request,
+    known: datetime,
+    zone: ZoneInfo,
+) -> Window | None:
+    """Compare possible starts on the elapsed timeline. A band constrains only the start."""
+    first = None
+    unit = timedelta(minutes=1)
+    for left, right in free:
+        for start, stop, decision in segments(rules, left, right, known):
+            minutes, period = decision.values
+            if not (duration := request.minutes or minutes):
+                continue
+            delta = duration * unit
+            cursor = start.replace(second=0, microsecond=0)
+            if cursor < start:
+                cursor += unit
+            if cursor >= stop or right - cursor < delta:
+                continue
+            if first is None:
+                first = Window(cursor, cursor + delta)
+            if not period:
+                continue
+            lo, hi = next(bounds for key, bounds in BANDS.items() if key == period)
+            # At most one local day. Iterate UTC minutes only inside feasible
+            # windows so gaps and both folds respect the calendar's actual clock.
+            while cursor < stop and right - cursor >= delta:
+                wall = cursor.astimezone(zone)
+                if lo <= wall.hour * 60 + wall.minute < hi:
+                    return Window(cursor, cursor + delta)
+                cursor += unit
+    return first
+
+
+async def answer(
+    db: AsyncSession,
+    ctx: DanteContext,
+    owner: Owner,
+    request: Request,
+    now: datetime,
+    until: datetime,
+    it: bool,
+) -> Reply:
+    unknown = Reply(
+        "Non riesco a verificare tutta la fascia." if it else "I cannot verify the entire interval."
+    )
+    zone = ctx.effective_zone_id
+    try:
+        start, stop = local_day_utc_bounds(request.day, zone)
+    except OverflowError, ValueError:
+        return unknown
+    start = max(start, now)
+    if stop - start < timedelta(minutes=1):
+        return unknown
+    # Assess under the common Temporal fence before reading the matching
+    # subject. A partial expansion cannot prove a free window.
+    query = Question(Window(start, stop), 1, zone)
+    evidence = await assess(db, ctx, query, until=until)
+    if not verified_basis(ctx, query, evidence):
+        return unknown
+    matches = await targets.matching(db, owner.self_person_ref, request.subject, zone)
+    if len(matches) != 1:
+        return series_question(it, clarify=len(matches) > 1)
+    (series,) = matches
+    rules = await targets.proposal_fields(
+        db,
+        owner,
+        series.kind,
+        series.ref,
+        series.state,
+        now,
+        open_duration=request.minutes is None,
+        open_start=True,
+    )
+    if request.minutes is None and not any(
+        v.values[0] for _, _, v in segments(rules, start, stop, now)
+    ):
+        return Reply(
+            "Quanti minuti consecutivi ti servono?"
+            if it
+            else "How many consecutive minutes do you need?",
+            ask_minutes=True,
+        )
+    local = ZoneInfo(zone)
+    available = tuple(
+        (max(a, evidence.observed), b) for a, b in free_windows(evidence) if b > evidence.observed
+    )
+    choice = select_slot(available, rules, request, now, local)
+    if not choice:
+        return Reply(
+            "Non trovo un intervallo adatto entro la giornata."
+            if it
+            else "No suitable interval within that day."
+        )
+    left, right = choice.start.astimezone(local), choice.end.astimezone(local)
+    length = (choice.end - choice.start) // timedelta(minutes=1)
+    span = f"{left:%Y-%m-%d %H:%M}\u2013{right:%H:%M}"
+    if (
+        left.date() != right.date()
+        or left.utcoffset() != right.utcoffset()
+        or left.fold
+        or right.fold
+    ):
+        span = f"{left:%Y-%m-%d %H:%M %z} \u2013 {right:%Y-%m-%d %H:%M %z}"
+    return Reply(
+        ("Serie" if it else "Series")
+        + " · "
+        + literal(series.title)
+        + f" · {span} ({zone}) · {length} min"
+    )

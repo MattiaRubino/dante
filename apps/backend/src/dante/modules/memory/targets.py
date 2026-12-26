@@ -1,5 +1,6 @@
 """Owner-scoped identity and inventory for personal preferences."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from dante.platform.database.mappings.application_context import (
 )
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 
+from .admission import SeriesName
 from .rules import SeriesKind
 
 KINDS: tuple[SeriesKind | None, ...] = (None, "routine", "event")
@@ -44,6 +46,62 @@ async def current(db: AsyncSession, person: UUID, kind: SeriesKind, ref: UUID) -
     )
     state = await db.scalar(text(sql), {"person": person, "ref": ref})
     return state if isinstance(state, UUID) else None
+
+
+@dataclass(frozen=True, slots=True)
+class Series:
+    ref: UUID
+    kind: SeriesKind
+    title: str
+    state: UUID
+
+
+# Reduce by exact name and owner before invoking the authorized recurrence
+# readers. An ordinary Event and a Routine without a rule are not series.
+_MATCH = text("""
+WITH candidates AS MATERIALIZED (
+  SELECT r.routine_ref AS ref,'routine' AS kind,r.title
+  FROM dante.list_self_routines(:person) r
+  WHERE :routine AND r.lifecycle_state='active'
+    AND lower(regexp_replace(trim(r.title),'[[:space:]]+',' ','g'))=lower(:name)
+  UNION ALL
+  SELECT e.event_ref, 'event', e.title FROM dante.event_expectation e
+  WHERE :event AND e.self_person_ref=:person
+    AND lower(regexp_replace(trim(e.title),'[[:space:]]+',' ','g'))=lower(:name)
+)
+SELECT c.ref,c.kind,c.title,s.material_state_ref FROM candidates c
+CROSS JOIN LATERAL (
+    SELECT material_state_ref, effective_from_date,effective_from_instant
+    FROM dante.get_self_routine_recurrence(:person,c.ref) WHERE c.kind='routine'
+    UNION ALL
+    SELECT material_state_ref, effective_from_date,effective_from_instant
+    FROM dante.get_self_event_recurrence(:person,c.ref) WHERE c.kind='event'
+) s
+WHERE s.material_state_ref IS NOT NULL AND (CAST(:ref AS uuid) IS NULL OR c.ref=CAST(:ref AS uuid)) AND
+    (CAST(:day AS date) IS NULL OR coalesce(s.effective_from_date,
+        (s.effective_from_instant AT TIME ZONE :zone)::date)=CAST(:day AS date))
+LIMIT 2
+""")
+
+
+async def matching(
+    db: AsyncSession, person: UUID, name: SeriesName, zone: str, *, ref: UUID | None = None
+) -> list[Series]:
+    if not name.title:
+        return []
+    rows = await db.execute(
+        _MATCH,
+        {
+            "person": person,
+            "name": name.title,
+            "ref": ref,
+            "routine": name.kind != "event",
+            "event": name.kind != "routine",
+            "day": name.start,
+            "zone": zone,
+        },
+    )
+    return [Series(*r) for r in rows]
 
 
 # Keep the namespaces distinct even if two native identifiers happen to coincide.
