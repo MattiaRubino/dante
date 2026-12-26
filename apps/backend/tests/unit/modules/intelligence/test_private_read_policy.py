@@ -48,6 +48,31 @@ def test_private_read_has_no_authority_for_effect_or_model(operation: ReadOperat
     assert decide_read(request, _PUBLISH, access, _NOW, admission=result).reason is ReadReason.STALE
 
 
+@pytest.mark.parametrize("operation", list(ReadOperation))
+def test_retained_private_decision_cannot_cross_scope(operation: ReadOperation) -> None:
+    scope, access = _scope()
+    scope = replace(scope, operation=operation)
+    prior = decide_read(scope, _READ, access, _NOW)
+    assert prior.outcome is PolicyDecisionOutcome.ALLOW
+    for changed in (
+        replace(scope, subject=uuid7()),
+        replace(scope, recipient=uuid7()),
+        replace(scope, purpose="train"),
+        replace(scope, destination="external"),
+    ):
+        result = decide_read(changed, _PUBLISH, access, _NOW, admission=prior)
+        assert result.outcome is PolicyDecisionOutcome.DENY
+    # Another valid private scope still cannot use the original admission.
+    other, rights = _scope()
+    other = replace(other, operation=operation, work=scope.work)
+    fresh = decide_read(other, _READ, rights, _NOW)
+    assert decide_read(other, _PUBLISH, rights, _NOW, admission=prior).reason is ReadReason.STALE
+    assert (
+        decide_read(other, _PUBLISH, rights, _NOW, admission=fresh).outcome
+        is PolicyDecisionOutcome.ALLOW
+    )
+
+
 def test_private_read_checks_owner_session_subject_and_recipient_separately() -> None:
     scope, access = _scope()
     for changed in (

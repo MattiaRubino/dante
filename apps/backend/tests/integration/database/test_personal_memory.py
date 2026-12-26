@@ -3282,6 +3282,70 @@ async def test_civil_rule_week_replay_from_another_zone_keeps_original_monday(
     assert [v.minutes for v in final.entries[0].fields if v.effective] == [60]
 
 
+async def test_retroactive_revision_never_preempts_the_agreed_future_boundary(
+    scene: Scenario,
+) -> None:
+    from itertools import permutations
+
+    from dante.modules.memory.rules import segments
+
+    target = activity(scene, "Tipografia")
+    chat = uuid7()
+    await _save_time(scene, "Dal 2090-03-08 per Tipografia preferisco 35 minuti la mattina", chat)
+    before = await view(scene, at=datetime.now(UTC))
+    (future,) = before.entries
+    assert {field.dimension for field in future.fields} == {"minutes", "period"}
+    assert all(field.pending for field in future.fields)
+    boundary = future.fields[0].since
+    recorded = boundary - DAY
+    start = recorded - DAY
+    correction = edit(
+        target,
+        before.revision,
+        duration(20),
+        FieldChange(weekly=False, dimension="period", operation="SET", period="evening"),
+    ).model_copy(update={"effective_from": start})
+    fixed = await issue(scene, correction, recorded)
+    assert before.revision
+    assert fixed.applied.int > before.revision.int
+    tick = timedelta(microseconds=1)
+    async with scene.factory.begin() as db:
+        rows = await selected_rules(db, await locked(db, scene.ctx), [target], boundary)
+        assert len(rows) == 4
+        # The owner's validity interval and admission generation determine
+        # the answer, independently of row order or the newest UUID.
+        for order in permutations(rows):
+            assert resolve(order, start, recorded - tick).values == (None, None)
+            assert resolve(order, start - tick, boundary).values == (None, None)
+            assert resolve(order, start, recorded).values == (20, "evening")
+            spans = segments(list(order), start, boundary + DAY, boundary)
+            assert [(left, right, result.values) for left, right, result in spans] == [
+                (start, boundary, (20, "evening")),
+                (boundary, boundary + DAY, (35, "morning")),
+            ]
+            for at, revision in ((boundary - tick, fixed.applied), (boundary, before.revision)):
+                chosen = resolve(order, at, boundary)
+                assert chosen.minutes
+                assert chosen.period
+                assert chosen.minutes.revision == chosen.period.revision == revision
+    for at, expected in ((boundary - tick, (20, "evening")), (boundary, (35, "morning"))):
+        current = await view(scene, at=at)
+        effective = [f for f in current.entries[0].fields if f.effective]
+        assert [(f.minutes, f.period) for f in effective] == [
+            (expected[0], None),
+            (None, expected[1]),
+        ]
+    replay = await issue(scene, correction, boundary + DAY)
+    assert replay.replay
+    assert replay.applied == fixed.applied
+    await _change_origin(scene, chat, "delete")
+    after = await view(scene, at=boundary + DAY)
+    assert [(f.minutes, f.period) for f in after.entries[0].fields if f.effective] == [
+        (35, None),
+        (None, "morning"),
+    ]
+
+
 async def test_civil_rule_retroactive_correction_and_erasure_override_historical_reads(
     scene: Scenario,
 ) -> None:

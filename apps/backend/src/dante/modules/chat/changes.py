@@ -126,6 +126,7 @@ def key(turn: UUID, index: int) -> str:
 
 
 async def commit(run: Run, bundle: Bundle, turn: UUID) -> Bundle:
+    run.check_transaction()
     applied = []
     for index, step in enumerate(bundle.steps):
         result = await process(replace(run, expected=step, operation=key(turn, index)), step.change)
@@ -162,6 +163,7 @@ async def commit(run: Run, bundle: Bundle, turn: UUID) -> Bundle:
 
 
 async def restore(run: Run, bundle: Bundle, turn: UUID, *, move: bool) -> tuple[str, Bundle]:
+    run.check_transaction()
     require(len(bundle.steps) == 1 and bundle.state == "applied")
     step = bundle.steps[0]
     if move:

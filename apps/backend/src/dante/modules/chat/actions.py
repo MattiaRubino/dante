@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.change_intent import changes
@@ -31,7 +31,7 @@ from dante.platform.time import resolve_local_time
 from . import changes as group
 from . import course_types, move_receipt, occurrence_move, origin, series_windows, week
 from .change_basis import Bundle, Run, require
-from .contracts import ChatSend
+from .contracts import ChatSend, problem
 from .origin import CommandBasis
 from .origin import Operation as HomeOperation
 from .preferences import Reply, literal
@@ -458,21 +458,22 @@ async def handle(
     answer = decision(q.question)
     today = now.astimezone(ZoneInfo(ctx.effective_zone_id)).date()
 
-    async def bind_run() -> Run:
-        # SQLAlchemy acquires a nested transaction lazily. Bind the producer
-        # only inside it, so its released savepoints still roll back as a group.
-        connection = await db.connection()
-        return Run(
-            db,
-            async_sessionmaker(connection, join_transaction_mode="create_savepoint"),
-            ctx,
-            now,
-            it,
-        )
-
     req = interpreted or parse(q.question, today)
     saved = parent.timeline_action if parent else None
     pending = _saved.validate_json(saved) if saved else None
+    # A rejected decision must not advance the head before its actual
+    # recipient can respond. Exact committed retries have already returned.
+    if basis.permits(HomeOperation.ACCEPT, parent):
+        session = ctx.principal.auth_session_ref
+        if (
+            isinstance(pending, (Ticket, Bundle, occurrence_move.Offer))
+            and pending.state == "pending"
+            and pending.session != session
+        ) or (
+            isinstance(pending, week.Proposal)
+            and any(choice.bundle.session != session for choice in pending.choices)
+        ):
+            raise problem("conflict")
     if parent and (review := _zone_review(pending, ctx, parent, q, basis, confirmed_option)):
         return review
     instance = instance_request(intake) if intake and not interpreted else None
@@ -577,7 +578,7 @@ async def handle(
             )
         try:
             async with db.begin_nested():
-                run = await bind_run()
+                run = await Run.bind(db, ctx, now, it)
                 if planning:
                     message, offer = await week.preview(
                         run, q.question, revision, conversation=basis.conversation, turn=turn
@@ -694,7 +695,7 @@ async def handle(
             )
         try:
             async with db.begin_nested():
-                run = await bind_run()
+                run = await Run.bind(db, ctx, now, it)
                 if proposal:
                     simulate, commands = proposal
                     expected = HomeOperation.SIMULATE if simulate else HomeOperation.PROPOSE

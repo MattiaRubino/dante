@@ -53,6 +53,8 @@ Chiave di idempotenza univoca su ambito operativo e chiave del chiamante. Il con
 
 **Innesto.** [ScheduleMove](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/temporal/schedule_move.py#L225-L341) offre operazioni nella sessione. I [metodi esterni](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/temporal/schedule_move.py#L352-L391) e [PlanAdmission](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/temporal/plan_admission.py#L145-L178) mostrano invece per quali percorsi verificare chi apre la transazione. Una seconda transazione nel chiamante non avvolge un commit già eseguito. Per il piano revisionato conservare le verifiche di [B12-C](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/migrations/versions/20260929_93_b12_c_reviewed_single_move.py#L35-L143). Prima di aggiungere il seguito indivisibile occorre un ingresso componibile che le preservi oppure un’uscita durevole prodotta dallo stesso proprietario. Vietato passare a una funzione meno vincolata per comodità.
 
+**Gruppi Home.** Collegare i produttori nativi alla connessione della sessione che possiede il punto di ripristino attivo. Verificare sia la costruzione del gruppo sia il primo accesso fisico di ogni sessione figlia. Il rilascio del punto di ripristino del produttore non conclude la transazione di Home. Vietare la sostituzione della connessione e il riuso della fabbrica in un altro perimetro. La creazione della sorgente, le finestre richieste e il turno che ne attesta l’esito diventano visibili insieme. Un errore prima del commit non lascia una serie da ricostruire per titolo. [Prove con Evento ricorrente e Routine](../../../workstreams/44-implementation-plan/registro.md#confine-transazione).
+
 <a id="c19-04"></a>
 
 ## C19-04 · Protezione della disponibilità e della necessità
@@ -99,6 +101,8 @@ Nel profilo Home di [C16-01](16-ripresa.md#c16-01), dopo un aborto certo per `40
 
 Il limite operativo iniziale più prudente, finché manca una classe qualificata, è zero ripetizioni automatiche. Il profilo può abilitare un numero finito di ripetizioni entro il termine originario. Le attese di pool, lock, query e transazione consumano lo stesso tempo utile.
 
+**Profili Temporal.** [Verifiche di ripresa](../../../workstreams/44-implementation-plan/registro.md#confine-transazione). Per la lettura autonoma di disponibilità mantenere domanda, identità e termine. Ripetere l’intera lettura in una nuova transazione, compreso il controllo di accesso, al massimo tre tentativi in totale. Per la modifica locale di un Evento ricorrente mantenere comando, chiave e revisione attesa. Una revisione concorrente impedisce di applicare il comando originario anche dopo un aborto certo. Il limite di tre tentativi del produttore non abilita la ripetizione del comando Home.
+
 <a id="c19-06"></a>
 
 ## C19-06 · Letture, indici e cache
@@ -112,6 +116,8 @@ Il limite operativo iniziale più prudente, finché manca una classe qualificata
 | Controllo spesa | Riga della finestra di limite e movimenti numerati, con chiave di deduplica della sorgente. | Il saldo veloce deve essere riconciliabile con i singoli movimenti. |
 
 Chiave minima di una cache privata composta da ambito autorizzativo, soggetto, computazione, scopo, destinatario, parametri normalizzati, revisioni delle fonti e degli accessi, formato, modello e trasformazioni quando pertinenti. Non includere contenuti identificativi nelle chiavi osservabili. Mancanza di una generazione necessaria → cache non utilizzabile. Una voce negativa come «nessun conflitto» deve cadere anche su inserimento. Una durata breve limita il tempo di utilizzo di una copia, senza sostituire una revoca o la guardia al commit.
+
+**Agenda personale.** Conservare anche per un intervallo vuoto la revisione della radice dell’agenda. Verificare di nuovo l’intera base prima del riuso, anche se il primo orario libero è invariato. Il monitoraggio ricalcola l’esito sotto protezione prima della pubblicazione. Una risposta storica conserva la propria data di osservazione. Ogni nuova lettura privata ha bisogno di autorità propria per il soggetto, lo scopo e il destinatario. [Casi di riuso](../../../workstreams/44-implementation-plan/registro.md#confine-transazione).
 
 <a id="c19-07"></a>
 

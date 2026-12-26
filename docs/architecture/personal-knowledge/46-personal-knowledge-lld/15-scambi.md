@@ -74,6 +74,10 @@ Per scritture locali applicare [C09-10](14-consolidamento-ritiro.md#c09-10). Il 
 5. **Errore.** Per il contratto atomico provare il rollback della creazione, delle occorrenze e della ricevuta di successo se fallisce una finestra. Non introdurre commit parziali o transazioni senza limite. Se non si può garantire il contratto, rifiutare prima di mutare. Qualsiasi passaggio a completamento differito richiederebbe stato esplicito, ripresa e requisiti separati. Alla perdita della risposta riconciliare il comando originario prima di riprovare.
 6. **Nuova chat.** Risolvere il riferimento da una selezione autorizzata o dal lettore nativo con disambiguazione. La ricevuta del comando non conferisce accesso permanente. Verificare appartenenza, stato, revisioni e collegamenti fra segmenti prima di K47. K48 riceve soltanto il risultato pertinente. Cancellare la chat di creazione lascia intatta la serie. Dimenticare un’abitudine personale non annulla sessioni o appuntamenti.
 
+**Serie e conoscenza personale · PK123.** [Decisione e prove](../../../workstreams/44-implementation-plan/registro.md#confine-transazione). La sola creazione, anche se ripetuta, non alimenta la conoscenza personale. Per questo percorso occorre una preferenza chiara e autonoma nello stesso messaggio. Quando sono plausibili sia l’attività sia la serie chiedere quale sia il bersaglio. Un titolo uguale non identifica un oggetto. Non usare una Routine o un Evento come chiave di una preferenza per Activity.
+
+Prima del commit di Home applicare il punto 5. Se la serie è stata creata e fallisce il salvataggio personale, ritentare soltanto la preferenza dopo aver verificato di nuovo fonte, diritti, bersaglio, revisione, validità e assenza di una ricevuta incompatibile. Se anche il tentativo automatico fallisce con esito certo, mostrare «Serie creata. Non ho salvato la preferenza. Puoi ripetere solo la preferenza.» Una risposta perduta da sola non prova il fallimento. D1 resta applicabile alle preferenze già acquisite.
+
 <a id="k46"></a>
 
 ## K46 · Instradare una lettura per domanda

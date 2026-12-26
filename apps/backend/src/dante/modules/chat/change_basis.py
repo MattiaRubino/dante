@@ -3,11 +3,13 @@
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
-from typing import Literal
+from typing import Literal, override
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy import event
+from sqlalchemy.engine import Connection
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.change_intent import Change
@@ -46,6 +48,54 @@ class Bundle(BaseModel):
     inverse: Step | None = None
 
 
+class _HomeSessions(async_sessionmaker[AsyncSession]):
+    """Native applications may close their own session, never Home's transaction."""
+
+    def __init__(self, owner: AsyncSession, connection: AsyncConnection) -> None:
+        self.owner = owner
+        self._connection = connection
+        self._scope = owner.get_nested_transaction()
+        self._savepoint = connection.get_nested_transaction()
+        require(owner.sync_session.connection() is connection.sync_connection)
+        super().__init__(connection, join_transaction_mode="create_savepoint")
+        self.check(owner)
+
+    def _check_owner(self, owner: AsyncSession) -> None:
+        require(
+            owner is self.owner
+            and self._scope is not None
+            and self._scope.is_active
+            and owner.get_nested_transaction() is self._scope
+            and not self._connection.closed
+            and self._savepoint is not None
+            and self._savepoint.is_active
+        )
+
+    def check(self, owner: AsyncSession) -> None:
+        self._check_owner(owner)
+        require(self._connection.get_nested_transaction() is self._savepoint)
+
+    def _after_begin(self, session: object, transaction: object, connection: Connection) -> None:
+        # The child has now opened its own savepoint. Recheck the parent
+        # before the first statement, even if construction was much earlier.
+        self._check_owner(self.owner)
+        require(connection is self._connection.sync_connection)
+
+    @override
+    def configure(self, **new_kw: object) -> None:
+        raise ProtectedPlanError
+
+    @override
+    def __call__(self, **local_kw: object) -> AsyncSession:
+        require(not local_kw)
+        self.check(self.owner)
+        native = AsyncSession(
+            self._connection, join_transaction_mode="create_savepoint", close_resets_only=False
+        )
+        event.listen(native.sync_session, "after_begin", self._after_begin)
+        return native
+
+
 @dataclass(frozen=True)
 class Run:
     db: AsyncSession
@@ -56,6 +106,20 @@ class Run:
     expected: Step | None = None
     operation: str | None = None
     releasing: UUID | None = None
+
+    @classmethod
+    async def bind(cls, db: AsyncSession, ctx: DanteContext, now: datetime, it: bool) -> Run:
+        # Force the lazy SQLAlchemy savepoint before binding any producer.
+        require(db.in_nested_transaction())
+        return cls(db, _HomeSessions(db, await db.connection()), ctx, now, it)
+
+    def __post_init__(self) -> None:
+        self.check_transaction()
+
+    def check_transaction(self) -> None:
+        if not isinstance(self.factory, _HomeSessions):
+            raise ProtectedPlanError
+        self.factory.check(self.db)
 
     @property
     def actor(self) -> NativeRef:

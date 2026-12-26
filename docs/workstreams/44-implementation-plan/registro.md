@@ -26,32 +26,136 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alle [versioni presentate](#versioni-presentate), schema candidato `20261226_232`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [confine di transazione](#confine-transazione), schema candidato `20261226_232`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 6 | 0 | 160 | 14 | 0 |
-| [Scenari AC](#profili) | 484 | 275 | 0 | 102 | 107 | 0 |
+| [Scenari AC](#profili) | 484 | 280 | 0 | 101 | 103 | 0 |
 | [Varianti V](#varianti) | 50 | 22 | 0 | 24 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **303** | **2** | **293** | **125** | **0** |
+| **Chat AI** | **723** | **308** | **2** | **292** | **121** | **0** |
 | [Contratti K](#contratti-k) | 48 | 2 | 0 | 37 | 9 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 60 | 6 | 21 | 48 | 0 |
 | **Conoscenza personale** | **183** | **62** | **6** | **58** | **57** | **0** |
-| **Totale** | **906** | **365** | **8** | **351** | **182** | **0** |
+| **Totale** | **906** | **370** | **8** | **350** | **178** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 162 | 6 | 77 | 2 | 0 | 85 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 61 | 0 | 56 | 22 | 0 | 78 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 71 | 0 | 56 | 52 | 0 | 108 |
-| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 70 | 0 | 122 | 77 | 0 | 199 |
+| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 75 | 0 | 121 | 73 | 0 | 194 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 1 | 2 | 40 | 29 | 0 | 71 |
-| **Totale** | **723** | **183** | **906** | **365** | **8** | **351** | **182** | **0** | **541** |
+| **Totale** | **723** | **183** | **906** | **370** | **8** | **350** | **178** | **0** | **536** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="confine-transazione"></a>
+### Scritture native, ricevuta della serie e recupero
+
+**Prima della modifica** · base pulita `5c1ea6378c5e9cc0b52043ff5b8bc881d6d47b02`, `codex/phase-2-ai`, schema candidato 232. AC19-05, C19-03, K45, PK123, regressioni dei gruppi Home, piano settimanale e PK124–127. In Home i produttori dei gruppi usano già la connessione del chiamante. Il costruttore interno ammette però una fabbrica indipendente. Verificare su PostgreSQL che la creazione nativa non possa sopravvivere al fallimento della ricevuta. Rifiutare prima del primo effetto un produttore esterno al perimetro atomico. Provare anche replay, conferme concorrenti, più finestre e modifica di regola. Per la parte personale non dedurre una preferenza dalla sola serie e non riusare la creazione per recuperare un esito separato. Attendere la scelta sulla fonte. Niente E2E o B14 globale.
+
+**Riproduzione** · `temp/atomic_before.log` FAIL 2/2. Al confine interno del gruppo, con la fabbrica autonoma del database di prova, dopo il rollback di Home rimanevano una sorgente, 63 istanze e due checkpoint sia per routine sia per evento ricorrente. Il test non usa un percorso HTTP che accetti una connessione dal client. Verificare anche la scadenza del punto di ripristino, il tentativo di sostituirne la connessione e la perdita della transazione prima del commit di Home.
+
+**Dopo il vincolo e prima del controllo sulle sessioni** · `temp/atomic_scope.log` PASS 4 e FAIL 1. Nella gara tra due sessioni sullo stesso account, le risposte erano 200 e 409 ma quella da 200 non aveva eseguito il comando. `temp/atomic_child.log` PASS 8 inclusa la stessa gara. Riprodurre in ordine deterministico la conferma da sessione estranea arrivata per prima. Una nuova conferma legata alla sessione originaria non deve consumare il ramo se presentata da una sessione diversa. Verificare anche la ripetizione autorizzata dopo commit e tenere distinta la lettura del risultato.
+
+**Sessione estranea arrivata per prima** · `temp/atomic_session_before.log` FAIL 3/3. Le conferme inviate dalla seconda sessione prima della prima ricevevano 200 e chiudevano il ramo senza applicare né lasciare la proposta disponibile. Usare il conflitto già previsto per la conferma fuori ambito. Verificare anche la singola occorrenza. La correzione di una durata resta un’operazione distinta.
+
+**Sessioni e verifica di AC19-01** · `temp/atomic_session.log` PASS 13. Prima della prova aggiuntiva controllare su dati reali di prova una rettifica retrodatata accettata dopo una preferenza futura. H19, H09, K31–33, K45 e D1. Verificare entrambi i campi, la revisione più recente della rettifica, la versione valida prima e dopo la data concordata, la conoscenza prima della rettifica, ogni permutazione delle quattro righe, il replay e la cancellazione della chat. Le revisioni e il tempo di validità hanno significato diverso.
+
+**AC19-01 e preparazione AC19-13** · `temp/atomic_retro.log` PASS 4. Per il profilo che consente la ripetizione, verificare la lettura autonoma di disponibilità e la scrittura locale di un Evento ricorrente. Provocare un aborto PostgreSQL dopo il calcolo o le scritture, intervenire da una transazione distinta e verificare di nuovo autorità, opzione, identità, revisione e limite dei tentativi. Tenere invariato il profilo Home che permette soltanto la ricerca della ricevuta.
+
+**Regressione e avvio differito** · `temp/atomic_candidate.log` PASS 107, FAIL 1 su 108. In `seed(scene)` per `Confermo-Confermo-False`, prima delle richieste concorrenti, PostgreSQL ha rifiutato la chiusura dell’intervallo di `routine_recurrence_current_history` alle 15:39:13.282195 UTC con inizio alle 15:39:13.443765 UTC. Ripetere gli otto ordinamenti senza allentare il vincolo né nascondere la prima esecuzione. Verificare anche la sessione figlia già costruita con acquisizione fisica differita oltre il punto di ripristino originario. La validità alla costruzione da sola non basta.
+
+**Ripetizioni** · `temp/atomic_race.log` PASS 8/8. `temp/atomic_retry.log` PASS 30/30. `temp/atomic_lazy_before.log` FAIL 1/1. Una sessione nativa costruita nel perimetro corretto e attivata soltanto nel successivo eseguiva la prima query. Controllare anche la presa fisica della connessione, prima dell’istruzione del produttore.
+
+**PK123 · Decisione del proprietario** · Solo una preferenza chiara e distinta dichiarata nello stesso messaggio autorizza la parte personale della richiesta con serie. La sola ricorrenza non genera alcuna osservazione personale. Dopo un guasto recuperare esclusivamente la preferenza ancora valida, senza ripresentare il comando nativo. Verificare anche la distinzione tra serie e attività omonime. Il salvataggio attuale per attività richiede una vera Activity. Non usare l’identificativo della Routine o dell’Evento al suo posto.
+
+**Prima delle prove di riuso** · AC19-15/16 e C19-06. Verificare una base di disponibilità conservata prima della prima occupazione, inclusa un’aggiunta che lascia uguale l’orario offerto. Al confine di pubblicazione del monitoraggio verificare il caso senza righe in agenda, poi intervallo occupato in tutto o in parte. Per le letture private cambiare soggetto, scopo o destinatario a parità di resto e ripresentare la prova precedente anche quando il nuovo soggetto ha diritti propri. Nessuna nuova cache o modifica ai messaggi.
+
+**Risultati** · Candidato WSL, PostgreSQL isolato 232 con dati sintetici. Nessuna modifica dello schema. Dopo il controllo sulla prima query, `temp/atomic_bound.log` PASS 108/108, compresa la gara completa. AC19-01 e AC19-05 riprodotti su entrambe le dimensioni personali e su entrambe le sorgenti di serie rispettivamente. AC19-13 · PostgreSQL riceve gli stati di errore iniettati dopo la lettura o le scritture. La disponibilità è ricalcolata in transazioni differenti a parità di soggetto, domanda e termine. Inserimento, cambio di ambito, tre aborti e annullamento non qualificato producono rispettivamente nessuna finestra, diniego, ignoto e ignoto. Dopo una modifica concorrente di un Evento ricorrente resta solo la revisione concorrente. Nessun obiettivo della transazione annullata. Per Home soltanto recupero, anche da sessione distinta per richiesta identica già conclusa.
+
+AC19-15/16 · `temp/atomic_reuse.log` PASS 32. Inserimento a inizio finestra, sul limite della prima soluzione e sul limite della ricerca. Il monitoraggio usa il nuovo intervallo o resta attivo senza pubblicare. Verifica del riuso delle prove già trattenute dal chiamante e della risposta storica. Nessuna cache distribuita installata o qualificata. `temp/atomic_scope_units.log` PASS 372 con le nove operazioni private. Web PASS 54 sul trasporto. Le esecuzioni si sovrappongono, non sommare come casi distinti. Ruff e formato su undici file, mypy su 719 sorgenti, controllo dei 589 nomi, inventario 591/591 (477 da rivedere) e `git diff --check` superati. Nessun ricorso a un modello per transazioni e autorizzazioni locali. E2E e B14 globale NOT_RUN.
+
+Comandi dalla radice con Node 24.19.0 e ambiente Python del backend.
+
+```bash
+(cd apps/web && node node_modules/vitest/vitest.mjs run src/features/home/ui/ai-surface/chat-transport.test.ts)
+python3 tooling/check-test-file-names.py
+python3 tooling/testing/verify_test_integrity.py
+git diff --check
+cd apps/backend
+MYPYPATH=src .venv/bin/mypy
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/unit/modules/intelligence/test_choice_evidence.py \
+  tests/unit/modules/intelligence/test_alternative_order.py \
+  tests/unit/modules/intelligence/test_reference_resolution.py \
+  tests/unit/modules/intelligence/test_turn_orchestration.py \
+  tests/unit/modules/intelligence/test_plan_verification.py \
+  tests/unit/modules/intelligence/test_dialogue_turn.py \
+  tests/unit/modules/intelligence/test_private_read_policy.py \
+  tests/unit/test_architecture_boundaries.py \
+  tests/unit/temporal/test_schedule_dual_zone_boundaries.py \
+  tests/test_recurrence_fingerprint.py \
+  tests/test_temporal_timeline.py \
+  tests/test_occurrence_evaluator.py \
+  tests/test_occurrence_edit_scope.py \
+  tests/unit/modules/intelligence/test_memory_rules.py
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/integration/database/test_protected_availability.py \
+  tests/integration/temporal/test_recurring_event_create.py
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/integration/database/test_protected_availability.py \
+  tests/integration/database/test_private_watch.py::test_publication_replaces_retained_empty_calendar_observation \
+  tests/integration/database/test_private_watch.py::test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card \
+  tests/integration/database/test_private_watch.py::test_foreign_account_cannot_discover_replay_or_stop_a_watch \
+  tests/integration/database/test_home_chat.py::test_private_day_isolates_identical_titles_and_logs_only_decisions \
+  tests/integration/database/test_home_chat.py::test_orphan_result_never_replaces_a_new_timeline_read
+.venv/bin/python -m pytest -q --tb=short --no-cov --log-format="%(created)f %(levelname)s %(message)s" \
+  tests/integration/database/test_chat_memory_delivery.py::test_native_sessions_expire_with_the_owning_savepoint \
+  tests/integration/database/test_chat_memory_delivery.py::test_wrong_session_cannot_consume_the_live_confirmation \
+  tests/integration/database/test_chat_memory_delivery.py::test_series_excludes_an_independent_native_commit \
+  tests/integration/database/test_chat_memory_delivery.py::test_series_concurrent_confirmations_commit_one_revision \
+  tests/integration/database/test_chat_memory_delivery.py::test_series_and_checkpoints_roll_back_with_home_receipt \
+  tests/integration/database/test_occurrence_adoption.py::test_same_question_after_intervening_move_uses_current_state \
+  tests/integration/database/test_chat_memory_delivery.py::test_one_off_duration_cannot_rebind_another_session_zone_or_operation \
+  tests/integration/database/test_personal_memory.py::test_retroactive_revision_never_preempts_the_agreed_future_boundary \
+  tests/integration/database/test_personal_memory.py::test_civil_rule_retroactive_correction_and_erasure_override_historical_reads \
+  tests/integration/database/test_personal_memory.py::test_future_changes_are_addressed_by_field_and_instant_even_across_timezones \
+  tests/integration/database/test_personal_memory.py::test_future_activity_preference_preserves_the_existing_schedule_and_current_rule \
+  tests/integration/database/test_home_chat.py::test_series_zone_review_follows_offset_changes_without_creating_occurrences \
+  tests/integration/database/test_home_chat.py::test_batch_across_zones_discloses_both_repeated_hours_without_adoption \
+  tests/integration/database/test_home_chat.py::test_reordered_view_selects_the_same_series_on_another_weekday \
+  tests/integration/database/test_home_chat.py::test_display_uses_timeline_zone_but_adoption_requires_current_view \
+  tests/integration/database/test_home_chat.py::test_timeline_proposals_are_bound_to_live_session_branch_and_current_placement \
+  tests/integration/database/test_occurrence_adoption.py::test_real_home_confirmation_control_and_optional_receipt \
+  tests/integration/database/test_home_chat.py::test_display_receipt_rechecks_the_locked_revision \
+  tests/integration/database/test_home_chat.py::test_reordered_views_repeat_only_a_verified_common_scope \
+  tests/integration/database/test_home_chat.py::test_home_presentation_proves_one_surface_without_approving_or_reading \
+  tests/integration/database/test_home_chat.py::test_position_without_a_display_cannot_adopt_an_internal_plan \
+  tests/integration/database/test_home_chat.py::test_same_option_id_cannot_cross_revisions_with_different_times \
+  tests/integration/database/test_home_chat.py::test_equivalent_options_on_a_new_surface_need_the_new_revision \
+  tests/integration/database/test_chat_memory_delivery.py::test_equivalent_plan_with_veto_does_not_teach_a_preference \
+  tests/integration/database/test_personal_memory.py::test_equivalent_period_requires_a_witnessed_committed_choice \
+  tests/integration/database/test_occurrence_adoption.py::test_conditional_week_protects_the_whole_occurrence_and_other_days \
+  tests/integration/database/test_personal_memory.py::test_activity_exclusion_is_scoped_immediate_and_rechecked_at_confirmation \
+  tests/integration/database/test_home_chat.py::test_calendar_edits_verify_every_receipt \
+  tests/integration/database/test_chat_memory_delivery.py::test_course_level_and_presence_do_not_follow_from_account_fields \
+  tests/integration/database/test_home_chat.py::test_proposal_continuation_replay_and_new_gesture_keep_distinct_authority \
+  tests/integration/database/test_personal_memory.py::test_course_time_and_current_calendar_coverage_are_separate_requirements \
+  tests/integration/database/test_personal_memory.py::test_external_course_text_never_reorders_subsequent_comparisons_or_creates_a_rule \
+  tests/integration/database/test_chat_memory_delivery.py::test_series_confirmation_cannot_suspend_a_replaced_recurrence \
+  tests/integration/database/test_chat_memory_delivery.py::test_series_delivery_reconciles_exact_civil_coordinates \
+  tests/integration/database/test_chat_memory_delivery.py::test_series_read_after_lost_confirmation_recomputes_only_the_authorized_projection \
+  tests/integration/database/test_chat_memory_delivery.py::test_independent_calendar_command_with_local_memory_veto \
+  tests/integration/database/test_occurrence_adoption.py::test_decision_race_replays_only_the_exact_request \
+  tests/integration/database/test_occurrence_adoption.py::test_receipt_write_failure_rolls_back_even_when_caller_catches
+```
+
+**Saldo** · Cinque scenari ulteriori verificati. C19-01/03/05/06 conservano i residui di contratto. PK123 e K45 restano in corso finché manca la ripresa della parte personale.
 
 <a id="versioni-presentate"></a>
 ### Alternative, revisioni e fuso della vista
@@ -2134,20 +2238,20 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C19-01 · Identità, revisioni e unità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-01) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
+| [C19-01 · Identità, revisioni e unità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-01) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Confine di transazione](#confine-transazione) · Rettifica retrodatata e data futura verificate per le preferenze. |
 | [C19-02 · Relazioni minime e integrità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-02) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Versioni presentate](#versioni-presentate) · Vincolo applicativo su proposta, revisione, opzione e riscontro. Non è un nuovo vincolo fisico. |
-| [C19-03 · Unità di lavoro e ripetizione](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-03) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
+| [C19-03 · Unità di lavoro e ripetizione](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-03) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Confine di transazione](#confine-transazione) · Per i gruppi Home verificati produttori e rollback. Restano gli altri proprietari. |
 | [C19-04 · Protezione della disponibilità e della necessità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-04) | [G21](componenti.md#g21) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni e operatori esterni esclusi. |
-| [C19-05 · Fallimenti di transazione e concorrenza](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-05) | [G23](componenti.md#g23) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni e operatori esterni esclusi. |
-| [C19-06 · Letture, indici e cache](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-06) | [G10](componenti.md#g10) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
+| [C19-05 · Fallimenti di transazione e concorrenza](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-05) | [G23](componenti.md#g23) | IN PROGRESS | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni e operatori esterni esclusi. [Confine di transazione](#confine-transazione) · Ripetizioni per profilo verificate. Resta AC19-14. |
+| [C19-06 · Letture, indici e cache](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-06) | [G10](componenti.md#g10) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Confine di transazione](#confine-transazione) · Riuso delle basi di disponibilità e letture private verificati. Rimangono costi e indici. |
 | [C19-07 · Proiezioni e ricostruzione verificabile](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-07) | [G11](componenti.md#g11) | TODO | — |
 | [C19-08 · Durata e ritiro per famiglia](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-08) | [G18](componenti.md#g18) | TODO | — |
 | [C19-09 · Migrazione ed evoluzione](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-09) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. |
-| [AC19-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-01 | TODO | — |
+| [AC19-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-01 | VERIFIED | [Confine di transazione](#confine-transazione) · Correzione retrodatata e regola futura per due campi. Letture prima e dopo rettifica e data concordata, 24 permutazioni, cancellazione chat e replay. |
 | [AC19-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-01 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · PostgreSQL, Roma. Due mezzanotti civili consecutive delimitano 23, 24 o 25 ore. L’ultimo minuto occupato si riflette nella lettura. |
 | [AC19-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-02 | VERIFIED | [Versioni presentate](#versioni-presentate) · Home PostgreSQL. Stesso ID sintetico in due revisioni con orari distinti. Posizione sola, riscontro di altra versione e adozione senza superficie respinti. Solo la versione attestata crea l’intervallo previsto. |
 | [AC19-04](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-02 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Eliminazione dal servizio fra e1 ed e2. Proposta e consenso non riutilizzabili, posizione intatta e sola scheda richiesta recuperabile e apribile. |
-| [AC19-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | TODO | — |
+| [AC19-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | VERIFIED | [Confine di transazione](#confine-transazione) · Gruppi Home, scrittura nativa con fabbrica indipendente esclusa. Due finestre e ricevuta annullate insieme. Rifiutato anche il primo uso tardivo. |
 | [AC19-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | VERIFIED | [B05](#esito-b05) · Due ammissioni con la stessa busta restituiscono lo stesso incarico. |
 | [AC19-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-03 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Stessa chiave con cambio di ora o richiesta di notifica, conflitto HTTP e nessun seguito aggiunto alla proposta originale. |
 | [AC19-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Attesa osservata dal PID PostgreSQL. Rilettura READ COMMITTED e aborto sullo snapshot fisso. |
@@ -2155,10 +2259,10 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC19-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Rimozione fuori fascia. Stesso primo intervallo, base respinta, nuova verifica necessaria. |
 | [AC19-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Trigger disabilitato su Schedule, esito UNKNOWN. Nessun uso della lettura incompleta. |
 | [AC19-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-04 | VERIFIED | [B06](#esito-b06) · Due richieste inverse su coppia di radici e trasferimento SQL sotto rollback. Entrambe le revisioni cambiano. |
-| [AC19-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | IN PROGRESS | [B06](#esito-b06) · Conflitto rilevato sullo snapshot fisso. Ripetizione limitata agli aborti certi. [B11](#esito-b11) rivalida la proposta originale. [Decisioni concorrenti](#decisione-occorrenza) · Dopo aborto della conferma Home una sola ricerca della ricevuta. Nessun nuovo tentativo di applicazione. Resta il profilo che consente la ripetizione integrale. |
+| [AC19-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | VERIFIED | [Confine di transazione](#confine-transazione) · Lettura autonoma ricalcolata, modifica locale sotto revisione e conferma Home con sola ricerca di ricevuta. Aborti attestati, nuova contesa e limite. |
 | [AC19-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-05 | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). |
-| [AC19-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | TODO | — |
-| [AC19-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | TODO | — |
+| [AC19-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | VERIFIED | [Confine di transazione](#confine-transazione) · Prima occupazione anche fuori intervallo. La prova conservata di agenda vuota perde validità anche a orario invariato. Pubblicazione dopo ricalcolo sotto protezione. |
+| [AC19-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-06 | VERIFIED | [Confine di transazione](#confine-transazione) · Nove operazioni private. Cambi singoli di soggetto, scopo e destinatario, due account con la stessa richiesta e lettura del pannello. Nessun riuso fra perimetri. |
 | [AC19-17](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-07 | TODO | — |
 | [AC19-18](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-07 | TODO | — |
 | [AC19-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | C19-08 | TODO | — |

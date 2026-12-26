@@ -760,6 +760,44 @@ async def test_card_visibility_rechecked_at_receipt_and_badge_delivery(
     assert await counts(home) == (1, 1, 1)
 
 
+@pytest.mark.parametrize("occupied_minutes", [30, 180])
+async def test_publication_replaces_retained_empty_calendar_observation(
+    home: Scenario, occupied_minutes: int
+) -> None:
+    access = Access(home)
+    initial = await block(home, 0, 180)
+    q, clause = await offer(home)
+    receipt = await access.panel.confirm(q, clause)
+    assert receipt.original == "ACCEPTED"
+    await TemporalScheduleApplication(home.factory).unschedule(
+        self_person_ref=home.ctx.self_person_ref,
+        operation_id="panel:empty",
+        schedule_ref=initial.schedule.schedule_ref,
+        expected_material_state_ref=initial.schedule.material_state_ref,
+    )
+    home.at += 15 * MIN
+    claim = await home.acquire()
+    assert claim
+    sample = await access.calendar.observe(claim)
+    assert sample.state == "WINDOW"
+    assert sample.start == SPEC.starts
+    assert sample.end == SPEC.starts + 45 * MIN
+    await block(home, 0, occupied_minutes)
+    state = await finish(home.factory, access, claim, sample, access.calendar)
+    if occupied_minutes == 180:
+        assert state == "ACTIVE"
+        assert await counts(home) == (1, 0, 0)
+        assert not await access.panel.unread()
+    else:
+        assert state == "PUBLISHED"
+        assert await counts(home) == (1, 1, 1)
+        assert receipt.watch
+        card = (await access.panel.read(receipt.watch)).card
+        assert card
+        assert card.window.start == SPEC.starts + occupied_minutes * MIN
+        assert card.window.end == SPEC.starts + (occupied_minutes + 45) * MIN
+
+
 async def test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card(
     home: Scenario,
 ) -> None:

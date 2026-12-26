@@ -1677,6 +1677,199 @@ async def test_series_delivery_reconciles_exact_civil_coordinates(
         assert await profile(other) == personal
 
 
+@pytest.mark.parametrize("event", [False, True])
+async def test_series_excludes_an_independent_native_commit(scene: Scenario, event: bool) -> None:
+    from datetime import UTC, date, datetime
+
+    from dante.modules.chat import changes
+    from dante.modules.chat.change_basis import Run
+    from dante.modules.intelligence.application.change_intent import Change
+    from dante.modules.temporal.personal_plan import ProtectedPlanError
+
+    # A standalone producer would commit before Home could record the receipt.
+    def inventory() -> tuple[int, ...]:
+        with scene.admin() as conn:
+            row = conn.execute("""SELECT (SELECT count(*) FROM dante.routine),
+                (SELECT count(*) FROM dante.event),
+                (SELECT count(*) FROM dante.occurrence_generation),
+                (SELECT count(*) FROM dante.occurrence_checkpoint_operation)""").fetchone()
+            assert row
+            return tuple(row)
+
+    before = inventory()
+    change = Change(
+        kind="routine",
+        event=event,
+        title="Rotazione",
+        value="daily",
+        day=date(2090, 3, 7),
+        minute=600,
+        occurrence_count=63,
+    )
+    rejected = False
+    async with scene.factory() as db:
+        async with db.begin_nested():
+            try:
+                run = Run(db, scene.factory, scene.ctx, datetime(2089, 1, 1, tzinfo=UTC), True)
+                preview = await changes.preview(run, (change,), 1)
+                await changes.commit(run, preview, uuid7())
+            except ProtectedPlanError:
+                rejected = True
+        await db.rollback()
+    assert inventory() == before
+    assert rejected
+
+
+async def test_native_sessions_expire_with_the_owning_savepoint(scene: Scenario) -> None:
+    from dataclasses import replace
+    from datetime import UTC, datetime
+
+    from sqlalchemy import text
+
+    from dante.modules.chat.change_basis import Run
+    from dante.modules.temporal.personal_plan import ProtectedPlanError
+
+    now = datetime(2089, 1, 1, tzinfo=UTC)
+    async with scene.factory.begin() as db, scene.factory.begin() as other:
+        with pytest.raises(ProtectedPlanError):
+            await Run.bind(db, scene.ctx, now, True)
+        async with db.begin_nested():
+            run = await Run.bind(db, scene.ctx, now, True)
+            with pytest.raises(ProtectedPlanError):
+                replace(run, db=other)
+            with pytest.raises(ProtectedPlanError):
+                run.factory.configure(bind=await other.connection())
+            with pytest.raises(ProtectedPlanError):
+                run.factory(join_transaction_mode="control_fully")
+            # Two native sessions share the owner's backend and transaction.
+            identity = text("SELECT pg_backend_pid(), pg_current_xact_id()::text")
+            original = (await db.execute(identity)).one()
+            for _ in range(2):
+                async with run.factory.begin() as native:
+                    assert (await native.execute(identity)).one() == original
+            deferred = run.factory()
+        # Same session, same physical transaction, different savepoint.
+        async with db.begin_nested():
+            async with deferred:
+                with pytest.raises(ProtectedPlanError):
+                    await deferred.execute(identity)
+            assert (await db.execute(identity)).one() == original
+            with pytest.raises(ProtectedPlanError):
+                run.factory()
+            with pytest.raises(ProtectedPlanError):
+                replace(run, operation="expired")
+    with pytest.raises(ProtectedPlanError):
+        run.factory()
+
+
+@pytest.mark.parametrize("kind", ["routine", "evento ricorrente"])
+async def test_series_and_checkpoints_roll_back_with_home_receipt(
+    scene: Scenario, kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.chat.change_basis import Bundle
+    from dante.modules.chat.service import admit, replay_committed
+    from dante.platform.http.problem import ProblemError
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    ctx = scene.ctx
+    create = message(f"Crea {kind} Rotazione ogni giorno da 2090-03-07 alle 10 per 63 volte")
+    async with scene.factory.begin() as db:
+        preview, job = await admit(db, ctx.principal, create, 3600, identity=ctx)
+        assert not job
+    confirm = message("Confermo serie", preview)
+
+    def inventory() -> tuple[int, ...]:
+        with scene.admin() as conn:
+            row = conn.execute(
+                """SELECT (SELECT count(*) FROM dante.routine),
+                (SELECT count(*) FROM dante.event),
+                (SELECT count(*) FROM dante.occurrence_generation),
+                (SELECT count(*) FROM dante.occurrence_checkpoint_operation),
+                (SELECT count(*) FROM dante.chat_turn WHERE request_ref=%s)""",
+                (confirm.request,),
+            ).fetchone()
+            assert row
+            return tuple(row)
+
+    before = inventory()
+
+    async def abort_before_commit() -> None:
+        async with scene.factory.begin() as db:
+            provisional, job = await admit(db, ctx.principal, confirm, 3600, identity=ctx)
+            assert not job
+            assert provisional.timeline_changed
+            assert provisional.turn
+            row = await db.get(ChatTurnRow, provisional.turn)
+            assert row
+            assert row.timeline_action
+            action = Bundle.model_validate_json(row.timeline_action)
+            assert action.applied_turn == provisional.turn
+            assert action.steps[0].recurrence_state
+            assert inventory() == before
+            raise RuntimeError("abort Home after native completion")
+
+    with pytest.raises(RuntimeError, match="abort Home"):
+        await abort_before_commit()
+    assert inventory() == before
+    async with scene.factory.begin() as db:
+        with pytest.raises(ProblemError, match="conflict"):
+            await replay_committed(db, ctx, confirm, 3600)
+    assert inventory() == before
+    # After a known rollback the caller can submit a fresh confirmation.
+    fresh = message("Confermo serie", preview)
+    async with scene.factory.begin() as db:
+        accepted, job = await admit(db, ctx.principal, fresh, 3600, identity=ctx)
+        assert not job
+        assert accepted.timeline_changed
+    async with scene.factory.begin() as db:
+        assert await replay_committed(db, ctx, fresh, 3600) == accepted
+    assert inventory() == (
+        before[0] + int(kind == "routine"),
+        before[1] + int(kind != "routine"),
+        before[2] + 63,
+        before[3] + 2,
+        0,
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "approval"),
+    [
+        ("Crea routine Rotazione ogni giorno da 2090-03-07 alle 12 per 3 volte", "Confermo serie"),
+        ("Create event Lecture 2090-03-07 at 10 for 45 minutes", "Confirm"),
+        (
+            "Crea evento Pittura il 2090-03-07 alle 11 per 30 minuti; Crea evento Musica il 2090-03-07 alle 15 per 30 minuti",
+            "Confermo tutte le modifiche",
+        ),
+    ],
+)
+async def test_wrong_session_cannot_consume_the_live_confirmation(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, question: str, approval: str
+) -> None:
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with clients(scene) as (first, second):
+        preview, answer = await exchange_turn(first, message(question))
+        assert "Anteprima" in answer
+        command = message(approval, preview)
+        payload = command.model_dump(mode="json")
+        refused = await second.post("chat/send", json=payload)
+        assert refused.status_code == 409
+        async with scene.factory.begin() as db:
+            assert not await db.scalar(
+                select(ChatTurnRow.turn_ref).where(ChatTurnRow.parent_ref == preview.turn)
+            )
+        receipt, _ = await exchange_turn(first, command, changed=True)
+        recovered = await second.post("chat/send", json=payload)
+        assert recovered.status_code == 200
+        assert ChatReceipt.model_validate(recovered.json()) == receipt
+        async with scene.factory.begin() as db:
+            assert list(
+                await db.scalars(
+                    select(ChatTurnRow.turn_ref).where(ChatTurnRow.parent_ref == preview.turn)
+                )
+            ) == [receipt.turn]
+
+
 async def test_series_confirmation_cannot_suspend_a_replaced_recurrence(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:

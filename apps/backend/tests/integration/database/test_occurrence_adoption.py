@@ -487,6 +487,10 @@ async def test_same_question_after_intervening_move_uses_current_state(
         foreign_view = await other_device.post("chat/window", json={"id": str(chat)})
         assert foreign_view.status_code == 200
         assert not foreign_view.json()["turns"][-1]["instance_decision"]
+        refused = ChatSend(id=chat, request=uuid7(), head=first, parent=first, question="Confermo")
+        assert (
+            await other_device.post("chat/send", json=refused.model_dump(mode="json"))
+        ).status_code == 409
         approval, applied, changed = await send("Confermo", first)
         assert changed
         _, second, changed = await send(f"Sposta solo Inglese del {DAY} alle 14:25", applied)

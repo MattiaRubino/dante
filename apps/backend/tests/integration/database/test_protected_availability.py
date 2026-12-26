@@ -20,6 +20,7 @@ from tests.integration.temporal.support.life_area import ensure_test_life_area
 from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
 from dante.context.service import DanteContextService
+from dante.modules.temporal import availability
 from dante.modules.temporal.activity import TemporalActivityApplication
 from dante.modules.temporal.availability import (
     AvailabilityEvidence,
@@ -180,6 +181,29 @@ async def test_empty_root_and_denial_do_not_disclose_the_calendar(calendar: Cale
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("offset", [0, 45, 60])
+async def test_first_insert_invalidates_retained_empty_calendar(
+    calendar: Calendar, offset: int
+) -> None:
+    empty = await calendar.read()
+    assert empty.first == Window(START, START + 45 * MIN)
+    assert empty.basis
+    assert empty.basis.occupied == ()
+    async with calendar.factory.begin() as db:
+        assert await verify(db, calendar.ctx, empty, until=DEADLINE)
+
+    await calendar.create(START + offset * MIN)
+    current = await calendar.read()
+    assert current.basis
+    assert current.basis.roots[0].basis == empty.basis.roots[0].basis + 1
+    assert len(current.basis.occupied) == int(offset < 60)
+    assert current.first == (None if offset == 0 else empty.first)
+    async with calendar.factory.begin() as db:
+        assert not await verify(db, calendar.ctx, empty, until=DEADLINE)
+        assert await verify(db, calendar.ctx, current, until=DEADLINE)
+
+
+@pytest.mark.asyncio
 async def test_empty_interval_insert_is_reloaded_after_guard_wait(calendar: Calendar) -> None:
     old = await calendar.read()
     assert old.status == Status.WINDOW
@@ -215,6 +239,69 @@ async def test_empty_interval_insert_is_reloaded_after_guard_wait(calendar: Cale
     assert current.basis
     assert current.basis.roots[0].basis == old.basis.roots[0].basis + 1
     assert "Not for export" not in repr(current)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("case", "attempts", "status"),
+    [
+        ("insert", 2, Status.NO_WINDOW),
+        ("scope", 2, Status.DENIED),
+        ("exhausted", 3, Status.UNKNOWN),
+        ("cancelled", 1, Status.UNKNOWN),
+    ],
+)
+async def test_retry_recalculates_the_window_in_a_new_transaction(
+    calendar: Calendar,
+    monkeypatch: pytest.MonkeyPatch,
+    case: str,
+    attempts: int,
+    status: Status,
+) -> None:
+    transactions: list[str] = []
+
+    async def interrupted(
+        db: AsyncSession, ctx: DanteContext, request: Question, *, until: datetime
+    ) -> AvailabilityEvidence:
+        assert (ctx, request, until) == (calendar.ctx, QUESTION, DEADLINE)
+        if len(transactions) == 1:
+            if case == "insert":
+                await calendar.create()
+            elif case == "scope":
+                with calendar.admin() as conn:
+                    conn.execute(
+                        "UPDATE dante.account_application_context SET timezone_mode='fixed',"
+                        "fixed_zone_id='Europe/London' WHERE account_ref=%s",
+                        (ctx.principal.account_ref,),
+                    )
+        xid = await db.scalar(text("SELECT pg_current_xact_id()::text"))
+        assert xid
+        assert xid not in transactions
+        transactions.append(xid)
+        result = await assess(db, ctx, request, until=until)
+        if len(transactions) == 1 or case == "exhausted":
+            assert result.status == Status.WINDOW
+            assert result.first == Window(START, START + 45 * MIN)
+            abort = {
+                "scope": text("DO $$ BEGIN RAISE SQLSTATE '40P01'; END $$"),
+                "cancelled": text("DO $$ BEGIN RAISE SQLSTATE '57014'; END $$"),
+            }.get(case, text("DO $$ BEGIN RAISE SQLSTATE '40001'; END $$"))
+            await db.execute(abort)
+            pytest.fail("PostgreSQL did not abort the transaction")
+        return result
+
+    monkeypatch.setattr(availability, "assess", interrupted)
+    result = await availability.observe(calendar.factory, calendar.ctx, QUESTION, until=DEADLINE)
+    assert len(transactions) == attempts
+    assert result.status == status
+    assert result.first is None
+    if status == Status.NO_WINDOW:
+        assert result.basis
+        assert result.basis.occupied
+    else:
+        assert result.basis is None
+    if status == Status.UNKNOWN:
+        assert result.limit == "source"
 
 
 @pytest.mark.asyncio

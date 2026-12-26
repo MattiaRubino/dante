@@ -66,8 +66,10 @@ from dante.platform.http.problem import ProblemError
 pytestmark = pytest.mark.postgres
 
 
+@pytest.mark.parametrize("concurrent_edit", [False, True])
 @pytest.mark.asyncio
 async def test_event_occurrence_local_structure_is_versioned_and_does_not_mutate_source(
+    concurrent_edit: bool,
     migrated_database: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -286,39 +288,73 @@ async def test_event_occurrence_local_structure_is_versioned_and_does_not_mutate
             )
         # Force PostgreSQL to abort after the native writes. The next attempt
         # must recheck the original command and leave just one effect.
+        command = EventOccurrenceLocalEditCommand.model_validate(payload)
+        winner = EventOccurrenceLocalEditCommand.model_validate(
+            {
+                **payload,
+                "operation_id": "event:local:winner",
+                "profile_patch": {"title": "Modifica concorrente"},
+                "objectives": None,
+                "schedule": None,
+            }
+        )
+        committed = winner if concurrent_edit else command
+        writes = 0
         attempts = 0
+        once = occurrence_api._event_local_edit_once
 
         async def abort_first(session: AsyncSession, **kwargs: Any) -> None:
-            nonlocal attempts
-            attempts += 1
+            nonlocal writes
+            writes += 1
             await apply_event_occurrence_objective_edits_in_session(session, **kwargs)
-            if attempts == 1:
+            if writes == 1:
                 await session.execute(text("DO $$ BEGIN RAISE SQLSTATE '40001'; END $$"))
 
-        with monkeypatch.context() as scoped:
-            scoped.setattr(
-                occurrence_api, "apply_event_occurrence_objective_edits_in_session", abort_first
-            )
-            local_accepted = await accept_event_occurrence_local_edit(
+        async def attempt(*args: Any) -> Any:
+            nonlocal attempts
+            attempts += 1
+            assert args == (
                 selected,
                 EventOccurrenceLocalEditCommand.model_validate(payload),
                 context,
                 request,
-                Response(),
             )
+            if attempts == 2 and concurrent_edit:
+                # The first transaction has unwound. Commit another operation
+                # at the same revision before the original request is retried.
+                accepted = await once(selected, winner, context, request)
+                assert accepted.revision == 2
+                assert not accepted.replayed
+            return await once(*args)
+
+        with monkeypatch.context() as scoped:
+            scoped.setattr(occurrence_api, "_event_local_edit_once", attempt)
+            scoped.setattr(
+                occurrence_api, "apply_event_occurrence_objective_edits_in_session", abort_first
+            )
+            if concurrent_edit:
+                with pytest.raises(ProblemError) as conflict:
+                    await accept_event_occurrence_local_edit(
+                        selected, command, context, request, Response()
+                    )
+                assert conflict.value.status == 409
+                assert conflict.value.code == "temporal.recurrence_edit.conflict"
+                assert writes == 1
+            else:
+                local_accepted = await accept_event_occurrence_local_edit(
+                    selected, command, context, request, Response()
+                )
+                assert local_accepted.revision == 2
+                assert not local_accepted.replayed
+                assert writes == 2
         assert attempts == 2
-        assert local_accepted.revision == 2
         local_replay = await accept_event_occurrence_local_edit(
-            selected,
-            EventOccurrenceLocalEditCommand.model_validate(payload),
-            context,
-            request,
-            Response(),
+            selected, committed, context, request, Response()
         )
         assert local_replay.replayed
-        assert local_replay.revision == local_accepted.revision
+        assert local_replay.revision == 2
         detail = await get_recurring_event_occurrence_detail(selected, context, request, Response())
-        assert detail.title == "Event aggiornato"
+        assert detail.title == ("Modifica concorrente" if concurrent_edit else "Event aggiornato")
         assert detail.agenda_parts == ["Punto locale aggiornato"]
         participants = await get_recurring_event_occurrence_expected_participation(
             selected, context, request, Response()
@@ -337,7 +373,7 @@ async def test_event_occurrence_local_structure_is_versioned_and_does_not_mutate
                 ),
                 {"actor": alice, "occurrence": selected},
             )
-            assert objective_count == 1
+            assert objective_count == (0 if concurrent_edit else 1)
     finally:
         await runtime.dispose()
 

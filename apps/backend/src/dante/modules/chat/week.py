@@ -825,6 +825,7 @@ async def confirm(
     client: UUID,
     display: DisplayedOption,
 ) -> tuple[str, Bundle | occurrence_move.Applied]:
+    run.check_transaction()
     require(basis.permits(Operation.ACCEPT, parent))
     if (
         not parent.timeline_action

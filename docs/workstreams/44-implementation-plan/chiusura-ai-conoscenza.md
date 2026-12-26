@@ -95,6 +95,8 @@ Applicare il [controllo delle regole oltre gli esempi](verifiche.md#generalita) 
 
 L’ordine governa le dipendenze. I rischi di accesso, perdita di dati, doppio effetto o ripristino di un divieto si correggono appena emergono. Valgono sempre [il controllo dei cicli](cicli-automazioni.md) e le garanzie dell’intero 42/43.
 
+Per il [confine di transazione](registro.md#confine-transazione) verificare anche la prima istruzione differita dopo la scadenza del punto di ripristino, il rollback della ricevuta e la conferma arrivata dalla sessione errata per prima. Per PK123 applicare [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k45) distinguendo stato dell’agenda e preferenza autonoma.
+
 Per le [versioni presentate](registro.md#versioni-presentate) cambiare separatamente sessione, superficie, ordine, revisione, zona e disponibilità. Verificare anche la variante con serie nativa, una base senza durata e le transizioni in date diverse. Confrontare l’esito sia con gli intervalli effettivi sia con la memoria delle scelte. Una nuova vista da sola non equivale a una decisione.
 
 Per le [decisioni concorrenti](registro.md#decisione-occorrenza) produrre due richieste sulla stessa versione prima del commit e ripeterle dopo. Confrontare decisione, ricevuta, revisione nativa e seguito. Riprovare con account diverso, testo corretto, chat eliminata e cambio di disponibilità. Verificare il vincolo sul totale delle occasioni anche prima del calcolo della frequenza.

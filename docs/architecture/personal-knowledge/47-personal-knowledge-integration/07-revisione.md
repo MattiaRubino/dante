@@ -92,6 +92,8 @@ Per PK124 distinguere la caratterizzazione della versione attuale dal criterio d
 
 ## Ricorrenze · tre limiti distinti e varianti di PK123–127
 
+Per [PK123](../../../workstreams/44-implementation-plan/registro.md#confine-transazione) separare il guasto prima del commit di Home dal guasto della sola preferenza. Provare sia Evento ricorrente sia Routine, due finestre, il recupero della ricevuta e il successivo cambio di regola. Alternare assenza di dichiarazione, preferenza esplicita nello stesso messaggio, attività e serie omonime, revoca o rettifica intervenuta e guasto ripetuto. Nella ripresa personale verificare che non venga richiamata la creazione nativa. La sola riuscita delle prove di consegna non chiude PK123.
+
 Per il candidato seguire le [prove di consegna PK124–126](../../../workstreams/44-implementation-plan/registro.md#serie-consegna). La soglia storica di 100 è superata. Chat e dominio accettano lo stesso massimo di 730 a conteggio. Le finestre da 62 date sono interne alla generazione. La risposta persa dopo la scrittura è distinta dal fallimento di una derivazione personale.
 
 Per [PK127–133](../../../workstreams/44-implementation-plan/registro.md#serie-ricostruzione) il candidato distingue il primo istante della regola, la data originaria e il periodo di esecuzione. Dopo aver eliminato la chat creare due serie omonime con lo stesso inizio, poi differenziare un solo orario. Verificare anche la scelta su una nuova chat isolata e l’arrivo di una terza omonima. Dopo la sostituzione del segmento non sommare le vecchie coordinate. Il consuntivo della singola serie resta una lettura di Temporal.
