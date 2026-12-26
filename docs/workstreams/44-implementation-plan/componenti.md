@@ -610,6 +610,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 **[Conferma e fuso](registro.md#versioni-presentate).** `C/service.py` trasmette l’opzione risolta sul riscontro. `C/actions.py` separa la risposta informativa sul cambio di fuso dal comando. `C/week.py` verifica nuovamente la versione e la posizione. `C/series_windows.py` riusa il calcolo civile del produttore con la stessa impronta di `C/change_basis.py`.
 
+[Preferenza e serie](registro.md#preferenza-serie) · `C/series_preference.py` compone i due ingressi, `C/presentation.py` conserva la sola impronta della dichiarazione proposta e `C/history.py` legge il risultato. `memory/admission.py` riconosce le due clausole autonome. `memory/owner.py` verifica la fonte, il successore applicato e i valori prima di scrivere.
+
 [Confine di transazione](registro.md#confine-transazione) · G23 e G25. `C/change_basis.py` collega le sessioni dei produttori al punto di ripristino Home. `C/changes.py` e `C/week.py` ne controllano la validità. `C/actions.py` respinge l’adozione da sessione estranea prima che cambi il ramo. Le ripetizioni autonome di `T/availability.py` e `T/occurrence_api.py` restano distinte dal recupero della ricevuta Home.
 
 [Decisione sulla singola istanza](registro.md#decisione-occorrenza). `C/occurrence_move.py` rivaluta la base di `T/availability.py` prima di applicare la modifica. La protezione dura fino al commit. Una successiva scrittura indipendente conserva la propria identità.

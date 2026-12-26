@@ -15,6 +15,7 @@ from dante.modules.memory.admission import (
     anchored,
     paired,
     period_revision,
+    series_pair,
 )
 from dante.modules.memory.claims import Profile
 from dante.modules.memory.evidence import Evidence, surviving
@@ -170,6 +171,80 @@ def test_period_choice_dates_cannot_substitute_for_weeks_or_order_evidence(zone:
     boundary = START - 90 * DAY
     assert propose([*facts[:-1], replace(facts[-1], at=boundary)]) is None
     assert propose([*facts[:-1], replace(facts[-1], at=boundary + timedelta(microseconds=1))]) == 6
+
+
+@pytest.mark.parametrize(
+    ("series", "preference", "joiner", "event"),
+    [
+        (
+            "Crea routine Vela ogni giorno dal 2090-03-07 alle 12 per 4 volte",
+            "Per Musica preferisco 45 minuti la sera",
+            " e ",
+            False,
+        ),
+        (
+            "Create routine Woodwork weekly from 2090-04-04 at 17 for 23 times",
+            "For Painting I prefer 20 minutes in the afternoon",
+            " and ",
+            False,
+        ),
+        (
+            "Crea evento ricorrente Orchestra ogni settimana dal 2090-04-01 alle 19 fino al 2090-06-06 escluso",
+            "Ricordati che per Violino preferisco la mattina",
+            "; ",
+            True,
+        ),
+        (
+            "Create event series Chess daily from 2090-05-01 at 12 for two years",
+            "Remember that for Yoga I prefer 30 minutes",
+            ". ",
+            True,
+        ),
+    ],
+)
+def test_series_needs_its_own_direct_declaration(
+    series: str, preference: str, joiner: str, event: bool
+) -> None:
+    for text in (series + joiner + preference, preference + joiner + series):
+        pair = series_pair(text, START, "Europe/Rome")
+        assert pair
+        assert pair.agenda == series
+        assert pair.change.event is event
+        assert not pair.ambiguous
+        assert pair.memory == preference
+        assert ActivityClaim.from_source(source(pair.memory))
+    for text in (
+        series,
+        preference,
+        f"Translate {series}. {preference}",
+        f"{series}. «{preference}»",
+        f"{series}. {preference}?",
+        f"Simulate {series}. {preference}",
+        f"{series} if possible. {preference}",
+        f"{series}. {preference}. Do not save.",
+        f"{series}. {series}. {preference}",
+        f"{series}. The document says {preference}",
+        f"{series}. {preference}. Per Altro preferisco la sera",
+    ):
+        assert series_pair(text, START, "Europe/Rome") is None
+
+
+def test_series_matching_title_requires_explicit_activity_scope() -> None:
+    agenda = "Crea routine Lavoro ogni settimana dal 2090-03-07 alle 12 per 7 volte"
+    ambiguous = series_pair(f"{agenda}. Per LAVORO preferisco 35 minuti", START, "Europe/Rome")
+    assert ambiguous
+    assert ambiguous.ambiguous
+    explicit = series_pair(
+        f"{agenda}. Per l'attività Lavoro preferisco 35 minuti. Questa settimana però preferisco la sera",
+        START,
+        "Europe/Rome",
+    )
+    assert explicit
+    assert not explicit.ambiguous
+    claim = ActivityClaim.from_source(source(explicit.memory))
+    assert claim
+    assert claim.title == "lavoro"
+    assert len(claim.fields) == 2
 
 
 def test_calendar_memory_pair_is_grounded_in_two_independent_directives() -> None:

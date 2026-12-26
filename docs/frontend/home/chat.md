@@ -102,6 +102,12 @@ Per un conteggio esplicito, ad esempio «Crea evento ricorrente Visita ogni sett
 
 L’anteprima riporta il conteggio effettivo, la prima e l’ultima data, l’ora, il fuso e l’eventuale termine esclusivo. Con «Confermo serie» la creazione riguarda un’unica serie, anche quando il calendario genera le date in più finestre. Con «No» la proposta viene scartata. Queste forme giornaliere e settimanali non prenotano una durata e non registrano lavoro svolto.
 
+### Preferenza nella stessa richiesta
+
+«Crea routine Tornio ogni giorno dal 2090-03-07 alle 10 per 3 volte. Per Ceramica preferisco 35 minuti la mattina». L’anteprima mostra anche la dichiarazione per l’attività già presente. La serie da sola non insegna né una durata né una fascia. Se il titolo è ambiguo Dante chiede se intendi l’attività o la serie. Per precisare l’attività puoi scrivere «Per l’attività Ceramica preferisco 35 minuti la mattina» nella richiesta.
+
+Alla conferma Dante ricontrolla la preferenza. Se la modifichi dal Profilo nel frattempo, il vecchio messaggio non la sovrascrive. Se fallisce solo il salvataggio personale, la serie resta in agenda. Dopo un guasto temporaneo Dante può riprovare la preferenza una volta. Se non riesce, vedi «Serie creata. Non ho salvato la preferenza. Puoi ripetere solo la preferenza.» [Perimetro verificato](../../workstreams/44-implementation-plan/registro.md#preferenza-serie).
+
 <a id="piano-condizionato"></a>
 
 ## Pianificare conservando un orario

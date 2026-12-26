@@ -3,9 +3,11 @@
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from hashlib import sha256
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from dante.modules.intelligence.application.change_intent import Change, changes
 from dante.modules.intelligence.application.interpretation_routes import Verified
 from dante.modules.intelligence.application.timeline_intent import Request, parse, qualified
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
@@ -244,6 +246,73 @@ def declaration(text: str) -> Choice | None:
         date_phrase=when,
         cancel="minutes" if (it or en) in {"duration", "durata"} else "period",
     )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class SeriesPair:
+    agenda: str
+    change: Change
+    memory: str
+    ambiguous: bool
+
+
+def series_pair(text: str, accepted: datetime, zone: str) -> SeriesPair | None:
+    """One direct creation and one independent declaration, in either order."""
+    if re.search(r"""[\r\n?!«»“”"\u2018\x60]|(?:^|\s)'""", text):
+        return None
+    clauses = re.split(
+        r"[.;]\s+|,?\s+(?:e|and)\s+(?=(?:ricorda(?:ti)?|remember|crea|create|per|for)\b)",
+        text.strip().removesuffix("."),
+        flags=re.I,
+    )
+    if not 2 <= len(clauses) <= 3:
+        return None
+    # Keep a time-bounded exception with its own declaration.
+    for index in (0, -1):
+        agenda = clauses[index]
+        if not re.match(r"^(?:crea|create)\s+", agenda, re.I):
+            continue
+        parsed = changes(agenda, accepted.astimezone(ZoneInfo(zone)).date())
+        if not parsed or parsed[0] or len(parsed[1]) != 1:
+            continue
+        (change,) = parsed[1]
+        if change.kind != "routine":
+            continue
+        memory = ". ".join(clauses[1:] if index == 0 else clauses[:-1])
+        # Only an explicit activity qualifier resolves an otherwise ambiguous title.
+        memory, explicit = re.subn(
+            r"\b(per|for)\s+(?:l['\u2019]attivit[àa]|(?:the )?activity)\s+",
+            r"\1 ",
+            memory,
+            count=1,
+            flags=re.I,
+        )
+        choice = declaration(memory)
+        if not choice or choice.cancel:
+            continue
+        return SeriesPair(
+            agenda,
+            change,
+            memory,
+            not explicit and normalized(change.title) == normalized(choice.title),
+        )
+    return None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class SeriesPreference:
+    """A distinct declaration in the original turn, never inferred from a series."""
+
+    turn: Intake
+    work: UUID
+    parent: UUID
+    receipt: str
+
+    @staticmethod
+    def binding(command: MemoryChange) -> str:
+        # The request key belongs to the later accepted turn. Every other
+        # element, including the owner's revision, must match the preview.
+        return sha256(command.model_dump_json(exclude={"request"}).encode()).hexdigest()
 
 
 @dataclass(frozen=True, slots=True, repr=False)

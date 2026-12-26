@@ -33,7 +33,7 @@ from dante.modules.intelligence.application.timeline_intent import extraction, i
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan, memory_exclusion
 from dante.modules.memory import period_choices
-from dante.modules.memory.admission import DirectPreference, Pair, direct, paired
+from dante.modules.memory.admission import DirectPreference, Pair, direct, paired, series_pair
 from dante.modules.memory.owner import (
     MemoryConflictError,
     prepare_chat_transition,
@@ -65,6 +65,7 @@ from . import (
     presentation,
     protected_content,
     protected_intake,
+    series_preference,
     summaries,
     timeline_titles,
     week,
@@ -295,6 +296,8 @@ async def admit(
     save_declaration = False
     personal_request = None
     pair = None
+    series = None
+    series_stamp = None
     deferred_agenda = False
     declaration_revision = None
     daily_generation = None
@@ -443,8 +446,9 @@ async def admit(
             if personal_request:
                 route = "personal"
                 reading = None
-            pair = paired(q.question, now, view.effective_zone_id)
-            if pair:
+            series = series_pair(q.question, now, view.effective_zone_id)
+            pair = None if series else paired(q.question, now, view.effective_zone_id)
+            if pair or series:
                 route = "mixed"
                 personal_request = summary = course = fact = reading = None
     if (
@@ -615,7 +619,7 @@ async def admit(
             shown = suggestion.position
 
     requested = Operation.DIALOGUE
-    if pair:
+    if pair or series:
         requested = Operation.PREFERENCE
     elif personal_request:
         requested = {
@@ -712,7 +716,12 @@ async def admit(
         if pending is None:
             record(Signal.P2_UNAVAILABLE)
     if view and identity and owner is not None and route not in {"discussion", "interpret"}:
-        if personal_request:
+        if series:
+            await require_interactive(db, view, idle, lock=True)
+            reply, ticket, series_stamp = await series_preference.preview(
+                db, view, q, parent, now, owner, basis, series, idle
+            )
+        elif personal_request:
             # Like an explicit preference, intake can advance the owner revision.
             # Cross-chat reading happens only inside the protected window projection.
             await require_interactive(db, view, idle, lock=True)
@@ -1089,6 +1098,7 @@ async def admit(
         summary_key=summary_key,
         summary_excluded=summary_excluded,
         deferred_agenda=deferred_agenda,
+        series_preference=series_stamp,
         declaration_revision=declaration_revision,
         daily_generation=daily_generation,
         lists=plan.lists if isinstance(plan, ListQuestion) and view else None,
@@ -1111,6 +1121,7 @@ async def admit(
             or display.lists
             or display.summary_key
             or display.deferred_agenda
+            or display.series_preference
             or display.summary_excluded
             or display.declaration_revision
             or display.daily_generation
@@ -1154,6 +1165,20 @@ async def admit(
         row.answer = plan.text
         row.status = "completed"
         row.finished_at = now
+        if (
+            parent
+            and reply
+            and view
+            and isinstance(ticket, Bundle)
+            and ticket.state == "applied"
+            and ticket.applied_turn == turn
+            and len(ticket.steps) == 1
+            and ticket.steps[0].change.kind == "routine"
+        ):
+            reply = await series_preference.settle(
+                db, view, q, parent, now, basis, ticket, reply, idle
+            )
+            row.answer = reply.text
         if reply and reply.declaration is not None:
             if not view or not intake or q.quote or q.source or q.excerpt or q.parent != q.head:
                 raise problem("conflict")

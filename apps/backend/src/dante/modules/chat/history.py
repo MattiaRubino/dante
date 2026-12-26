@@ -34,6 +34,7 @@ from . import (
 from .access import private_read
 from .actions import Ticket, instance_button, saved_action
 from .availability import Historical
+from .change_basis import Bundle
 from .contracts import (
     ChatChange,
     ChatExchange,
@@ -367,9 +368,21 @@ async def outcome(
         elif (
             raw is None
             and zone is not None
-            and (action is None or (isinstance(action, Ticket) and action.state == "pending"))
+            and (
+                action is None
+                or (isinstance(action, Ticket) and action.state == "pending")
+                or (
+                    isinstance(action, Bundle)
+                    and action.state == "applied"
+                    and action.applied_turn == turn
+                    and action.owner == owner
+                    and action.actor == person
+                    and len(action.steps) == 1
+                    and action.steps[0].change.kind == "routine"
+                )
+            )
         ):
-            # A fresh calendar preview can accompany the independent memory
+            # A calendar preview or applied series can accompany the independent memory
             # receipt. Only the owner's committed receipt permits a sync hint.
             if target is not None and revision is not None:
                 parts.append(

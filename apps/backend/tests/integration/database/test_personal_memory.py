@@ -4463,6 +4463,184 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
     assert not cleared.deductions
 
 
+@pytest.mark.parametrize(
+    ("case", "english"),
+    [
+        ("ok", False),
+        ("retry", True),
+        ("failed", False),
+        ("denied", False),
+        ("explicit", False),
+        ("revised", True),
+        ("namesake", False),
+        ("ambiguous", False),
+        ("declined", True),
+    ],
+)
+async def test_series_recovers_only_the_explicit_activity_preference(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, case: str, english: bool
+) -> None:
+    from typing import Any
+
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from dante.modules.memory import owner as personal_owner
+
+    s = scene
+    target = activity(s, "Ceramica")
+    chat = uuid7()
+    question = (
+        "For Ceramica I prefer 35 minutes in the morning. Create event series Workshop weekly from 2090-03-07 at 10 for 3 times"
+        if english
+        else "Crea routine Tornio ogni giorno dal 2090-03-07 alle 10 per 3 volte. Per Ceramica preferisco 35 minuti la mattina"
+    )
+    if case in {"ambiguous", "explicit"}:
+        question = question.replace("Tornio", "Ceramica")
+    if case == "explicit":
+        question = question.replace("Per Ceramica", "Per l'attività Ceramica")
+    preview = ChatSend(
+        id=chat, request=uuid7(), question=question, language="en" if english else "it"
+    )
+
+    async def send(command: ChatSend, *, changed: bool = False) -> Turn:
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, command, 3600, identity=s.ctx)
+            assert job is None
+            assert result.timeline_changed is changed
+            assert result.turn
+            row = await db.get(Turn, result.turn)
+            assert row
+            assert row.answer
+            return row
+
+    offer = await send(preview)
+    assert not (await view(s)).entries
+    if case == "ambiguous":
+        assert offer.answer
+        assert "attività o la serie" in offer.answer
+        assert not offer.timeline_action
+        return
+    assert offer.timeline_action
+    assert offer.answer
+    assert "35 min" in offer.answer
+    if case == "ok":
+        from dante.modules.chat.presentation import stored
+        from dante.modules.memory.admission import SeriesPreference, series_pair
+
+        async with s.factory.begin() as db:
+            original = await db.get(Turn, offer.turn_ref)
+            assert original
+            await db.refresh(original, ["presentation_state"])
+            stamp = stored(original.presentation_state).series_preference
+            assert stamp
+            source = prepare(
+                original.question,
+                request=original.request_ref,
+                owner=s.ctx.principal.account_ref,
+                branch=original.chat_ref,
+                revision=1,
+                accepted=original.created_at,
+                zone=ZONE,
+                locale="it",
+            )
+            split = series_pair(original.question, original.created_at, ZONE)
+            assert split
+            unconfirmed = SeriesPreference(
+                source, uuid7(), original.turn_ref, offer.timeline_action
+            )
+            with pytest.raises(personal_owner.MemoryConflictError):
+                await personal_owner.adopt_series_preference(
+                    db, s.ctx, unconfirmed, split.memory, stamp, datetime.now(UTC)
+                )
+    if case == "revised":
+        await issue(s, edit(target, None, duration(60)), datetime.now(UTC))
+    elif case == "namesake":
+        activity(s, "Ceramica")
+
+    attempts: list[UUID] = []
+    real = personal_owner._record
+
+    async def interrupted(
+        db: AsyncSession, owner: Any, key: UUID, *args: Any, **kwargs: Any
+    ) -> UUID:
+        attempts.append(key)
+        revision = await real(db, owner, key, *args, **kwargs)
+        await db.flush()
+        if case == "denied":
+            await db.execute(text("DO $$ BEGIN RAISE SQLSTATE '42501'; END $$"))
+        if case == "failed" or (case == "retry" and len(attempts) == 1):
+            await db.execute(text("DO $$ BEGIN RAISE SQLSTATE '55P03'; END $$"))
+        return revision
+
+    monkeypatch.setattr(personal_owner, "_record", interrupted)
+    decline = case == "declined"
+    answer = preview.model_copy(
+        update={
+            "request": uuid7(),
+            "head": offer.turn_ref,
+            "parent": offer.turn_ref,
+            "question": "No" if decline else "Confirm series" if english else "Confermo serie",
+        }
+    )
+    accepted = await send(answer, changed=not decline)
+    assert (await send(answer, changed=not decline)).turn_ref == accepted.turn_ref
+    expected = {"ok": 1, "explicit": 1, "retry": 2, "failed": 2, "denied": 1}.get(case, 0)
+    assert attempts == [accepted.turn_ref] * expected
+    with s.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.routine").fetchone() == (
+            int(not english and not decline),
+        )
+        assert conn.execute("SELECT count(*) FROM dante.event").fetchone() == (
+            int(english and not decline),
+        )
+        assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (
+            0 if decline else 3,
+        )
+    saved = await view(s, at=datetime.now(UTC))
+    assert accepted.answer
+    if case in {"ok", "retry", "explicit"}:
+        (entry,) = saved.entries
+        assert {field.dimension for field in entry.fields} == {"minutes", "period"}
+        assert any(field.minutes == 35 for field in entry.fields)
+        assert any(field.period == "morning" for field in entry.fields)
+        async with s.factory.begin() as db:
+            outcome = await read_outcome(
+                db,
+                s.ctx.principal.account_ref,
+                ChatOutcomeQuery(id=chat, request=answer.request),
+                person=s.ctx.self_person_ref,
+            )
+            assert set(outcome.sync) == {"timeline", "plan", "memory"}
+            (part,) = outcome.parts
+            assert isinstance(part, MemoryPart)
+            assert part.result == "adopted"
+            account = s.ctx.principal.account_ref
+            current = await window(db, account, ChatWindow(id=chat))
+            await change(
+                db,
+                account,
+                ChatChange(
+                    id=chat, action="delete", turn=accepted.turn_ref, revision=current.item.revision
+                ),
+            )
+        assert (await view(s, at=datetime.now(UTC))).entries == saved.entries
+        with s.admin() as conn:
+            assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (
+                3,
+            )
+    elif case == "revised":
+        assert saved.entries[0].fields[0].minutes == 60
+        assert "did not save" in accepted.answer
+    else:
+        assert not saved.entries
+        if case in {"failed", "namesake", "denied"}:
+            assert (
+                "Serie creata. Non ho salvato la preferenza. Puoi ripetere solo la preferenza."
+                in accepted.answer
+            )
+
+
 async def test_calendar_and_memory_have_independent_decisions_and_live_previews(
     scene: Scenario,
 ) -> None:

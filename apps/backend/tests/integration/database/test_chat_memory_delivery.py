@@ -1928,6 +1928,102 @@ async def test_series_confirmation_cannot_suspend_a_replaced_recurrence(
             assert not row.timeline_action
 
 
+@pytest.mark.parametrize("permanent", [False, True])
+async def test_series_delivery_lost_after_personal_retry(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, permanent: bool
+) -> None:
+    from typing import Any
+    from uuid import UUID
+
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from dante.modules.memory import owner
+    from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    target = uuid7()
+    with scene.admin() as conn:
+        conn.execute("INSERT INTO dante.activity VALUES (%s)", (target,))
+        conn.execute(
+            "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,%s,now())",
+            (target, scene.ctx.self_person_ref, "Stampa"),
+        )
+
+    attempts: list[UUID] = []
+    creations: list[str] = []
+    create = RecurringAuthoringApplication.create_event
+    save = owner.apply
+
+    async def observed_create(self: RecurringAuthoringApplication, **kwargs: Any) -> Any:
+        creations.append(kwargs["operation_id"])
+        return await create(self, **kwargs)
+
+    async def interrupted(
+        db: AsyncSession, ctx: Any, command: MemoryChange, *args: Any, **kwargs: Any
+    ) -> Any:
+        attempts.append(command.request)
+        result = await save(db, ctx, command, *args, **kwargs)
+        await db.flush()
+        if permanent or len(attempts) == 1:
+            await db.execute(text("DO $$ BEGIN RAISE SQLSTATE '55P03'; END $$"))
+        return result
+
+    monkeypatch.setattr(RecurringAuthoringApplication, "create_event", observed_create)
+    monkeypatch.setattr(owner, "apply", interrupted)
+    async with clients(scene) as (creator, reader):
+        initial = await profile(reader)
+        offer, info = await exchange_turn(
+            creator,
+            message(
+                "Per Stampa preferisco 25 minuti la sera; Crea evento ricorrente Laboratorio ogni giorno dal 2090-03-07 alle 12 per 63 volte"
+            ),
+        )
+        assert "25 min" in info
+        assert not attempts
+        assert not creations
+        assert await profile(reader) == initial
+        decision = message("Confermo serie", offer)
+        body = decision.model_dump(mode="json")
+        await lose_response(creator, "chat/send", body)
+        assert len(attempts) == 2
+        assert len(creations) == 1
+        query = {"id": str(decision.id), "request": str(decision.request)}
+        status = await reader.post("chat/outcome", json=query)
+        assert status.status_code == 200
+        assert "Stampa" not in status.text
+        assert "Laboratorio" not in status.text
+        restored, answer = await exchange_turn(reader, decision, changed=True)
+        assert restored.turn
+        assert str(restored.turn) == status.json()["turn"]
+        assert attempts == [restored.turn, restored.turn]
+        assert len(creations) == 1
+        assert status.json()["sync"] == (
+            ["timeline", "plan"] if permanent else ["timeline", "plan", "memory"]
+        )
+        current = await profile(reader)
+        if permanent:
+            assert current == initial
+            assert not status.json()["parts"]
+            assert "Non ho salvato la preferenza" in answer
+        else:
+            assert "Preferenza salvata" in answer
+            assert status.json()["parts"][0]["result"] == "adopted"
+            (entry,) = current.entries
+            assert {f.dimension: f.minutes or f.period for f in entry.fields} == {
+                "minutes": 25,
+                "period": "evening",
+            }
+        with scene.admin() as conn:
+            assert conn.execute("SELECT count(*) FROM dante.event").fetchone() == (1,)
+            assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (
+                63,
+            )
+            assert conn.execute(
+                "SELECT count(*) FROM dante.occurrence_checkpoint_operation"
+            ).fetchone() == (2,)
+
+
 async def test_series_concurrent_confirmations_commit_one_revision(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -78,6 +78,8 @@ Per scritture locali applicare [C09-10](14-consolidamento-ritiro.md#c09-10). Il 
 
 Prima del commit di Home applicare il punto 5. Se la serie è stata creata e fallisce il salvataggio personale, ritentare soltanto la preferenza dopo aver verificato di nuovo fonte, diritti, bersaglio, revisione, validità e assenza di una ricevuta incompatibile. Se anche il tentativo automatico fallisce con esito certo, mostrare «Serie creata. Non ho salvato la preferenza. Puoi ripetere solo la preferenza.» Una risposta perduta da sola non prova il fallimento. D1 resta applicabile alle preferenze già acquisite.
 
+**Ambito della regola.** L’attività è identificata dal suo proprietario. Per la richiesta con una serie, [ancorare la preferenza](../../../workstreams/44-implementation-plan/registro.md#preferenza-serie) all’identità e alla revisione mostrate. Prima di salvarla rileggere il testo della proposta, la conferma applicata come successore diretto e il riferimento nativo. Il riscontro dell’anteprima da solo non autorizza il salvataggio. Se si intende la serie, distinguere Routine ed Evento ricorrente e mostrare «Serie · [titolo]» nel Profilo. Durata e fascia guidano soltanto proposte sulla stessa serie. Nessuna modifica alle date fissate, nessuna propagazione ad attività o serie omonime.
+
 <a id="k46"></a>
 
 ## K46 · Instradare una lettura per domanda
