@@ -1,6 +1,7 @@
 """Real owner reads from Temporal and memory in separate delivery transactions."""
 
 import asyncio
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
@@ -20,6 +21,7 @@ from dante.modules.chat.adaptation import (
 )
 from dante.modules.chat.contracts import ChatChange, ChatPage, ChatSend, ChatWindow
 from dante.modules.chat.history import change, window
+from dante.modules.chat.recording_plan import SimulationGrant, simulate
 from dante.modules.chat.service import admit
 from dante.modules.intelligence.application.choices import Comparison, Frontier
 from dante.modules.intelligence.application.estimates import Cohort, Guidance, Span
@@ -32,6 +34,7 @@ from dante.modules.temporal.session_runtime import SessionApplication
 from dante.platform.database.references import MaterialStateRef, NativeRef, ScopedRecordRef
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
+
 START = datetime(2026, 1, 7, 9, tzinfo=UTC)
 MIN = timedelta(minutes=1)
 END = START + 60 * MIN
@@ -701,6 +704,153 @@ async def _check_local_report_budget(
                 assert not await db.scalar(text("SELECT count(*) FROM dante.chat_attempt"))
 
 
+def _closed_window(request: Review, *members: UUID) -> Review:
+    from dante.modules.intelligence.application.evidence import EvidenceBundle, SourceSlice
+    from dante.modules.intelligence.contracts.context import InformationGuarantee as Guarantee
+
+    source = SourceSlice(uuid7(), b"set", Guarantee.EXACT, Guarantee.EXACT, True, allow_count=True)
+    ids = frozenset(members)
+    proof = EvidenceBundle(request.cohort.revision, (source,), ids, frozenset(), ids, frozenset())
+    return replace(request, population=proof)
+
+
+async def _simulation_permit(s: Scenario, request: Review) -> SimulationGrant:
+    from dante.modules.temporal.availability import Window
+    from dante.modules.temporal.course_plan import Problem
+
+    at = request.cohort.window.end + DAY
+    problem = Problem(
+        uuid7(),
+        s.ctx.self_person_ref,
+        request.cohort.method,
+        uuid7(),
+        s.ctx.effective_zone_id,
+        (Window(at, at + 150 * MIN),),
+        120,
+        5,
+        120,
+        10,
+        complete=True,
+    )
+    return SimulationGrant(uuid7(), uuid7(), await permit(s, request), problem)
+
+
+async def test_revise_active_minute_simulation_under_current_authority(scene: Scenario) -> None:
+
+    s = scene
+    ref = await create(s, "measure:revision")
+    request = _closed_window(review(s, ref), ref)
+    grant = await _simulation_permit(s, request)
+    sessions = SessionApplication(s.factory)
+    attempt = await sessions.write_editor(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="m:original",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[],
+    )
+    reads = 0
+
+    async def authorize() -> SimulationGrant:
+        nonlocal reads
+        reads += 1
+        if reads == 2:
+            # Commit on another connection after the first certified result.
+            await sessions.write_editor(
+                self_person_ref=s.ctx.self_person_ref,
+                operation_id="m:shorter",
+                activity_ref=ref,
+                planned_schedule_ref=None,
+                session_ref=attempt.session_ref,
+                expected_material_state_ref=attempt.timing_material_state_ref,
+                started_at=START,
+                ended_at=END,
+                pause_ranges=[(START + 10 * MIN, START + 25 * MIN)],
+            )
+        return grant
+
+    preview = await simulate(s.factory, s.ctx, authorize, seconds=3)
+    assert preview
+    assert preview.kind == "simulation"
+    assert preview.proposal.witness
+    assert preview.proposal.witness.active == 75
+    assert preview.proposal.witness.occupied == 85
+    assert preview.reopened
+    assert preview.proposal.witness.problem.revision != grant.target.revision
+    assert reads >= 3
+    replay = await simulate(s.factory, s.ctx, authorize, seconds=3)
+    assert replay
+    assert not replay.reopened
+    assert preview.proposal == replay.proposal
+    assert await simulate(s.factory, s.ctx, authorize, seconds=1e-10) is None
+
+    for other in (
+        None,
+        replace(grant, decision=uuid7()),
+        replace(grant, algorithm=uuid7()),
+        replace(grant, target=replace(grant.target, calendar=uuid7())),
+        replace(grant, target=replace(grant.target, total=90)),
+    ):
+        permits = iter((grant, other))
+
+        async def change_grant(
+            sequence: Iterator[SimulationGrant | None] = permits,
+        ) -> SimulationGrant | None:
+            return next(sequence)
+
+        assert await simulate(s.factory, s.ctx, change_grant, seconds=3) is None
+
+    async def no_inventory() -> SimulationGrant:
+        return replace(
+            grant, recordings=replace(grant.recordings, request=replace(request, population=None))
+        )
+
+    assert await simulate(s.factory, s.ctx, no_inventory, seconds=3) is None
+    from dante.modules.temporal.course_plan import Neighborhood
+
+    delayed_start = grant.target.slots[0].start + 5 * MIN
+    changed_algorithm = replace(
+        grant, algorithm=uuid7(), neighborhood=Neighborhood(starts=(delayed_start,))
+    )
+
+    async def current_algorithm() -> SimulationGrant:
+        return changed_algorithm
+
+    # No historical trace is available. The fresh calculation is a simulation,
+    # even with the same observations and the same resulting minutes.
+    simulated = await simulate(s.factory, s.ctx, current_algorithm, seconds=3)
+    assert simulated
+    assert simulated.kind == "simulation"
+    assert simulated.algorithm == changed_algorithm.algorithm
+    assert simulated.proposal.witness
+    assert simulated.proposal.witness.active == 75
+    assert simulated.proposal.witness.sittings[0].start == delayed_start
+    assert preview.proposal.witness.sittings[0].start != delayed_start
+    assert simulated.proposal.status == "feasible"
+    assert not simulated.proposal.proven
+    assert simulated.proposal.witness.problem.revision != preview.proposal.witness.problem.revision
+    with pytest.raises(ValueError, match="authority"):
+        replace(grant, decision=grant.recordings.decision)
+    with pytest.raises(ValueError, match="authority"):
+        replace(grant, target=replace(grant.target, owner=uuid7()))
+    with pytest.raises(ValueError, match="authority"):
+        replace(grant, target=replace(grant.target, method=uuid7()))
+    async with s.factory.begin() as db:
+        await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(), action="PAUSE", expected=None, zone=s.ctx.effective_zone_id
+            ),
+            datetime.now(UTC),
+        )
+    assert await simulate(s.factory, s.ctx, authorize, seconds=3) is None
+
+
 async def _recheck_adjacent_weeks(scene: Scenario, source: UUID, refs: list[NativeRef]) -> None:
     from datetime import date
 
@@ -742,6 +892,20 @@ async def _recheck_adjacent_weeks(scene: Scenario, source: UUID, refs: list[Nati
                 )
                 assert view.result.active == active[index]
                 assert view.result.observed == int(active[index] > 0)
+
+        for request, actual in zip(requests, active, strict=True):
+            grant = await _simulation_permit(
+                scene, _closed_window(request, *((target,) if actual else ()))
+            )
+
+            async def allowed(current: SimulationGrant = grant) -> SimulationGrant:
+                return current
+
+            plan = await simulate(scene.factory, scene.ctx, allowed, seconds=3)
+            assert plan
+            assert plan.proposal.witness
+            assert plan.proposal.witness.active == 120 - actual
+            assert plan.proposal.witness.problem.method == request.cohort.method
 
     async with scene.factory.begin() as db:
         initial = await recordings(db, scene.ctx, around)

@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from dante.modules.chat.adaptation import declared
+from dante.modules.intelligence.application import criteria
 from dante.modules.intelligence.application.estimates import (
     Cohort,
     Guidance,
@@ -413,3 +414,115 @@ def test_routine_start_uses_first_real_candidate_across_gaps_and_checkpoint_wind
         interval_count=16,
     )
     assert start_of(distant) == datetime(2027, 7, 12, 0, 30, tzinfo=UTC)
+
+
+def test_goal_credits_need_current_attribution_and_do_not_multiply_personal_time() -> None:
+    session = row(30)
+    a, b = uuid7(), uuid7()
+    first = criteria.Credit(a, GROUP, session.ref, 1, session.basis)
+    second = replace(first, goal=b)
+    result = criteria.attribute(GROUP, NOW, (session, session), (first, second, second))
+    assert dict(result.goals) == {a: 30, b: 30}
+    assert result.personal == 30
+    assert criteria.attribute(GROUP, NOW, (session,), (second, first)) == result
+    for denied in (
+        replace(second, cohort=replace(GROUP, subject=uuid7())),
+        replace(second, revision=2),
+        replace(second, basis=(uuid7(),)),
+    ):
+        with pytest.raises(ValueError, match="credit"):
+            criteria.attribute(GROUP, NOW, (session,), (first, denied))
+    with pytest.raises(ValueError, match="credit"):
+        criteria.attribute(GROUP, NOW, (session,), (first,), withdrawn=frozenset(session.basis))
+    changed = replace(session, revision=2, basis=(uuid7(),), received=NOW + DAY)
+    assert criteria.attribute(GROUP, NOW, (session, changed), (first, second)) == result
+    with pytest.raises(ValueError, match="credit"):
+        criteria.attribute(GROUP, NOW + DAY, (changed, session), (first, second))
+
+
+@pytest.mark.parametrize("required", [1, 3, 7])
+def test_frequency_cannot_borrow_completions_from_another_window(required: int) -> None:
+    later = replace(GROUP, window=Span(NOW, NOW + 7 * DAY), revision=uuid7())
+    cutoff = later.window.end
+    rows = tuple(row(10) for _ in range(2 * required))
+    left = estimate(GROUP, cutoff, rows, population=proof(*(r.ref for r in rows)))
+    right = estimate(later, cutoff, (), population=replace(proof(), need=later.revision))
+    windows = (GROUP, later)
+    report = criteria.frequency_by_window(windows, (right, left), required)
+    assert report.verdict == criteria.Verdict.NO
+    assert report.satisfied == 1
+    extra = tuple(
+        replace(
+            row(10),
+            cohort=later,
+            event=NOW,
+            received=cutoff,
+            active=(Span(NOW, NOW + timedelta(minutes=10)),),
+            occupied=(Span(NOW, NOW + timedelta(minutes=10)),),
+        )
+        for _ in range(required)
+    )
+    complete = estimate(
+        later,
+        cutoff,
+        extra,
+        population=replace(proof(*(r.ref for r in extra)), need=later.revision),
+    )
+    assert (
+        criteria.frequency_by_window(windows, (complete, left), required).verdict
+        == criteria.Verdict.YES
+    )
+    assert [r.measure.low for r in report.windows] == [2 * required, 0]
+    assert all(r.accepted is None for r in report.windows)
+    # Omitted, open and unbounded are not equivalent to a proven zero.
+    assert (
+        criteria.frequency_by_window(windows, (left,), required).verdict == criteria.Verdict.UNKNOWN
+    )
+    for other in (replace(right, expected=None), replace(right, as_of=NOW)):
+        first = replace(left, as_of=other.as_of)
+        assert (
+            criteria.frequency_by_window(windows, (first, other), required).verdict
+            == criteria.Verdict.UNKNOWN
+        )
+    for invalid in (
+        (left, left),
+        (left, replace(right, as_of=NOW)),
+        (left, replace(right, cohort=replace(later, subject=uuid7()))),
+        (left, replace(right, invalidators=left.invalidators)),
+    ):
+        with pytest.raises(ValueError, match="window"):
+            criteria.frequency_by_window(windows, invalid, required)
+    with pytest.raises(ValueError, match="window"):
+        criteria.frequency_by_window((GROUP, GROUP), (left,), required)
+
+
+def test_cumulative_readings_require_explicit_restarts_and_same_unit() -> None:
+    counter = uuid7()
+
+    def reading(i: int, value: int) -> criteria.Reading:
+        return criteria.Reading(
+            counter, "km", uuid7(), 1, START + i * timedelta(minutes=1), NOW, Fraction(value)
+        )
+
+    start, a, b, c = (reading(i, n) for i, n in enumerate((0, 40, 60, 75)))
+    result = criteria.cumulative(start, (c, b, a, b), NOW)
+    assert result.increments == tuple(map(Fraction, (40, 20, 15)))
+    assert result.total == 75
+    reset = reading(4, 7)
+    with pytest.raises(ValueError, match="reset"):
+        criteria.cumulative(start, (a, b, c, reset), NOW)
+    fresh = replace(reset, restart=Fraction(2))
+    assert criteria.cumulative(start, (a, b, c, fresh), NOW).total == 80
+    # A reset can be real even if the next reading exceeds the old value.
+    assert criteria.cumulative(a, (replace(b, restart=Fraction(5)),), NOW).total == 55
+    correction = replace(c, revision=2, received=NOW + DAY, value=Fraction(145, 2))
+    assert criteria.cumulative(start, (a, correction, c, b), NOW) == result
+    assert criteria.cumulative(start, (a, correction, c, b), NOW + DAY).total == Fraction(145, 2)
+    for invalid in (
+        replace(c, unit="mi"),
+        replace(c, counter=uuid7()),
+        replace(c, value=Fraction(73)),
+        replace(c, ref=uuid7()),
+    ):
+        with pytest.raises(ValueError, match="counter"):
+            criteria.cumulative(start, (a, b, c, invalid), NOW)

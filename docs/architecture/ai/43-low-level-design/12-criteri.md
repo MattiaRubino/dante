@@ -25,6 +25,10 @@
 | Prerequisiti | Valutazione delle congiunzioni e alternative ammesse. | Un passo indispensabile non può essere compensato da più opzionali. Ciclo irrisolto blocca il piano dipendente. |
 | Qualitativo | Confrontare scala, rubrica, livello e autorità della valutazione. | Se la scala non è ordinabile restituire evidenza descrittiva senza percentuale artificiale. |
 
+Nel [valutatore interno](../../../../apps/backend/src/dante/modules/intelligence/application/criteria.py) l’attribuzione richiede obiettivo, popolazione, unità osservata, revisione e prove correnti. Per ogni obiettivo riunire gli intervalli autorizzati. Per il tempo personale riunirli una sola volta attraverso tutti gli obiettivi. Una rettifica richiede di convalidare nuovamente l’attribuzione.
+
+Per le letture cumulative indicare una base iniziale certa, un solo contatore con unità canonica e l’eventuale base di ripartenza attestata. Risolvere le revisioni note prima di ordinare per istante della lettura. Respingere coincidenze ambigue, unità diverse e decrementi senza ripartenza. Per la frequenza su finestre disgiunte usare lo stesso istante di conoscenza e tutte le finestre richieste. Una finestra assente non fornisce uno zero certo. Un fallimento definitivo basta a escludere il requisito congiunto.
+
 Separare `measure_status` (completa, delimitata, parziale, incompatibile), `criterion_status` (soddisfatto, non soddisfatto, indeterminato, non applicabile), `window_status` (in corso, conclusa, rettificata) e `acceptance_status` del proprietario. Un criterio oggi non raggiunto in una finestra aperta non equivale a fallimento finale. La soglia raggiunta in anticipo resta suscettibile di rettifica. Per intervalli con massimo, lavoro aggiuntivo può persino rendere falso un criterio attualmente soddisfatto.
 
 <a id="c12-03"></a>
@@ -40,6 +44,8 @@ Per minuti attivi con obiettivo minimo T e progresso non negativo tra L e U, il 
 <a id="c12-04"></a>
 
 ## C12-04 · Passaggio al pianificatore e ritorno
+
+La [simulazione del residuo](../../../../apps/backend/src/dante/modules/chat/recording_plan.py) opera su un obiettivo esatto di minuti attivi e una popolazione chiusa. Usa il tempo accertato. Durate tipiche, inventario ignoto, dati parziali o minuti frazionari non autorizzano a scegliere una dose. La revisione del problema derivato lega metodo, calendario, algoritmo, fonti e autorizzazioni. Una rettifica a mandato invariato riapre il calcolo entro il termine originario. Con mandato diverso o scaduto interrompere la restituzione.
 
 La compilazione invia a H13 il problema prima dell’ordinamento. L'analisi dei piani ritorna a H12 dopo il verificatore. Si evita così che il generatore giudichi da solo la validità dei propri candidati. Esempio ridotto della parte negoziabile del problema, dopo aver fissato le 120 unità aggiuntive.
 

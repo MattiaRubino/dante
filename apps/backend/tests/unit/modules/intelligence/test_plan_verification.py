@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from dante.modules.intelligence.application.week_intent import parse
+from dante.modules.temporal import course_plan as split
 from dante.modules.temporal import week_solver as week
 from dante.modules.temporal.availability import Window
 from dante.modules.temporal.course_plan import Problem, solve, verify
@@ -205,3 +206,233 @@ def test_transition_margin_and_optional_predecessor_cannot_be_ignored() -> None:
     optional = week.Week((day,), (week.Job(10, priority=1), week.Job(20, after=0)))
     with pytest.raises(ValueError, match="Unverified"):
         week.audit(optional, (None, 995))
+
+
+def test_repair_releases_only_search_pins_and_preserves_a_protected_start() -> None:
+    base = replace(problem(), total=110)
+    a, b = base.slots[1:3]
+    hold = split.Sitting(1, a.start + MIN, a.start + 11 * MIN, a.start + 61 * MIN)
+    frozen = split.Sitting(2, b.start, b.start + 10 * MIN, b.start + 50 * MIN)
+    p = replace(base, fixed=(split.Fixed(hold, "owner"),))
+    # With 50 + 40 fixed, the last 20 minutes cannot fill a sitting.
+    scope = split.Neighborhood(frozen=(frozen,))
+    result = split.repair(p, scope, seconds=1)
+    assert result.local.status == "unknown"
+    assert result.joint is not None
+    assert result.result.status == "optimal"
+    w = result.result.witness
+    assert w is not None
+    assert w.sittings[0] == hold
+    assert [s.slot for s in w.sittings] == [1, 2, 3]
+    assert w.sittings[1] != frozen
+    assert w.problem.fixed[0].reason == "owner"
+    changed = replace(
+        hold, start=hold.start - MIN, active_at=hold.active_at - MIN, end=hold.end - MIN
+    )
+    with pytest.raises(ValueError, match="fixed"):
+        verify(p, (changed, *w.sittings[1:]))
+    both = replace(p, fixed=(*p.fixed, split.Fixed(frozen, "protected")))
+    assert solve(both, seconds=1).status == "impossible"
+    with pytest.raises(ValueError, match="fixed"):
+        replace(p, fixed=(split.Fixed(replace(hold, slot=0), "owner"),))
+    with pytest.raises(ValueError, match="fixed"):
+        split.repair(p, split.Neighborhood(frozen=(changed,)), seconds=1)
+
+
+def test_partial_grid_cannot_prove_impossibility_or_global_optimality() -> None:
+    start = datetime(2027, 1, 7, 10, 7, tzinfo=ZoneInfo(ZONE))
+    slot = Window(start, start + 40 * MIN)
+    p = replace(problem(), slots=(slot,), prohibited=frozenset(), total=30)
+    coarse = split.Neighborhood(starts=(slot.start + 8 * MIN, slot.start + 23 * MIN))
+    result = split.repair(p, coarse, seconds=1)
+    assert result.local.status == "unknown"
+    assert result.result.witness
+    assert result.result.witness.sittings[0].start == slot.start
+    hit = split.repair(p, split.Neighborhood(starts=(slot.start,)), seconds=1)
+    assert hit.result.status == "feasible"
+    assert hit.joint is None
+    assert not hit.result.proven
+    assert hit.result.witness == result.result.witness
+
+
+def test_capacity_relaxation_is_per_civil_day_and_never_extends_partial_inventory() -> None:
+    p = problem()
+    p = replace(p, slots=(*p.slots, p.slots[1]), total=131)
+    proof = split.capacity(p)
+    assert proof.upper == 130
+    assert proof.problem == p
+    assert proof.impossible
+    assert solve(p, seconds=1).status == "impossible"
+    partial = replace(p, complete=False)
+    assert not split.capacity(partial).impossible
+    assert solve(partial, seconds=1).status == "unknown"
+    assert split.capacity(replace(p, exact_count=2)).upper == 100
+    threshold = replace(p, total=130)
+    assert not split.capacity(threshold).impossible
+    assert solve(threshold, seconds=1).witness
+
+
+def test_shared_load_across_weeks_reopens_the_neighbor_and_is_reverified() -> None:
+    base = problem()
+    slots = tuple(
+        Window(s.start + i * 7 * 1440 * MIN, s.end + i * 7 * 1440 * MIN)
+        for i, s in enumerate((base.slots[1],) * 3)
+    )
+    cap = split.LoadLimit(frozenset({0, 1}), 60)
+    p = replace(base, slots=slots, prohibited=frozenset(), limits=(cap,))
+    scope = split.Neighborhood(starts=tuple(s.start for s in slots[:2]))
+    result = split.repair(p, scope, seconds=1)
+    assert result.local.status == "unknown"
+    w = result.result.witness
+    assert w
+    assert w.sittings[-1].slot == 2
+    assert verify(p, w.sittings) == w
+    wrong = tuple(
+        split.Sitting(i, s.start, s.start + 10 * MIN, s.end) for i, s in enumerate(slots[:2])
+    )
+    with pytest.raises(ValueError, match="load"):
+        verify(p, wrong)
+    limited = replace(p, limits=(cap, split.LoadLimit(frozenset({1, 2}), 50)))
+    assert solve(limited, seconds=1).status == "impossible"
+    assert solve(replace(limited, complete=False), seconds=1).status == "unknown"
+
+
+def test_distinct_days_survive_equal_scores_and_stale_variants_are_rejected() -> None:
+    p = replace(problem(), total=60, exact_count=1, prohibited=frozenset())
+    first = solve(p, seconds=1)
+    assert first.witness
+    second = split.alternative(p, (first.witness,), seconds=1)
+    assert second.witness
+    first_day = first.witness.sittings[0].start.astimezone(ZoneInfo(ZONE)).date()
+    assert second.excluded_days == frozenset({frozenset({first_day})})
+    assert first.witness.peak == second.witness.peak
+    assert first.witness.sittings[0].slot != second.witness.sittings[0].slot
+    assert split.alternative(p, (first.witness, second.witness), seconds=1).status == "impossible"
+    with pytest.raises(ValueError, match="variant"):
+        split.alternative(replace(p, revision=uuid7()), (first.witness,), seconds=1)
+    with pytest.raises(ValueError, match="variant"):
+        split.alternative(p, (replace(first.witness, active=1),), seconds=1)
+    one = replace(p, slots=(p.slots[1], p.slots[1]))
+    only = solve(one, seconds=1).witness
+    assert only
+    assert split.alternative(one, (only,), seconds=1).status == "impossible"
+
+
+def test_secondary_feasible_solution_cannot_claim_both_objectives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ortools.sat.python import cp_model as solver
+
+    real = solver.CpSolver.solve
+    calls = 0
+
+    def feasible(self: solver.CpSolver, model: solver.CpModel) -> solver.CpSolverStatus:
+        nonlocal calls
+        calls += 1
+        status = real(self, model)
+        assert status == solver.OPTIMAL
+        return status if calls == 1 else solver.FEASIBLE
+
+    monkeypatch.setattr(solver.CpSolver, "solve", feasible)
+    p = problem()
+    outcome = solve(p, seconds=1)
+    assert calls == 2
+    assert outcome.status == "feasible"
+    assert outcome.proven == ("peak",)
+    assert outcome.witness
+    assert outcome.witness == verify(p, outcome.witness.sittings)
+
+
+def test_exhausted_repair_and_joint_budgets_are_two_unknowns() -> None:
+    p = problem()
+    runs = split.compare_search(p, split.Neighborhood(starts=()), seconds=1e-10)
+    assert runs.progressive.result.status == "unknown"
+    assert runs.direct.status == "unknown"
+    assert not runs.progressive.result.witness
+    assert not runs.direct.proven
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Europe/Rome", "Pacific/Kiritimati"])
+def test_split_search_matches_exhaustive_doses_across_shared_limits(zone: str) -> None:
+    from itertools import product
+
+    # Independent exhaustive enumeration. The first two slots are one local day.
+    start = datetime(2027, 3, 28, 8, tzinfo=ZoneInfo(zone))
+    capacities = (2, 3, 3, 2)
+    slots = tuple(
+        Window(start + delta, start + delta + (n + 1) * MIN)
+        for n, delta in zip(
+            capacities, (timedelta(), 60 * MIN, timedelta(days=1), timedelta(days=8)), strict=True
+        )
+    )
+    for total, limit, count in product(range(1, 10), (2, 5), (None, 2)):
+        problem_case = replace(
+            problem(),
+            slots=slots,
+            zone=zone,
+            prohibited=frozenset(),
+            minimum=2,
+            maximum=3,
+            preparation=1,
+            total=total,
+            limits=(split.LoadLimit(frozenset({1, 3}), limit),),
+            exact_count=count,
+        )
+        scores = [
+            (max(values), sum(v > 0 for v in values))
+            for values in product(*[(0, *range(2, n + 1)) for n in capacities])
+            if sum(values) == total
+            and not (values[0] and values[1])
+            and values[1] + values[3] <= limit
+            and (count is None or sum(v > 0 for v in values) == count)
+        ]
+        runs = split.compare_search(
+            problem_case, split.Neighborhood(starts=(slots[0].start,)), seconds=1
+        )
+        if not scores:
+            assert runs.direct.status == runs.progressive.result.status == "impossible"
+            continue
+        assert not split.capacity(problem_case).impossible
+        assert runs.direct.status == "optimal"
+        assert runs.direct.first_verified_seconds is not None
+        assert runs.progressive.result.first_verified_seconds is not None
+        assert 0 <= runs.direct.first_verified_seconds <= 1
+        assert 0 <= runs.progressive.result.first_verified_seconds <= 1
+        optimum = runs.direct.witness
+        assert optimum
+        assert (optimum.peak, len(optimum.sittings)) == min(scores)
+        candidate = runs.progressive.result.witness
+        assert candidate
+        assert (candidate.peak, len(candidate.sittings)) in scores
+        assert verify(problem_case, candidate.sittings) == candidate
+
+
+@pytest.mark.parametrize("expire_on", [1, 2])
+def test_late_solver_reply_cannot_add_an_unverified_level(
+    monkeypatch: pytest.MonkeyPatch, expire_on: int
+) -> None:
+    from ortools.sat.python import cp_model as solver
+
+    now = 0.0
+    calls = 0
+    real = solver.CpSolver.solve
+
+    def delayed(self: solver.CpSolver, model: solver.CpModel) -> solver.CpSolverStatus:
+        nonlocal calls, now
+        calls += 1
+        result = real(self, model)
+        assert result == solver.OPTIMAL
+        if calls == expire_on:
+            now = 1.0
+        return result
+
+    monkeypatch.setattr(split, "monotonic", lambda: now)
+    monkeypatch.setattr(solver.CpSolver, "solve", delayed)
+    result = solve(problem(), seconds=1)
+    if expire_on == 1:
+        assert result.status == "unknown"
+        assert result.witness is None
+    else:
+        assert result.status == "feasible"
+        assert result.witness
+        assert result.proven == ("peak",)

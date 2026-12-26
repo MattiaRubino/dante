@@ -26,32 +26,74 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [ripristino e alle stime](#prove-ripristino), schema candidato `20261226_232`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino alla [revisione dei piani](#ricerca-piani), schema candidato `20261226_232`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 6 | 0 | 156 | 18 | 0 |
-| [Scenari AC](#profili) | 484 | 246 | 0 | 110 | 128 | 0 |
+| [Contratti C](#profili) | 180 | 6 | 0 | 157 | 17 | 0 |
+| [Scenari AC](#profili) | 484 | 258 | 0 | 106 | 120 | 0 |
 | [Varianti V](#varianti) | 50 | 22 | 0 | 24 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **274** | **2** | **297** | **150** | **0** |
+| **Chat AI** | **723** | **286** | **2** | **294** | **141** | **0** |
 | [Contratti K](#contratti-k) | 48 | 2 | 0 | 37 | 9 | 0 |
-| [Scenari PK](#scenari-pk) | 135 | 59 | 6 | 21 | 49 | 0 |
-| **Conoscenza personale** | **183** | **61** | **6** | **58** | **58** | **0** |
-| **Totale** | **906** | **335** | **8** | **355** | **208** | **0** |
+| [Scenari PK](#scenari-pk) | 135 | 60 | 6 | 21 | 48 | 0 |
+| **Conoscenza personale** | **183** | **62** | **6** | **58** | **57** | **0** |
+| **Totale** | **906** | **348** | **8** | **352** | **198** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 162 | 6 | 77 | 2 | 0 | 85 |
-| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 48 | 0 | 56 | 35 | 0 | 91 |
-| 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 58 | 0 | 60 | 61 | 0 | 121 |
+| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 49 | 0 | 56 | 34 | 0 | 90 |
+| 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 70 | 0 | 57 | 52 | 0 | 109 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 66 | 0 | 122 | 81 | 0 | 203 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 1 | 2 | 40 | 29 | 0 | 71 |
-| **Totale** | **723** | **183** | **906** | **335** | **8** | **355** | **208** | **0** | **571** |
+| **Totale** | **723** | **183** | **906** | **348** | **8** | **352** | **198** | **0** | **558** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
 **Perimetro in corso della tappa 1.** [H09](#h09), K01–04/07/09/44 e PK07–08/16–18/22–23/30, con verifica anticipata dell’isolamento di PK27 assegnato alla tappa 4. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="ricerca-piani"></a>
+### Pianificazione, revisione e vincoli di ricerca
+
+**Perimetro prima della modifica** · base `326b49e8f647e3c09e0473e3417921ddccf655eb` pulita su `codex/phase-2-ai`. G19/22/23/30 · AC11-16, AC12-06/14 e AC13-01/02/03/12/13/14/20. Il modello finito di Temporal conosce le finestre vietate ma manca il passaggio da ricerca locale a congiunta con vincoli protetti, carichi condivisi e alternative per giorni. Distinguere il limite di capacità dimostrabile da un sottoinsieme esaurito, controllare i livelli provati e la verifica indipendente. Riesaminare il calcolo su dati rettificati e il budget residuo. Preservare i limiti di V09, la separazione fra descrizione e obiettivo e l’assenza di adozione automatica. Nessuna nuova interfaccia o attivazione di politiche. Prove mirate del motore e, per la rilettura delle sessioni, PostgreSQL isolato.
+
+**Prima della prova trasversale** · AC11-16, AC12-14, K31/34, PK99. Per una simulazione interna di un obiettivo esatto occorrono scopo distinto, insieme chiuso, minuti attivi accertati e autorizzazione corrente prima e dopo il calcolo. Escludere la mediana come prescrizione. Rileggere dopo correzione fra preparazione e restituzione, perdita del permesso, cambio di calendario o di algoritmo. Una simulazione con dati passati non spiega una decisione passata. Nessun emittente pubblico, accesso storico privilegiato o scrittura.
+
+**Prima delle prove sui criteri** · AC12-04/05/06. Il calcolo per singola popolazione non distingue l’attribuzione a obiettivi indipendenti né riunisce le finestre richieste. Provare autorizzazioni per revisione, tempo personale unico, campione duplicato, mancante e finestra ancora aperta. Per i contatori distinguere letture cumulative da incrementi e richiedere basi di ripartenza esplicite. Solo valutazione interna senza nuovi produttori o effetti.
+
+**Estensione prima della prova di scadenza del solver** · AC13-13/20. Misurare il tempo al primo risultato verificato, mantenere il perimetro di esclusione delle varianti e simulare la risposta tardiva al primo e al secondo livello. Conservare solo livelli già verificati entro il termine.
+
+| Perimetro | Esito e prova riproducibile |
+| --- | --- |
+| H11–12, K31/34, PK99 | [Simulazione](../../../apps/backend/src/dante/modules/chat/recording_plan.py) e [PostgreSQL](../../../apps/backend/tests/integration/database/test_adaptation_sources.py), `test_revise_active_minute_simulation_under_current_authority`. Una seconda connessione corregge la sessione prima della restituzione. Il piano da 60 minuti decade, la nuova proposta ne richiede 75 più 10 di preparazione. Replay equivalente. Ritiro, nuovo mandato, calendario, algoritmo, soggetto o metodo incompatibile, inventario assente e pausa impediscono il riuso. In una nuova simulazione la ricerca limitata sposta la partenza di cinque minuti, senza attribuzione alla decisione passata. Nessuna traccia storica consultata. |
+| AC11-16 | `test_series_progress_distinguishes_due_sessions_and_open_evidence` con due finestre, registrazione trasferita e poi riportata indietro. Per il contributo della singola attività al traguardo esplicitamente ammesso di 120 minuti, i residui sono 75/120, 120/75, 120/85 e 85/120. Finestre di simulazione, inventari e mandati del chiamante sono sintetici. Sessioni, correzioni, permessi di accesso, riletture e solver sono reali in ambiente di prova. Il mandato descrittivo da solo non abilita la simulazione. |
+| AC12-04/05/06 | [Criteri](../../../apps/backend/src/dante/modules/intelligence/application/criteria.py) e [prove di calcolo](../../../apps/backend/tests/unit/modules/intelligence/test_session_estimates.py), `test_goal_credits_need_current_attribution_and_do_not_multiply_personal_time`, `test_cumulative_readings_require_explicit_restarts_and_same_unit` e `test_frequency_cannot_borrow_completions_from_another_window`. Attribuzione doppia con tempo personale unico. Contatore 40, 60, 75 con base zero, riavvio esplicito, rettifica frazionaria e duplicati. Minimi 1, 3 e 7 per finestra. Due periodi distinti, compreso quello privo di prova sufficiente. Nessuna attestazione di terzi o promozione automatica. |
+| C13-01/04 | [Modello a sedute](../../../apps/backend/src/dante/modules/temporal/course_plan.py) e [prove del pianificatore](../../../apps/backend/tests/unit/modules/intelligence/test_plan_verification.py). `test_split_search_matches_exhaustive_doses_across_shared_limits` confronta due ricerche con enumerazione indipendente su 108 combinazioni in tre fusi, con slot nella stessa data e limiti condivisi. `test_repair_releases_only_search_pins_and_preserves_a_protected_start`, `test_partial_grid_cannot_prove_impossibility_or_global_optimality`, `test_capacity_relaxation_is_per_civil_day_and_never_extends_partial_inventory` e `test_shared_load_across_weeks_reopens_the_neighbor_and_is_reverified` separano vincoli permanenti, griglia, capacità e portata della negazione. |
+| C13-04/07 | `test_distinct_days_survive_equal_scores_and_stale_variants_are_rejected` preserva giorni diversi, respinge un testimone superato e limita la ricerca residua. `test_secondary_feasible_solution_cannot_claim_both_objectives` usa CP-SAT reale con stato secondario degradato. `test_late_solver_reply_cannot_add_an_unverified_level` simula la scadenza con orologio controllato. `test_exhausted_repair_and_joint_budgets_are_two_unknowns` mantiene due esiti ignoti. Nessuna misura di prestazione in esercizio. |
+
+**Esecuzioni su WSL** · Prima prova del pianificatore FAIL, 9 superate e 7 fallite. Sei capacità mancanti e un confronto errato della prova con un nuovo identificativo di problema. Prima simulazione FAIL per modulo mancante. Prime prove dei criteri FAIL, 24 superate e 5 fallite per funzioni mancanti. Prima controprova sul limite di tempo FAIL a entrambi i livelli. Corretto il trattamento dei risultati tardivi. Selezioni intermedie PASS, 50 prove PostgreSQL in 156,09 s e 222 prove del motore e dei confini in 2,95 s. Corretti anche i rilievi statici su alias, tipi e formattazione.
+
+**Regressione combinata** · PASS, 272 superate in 155,22 s, inclusa la selezione su Home e PostgreSQL isolato, in `apps/backend`. Gruppi sovrapposti, non sommare. Log locale ignorato `temp/p13combined.log`. Comando riproducibile nel candidato del commit che introduce questa voce.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/unit/modules/intelligence/test_plan_verification.py \
+  tests/unit/modules/intelligence/test_session_estimates.py \
+  tests/unit/modules/intelligence/test_alternative_order.py \
+  tests/unit/modules/intelligence/test_choice_evidence.py \
+  tests/unit/modules/intelligence/test_memory_rules.py \
+  tests/unit/modules/intelligence/test_private_read_policy.py \
+  tests/test_candidate_solver.py \
+  tests/unit/test_architecture_boundaries.py \
+  tests/integration/database/test_adaptation_sources.py \
+  tests/integration/database/test_occurrence_adoption.py \
+  tests/integration/database/test_home_chat.py::test_home_presentation_proves_one_surface_without_approving_or_reading
+```
+
+**Controlli e limiti** · Ruff e formato sui sei file Python, mypy su 719 sorgenti, 589 nomi, registro 591/591 e integrità strutturale PASS. Nessuna modifica di interfaccia, client, API pubblica o schema. Simulazioni interne, con autorizzazione da chiamante di prova. Restano separati l’emittente operativo, il confronto esteso nella chat, i metodi ulteriori, la revisione storica generale, il benchmark di C13-07 e PK123. Il 403 precedente resta sotto osservazione. Modello esterno NOT_RUN, il calcolo usa dati Temporal e CP-SAT. E2E e B14 globale NOT_RUN.
+
+**Saldo** · 12 scenari AI e PK99 verificati, nessuna riapertura o aggiunta al censimento. Da 335 a 348 su 906. Nessuna chiusura implicita dei contratti o delle tappe superiori.
 
 <a id="prove-ripristino"></a>
 ### Ripristino della scelta e revisione delle misure
@@ -1682,7 +1724,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC11-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-04 | VERIFIED | [B10](#esito-b10) · Scelta indistinguibile dalla posizione, ordine neutro. |
 | [AC11-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-04 | VERIFIED | [B10](#esito-b10) · Costo prioritario diverso, profilo non consultato. |
 | [AC11-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-04 | VERIFIED | [B10](#esito-b10) · Terza classe esclusa prima di qualsiasi confronto a coppie. |
-| [AC11-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-05 | IN PROGRESS | [Ripristino e misure](#prove-ripristino) · Entrambe le letture decadono e sono ricalcolate dopo il cambio di settimana. Da verificare la rigenerazione delle proposte dipendenti su orizzonti estesi. |
+| [AC11-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-05 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Trasferimento tra settimane e ritorno con pausa. Entrambe le proiezioni e i residui autorizzati ricalcolati su registrazioni correnti. |
 | [AC11-17](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-05 | VERIFIED | [B10](#esito-b10) · Regime e data di decorrenza escludono la base precedente. |
 | [AC11-18](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-05 | VERIFIED | [B10](#esito-b10) · Revoca tardiva, generazione diversa e ritorno a neutro. |
 | [AC11-19](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac11) | C11-06 | IN PROGRESS | [B10](#esito-b10) · Copie e suggerimenti esclusi dalle scelte. Scoperta di interessi non abilitata. |
@@ -1696,18 +1738,18 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C12-01 · Identità del criterio e base di calcolo](../../architecture/ai/43-low-level-design/12-criteri.md#c12-01) | [G19](componenti.md#g19) | IN PROGRESS | [B10](#esito-b10) · Identità della popolazione, unità e revisioni. [B11](#esito-b11) copre due modelli finiti. Resta il caso generale. |
-| [C12-02 · Risultati per famiglia](../../architecture/ai/43-low-level-design/12-criteri.md#c12-02) | [G19](componenti.md#g19) | IN PROGRESS | [B10](#esito-b10) · Frequenza e lavoro attivo. Altre forme non qualificate. |
+| [C12-01 · Identità del criterio e base di calcolo](../../architecture/ai/43-low-level-design/12-criteri.md#c12-01) | [G19](componenti.md#g19) | IN PROGRESS | [Ricerca e revisione](#ricerca-piani) · Attribuzioni e correzioni per revisione. Resta la selezione generale del criterio storico. |
+| [C12-02 · Risultati per famiglia](../../architecture/ai/43-low-level-design/12-criteri.md#c12-02) | [G19](componenti.md#g19) | IN PROGRESS | [Ricerca e revisione](#ricerca-piani) · Contatori e frequenza per finestra nel valutatore interno. Restano mantenimento, prerequisiti e confronto qualitativo. |
 | [C12-03 · Informazione mancante e domanda minima](../../architecture/ai/43-low-level-design/12-criteri.md#c12-03) | [G07](componenti.md#g07) | IN PROGRESS | [B10](#esito-b10) · Limiti esatti, residuo e astensione. Domanda discriminante per metodi ulteriori non attiva nel profilo [B11](#esito-b11). |
-| [C12-04 · Passaggio al pianificatore e ritorno](../../architecture/ai/43-low-level-design/12-criteri.md#c12-04) | [G23](componenti.md#g23) | IN PROGRESS | [B11](#esito-b11) · Problema settimanale, conclusioni su copertura finita, verifica e rivalidazione. Metodi ulteriori esclusi. |
+| [C12-04 · Passaggio al pianificatore e ritorno](../../architecture/ai/43-low-level-design/12-criteri.md#c12-04) | [G23](componenti.md#g23) | IN PROGRESS | [Ricerca e revisione](#ricerca-piani) · Residuo di minuti attivi e nuova verifica della base prima della consegna. Restano gli altri metodi e i produttori operativi. |
 | [C12-05 · Ordinamento e sensibilità](../../architecture/ai/43-low-level-design/12-criteri.md#c12-05) | [G19](componenti.md#g19) | IN PROGRESS | [B10](#esito-b10) · Dominanza robusta, ordine lessicografico e gruppi espliciti. [B11](#esito-b11) controlla le alternative settimanali. |
 | [C12-06 · Pubblicazione e revisione dell’esito](../../architecture/ai/43-low-level-design/12-criteri.md#c12-06) | [G23](componenti.md#g23) | IN PROGRESS | [B11](#esito-b11) · Numero della proposta, impronta, revisione e singola istanza. Nessuna riparazione automatica dopo una modifica. |
 | [AC12-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-01 | IN PROGRESS | [B10](#esito-b10) · Ottanta residui contro centoventi aggiuntivi. Resta il chiarimento per il corso in linguaggio libero, escluso dal profilo [B11](#esito-b11). |
 | [AC12-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-01 | VERIFIED | [B10](#esito-b10) · Stessa identità contata una volta, nessun accorpamento per somiglianza. |
 | [AC12-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-01 | TODO | — |
-| [AC12-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-01 | IN PROGRESS | [B10](#esito-b10) · Unione del tempo personale, attribuzione a obiettivi distinti ancora da verificare. |
-| [AC12-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | TODO | — |
-| [AC12-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | TODO | — |
+| [AC12-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-01 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Due obiettivi autorizzati sulla stessa revisione. Trenta minuti per ciascuno, trenta personali. Rettifica e ritiro invalidano le attribuzioni. |
+| [AC12-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Differenze cumulative esatte, ripartenza attestata, correzioni fuori ordine e rifiuto di unità diverse. |
+| [AC12-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Soglia autonoma per ogni finestra. Zero accertato distinto da campione omesso, aperto o senza denominatore. |
 | [AC12-07](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | TODO | — |
 | [AC12-08](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | TODO | — |
 | [AC12-09](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-02 | TODO | — |
@@ -1715,7 +1757,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC12-11](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-03 | IN PROGRESS | [B10](#esito-b10) · Soglia sette aperta senza accettazione implicita. Autorità scolastica non simulata. |
 | [AC12-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-03 | VERIFIED | [B10](#esito-b10) · Soglia otto esclusa a finestra chiusa. |
 | [AC12-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-03 | VERIFIED | [B10](#esito-b10) · Valori discreti 2 e 4 non attestano 3. |
-| [AC12-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-04 | TODO | — |
+| [AC12-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-04 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Una pausa sopravvenuta cambia il residuo da 60 a 75 minuti. Scarto e nuova ricerca sul tempo residuo, senza trasferire l’autorità. |
 | [AC12-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-04 | VERIFIED | [B10](#esito-b10) · Piano con venti minuti residui tenuto separato. |
 | [AC12-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-05 | VERIFIED | [B10](#esito-b10) · Priorità alla sera libera e al tempo occupato invertono la preferenza. |
 | [AC12-17](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac12) | C12-05 | VERIFIED | [Ripristino e misure](#prove-ripristino) · Tre scale fisse, due priorità e tutte le permutazioni con estremi esterni. Costi e ordine relativo invariati. |
@@ -1731,16 +1773,16 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C13-01 · Problema immutabile e controllo di completezza](../../architecture/ai/43-low-level-design/13-piani.md#c13-01) | [G23](componenti.md#g23) | IN PROGRESS | [B11](#esito-b11) · Base immutabile e completezza dichiarata per il corso. Calendarizzazione settimanale circoscritta a un titolare. |
+| [C13-01 · Problema immutabile e controllo di completezza](../../architecture/ai/43-low-level-design/13-piani.md#c13-01) | [G23](componenti.md#g23) | IN PROGRESS | [Ricerca e revisione](#ricerca-piani) · Problema finito, blocchi, copertura locale e limite rilassato. Restano risorse e metodi ulteriori. |
 | [C13-02 · Tempo e disponibilità](../../architecture/ai/43-low-level-design/13-piani.md#c13-02) | [G21](componenti.md#g21) | IN PROGRESS | [B06](#esito-b06) · Intervalli personali, estremi assoluti, ora doppia e margini fissi. Regole di viaggio e risorse ulteriori non attive. |
 | [C13-03 · Modello verificabile delle due ore](../../architecture/ai/43-low-level-design/13-piani.md#c13-03) | [G22](componenti.md#g22) | VERIFIED | [B11](#esito-b11) · Tre sedute e alternativa a due, divieto serale, preparazione e soglia dei cinque minuti. |
-| [C13-04 · Ricerca, stabilità e varianti](../../architecture/ai/43-low-level-design/13-piani.md#c13-04) | [G22](componenti.md#g22) | IN PROGRESS | [B11](#esito-b11) · Ricerca congiunta, budget, confronto di orari e giorni liberi. Non attivi orizzonti lunghi o ricerca di quartiere. |
+| [C13-04 · Ricerca, stabilità e varianti](../../architecture/ai/43-low-level-design/13-piani.md#c13-04) | [G22](componenti.md#g22) | IN PROGRESS | [Ricerca e revisione](#ricerca-piani) · Espansione locale, limiti condivisi, varianti e livelli provati nel modello a sedute. Restano il grafo generale e gli orizzonti aggregati. |
 | [C13-05 · «Solo se indispensabile»](../../architecture/ai/43-low-level-design/13-piani.md#c13-05) | [G23](componenti.md#g23) | IN PROGRESS | [B11](#esito-b11) · [B06](#esito-b06) e CP-SAT distinguono immobilità del calendario, X fisso e orario escluso. [Home settimanale](#completamento) ora collega la condizione per una sola attività semplice o una singola istanza materializzata. Nessun comando condizionale libero. |
 | [C13-06 · Verifica indipendente e adozione](../../architecture/ai/43-low-level-design/13-piani.md#c13-06) | [G23](componenti.md#g23) | IN PROGRESS | [B11](#esito-b11) · Verifica della settimana e comando su istanza singola materializzata. Modifiche multi-istanza non ammesse da questo ingresso. |
-| [C13-07 · Confronto tecnico residuo](../../architecture/ai/43-low-level-design/13-piani.md#c13-07) | [G30](componenti.md#g30) | TODO | — |
-| [AC13-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | TODO | — |
-| [AC13-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | IN PROGRESS | [B11](#esito-b11) · CP-SAT ammette 10:07. Nessuna prova negativa ricavata da griglia ridotta. |
-| [AC13-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | TODO | — |
+| [C13-07 · Confronto tecnico residuo](../../architecture/ai/43-low-level-design/13-piani.md#c13-07) | [G30](componenti.md#g30) | IN PROGRESS | [Ricerca e revisione](#ricerca-piani) · Stesso motore e budget per due ricerche, primo testimone verificato e confronto esaustivo. Restano benchmark estesi, spostamenti ed eccezioni operative. |
+| [AC13-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Collocazione e durata protette anche durante espansione. Si libera soltanto il fissaggio temporaneo. |
+| [AC13-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · La griglia ristretta fallisce. La ricerca estesa conserva la partenza alle 10.07. |
+| [AC13-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Capacità superiore dimostrata per giorno civile. La negazione richiede inventario completo. Controllo esaustivo su istanze piccole. |
 | [AC13-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | VERIFIED | [B06](#esito-b06) · Impegno iniziato prima della mezzanotte, 30 minuti residui e prima partenza esatta. |
 | [AC13-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | VERIFIED | [B06](#esito-b06) · Ora doppia, risoluzione esplicita, partenza Roma, arrivo UTC e durata reale. |
 | [AC13-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-02 | IN PROGRESS | [B06](#esito-b06) · Adiacenza consentita a margine nullo. Con 15 minuti obbligatori il blocco non entra. [B11](#esito-b11) copre margini fissi. Restano i trasferimenti dipendenti dalla sequenza. |
@@ -1749,15 +1791,15 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC13-09](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-03 | VERIFIED | [B11](#esito-b11) · Con preparazione 15 occorrono altri cinque minuti. Distribuzione 55, 35, 30. |
 | [AC13-10](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-03 | VERIFIED | [B11](#esito-b11) · Due sedute obbligatorie non possono essere sostituite da tre. |
 | [AC13-11](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-03 | IN PROGRESS | [B11](#esito-b11) · Il verificatore respinge il predecessore assente. Preparazione opzionale separata non attiva. |
-| [AC13-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | TODO | — |
-| [AC13-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | TODO | — |
-| [AC13-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | IN PROGRESS | [B11](#esito-b11) · [B10](#esito-b10) conserva a parità di merito la scelta fra giorni diversi. Il generatore B11 confronta anche le date libere. Resta la diversificazione estesa. |
+| [AC13-12](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Il carico condiviso fra settimane impone la riapertura di una data. Verificatore indipendente e confronto con inventario parziale. |
+| [AC13-13](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Al secondo livello FEASIBLE o oltre termine resta dimostrato solo il picco minimo. |
+| [AC13-14](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-04 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Varianti a identico punteggio con date diverse. Esclusione per insieme di date, senza duplicare finestre dello stesso giorno. |
 | [AC13-15](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | VERIFIED | [B11](#esito-b11) · [B06](#esito-b06) e CP-SAT. Occorre un cambiamento, ma Y può muoversi lasciando X fermo. |
 | [AC13-16](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | VERIFIED | [B11](#esito-b11) · [B06](#esito-b06) ed esclusione della destinazione precisa. X necessario con più orari ammessi. |
 | [AC13-17](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-05 | VERIFIED | [B11](#esito-b11) · 25 minuti più 10 di margine non entrano nei 30 disponibili. Senza margine 25 entrano, 40 no. |
 | [AC13-18](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-06 | IN PROGRESS | [B11](#esito-b11) · Sessione sopraggiunta sulla singola istanza. Questa e successive escluse. |
 | [AC13-19](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-06 | TODO | — |
-| [AC13-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-07 | TODO | — |
+| [AC13-20](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-07 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Due budget esauriti, due risposte inconcludenti. Nessuna impossibilità derivata dal confronto. |
 
 <a id="h14"></a>
 
@@ -2475,10 +2517,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 | ID e fonte | Tappa | Stato | Contratto | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
-| [K31](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | IN PROGRESS | Coordinate di una lettura | [Regole](#pk-regole) | Esplicitare tempo di validità, conoscenza e diritti correnti nella lettura trasversale e nella simulazione. |
+| [K31](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | IN PROGRESS | Coordinate di una lettura | [Regole](#pk-regole) | [Ricerca e revisione](#ricerca-piani) · Simulazione con conoscenza e permessi correnti. Rimane la lettura delle revisioni storiche su più produttori. |
 | [K32](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | VERIFIED | Applicare il risolutore competente | [Regole](#pk-regole) | [Consegna e misure](#ritiro-finestre) · Livelli per campo e data, sostituzione breve, scadenza, divieti, maschera, durata variabile o mancante e ripiego esplicito. |
 | [K33](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | TODO | Rettificare un tratto | [Regole](#pk-regole) | Dimostrare la rettifica del solo tratto interessato, conservando i due lati e la storia lecita. |
-| [K34](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | IN PROGRESS | Invalidare la regione effettivamente toccata | [Routine](#pk-routine) | [Ripristino e misure](#prove-ripristino) · Verificate vecchie e nuove coordinate, settimane, mese e finestra mobile. Resta l’invalidazione trasversale dei gruppi. |
+| [K34](../../architecture/personal-knowledge/46-personal-knowledge-lld/09-tempo.md) | 2 | IN PROGRESS | Invalidare la regione effettivamente toccata | [Routine](#pk-routine) | [Ricerca e revisione](#ricerca-piani) · Due finestre e proposte dipendenti ricalcolate sullo scopo autorizzato. Resta l’invalidazione trasversale dei gruppi. |
 
 #### K35 · Apprendimento
 
@@ -2625,7 +2667,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [PK96](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | VERIFIED | K32 | [Regole](#pk-regole) | [Consegna e misure](#ritiro-finestre) · Richiesta di durata tra 45 e 30 o dato mancante e 30. Esplicitare 40 consente la simulazione senza mutare il profilo. |
 | [PK97](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | VERIFIED | K31 | [Tempi](#pk-tempi) | [Consegna e misure](#ritiro-finestre) · Roma 2026 e 2027, 23 e 25 ore. Chiarimento bilingue per la domanda, politica della serie distinta. |
 | [PK98](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | VERIFIED | K34 | [Stime](#pk-stime) | [Ripristino e misure](#prove-ripristino) · Rettifica nei due versi, scadenza esatta e limiti del permesso verificati separatamente. |
-| [PK99](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | TODO | K31/34 | [Regole](#pk-regole) | Traccia scaduta · Distinguere simulazione con algoritmo nuovo e decisione storica attestabile. |
+| [PK99](../../architecture/personal-knowledge/47-personal-knowledge-integration/06-prove.md) | 2 | VERIFIED | K31/34 | [Regole](#pk-regole) | [Ricerca e revisione](#ricerca-piani) · Senza traccia storica riutilizzabile il nuovo calcolo è una simulazione esplicita, anche se la diversa ricerca cambia la partenza. |
 
 #### PK100 · Apprendimento e gestione
 

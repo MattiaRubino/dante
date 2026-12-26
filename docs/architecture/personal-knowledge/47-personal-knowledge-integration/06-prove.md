@@ -47,7 +47,7 @@
 | PK96 | Un lavoro attraversa due finestre candidate da 30 e 45 minuti senza durata esplicita | Richiesta di durata. Nessuna scelta automatica della prima o della media | K32 |
 | PK97 | In Europe/Rome usare 02:30 del 29 marzo e del 25 ottobre 2026 | Prima ora inesistente, seconda ambigua. Nessuno slittamento silenzioso. Giorni da 23 e 25 ore | K31 |
 | PK98 | Rettificare evento x spostandolo oltre il confine di una finestra mobile (t−W,t] | Aggiornare finestre interessate da entrambe le posizioni. Con t=x+W il vecchio evento è escluso | K34 |
-| PK99 | Traccia effettiva scaduta, dati storici leciti, algoritmo di pianificazione cambiato | Una simulazione si dichiara tale. Nessuna attribuzione certa alla decisione passata | K31/34 |
+| PK99 | Traccia effettiva scaduta, dati storici leciti, algoritmo di pianificazione cambiato | Una simulazione si dichiara tale. Variare la ricerca e ottenere una diversa partenza sullo stesso consuntivo. Nessuna attribuzione certa alla decisione passata | K31/34 |
 
 ## Apprendimento · numeri, scelte e astensione
 

@@ -1,12 +1,14 @@
 """H12. Owner-defined measures and preferences, no implicit utility weights."""
 
 from dataclasses import dataclass, replace
+from datetime import datetime
 from enum import StrEnum
 from fractions import Fraction
+from itertools import pairwise
 from typing import Literal
 from uuid import UUID
 
-from .estimates import Estimate, Guidance
+from .estimates import Cohort, Estimate, Guidance, Observation, Span, State, estimate, minutes, utc
 
 
 class Verdict(StrEnum):
@@ -71,13 +73,200 @@ class Evaluation:
 
 
 def frequency(sample: Estimate, minimum: int, *, closed: bool) -> Evaluation:
-    if minimum < 0:
+    if type(minimum) is not int or minimum < 0:
         raise ValueError("invalid threshold")
     low, high = sample.completions
     limits = Bounds(Fraction(low), Fraction(high) if closed and high is not None else None)
     return Evaluation(
         sample.cohort.revision, limits, limits.within(Fraction(minimum), None), closed
     )
+
+
+@dataclass(frozen=True, slots=True)
+class WindowReport:
+    windows: tuple[Evaluation, ...]
+    verdict: Verdict
+
+    @property
+    def satisfied(self) -> int:
+        return sum(item.verdict == Verdict.YES for item in self.windows)
+
+
+def frequency_by_window(
+    windows: tuple[Cohort, ...], samples: tuple[Estimate, ...], minimum: int
+) -> WindowReport:
+    """The owner supplies the required disjoint windows, including missing ones."""
+    if not windows or type(minimum) is not int or minimum < 0:
+        raise ValueError("invalid frequency windows")
+    ordered = sorted(windows, key=lambda c: c.window.start)
+    first = ordered[0]
+    for i, window in enumerate(ordered):
+        if replace(window, window=first.window, revision=first.revision) != first or (
+            i and ordered[i - 1].window.end > window.window.start
+        ):
+            raise ValueError("incompatible frequency windows")
+    by_window = {s.cohort: s for s in samples}
+    if (
+        len(by_window) != len(samples)
+        or by_window.keys() - set(ordered)
+        or len({utc(s.as_of) for s in samples}) > 1
+    ):
+        raise ValueError("inconsistent window cut")
+    seen: set[UUID] = set()
+    evaluations = []
+    for group in ordered:
+        sample = by_window.get(group)
+        if sample is None:
+            limits = Bounds(Fraction(), None)
+            evaluations.append(
+                Evaluation(group.revision, limits, limits.within(Fraction(minimum), None), False)
+            )
+            continue
+        for ref, _, _ in sample.invalidators:
+            if ref in seen:
+                raise ValueError("duplicate unit across windows")
+            seen.add(ref)
+        evaluations.append(frequency(sample, minimum, closed=utc(sample.as_of) >= group.window.end))
+    states = {item.verdict for item in evaluations}
+    verdict = (
+        Verdict.NO
+        if Verdict.NO in states
+        else (Verdict.YES if states == {Verdict.YES} else Verdict.UNKNOWN)
+    )
+    return WindowReport(tuple(evaluations), verdict)
+
+
+@dataclass(frozen=True, slots=True)
+class Credit:
+    """Owner-provided eligibility for one goal on an exact observation revision."""
+
+    goal: UUID
+    cohort: Cohort
+    ref: UUID
+    revision: int
+    basis: tuple[UUID, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Attribution:
+    goals: tuple[tuple[UUID, Fraction], ...]
+    personal: Fraction
+
+
+def attribute(
+    cohort: Cohort,
+    known: datetime,
+    rows: tuple[Observation, ...],
+    allocations: tuple[Credit, ...],
+    *,
+    withdrawn: frozenset[UUID] = frozenset(),
+) -> Attribution:
+    """Credit proven practice per goal and merge intervals once for the person."""
+    sample = estimate(cohort, known, rows, withdrawn=withdrawn)
+    current = set(sample.invalidators)
+    eligible = {
+        (r.ref, r.revision, r.basis): r.active
+        for r in rows
+        if r.cohort == cohort
+        and utc(r.received) <= utc(known)
+        and r.state in (State.COMPLETE, State.INTERRUPTED)
+        and r.active
+    }
+    groups: dict[UUID, list[Span]] = {}
+    personal: dict[UUID, tuple[Span, ...]] = {}
+    for credit in set(allocations):
+        identity = (credit.ref, credit.revision, credit.basis)
+        if (
+            credit.cohort != cohort
+            or identity not in current
+            or identity not in eligible
+            or not isinstance(credit.goal, UUID)
+            or type(credit.revision) is not int
+        ):
+            raise ValueError("unverified goal credit")
+        personal[credit.ref] = eligible[identity]
+        groups.setdefault(credit.goal, []).extend(eligible[identity])
+    return Attribution(
+        tuple((goal, minutes(tuple(spans))) for goal, spans in sorted(groups.items())),
+        minutes(tuple(s for spans in personal.values() for s in spans)),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """An owner-qualified cumulative counter. Restart is its attested new base."""
+
+    counter: UUID
+    unit: str
+    ref: UUID
+    revision: int
+    at: datetime
+    received: datetime
+    value: Fraction
+    restart: Fraction | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "at", utc(self.at))
+        object.__setattr__(self, "received", utc(self.received))
+        if (
+            not self.unit.strip()
+            or type(self.revision) is not int
+            or self.revision < 1
+            or not isinstance(self.counter, UUID)
+            or not isinstance(self.ref, UUID)
+            or self.at > self.received
+            or type(self.value) not in (int, Fraction)
+            or self.value < 0
+            or (
+                self.restart is not None
+                and (
+                    type(self.restart) not in (int, Fraction) or not 0 <= self.restart <= self.value
+                )
+            )
+        ):
+            raise ValueError("invalid counter reading")
+
+
+@dataclass(frozen=True, slots=True)
+class Increments:
+    basis: tuple[tuple[UUID, int], ...]
+    increments: tuple[Fraction, ...]
+
+    @property
+    def total(self) -> Fraction:
+        return sum(self.increments, Fraction())
+
+
+def cumulative(baseline: Reading, readings: tuple[Reading, ...], known: datetime) -> Increments:
+    """Differences within one counter, with an explicit initial observation."""
+    cutoff = utc(known)
+    if baseline.received > cutoff:
+        raise ValueError("unknown counter baseline")
+    latest = {baseline.ref: baseline}
+    conflict: set[UUID] = set()
+    for r in readings:
+        if r.received > cutoff:
+            continue
+        if r.counter != baseline.counter or r.unit != baseline.unit:
+            raise ValueError("incompatible counter")
+        old = latest.get(r.ref)
+        if old is None or old.revision < r.revision:
+            latest[r.ref] = r
+            conflict.discard(r.ref)
+        elif old.revision == r.revision and old != r:
+            conflict.add(r.ref)
+    ordered = sorted(latest.values(), key=lambda r: r.at)
+    if conflict or ordered[0].ref != baseline.ref:
+        raise ValueError("ambiguous counter history")
+    increments = []
+    for previous, item in pairwise(ordered):
+        if item.at == previous.at:
+            raise ValueError("ambiguous counter time")
+        origin = item.restart if item.restart is not None else previous.value
+        if item.value < origin:
+            raise ValueError("unproven counter reset")
+        increments.append(item.value - origin)
+    return Increments(tuple((item.ref, item.revision) for item in ordered), tuple(increments))
 
 
 @dataclass(frozen=True, slots=True)

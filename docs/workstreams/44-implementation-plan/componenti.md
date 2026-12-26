@@ -522,6 +522,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 [Ripristino e misure](registro.md#prove-ripristino). Il costruttore degli identificativi in [week_intent](../../../apps/backend/src/dante/modules/intelligence/application/week_intent.py) è condiviso fra anteprima, presentazione e verifica della coppia in [period_choices](../../../apps/backend/src/dante/modules/memory/period_choices.py). Il [confronto interno](../../../apps/backend/src/dante/modules/intelligence/application/adaptation_review.py) mantiene separati gli esiti di durata e gli accordi E2. Nessuna adozione automatica.
 
+[Revisione dei piani](registro.md#ricerca-piani). Il [valutatore](../../../apps/backend/src/dante/modules/intelligence/application/criteria.py) applica le attribuzioni autorizzate per obiettivo e revisione, le differenze di contatori e i minimi per finestra. Per simulare il residuo esatto la [regia](../../../apps/backend/src/dante/modules/chat/recording_plan.py) richiede una decisione distinta dal permesso di lettura. Il calcolo avviene fuori dalla transazione. Una seconda lettura può invalidarlo. Nessuna simulazione autorizza scritture.
+
 Scelta numerata e fatti di esecuzione non provano libertà o presentazione di tutte le alternative.
 
 **Intervento** — E0 contesto, E1 stime con copertura, E2 spareggio reversibile fra alternative comparabili. Separare metodo, risultato e implementazione. Includere coorti, sensibilità e revisione.
@@ -581,6 +583,8 @@ Letture giornaliere e di sessione, controlli locali su orari e occupazioni. La m
 [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [B11](blocchi.md#b11)
 
 **Perimetro** — `T/week_solver.py, plan_candidate_solver.py, C/week.py snapshot/preview/confirm`
+
+Il [modello a sedute](../../../apps/backend/src/dante/modules/temporal/course_plan.py) distingue vincoli permanenti, ricerca ristretta e congiunta, capacità massima per data civile e varianti su insiemi distinti di date. Il [confronto](registro.md#ricerca-piani) usa la stessa base e lo stesso limite temporale per ciascun metodo. L’anteprima settimanale in Home mantiene il proprio contratto.
 
 Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e carico. Il solver settimanale distingue ottimo, infattibilità e ricerca incompleta.
 

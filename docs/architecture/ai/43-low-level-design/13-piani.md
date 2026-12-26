@@ -25,6 +25,8 @@ Prima della compilazione controllare identità, estremi, unità, domini vuoti, r
 - **Ristretta.** Si esplora un sottoinsieme, per esempio una griglia di 15 minuti o un giorno congelato per convenienza. Una soluzione valida è un testimone. Un esito negativo non basta per il problema completo.
 - **Non classificabile.** Vincoli mancanti insieme a restrizioni arbitrarie possono produrre entrambi gli errori. Nessuna dimostrazione globale. Solo i risultati positivi integralmente verificabili per il perimetro reale sono presentabili.
 
+Nel [modello finito](../../../../apps/backend/src/dante/modules/temporal/course_plan.py) un limite superiore si ottiene ignorando i blocchi di orario e i massimali condivisi. Per ciascuna data civile prendere al massimo la migliore capacità consentita, sottratta la preparazione e rispettati minimo e massimo. Se il numero di sedute è fissato, sommare al più quel numero di capacità maggiori. Ogni soluzione reale usa al massimo una seduta per data. Solo un inventario completo con limite inferiore alla dose richiesta prova l’impossibilità per questa via.
+
 Le proprietà valgono sulla proiezione delle soluzioni nella stessa semantica. Un vincolo rilassato più un altro ristretto non si compensano. Per provare un ottimo è possibile combinare un limite valido del rilassamento con una soluzione reale dello stesso valore, sullo stesso obiettivo.
 
 <a id="c13-02"></a>
@@ -60,6 +62,10 @@ Per ogni finestra i di ampiezza Wᵢ introdurre presenza binaria yᵢ, minuti at
 <a id="c13-04"></a>
 
 ## C13-04 · Ricerca, stabilità e varianti
+
+Nel profilo a sedute `Problem.fixed` conserva la collocazione, la dose e la ragione del blocco. `Neighborhood` contiene solo fissaggi temporanei ed eventuali partenze esplorabili. Per una riparazione di fattibilità, accettare il testimone locale verificato o riaprire l’intero problema nel tempo restante. I massimali di lavoro attivo tra insiemi di slot restano vincolanti in entrambe le ricerche. Il verificatore ricontrolla collocazioni, dosi e massimali.
+
+La ricerca di varianti esclude le combinazioni di date civili già verificate sul medesimo problema. Conservare nel risultato le combinazioni escluse per circoscrivere anche un esito negativo. Rilevare il tempo al primo testimone verificato. Se il termine scade prima della validazione del secondo livello, mantenere il primo testimone valido con i soli livelli provati.
 
 1. Costruire il grafo di dipendenze attraverso sovrapposizioni possibili, precedenze, risorse, limiti condivisi, scadenze e obiettivi. Anche due giorni disgiunti sono collegati da un massimo settimanale. Espandere dal cambiamento fino ai confini verificabili.
 2. Congelare i divieti reali per ogni variante. Marcare separatamente le decisioni bloccate provvisoriamente per risparmiare ricerca. Compilare e tentare la riparazione. Se manca un testimone o il costo supera la soglia richiesta, riaprire legami di confine e poi il problema congiunto entro il budget. Un conflitto locale non autorizza automaticamente un cambio di metodo.
