@@ -715,6 +715,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 *profiles,
                 "inverse",
                 "misbound",
+                "wrong-target-scope",
                 "lost-condition",
                 "wrong-revision",
                 "lost-revision",
@@ -1182,7 +1183,7 @@ async def test_structured_delivery(
         )
         kind = Profile.AVAILABILITY
         roles = "forbid_move day ask duration continuous window_start window_end"
-    if case in {"early", "lost-condition"}:
+    if case in {"early", "lost-condition", "wrong-target-scope"}:
         query = (
             f"Do not change the series, if still free, at 11:30, could you reschedule just Inglese on {NEXT}, just show me what would change?"
             if en
@@ -1327,6 +1328,9 @@ async def test_structured_delivery(
             anchors.pop()
         if case == "preview":
             assert anchors.pop()["role"] == "preview_only"
+        if case == "wrong-target-scope":
+            (target_part,) = (a for a in anchors if a["role"] == "target")
+            target_part["applies_to"] = "both"
         if case == "lost-condition":
             assert anchors.pop(1)["role"] == "only_if_free"
         if case == "series":
@@ -1481,6 +1485,7 @@ async def test_structured_delivery(
                 "no-link": Signal.P2_INVALID,
                 "demoted": Signal.P2_INVALID,
                 "transferred": Signal.P2_INVALID,
+                "wrong-target-scope": Signal.P2_INVALID,
                 "lost-condition": Signal.P2_INVALID,
                 "series": Signal.P2_INVALID,
                 "rollback": Signal.P2_CONFLICT,

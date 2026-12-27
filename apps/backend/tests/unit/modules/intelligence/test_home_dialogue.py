@@ -1284,6 +1284,20 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
             "home-interpret-single_move_interpretation_v1-en-4",
         ),
         (
+            "home-interpret-single_move_interpretation_v1-it-5",
+            "b4b080f1d57633716909376c085e33cc79201dc04c37f688691fa3f94600bc95",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-it-5",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-en-5",
+            "3cb0e2b30f62031df0ed4df136c1dff69cad5aafd946f0a1968dc4d7f61d7e4a",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-en-5",
+        ),
+        (
             "home-interpret-availability_watch_v1-it-1",
             "db4b2448560e95ba66bd1f387fcf635d2822480ab31181aa84a1dcbfefad28a4",
             "standard-short-2026-12-19-luna",
