@@ -26,7 +26,7 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino a [esito del Profilo](#esito-profilo), schema candidato `20261227_235`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino a [versioni delle fonti](#versioni-incrociate), schema candidato `20261227_235`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -82,6 +82,36 @@ cd ../.. && pnpm --filter @dante/api-client typecheck && pnpm --filter @dante/ap
 ```
 
 **Avanzamento.** K42 verificato per il Profilo Web approvato. Conoscenza personale 174/183, Chat AI 308/723, insieme 482/906. Restano K02/10/12/16/29/30/39 e i due rinvii PK112/115.
+
+<a id="versioni-incrociate"></a>
+
+### Versioni delle fonti alla consegna
+
+**Avvio K02 sulle misure incrociate.** Base `742c468aa89fcdd0b56c32e9d83a0e850436ed80`. In `test_adaptation_sources.py` variare singolarmente destinatario, stato del produttore delle parti, revisione dell’obiettivo e base Temporal prima della consegna. L’autorità del lettore congiunto non sostituisce le autorità originarie. Una correzione tardiva o un ritiro devono fermare la consegna anche a decisione aggregata invariata. Verificare che un’esclusione non richieda la fonte esclusa. K02 resta aperto per gli altri produttori.
+
+**Esito parziale K02 sul codice `1263fd49813023406d28c135465cdfc1c7751033`.** Il controllo iniziale ha accettato due letture dopo il ritiro del permesso delle parti. Corretto il lettore congiunto. Un cambio di decisione del produttore o di inventario ferma l’uso anche se campo e unità coincidono. Le prove modificano una sola revisione di osservazione o valutazione e correggono il risultato in PostgreSQL nel secondo controllo. La prova di ritiro cambia il riscontro del solo produttore delle parti prima della consegna. L’autorità congiunta rimane identica. Una singola dimensione ammessa resta consultabile, escludendo entrambe non si leggono le parti.
+
+| Fonte | Consumatore verificato | Prova e limite |
+|---|---|---|
+| Temporal, registrazioni e obiettivi | Lettore privato `memory/progress.py` | Stato personale bloccato, versioni distinte, scadenza, correzione a consegna avviata. PostgreSQL di prova con le funzioni native. Il contratto congiunto è esercitato da `test_adaptation_sources.py`. Nessun nuovo intento libero in Home |
+| Parti di una misura | `memory/measurements.py` e lettore congiunto | Inventario, permesso, rettifica, ritiro e valori discordanti. Produttore simulato. Nessuna connessione reale ai Mondi |
+| Dichiarazioni autonome e origine facoltativa | Profilo, letture personali e spiegazioni ammesse | Regressioni su due sessioni, ritiro, origine non disponibile, cancellazione e correzione. Non equivalgono alla verifica di ogni combinazione di proprietari |
+| Permesso salute e vincoli protetti | Controlli interni e proiezioni autorizzate | Dati sintetici. Nessuna classificazione esterna. Restano i limiti di D5 |
+
+**Riproduzione.** WSL, ambiente backend isolato da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov`. Log sotto `temp/`. I sottoinsiemi si sovrappongono.
+
+- `tests/integration/database/test_adaptation_sources.py -k "objective_result_is or series_progress_distinguishes or series_read_rechecks"` 2 FAIL e 3 PASS prima della correzione (`joint_red15.log`), poi 5 PASS (`joint_green15.log`).
+- `tests/integration/database/test_adaptation_sources.py` 41 PASS su PostgreSQL (`joint_full15.log`), incluse le controprove aggiunte su politica a inventario invariato e dimensioni ammesse separatamente.
+- `tests/integration/database/test_personal_memory.py -k "provenance or origin or source or optional_reads or protected or independent or rollback or owner_and or profile_cursor or live_branch or rechecks_native or deleted_chat or withdrawal or timeline_proof"` 92 PASS (`native_profile15.log`).
+- `tests/unit/modules/intelligence tests/unit/temporal/test_objective_measurements.py tests/unit/test_architecture_boundaries.py tests/unit/temporal/test_schedule_dual_zone_boundaries.py tests/test_recurrence_fingerprint.py tests/test_temporal_timeline.py tests/test_occurrence_evaluator.py tests/test_occurrence_edit_scope.py tests/unit/modules/search tests/test_database_dictionary_scope.py tests/test_settings.py tests/test_database_runtime.py tests/test_candidate_solver.py tests/test_bootstrap.py tests/test_openapi_export.py` 1.271 PASS (`units_joint15.log`).
+- Controlli strutturali, Ruff e formato sui tre file modificati, Mypy su 747 sorgenti e confronto dei file generati completati senza differenze. Comandi dalla radice
+
+```sh
+python3 tooling/check-test-file-names.py && python3 tooling/testing/verify_test_integrity.py && cd apps/backend && .venv/bin/ruff check --output-format concise src/dante/modules/memory/{progress,measurements}.py tests/integration/database/test_adaptation_sources.py && .venv/bin/ruff format --check src/dante/modules/memory/{progress,measurements}.py tests/integration/database/test_adaptation_sources.py && MYPYPATH=src .venv/bin/mypy && cd ../.. && git diff --check
+pnpm api:generate && git diff --exit-code -- packages/api-client/openapi packages/api-client/src/generated && git status --porcelain -- packages/api-client/openapi packages/api-client/src/generated
+```
+
+**Primo limite.** Le verifiche coprono i percorsi indicati. Resta da dimostrare la catena completa delle autorizzazioni e delle dipendenze per gli altri ingressi nativi, inclusa la classificazione libera in K16. Nessun avanzamento numerico per K02. Nessuna prova E2E, B14 o con modelli esterni in questo incremento.
 
 <a id="qualifica-personale"></a>
 
@@ -3603,7 +3633,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | ID e fonte | Tappa | Stato | Contratto | Riferimento | Riscontro o lavoro residuo |
 | --- | ---: | --- | --- | --- | --- |
 | [K01](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | VERIFIED | Identità e ammissione | [Accesso](#pk-accesso) | [Parti e fonti](#parti-e-fonti) · Sessione verificata ai due estremi della lettura nativa, ritiro durante il calcolo, incarico differito e pubblicazione al solo titolare. Vedi anche [versioni personali](#versioni-personali). |
-| [K02](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Busta della fonte | [Ingresso](#pk-ingresso) | [Qualifica personale](#qualifica-personale) · La configurazione del produttore vincola anche proprietario, significato e uso. Restano le politiche e le dipendenze dei proprietari nativi. |
+| [K02](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | IN PROGRESS | Busta della fonte | [Ingresso](#pk-ingresso) | [Qualifica personale](#qualifica-personale) · Configurazione e finalità. [Versioni delle fonti](#versioni-incrociate) · Base Temporal, obiettivo e dipendenze del produttore delle parti. Restano politica e dipendenze fino al consumo per gli altri ingressi nativi. |
 | [K03](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | VERIFIED | Proposta e scrittura | [Regole](#pk-regole) | [Parti e fonti](#parti-e-fonti) · Esiti indipendenti di lettura locale e dichiarazione nel canale sintetico, diniego prima del lessico e replica della sola ricevuta. Restano esterni l’attivazione F08 e il riconoscimento libero K16. |
 | [K04](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | VERIFIED | Lettura per scopo | [Accesso](#pk-accesso) | [Controlli della conoscenza](#controlli-conoscenza) · [Fonti e usi](#fonti-e-usi) e controlli fino alla consegna. Perimetro minimo in ingresso, letture D1, destinazioni e lavoro differito, revoca durante il calcolo e scadenza esclusiva. D5 sintetico. |
 | [K05](../../architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md) | 1 | VERIFIED | Tempo e sovrapposizioni | [Regole](#pk-regole) | [Parti e fonti](#parti-e-fonti) · Regole e divieti, confini civili, conoscenza della rettifica, decorrenze e segmentazione in UTC. Episodi D5 sintetici, relazioni e frontiere K31–34. |

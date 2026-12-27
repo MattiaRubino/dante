@@ -642,6 +642,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 [Esito del Profilo](registro.md#esito-profilo) · `memory/api.py` espone `memoryChangeReceipt` e `healthPermissionReceipt` tramite i lettori di `owner.py` e `health_permission.py`. Il client generato alimenta `web-memory-remote.ts`. Dopo una risposta persa `memory-settings.tsx` distingue la verifica del salvataggio dalla rilettura della proiezione.
 
+[Versioni delle fonti](registro.md#versioni-incrociate) · `memory/progress.py` accetta la base di `temporal/availability_guard.py` e, solo per le parti ammesse, il permesso e l’inventario esatti. `memory/measurements.py` confronta il risultato corrente del proprietario e controlla la validità del produttore anche dopo il rilascio dei campioni. Ingresso interno esercitato da `test_adaptation_sources.py`. Nessun nuovo percorso conversazionale.
+
 [Confine di transazione](registro.md#confine-transazione) · G23 e G25. `C/change_basis.py` collega le sessioni dei produttori al punto di ripristino Home. `C/changes.py` e `C/week.py` ne controllano la validità. `C/actions.py` respinge l’adozione da sessione estranea prima che cambi il ramo. Le ripetizioni autonome di `T/availability.py` e `T/occurrence_api.py` restano distinte dal recupero della ricevuta Home.
 
 [Decisione sulla singola istanza](registro.md#decisione-occorrenza). `C/occurrence_move.py` rivaluta la base di `T/availability.py` prima di applicare la modifica. La protezione dura fino al commit. Una successiva scrittura indipendente conserva la propria identità.
