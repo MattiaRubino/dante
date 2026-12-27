@@ -607,3 +607,32 @@ def test_masked_memory_cannot_be_promoted_by_a_different_claim_or_source() -> No
     ):
         with pytest.raises(ProposalError):
             p.verify(uuid7(), "selected", json.dumps(other), 5)
+
+
+@pytest.mark.parametrize("profile", list(Profile))
+def test_english_instructions_preserve_source_and_reject_locale_rebinding(profile: Profile) -> None:
+    original = intake("Per l\u2019attività Caffè preferisco la mattina.")
+    translated = replace(intake("For Caffè I prefer the morning."), locale="en")
+    views = [
+        prepare_view(t, profile, uuid4(), LIMITS, allowed=True) for t in (original, translated)
+    ]
+    it, en = (json.loads(v.wire) for v in views)
+    assert it["instructions"].startswith("Analyze only the supplied segments.")
+    assert "The interface language is Italian." in it["instructions"]
+    assert it["instructions"].replace("Italian", "English") == en["instructions"]
+    assert it["schema"] == en["schema"]
+    for v in views:
+        assert v.binding.composition == f"local:{profile}:{v.intake.locale}:2"
+        assert [s["text"] for s in json.loads(v.wire)["segments"]] == [
+            s.text for s in v.intake.segments
+        ]
+        with pytest.raises(ProposalError, match="stale"):
+            interpret(
+                v,
+                Answer(v.binding, Terminal.COMPLETE, b"{}"),
+                current=replace(v.intake, locale="en" if v.intake.locale == "it" else "it"),
+                allowed=True,
+                elapsed_ms=1,
+            )
+    with pytest.raises(ProposalError, match="exposure"):
+        prepare_view(replace(original, locale=""), profile, uuid4(), LIMITS, allowed=True)

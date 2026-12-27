@@ -353,11 +353,7 @@ class Ledger:
             profile = gateway.historical_profile(
                 entry.policy, entry.route, entry.model, entry.tariff
             )
-            if (
-                not profile
-                or profile.tariff != receipt.tariff
-                or receipt.route != profile.route.identity
-            ):
+            if not profile or profile.tariff != receipt.tariff or receipt.route != profile.identity:
                 raise ValueError("unmatched billing profile")
             usage = receipt.usage
             denied = receipt.acceptance is ProviderAcceptanceCertainty.NOT_ACCEPTED

@@ -8,8 +8,7 @@ import httpx2
 import pytest
 from sqlalchemy import select
 from tests.integration.database.chat_delivery_support import (
-    EVIDENCE_QUESTION,
-    QUESTION,
+    DIALOGUE_PROBES,
     clients,
     lose_response,
     replay_dialogue,
@@ -709,19 +708,19 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         return
     if "transport_mode" not in metafunc.fixturenames:
         return
-    modes = [("simulated", False), ("simulated", True)]
-    if paid and probe in {"color", "evidence"}:
-        modes.append(("openai", probe == "evidence"))
-    metafunc.parametrize(("transport_mode", "evidence"), modes)
+    modes = [("simulated", name) for name in DIALOGUE_PROBES]
+    if paid and probe in DIALOGUE_PROBES:
+        modes.append(("openai", probe))
+    metafunc.parametrize(("transport_mode", "dialogue_probe"), modes)
 
 
 async def test_dialogue_after_personal_write_replays_without_another_dispatch(
     scene: Scenario,
     monkeypatch: pytest.MonkeyPatch,
     transport_mode: str,
-    evidence: bool,
+    dialogue_probe: str,
 ) -> None:
-    query = EVIDENCE_QUESTION if evidence else QUESTION
+    query, expected, _ = DIALOGUE_PROBES[dialogue_probe]
     packets: list[ChatRequest] = []
     actual = home.exchange
 
@@ -743,9 +742,7 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
                     {
                         "type": "message",
                         "role": "assistant",
-                        "content": [
-                            {"type": "output_text", "text": "Beta" if evidence else "Viola"}
-                        ],
+                        "content": [{"type": "output_text", "text": expected.capitalize()}],
                     }
                 ],
                 "usage": {
@@ -799,7 +796,7 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
         assert course.turn
         assert answer.endswith("Che livello hai e dove ti trovi oggi?")
         assert not packets
-        attempt = await replay_dialogue(scene, a, first.id, course.turn, evidence=evidence)
+        attempt = await replay_dialogue(scene, a, first.id, course.turn, probe=dialogue_probe)
         if transport_mode == "openai":
             print(  # noqa: T201 - manual probe metrics only
                 "HOME_DELIVERY",

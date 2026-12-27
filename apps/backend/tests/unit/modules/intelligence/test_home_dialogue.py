@@ -994,7 +994,7 @@ def test_prior_compositions_remain_identifiable_only_for_historical_receipts() -
     resolve = home_gateway.historical_profile
     for route in home_gateway.catalogue():
         old = previous[route.model]
-        assert route.policy == "home-bilingual-7"
+        assert route.policy == "home-bilingual-8"
         assert route.digest not in previous.values()
         assert resolve("home-bilingual-6", old, route.model, route.tariff.version)
         assert not resolve(route.policy, old, route.model, route.tariff.version)
@@ -1198,6 +1198,7 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     for invalid in (
         replace(wire, composition=None),
         replace(wire, composition=g.interpretation(Profile.MOVE, "it").digest),
+        replace(wire, composition=g.interpretation(Profile.MEMORY, "en").digest),
         replace(wire, messages=(*wire.messages, Message("assistant", "old"), wire.messages[-1])),
     ):
         with pytest.raises(ValueError, match=r"unapproved interpretation|invalid request"):
@@ -1247,3 +1248,115 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
         query + " Agenda domani?",
     ):
         assert _parts(declaration + "; " + other, now, "Europe/Rome")[1] is None
+
+
+@pytest.mark.parametrize(
+    ("policy", "digest", "tariff", "model", "revision"),
+    [
+        (
+            "home-interpret-availability_watch_v1-it-1",
+            "db4b2448560e95ba66bd1f387fcf635d2822480ab31181aa84a1dcbfefad28a4",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-availability_watch_v1-it-1",
+        ),
+        (
+            "home-interpret-availability_watch_v1-en-1",
+            "62ab41ec6ce1b199bac7b7608656baebbd40867b62ca0451202f38aff6957e18",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-availability_watch_v1-en-1",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-it-2",
+            "482ef1a20f2edc0d2c7c447ab84bd7923701e2e279b32e606371ccb6a1414f75",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-it-2",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-en-2",
+            "d264a19612974c6c213f5164a8e745af8549c5d63538ad640f6d7afac9ae2ebb",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-en-2",
+        ),
+        (
+            "home-interpret-memory_claim_v1-it-1",
+            "bc79d69e319c2152dd6bdc6e43c9bdb4328ebda5647960fd57187b2b5e1b29cc",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-memory_claim_v1-it-1",
+        ),
+        (
+            "home-interpret-memory_claim_v1-en-1",
+            "2ccdde330ebf5f9dc8341dcbf656f84a4acc684b9486d42aa0198c1d3e61475f",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-memory_claim_v1-en-1",
+        ),
+        (
+            "home-bilingual-7",
+            "25cb0c341520a42bf70df389fd07ec6f88018af42f00a15340775f59a509dd4d",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-luna-v7",
+        ),
+        (
+            "home-bilingual-7",
+            "41c1fdb1aa8aa97801fa5996b249f46dfee8ac670828e8d982381e7d9b555547",
+            "standard-short-2026-12-19-terra",
+            "gpt-6.1-terra",
+            "home-terra-v7",
+        ),
+        (
+            "home-bilingual-7",
+            "f26c7b0d7157291d384e61c671e4a6ffeb182fe25a4d219b972eb68e84284508",
+            "standard-short-2026-12-19-sol",
+            "gpt-6.2-sol",
+            "home-sol-v7",
+        ),
+    ],
+)
+def test_retired_prompt_bills_only_its_original_identity(
+    monkeypatch: pytest.MonkeyPatch,
+    policy: str,
+    digest: str,
+    tariff: str,
+    model: str,
+    revision: str,
+) -> None:
+    from dante.modules.intelligence import home_gateway as g
+    from dante.modules.intelligence.application.interpretation_profiles import Profile
+    from dante.modules.intelligence.contracts.route_config import RouteConfigIdentity
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", digest)
+    assert home.interpretation_key(digest) is None
+    assert not home.interpretation_enabled(digest)
+    assert all(not g.qualified(profile, lang) for profile in Profile for lang in ("it", "en"))
+    bill = g.historical_profile(policy, digest, model, tariff)
+    assert bill is not None
+    assert bill.identity == RouteConfigIdentity(revision, digest)
+    assert bill.maximum > 0
+    assert not g.historical_profile(policy, digest, model, "other")
+    assert not g.historical_profile(policy, digest, "other", tariff)
+    assert not g.historical_profile(policy + "0", digest, model, tariff)
+    assert not g.historical_profile(policy, "0" * 64, model, tariff)
+
+
+def test_english_instructions_apply_to_each_home_route() -> None:
+    from dante.modules.intelligence import home_gateway as g
+    from dante.modules.intelligence.application.interpretation_profiles import Profile
+
+    for route in g.catalogue():
+        assert "language explicitly requested" in route.instructions
+        assert route.instructions == home.SYSTEM
+    for profile in Profile:
+        it, en = (g.interpretation(profile, lang) for lang in ("it", "en"))
+        assert it.instructions.replace("Italian", "English") == en.instructions
+        assert it.instructions != en.instructions
+        assert it.digest != en.digest
+        assert it.policy != en.policy
+        assert it.output_profile == en.output_profile == profile.value

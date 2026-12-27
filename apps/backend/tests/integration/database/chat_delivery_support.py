@@ -4,6 +4,7 @@ from base64 import urlsafe_b64encode
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from secrets import token_bytes
+from typing import Literal
 from uuid import UUID, uuid7
 
 import httpx2
@@ -34,8 +35,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--home-delivery-probe",
         choices=(
-            "color",
-            "evidence",
+            *DIALOGUE_PROBES,
             "title",
             "availability",
             "move",
@@ -64,6 +64,28 @@ EVIDENCE_QUESTION = (
     "B: il visitatore ha acquistato un biglietto. C: il visitatore ha visto la mostra. "
     "Rispondi con il solo codice tra ALFA (solo A), BETA (solo B), GAMMA (solo C), DELTA (tutte)."
 )
+
+
+# Only these fixed synthetic messages may be sent by the manual dialogue probe.
+DIALOGUE_PROBES: dict[str, tuple[str, str, Literal["it", "en"]]] = {
+    "color": (QUESTION, "viola", "it"),
+    "evidence": (EVIDENCE_QUESTION, "beta", "it"),
+    "color-en": (
+        "What color is mentioned in «La mongolfiera è viola»? Give only the color.",
+        "purple",
+        "it",
+    ),
+    "reply-en": (
+        "Nella frase «La mongolfiera è viola» qual è il colore? Rispondi in inglese con il solo colore.",
+        "purple",
+        "it",
+    ),
+    "reply-it": (
+        "What color is mentioned in «The balloon is purple»? Answer in Italian with just the color.",
+        "viola",
+        "en",
+    ),
+}
 
 
 def _key() -> SecretStr:
@@ -177,10 +199,12 @@ async def lose_response(client: httpx2.AsyncClient, path: str, body: dict[str, o
 
 
 async def replay_dialogue(
-    s: Scenario, client: httpx2.AsyncClient, chat: UUID, head: UUID, *, evidence: bool = False
+    s: Scenario, client: httpx2.AsyncClient, chat: UUID, head: UUID, *, probe: str
 ) -> ChatAttemptRow:
-    query, answer = (EVIDENCE_QUESTION, "beta") if evidence else (QUESTION, "viola")
-    q = ChatSend(id=chat, request=uuid7(), head=head, parent=head, question=query)
+    query, answer, language = DIALOGUE_PROBES[probe]
+    q = ChatSend(
+        id=chat, request=uuid7(), head=head, parent=head, question=query, language=language
+    )
     body = q.model_dump(mode="json")
     await lose_response(client, "chat/send", body)
     # A recovered send must be observable without generating a second answer.

@@ -14,7 +14,7 @@ from uuid import UUID
 from .adapters.outbound.model import home
 from .adapters.outbound.model.chat import ChatAdapter, ChatRequest, Message
 from .adapters.outbound.model.pricing import ENDPOINT
-from .application.attempts import AttemptBudget, Receipt, nano_usd
+from .application.attempts import AttemptBudget, Receipt, Tariff, nano_usd
 from .application.dialogue import Access, Dialogue, Limits
 from .application.dispatch import Check, Coverage, Option, Policy, Request, Task
 from .application.gateway import Mandate, Manifest
@@ -27,6 +27,7 @@ from .contracts.model_access import (
     ProviderAttemptOutcome,
     ProviderInvocationRequest,
 )
+from .contracts.route_config import RouteConfigIdentity
 
 REVISION = home.POLICY
 LIMITS = Limits(home.INPUT + home.OUTPUT, home.OUTPUT, home.INPUT, Decimal("0.10"))
@@ -372,19 +373,58 @@ _HISTORICAL = {
 }
 
 
-def historical_profile(policy: str, route: str, model: str, tariff: str) -> Manifest | None:
-    for p in _INTERPRETERS:
-        if (p.policy, p.digest, p.model, p.tariff.version) == (policy, route, model, tariff):
-            return p
-    for p in _QUALIFIED:
-        if (
-            p.model == model
-            and p.tariff.version == tariff
-            and (
-                (policy == p.policy and route == p.digest)
-                or (policy == "home-bilingual-6" and _V6.get(route) == model)
-                or (policy == "home-bilingual-5" and _HISTORICAL.get(route) == model)
+_PREVIOUS_INTERPRETERS = {
+    "db4b2448560e95ba66bd1f387fcf635d2822480ab31181aa84a1dcbfefad28a4": "home-interpret-availability_watch_v1-it-1",
+    "62ab41ec6ce1b199bac7b7608656baebbd40867b62ca0451202f38aff6957e18": "home-interpret-availability_watch_v1-en-1",
+    "482ef1a20f2edc0d2c7c447ab84bd7923701e2e279b32e606371ccb6a1414f75": "home-interpret-single_move_interpretation_v1-it-2",
+    "d264a19612974c6c213f5164a8e745af8549c5d63538ad640f6d7afac9ae2ebb": "home-interpret-single_move_interpretation_v1-en-2",
+    "bc79d69e319c2152dd6bdc6e43c9bdb4328ebda5647960fd57187b2b5e1b29cc": "home-interpret-memory_claim_v1-it-1",
+    "2ccdde330ebf5f9dc8341dcbf656f84a4acc684b9486d42aa0198c1d3e61475f": "home-interpret-memory_claim_v1-en-1",
+}
+_V7 = {
+    "25cb0c341520a42bf70df389fd07ec6f88018af42f00a15340775f59a509dd4d": "gpt-6-luna",
+    "41c1fdb1aa8aa97801fa5996b249f46dfee8ac670828e8d982381e7d9b555547": "gpt-6.1-terra",
+    "f26c7b0d7157291d384e61c671e4a6ffeb182fe25a4d219b972eb68e84284508": "gpt-6.2-sol",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class BillingProfile:
+    """Receipt verification needs prices and exact identities, never a dispatch target."""
+
+    identity: RouteConfigIdentity
+    tariff: Tariff
+    maximum: int
+
+
+def _billing_profiles() -> dict[tuple[str, str, str, str], BillingProfile]:
+    profiles = {
+        (p.policy, p.digest, p.model, p.tariff.version): BillingProfile(
+            p.route.identity, p.tariff, p.maximum
+        )
+        for p in (*_QUALIFIED, *_INTERPRETERS)
+    }
+
+    def retired(policy: str, digest: str, model: str, revision: str) -> None:
+        rate = home.rate(model)
+        # Shared December 19 tariff and original input/output envelope.
+        ceiling = nano_usd(rate.ceiling(19968, 1536), reserve=True)
+        profiles[policy, digest, model, rate.version] = BillingProfile(
+            RouteConfigIdentity(revision, digest), rate, ceiling
+        )
+
+    for version, routes in ((5, _HISTORICAL), (6, _V6), (7, _V7)):
+        for digest, model in routes.items():
+            retired(
+                f"home-bilingual-{version}", digest, model, f"home-{home.MODELS[model]}-v{version}"
             )
-        ):
-            return p
-    return None
+    for digest, policy in _PREVIOUS_INTERPRETERS.items():
+        retired(policy, digest, "gpt-6-luna", policy)
+    return profiles
+
+
+_BILLING = _billing_profiles()
+
+
+def historical_profile(policy: str, route: str, model: str, tariff: str) -> BillingProfile | None:
+    return _BILLING.get((policy, route, model, tariff))
