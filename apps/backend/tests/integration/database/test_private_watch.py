@@ -11,6 +11,7 @@ from uuid import UUID, uuid4, uuid7
 import pytest
 import pytest_asyncio
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.integration.database.watch_support import BASE, MIN, SPEC, Scenario
 from tests.integration.database.watch_support import scene as scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
@@ -801,8 +802,8 @@ async def test_card_visibility_rechecked_at_receipt_and_badge_delivery(
     access.settings = ENABLED
     load_item = Panel._item
 
-    async def withdraw_after_item(*args: Any, **kwargs: Any) -> Any:
-        value = await load_item(*args, **kwargs)
+    def withdraw_after_item(*args: Any, **kwargs: Any) -> Any:
+        value = load_item(*args, **kwargs)
         access.settings = replace(ENABLED, expose=False)
         return value
 
@@ -1267,6 +1268,10 @@ async def test_next_day_retry_recovers_stopped_watch_without_reinterpreting_toda
     async def forbidden(*args: object, **kwargs: object) -> None:
         pytest.fail("A replay must not read today's calendar")
 
+    def no_interpretation(*args: object, **kwargs: object) -> None:
+        pytest.fail("A known request cannot start a second interpretation")
+
+    monkeypatch.setattr(service, "prepare_intake", no_interpretation)
     monkeypatch.setattr(answers, "assess", forbidden)
     original = ChatSend(id=q.id, request=q.request, question=ASK)
     async with s.factory.begin() as db:
@@ -1286,12 +1291,18 @@ async def test_next_day_retry_recovers_stopped_watch_without_reinterpreting_toda
         assert watch.current.ref == accepted.ref
         assert watch.current.state == "STOPPED"
         assert watch.current.deadline == SPEC.deadline
-    changed = original.model_copy(update={"question": ASK.replace("45 minuti", "30 minuti")})
-    async with s.factory.begin() as db:
-        with pytest.raises(ProblemError, match="conflict"):
-            await service.admit(
-                db, s.ctx.principal, changed, IDLE, identity=s.ctx, watch_cadence=15
-            )
+    for changed in (
+        original.model_copy(update={"question": ASK.replace("45 minuti", "30 minuti")}),
+        original.model_copy(update={"language": "en"}),
+        original.model_copy(update={"view_zone_id": "Europe/London"}),
+        original.model_copy(update={"presentation_ref": uuid7()}),
+        original.model_copy(update={"head": uuid7()}),
+    ):
+        async with s.factory.begin() as db:
+            with pytest.raises(ProblemError, match="conflict"):
+                await service.admit(
+                    db, s.ctx.principal, changed, IDLE, identity=s.ctx, watch_cadence=15
+                )
     receipt = await panel.confirm(q, clause)
     assert receipt.watch == accepted.ref
     assert receipt.original == "ACCEPTED"
@@ -1534,3 +1545,251 @@ async def test_excluded_alert_prerequisite_never_opens_calendar_even_on_replay(
         assert watch.admission == "REFUSED"
         assert watch.current is None
     assert await counts(s) == (0, 0, 0)
+
+
+async def test_inventory_query_cost_tracks_epochs_and_preserves_page_identity(
+    home: Scenario,
+) -> None:
+    from sqlalchemy import event
+
+    panel = Access(home).panel
+    await prepare(home)
+    refs = [(await panel.confirm(*await offer(home))).watch for _ in range(6)]
+    engine = home.factory.kw["bind"].sync_engine
+    count = 0
+
+    def observe(*args: Any) -> None:
+        nonlocal count
+        count += 1
+
+    event.listen(engine, "before_cursor_execute", observe)
+    try:
+        one = await panel.inventory(active=True, limit=1)
+        single = count
+        count = 0
+        all_items = await panel.inventory(section="monitoring", limit=len(refs))
+        page = count
+    finally:
+        event.remove(engine, "before_cursor_execute", observe)
+    # One owner and epoch. Technical statement counts must stay independent of page size.
+    assert one == all_items[:1]
+    assert [i.ref for i in all_items] == sorted(refs, reverse=True)
+    for i in all_items:
+        assert i == await panel.read(i.ref)
+    assert await panel.inventory(before=one[0].ref, active=True) == all_items[1:]
+    assert 0 < page == single
+
+
+@pytest.mark.parametrize("end", ["expired", "revised", "late"])
+async def test_overlapping_reservations_cover_each_elapsed_position_once(
+    home: Scenario, end: str
+) -> None:
+    from dante.modules.watches.queue import Ceiling, Signal, consume
+    from dante.modules.watches.worker import Observation
+
+    panel = Access(home).panel
+    mandate = replace(SPEC, nodes=24, units=24, exams=24)
+    watch = (await home.submit(await home.envelope(mandate), mandate)).watch
+    for slot in (2, 4):
+        async with home.factory.begin() as db:
+            reservation = await consume(
+                db, home, home.fence, Signal(watch, uuid7(), 1, slot, 1), live=Ceiling(24, 24)
+            )
+            assert reservation.result == "RESERVED"
+    initial = await panel.read(watch)
+    if end == "expired":
+        home.at = SPEC.deadline
+        assert await home.acquire() is None
+        expected, following = 7, None
+    else:
+        home.at = BASE + 61 * MIN
+        if end == "revised":
+            await panel.control(uuid7(), Control(watch, 1, BASE + 110 * MIN))
+            expected = 4
+        else:
+            claim = await home.acquire()
+            assert claim
+            assert (
+                await finish(home.factory, home, claim, Observation("NO_WINDOW", home.at), home)
+                == "ACTIVE"
+            )
+            expected = 3
+        following = BASE + 75 * MIN
+    item = await panel.read(watch)
+    assert (item.missed, item.following, initial.following) == (
+        expected,
+        following,
+        BASE + 15 * MIN,
+    )
+    assert (await panel.inventory())[0] == item
+    assert item.last_valid == (home.at if end == "late" else BASE)
+    assert not item.card
+
+
+@pytest.mark.parametrize("damage", ["decision", "deadline", "duration", "future"])
+async def test_crossed_fence_on_an_earlier_revision_blocks_replay_and_inventory(
+    home: Scenario,
+    damage: str,
+) -> None:
+    from dante.modules.watches.recovery import preflight
+
+    panel = Access(home).panel
+    key = await home.envelope()
+    issued = await home.submit(key)
+    for revision, minutes in enumerate((90, 75), 1):
+        await panel.control(uuid7(), Control(issued.watch, revision, BASE + minutes * MIN))
+    assert (await panel.read(issued.watch)).revision == 3
+    # Inconsistent disposable restore. Runtime cannot update immutable history.
+    with home.admin() as conn:
+        if damage == "decision":
+            conn.execute(
+                "UPDATE dante.watch_revision SET decision='STOPPED' WHERE watch_ref=%s AND revision=2",
+                (issued.watch,),
+            )
+        elif damage == "deadline":
+            conn.execute(
+                "UPDATE dante.watch_revision SET deadline=deadline - interval '1 minute' WHERE watch_ref=%s AND revision=2",
+                (issued.watch,),
+            )
+        elif damage == "duration":
+            conn.execute(
+                "UPDATE dante.private_watch SET duration_seconds=duration_seconds-60 WHERE watch_ref=%s",
+                (issued.watch,),
+            )
+        else:
+            conn.execute(
+                "UPDATE dante.watch_revision SET recorded_at=recorded_at + interval '1 minute' WHERE watch_ref=%s AND revision=3",
+                (issued.watch,),
+            )
+    with pytest.raises(WorkError, match="unproven"):
+        await home.submit(key)
+    with pytest.raises(WorkError, match="unproven"):
+        await panel.read(issued.watch)
+    with pytest.raises(WorkError, match="unproven"):
+        await panel.inventory()
+    with pytest.raises(WorkError, match="unproven"):
+        async with home.factory.begin() as db:
+            await preflight(db, home, home.fence)
+    assert await counts(home) == (1, 0, 0)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_excess_duration_never_offers_monitoring(
+    home: Scenario, language: Literal["it", "en"]
+) -> None:
+    if language == "it":
+        question = ASK.replace("45 minuti", "181 minuti")
+        expected = "La durata richiesta supera la fascia indicata."
+    else:
+        question = "Check tomorrow between 14:02 and 14:45 for 44 consecutive minutes."
+        expected = "The requested duration exceeds the specified time window."
+    q = ChatSend(id=uuid4(), request=uuid4(), question=question, language=language)
+    async with home.factory.begin() as db:
+        initial = await lock_roots(db, home.ctx.self_person_ref)
+        result, job = await service.admit(
+            db, home.ctx.principal, q, IDLE, identity=home.ctx, watch_cadence=15
+        )
+        assert not job
+        assert not result.timeline_changed
+        assert result.state == "completed"
+    async with home.factory.begin() as db:
+        saved = await outcome(
+            db, home.ctx.principal.account_ref, ChatOutcomeQuery(id=q.id, request=q.request)
+        )
+        row = await db.get(Turn, saved.turn)
+        assert row
+        assert row.answer == expected
+        (part,) = saved.parts
+        assert isinstance(part, LimitPart)
+        assert part.reason == "needs_input"
+        assert await lock_roots(db, home.ctx.self_person_ref) == initial
+    assert await Access(home).panel.offers() == ([], None)
+    assert await counts(home) == (0, 0, 0)
+
+
+async def test_inventory_cursor_requires_the_same_scope_and_orders_by_anchor(
+    home: Scenario,
+) -> None:
+    panel = Access(home).panel
+    refs = []
+    # UUID allocation need not reflect the primary clock across processes.
+    for offset in (2, 1, 1):
+        home.at = BASE + offset * MIN
+        home.origin = replace(home.origin, clause=uuid7())
+        refs.append((await home.submit(await home.envelope())).watch)
+    home.at = BASE + 3 * MIN
+    page = await panel.inventory(section="monitoring", limit=2)
+    assert [item.ref for item in page] == [refs[0], max(refs[1:])]
+    (last,) = await panel.inventory(active=True, before=page[-1].ref)
+    assert last.ref == min(refs[1:])
+    assert not await panel.inventory(active=True, before=last.ref)
+    for section in ("history", "notifications"):
+        with pytest.raises(WorkError, match="missing"):
+            await panel.inventory(section=section, before=last.ref)
+
+
+async def test_inventory_rejects_terminal_without_publication(home: Scenario) -> None:
+    await home.submit(await home.envelope())
+    home.at += 15 * MIN
+    claim = await home.acquire()
+    assert claim
+    assert await finish(home.factory, home, claim, home.window(), home) == "PUBLISHED"
+    with home.admin() as conn:
+        conn.execute("DELETE FROM dante.watch_publication")
+    for section in ("history", "notifications", None):
+        with pytest.raises(WorkError, match="unproven_terminal"):
+            await Access(home).panel.inventory(section=section)
+
+
+async def test_badge_uses_openings_committed_during_owner_wait(
+    home: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.watches import panel
+    from dante.modules.watches.authority import lock_owner
+
+    access = Access(home)
+    receipt = await home.submit(await home.envelope())
+    home.at += 15 * MIN
+    claim = await home.acquire()
+    assert claim
+    assert await finish(home.factory, home, claim, home.window(), home) == "PUBLISHED"
+    card = (await access.panel.read(receipt.watch)).card
+    assert card
+    assert await access.panel.unread() == 1
+    original = lock_owner
+    opened = False
+
+    async def open_first(db: AsyncSession, owner: Owner) -> None:
+        nonlocal opened
+        if not opened:
+            opened = True
+            await access.panel.opened(receipt.watch, card.ref)
+        await original(db, owner)
+
+    monkeypatch.setattr(panel, "lock_owner", open_first)
+    assert await access.panel.unread() == 0
+    assert opened
+
+
+async def test_recovery_checks_the_final_partial_batch_and_inventory(home: Scenario) -> None:
+    from dante.modules.watches.recovery import preflight
+
+    panel = Access(home).panel
+    refs = set()
+    for _ in range(65):
+        home.origin = replace(home.origin, clause=uuid7())
+        refs.add((await home.submit(await home.envelope())).watch)
+    assert len(refs) == 65
+    async with home.factory.begin() as db:
+        assert await preflight(db, home, home.fence) == len(refs)
+    assert {i.ref for i in await panel.inventory(limit=100)} == refs
+    with home.admin() as conn:
+        conn.execute(
+            "UPDATE dante.watch_revision SET recorded_at=recorded_at + interval '1 second' WHERE watch_ref=%s",
+            (max(refs),),
+        )
+    with pytest.raises(WorkError, match="unproven_watch"):
+        async with home.factory.begin() as db:
+            await preflight(db, home, home.fence)
+    with pytest.raises(WorkError, match="unproven_watch"):
+        await panel.inventory(limit=100)

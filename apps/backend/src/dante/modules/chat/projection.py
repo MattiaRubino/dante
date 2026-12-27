@@ -32,6 +32,10 @@ _CLOCK_LIMITS = {
 }
 _QUERY_LIMITS = {
     **_CLOCK_LIMITS,
+    "duration_exceeds_window": (
+        "La durata richiesta supera la fascia indicata.",
+        "The requested duration exceeds the specified time window.",
+    ),
     "duration": (
         "Quanti minuti consecutivi ti servono?",
         "How many consecutive minutes do you need?",

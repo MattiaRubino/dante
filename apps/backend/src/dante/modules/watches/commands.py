@@ -1,9 +1,8 @@
 """Server issuance, replay and owner control. Caller owns the PostgreSQL transaction."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
-from hashlib import sha256
-from typing import Literal, Protocol
+from datetime import datetime, timedelta
+from typing import Protocol
 from uuid import UUID, uuid7
 
 from sqlalchemy import select, update
@@ -25,53 +24,14 @@ from dante.platform.database.mappings.watches import (
 from dante.platform.database.mappings.watches import (
     WatchRevisionRow as Revision,
 )
-from dante.platform.time import validate_iana_timezone
 
 from .authority import Authority, Fence, WorkError, authorized, guard, lock_owner
+from .mandates import Control as Control
+from .mandates import Mandate as Mandate
+from .mandates import intent as intent
+from .mandates import kind as kind
 from .queue import Signal, position, reserve, root
 from .receipts import lookup
-
-
-@dataclass(frozen=True, slots=True)
-class Mandate:
-    starts: datetime
-    ends: datetime
-    seconds: int
-    zone: str
-    deadline: datetime
-    cadence: int
-    nodes: int
-    units: int
-    exams: int
-
-    def __post_init__(self) -> None:
-        validate_iana_timezone(self.zone)
-        if any(t.utcoffset() is None for t in (self.starts, self.ends, self.deadline)) or any(
-            type(n) is not int or not 0 < n < 2**63
-            for n in (self.seconds, self.cadence, self.nodes, self.units, self.exams)
-        ):
-            raise WorkError("invalid_mandate")
-        if (
-            self.deadline.astimezone(UTC) > self.starts.astimezone(UTC)
-            or (self.ends.astimezone(UTC) - self.starts.astimezone(UTC)).total_seconds()
-            < self.seconds
-        ):
-            raise WorkError("invalid_window")
-
-
-@dataclass(frozen=True, slots=True)
-class Control:
-    watch: UUID
-    expected: int
-    deadline: datetime | None = None
-
-    def __post_init__(self) -> None:
-        if (
-            type(self.expected) is not int
-            or self.expected <= 0
-            or (self.deadline is not None and self.deadline.utcoffset() is None)
-        ):
-            raise WorkError("invalid_control")
 
 
 class ProtectedRead(Protocol):
@@ -93,38 +53,6 @@ class Receipt:
     original: str
     revision: int
     current: str
-
-
-def kind(action: Mandate | Control) -> Literal["CREATE", "STOP", "REVISE"]:
-    if isinstance(action, Mandate):
-        return "CREATE"
-    return "STOP" if action.deadline is None else "REVISE"
-
-
-def intent(action: Mandate | Control) -> str:
-    def instant(t: datetime) -> str:
-        return t.astimezone(UTC).isoformat(timespec="microseconds")
-
-    fields: tuple[str, ...]
-    if isinstance(action, Mandate):
-        fields = (
-            instant(action.starts),
-            instant(action.ends),
-            str(action.seconds),
-            action.zone,
-            instant(action.deadline),
-            str(action.cadence),
-            str(action.nodes),
-            str(action.units),
-            str(action.exams),
-        )
-    else:
-        fields = (
-            str(action.watch),
-            str(action.expected),
-            instant(action.deadline) if action.deadline else "",
-        )
-    return sha256("\0".join(("watch-v1", kind(action), *fields)).encode()).hexdigest()
 
 
 async def _interactive(

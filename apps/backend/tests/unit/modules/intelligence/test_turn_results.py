@@ -207,6 +207,118 @@ def test_shared_results_conflict_independently_of_reply_order() -> None:
             assert match.proof is None
 
 
+def test_reconcile_requires_exact_query_even_when_clock_or_revision_compares_equal() -> None:
+    ctx, access, reply = fixture()
+    call = reply.call
+    repeated = datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo("Europe/Rome"))
+    later = repeated.replace(fold=1)
+    for first, second in (
+        (replace(call.query, window_start=repeated), replace(call.query, window_start=later)),
+        (replace(call.query, window_end=repeated), replace(call.query, window_end=later)),
+    ):
+        expected = replace(call, query=first)
+        wrong = replace(call, query=second)
+        (missing,) = reconcile((expected,), (replace(reply, call=wrong),))
+        assert missing.status is InformationNeedStatus.MISSING
+        assert missing.proof is None
+    for other in (
+        replace(call, revision=True),
+        replace(call, query=replace(call.query, duration_minutes=cast(int, 45.0))),
+    ):
+        forged = replace(reply, call=other)
+        (match,) = reconcile((call,), (reply,))
+        (missing,) = reconcile((call,), (forged,))
+        assert missing.status is InformationNeedStatus.MISSING
+        for stale in (replace(match, proof=forged), replace(match, call=other, proof=forged)):
+            result = compose(ctx, access, NOW, stale)
+            assert result
+            assert result.reading
+            assert result.reading.result == "UNKNOWN"
+
+
+def test_compose_requires_explicit_access_and_typed_receipt_proofs() -> None:
+    ctx, access, reply = fixture()
+    (match,) = reconcile((reply.call,), (reply,))
+    receipt = active(ctx)
+    assert receipt.current
+    for stale in (replace(access, revision=True), replace(access, visible=cast(bool, 1))):
+        assert compose(ctx, stale, NOW, match, receipt) is None
+    hidden = compose(ctx, replace(access, panel=cast(bool, 1)), NOW, match, receipt)
+    assert hidden
+    assert hidden.reading
+    assert hidden.reason == "withheld"
+    assert hidden.current is None
+    denied = compose(ctx, replace(access, calendar=cast(bool, 1)), NOW, match, receipt)
+    assert denied
+    assert denied.reading
+    assert denied.reading.result == "DENIED"
+    assert denied.current == receipt.current
+    for stale_receipt in (
+        replace(receipt, revision=True),
+        replace(receipt, outcome="REFUSED"),
+    ):
+        result = compose(ctx, access, NOW, match, stale_receipt)
+        assert result
+        assert result.admission == "OUTCOME_UNKNOWN"
+        assert result.current is None
+    for state in (
+        replace(receipt.current, revision=True),
+        replace(receipt.current, status="EXPIRED"),
+        replace(receipt.current, status="STOPPED", revision=2, surface="external"),
+        replace(receipt.current, status="PUBLISHED", max_publications=True),
+    ):
+        result = compose(ctx, access, NOW, match, replace(receipt, current=state))
+        assert result
+        assert result.admission == "ACCEPTED"
+        assert result.current is None
+
+
+@pytest.mark.parametrize(
+    ("complete", "has_window", "admission"),
+    [(True, True, "CONDITION_FALSE"), (True, False, "REFUSED"), (False, False, "UNRESOLVED")],
+)
+def test_missing_monitoring_profile_does_not_assert_a_decisive_denial(
+    complete: bool, has_window: bool, admission: str
+) -> None:
+    ctx, access, _ = fixture()
+    unavailable = plan_context(
+        partition(ctx.decision.graph.intake, Scope(None, True, None)),
+        uuid7(),
+        ctx.plan.resource_constraints,
+    )
+    access = replace(access, work=unavailable.plan.work_id)
+    call = register_read(unavailable, uuid7(), uuid7(), access.basis)
+    observation = Observation(call, uuid7(), NOW, LATER, complete, B if has_window else A)
+    (match,) = reconcile((call,), (observation,))
+    result = compose(unavailable, access, NOW, match)
+    assert result
+    assert result.admission == admission
+    assert result.current is None
+
+
+def test_decisive_denial_precedes_fresh_condition_without_losing_independent_read() -> None:
+    ctx, access, _ = fixture()
+    blocked = plan_context(
+        partition(ctx.decision.graph.intake, Scope(15, True, False)),
+        uuid7(),
+        ctx.plan.resource_constraints,
+    )
+    access = replace(access, work=blocked.plan.work_id)
+    call = register_read(blocked, uuid7(), uuid7(), access.basis)
+    for complete, free, expected in (
+        (True, B, "WINDOW"),
+        (True, A, "NO_WINDOW"),
+        (False, A, "UNKNOWN"),
+    ):
+        (match,) = reconcile((call,), (Observation(call, uuid7(), NOW, LATER, complete, free),))
+        result = compose(blocked, access, NOW, match)
+        assert result
+        assert result.reading
+        assert result.reading.result == expected
+        assert result.admission == "REFUSED"
+        assert result.current is None
+
+
 def test_duplicate_snapshot_must_mean_the_same_instant_and_completeness() -> None:
     _, _, reply = fixture()
     first = datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo("Europe/Rome"))

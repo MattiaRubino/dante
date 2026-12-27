@@ -138,7 +138,11 @@ async def answer(
     cadence: int | None = None,
 ) -> tuple[str, Historical]:
     """A read cannot issue work. Even a complete offer requires a separate command."""
-    decision = partition(intake, Scope(cadence, own_calendar=True, panel=cadence is not None))
+    # Absence of a published cadence may also mean transient unavailability.
+    # It cannot establish an access decision for an otherwise independent read.
+    decision = partition(
+        intake, Scope(cadence, own_calendar=True, panel=True if cadence is not None else None)
+    )
     # A rejected prerequisite has no private read to authorize or count.
     access_scope = (
         nullcontext()

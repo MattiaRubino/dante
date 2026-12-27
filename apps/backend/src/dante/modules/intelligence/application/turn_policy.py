@@ -84,7 +84,8 @@ class Scope:
     # Supplied only by the owner after authorization. No default monitoring profile.
     cadence_minutes: int | None = None
     own_calendar: bool = False
-    panel: bool = False
+    # None means no operational profile was advertised. Only False proves denial.
+    panel: bool | None = False
     occurrences: tuple[Occurrence, ...] = field(default=(), repr=False)
 
 
@@ -358,7 +359,7 @@ def calendar_clauses(
 
 def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
     if _requires_alert(t):
-        if not scope.panel:
+        if scope.panel is not True:
             return _single(t, "availability", State.BLOCKED, "alert_required")
         # A channel by itself supplies neither terms nor an authorized mandate.
         return _single(t, "availability", State.NEEDS_INPUT, "scope")
@@ -408,10 +409,11 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
     try:
         begin = _civil(query["window_start"], day, t.zone)
         end = _civil(query["window_end"], day, t.zone)
-        if duration <= 0 or end.astimezone(UTC) - begin.astimezone(UTC) < timedelta(
-            minutes=duration
-        ):
-            raise ValueError("duration")
+        elapsed = end.astimezone(UTC) - begin.astimezone(UTC)
+        if duration <= 0 or elapsed <= timedelta(0):
+            return _single(t, "availability", State.NEEDS_INPUT, "interval")
+        if elapsed < timedelta(minutes=duration):
+            return _single(t, "availability", State.NEEDS_INPUT, "duration_exceeds_window")
     except NonexistentLocalTimeError:
         return _single(t, "availability", State.NEEDS_INPUT, "missing_time")
     except AmbiguousLocalTimeError:
@@ -437,8 +439,10 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
         status = State.NEEDS_INPUT
         if cancelled:
             status, reason = State.SUPERSEDED, "withdrawn"
-        elif not scope.panel or not scope.own_calendar:
+        elif scope.panel is False or not scope.own_calendar:
             status, reason = State.BLOCKED, "access"
+        elif scope.panel is not True:
+            status, reason = State.BLOCKED, "channel_unavailable"
         elif choice:
             reason = "observation"
         elif watch and not unknown:

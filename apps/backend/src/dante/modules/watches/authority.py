@@ -1,7 +1,7 @@
 """C24 before C26 before C16. Never infer recovery authority from a restored row."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -45,6 +45,8 @@ class Fence:
             type(n) is not int or n < 1 for n in (self.epoch, self.generation, self.version)
         ):
             raise WorkError("bad_authority")
+        # A local repeated hour has two distinct instants even with one tzinfo.
+        object.__setattr__(self, "valid_until", self.valid_until.astimezone(UTC))
 
 
 class Authority(Protocol):

@@ -1,7 +1,7 @@
 """Short claim and conclusion transactions. Computation runs between commits."""
 
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol
 from uuid import UUID, uuid7
 
@@ -35,6 +35,13 @@ class Claim:
     worker: UUID
     until: datetime
 
+    def __post_init__(self) -> None:
+        if self.until.utcoffset() is None or any(
+            type(n) is not int or n <= 0 for n in (self.revision, self.generation)
+        ):
+            raise WorkError("bad_claim")
+        object.__setattr__(self, "until", self.until.astimezone(UTC))
+
 
 @dataclass(frozen=True, slots=True)
 class Observation:
@@ -49,15 +56,18 @@ class Observation:
             or self.observed.utcoffset() is None
         ):
             raise WorkError("bad_observation")
+        object.__setattr__(self, "observed", self.observed.astimezone(UTC))
         if self.state == "WINDOW":
             if (
                 self.start is None
                 or self.end is None
                 or self.start.utcoffset() is None
                 or self.end.utcoffset() is None
-                or self.end <= self.start
+                or self.end.astimezone(UTC) <= self.start.astimezone(UTC)
             ):
                 raise WorkError("bad_window")
+            object.__setattr__(self, "start", self.start.astimezone(UTC))
+            object.__setattr__(self, "end", self.end.astimezone(UTC))
         elif self.start is not None or self.end is not None:
             raise WorkError("unexpected_window")
 
@@ -79,19 +89,25 @@ def release(c: Check, state: str) -> None:
     c.lease_until = None
 
 
-async def cancel_pending(db: AsyncSession, w: Watch) -> None:
+async def _cancel_group(
+    db: AsyncSession, account: UUID, person: UUID, refs: tuple[UUID, ...]
+) -> None:
     await db.execute(
         update(Check)
         .where(
-            Check.account_ref == w.account_ref,
-            Check.self_person_ref == w.self_person_ref,
-            Check.watch_ref == w.watch_ref,
+            Check.account_ref == account,
+            Check.self_person_ref == person,
+            Check.watch_ref.in_(refs),
             Check.state.in_(("DUE", "HELD")),
         )
         .values(
             state="CANCELLED", worker_ref=None, lease_until=None, generation=Check.generation + 1
         )
     )
+
+
+async def cancel_pending(db: AsyncSession, w: Watch) -> None:
+    await _cancel_group(db, w.account_ref, w.self_person_ref, (w.watch_ref,))
 
 
 async def claim(
@@ -108,23 +124,28 @@ async def claim(
         epoch = await guard(db, f)
         await lock_owner(db, f.owner)
         at = await authorized(db, authority, f, epoch)
-        expired = await db.scalar(
-            select(Watch)
-            .where(
-                Watch.account_ref == f.owner.account,
-                Watch.self_person_ref == f.owner.person,
-                Watch.epoch == f.epoch,
-                Watch.state == "ACTIVE",
-                Watch.deadline <= at,
+        # Bound cleanup under the owner lock. An overdue cohort must not
+        # hide a still useful observation until the next polling round.
+        expired = (
+            await db.scalars(
+                select(Watch)
+                .where(
+                    Watch.account_ref == f.owner.account,
+                    Watch.self_person_ref == f.owner.person,
+                    Watch.epoch == f.epoch,
+                    Watch.state == "ACTIVE",
+                    Watch.deadline <= at,
+                )
+                .order_by(Watch.deadline, Watch.watch_ref)
+                .limit(64)
+                .with_for_update(skip_locked=True)
             )
-            .order_by(Watch.deadline, Watch.watch_ref)
-            .limit(1)
-            .with_for_update(skip_locked=True)
-        )
+        ).all()
         if expired:
-            expired.state = "EXPIRED"
-            await cancel_pending(db, expired)
-            return None
+            for retired in expired:
+                retired.state = "EXPIRED"
+            await _cancel_group(db, *f.owner.key, tuple(w.watch_ref for w in expired))
+            at = await authorized(db, authority, f, epoch)
         earlier = aliased(Check)
         pending = (
             select(earlier.check_ref)
@@ -154,6 +175,7 @@ async def claim(
                     Watch.self_person_ref == f.owner.person,
                     Watch.epoch == f.epoch,
                     Watch.state == "ACTIVE",
+                    Watch.deadline > at,
                     pending.is_(False),
                     or_(
                         (Check.state == "DUE") & (Check.due_at <= at),

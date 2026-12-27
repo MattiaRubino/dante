@@ -10,7 +10,7 @@ from dante.platform.database.mappings.watches import PrivateWatchRow as Watch
 from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
 
 from .authority import Authority, Fence, Owner, WorkError, authorized, guard, lock_owner
-from .receipts import lookup
+from .receipts import load_proofs
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,22 +86,24 @@ async def preflight(db: AsyncSession, authority: Authority, f: Fence) -> int:
     )
     if invalid is not False:
         raise WorkError("unbalanced_reservations")
-    issued = await db.stream_scalars(
-        select(Watch.envelope_ref)
-        .where(
+    # Bounded batches under the owner lock. Do not retain a server cursor
+    # while the same connection revalidates the commands and publications.
+    cursor = None
+    count = 0
+    while True:
+        query = select(Watch.watch_ref).where(
             Watch.account_ref == f.owner.account,
             Watch.self_person_ref == f.owner.person,
             Watch.epoch == f.epoch,
         )
-        .order_by(Watch.watch_ref)
-        .execution_options(yield_per=64)
-    )
-    count = 0
-    try:
-        async for envelope in issued:
-            await lookup(db, authority, f.owner, envelope)
-            count += 1
-    finally:
-        await issued.close()
+        if cursor is not None:
+            query = query.where(Watch.watch_ref > cursor)
+        refs = (await db.scalars(query.order_by(Watch.watch_ref).limit(64))).all()
+        at = await authorized(db, authority, f, epoch)
+        await load_proofs(db, f.owner, dict.fromkeys(refs, f.epoch), at)
+        count += len(refs)
+        if len(refs) < 64:
+            break
+        cursor = refs[-1]
     await authorized(db, authority, f, epoch)
     return count

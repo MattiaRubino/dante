@@ -743,3 +743,58 @@ async def test_lost_publication_acknowledgement_requires_authoritative_recovery(
         watch = await db.get(Watch, (*s.fence.owner.key, accepted.watch))
         assert watch
         assert (watch.exams, watch.nodes, watch.units) == (1, 1, 1)
+
+
+def test_repeated_hour_observations_and_fences_compare_elapsed_instants() -> None:
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo("Europe/Rome")
+    first = datetime(2027, 10, 31, 2, 45, tzinfo=zone)
+    later = first.replace(minute=15, fold=1)
+    assert later.astimezone(UTC) - first.astimezone(UTC) == 30 * MIN
+    value = Observation("WINDOW", BASE, first, later)
+    assert value.start is not None
+    assert value.end is not None
+    assert value.end - value.start == 30 * MIN
+    with pytest.raises(WorkError, match="bad_window"):
+        Observation("WINDOW", BASE, later, first)
+    owner = Owner(uuid7(), uuid7())
+    fence = Fence(owner, uuid7(), 1, 1, first)
+    assert fence != replace(fence, valid_until=first.replace(fold=1))
+    assert fence == replace(fence, valid_until=first.astimezone(UTC))
+    lease = Claim(fence, uuid7(), 1, uuid7(), 1, uuid7(), first)
+    assert lease != replace(lease, until=first.replace(fold=1))
+    for flag in (True, False):
+        with pytest.raises(WorkError, match="bad_claim"):
+            replace(lease, generation=flag)
+        with pytest.raises(WorkError, match="bad_claim"):
+            replace(lease, revision=flag)
+
+
+@pytest.mark.asyncio
+async def test_expired_backlog_does_not_hide_the_live_due_watch(scene: Scenario) -> None:
+    s = scene
+    retired = []
+    for minutes in (30, 45):
+        s.origin = replace(s.origin, clause=uuid7())
+        mandate = replace(SPEC, deadline=BASE + minutes * MIN)
+        retired.append((await s.submit(await s.envelope(mandate), mandate)).watch)
+    s.origin = replace(s.origin, clause=uuid7())
+    current = await s.submit(await s.envelope())
+    s.at = BASE + 45 * MIN
+    picked = await s.acquire()
+    assert picked
+    assert picked.watch == current.watch
+    assert await s.acquire() is None
+    async with s.factory.begin() as db:
+        for ref in retired:
+            watch = await db.get(Watch, (*s.fence.owner.key, ref))
+            assert watch
+            assert watch.state == "EXPIRED"
+            pending = (await db.scalars(select(Check).where(Check.watch_ref == ref))).one()
+            assert pending.state == "CANCELLED"
+            assert pending.generation == 1
+        assert not await db.scalar(select(Publication))
+    assert await finish(s.factory, s, picked, s.window(), s) == "PUBLISHED"
+    assert await s.acquire() is None

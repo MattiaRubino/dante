@@ -255,12 +255,37 @@ class Match:
     status: InformationNeedStatus
 
 
+def _same_call(expected: Call | None, actual: Call) -> bool:
+    """Dataclass equality ignores folds and accepts True or 1.0 for revision 1."""
+    if expected is None or expected != actual:
+        return False
+    for call in (expected, actual):
+        if (
+            type(call.revision) is not int
+            or call.revision < 1
+            or type(call.query.duration_minutes) is not int
+            or call.query.duration_minutes <= 0
+            or call.query.conditional_request is not None
+        ):
+            return False
+    return (
+        expected.query.window_start.fold == actual.query.window_start.fold
+        and expected.query.window_end.fold == actual.query.window_end.fold
+    )
+
+
 def _same_snapshot(left: Observation, right: Observation) -> bool:
     # Dataclass equality alone equates True and 1, and ignores fold for
     # datetimes using the same zone. Those can change the published outcome.
     if left is right:
         return True
     if left != right or left.complete is not right.complete:
+        return False
+    if (
+        left.calendar_basis is not None
+        and right.calendar_basis is not None
+        and left.calendar_basis.basis_valid_at.fold != right.calendar_basis.basis_valid_at.fold
+    ):
         return False
     if left.observed.fold != right.observed.fold or left.expires.fold != right.expires.fold:
         return False
@@ -280,7 +305,7 @@ def reconcile(calls: tuple[Call, ...], replies: tuple[Observation, ...]) -> tupl
     conflicts: set[UUID] = set()
     for r in replies:
         key = r.call.attempt
-        if by_id.get(key) != r.call:
+        if not _same_call(by_id.get(key), r.call):
             continue
         # Index both identities even after a conflict. A later reply may
         # reuse this result for another attempt, in either arrival order.
@@ -330,18 +355,18 @@ def _reading(ctx: Context, current: Access, matched: Match | None, now: datetime
     if d.alert_unavailable:
         # The prerequisite failed before any calendar authorization was requested.
         return None
-    if not current.calendar or d.graph.parts[0].state is State.BLOCKED:
+    if current.calendar is not True or d.graph.parts[0].state is State.BLOCKED:
         return Reading("DENIED", now, InformationNeedStatus.POLICY_BLOCKED)
     if not matched or not d.intent:
         return None
     call = matched.call
-    if register_read(ctx, call.operation, call.attempt, current.basis) != call:
+    if not _same_call(register_read(ctx, call.operation, call.attempt, current.basis), call):
         return Reading("UNKNOWN", now, InformationNeedStatus.STALE)
     r = matched.proof
     if not r or matched.status is not InformationNeedStatus.SATISFIED:
         return Reading("UNKNOWN", now, matched.status)
     if (
-        r.call != call
+        not _same_call(call, r.call)
         or r.observed.utcoffset() is None
         or r.expires.utcoffset() is None
         or not (
@@ -360,6 +385,7 @@ def _reading(ctx: Context, current: Access, matched: Match | None, now: datetime
         if (
             basis is None
             or basis.basis_id != call.basis
+            or type(basis.work_revision) is not int
             or (basis.work_id, basis.work_revision) != (call.work, call.revision)
             or basis.reality_scope != ctx.plan.reality_scope
             or basis.basis_valid_at.utcoffset() is None
@@ -451,7 +477,7 @@ def compose(
     """Revalidate at publication. Absence of a receipt never establishes acceptance."""
     d = ctx.decision
     turn = d.graph.intake
-    if not current.visible or now.utcoffset() is None:
+    if current.visible is not True or type(current.revision) is not int or now.utcoffset() is None:
         return None
     # A local clock can repeat. Compare all publication boundaries by instant.
     now = now.astimezone(UTC)
@@ -467,20 +493,25 @@ def compose(
     w = d.part("watch")
     if w is None:
         return Outcome(read, "NOT_REQUESTED", "absent")
-    if not current.panel:
+    if current.panel is not True:
         return Outcome(read, "UNRESOLVED", "withheld")
     if receipt is not None:
-        if (receipt.work, receipt.revision, receipt.part, receipt.owner) != (
-            current.work,
-            current.revision,
-            w.ref,
-            turn.owner,
-        ) or (
-            receipt.received.utcoffset() is None
-            or not accepted <= receipt.received.astimezone(UTC) <= now
+        if (
+            type(receipt.revision) is not int
+            or (receipt.work, receipt.revision, receipt.part, receipt.owner)
+            != (
+                current.work,
+                current.revision,
+                w.ref,
+                turn.owner,
+            )
+            or (
+                receipt.received.utcoffset() is None
+                or not accepted <= receipt.received.astimezone(UTC) <= now
+            )
         ):
             return Outcome(read, "OUTCOME_UNKNOWN", "reconcile")
-        if receipt.outcome == "REFUSED":
+        if receipt.outcome == "REFUSED" and receipt.current is None and receipt.ref is None:
             return Outcome(read, "REFUSED", "refused")
         if receipt.outcome != "ACCEPTED" or receipt.ref is None:
             return Outcome(read, "OUTCOME_UNKNOWN", "reconcile")
@@ -489,6 +520,7 @@ def compose(
         if (
             not state
             or state.ref != receipt.ref
+            or type(state.revision) is not int
             or state.revision < 1
             or state.as_of.utcoffset() is None
             or state.expires.utcoffset() is None
@@ -502,22 +534,25 @@ def compose(
             or not monitor
             or monitor.publish_before.utcoffset() is None
             or state.deadline.astimezone(UTC) != monitor.publish_before.astimezone(UTC)
+            or type(state.cadence_minutes) is not int
+            or state.cadence_minutes != d.cadence_minutes
+            or state.surface != monitor.surface
+            or type(state.max_publications) is not int
+            or state.max_publications != monitor.max_publications
+            or (state.status == "ACTIVE" and now >= state.deadline.astimezone(UTC))
             or (
-                state.status == "ACTIVE"
-                and (
-                    now >= state.deadline.astimezone(UTC)
-                    or type(state.cadence_minutes) is not int
-                    or state.cadence_minutes != d.cadence_minutes
-                    or state.surface != monitor.surface
-                    or type(state.max_publications) is not int
-                    or state.max_publications != monitor.max_publications
-                )
+                state.status == "EXPIRED"
+                and state.as_of.astimezone(UTC) < state.deadline.astimezone(UTC)
             )
         ):
             return Outcome(read, "ACCEPTED", "history_only")
         return Outcome(read, "ACCEPTED", "verified", state)
     if w.state is State.SUPERSEDED:
         return Outcome(read, "NOT_REQUESTED", "withdrawn")
+    # A decisive prohibition stands independently of whether a slot is free.
+    # Capacity, an unavailable profile and elapsed checks matter only if monitoring is needed.
+    if w.state is State.BLOCKED and w.reason == "access":
+        return Outcome(read, "REFUSED", "access")
     if read and read.result == "WINDOW" and d.condition_known:
         return Outcome(read, "CONDITION_FALSE", "window")
     if read and read.result == "UNKNOWN":

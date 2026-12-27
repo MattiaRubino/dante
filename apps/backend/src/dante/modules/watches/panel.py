@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from uuid import UUID, uuid5
 
-from sqlalchemy import select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
@@ -29,15 +29,12 @@ from dante.platform.database.mappings.watches import (
 from dante.platform.database.mappings.watches import (
     WatchPublicationRow as Publication,
 )
-from dante.platform.database.mappings.watches import (
-    WatchRevisionRow as Revision,
-)
 
 from . import authority
 from .authority import Fence, Owner, WorkError, authorized, guard, lock_owner
 from .availability import Admission, Policy, question
 from .commands import Control, Mandate, Origin, Receipt, apply, issue
-from .receipts import lookup
+from .receipts import Proof, load_proofs, lookup
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +81,75 @@ class CheckResult:
 
 
 @dataclass(frozen=True, slots=True)
+class _RevisionChecks:
+    last: datetime | None
+    following: datetime | None
+    observed: int
+    unknown: int
+    missed: int
+
+
+async def _progress(
+    db: AsyncSession, owner: Owner, refs: tuple[UUID, ...]
+) -> dict[tuple[UUID, int], _RevisionChecks]:
+    """Aggregate by functional revision, without fetching each technical attempt."""
+    rows = await db.execute(
+        select(
+            Check.watch_ref,
+            Check.revision,
+            func.max(Check.observed_at).filter(Check.state.in_(("NO_WINDOW", "WINDOW"))),
+            func.min(Check.due_at).filter(Check.state.in_(("DUE", "HELD"))),
+            func.count(Check.observed_at),
+            func.count().filter(Check.state == "UNKNOWN"),
+            func.sum(Check.missed_through - Check.slot + 1).filter(Check.state == "GAP"),
+        )
+        .where(
+            Check.account_ref == owner.account,
+            Check.self_person_ref == owner.person,
+            Check.watch_ref.in_(refs),
+        )
+        .group_by(Check.watch_ref, Check.revision)
+    )
+    return {
+        (ref, rev): _RevisionChecks(last, due, observed, unknown, int(gaps or 0))
+        for ref, rev, last, due, observed, unknown, gaps in rows
+    }
+
+
+def _summarize(
+    proof: Proof, checks: dict[tuple[UUID, int], _RevisionChecks]
+) -> tuple[datetime, datetime | None, int, int]:
+    w = proof.watch
+    last = w.anchor_at
+    step = timedelta(seconds=w.cadence_seconds)
+    missed = unknown = 0
+    following = None
+    for revision in proof.revisions:
+        if revision.decision == "STOPPED":
+            continue
+        row = checks.get((w.watch_ref, revision.revision))
+        if row is None:
+            raise WorkError("unproven_watch")
+        if row.last is not None:
+            last = max(last, row.last)
+        unknown += row.unknown
+        if revision.revision < w.revision or w.state == "EXPIRED":
+            # A cancelled reservation may overlap a skipped range or a later
+            # reservation. Count elapsed grid positions once, not once per row.
+            end = revision.deadline - timedelta.resolution
+            if revision.revision < w.revision:
+                end = min(end, proof.revisions[revision.revision].recorded_at)
+            elapsed = (end - w.anchor_at) // step - (revision.recorded_at - w.anchor_at) // step
+            if elapsed < row.observed or row.following is not None:
+                raise WorkError("unproven_watch")
+            missed += elapsed - row.observed
+        else:
+            missed += row.missed
+            following = row.following
+    return last, following, missed, unknown
+
+
+@dataclass(frozen=True, slots=True)
 class Panel:
     factory: async_sessionmaker[AsyncSession]
     policy: Policy
@@ -118,7 +184,7 @@ class Panel:
     async def opened(self, ref: UUID, card: UUID) -> datetime:
         """The verified card is immutable. Record only its first opening."""
         async with self.factory.begin() as db:
-            item, initial = await self._item(db, ref)
+            item, initial = await self._single(db, ref)
             if not item.card or item.card.ref != card:
                 raise WorkError("missing")
             w, fence, now, _ = await self._watch(db, ref)
@@ -138,32 +204,39 @@ class Panel:
     async def unread(self) -> int:
         async with self.factory.begin() as db:
             await require_interactive(db, self.ctx, self.idle)
-            pairs = (
-                await db.execute(
-                    select(Watch.watch_ref, Watch.epoch)
-                    .join(
-                        Publication,
-                        (Publication.watch_ref == Watch.watch_ref)
-                        & (Publication.account_ref == Watch.account_ref)
-                        & (Publication.self_person_ref == Watch.self_person_ref),
-                    )
-                    .where(
-                        Watch.account_ref == self.owner.account,
-                        Watch.self_person_ref == self.owner.person,
-                        Watch.state == "PUBLISHED",
-                        Watch.opened_at.is_(None),
-                    )
-                )
-            ).all()
+            pending = (
+                Watch.account_ref == self.owner.account,
+                Watch.self_person_ref == self.owner.person,
+                Watch.state == "PUBLISHED",
+                Watch.opened_at.is_(None),
+            )
+            # Discover barriers only. An opening can commit while we wait for the owner.
+            epochs = await db.scalars(
+                select(Watch.epoch).where(*pending).distinct().order_by(Watch.epoch)
+            )
             fences: dict[int, Fence] = {}
-            for _, epoch in pairs:
-                if epoch not in fences:
-                    f, _, _ = await self._scope(db, epoch)
-                    fences[epoch] = f
+            for epoch in epochs:
+                fences[epoch], _, _ = await self._scope(db, epoch)
             await require_interactive(db, self.ctx, self.idle, lock=True)
-            # Resolve visibility only after the final wait for the session lock.
+            if not fences:
+                return 0
+            pairs = await db.execute(
+                select(Watch.watch_ref, Watch.epoch)
+                .join(
+                    Publication,
+                    (Publication.watch_ref == Watch.watch_ref)
+                    & (Publication.account_ref == Watch.account_ref)
+                    & (Publication.self_person_ref == Watch.self_person_ref),
+                )
+                .where(*pending)
+            )
             at = await authority.now(db)
-            return sum(self._visible(fences[epoch], ref, at) for ref, epoch in pairs)
+            total = 0
+            for ref, epoch in pairs:
+                if epoch not in fences:
+                    raise WorkError("unproven_history")
+                total += self._visible(fences[epoch], ref, at)
+            return total
 
     async def cadence(self) -> int | None:
         """Advertise a profile only when the server can also accept and run it."""
@@ -378,11 +451,16 @@ class Panel:
         limit: int = 20,
         section: str | None = None,
     ) -> tuple[Item, ...]:
-        if not 1 <= limit <= 100:
+        if (
+            type(limit) is not int
+            or not 1 <= limit <= 100
+            or section not in {None, "monitoring", "notifications", "history"}
+            or (active and section not in {None, "monitoring"})
+        ):
             raise WorkError("page")
         async with self.factory.begin() as db:
             await require_interactive(db, self.ctx, self.idle, stop=True)
-            query = select(Watch.watch_ref).where(
+            query = select(Watch.watch_ref, Watch.epoch).where(
                 Watch.account_ref == self.owner.account, Watch.self_person_ref == self.owner.person
             )
             if active or section == "monitoring":
@@ -391,91 +469,117 @@ class Panel:
                 query = query.where(Watch.state == "PUBLISHED")
             elif section == "history":
                 query = query.where(Watch.state != "ACTIVE")
-            if before:
-                if not await db.get(Watch, (*self.owner.key, before)):
+            if before is not None:
+                anchor = await db.scalar(
+                    query.with_only_columns(Watch.anchor_at).where(Watch.watch_ref == before)
+                )
+                if anchor is None:
                     raise WorkError("missing")
-                query = query.where(Watch.watch_ref < before)
-            refs = (await db.scalars(query.order_by(Watch.watch_ref.desc()).limit(limit))).all()
-            items = []
-            for ref in refs:
-                item, fence = await self._item(db, ref)
-                if (active or section == "monitoring") and item.state != "ACTIVE":
-                    continue
-                items.append((item, fence))
-            # Earlier items may lose exposure while another item is materialized.
-            at = await authority.now(db)
-            return tuple(
-                replace(item, card=None)
-                if item.card and (section == "history" or not self._visible(fence, item.ref, at))
-                else item
-                for item, fence in items
+                query = query.where(tuple_(Watch.anchor_at, Watch.watch_ref) < (anchor, before))
+            roots = await db.execute(
+                query.order_by(Watch.anchor_at.desc(), Watch.watch_ref.desc()).limit(limit)
             )
+            epochs = dict(roots.tuples().all())
+            return tuple(item for item, _ in await self._page(db, epochs, section, active=active))
+
+    async def _page(
+        self,
+        db: AsyncSession,
+        epochs: dict[UUID, int],
+        section: str | None,
+        *,
+        active: bool = False,
+    ) -> tuple[tuple[Item, Fence], ...]:
+        if not epochs:
+            return ()
+        fences: dict[int, Fence] = {}
+        for epoch in sorted(set(epochs.values())):
+            fences[epoch], _, _ = await self._scope(db, epoch, stop=True)
+        at = await authority.now(db)
+        proofs = await load_proofs(db, self.owner, epochs, at)
+        stats = await _progress(db, self.owner, tuple(epochs))
+        if section != "history" and any(
+            p.card and self.policy.profile(fences[p.watch.epoch], ref).can_show_card
+            for ref, p in proofs.items()
+        ):
+            await require_interactive(db, self.ctx, self.idle, lock=True)
+        items = []
+        at = await authority.now(db)
+        for ref, epoch in epochs.items():
+            item, fence = self._item(
+                proofs[ref], stats, fences[epoch], at, history=section == "history"
+            )
+            if (
+                ((active or section == "monitoring") and item.state != "ACTIVE")
+                or (section == "history" and item.state == "ACTIVE")
+                or (section == "notifications" and item.state != "PUBLISHED")
+            ):
+                continue
+            items.append((item, fence))
+        # Earlier items may lose exposure while another item is materialized.
+        await require_interactive(
+            db, self.ctx, self.idle, lock=True, stop=not any(i.card for i, _ in items)
+        )
+        at = await authority.now(db)
+        for fence in fences.values():
+            if at >= fence.valid_until or self.policy.current(self.owner, fence.epoch) != fence:
+                raise WorkError("unproven_history")
+        return tuple(
+            (
+                replace(item, card=None)
+                if item.card and not self._visible(fence, item.ref, at)
+                else item,
+                fence,
+            )
+            for item, fence in items
+        )
+
+    async def _single(self, db: AsyncSession, ref: UUID) -> tuple[Item, Fence]:
+        await require_interactive(db, self.ctx, self.idle, stop=True)
+        epoch = await db.scalar(
+            select(Watch.epoch).where(
+                Watch.account_ref == self.owner.account,
+                Watch.self_person_ref == self.owner.person,
+                Watch.watch_ref == ref,
+            )
+        )
+        if epoch is None:
+            raise WorkError("missing")
+        (pair,) = await self._page(db, {ref: epoch}, None)
+        return pair
 
     async def read(self, ref: UUID) -> Item:
         async with self.factory.begin() as db:
-            item, _ = await self._item(db, ref)
+            item, _ = await self._single(db, ref)
             return item
 
-    async def _item(self, db: AsyncSession, ref: UUID) -> tuple[Item, Fence]:
-        w, f, now, _ = await self._watch(db, ref, stop=True)
+    def _item(
+        self,
+        proof: Proof,
+        checks: dict[tuple[UUID, int], _RevisionChecks],
+        f: Fence,
+        now: datetime,
+        *,
+        history: bool,
+    ) -> tuple[Item, Fence]:
+        w = proof.watch
+        ref = w.watch_ref
         profile = self.policy.profile(f, ref)
-        checks = (
-            await db.scalars(
-                select(Check)
-                .where(
-                    Check.account_ref == f.owner.account,
-                    Check.self_person_ref == f.owner.person,
-                    Check.watch_ref == ref,
-                )
-                .order_by(Check.slot)
-            )
-        ).all()
-        revisions = (
-            await db.scalars(
-                select(Revision)
-                .where(
-                    Revision.account_ref == f.owner.account,
-                    Revision.self_person_ref == f.owner.person,
-                    Revision.watch_ref == ref,
-                )
-                .order_by(Revision.revision)
-            )
-        ).all()
-        if len(revisions) != w.revision:
-            raise WorkError("unproven_watch")
+        last, following, missed, unknown = _summarize(proof, checks)
         card = None
-        last = w.anchor_at
-        following = None
-        missed = unknown = 0
+        pub = proof.card
+        if pub and not history and profile.can_show_card:
+            observation = proof.observation
+            if not observation or not observation.observed_at:
+                raise WorkError("unproven_publication")
+            card = Card(
+                pub.card_ref,
+                Window(pub.window_start, pub.window_end),
+                observation.observed_at,
+                pub.decided_at,
+                w.opened_at,
+            )
         step = timedelta(seconds=w.cadence_seconds)
-        for c in checks:
-            if c.state == "GAP":
-                if c.missed_through is None:
-                    raise WorkError("unproven_watch")
-                missed += c.missed_through - c.slot + 1
-            elif c.state == "UNKNOWN":
-                unknown += 1
-            elif c.state in {"DUE", "HELD"}:
-                following = c.due_at
-            elif c.state == "CANCELLED" and (c.revision < w.revision or w.state == "EXPIRED"):
-                # A revision keeps all obligations already due under its predecessor.
-                edge = revisions[c.revision].recorded_at if c.revision < w.revision else w.deadline
-                edge = min(edge, revisions[c.revision - 1].deadline - timedelta.resolution)
-                missed += max(0, (edge - c.due_at) // step + 1)
-            elif c.observed_at and c.state in {"WINDOW", "NO_WINDOW"}:
-                last = max(last, c.observed_at)
-                if c.state == "WINDOW" and profile.can_show_card:
-                    await require_interactive(db, self.ctx, self.idle, lock=True)
-                    pub = await db.get(Publication, (*f.owner.key, ref))
-                    if not pub or pub.check_ref != c.check_ref:
-                        raise WorkError("unproven_publication")
-                    card = Card(
-                        pub.card_ref,
-                        Window(pub.window_start, pub.window_end),
-                        c.observed_at,
-                        pub.decided_at,
-                        w.opened_at,
-                    )
         impaired = w.state == "ACTIVE" and (
             not profile.check
             or not profile.publish
@@ -485,9 +589,6 @@ class Panel:
             or now >= w.deadline
             or (following is not None and following + step <= now)
         )
-        await lookup(db, self.policy, f.owner, w.envelope_ref)
-        if self.policy.profile(f, ref) != profile:
-            raise WorkError("unavailable")
         return Item(
             ref,
             w.state,
