@@ -47,6 +47,18 @@ from .protected_content import excluded, excluded_context
 from .retrieval import BranchCut
 
 
+def _grant(turn: Turn, admission: gateway.Admission) -> Access:
+    return Access(
+        turn.scope,
+        turn.work.work_id,
+        1,
+        turn.work.execution_deadline,
+        turn.work.revision,
+        frozenset(range(1, turn.position)),
+        frozenset(p.digest for p in admission.profiles),
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Plan:
     turn: Turn
@@ -71,6 +83,21 @@ class Plan:
 
     def verified(self) -> bool:
         if excluded(self.question) or excluded_context(self.turn.text, self.history):
+            return False
+        work = self.turn.work
+        if (
+            self.turn.local_only
+            or self.turn.position != len(self.history) + 1
+            or self.access.expires.utcoffset() is None
+            or self.access.expires.astimezone(UTC) != work.execution_deadline.astimezone(UTC)
+            or self.access != _grant(self.turn, self.admission)
+            or not self.admission.bound_to(
+                work.work_id, work.purpose, self.language, work.execution_deadline
+            )
+            or self.admission.task.value != self.strategy
+            or self.admission.profiles[0].model != self.model
+            or self.admission.profiles[0].maximum != self.maximum
+        ):
             return False
         sources = frozenset(self.turn.source_refs)
         if self.cut and (
@@ -296,15 +323,7 @@ def prepare(
     admission = gateway.select(mandate, policy, decision.task, current, history)
     if not admission:
         raise problem("disabled", 503)
-    access = Access(
-        scope,
-        work_id,
-        1,
-        deadline,
-        1,
-        frozenset(range(1, turn.position)),
-        frozenset(p.digest for p in admission.profiles),
-    )
+    access = _grant(turn, admission)
     primary = admission.profiles[0]
     cut = branch.cut if branch else None
     slices: tuple[SourceSlice, ...] = ()

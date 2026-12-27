@@ -3,7 +3,7 @@
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from hashlib import sha256
 from threading import Lock
 from uuid import UUID, uuid7
@@ -13,6 +13,7 @@ from ..contracts.references import NativeRefBinding
 from ..contracts.retrieval import RetrievalPlan
 from .conversation import Selection
 from .dialogue import Turn
+from .evidence import dialogue_objective, plan_for_dialogue
 from .gateway import Manifest
 from .interpretation_profiles import Profile, profile_validator, response_format
 
@@ -31,7 +32,8 @@ class Volume:
         self, limits: c.ContextResourceConstraints, window: int, output: int, margin: int
     ) -> bool:
         return (
-            0 <= self.fragments <= limits.max_fragments
+            all(type(n) is int for n in (window, output, margin))
+            and 0 <= self.fragments <= limits.max_fragments
             and self.octets <= limits.max_bytes
             and self.tokens <= limits.max_estimated_tokens
             and min(output, margin) >= 0
@@ -51,12 +53,12 @@ class AcquisitionBudget:
         ):
             raise ValueError("invalid acquisition limits")
         self._remaining = (pages, items)
-        self._deadline = deadline
+        self._deadline = deadline.astimezone(UTC)
         self._seen: set[tuple[UUID, UUID, bytes, str | None]] = set()
         self._lock = Lock()
 
     def live(self, now: datetime) -> bool:
-        return now.utcoffset() is not None and now < self._deadline
+        return now.utcoffset() is not None and now.astimezone(UTC) < self._deadline
 
     def reserve(
         self,
@@ -115,6 +117,9 @@ def evaluate_states(
         state = result.CONFLICTED
     elif flags & {status.AMBIGUOUS_TARGET, status.AMBIGUOUS_INTERPRETATION}:
         state = result.NEEDS_CLARIFICATION
+    elif (missing & set(plan.protected_need_ids)) - recoverable:
+        # Refetching an optional fragment cannot repair a permanent mandatory gap.
+        state = result.INSUFFICIENT
     elif missing & recoverable:
         state = result.NEEDS_ACQUISITION
     elif missing and (
@@ -143,6 +148,9 @@ class Audience:
     def admits(
         self, plan: c.ContextPlan, fragments: tuple[c.ContextFragment, ...], now: datetime
     ) -> bool:
+        if now.utcoffset() is None:
+            return False
+        now = now.astimezone(UTC)
         union = {
             label
             for item in fragments
@@ -155,8 +163,8 @@ class Audience:
             and union <= self.classes
             and not any(group <= union for group in self.forbidden_sets)
             and all(
-                item.retrieved_at <= now
-                and (item.valid_until is None or now < item.valid_until)
+                item.retrieved_at.astimezone(UTC) <= now
+                and (item.valid_until is None or now < item.valid_until.astimezone(UTC))
                 and (not item.purpose_restrictions or self.purpose in item.purpose_restrictions)
                 and item.currentness not in {c.SourceCurrentness.STALE, c.SourceCurrentness.UNKNOWN}
                 for item in fragments
@@ -198,7 +206,7 @@ class Audience:
             or row.source_class is not c.SourceRealityClass.CANONICAL_CURRENT
             or row.instruction_provenance is not c.InstructionProvenance.DATA
             or row.currentness is not c.SourceCurrentness.CURRENT
-            or row.retrieved_at != at
+            or row.retrieved_at.astimezone(UTC) != at.astimezone(UTC)
             or not row.source_version_ref
             or row.transformation_lineage
             or row.provenance_refs
@@ -249,7 +257,17 @@ class Composition:
             or selected.summaries != self.turn.summary_refs
             or len(self.plan.information_need_ids) != 2
             or self.plan.protected_need_ids != self.plan.information_need_ids[:1]
-            or tuple(s.strategy_id for s in self.strategies) != self.retrieval.strategy_ids
+            or self.plan.purpose != self.turn.work.purpose
+            or self.plan.objective != dialogue_objective(self.plan.purpose)
+            or self.plan.reality_scope != c.RealityScope(c.RealityScopeKind.OPEN_WORLD_ASSERTION)
+            or self.plan.known_targets
+            or self.plan.interpretation_frame is not None
+            or len(self.retrieval.strategy_ids) != 2
+            or len(set(self.retrieval.strategy_ids)) != 2
+            or self.retrieval != plan_for_dialogue(self.plan, identity=self.retrieval)
+            or (self.readiness.need_states, self.needs, self.strategies)
+            != _requirements(self.plan, self.retrieval, selected.trimmed)
+            or self.readiness.limitations != (("bounded_branch",) if selected.trimmed else ())
             or self.plan.work_id != self.turn.work.work_id
             or self.plan.work_revision != self.turn.work.revision
             or self.plan.privacy_compartment != str(self.turn.scope.conversation)
@@ -296,6 +314,9 @@ class Composition:
         )
 
     def project(self, profile: Manifest, size: int, now: datetime) -> Projection | None:
+        if now.utcoffset() is None:
+            return None
+        now = now.astimezone(UTC)
         p = self.plan
         ids = p.information_need_ids
         read = self.readiness
@@ -381,16 +402,13 @@ class Composition:
                 c.ContextReadinessState.PARTIAL_WITH_DECLARED_LIMITATION,
             }
             or (read.plan_id, read.plan_revision) != (p.plan_id, p.revision)
-            or read.evaluated_at > now
+            or read.evaluated_at.astimezone(UTC) > now
             or read.state != self.selection.readiness
             or tuple(n.need_id for n in read.need_states) != ids
             or evaluate_states(p, read.need_states, now=now, limitations=read.limitations).state
             != read.state
-            or tuple(n.need_id for n in self.needs) != ids
-            or tuple(n.need_id for n in self.strategies) != ids
-            or tuple(c.NeedReadiness(n.need_id, n.status) for n in self.needs) != read.need_states
             or {ref for item in self.fragments for ref in item.need_ids} != set(ids)
-            or self.turn.work.execution_deadline <= now
+            or self.turn.work.execution_deadline.astimezone(UTC) <= now
         ):
             return None
         context = c.ConsumerContext(
@@ -450,24 +468,18 @@ class Projection:
         )
 
 
-def compose_dialogue(
-    plan: c.ContextPlan,
-    retrieval: RetrievalPlan,
-    turn: Turn,
-    selected: Selection,
-    stamps: tuple[tuple[UUID, bytes], ...],
-    now: datetime,
-) -> Composition:
-    """Pin the ordered roles, protected groups and exact reduced representations once."""
+def _requirements(
+    plan: c.ContextPlan, retrieval: RetrievalPlan, trimmed: bool
+) -> tuple[
+    tuple[c.NeedReadiness, ...], tuple[c.InformationNeed, ...], tuple[c.ContextStrategy, ...]
+]:
+    """One definition for admission and the independent consumer check."""
     current, history = plan.information_need_ids
     satisfied = c.InformationNeedStatus.SATISFIED
     partial = c.InformationNeedStatus.PARTIAL
     states = (
         c.NeedReadiness(current, satisfied),
-        c.NeedReadiness(history, partial if selected.trimmed else satisfied),
-    )
-    readiness = evaluate_states(
-        plan, states, now=now, limitations=("bounded_branch",) if selected.trimmed else ()
+        c.NeedReadiness(history, partial if trimmed else satisfied),
     )
     needs = tuple(
         c.InformationNeed(
@@ -528,6 +540,23 @@ def compose_dialogue(
             (c.InformationGuarantee.BOUNDED_COMPLETE, c.InformationGuarantee.BEST_EFFORT),
             strict=True,
         )
+    )
+    return states, needs, strategies
+
+
+def compose_dialogue(
+    plan: c.ContextPlan,
+    retrieval: RetrievalPlan,
+    turn: Turn,
+    selected: Selection,
+    stamps: tuple[tuple[UUID, bytes], ...],
+    now: datetime,
+) -> Composition:
+    """Pin the ordered roles, protected groups and exact reduced representations once."""
+    current, history = plan.information_need_ids
+    states, needs, strategies = _requirements(plan, retrieval, selected.trimmed)
+    readiness = evaluate_states(
+        plan, states, now=now, limitations=("bounded_branch",) if selected.trimmed else ()
     )
     fragments = []
     for ref, pair in zip(selected.refs, selected.pairs, strict=True):

@@ -77,16 +77,25 @@ class EvidenceBundle:
         return len(self.support)
 
 
-def plan_for_dialogue(context: ContextPlan) -> RetrievalPlan:
+def dialogue_objective(purpose: str) -> str:
+    return "authorized dialogue" if purpose == "dialogue" else "interpret masked current turn"
+
+
+def plan_for_dialogue(
+    context: ContextPlan, *, identity: RetrievalPlan | None = None
+) -> RetrievalPlan:
+    """Derive the policy from the work. On recheck reuse only opaque identities."""
     limits = context.resource_constraints
     return RetrievalPlan(
-        plan_id=uuid7(),
+        plan_id=identity.plan_id if identity else uuid7(),
         work_id=context.work_id,
         work_revision=context.work_revision,
         context_plan_id=context.plan_id,
         context_plan_revision=context.revision,
         information_need_ids=context.information_need_ids,
-        strategy_ids=tuple(uuid7() for _ in context.information_need_ids),
+        strategy_ids=identity.strategy_ids
+        if identity
+        else tuple(uuid7() for _ in context.information_need_ids),
         purpose=context.purpose,
         reality_scope=context.reality_scope,
         reference_requirement=ReferenceBindingRequirement.UNIQUE_IN_SCOPE,

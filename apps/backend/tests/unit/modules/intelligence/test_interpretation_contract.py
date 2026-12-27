@@ -1285,6 +1285,24 @@ def test_query_and_monitoring_keep_separate_authority(language: str, case: str) 
         }.get(case, "condition")
         assert all("explicit_no_move" in item.constraints for item in decision.graph.parts)
         assert len([a for a in proof.candidate.anchors if a.role == "forbid_move"]) == 2
+        if case == "complete" and sep == ". ":
+            from dante.modules.intelligence.application.interpretation_profiles import contract
+
+            schema = json.loads(contract(p.profile).schema_json)
+            fields = schema["properties"]["parts"]["items"]["properties"]
+            attempt = uuid7()
+            _, view = p.expose(attempt, "route")
+            for i, original in enumerate(parts):
+                variants = [parts[:i] + parts[i + 1 :], [*parts, original]]
+                for key in ("role", "applies_to"):
+                    for alternative in fields[key]["enum"]:
+                        if alternative != original[key]:
+                            changed = {**original, key: alternative}
+                            variants.append([*parts[:i], changed, *parts[i + 1 :]])
+                for edited in variants:
+                    raw = json.dumps({"profile": p.profile, "parts": edited})
+                    with pytest.raises(ProposalError):
+                        p.received(view, attempt, "route", raw, 1)
         for index in (0, -1, -2):
             subset = parts.copy()
             subset.pop(index)
@@ -1308,6 +1326,28 @@ def test_watch_residue_is_not_a_permission(suffix: str) -> None:
     turn = intake("Trova 45 minuti di fila domani dalle 15 alle 18. " + suffix)
     assert build(turn) is None
     assert restricted(turn)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_list_reference_is_not_a_duration_or_a_personal_preference(language: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    en = language == "en"
+    attitude = "I prefer" if en else "Preferisco"
+    for label in ("option", "the option") if en else ("la proposta", "l\u2019opzione", "opzione"):
+        for i in (1, 4, 8, 24, 99999):
+            text = f"{attitude} {label} {i}"
+            turn = replace(intake(text), locale=language)
+            assert build(turn) is None
+            assert not restricted(turn)
+            for extra in (
+                (" minutes", " in the morning", ". I prefer 45 minutes")
+                if en
+                else (" minuti", " la mattina", ". Preferisco 45 minuti")
+            ):
+                assert restricted(replace(intake(text + extra), locale=language))
+    for value in ("8", "8:00", "45 min", "0", "999999"):
+        assert restricted(replace(intake(f"{attitude} {value}"), locale=language))
 
 
 def test_availability_wire_matches_owner_contract_for_all_roles_and_scopes() -> None:

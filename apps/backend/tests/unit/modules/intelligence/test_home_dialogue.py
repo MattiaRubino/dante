@@ -1138,6 +1138,110 @@ def test_scope_word_in_delimited_name_does_not_change_action() -> None:
     assert parse("Crea attività «Jazz» solo domani alle 10 per 30 minuti", today) is None
 
 
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [
+        ("it", "Preferisco 35 minuti per Restauro"),
+        ("en", "I prefer 25 minutes for Ukulele"),
+        ("it", "Domani, trova 45 minuti di fila dalle 15 alle 18"),
+        ("en", "Tomorrow, find 45 consecutive minutes from 3 pm to 6 pm"),
+        ("it", "Puoi spostare soltanto Restauro del 2090-03-07 alle 14:30?"),
+        ("en", "Could you reschedule just Ceramica on 2090-03-07 to 11:30?"),
+        ("it", None),
+        ("en", None),
+    ],
+)
+def test_crossed_admission_cannot_reuse_a_ready_projection(
+    monkeypatch: pytest.MonkeyPatch,
+    language: Literal["it", "en"],
+    text: str | None,
+) -> None:
+    from dataclasses import replace
+
+    from dante.modules.intelligence import home_gateway as g
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.intelligence.application.turn_graph import prepare as receive
+
+    other = "en" if language == "it" else "it"
+    if text is None:
+        plan = _projection(
+            "Spiegami la fotosintesi" if language == "it" else "Explain photosynthesis",
+            language=language,
+        )
+    else:
+        t = receive(
+            text,
+            request=uuid7(),
+            owner=uuid7(),
+            branch=uuid7(),
+            revision=1,
+            accepted=datetime.now(UTC),
+            zone="Europe/Rome",
+            locale=language,
+        )
+        view = build(t)
+        assert view
+        dest = g.interpretation(view.profile, language)
+        monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+        monkeypatch.setenv("DANTE_ENV", "local")
+        monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
+        plan = prepare(
+            ChatSend(
+                id=t.branch,
+                request=t.request,
+                question=view.payload(dest.digest),
+                language=language,
+            ),
+            [],
+            t.owner,
+            uuid7(),
+            t.accepted + timedelta(seconds=55),
+            extracting=True,
+            destination=dest,
+        )
+    assert isinstance(plan, Plan)
+    assert plan.verified()
+    mandate = plan.admission.scope
+    grant = plan.access
+    for changed in (
+        replace(grant, active=False),
+        replace(grant, work_id=uuid7()),
+        replace(grant, scope=replace(grant.scope, account=uuid7())),
+        replace(grant, revision=2),
+        replace(grant, allowed_positions=frozenset({1})),
+        replace(grant, allowed_routes=grant.allowed_routes | {"external"}),
+        replace(grant, expires=grant.expires + timedelta(seconds=1)),
+    ):
+        assert not replace(plan, access=changed).verified()
+    for changed_scope in (
+        replace(mandate, work=uuid7()),
+        replace(mandate, language=other),
+        replace(mandate, recipients=mandate.recipients | {"external"}),
+        replace(mandate, ceiling=mandate.ceiling + 1),
+        replace(mandate, revision=2),
+        replace(mandate, deadline=mandate.deadline + timedelta(seconds=1)),
+    ):
+        assert not replace(plan, admission=replace(plan.admission, scope=changed_scope)).verified()
+    assert not replace(plan, language=other).verified()
+    assert not replace(plan, maximum=plan.maximum + 1).verified()
+    assert not replace(plan, admission=replace(plan.admission, first="other")).verified()
+    assert not replace(
+        plan, admission=replace(plan.admission, profiles=plan.admission.profiles * 2)
+    ).verified()
+    assert not replace(
+        plan,
+        admission=replace(
+            plan.admission, revisions=((plan.admission.first, plan.admission.first),)
+        ),
+    ).verified()
+    if text is not None:
+        assert view is not None
+        swapped = g.interpretation(view.profile, other)
+        assert not replace(
+            plan, admission=replace(plan.admission, profiles=(swapped,), first=swapped.digest)
+        ).verified()
+
+
 def test_structured_home_only_allows_an_exact_single_current_projection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1692,3 +1796,62 @@ def test_response_has_one_consistent_terminal_before_text_can_leave_adapter(
     assert result.text == ("private" if expected == "stop" else "")
     assert result.usage.total_tokens == 12
     assert "private" not in repr(result)
+
+
+def test_turn_checkpoints_emit_only_finite_policy_and_usage_bands() -> None:
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from dante.modules.chat.diagnostics import Checkpoint, checkpoint
+    from dante.modules.intelligence.application.interpretation_profiles import Profile
+
+    sink = InMemorySpanExporter()
+    traces = TracerProvider()
+    traces.add_span_processor(SimpleSpanProcessor(sink))
+    marker = str(uuid4())
+    try:
+        with traces.get_tracer("test").start_as_current_span("local"):
+            for profile in Profile:
+                for language in ("it", "en"):
+                    checkpoint(
+                        Checkpoint.INTERPRET, policy=home.profile_policy(profile, language), parts=3
+                    )
+            for observed in (None, 140, 110, 60):
+                checkpoint(Checkpoint.ESTIMATE, policy=marker, estimated=110, observed=observed)
+            checkpoint(
+                Checkpoint.DISPATCH,
+                policy=home.POLICY,
+                parts=45,
+                allowed_ms=12345,
+                reserved_nano=12345678,
+            )
+        (trace,) = sink.get_finished_spans()
+        assert marker not in trace.to_json()
+        events = [event.attributes for event in trace.events if event.attributes]
+        assert len(events) == 11
+        assert {event["policy"] for event in events[:6]} == {
+            home.profile_policy(profile, language)
+            for profile in Profile
+            for language in ("it", "en")
+        }
+        assert all(event["parts"] == "le_4" for event in events[:6])
+        assert all(event["policy"] == "unavailable" for event in events[6:10])
+        assert [event["estimate"] for event in events[6:10]] == [
+            "unknown",
+            "under",
+            "equal",
+            "over",
+        ]
+        assert [event["difference"] for event in events[6:10]] == [
+            "unknown",
+            "le_64",
+            "zero",
+            "le_64",
+        ]
+        assert events[-1]["parts"] == "above"
+        assert events[-1]["allowed_ms"] == "le_15000"
+        assert events[-1]["reserved_nano_usd"] == "le_100000000"
+        assert all(type(value) is str for event in events for value in event.values())
+    finally:
+        traces.shutdown()

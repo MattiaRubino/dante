@@ -4,7 +4,9 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
+from typing import Any
 from uuid import uuid4, uuid7
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -279,6 +281,149 @@ def test_two_real_readers_compete_before_spending_shared_capacity() -> None:
         futures = [pool.submit(reserve) for _ in range(2)]
         assert sorted(f.result(timeout=6) for f in futures) == [False, True]
     assert budget.reserve(uuid7(), source, b"cut", None, items=4, now=now)
+
+
+def test_unchanged_ids_cannot_weaken_the_contract_for_either_consumer() -> None:
+    plan = dialogue()
+    view = plan.composition
+    first, other = view.needs
+    read, search = view.strategies
+    retrieval = view.retrieval
+    now = datetime.now(UTC)
+    changes = (
+        replace(view, needs=(replace(first, subject_bindings=(str(uuid7()),)), other)),
+        replace(view, needs=(replace(first, revision=2), other)),
+        replace(view, needs=(replace(first, purpose="unrelated"), other)),
+        replace(view, needs=(replace(first, criticality=other.criticality), other)),
+        replace(
+            view, needs=(replace(first, coverage_requirement=other.coverage_requirement), other)
+        ),
+        replace(view, needs=(first, replace(other, origin=first.origin))),
+        replace(
+            view, strategies=(replace(read, required_guarantee=search.required_guarantee), search)
+        ),
+        replace(view, strategies=(read, replace(search, kind=read.kind))),
+        replace(view, strategies=(replace(read, max_refinements=read.max_refinements + 1), search)),
+        replace(view, strategies=(read, replace(search, source_classes=("external",)))),
+        replace(view, retrieval=replace(retrieval, work_revision=2)),
+        replace(view, retrieval=replace(retrieval, context_plan_id=uuid7())),
+        replace(view, retrieval=replace(retrieval, purpose="unrelated")),
+        replace(view, retrieval=replace(retrieval, excluded_source_classes=())),
+        replace(view, retrieval=replace(retrieval, budget_units=0)),
+        replace(view, retrieval=replace(retrieval, max_candidates=retrieval.max_candidates + 1)),
+        replace(view, retrieval=replace(retrieval, permitted_transformations=("arbitrary",))),
+        replace(view, plan=replace(view.plan, objective="unrelated")),
+    )
+    for profile in home_gateway.catalogue():
+        size = home_gateway.route_size(profile.model, plan.turn.text, plan.history)
+        assert view.project(profile, size, now)
+        for changed in changes:
+            assert not changed.faithful()
+            assert changed.project(profile, size, now) is None
+
+
+@pytest.mark.parametrize("invalid", [True, False, 1.0, 0.5, "1"])
+def test_exact_numeric_identity_and_measurements_across_consumers(invalid: Any) -> None:
+    plan = dialogue()
+    view = plan.composition
+    profile = plan.admission.profiles[0]
+    now = datetime.now(UTC)
+    projection = view.project(profile, dict(plan.wire_bytes)[profile.digest], now)
+    assert projection
+    receipt = projection.receipt(uuid7(), c.ExposureState.ESTABLISHED, now)
+    for record, keys in (
+        (view.plan, ("revision", "work_revision")),
+        (view.needs[0], ("revision",)),
+        (view.readiness, ("plan_revision",)),
+        (projection.context, ("work_revision", "plan_revision")),
+        (receipt, ("work_revision", "plan_revision")),
+        (view.fragments[0], ("estimated_tokens", "size_bytes")),
+    ):
+        for key in keys:
+            with pytest.raises(ValueError, match="revision" if "revision" in key else key):
+                replace(record, **{key: invalid})
+
+
+def test_capacity_boundaries_require_whole_measured_units() -> None:
+    limits = c.ContextResourceConstraints(3, 10, 11, 0)
+    volume = Volume(3, 10, 11)
+    assert volume.fits(limits, 15, 3, 1)
+    assert not volume.fits(limits, 14, 3, 1)
+    assert not volume.fits(limits, 15, True, 1)
+    assert not volume.fits(limits, 15, 3, False)
+    for field in ("max_fragments", "max_bytes", "max_estimated_tokens", "max_refinements"):
+        with pytest.raises(ValueError, match=field):
+            replace(limits, **{field: True})
+    retrieval = dialogue().retrieval
+    with pytest.raises(ValueError, match="max_candidates"):
+        replace(retrieval, max_candidates=True)
+    with pytest.raises(ValueError, match="max_refinements"):
+        replace(retrieval, max_refinements=True)
+    with pytest.raises(ValueError, match="budget_units"):
+        replace(retrieval, budget_units=True)
+
+
+def test_acquisition_deadline_and_fragment_expiry_use_the_actual_instant() -> None:
+    view = dialogue().composition
+    zone = ZoneInfo("Europe/Rome")
+    first = datetime(2027, 10, 31, 2, 20, tzinfo=zone)
+    later = first.replace(fold=1)
+    between = first.replace(minute=50)
+    past = later.replace(minute=5)
+    assert AcquisitionBudget(pages=1, items=1, deadline=later).live(between)
+    assert not AcquisitionBudget(pages=1, items=1, deadline=first).live(past)
+    item = replace(view.fragments[0], retrieved_at=between, valid_until=later)
+    assert view.audience.admits(view.plan, (item,), past)
+    assert not view.audience.admits(view.plan, (item,), later)
+    assert not view.audience.admits(view.plan, (item,), first)
+    assert not view.audience.admits(view.plan, (), first.replace(tzinfo=None))
+
+
+def test_combined_readiness_preserves_both_reasons_in_either_order() -> None:
+    base = dialogue().context
+    p = replace(base, protected_need_ids=base.information_need_ids)
+    now = datetime.now(UTC)
+    s, r = c.InformationNeedStatus, c.ContextReadinessState
+    ranked = (
+        (s.POLICY_BLOCKED, r.POLICY_BLOCKED),
+        (s.SOURCE_RETIRED, r.INSUFFICIENT),
+        (s.STALE, r.STALE),
+        (s.CONFLICTED, r.CONFLICTED),
+        (s.AMBIGUOUS_TARGET, r.NEEDS_CLARIFICATION),
+        (s.AMBIGUOUS_INTERPRETATION, r.NEEDS_CLARIFICATION),
+        (s.MISSING, r.NEEDS_ACQUISITION),
+        (s.PARTIAL, r.NEEDS_ACQUISITION),
+        (s.SOURCE_UNAVAILABLE, r.NEEDS_ACQUISITION),
+        (s.SATISFIED, r.READY),
+    )
+    assert {status for status, _ in ranked} == set(s)
+    first, second = p.information_need_ids
+    for i, (a, _) in enumerate(ranked):
+        for j, (b, _) in enumerate(ranked):
+            reasons = c.NeedReadiness(first, a), c.NeedReadiness(second, b)
+            for pair in (reasons, reasons[::-1]):
+                ready = evaluate_states(
+                    p, pair, now=now, recoverable=frozenset(p.protected_need_ids)
+                )
+                assert ready.state is ranked[min(i, j)][1]
+                assert ready.need_states == pair
+
+
+def test_recoverable_gap_cannot_hide_a_permanently_missing_requirement() -> None:
+    p = dialogue().context
+    need, optional = p.information_need_ids
+    mandatory = c.NeedReadiness(need, c.InformationNeedStatus.MISSING)
+    extra = c.NeedReadiness(optional, c.InformationNeedStatus.SOURCE_UNAVAILABLE)
+    now = datetime.now(UTC)
+    for states in ((mandatory, extra), (extra, mandatory)):
+        assert (
+            evaluate_states(p, states, now=now, recoverable=frozenset({optional})).state
+            is c.ContextReadinessState.INSUFFICIENT
+        )
+        assert (
+            evaluate_states(p, states, now=now, recoverable=frozenset({need, optional})).state
+            is c.ContextReadinessState.NEEDS_ACQUISITION
+        )
 
 
 def test_each_consumer_rechecks_transport_cost_capabilities_and_reality() -> None:

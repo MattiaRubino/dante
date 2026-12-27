@@ -542,7 +542,11 @@ async def test_one_off_duration_replaces_only_the_open_preview_and_requires_new_
     revision_text: str,
     minutes: int,
     end_time: str,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    import logging
+
+    caplog.set_level(logging.INFO, logger="dante.modules.chat.diagnostics")
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
     async with clients(scene) as (a, b):
         series, _ = await exchange_turn(
@@ -571,6 +575,16 @@ async def test_one_off_duration_replaces_only_the_open_preview_and_requires_new_
         payload = correction.model_dump(mode="json")
         await lose_response(a, "chat/send", payload)
         revised, text = await exchange_turn(a, correction)
+        checkpoints = [
+            getattr(entry, "dante_fields", {}).get("outcome")
+            for entry in caplog.records
+            if entry.name == "dante.modules.chat.diagnostics"
+            and entry.msg == "chat.turn.checkpoint"
+        ]
+        assert "p1" in checkpoints
+        assert checkpoints.count("p3") == 1
+        assert "receipt" in checkpoints
+        assert "dispatch" not in checkpoints
         assert revised.turn != original.turn
         assert "Anteprima" in text
         assert f"10:00-{end_time}" in text
@@ -1014,9 +1028,33 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
 
 
 async def test_structured_delivery(
-    scene: Scenario, monkeypatch: pytest.MonkeyPatch, structured_mode: str
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    structured_mode: str,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     import json
+    import logging
+
+    caplog.set_level(logging.INFO, logger="dante.modules.chat.diagnostics")
+
+    def check_diagnostics(*, metered: bool) -> None:
+        events = [
+            entry for entry in caplog.records if entry.name == "dante.modules.chat.diagnostics"
+        ]
+        codes = [
+            getattr(entry, "dante_fields", {}).get("outcome")
+            for entry in events
+            if entry.msg == "chat.turn.checkpoint"
+        ]
+        assert "receipt" in codes
+        assert "p2" in codes
+        assert ("estimate" in codes) == metered
+        for entry in events:
+            fields = getattr(entry, "dante_fields", {})
+            assert query not in str(fields)
+            assert str(cmd.request) not in str(fields)
+            assert str(cmd.id) not in str(fields)
 
     from tests.integration.database.test_occurrence_adoption import DAY, NEXT, seed
 
@@ -1614,6 +1652,7 @@ async def test_structured_delivery(
                 assert not receipt.timeline_changed
             assert len(packets) == 1
             assert await profile(other) == before
+            check_diagnostics(metered=True)
             assert signals == [
                 {
                     "unknown": Signal.P2_UNAVAILABLE,
@@ -1716,6 +1755,7 @@ async def test_structured_delivery(
                 "series": Signal.P2_INVALID,
                 "rollback": Signal.P2_CONFLICT,
             }
+            check_diagnostics(metered=bool(attempts))
             assert signals == [Signal.P2_STALE if blocked else expected.get(case, Signal.P2_MATCH)]
             if blocked:
                 assert withdrawals == [after]

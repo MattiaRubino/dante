@@ -37,7 +37,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from .access import current_access
 from .context import unchanged
-from .diagnostics import Signal, record
+from .diagnostics import Checkpoint, Signal, checkpoint, record
 from .origin import CommandBasis, Operation
 
 if TYPE_CHECKING:
@@ -340,6 +340,13 @@ class Ledger:
         # response is lost. A refusal by a provider is not proof of no send.
         attempt = request.provider_attempt_id
         record(Signal.REDUCED if self.job.plan.selection.trimmed else Signal.FULL)
+        checkpoint(
+            Checkpoint.DISPATCH,
+            policy=profile.policy,
+            parts=projection.volume.fragments,
+            allowed_ms=max(0, int((request.deadline - datetime.now(UTC)).total_seconds() * 1000)),
+            reserved_nano=maximum,
+        )
         self.interpretation_view = sent
         self.projections[attempt] = projection
         self.manifests[attempt] = projection.receipt(
@@ -443,6 +450,14 @@ class Ledger:
                     entry.cached_tokens = usage.cached_input_tokens or 0
                     entry.reasoning_tokens = usage.reasoning_tokens or 0
                     entry.write_tokens = usage.cache_write_tokens or 0
+            checkpoint(
+                Checkpoint.ESTIMATE,
+                policy=entry.policy,
+                estimated=self.projections[receipt.attempt].volume.tokens,
+                observed=usage.input_tokens
+                if usage is not None and entry.outcome not in {"conflict", "unknown"}
+                else None,
+            )
             aggregate(row, entries)
             if (
                 not receipt.conflict

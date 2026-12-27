@@ -15,7 +15,7 @@ from dante.modules.intelligence.application.conversation import (
     STANDALONE,
 )
 from dante.modules.intelligence.application.dispatch import Resolution
-from dante.modules.intelligence.application.evidence import plan_for_dialogue
+from dante.modules.intelligence.application.evidence import dialogue_objective, plan_for_dialogue
 from dante.modules.intelligence.application.intent import coverage
 from dante.modules.intelligence.contracts.context import (
     ContextPlan,
@@ -57,7 +57,7 @@ def acquisition(
         1,
         work_id,
         1,
-        "authorized dialogue" if purpose == "dialogue" else "interpret masked current turn",
+        dialogue_objective(purpose),
         purpose,
         str(owner),
         RealityScope(RealityScopeKind.OPEN_WORLD_ASSERTION),

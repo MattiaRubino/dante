@@ -1,6 +1,8 @@
 """Unit acceptance for Retrieval planning/candidate/validation contracts."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid7
 
 import pytest
@@ -124,6 +126,63 @@ def test_retrieval_plan_rejects_source_class_in_both_eligible_and_excluded_sets(
             max_refinements=plan.max_refinements,
             budget_units=plan.budget_units,
         )
+
+
+@pytest.mark.parametrize("invalid", [True, False, 1.0, 0.5, "1"])
+def test_exact_numeric_retrieval_limits_and_ranks(invalid: Any) -> None:
+    plan = _plan()
+    candidate = _candidate(plan)
+    for key in (
+        "work_revision",
+        "context_plan_revision",
+        "max_candidates",
+        "budget_units",
+        "max_refinements",
+    ):
+        with pytest.raises(ValueError, match="revision" if "revision" in key else key):
+            replace(plan, **{key: invalid})
+    for key in ("rank", "cost_units"):
+        with pytest.raises(ValueError, match=key):
+            replace(candidate, **{key: invalid})
+    assert replace(candidate, rank=None, cost_units=0, score=0.5).score == 0.5
+    with pytest.raises(ValueError, match="score"):
+        replace(candidate, score=True)
+
+
+def test_batch_is_typed_and_does_not_accept_a_foreign_or_repeated_candidate() -> None:
+    plan = _plan()
+    item = _candidate(plan)
+    batch = RetrievalBatch(plan.plan_id, (item,), InformationGuarantee.APPROXIMATE, False)
+    with pytest.raises(ValueError, match="duplicate candidate_id"):
+        replace(batch, candidates=(item, item))
+    with pytest.raises(ValueError, match="belong to the RetrievalBatch plan"):
+        replace(batch, candidates=(_candidate(_plan()),))
+    for changes in ({"exhausted": 1}, {"achieved_guarantee": batch.achieved_guarantee.value}):
+        with pytest.raises(ValueError, match="invalid batch guarantee"):
+            replace(batch, **changes)
+
+
+def test_validation_requires_a_typed_decision_and_declared_limitations() -> None:
+    item = _candidate(_plan())
+    fragment = _fragment(item)
+    s = CandidateValidationStatus
+    for status in s:
+        if status in {s.ELIGIBLE_CURRENT, s.ELIGIBLE_HISTORICAL, s.ELIGIBLE_WITH_LIMITATION}:
+            with pytest.raises(ValueError, match="requires ContextFragment"):
+                CandidateValidationResult(item.candidate_id, status, limitations=("single_source",))
+        else:
+            assert CandidateValidationResult(item.candidate_id, status).fragment is None
+            with pytest.raises(ValueError, match="must not carry ContextFragment"):
+                CandidateValidationResult(item.candidate_id, status, fragment)
+    with pytest.raises(ValueError, match="must declare limitations"):
+        CandidateValidationResult(item.candidate_id, s.ELIGIBLE_WITH_LIMITATION, fragment)
+    limited = CandidateValidationResult(
+        item.candidate_id, s.ELIGIBLE_WITH_LIMITATION, fragment, ("single_source",)
+    )
+    assert limited.limitations == ("single_source",)
+    raw: Any = s.ELIGIBLE_CURRENT.value
+    with pytest.raises(ValueError, match="invalid candidate validation status"):
+        replace(limited, status=raw)
 
 
 def test_candidate_count_does_not_upgrade_approximate_guarantee() -> None:

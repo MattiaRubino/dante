@@ -15,6 +15,7 @@ from dante.modules.intelligence.contracts.context import (
     RealityScope,
     RuntimeInterpretationFrame,
     SourceCurrentness,
+    positive_revisions,
 )
 from dante.modules.intelligence.contracts.references import (
     ReferenceBindingRequirement,
@@ -126,7 +127,7 @@ class RetrievalPlan:
             ("context_plan_id", self.context_plan_id),
         ):
             _require_uuid7(value, name=name)
-        if self.work_revision <= 0 or self.context_plan_revision <= 0:
+        if not positive_revisions(self.work_revision, self.context_plan_revision):
             raise ValueError("work/context plan revisions must be positive")
         _require_uuid7s(self.information_need_ids, name="information_need_ids")
         _require_uuid7s(self.strategy_ids, name="strategy_ids")
@@ -148,11 +149,11 @@ class RetrievalPlan:
             raise ValueError("eligible_source_classes must not be empty")
         if set(self.eligible_source_classes).intersection(self.excluded_source_classes):
             raise ValueError("source class cannot be both eligible and excluded")
-        if self.max_candidates <= 0:
+        if type(self.max_candidates) is not int or self.max_candidates <= 0:
             raise ValueError("max_candidates must be positive")
-        if self.max_refinements < 0:
+        if type(self.max_refinements) is not int or self.max_refinements < 0:
             raise ValueError("max_refinements must not be negative")
-        if self.budget_units < 0:
+        if type(self.budget_units) is not int or self.budget_units < 0:
             raise ValueError("budget_units must not be negative")
 
 
@@ -185,11 +186,15 @@ class RetrievalCandidate:
         _require_aware(self.retrieved_at, name="retrieved_at")
         _require_text(self.purpose_scope, name="purpose_scope")
         _require_texts(self.lineage_refs, name="lineage_refs")
-        if self.cost_units < 0:
+        if type(self.cost_units) is not int or self.cost_units < 0:
             raise ValueError("cost_units must not be negative")
-        if self.rank is not None and self.rank <= 0:
+        if self.rank is not None and (type(self.rank) is not int or self.rank <= 0):
             raise ValueError("rank must be positive when present")
-        if self.score is not None and not isfinite(self.score):
+        if (
+            self.score is not None
+            and type(self.score) is not int
+            and (type(self.score) is not float or not isfinite(self.score))
+        ):
             raise ValueError("score must be finite when present")
 
 
@@ -206,6 +211,10 @@ class RetrievalBatch:
     def __post_init__(self) -> None:
         _require_uuid7(self.plan_id, name="plan_id")
         _require_texts(self.limitations, name="limitations")
+        if type(self.exhausted) is not bool or not isinstance(
+            self.achieved_guarantee, InformationGuarantee
+        ):
+            raise ValueError("invalid batch guarantee or exhaustion")
         candidate_ids = tuple(candidate.candidate_id for candidate in self.candidates)
         if len(candidate_ids) != len(set(candidate_ids)):
             raise ValueError("candidates must not contain duplicate candidate_id values")
@@ -225,13 +234,20 @@ class CandidateValidationResult:
     def __post_init__(self) -> None:
         _require_uuid7(self.candidate_id, name="candidate_id")
         _require_texts(self.limitations, name="limitations")
+        if not isinstance(self.status, CandidateValidationStatus):
+            raise ValueError("invalid candidate validation status")
+        if (
+            self.status is CandidateValidationStatus.ELIGIBLE_WITH_LIMITATION
+            and not self.limitations
+        ):
+            raise ValueError("limited validation must declare limitations")
         eligible_statuses = {
             CandidateValidationStatus.ELIGIBLE_CURRENT,
             CandidateValidationStatus.ELIGIBLE_HISTORICAL,
             CandidateValidationStatus.ELIGIBLE_WITH_LIMITATION,
         }
         if self.status in eligible_statuses:
-            if self.fragment is None:
+            if not isinstance(self.fragment, ContextFragment):
                 raise ValueError("eligible validation status requires ContextFragment")
             return
         if self.fragment is not None:

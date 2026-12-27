@@ -1,5 +1,6 @@
 """Single HTTP boundary for unary model adapters. No retries, redirects or ambient proxy."""
 
+import asyncio
 from collections.abc import Mapping
 from typing import Protocol, cast
 
@@ -31,15 +32,52 @@ class AsyncHttpClient(Protocol):
     async def aclose(self) -> None: ...
 
 
-def client() -> AsyncHttpClient:
-    return cast(
-        AsyncHttpClient,
-        httpx2.AsyncClient(
-            transport=httpx2.AsyncHTTPTransport(retries=0, trust_env=False),
-            follow_redirects=False,
-            trust_env=False,
-        ),
+def _new_client() -> httpx2.AsyncClient:
+    return httpx2.AsyncClient(
+        transport=httpx2.AsyncHTTPTransport(retries=0, trust_env=False),
+        follow_redirects=False,
+        trust_env=False,
     )
+
+
+def client() -> AsyncHttpClient:
+    return cast(AsyncHttpClient, _new_client())
+
+
+async def post_home(
+    url: str, *, authorization: str, content: bytes, seconds: float, limit: int
+) -> tuple[int, bytes]:
+    """Send exactly the checked unary request. Never consume a rejected response body."""
+    if type(content) is not bytes or not content or type(limit) is not int or limit <= 0:
+        raise ValueError("Invalid transport bounds")
+    token = context.attach(context.Context())
+    try:
+        async with (
+            asyncio.timeout(seconds),
+            _new_client() as transport,
+            transport.stream(
+                "POST",
+                url,
+                headers={"Authorization": authorization, "Content-Type": "application/json"},
+                content=content,
+                timeout=seconds,
+            ) as response,
+        ):
+            status = response.status_code
+            if not 200 <= status < 300:
+                return status, b""
+            data = bytearray()
+            async for chunk in response.aiter_bytes():
+                if len(chunk) > limit - len(data):
+                    raise ConnectionError("response exceeds local limit")
+                data.extend(chunk)
+            return status, bytes(data)
+    except httpx2.TimeoutException:
+        raise TimeoutError from None
+    except httpx2.HTTPError:
+        raise ConnectionError from None
+    finally:
+        context.detach(token)
 
 
 async def post(
@@ -50,13 +88,10 @@ async def post(
     json: object,
     seconds: float,
 ) -> HttpResponse:
-    # Only the two qualified adapter header sets may cross this seam. Do not
+    # Only the Google adapter sends a JSON object. Do not
     # propagate ambient baggage, trace state or an inbound request's span.
     names = {name.lower() for name in headers}
-    if len(names) != len(headers) or names not in (
-        {"authorization"},
-        {"x-goog-api-key", "content-type", "api-revision"},
-    ):
+    if len(names) != len(headers) or names != {"x-goog-api-key", "content-type", "api-revision"}:
         raise ValueError("Unsupported outbound headers")
     token = context.attach(context.Context())
     try:

@@ -90,7 +90,7 @@ from .change_basis import Bundle
 from .clarification import ListQuestion
 from .context import context, unchanged
 from .contracts import ChatReceipt, ChatSend, problem
-from .diagnostics import Signal, record
+from .diagnostics import Checkpoint, Signal, checkpoint, record
 from .history import owned, path, tip_for
 from .ledger import (
     Factory,
@@ -165,6 +165,7 @@ def _replay(q: ChatSend, prior: Turn) -> ChatReceipt:
     ):
         raise problem("conflict")
     record(Signal.REPLAY)
+    checkpoint(Checkpoint.REPLAY)
     return ChatReceipt(
         id=q.id,
         turn=prior.turn_ref,
@@ -642,6 +643,7 @@ async def admit(
         receipt.state = prior.status
         return receipt, None
     if c.archived or c.head_ref != q.head:
+        checkpoint(Checkpoint.SUPERSEDED)
         raise problem("conflict")
     if q.parent != c.head_ref:
         try:
@@ -801,6 +803,11 @@ async def admit(
                     notices_available,
                 )
                 reply = None
+        checkpoint(
+            Checkpoint.INTERPRET,
+            policy=destination.policy if destination else "unavailable",
+            parts=len(intake.segments) if intake else None,
+        )
         if pending is None:
             record(Signal.P2_UNAVAILABLE)
     if view and identity and owner is not None and route not in {"discussion", "interpret"}:
@@ -1181,6 +1188,14 @@ async def admit(
         )
         if running_count and running_count >= 2:
             raise problem("busy", 429)
+    if route != "interpret" and not isinstance(plan, Plan):
+        checkpoint(
+            Checkpoint.REVISE
+            if month_change or requested is Operation.REVISE
+            else Checkpoint.DIRECT,
+            parts=len(intake.segments) if intake else None,
+            reserved_nano=0,
+        )
     period_review = None
     if (
         owner
@@ -1397,6 +1412,7 @@ async def complete(factory: Factory, job: Job) -> None:
             return
         aggregate(row, entries)
         if c.deleted or c.head_ref != job.turn:
+            checkpoint(Checkpoint.SUPERSEDED)
             return
         row.latency_ms = round((monotonic() - started) * 1000)
         row.finished_at = datetime.now(UTC)

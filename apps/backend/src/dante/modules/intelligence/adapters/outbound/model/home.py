@@ -22,7 +22,7 @@ from dante.modules.intelligence.application.interpretation_profiles import (
     profile_validator,
     response_format,
 )
-from dante.modules.intelligence.contracts.bounded_json import decode
+from dante.modules.intelligence.contracts.bounded_json import CEILING, decode
 from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
     ProviderUsageState,
@@ -256,8 +256,12 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
                 return invalid
             continue
         if item.get("type") != "message" or item.get("role") != "assistant":
-            # Never repair or retry a tool-bearing truncated turn.
-            if data["status"] == "incomplete":
+            # Home has no tool channel. A call or an orphan result is a
+            # policy refusal, including on an otherwise complete response.
+            kind = item.get("type")
+            if data["status"] == "incomplete" or (
+                isinstance(kind, str) and kind.endswith(("_call", "_call_output"))
+            ):
                 return ChatResponse("", "refused", evidence)
             return invalid
         messages.append(item)
@@ -356,20 +360,23 @@ def payload(request: ChatRequest) -> dict[str, object]:
     }
 
 
+def _encode(body: dict[str, object]) -> bytes:
+    return json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+
+
 def _encoded_size(body: dict[str, object]) -> int:
-    return len(
-        json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
-    )
+    return len(_encode(body))
 
 
 def wire_size(request: ChatRequest) -> int:
     return _encoded_size(payload(request))
 
 
-def _verify_final_body(request: ChatRequest, body: dict[str, object]) -> None:
+def _verify_final_body(request: ChatRequest, body: dict[str, object]) -> bytes:
     # Count the actual envelope first. A schema, tool definition or protocol
     # change also needs separate authorization even if it fits the budget.
-    if _encoded_size(body) > INPUT:
+    encoded = _encode(body)
+    if len(encoded) > INPUT:
         raise ValueError("wire_size")
     key = _request_key(request)
     required = {
@@ -416,34 +423,27 @@ def _verify_final_body(request: ChatRequest, body: dict[str, object]) -> None:
         or body["max_output_tokens"] != OUTPUT
     ):
         raise ValueError("unapproved envelope")
+    return encoded
 
 
 async def exchange(request: ChatRequest) -> ChatResponse:
     try:
         body = payload(request)
-        _verify_final_body(request, body)
+        encoded = _verify_final_body(request, body)
         key = credential()
     except (KeyError, ValueError, OSError) as exc:
         raise ChatPreflightError("local preflight failed") from exc
-    transport = provider_http.client()
-    try:
-        response = await provider_http.post(
-            transport,
-            seconds=45,
-            url=ENDPOINT,
-            headers={"Authorization": "Bearer " + key},
-            json=body,
-        )
-        if response.status_code in {400, 401, 403, 404, 413, 422, 429}:
-            raise ChatPreflightError("provider rejected request")
-        if not 200 <= response.status_code < 300:
-            raise ConnectionError
-        data = decode(response.content)
-        if not isinstance(data, dict):
-            raise ValueError("invalid response")
-        return parse_response(data, request.model)
-    finally:
-        await transport.aclose()
+    status, content = await provider_http.post_home(
+        ENDPOINT, seconds=45, authorization="Bearer " + key, content=encoded, limit=CEILING.size
+    )
+    if status in {400, 401, 403, 404, 413, 422, 429}:
+        raise ChatPreflightError("provider rejected request")
+    if not 200 <= status < 300:
+        raise ConnectionError
+    data = decode(content)
+    if not isinstance(data, dict):
+        raise ValueError("invalid response")
+    return parse_response(data, request.model)
 
 
 async def dispatch(packet: ChatRequest) -> ChatResponse:

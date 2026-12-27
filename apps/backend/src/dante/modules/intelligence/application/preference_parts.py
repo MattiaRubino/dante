@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 
 from . import preference_language as forms
+from .conversation import CHOICE
 from .timeline_intent import qualified
 
 _ORDER = r"ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update"
@@ -49,6 +50,21 @@ class Field:
     scope: str
     start: int
     literal: str
+
+
+def list_reference(text: str) -> bool:
+    """Only exempt a whole, explicitly labelled choice. No trailing claims."""
+    attitude = _PREFERENCE.match(text)
+    if not attitude:
+        return False
+    tail = text[attitude.end() :].strip().rstrip(".!?").rstrip()
+    match = CHOICE.fullmatch(tail)
+    # Bare numbers can be times. A label is required even for positions 1-4.
+    return bool(
+        match
+        and match[1].isdecimal()
+        and tail[: match.start(1)].casefold().endswith(("option ", "opzione ", "proposta "))
+    )
 
 
 def restricted(text: str) -> bool:

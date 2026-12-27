@@ -100,6 +100,13 @@ def contextual(text: str, previous: tuple[str, ...]) -> Request:
     return base
 
 
+def dialogue_revisions(
+    standard: str, analysis: str, constraints: str
+) -> tuple[tuple[str, str], ...]:
+    """Only adjacent, forward review steps are approved."""
+    return ((standard, analysis), (analysis, constraints))
+
+
 def dialogue_policy(
     *,
     revision: str,
@@ -140,6 +147,6 @@ def dialogue_policy(
         revision,
         resolve,
         options,
-        ((standard.digest, analysis.digest), (analysis.digest, constraints.digest)),
+        dialogue_revisions(standard.digest, analysis.digest, constraints.digest),
         coverage,
     )

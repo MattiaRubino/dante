@@ -21,7 +21,7 @@ from .application.gateway import Mandate, Manifest
 from .application.intent import coverage, safe_answer
 from .application.interpretation_profiles import Profile, profile_validator
 from .application.model_access import ModelAccessRuntime
-from .application.strategy import dialogue_policy
+from .application.strategy import dialogue_policy, dialogue_revisions
 from .contracts.model_access import (
     ConversationExchange,
     ProviderAttemptOutcome,
@@ -86,6 +86,7 @@ def catalogue() -> tuple[Manifest, ...]:
 # Approval covers these exact immutable descriptors, not a mutable alias or
 # an entry merely added to the price list. Recompose only on a new deployment.
 _QUALIFIED = catalogue()
+_REVIEWS = dialogue_revisions(*(p.digest for p in _QUALIFIED))
 
 
 def interpretation(profile: Profile, language: str) -> Manifest:
@@ -105,6 +106,14 @@ def interpretation(profile: Profile, language: str) -> Manifest:
 
 
 _INTERPRETERS = tuple(interpretation(p, language) for p in Profile for language in ("it", "en"))
+
+
+_POLICIES = frozenset(p.policy for p in (*_QUALIFIED, *_INTERPRETERS))
+
+
+def known_policy(value: object) -> str:
+    """Only deployment-owned profile versions may appear in safe diagnostics."""
+    return value if type(value) is str and value in _POLICIES else "unavailable"
 
 
 def qualified(profile: Profile, language: str) -> Manifest | None:
@@ -151,6 +160,36 @@ class Admission:
     task: Task
     first: str
     revisions: tuple[tuple[str, str], ...]
+
+    def bound_to(self, work: UUID, purpose: str, language: str, deadline: datetime) -> bool:
+        """Recheck the immutable grant. Dispatch separately checks live eligibility."""
+        if not self.profiles or self.scope.deadline.astimezone(UTC) != deadline.astimezone(UTC):
+            return False
+        primary = self.profiles[0]
+        if self.first != primary.digest or self.task not in primary.tasks:
+            return False
+        if purpose in Profile:
+            if (
+                self.profiles != (primary,)
+                or primary not in _INTERPRETERS
+                or self.revisions
+                or primary.purpose != purpose
+                or language not in primary.languages
+            ):
+                return False
+            expected = replace(mandate(work, language, deadline, primary), pinned=self.first)
+        else:
+            if purpose != "dialogue" or any(
+                p not in _QUALIFIED or language not in p.languages or self.task not in p.tasks
+                for p in self.profiles
+            ):
+                return False
+            expected = mandate(work, language, deadline)
+            if self.profiles != tuple(p for p in _QUALIFIED if p in self.profiles):
+                return False
+            if self.revisions != _review_steps(expected, _REVIEWS, self.profiles):
+                return False
+        return self.scope == expected
 
     def resolve(self, digest: str, *, previous: str | None = None) -> Manifest | None:
         expected = self.first if previous is None else dict(self.revisions).get(previous)
@@ -262,13 +301,20 @@ def mandate(
         destination.data_class if destination else "home-authorized-branch",
         frozenset({"remote"}),
         frozenset({ENDPOINT}),
-        frozenset({destination.digest})
-        if destination
-        else frozenset(p.digest for p in catalogue()),
+        frozenset({destination.digest}) if destination else frozenset(p.digest for p in _QUALIFIED),
         deadline,
         1 if destination else 2,
         nano_usd(LIMITS.turn_usd),
     )
+
+
+def _review_steps(
+    scope: Mandate, revisions: tuple[tuple[str, str], ...], profiles: tuple[Manifest, ...]
+) -> tuple[tuple[str, str], ...]:
+    if scope.max_invocations <= 1 or scope.pinned is not None:
+        return ()
+    allowed = {p.digest for p in profiles}
+    return tuple(link for link in revisions if link[0] == profiles[0].digest and link[1] in allowed)
 
 
 def select(
@@ -315,14 +361,7 @@ def select(
             eligible.append(p)
     if not eligible:
         return None
-    pairs = tuple(
-        link
-        for link in policy.revisions
-        if scope.max_invocations > 1
-        and scope.pinned is None
-        and link[0] == eligible[0].digest
-        and link[1] in {p.digest for p in eligible}
-    )
+    pairs = _review_steps(scope, policy.revisions, tuple(eligible))
     return Admission(scope, tuple(eligible), task, eligible[0].digest, pairs)
 
 

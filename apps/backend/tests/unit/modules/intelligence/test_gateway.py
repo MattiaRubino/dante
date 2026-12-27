@@ -5,6 +5,7 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import override
 from uuid import uuid7
 
 import httpx2 as http
@@ -82,7 +83,7 @@ def test_final_wire_cannot_change_after_authorization(
     bodies = iter([altered, original])
     monkeypatch.setattr(home, "payload", lambda _: next(bodies))
     monkeypatch.setattr(home, "credential", lambda: pytest.fail("unadmitted envelope"))
-    monkeypatch.setattr(provider_http, "client", lambda: pytest.fail("unexpected transport"))
+    monkeypatch.setattr(provider_http, "_new_client", lambda: pytest.fail("unexpected transport"))
     assert home._encoded_size(altered) == measured
     with pytest.raises(ChatPreflightError) as denied:
         asyncio.run(home.exchange(packet))
@@ -115,8 +116,8 @@ def test_interpreter_validates_the_actual_envelope_against_approved_controls(
     alternate = json.loads(json.dumps(original["text"]))
     alternate["format"]["name"] = "_" * len(alternate["format"]["name"])
     monkeypatch.setattr(home, "credential", lambda: pytest.fail("unadmitted envelope"))
-    monkeypatch.setattr(provider_http, "client", lambda: pytest.fail("unexpected transport"))
-    for override in (
+    monkeypatch.setattr(provider_http, "_new_client", lambda: pytest.fail("unexpected transport"))
+    for change in (
         {"text": schema},
         {"text": alternate},
         {"input": [{"role": "user", "content": "à\n[activitY]"}]},
@@ -129,11 +130,87 @@ def test_interpreter_validates_the_actual_envelope_against_approved_controls(
         {"previous_response_id": "other"},
         {"text": None},
     ):
-        altered = {**original, **override}
+        altered = {**original, **change}
         with monkeypatch.context() as layer:
             layer.setattr(home, "payload", lambda _, value=altered: value)
             with pytest.raises(ChatPreflightError):
                 asyncio.run(home.exchange(packet))
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("profile", [None, *Profile])
+def test_transport_uses_only_frozen_bytes_after_preflight(
+    profile: Profile | None, language: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatPreflightError
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    route = gw.interpretation(profile, language) if profile else gw.catalogue()[0]
+    if profile:
+        monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", route.digest)
+    packet = ChatRequest(
+        route.model,
+        (Message("system", route.instructions), Message("user", '“è”\n"\\[target]')),
+        home.OUTPUT,
+        route.digest if profile else None,
+    )
+    body = home.payload(packet)
+    frozen = json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+    assert len(frozen) == home.wire_size(packet)
+    seen = []
+
+    def authorize() -> str:
+        # The transport must not re-read mutable render state after approval.
+        body["input"] = []
+        body["store"] = True
+        return "unused"
+
+    def respond(request: http.Request) -> http.Response:
+        seen.append(request.content)
+        assert request.headers["content-type"] == "application/json"
+        return http.Response(429)
+
+    monkeypatch.setattr(home, "payload", lambda _: body)
+    monkeypatch.setattr(home, "credential", authorize)
+    monkeypatch.setattr(http, "AsyncHTTPTransport", lambda **_: http.MockTransport(respond))
+    with pytest.raises(ChatPreflightError, match="provider rejected"):
+        asyncio.run(home.exchange(packet))
+    assert seen == [frozen]
+
+
+def test_oversized_response_stops_at_first_excess_before_decoding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections.abc import AsyncIterator
+
+    from dante.modules.intelligence.contracts.bounded_json import CEILING
+
+    closed = []
+
+    class Chunks(http.AsyncByteStream):
+        @override
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield b" " * CEILING.size
+            yield b"x"
+            pytest.fail("response kept reading after the first excess byte")
+
+        @override
+        async def aclose(self) -> None:
+            closed.append(True)
+
+    def respond(request: http.Request) -> http.Response:
+        return http.Response(200, stream=Chunks())
+
+    packet = ChatRequest(
+        "gpt-6-luna", (Message("system", home.SYSTEM), Message("user", "synthetic")), home.OUTPUT
+    )
+    monkeypatch.setattr(http, "AsyncHTTPTransport", lambda **_: http.MockTransport(respond))
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setattr(home, "decode", lambda *_: pytest.fail("oversized input entered parser"))
+    with pytest.raises(ConnectionError):
+        asyncio.run(home.dispatch(packet))
+    assert closed == [True]
 
 
 def test_exact_inclusive_usage_and_outward_reservation_rounding() -> None:
@@ -259,13 +336,17 @@ def test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget(
     assert gw.select(scope, policy, Task.ANALYSIS, "test", ()) is None
 
 
-def test_mixed_tool_output_cannot_trigger_repair() -> None:
+@pytest.mark.parametrize(
+    "kind", ["function_call", "function_call_output", "custom_tool_call", "custom_tool_call_output"]
+)
+@pytest.mark.parametrize("partial", [False, True])
+def test_mixed_tool_output_cannot_trigger_repair(kind: str, partial: bool) -> None:
     response = home.parse_response(
         {
             "model": "gpt-6-luna",
             "service_tier": "default",
-            "status": "incomplete",
-            "incomplete_details": {"reason": "max_output_tokens"},
+            "status": "incomplete" if partial else "completed",
+            "incomplete_details": {"reason": "max_output_tokens"} if partial else None,
             "usage": {
                 "input_tokens": 10,
                 "output_tokens": 5,
@@ -274,7 +355,7 @@ def test_mixed_tool_output_cannot_trigger_repair() -> None:
                 "output_tokens_details": {"reasoning_tokens": 2},
             },
             "output": [
-                {"type": "function_call"},
+                {"type": kind},
                 {
                     "type": "message",
                     "role": "assistant",

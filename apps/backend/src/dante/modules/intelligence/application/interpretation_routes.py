@@ -298,6 +298,8 @@ def restricted(t: Intake) -> bool:
     These are negative routing hints only. They neither select an operation nor
     authorize the partial reading of a condition.
     """
+    if preference_parts.list_reference(t.text.strip()):
+        return False
     return any(s.mode is Mode.DIRECT and _restricted_clause(s.text.strip()) for s in t.segments)
 
 

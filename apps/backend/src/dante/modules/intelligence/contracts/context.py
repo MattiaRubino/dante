@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Literal
 from uuid import UUID
@@ -170,6 +170,11 @@ class ExposureState(StrEnum):
     ESTABLISHED = "established"
 
 
+def positive_revisions(*values: int) -> bool:
+    """Do not let True or 1.0 impersonate revision 1 during equality checks."""
+    return all(type(value) is int and value > 0 for value in values)
+
+
 def _require_text(value: str, *, name: str) -> None:
     if not value or not value.strip():
         raise ValueError(f"{name} must be non-empty")
@@ -273,13 +278,13 @@ class ContextResourceConstraints:
     max_refinements: int
 
     def __post_init__(self) -> None:
-        if self.max_fragments <= 0:
+        if type(self.max_fragments) is not int or self.max_fragments <= 0:
             raise ValueError("max_fragments must be positive")
-        if self.max_bytes <= 0:
+        if type(self.max_bytes) is not int or self.max_bytes <= 0:
             raise ValueError("max_bytes must be positive")
-        if self.max_estimated_tokens <= 0:
+        if type(self.max_estimated_tokens) is not int or self.max_estimated_tokens <= 0:
             raise ValueError("max_estimated_tokens must be positive")
-        if self.max_refinements < 0:
+        if type(self.max_refinements) is not int or self.max_refinements < 0:
             raise ValueError("max_refinements must not be negative")
 
 
@@ -308,7 +313,7 @@ class InformationNeed:
 
     def __post_init__(self) -> None:
         _require_uuid7(self.need_id, name="need_id")
-        if self.revision <= 0:
+        if not positive_revisions(self.revision):
             raise ValueError("revision must be positive")
         _require_text(self.requirement, name="requirement")
         _require_text(self.purpose, name="purpose")
@@ -354,7 +359,7 @@ class ContextPlan:
     def __post_init__(self) -> None:
         _require_uuid7(self.plan_id, name="plan_id")
         _require_uuid7(self.work_id, name="work_id")
-        if self.revision <= 0 or self.work_revision <= 0:
+        if not positive_revisions(self.revision, self.work_revision):
             raise ValueError("plan/work revisions must be positive")
         _require_text(self.objective, name="objective")
         _require_text(self.purpose, name="purpose")
@@ -410,7 +415,7 @@ class ContextStrategy:
         )
         if not self.source_classes:
             raise ValueError("source_classes must not be empty")
-        if self.max_refinements < 0:
+        if type(self.max_refinements) is not int or self.max_refinements < 0:
             raise ValueError("max_refinements must not be negative")
 
 
@@ -529,11 +534,15 @@ class ContextFragment:
                 _require_text(value, name=name)
         if self.valid_until is not None:
             _require_aware(self.valid_until, name="valid_until")
-            if self.valid_until < self.retrieved_at:
+            if self.valid_until.astimezone(UTC) < self.retrieved_at.astimezone(UTC):
                 raise ValueError("valid_until must not precede retrieved_at")
-        if self.estimated_tokens is not None and self.estimated_tokens < 0:
+        if self.estimated_tokens is not None and (
+            type(self.estimated_tokens) is not int or self.estimated_tokens < 0
+        ):
             raise ValueError("estimated_tokens must not be negative")
-        if self.size_bytes is not None and self.size_bytes < 0:
+        if self.size_bytes is not None and (
+            type(self.size_bytes) is not int or self.size_bytes < 0
+        ):
             raise ValueError("size_bytes must not be negative")
 
 
@@ -563,7 +572,7 @@ class ContextReadiness:
     def __post_init__(self) -> None:
         _require_uuid7(self.readiness_id, name="readiness_id")
         _require_uuid7(self.plan_id, name="plan_id")
-        if self.plan_revision <= 0:
+        if not positive_revisions(self.plan_revision):
             raise ValueError("plan_revision must be positive")
         _require_aware(self.evaluated_at, name="evaluated_at")
         _require_texts(self.limitations, name="limitations")
@@ -600,7 +609,7 @@ class ConsumerContext:
         _require_uuid7(self.context_id, name="context_id")
         _require_uuid7(self.work_id, name="work_id")
         _require_uuid7(self.plan_id, name="plan_id")
-        if self.work_revision <= 0 or self.plan_revision <= 0:
+        if not positive_revisions(self.work_revision, self.plan_revision):
             raise ValueError("work/plan revisions must be positive")
         _require_text(self.consumer_id, name="consumer_id")
         _require_text(self.purpose, name="purpose")
@@ -649,7 +658,7 @@ class ContextManifest:
             ("plan_id", self.plan_id),
         ):
             _require_uuid7(value, name=name)
-        if self.work_revision <= 0 or self.plan_revision <= 0:
+        if not positive_revisions(self.work_revision, self.plan_revision):
             raise ValueError("work/plan revisions must be positive")
         _require_uuid7s(self.information_need_ids, name="information_need_ids")
         _require_uuid7s(self.exposed_fragment_ids, name="exposed_fragment_ids")
@@ -690,7 +699,7 @@ class BasisManifest:
     def __post_init__(self) -> None:
         _require_uuid7(self.basis_id, name="basis_id")
         _require_uuid7(self.work_id, name="work_id")
-        if self.work_revision <= 0:
+        if not positive_revisions(self.work_revision):
             raise ValueError("work_revision must be positive")
         if len(self.source_bindings) != len(set(self.source_bindings)):
             raise ValueError("source_bindings must not contain duplicates")
