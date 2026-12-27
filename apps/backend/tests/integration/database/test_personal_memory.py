@@ -10326,3 +10326,45 @@ async def test_compound_habit_veto_stays_local_and_never_undoes_the_parent(scene
             assert row
             assert row.answer == "Non aggiungo questo messaggio alla memoria. Resta nella chat."
         assert await view(s) == before
+
+
+async def test_compound_habit_unresolved_scope_cannot_enter_raw_dialogue(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    seen = scripted_replies(monkeypatch, "At home I have dinner at eight.")
+    before = await view(s)
+    for language, question in (
+        ("it", "Ogni domenica mi alzo alle 8 e mi sveglio alle 7"),
+        ("en", "At home I have lunch at 1 pm and at the office I have lunch at 2 pm only if free"),
+        ("it", "Ogni lunedì, alle 7, mi alzo soltanto se lavoro"),
+        (
+            "en",
+            "I have different hours. Every Thursday I usually wake up at 6 am unless I work late",
+        ),
+        ("it", "A casa mi sveglio alle 6 o alle 7"),
+    ):
+        q = ChatSend.model_validate(
+            {"id": uuid7(), "request": uuid7(), "question": question, "language": language}
+        )
+        async with s.factory.begin() as db:
+            receipt, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert receipt.turn
+            assert not receipt.timeline_changed
+            row = await db.get(Turn, receipt.turn)
+            assert row
+            assert row.model == "boundary"
+            assert row.answer == (
+                "Con questi dati non posso eseguire la richiesta."
+                if language == "it"
+                else "I can't execute that request as written."
+            )
+    assert not seen
+    async with s.factory.begin() as db:
+        translation = ChatSend(id=uuid7(), request=uuid7(), question="Traduci: a casa ceno alle 20")
+        _, job = await admit(db, s.ctx.principal, translation, 3600, identity=s.ctx)
+        assert job
+    await complete(s.factory, job)
+    assert len(seen) == 1
+    assert await view(s) == before

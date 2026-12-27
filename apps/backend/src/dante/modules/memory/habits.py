@@ -146,6 +146,20 @@ _JOIN = re.compile(
 )
 
 
+def contains_time_claim(text: str) -> bool:
+    """A partial match can only block unmasked dialogue, never supply a value."""
+    value = normalized(text)
+
+    def starts_at(offset: int) -> bool:
+        for grammar in (_LIVE_STATEMENT, _CLOCK_FIRST):
+            match = grammar.match(value, offset)
+            if match and _statement(match[0], grammar, _LIVE):
+                return True
+        return False
+
+    return starts_at(0) or any(starts_at(boundary.end()) for boundary in _JOIN.finditer(value))
+
+
 def bundle(text: str) -> Bundle | None:
     """Only complete, independently scoped clauses can share a transaction."""
     if "?" in text:

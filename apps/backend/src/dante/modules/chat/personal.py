@@ -9,6 +9,7 @@ from uuid import UUID, uuid5
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.modules.memory import declarations, habit_store, habits, narrative
 from dante.modules.memory.admission import normalized
 from dante.modules.memory.owner import locked, restrict_purchases, retract_last_declaration
@@ -35,6 +36,14 @@ class Request:
 _VETO = r"(?:non (?:salvare|memorizzare) questo|do not save this|don't (?:save|remember) this)"
 _RETRACT = re.compile(rf"(?:(?:anzi|actually)[, ]+)?{_VETO}")
 _EXCLUDE = re.compile(rf"(?:^|[.,;:!] *| (?:e|ma|and|but) ){_VETO}(?=$|[.,;:!]| (?:e|and) )")
+
+
+def requires_local_handling(intake: Intake) -> bool:
+    """Use only for an unresolved dialogue after all native routes had their turn."""
+    return any(
+        segment.mode is Mode.DIRECT and habits.contains_time_claim(segment.text)
+        for segment in intake.segments
+    )
 
 
 def recognize(question: str) -> Request | None:

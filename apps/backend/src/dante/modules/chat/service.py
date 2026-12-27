@@ -521,7 +521,7 @@ async def admit(
         route == "dialogue"
         and intake
         and not (q.source or q.quote or q.excerpt)
-        and restricted(intake)
+        and (restricted(intake) or personal.requires_local_handling(intake))
     ):
         route = "clarify"
     if (
