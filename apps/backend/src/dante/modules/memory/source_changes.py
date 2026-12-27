@@ -90,6 +90,7 @@ class Configuration:
         """A policy can narrow a configured use. It cannot change field meaning."""
         if (
             not grant.active(Purpose.PROJECTION)
+            or grant.policy.definition != self
             or self.status is not Status.QUALIFIED
             or self.treatment is not Treatment.LOCAL
             or self.revision != grant.policy.version

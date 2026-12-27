@@ -1,11 +1,13 @@
 """Paired, time-separated diagnostics. These reports cannot promote a policy."""
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from fractions import Fraction
 from uuid import UUID
 
-from .choices import Episode, Frontier, Policy, rank_tie, vote
+from .choices import Comparison, Episode, Frontier, Policy, rank_tie, vote
 from .estimates import utc
 
 
@@ -136,7 +138,7 @@ def compare(
     if any(utc(r.received) >= utc(cut) for r in history):
         raise ValueError("future history")
     groups: dict[tuple[UUID, int], Stratum] = {}
-    for row in holdout:
+    for row in sorted(holdout, key=lambda x: (utc(x.selected_at), x.decision)):
         if utc(row.selected_at) < utc(cut) or row.decision in decisions or row.root in roots:
             raise ValueError("leaking episode")
         decisions.add(row.decision)
@@ -179,3 +181,228 @@ def compare(
         sum(s.adapted_only for s in strata),
         strata,
     )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Plan:
+    """Predeclared by the review owner. The reference is the rollback target.
+
+    Thresholds are exact. No defaults, persistence or promotion authority.
+    """
+
+    comparison: Comparison
+    policy: UUID
+    reference: UUID
+    planned: datetime
+    cut: datetime
+    through: datetime
+    history_roots: frozenset[UUID]
+    minimum_coverage: Fraction
+    duration_gain: Fraction
+    shortfall_tolerance: Fraction
+    agreement_gain: Fraction
+
+    def __post_init__(self) -> None:
+        if (
+            not utc(self.planned) < utc(self.cut) < utc(self.through)
+            or not isinstance(self.policy, UUID)
+            or not isinstance(self.reference, UUID)
+            or self.reference == self.policy
+            or not 0 < self.minimum_coverage <= 1
+            or not 0 < self.agreement_gain <= 1
+            or self.duration_gain <= 0
+            or self.shortfall_tolerance < 0
+        ):
+            raise ValueError("invalid review plan")
+
+
+class Outcome(StrEnum):
+    PENDING = "pending"
+    IGNORED = "ignored"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    CORRECTED = "corrected"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Proposal:
+    """One opportunity including those not displayed. Silence is not a rejection."""
+
+    comparison: Comparison
+    decision: UUID
+    root: UUID
+    eligible: datetime
+    shown: datetime | None
+    outcome: Outcome
+    responded: datetime | None
+    vetoed: bool = False
+    automatic: bool = False
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Prediction:
+    comparison: Comparison
+    root: UUID
+    reference: Forecast
+    candidate: Forecast
+
+
+@dataclass(frozen=True, slots=True)
+class Funnel:
+    eligible: int
+    hidden: int
+    shown: int
+    pending: int
+    ignored: int
+    accepted: int
+    rejected: int
+    corrected: int
+    after_veto: int
+    automatic: int
+
+
+@dataclass(frozen=True, slots=True)
+class FamilyReport:
+    durations: DurationComparison
+    proposals: Funnel
+    choices: Paired
+    stops: tuple[str, ...]
+
+
+def _funnel(items: tuple[Proposal, ...], through: datetime) -> Funnel:
+    counts: Counter[Outcome] = Counter()
+    hidden = vetoed = automatic = 0
+    for item in items:
+        if not isinstance(item.outcome, Outcome) or (
+            (item.responded is None) != (item.outcome == Outcome.PENDING)
+        ):
+            raise ValueError("invalid proposal outcome")
+        automatic += item.automatic
+        if item.shown is None:
+            if item.responded is not None:
+                raise ValueError("response without exposure")
+            hidden += 1
+            continue
+        if not utc(item.eligible) <= utc(item.shown) <= through or (
+            item.responded is not None and not utc(item.shown) <= utc(item.responded) <= through
+        ):
+            raise ValueError("invalid proposal order")
+        counts[item.outcome] += 1
+        vetoed += item.vetoed
+    return Funnel(
+        len(items),
+        hidden,
+        len(items) - hidden,
+        counts[Outcome.PENDING],
+        counts[Outcome.IGNORED],
+        counts[Outcome.ACCEPTED],
+        counts[Outcome.REJECTED],
+        counts[Outcome.CORRECTED],
+        vetoed,
+        automatic,
+    )
+
+
+def _duration_stop(pair: DurationComparison, plan: Plan) -> bool:
+    # Coverage loss may not masquerade as an improvement. Compare actual
+    # matched errors and both frequency and severity of shortfalls.
+    baseline, candidate = pair.common_reference, pair.common_candidate
+    return (
+        pair.candidate.coverage is None
+        or pair.reference.coverage is None
+        or pair.candidate.coverage < max(plan.minimum_coverage, pair.reference.coverage)
+        or baseline.mean_absolute_error is None
+        or candidate.mean_absolute_error is None
+        or baseline.mean_absolute_error - candidate.mean_absolute_error < plan.duration_gain
+        or baseline.underestimation_rate is None
+        or candidate.underestimation_rate is None
+        or candidate.underestimation_rate > baseline.underestimation_rate
+        or (candidate.mean_shortfall or 0) - (baseline.mean_shortfall or 0)
+        > plan.shortfall_tolerance
+    )
+
+
+def _choice_stop(pair: Paired, plan: Plan) -> bool:
+    if not pair.eligible or pair.eligible - pair.abstained < pair.eligible * plan.minimum_coverage:
+        return True
+    # A single period cannot carry the observed difference. Check both
+    # positions separately as well as each leave-one-period-out comparison.
+    periods: Counter[UUID] = Counter()
+    gains: Counter[UUID] = Counter()
+    positions: Counter[int] = Counter()
+    for item in pair.strata:
+        periods[item.period] += item.eligible
+        delta = item.adapted_only - item.neutral_only
+        gains[item.period] += delta
+        positions[item.first] += delta
+    advantage = pair.adapted_only - pair.neutral_only
+    return (
+        len(periods) < 2
+        or min(positions[1], positions[-1]) <= 0
+        or advantage < pair.eligible * plan.agreement_gain
+        or any(
+            gains[p] < 0 or advantage - gains[p] < (pair.eligible - n) * plan.agreement_gain
+            for p, n in periods.items()
+        )
+    )
+
+
+def review_family(
+    plan: Plan,
+    predictions: tuple[Prediction, ...],
+    proposals: tuple[Proposal, ...],
+    history: tuple[Episode, ...],
+    holdout: tuple[Episode, ...],
+    policy: Policy,
+    frontier: Frontier,
+) -> FamilyReport:
+    """Review already authorized samples. Never collect observations or enable E2."""
+    if (
+        policy.revision != plan.policy
+        or policy.comparison != plan.comparison
+        or frontier.comparison != plan.comparison
+        or frontier.policy != plan.policy
+    ):
+        raise ValueError("unpaired policy")
+    roots = set(plan.history_roots)
+    decisions = set()
+    for row in history:
+        if row.comparison != plan.comparison:
+            raise ValueError("mixed family")
+        roots.add(row.root)
+        decisions.add(row.decision)
+
+    def admit(q: Comparison, root: UUID, decision: UUID, at: datetime) -> None:
+        if (
+            q != plan.comparison
+            or root in roots
+            or decision in decisions
+            or not utc(plan.cut) <= utc(at) <= utc(plan.through)
+        ):
+            raise ValueError("leaking unit")
+        roots.add(root)
+        decisions.add(decision)
+
+    for trial in predictions:
+        admit(trial.comparison, trial.root, trial.reference.decision, trial.reference.predicted)
+        if utc(trial.reference.observed_at) > utc(plan.through):
+            raise ValueError("unknown observation")
+    for item in proposals:
+        admit(item.comparison, item.root, item.decision, item.eligible)
+    for row in holdout:
+        admit(row.comparison, row.root, row.decision, row.selected_at)
+        if utc(row.received) > utc(plan.through):
+            raise ValueError("future decision")
+    paired = compare_durations(
+        tuple(p.reference for p in predictions), tuple(p.candidate for p in predictions)
+    )
+    funnel = _funnel(proposals, utc(plan.through))
+    choices = compare(history, holdout, plan.cut, policy, frontier)
+    stops = []
+    if _duration_stop(paired, plan):
+        stops.append("duration")
+    if not funnel.shown or funnel.after_veto or funnel.automatic:
+        stops.append("proposal")
+    if not policy.qualified or _choice_stop(choices, plan):
+        stops.append("choice")
+    return FamilyReport(paired, funnel, choices, tuple(stops))

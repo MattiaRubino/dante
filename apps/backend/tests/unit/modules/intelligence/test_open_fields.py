@@ -668,11 +668,18 @@ def test_configuration_never_reinterprets_an_existing_field_or_another_use() -> 
     for status in Status:
         for use in Use:
             candidate = replace(config, status=status, use=use)
+            scoped = replace(grant, policy=replace(grant.policy, definition=candidate))
             if status is Status.QUALIFIED:
-                assert candidate.qualify(grant).permits(T, candidate.purpose, use)
-            else:
+                qualified = candidate.qualify(scoped)
+                assert qualified.permits(T, candidate.purpose, use)
+                assert not replace(qualified, mapping=replace(MEANING, time_basis=uuid7())).permits(
+                    T, candidate.purpose, use
+                )
                 with pytest.raises(PermissionError):
                     candidate.qualify(grant)
+            else:
+                with pytest.raises(PermissionError):
+                    candidate.qualify(scoped)
     for invalid in (
         replace(config, family=Family.CONDITION),
         replace(config, treatment=Treatment.DENY),
@@ -681,7 +688,7 @@ def test_configuration_never_reinterprets_an_existing_field_or_another_use() -> 
         replace(config, relation=Relation.APPROXIMATE),
     ):
         with pytest.raises(PermissionError):
-            invalid.qualify(grant)
+            invalid.qualify(replace(grant, policy=replace(grant.policy, definition=invalid)))
     suspended = replace(config, status=Status.SUSPENDED, revision=uuid7())
     config.transition(suspended)
     suspended.transition(replace(config, revision=uuid7()))
@@ -752,6 +759,22 @@ def test_producer_replay_window_move_and_retirement_match_a_fresh_read(kind: Pro
         uuid7(),
         uuid7(),
     )
+    grant = replace(grant, policy=replace(grant.policy, definition=config))
+    for different in (
+        replace(config, owner=uuid7()),
+        replace(config, definition=uuid7()),
+        replace(config, retention=uuid7()),
+        replace(config, occurrence=uuid7()),
+        replace(config, repetition=uuid7()),
+        replace(config, coverage=uuid7()),
+        replace(config, reset=uuid7()),
+        replace(config, purpose=uuid7()),
+        replace(config, use=Use.SEARCH),
+        replace(config, mapping=replace(MEANING, time_basis=uuid7())),
+        *(replace(config, producer=p) for p in Producer if p != kind),
+    ):
+        with pytest.raises(PermissionError):
+            Population.empty(different, grant, uuid7())
     empty = Population.empty(config, grant, uuid7())
     a = Attempt(uuid7(), uuid7(), uuid7(), uuid7())
     original = replace(update(EMPTY, {T: "A"}), attempt=a)

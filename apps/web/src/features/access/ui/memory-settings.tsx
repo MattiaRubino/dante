@@ -234,8 +234,7 @@ function MemoryView({
         )));
   useLayoutEffect(() => {
     if (draft) {
-      if (stale) reload.current?.focus();
-      else
+      if (!stale)
         review.current
           ?.querySelector<HTMLElement>('input,select,button[type=button]')
           ?.focus();
@@ -247,6 +246,11 @@ function MemoryView({
       (button ?? searchBox.current)?.focus();
     }
   }, [draft, stale]);
+  // The rejection may arrive before the current revision. The reload
+  // control is disabled or absent until both operations finish.
+  useLayoutEffect(() => {
+    if (stale && !saving && !query.isFetching) reload.current?.focus();
+  }, [stale, saving, query.isFetching]);
 
   useLayoutEffect(() => {
     const start = appendFrom.current;

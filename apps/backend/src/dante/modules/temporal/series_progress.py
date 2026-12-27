@@ -169,7 +169,12 @@ async def report(
     start: datetime,
     end: datetime,
     now: datetime,
+    *,
+    required_activity: UUID | None = None,
+    limit: int = MAX_SERIES_INVENTORY,
 ) -> Progress:
+    if type(limit) is not int or not 1 <= limit <= MAX_SERIES_INVENTORY:
+        raise ValueError("invalid inventory budget")
     actor = ctx.self_person_ref
     (root,) = await lock_roots(db, actor)
     args = {"actor": actor, "source": source}
@@ -194,6 +199,8 @@ async def report(
             effective_zone_id=ctx.effective_zone_id,
         )
     )
+    if len(expected) > limit:
+        raise ValueError("occurrence budget exceeded")
     allowance = await db.scalar(
         text(
             "SELECT allowed_count FROM dante.get_self_open_recurrence_allowance(:actor,'routine',:source)"
@@ -224,6 +231,8 @@ async def report(
     ).read_in_session(db, self_person_ref=actor, selected_occurrence_ref=seed)
     if inventory.source_native_ref != source:
         raise PermissionError
+    if len(inventory.occurrences) > limit:
+        raise ValueError("inventory budget exceeded")
     coordinates: set[OccurrenceCandidate] = set()
     due: set[UUID] = set()
     skipped = 0
@@ -264,6 +273,10 @@ async def report(
     refs = frozenset(by_id.values())
     if len(bindings) != len(by_id) or len(refs) != len(by_id) or not identifiers.issuperset(by_id):
         raise ValueError("ambiguous binding")
+    if required_activity is not None and not any(
+        by_id.get(key) == required_activity for key in due
+    ):
+        raise PermissionError("activity outside requested series cohort")
     if not refs:
         return Progress(
             len(due),
@@ -276,7 +289,7 @@ async def report(
             TimeSlice((), 0, 0),
             allowance is not None,
         )
-    cut = await recordings(db, ctx, refs, max_attempts=MAX_SERIES_INVENTORY, include_parts=True)
+    cut = await recordings(db, ctx, refs, max_attempts=limit, include_parts=True)
     if root != cut.root:
         raise ValueError("unverified cut")
     recorded = {

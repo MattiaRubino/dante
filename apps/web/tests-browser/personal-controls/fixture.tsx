@@ -11,7 +11,9 @@ const root = createRoot(document.getElementById('root')!);
 function mount() {
   const session = {
     authenticated: true as const,
-    account_ref: crypto.randomUUID(),
+    account_ref:
+      (Reflect.get(window, 'profileFixtureAccount') as string | undefined) ??
+      crypto.randomUUID(),
     auth_session_ref: crypto.randomUUID(),
     recent_auth_at: '2027-01-14T10:00:00Z',
     expires_at: '2027-01-15T10:00:00Z',

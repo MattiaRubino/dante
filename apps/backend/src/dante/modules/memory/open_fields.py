@@ -389,8 +389,21 @@ class Qualification:
         )
 
     def permits(self, column: Column, purpose: UUID, use: Use) -> bool:
+        definition = self.grant.policy.definition
         return (
             self.grant.active(Purpose.PROJECTION)
+            and (
+                definition is None
+                or (
+                    definition.column == self.column
+                    and definition.mapping == self.mapping
+                    and definition.status == self.status
+                    and definition.purpose == self.purpose
+                    and definition.use == self.use
+                    and definition.relation == self.relation
+                    and definition.revision == self.grant.policy.version
+                )
+            )
             and self.status is Status.QUALIFIED
             and isinstance(use, Use)
             and self.use is use

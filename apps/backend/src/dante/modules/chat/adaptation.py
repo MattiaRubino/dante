@@ -1,5 +1,6 @@
 """Private request projections. No background collection or inferred adoptions."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import UUID
@@ -8,7 +9,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.application.choices import Frontier
+from dante.modules.intelligence.application.choices import (
+    Comparison,
+    Episode,
+    Frontier,
+    Policy,
+    rank_tie,
+)
+from dante.modules.intelligence.application.criteria import Alternative, comparable, order
 from dante.modules.intelligence.application.estimates import (
     Cohort,
     Estimate,
@@ -55,6 +63,41 @@ class Review:
 
 
 @dataclass(frozen=True, slots=True)
+class Interruption:
+    """Final owner assessment of one opportunity, not a pause or a short recording."""
+
+    ref: UUID
+    recording: str = field(repr=False)
+    root: UUID
+    revision: UUID
+    received: datetime
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "received", utc(self.received))
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Outcomes:
+    """Owner-authorized snapshot for this exact private recording review only."""
+
+    account: UUID
+    subject: UUID
+    session: UUID
+    generation: int
+    decision: UUID
+    request: Review
+    policy: UUID
+    revision: UUID
+    starts: datetime
+    expires: datetime
+    items: tuple[Interruption, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "starts", utc(self.starts))
+        object.__setattr__(self, "expires", utc(self.expires))
+
+
+@dataclass(frozen=True, slots=True)
 class RecordingGrant:
     """Current trusted host decision for one private estimate, never a client input.
 
@@ -68,6 +111,7 @@ class RecordingGrant:
     generation: int
     idle_seconds: int
     request: Review = field(repr=False)
+    outcomes: Outcomes | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +122,7 @@ class Basis:
     generation: int
     root: Root
     versions: tuple[tuple[UUID, str], ...] = field(repr=False)
+    outcomes: Outcomes | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +191,69 @@ async def _check_access(
     return now
 
 
+def _admit_outcomes(grant: RecordingGrant, now: datetime) -> None:
+    data = grant.outcomes
+    if data is None:
+        return
+    if (
+        data.subject != grant.request.cohort.subject
+        or data.session != grant.session
+        or data.account != grant.account
+        or data.generation != grant.generation
+        or data.decision != grant.decision
+        or data.request != grant.request
+        or not isinstance(data.policy, UUID)
+        or not isinstance(data.revision, UUID)
+        or not data.starts <= now < data.expires
+        or not isinstance(data.items, tuple)
+        or len(data.items) > len(grant.request.opportunities)
+    ):
+        raise PermissionError("outcome basis unavailable")
+
+
+def _combine(rows: tuple[Observation, ...], basis: Basis, now: datetime) -> tuple[Observation, ...]:
+    data = basis.outcomes
+    if data is None:
+        return rows
+    # Native timing is authoritative even when the outcome changes. Never
+    # count a second opportunity for the originating assessment or a replica.
+    versions = dict(basis.versions)
+    items = {item.ref: item for item in data.items}
+    if (
+        len(items) != len(data.items)
+        or not items.keys() <= versions.keys()
+        or len({i.root for i in data.items}) != len(items)
+        or len({i.revision for i in data.items}) != len(items)
+    ):
+        raise PermissionError("outcome basis unavailable")
+    result = []
+    for row in rows:
+        item = items.get(row.ref)
+        if item is None:
+            result.append(row)
+            continue
+        if (
+            item.recording != versions[row.ref]
+            or not isinstance(item.root, UUID)
+            or not isinstance(item.revision, UUID)
+            or item.received > now
+            or row.state not in (State.COMPLETE, State.UNVERIFIED)
+            or row.event > item.received
+            or any(s.end > item.received for s in row.occupied)
+            or (row.basis and row.state == State.UNVERIFIED)
+        ):
+            raise PermissionError("outcome basis unavailable")
+        result.append(
+            replace(
+                row,
+                state=State.INTERRUPTED,
+                origin="attested",
+                basis=(*row.basis, item.root, item.revision, data.revision, data.policy),
+            )
+        )
+    return tuple(result)
+
+
 async def describe_recordings(
     db: AsyncSession, ctx: DanteContext, request: Review, *, grant: RecordingGrant | None = None
 ) -> Description:
@@ -171,9 +279,10 @@ async def describe_recordings(
         or len(refs) != len(request.opportunities)
     ):
         raise PermissionError("recording basis unavailable")
-    await _check_access(db, ctx, grant, publishing=False)
+    _admit_outcomes(grant, await _check_access(db, ctx, grant, publishing=False))
     source = await recordings(db, ctx, refs)
     now = await _check_access(db, ctx, grant, publishing=True)
+    _admit_outcomes(grant, now)
     basis = Basis(
         grant.decision,
         grant.session,
@@ -181,6 +290,7 @@ async def describe_recordings(
         owner.memory_generation,
         source.root,
         source.versions,
+        grant.outcomes,
     )
     scope = contributions.Scope(
         owner.account_ref, ctx.self_person_ref, owner.memory_generation, grant.decision
@@ -192,6 +302,7 @@ async def describe_recordings(
         _read(source, groups[ref], request, ref, at, now, scope)
         for ref, at in request.opportunities
     )
+    rows = _combine(rows, basis, now)
     # A proof including another window, a retired member or a unit that has
     # moved cannot close the denominator of this projection.
     live = frozenset(
@@ -216,6 +327,7 @@ async def recheck(
         or current.session != prior.basis.session
         or current.account != prior.basis.account
         or current.generation != prior.basis.generation
+        or current.outcomes != prior.basis.outcomes
     ):
         return None
     try:
@@ -258,3 +370,96 @@ async def current_frontier(
             return None
     since = max(controls.since, group.periods_since) if group.periods_since else controls.since
     return replace(controls, memory_generation=owner.memory_generation, since=since)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class GroupGrant:
+    """Live grant for one planner-certified group. No production policy by default."""
+
+    decision: UUID
+    account: UUID
+    session: UUID
+    idle_seconds: int
+    options: tuple[Alternative, ...]
+    policy: Policy
+    controls: Frontier
+    limit: int
+
+
+async def deliver_group(
+    db: AsyncSession,
+    ctx: DanteContext,
+    options: tuple[Alternative, ...],
+    comparison: Comparison,
+    authorize: Callable[[], Awaitable[GroupGrant | None]],
+    history: Callable[[GroupGrant], Awaitable[tuple[Episode, ...]]],
+) -> tuple[UUID, ...]:
+    """Private tie-break only. Neither K36 observations nor agenda data are a grant.
+
+    The host supplies its current authorization and a complete bounded read
+    of the exact population revision. Reacquire before exposing the order.
+    """
+    neutral = tuple(x.ref for x in order(options).verified)
+    if (
+        not comparable(options)
+        or comparison.subject != ctx.self_person_ref
+        or any(
+            not x.signature
+            or x.signature.method != comparison.method
+            or x.feature not in comparison.features
+            for x in options
+        )
+    ):
+        return neutral
+    grant = await authorize()
+    if (
+        grant is None
+        or grant.options != options
+        or grant.account != ctx.principal.account_ref
+        or grant.session != ctx.principal.auth_session_ref
+        or not isinstance(grant.decision, UUID)
+        or type(grant.idle_seconds) is not int
+        or grant.idle_seconds <= 0
+        or type(grant.limit) is not int
+        or grant.limit <= 0
+        or not grant.policy.qualified
+        or grant.policy.comparison != comparison
+        or grant.controls.comparison != comparison
+        or not grant.controls.permitted
+        or grant.controls.policy != grant.policy.revision
+        or grant.controls.revocation < 0
+    ):
+        return neutral
+    access = await current_access(db, ctx.principal, grant.idle_seconds, publishing=False)
+    now = await db.scalar(select(func.clock_timestamp()))
+    if (
+        not access
+        or not access.sources
+        or access.person != comparison.subject
+        or now is None
+        or now >= access.valid_until
+        or not grant.policy.valid.start <= now < grant.policy.valid.end
+        or utc(grant.controls.since) > now
+    ):
+        return neutral
+    before = await current_frontier(db, ctx, grant.controls)
+    if not before or utc(before.since) > now:
+        return neutral
+    rows = await history(grant)
+    if len(rows) > grant.limit or any(r.comparison != comparison for r in rows):
+        return neutral
+    ranked = rank_tie(options, comparison, now, grant.policy, before, lambda: rows)
+    if not ranked.support or await authorize() != grant:
+        return neutral
+    current = await current_frontier(db, ctx, grant.controls)
+    access = await current_access(db, ctx.principal, grant.idle_seconds, publishing=True)
+    end = await db.scalar(select(func.clock_timestamp()))
+    if (
+        not access
+        or not access.sources
+        or access.person != comparison.subject
+        or end is None
+        or end >= access.valid_until
+    ):
+        return neutral
+    return ranked.deliver(current, end)

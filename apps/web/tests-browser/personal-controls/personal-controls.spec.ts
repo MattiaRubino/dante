@@ -1,4 +1,4 @@
-// Chromium component contract. Synthetic HTTP only, without an application stack.
+// Isolated browser component contract. Synthetic HTTP only, without an application stack.
 import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page, type Route } from '@playwright/test';
 // Preserve the synthetic accessibility tree at each review point for inspection.
@@ -518,4 +518,159 @@ test('keyboard cancellation, confirmed withdrawal and next page at narrow width'
       control: { operation: 'REMOVE', situation: 'office' },
     }),
   ]);
+});
+
+test('profile windows keep a stale edit separate from a concurrent save', async ({
+  page,
+  browser,
+}) => {
+  const other = await browser.newPage({
+    viewport: { width: 360, height: 740 },
+  });
+  const account = crypto.randomUUID();
+  const initial = office(720);
+  let current = initial;
+  const writes: Body[] = [];
+  try {
+    for (const win of [page, other]) {
+      await win.addInitScript((id) => {
+        Reflect.set(window, 'profileFixtureAccount', id);
+      }, account);
+      await profile(win, (body, route) => {
+        if (!body.action) return route.fulfill({ json: current });
+        writes.push(body);
+        if ((body as { expected?: string }).expected !== current.revision)
+          return route.fulfill({ status: 409, json: {} });
+        current = office(840);
+        return route.fulfill({
+          json: {
+            applied: current.revision,
+            current: current.revision,
+            replay: false,
+          },
+        });
+      });
+      await button(win, 'Correggi orario').press('Enter');
+      await win
+        .locator('input[type=time]')
+        .fill(win === page ? '13:15' : '14:00');
+    }
+    await button(other, 'Salva').press('Enter');
+    await expect(
+      other.getByRole('status').filter({ hasText: 'Modifiche salvate' }),
+    ).toBeVisible();
+    await button(page, 'Salva').press('Enter');
+    await expect(page.getByRole('alert')).toContainText(
+      'La tua modifica: 13:15',
+    );
+    await expect(page.getByRole('alert')).toContainText('Ora salvato: 14:00');
+    await expect(button(page, 'Ricarica memoria')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Correggi orario')).toBeEnabled();
+    expect(writes).toEqual([
+      expect.objectContaining({ expected: initial.revision }),
+      expect.objectContaining({ expected: initial.revision }),
+    ]);
+    await inspectPanel(page, 'concurrent-save');
+  } finally {
+    await other.close();
+  }
+});
+
+test('profile discards an interrupted page and recovers from the first cursor', async ({
+  page,
+}) => {
+  let failed = false;
+  const reads: Body[] = [];
+  await profile(page, (body, route) => {
+    reads.push(body);
+    if (body.cursor) {
+      failed = true;
+      return route.abort('failed');
+    }
+    return route.fulfill({ json: failed ? office(812) : first });
+  });
+  await more(page).press('Enter');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('region')).toHaveCount(0);
+  await expect(button(page, 'Ricarica memoria')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(button(page, 'Correggi orario')).toBeEnabled();
+  expect(reads.map((b) => b.cursor)).toEqual([null, cursor, null]);
+  expect(reads.some((b) => b.action)).toBe(false);
+  await inspectPanel(page, 'recovery');
+});
+
+test('a late initial response cannot overwrite a refreshed profile', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const send = window.fetch.bind(window);
+    window.fetch = (input, init) =>
+      (input instanceof Request ? input.url : input.toString()).endsWith(
+        '/memory/list',
+      )
+        ? send(input, { ...init, signal: null })
+        : send(input, init);
+  });
+  let release!: () => void;
+  let calls = 0;
+  const gate = new Promise<void>((done) => {
+    release = done;
+  });
+  await profile(page, async (body, route) => {
+    expect(body.action).toBeUndefined();
+    if (++calls === 1) {
+      await gate;
+      return route.fulfill({ json: office(720, 'Earlier') });
+    }
+    return route.fulfill({ json: office(840, 'Current') });
+  });
+  await expect.poll(() => calls).toBe(1);
+  const search = page.getByRole('searchbox', { name: 'Cerca', exact: true });
+  await search.focus();
+  await sync(page);
+  await expect(page.getByText(/Current/)).toBeVisible();
+  const late = page.waitForResponse((r) => r.url().endsWith('/memory/list'));
+  release();
+  await (await late).finished();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await expect(search).toBeFocused();
+  await expect(page.getByText(/Current/)).toBeVisible();
+  await expect(page.getByText(/Earlier/)).toHaveCount(0);
+  expect(calls).toBe(2);
+  await inspectPanel(page, 'fresh');
+});
+
+test('a reconnect rereads the authorized profile and does not move search focus', async ({
+  page,
+}) => {
+  let current = office(720, 'Initial source');
+  const calls: Body[] = [];
+  await profile(page, (body, route) => {
+    calls.push(body);
+    return route.fulfill({ json: current });
+  });
+  const search = page.getByRole('searchbox', { name: 'Cerca', exact: true });
+  await expect(page.getByText(/Initial source/)).toBeVisible();
+  await search.focus();
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('offline'));
+  });
+  current = office(null);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect(page.getByText(/Initial source/)).toHaveCount(0);
+  await expect(search).toBeFocused();
+  expect(calls).toEqual([
+    { scope: 'personal', cursor: null },
+    { scope: 'personal', cursor: null },
+  ]);
+  await inspectPanel(page, 'reconnected');
 });

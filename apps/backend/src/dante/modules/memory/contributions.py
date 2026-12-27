@@ -9,10 +9,14 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import Enum
+from typing import TYPE_CHECKING
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from .source_changes import Configuration
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, text
+from sqlalchemy import select, text, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
@@ -161,10 +165,12 @@ class ToolPolicy:
     inputs: frozenset[ClassifiedField]
     combined: Treatment
     expires: datetime
+    definition: Configuration | None = None
 
     def covers(self, scope: Scope, purpose: Purpose, fields: frozenset[Field]) -> bool:
         if (
             self.scope != scope
+            or (self.definition is not None and purpose is not Purpose.PROJECTION)
             or self.recipient != scope.person
             or self.purpose is not purpose
             or not isinstance(self.version, UUID)
@@ -643,7 +649,7 @@ class Participation:
 
 @asynccontextmanager
 async def authorized_scope(
-    db: AsyncSession, ctx: DanteContext, scope: Scope, *, idle: int
+    db: AsyncSession, ctx: DanteContext, scope: Scope, *, idle: int, require_enabled: bool = False
 ) -> AsyncIterator[None]:
     """The owner generation stays stable, while logout may still win during the read."""
     await require_interactive(db, ctx, idle)
@@ -651,7 +657,11 @@ async def authorized_scope(
         raise PermissionError("unavailable contribution")
     generation = await db.scalar(
         select(Owner.memory_generation)
-        .where(Owner.account_ref == scope.account, Owner.self_person_ref == scope.person)
+        .where(
+            Owner.account_ref == scope.account,
+            Owner.self_person_ref == scope.person,
+            Owner.memory_paused.is_not(True) if require_enabled else true(),
+        )
         .with_for_update(read=True)
     )
     if generation != scope.generation:

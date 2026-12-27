@@ -442,3 +442,118 @@ def test_revised_decisions_use_their_current_time_and_expire_even_without_new_in
     result = rank_tie((A, B), Q, NOW, replace(P, history=2 * DAY), LIVE, lambda: versions)
     assert result.deliver(LIVE, NOW) == NEUTRAL[::-1]
     assert result.deliver(LIVE, NOW + DAY) == NEUTRAL
+
+
+def test_family_review_cannot_pool_roots_or_ignore_a_veto() -> None:
+    from dante.modules.intelligence.application.adaptation_review import (
+        FamilyReport,
+        Forecast,
+        Outcome,
+        Plan,
+        Prediction,
+        Proposal,
+        review_family,
+    )
+
+    def forecast(n: int, decision: UUID) -> Forecast:
+        return Forecast(decision, NOW, NOW - DAY, NOW + DAY, Fraction(n), Fraction(30))
+
+    plan = Plan(
+        Q,
+        P.revision,
+        uuid7(),
+        NOW - DAY,
+        NOW,
+        NOW + 2 * DAY,
+        frozenset({uuid7()}),
+        Fraction(1),
+        Fraction(1),
+        Fraction(0),
+        Fraction(1, 4),
+    )
+    trials = tuple(
+        Prediction(Q, uuid7(), forecast(40, key), forecast(30, key)) for key in (uuid7(), uuid7())
+    )
+    proposals = tuple(
+        Proposal(
+            Q,
+            uuid7(),
+            uuid7(),
+            NOW,
+            NOW + timedelta(minutes=1),
+            state,
+            NOW + DAY if state != Outcome.PENDING else None,
+        )
+        for state in Outcome
+    )
+    holdout = tuple(episode(uuid7(), first, B, at=NOW) for first in (True, False))
+    rows = history()
+
+    def run(
+        items: tuple[Proposal, ...] = proposals,
+        predictions: tuple[Prediction, ...] = trials,
+        choices: tuple[Episode, ...] = holdout,
+    ) -> FamilyReport:
+        return review_family(plan, predictions, items, rows, choices, P, LIVE)
+
+    report = run()
+    assert report == run(proposals[::-1], trials[::-1], holdout[::-1])
+    assert not report.stops
+    assert report.proposals.eligible == report.proposals.shown == len(Outcome)
+    assert report.proposals.pending == report.proposals.ignored == 1
+    assert report.proposals.accepted == report.proposals.rejected == 1
+    assert report.proposals.corrected == 1
+    assert not report.proposals.hidden
+    assert report.durations.common_candidate.mean_absolute_error == 0
+    assert report.choices.adapted_only == 2
+
+    item = proposals[0]
+    hidden = replace(item, shown=None, outcome=Outcome.PENDING, responded=None)
+    assert run((hidden,)).proposals.hidden == 1
+    assert run((hidden,)).proposals.pending == 0
+    for bad in (replace(item, vetoed=True), replace(item, automatic=True)):
+        blocked = run((bad,))
+        assert "proposal" in blocked.stops
+        assert blocked.proposals.after_veto + blocked.proposals.automatic == 1
+    for bad in (
+        replace(item, comparison=replace(Q, family=uuid7())),
+        replace(item, root=rows[0].root),
+        replace(item, root=next(iter(plan.history_roots))),
+        replace(item, root=trials[0].root),
+        replace(item, root=holdout[0].root),
+        replace(item, eligible=NOW - DAY),
+        replace(item, shown=NOW - DAY),
+        replace(item, responded=NOW + 3 * DAY),
+        replace(item, shown=None, outcome=Outcome.ACCEPTED),
+        replace(item, outcome=Outcome.REJECTED, responded=None),
+    ):
+        with pytest.raises(ValueError, match=r"leaking unit|invalid proposal|without exposure"):
+            run((bad,))
+    with pytest.raises(ValueError, match="leaking unit"):
+        run((item, item))
+    with pytest.raises(ValueError, match="leaking unit"):
+        run(predictions=(replace(trials[0], root=rows[1].root),))
+    with pytest.raises(ValueError, match="unpaired observation"):
+        run(
+            predictions=(
+                replace(trials[0], candidate=replace(trials[0].candidate, actual=Fraction(31))),
+            )
+        )
+    for minutes in (None, Fraction(29)):
+        bad_trial = replace(trials[0], candidate=replace(trials[0].candidate, minutes=minutes))
+        assert "duration" in run(predictions=(bad_trial, trials[1])).stops
+    assert "choice" in run(choices=(holdout[0],)).stops
+    assert "choice" in run(choices=(holdout[0], replace(holdout[1], selected=A.ref))).stops
+    with pytest.raises(ValueError, match="invalid review plan"):
+        replace(plan, planned=NOW + DAY)
+    with pytest.raises(ValueError, match="invalid review plan"):
+        replace(plan, minimum_coverage=Fraction(0))
+    with pytest.raises(ValueError, match="unpaired policy"):
+        review_family(plan, trials, proposals, rows, holdout, replace(P, revision=uuid7()), LIVE)
+    assert (
+        "choice"
+        in review_family(
+            plan, trials, proposals, rows, holdout, replace(P, qualified=False), LIVE
+        ).stops
+    )
+    assert set(run((), (), ()).stops) == {"duration", "proposal", "choice"}

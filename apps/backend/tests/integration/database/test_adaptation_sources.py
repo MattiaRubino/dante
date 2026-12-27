@@ -1297,6 +1297,76 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
     assert "parti segnate come non svolte · 1" in answer
     if not correct_split:
         await _check_local_report_budget(s, monkeypatch, question, answer)
+    from dante.modules.memory import progress as p
+    from dante.modules.memory.contributions import Scope
+    from dante.modules.memory.progress import Metric
+
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        scope = Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
+        objective = uuid7()
+        from dante.modules.memory.measurements import Unit
+
+        unit = Unit("km", uuid7(), uuid7())
+        await db.execute(
+            text("""
+            SELECT * FROM dante.create_self_temporal_objective(
+             :actor,'progress:define',repeat('a',64),:objective,'activity',:subject,
+             'Distance','quantity','gte',3,NULL,NULL,'km',0)
+            """),
+            {"actor": actor, "objective": objective, "subject": items[0]},
+        )
+        await db.execute(
+            text("""
+            SELECT * FROM dante.record_self_temporal_objective_result(
+              :actor,'progress:observe',repeat('b',64),:objective,:observation,:state,
+              NULL,2,NULL,NULL)
+            """),
+            {"actor": actor, "objective": objective, "observation": uuid7(), "state": uuid7()},
+        )
+        q = p.Question(
+            scope,
+            s.ctx.principal.auth_session_ref,
+            actor,
+            p.Purpose.SUMMARY,
+            p.Kind.ROUTINE,
+            receipt.source_ref,
+            frozenset(Metric),
+            first,
+            date(2026, 2, 1),
+            s.ctx.effective_zone_id,
+            60,
+            objective=p.Objective(items[0], objective, unit),
+        )
+        decision = p.Permit(
+            q,
+            uuid7(),
+            uuid7(),
+            datetime.now(UTC) + DAY,
+            frozenset((key, uuid7()) for key in q.dimensions),
+        )
+
+        async def permit_read() -> p.Permit:
+            return decision
+
+        view = await p.read(db, s.ctx, q, idle=3600, authorize=permit_read)
+        assert view.facts[Metric.QUANTITY].value == 2
+        assert view.facts[Metric.ASSESSMENT].value == "not_satisfied"
+        assert view.facts[Metric.ACTIVE].value == 1080 * MIN
+        assert view.facts[Metric.CLOSED].value == 25
+        assert view.facts[Metric.DUE].value == 30
+        assert view.facts[Metric.WITH_RECORDING].value == 24
+        assert view.facts[Metric.UNRESOLVED].value == 2
+        assert view.facts[Metric.MISSED].value == 4
+        assert view.facts[Metric.OPEN].value == view.facts[Metric.SKIPPED].value == 0
+        decision = replace(decision, question=replace(q, limit=29))
+        with pytest.raises(ValueError, match="budget"):
+            await p.read(db, s.ctx, decision.question, idle=3600, authorize=permit_read)
+        decision = replace(
+            decision, question=replace(q, objective=p.Objective(unrelated, objective, unit))
+        )
+        with pytest.raises(PermissionError):
+            await p.read(db, s.ctx, decision.question, idle=3600, authorize=permit_read)
     corrected = datetime(2026, 2, 2, 9, tzinfo=UTC)
     if correct_split:
         # Move only the second attempt of Monday's pair. The other attempt
@@ -2060,6 +2130,41 @@ async def test_series_read_rechecks_placement_skip_and_following_revision(
     assert stale.head == initial.head
     assert "Non posso verificare" in (stale.turns[-1].answer or "")
     assert "da verificare" not in stale.model_dump_json()
+    # A new question uses the native history, never the stale turn.
+    fresh = uuid7()
+    await ask_time(s, fresh, question)
+    # The read must not create the missing suffix of the new revision.
+    partial = (await time_window(s, fresh)).turns[-1].answer
+    assert partial
+    assert "Non posso verificare tutte le date" in partial
+    await native.checkpoint(
+        owner="routine",
+        self_person_ref=actor,
+        source_ref=created.source_ref,
+        operation_id="study:refresh",
+        start_date=first,
+        end_date_exclusive=stop,
+        effective_zone_id=zone,
+    )
+    from dante.modules.temporal.series_progress import report as series_report
+    from dante.platform.time import local_day_utc_bounds
+
+    async with s.factory.begin() as db:
+        projection = await series_report(
+            db,
+            s.ctx,
+            created.source_ref,
+            first,
+            date(2090, 4, 1),
+            local_day_utc_bounds(first, zone)[0],
+            local_day_utc_bounds(date(2090, 4, 1), zone)[0],
+            AfterSeries.now(UTC),
+        )
+        assert projection.due == 4
+    revised_answer = (await time_window(s, fresh)).turns[-1].answer
+    assert revised_answer
+    assert "4 da verificare" in revised_answer
+    assert "Date saltate escluse dal conteggio · 1" in revised_answer
 
 
 @pytest.mark.parametrize("commit", [True, False])
@@ -2276,7 +2381,7 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
     definition = m.Definition(field, m.Mode.COMPONENTS, metres, objective)
     grant = admitted(scope, frozenset({field}), c.Purpose.MEASUREMENT)
 
-    def source(n: int) -> m.Reader:
+    def source(n: int, budget: int | None = None) -> m.Reader:
         rows = [
             m.Sample(
                 definition,
@@ -2294,7 +2399,12 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
         cut = m.Snapshot(
             scope, definition, observation, uuid7(), frozenset((r.ref, 1) for r in rows)
         )
-        adapter = m.Reader(grant, cut, current=lambda g, k: g == grant and k == cut, limit=2 * n)
+        adapter = m.Reader(
+            grant,
+            cut,
+            current=lambda g, k: g == grant and k == cut,
+            limit=min(2 * n, budget) if budget is not None else 2 * n,
+        )
         adapter.add(reversed(rows))
         adapter.add(rows)
         return adapter
@@ -2316,6 +2426,88 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
         )
         assert measured
         assert measured.complete
+        from datetime import date
+
+        from dante.modules.memory import progress as p
+        from dante.modules.memory.progress import Metric
+
+        q = p.Question(
+            scope,
+            s.ctx.principal.auth_session_ref,
+            actor,
+            p.Purpose.EXPLAIN,
+            p.Kind.ACTIVITY,
+            ref,
+            frozenset({Metric.CLOSED, Metric.ACTIVE, Metric.QUANTITY, Metric.ASSESSMENT}),
+            date(2026, 1, 1),
+            date(2026, 2, 1),
+            s.ctx.effective_zone_id,
+            32,
+            objective=p.Objective(ref, objective, unit, components=True),
+        )
+        decision = p.Permit(
+            q,
+            uuid7(),
+            uuid7(),
+            datetime.now(UTC) + DAY,
+            frozenset((key, uuid7()) for key in q.dimensions),
+        )
+
+        async def permit_read() -> p.Permit:
+            return decision
+
+        calls = []
+
+        def parts(limit: int) -> m.Reader:
+            assert limit == q.limit
+            calls.append(1)
+            return source(count, limit)
+
+        for other in (
+            replace(q, purpose=p.Purpose.PLAN),
+            replace(q, recipient=uuid7()),
+            replace(q, session=uuid7()),
+            replace(q, target=uuid7()),
+            replace(q, excluded=frozenset({Metric.QUANTITY})),
+            replace(q, limit=0),
+        ):
+            with pytest.raises(PermissionError):
+                await p.read(db, s.ctx, other, idle=3600, authorize=permit_read, parts=parts)
+        assert not calls
+        view = await p.read(db, s.ctx, q, idle=3600, authorize=permit_read, parts=parts)
+        assert len(calls) == 1
+        assert view.facts.keys() == q.dimensions
+        assert view.facts[Metric.QUANTITY].value == Fraction(distance)
+        assert view.facts[Metric.QUANTITY].unit == unit
+        assert view.facts[Metric.ASSESSMENT].value == "satisfied"
+        assert view.facts[Metric.ACTIVE].value == timedelta()
+        assert view.facts[Metric.CLOSED].value == 0
+        assert "satisfied" not in repr(view)
+        discordant = await p.read(
+            db,
+            s.ctx,
+            q,
+            idle=3600,
+            authorize=permit_read,
+            parts=lambda budget: source(count + 1, budget),
+        )
+        assert discordant.facts[Metric.QUANTITY].value is None
+        assert discordant.facts[Metric.ASSESSMENT].value is None
+        assert discordant.facts[Metric.CLOSED].value == 0
+        grants = iter([decision, replace(decision, generation=uuid7())])
+
+        async def stale() -> p.Permit:
+            return next(grants)
+
+        with pytest.raises(PermissionError):
+            await p.read(db, s.ctx, q, idle=3600, authorize=stale, parts=parts)
+        decision = replace(
+            decision,
+            question=replace(q, excluded=frozenset({Metric.ASSESSMENT, Metric.QUANTITY})),
+            revisions=frozenset((key, uuid7()) for key in (Metric.ACTIVE, Metric.CLOSED)),
+        )
+        minimal = await p.read(db, s.ctx, decision.question, idle=3600, authorize=permit_read)
+        assert minimal.facts.keys() == {Metric.ACTIVE, Metric.CLOSED}
         assert measured.convert(metres) == Fraction(distance) * 1000
         assert measured.observation == observation
         assert measured.evaluation == state
@@ -2376,6 +2568,55 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
         assert revised.assessment == "not_satisfied"
         assert revised.amount == 2
         assert measured.assessment == "satisfied"
+        updated = replace(q, objective=p.Objective(ref, objective, unit))
+        decision = p.Permit(
+            updated,
+            uuid7(),
+            uuid7(),
+            datetime.now(UTC) + DAY,
+            frozenset((key, uuid7()) for key in updated.dimensions),
+        )
+        current = await p.read(db, s.ctx, updated, idle=3600, authorize=permit_read)
+        assert current.facts[Metric.QUANTITY].value == 2
+        assert current.facts[Metric.ASSESSMENT].value == "not_satisfied"
+        valid = decision
+        for invalid in (replace(valid, expires=START), replace(valid, revisions=frozenset())):
+            decision = invalid
+            with pytest.raises(PermissionError):
+                await p.read(db, s.ctx, updated, idle=3600, authorize=permit_read)
+        await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(), action="PAUSE", expected=None, zone=s.ctx.effective_zone_id
+            ),
+            datetime.now(UTC),
+        )
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        assert owner.memory_paused is True
+        paused = replace(updated, scope=replace(scope, generation=owner.memory_generation))
+        decision = replace(valid, question=paused)
+        with pytest.raises(PermissionError):
+            await p.read(db, s.ctx, paused, idle=3600, authorize=permit_read)
+        await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(),
+                action="RESUME",
+                expected=owner.memory_revision,
+                zone=s.ctx.effective_zone_id,
+            ),
+            datetime.now(UTC),
+        )
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        assert not owner.memory_paused
+        resumed = replace(updated, scope=replace(scope, generation=owner.memory_generation))
+        decision = replace(valid, question=resumed, decision=uuid7(), generation=uuid7())
+        fresh = await p.read(db, s.ctx, resumed, idle=3600, authorize=permit_read)
+        assert fresh.facts[Metric.QUANTITY].value == 2
 
 
 async def test_manual_producer_versions_with_dialogue_and_model_disabled(
@@ -3176,3 +3417,224 @@ async def test_period_comparison_never_materializes_duration(scene: Scenario) ->
             else:
                 assert result is None
                 assert loaded == {"period"}
+
+
+async def test_final_outcomes_require_a_live_joint_grant_and_exact_recording_cut(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.adaptation import Interruption, Outcomes
+
+    s = scene
+    actor = s.ctx.self_person_ref
+    first = await create(s, "final:attempt")
+    second = await create(s, "final:unmeasured", START + DAY)
+    request = review(s, first, second)
+    grant = await permit(s, request)
+    sessions = SessionApplication(s.factory)
+    attempt = await sessions.write_editor(
+        self_person_ref=actor,
+        operation_id="final:timing",
+        activity_ref=first,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[(START + 10 * MIN, START + 30 * MIN)],
+    )
+    async with s.factory.begin() as db:
+        native = await describe_recordings(db, s.ctx, request, grant=grant)
+        assert native.result.observed == 1
+        assert native.result.unverified == 1
+    versions = dict(native.basis.versions)
+    a = Interruption(first, versions[first], uuid7(), uuid7(), END)
+    b = Interruption(second, versions[second], uuid7(), uuid7(), START)
+    final = Outcomes(
+        grant.account,
+        actor,
+        grant.session,
+        grant.generation,
+        grant.decision,
+        request,
+        uuid7(),
+        uuid7(),
+        START,
+        grant.request.expires,
+        (a, b),
+    )
+    allowed = replace(grant, outcomes=final)
+    async with s.factory.begin() as db:
+        result = await describe_recordings(db, s.ctx, request, grant=allowed)
+        assert result.result.interrupted == 2
+        assert result.result.observed == 0
+        assert result.result.typical is None
+        assert result.result.active == 40
+        assert result.result.occupied == 60
+        assert result.result.completions == (0, None)
+        assert await recheck(db, s.ctx, native, allowed) is None
+        assert await recheck(db, s.ctx, result, grant) is None
+        assert await recheck(db, s.ctx, result, allowed)
+    for denied in (
+        replace(final, subject=uuid7()),
+        replace(final, session=uuid7()),
+        replace(final, account=uuid7()),
+        replace(final, generation=grant.generation + 1),
+        replace(final, decision=uuid7()),
+        replace(final, request=review(s, first, second)),
+        replace(final, starts=datetime.now(UTC) + MIN),
+        replace(final, expires=START),
+        replace(final, items=(a, a)),
+        replace(final, items=(a, replace(b, root=a.root))),
+        replace(final, items=(replace(a, ref=uuid7()),)),
+        replace(final, items=(replace(a, recording=versions[first] + "!"),)),
+        replace(final, items=(replace(a, received=END - MIN),)),
+        replace(final, items=(replace(a, received=datetime.now(UTC) + DAY),)),
+    ):
+        with pytest.raises(PermissionError, match="unavailable"):
+            async with s.factory.begin() as db:
+                await describe_recordings(db, s.ctx, request, grant=replace(grant, outcomes=denied))
+    async with s.factory.begin() as db:
+        for corrected in (
+            replace(final, revision=uuid7()),
+            replace(final, policy=uuid7()),
+            replace(final, items=(a,)),
+        ):
+            assert await recheck(db, s.ctx, result, replace(grant, outcomes=corrected)) is None
+    await sessions.write_editor(
+        self_person_ref=actor,
+        operation_id="final:edit",
+        activity_ref=first,
+        planned_schedule_ref=None,
+        session_ref=attempt.session_ref,
+        expected_material_state_ref=attempt.timing_material_state_ref,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[],
+    )
+    async with s.factory.begin() as db:
+        assert await recheck(db, s.ctx, result, allowed) is None
+        refreshed = await describe_recordings(db, s.ctx, request, grant=grant)
+        assert refreshed.result.active == 60
+        assert refreshed.result.interrupted == 0
+
+
+async def test_private_group_delivery_rechecks_order_and_permissions(scene: Scenario) -> None:
+    from fractions import Fraction
+
+    from dante.modules.chat.adaptation import GroupGrant, deliver_group
+    from dante.modules.intelligence.application.choices import Cause, Episode, Policy
+    from dante.modules.intelligence.application.criteria import Alternative, Equivalence, exact
+    from dante.modules.intelligence.application.turn_graph import DisplayAck, PresentedView
+
+    s = scene
+    subject = s.ctx.self_person_ref
+    now = datetime.now(UTC)
+    q = Comparison(subject, uuid7(), uuid7(), uuid7(), uuid7(), ("first", "second"))
+    p = Policy(
+        uuid7(), q, Span(now - 10 * DAY, now + DAY), 10 * DAY, 4, 2, Fraction(1, 4), qualified=True
+    )
+    controls = Frontier(q, uuid7(), p.revision, 1, True, now - 10 * DAY)
+    signature = Equivalence(
+        uuid7(), q.method, Fraction(1), "unit", uuid7(), uuid7(), uuid7(), uuid7()
+    )
+    options = tuple(
+        Alternative(uuid7(), signature, (exact(5),), i, q.features[i % 2]) for i in range(7)
+    )
+    neutral = tuple(x.ref for x in options)
+    grant = GroupGrant(
+        uuid7(),
+        s.ctx.principal.account_ref,
+        s.ctx.principal.auth_session_ref,
+        3600,
+        options,
+        p,
+        controls,
+        6,
+    )
+    rows = []
+    for period in (uuid7(), uuid7(), uuid7()):
+        for ids in (neutral[:2], neutral[:2][::-1]):
+            decision = uuid7()
+            view = PresentedView(
+                grant.session,
+                uuid7(),
+                subject,
+                uuid7(),
+                decision,
+                uuid7(),
+                1,
+                uuid7(),
+                now + DAY,
+                ids,
+            )
+            rows.append(
+                Episode(
+                    decision,
+                    1,
+                    uuid7(),
+                    q,
+                    subject,
+                    period,
+                    now - DAY,
+                    now - DAY,
+                    Cause.MANUAL,
+                    view,
+                    (DisplayAck(view, ids),),
+                    view.basis,
+                    uuid7(),
+                    options[:2],
+                    frozenset(ids),
+                    neutral[1],
+                    True,
+                )
+            )
+    reads = []
+
+    async def read(current: GroupGrant) -> tuple[Episode, ...]:
+        reads.append(current)
+        return tuple(rows)
+
+    async def deliver(one: GroupGrant | None, two: GroupGrant | None) -> tuple[UUID, ...]:
+        decisions = iter((one, two))
+
+        async def live() -> GroupGrant | None:
+            return next(decisions)
+
+        async with s.factory.begin() as db:
+            return await deliver_group(db, s.ctx, options, q, live, read)
+
+    for invalid in (
+        None,
+        replace(grant, session=uuid7()),
+        replace(grant, account=uuid7()),
+        replace(grant, options=options[::-1]),
+        replace(grant, policy=replace(p, qualified=False)),
+        replace(grant, controls=replace(controls, permitted=False)),
+        replace(grant, limit=0),
+        replace(grant, controls=replace(controls, since=now + DAY)),
+    ):
+        assert await deliver(invalid, grant) == neutral
+    assert not reads
+    assert await deliver(grant, grant) == neutral[1::2] + neutral[::2]
+    assert reads == [grant]
+    for denied in (
+        None,
+        replace(grant, decision=uuid7()),
+        replace(grant, controls=replace(controls, population=uuid7())),
+        replace(grant, controls=replace(controls, removed=frozenset({rows[0].root}))),
+    ):
+        assert await deliver(grant, denied) == neutral
+    limited = replace(grant, limit=5)
+    assert await deliver(limited, limited) == neutral
+    async with s.factory.begin() as db:
+        await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(), action="PAUSE", expected=None, zone=s.ctx.effective_zone_id
+            ),
+            datetime.now(UTC),
+        )
+    reads.clear()
+    assert await deliver(grant, grant) == neutral
+    assert not reads
