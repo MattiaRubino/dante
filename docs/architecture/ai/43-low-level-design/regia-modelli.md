@@ -69,6 +69,8 @@ L’autorizzazione di prova riguarda una sola combinazione di lingua IT o EN e p
 
 Il [registro delle prove](../../../workstreams/44-implementation-plan/registro.md#regia-profili) distingue le combinazioni esercitate, la copertura linguistica e la qualificazione di rilascio.
 
+Nella [composizione per le preferenze con eccezione](../../../workstreams/44-implementation-plan/registro.md#regia-eccezioni) usare la politica Home Memory 4 e il validatore `linked-anchors-v2` con lo schema `memory_claim_v1`. I profili di disponibilità e spostamento conservano le rispettive politiche e `anchors-v1`. L’adattatore, il gateway e la preparazione del contesto selezionano lo stesso validatore. Ogni interprete riceve soltanto il turno mascherato. Il selettore della cronologia del dialogo non interpreta il testo JSON. Misurare comunque i byte con le sequenze di escape, le istruzioni e l’intera richiesta al fornitore. I riferimenti di versioni ritirate servono soltanto alla verifica delle ricevute.
+
 ### Parser comune
 
 Il [validatore del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/structured_output.py#L235-L242) carica il JSON prima di visitarne i valori. Un oggetto materializzato con chiavi duplicate può avere già perso il primo valore. La verifica locale di C07-05 deve partire dal testo originale del contenuto strutturato. Se l’adattatore riceve solo una mappa già ridotta, qualificare la decodifica a monte o non usare quella via per decisioni operative.
