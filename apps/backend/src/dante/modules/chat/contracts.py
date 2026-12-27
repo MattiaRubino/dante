@@ -1,6 +1,6 @@
 """Closed Home contracts. All refs except the submission key are conversation-scoped."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -161,7 +161,7 @@ class Interval(_Projection):
     @model_validator(mode="after")
     def ordered(self) -> Self:
         validate_iana_timezone(self.zone)
-        if self.start >= self.end:
+        if self.start.astimezone(UTC) >= self.end.astimezone(UTC):
             raise ValueError("Invalid availability interval")
         return self
 

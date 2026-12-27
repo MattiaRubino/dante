@@ -82,6 +82,19 @@ _WATCH = {
 }
 
 
+def interval_text(left: datetime, right: datetime, *, separator: str = "-") -> str:
+    """The first occurrence of a repeated local time also needs its offset."""
+    if (
+        left.date() != right.date()
+        or left.utcoffset() != right.utcoffset()
+        or any(
+            t.replace(fold=0).utcoffset() != t.replace(fold=1).utcoffset() for t in (left, right)
+        )
+    ):
+        return f"{left:%Y-%m-%d %H:%M %z} \u2013 {right:%Y-%m-%d %H:%M %z}"
+    return f"{left:%Y-%m-%d %H:%M}{separator}{right:%H:%M}"
+
+
 def present(
     ctx: Context,
     access: Access,
@@ -104,14 +117,14 @@ def present(
         if read.span and intent:
             start, end = read.span
             window = Interval(start=start, end=end, zone=intent.zone)
-            span = f"{start:%Y-%m-%d %H:%M}-{end:%H:%M} ({intent.zone})"
+            span = f"{interval_text(start, end)} ({intent.zone})"
             lines.append(
                 f"You have {intent.duration_minutes} minutes free on {span}."
                 if en
                 else f"Hai {intent.duration_minutes} minuti liberi il {span}."
             )
         elif read.result == "NO_WINDOW" and intent:
-            span = f"{intent.window_start:%Y-%m-%d %H:%M}-{intent.window_end:%H:%M} ({intent.zone})"
+            span = f"{interval_text(intent.window_start, intent.window_end)} ({intent.zone})"
             lines.append(
                 f"No {intent.duration_minutes} consecutive minutes are free within {span}."
                 if en

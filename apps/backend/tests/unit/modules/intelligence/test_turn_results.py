@@ -2,11 +2,14 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from itertools import permutations
+from typing import cast
 from uuid import uuid7
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from dante.modules.chat.contracts import ReadPart, WatchPart
+from dante.modules.chat.contracts import Interval, ReadPart, WatchPart
 from dante.modules.chat.projection import present
 from dante.modules.intelligence.application.turn_graph import prepare
 from dante.modules.intelligence.application.turn_policy import Scope, partition
@@ -39,7 +42,7 @@ B = ((SLOT, SLOT + timedelta(minutes=45)),)
 
 
 def fixture(
-    text: str = REQUEST, locale: str = "it", cadence: int | None = 15
+    text: str = REQUEST, locale: str = "it", cadence: int | None = 15, *, accepted: datetime = NOW
 ) -> tuple[Context, Access, Observation]:
     t = prepare(
         text,
@@ -47,7 +50,7 @@ def fixture(
         owner=uuid7(),
         branch=uuid7(),
         revision=1,
-        accepted=NOW,
+        accepted=accepted,
         zone="Europe/Rome",
         locale=locale,
     )
@@ -58,7 +61,13 @@ def fixture(
     )
     access = Access(ctx.plan.work_id, 1, t.owner, t.branch, uuid7(), True, True, True)
     call = register_read(ctx, uuid7(), uuid7(), access.basis)
-    return ctx, access, Observation(call, uuid7(), NOW, LATER, True, A)
+    return (
+        ctx,
+        access,
+        Observation(
+            call, uuid7(), accepted, accepted.astimezone(UTC) + timedelta(minutes=1), True, A
+        ),
+    )
 
 
 def active(ctx: Context) -> Receipt:
@@ -176,6 +185,134 @@ def test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts() ->
     assert stale.reading
     assert stale.reading.status is InformationNeedStatus.STALE
     assert compose(two, b, NOW, ok) != stale
+
+
+def test_shared_results_conflict_independently_of_reply_order() -> None:
+    first, second, third, other = (fixture()[2] for _ in range(4))
+    calls = (third.call, other.call, second.call, first.call)
+    replies = (
+        first,
+        replace(first, result_ref=second.result_ref),
+        second,
+        replace(second, result_ref=third.result_ref),
+        third,
+    )
+    stale = replace(first, call=replace(first.call, revision=2), result_ref=other.result_ref)
+    for order in permutations(replies):
+        matches = reconcile(calls, (stale, *order, other, other))
+        assert tuple(m.call for m in matches) == calls
+        assert matches[1].proof == other
+        for match in (matches[0], matches[2], matches[3]):
+            assert match.status is InformationNeedStatus.CONFLICTED
+            assert match.proof is None
+
+
+def test_duplicate_snapshot_must_mean_the_same_instant_and_completeness() -> None:
+    _, _, reply = fixture()
+    first = datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo("Europe/Rome"))
+    second = first.replace(fold=1)
+    reply = replace(reply, observed=first, expires=second, free=((first, second),))
+    for other in (
+        replace(reply, observed=second),
+        replace(reply, expires=first),
+        replace(reply, free=((second, second),)),
+        replace(reply, free=((first, first),)),
+        replace(reply, complete=cast(bool, 1)),  # malformed owner flag equal to True
+    ):
+        for order in permutations((reply, other)):
+            (match,) = reconcile((reply.call,), order)
+            assert match.status is InformationNeedStatus.CONFLICTED
+            assert match.proof is None
+
+
+@pytest.mark.parametrize("locale", ["it", "en"])
+def test_repeated_hour_checks_read_and_receipt_by_elapsed_time(locale: str) -> None:
+    before = datetime(2027, 10, 31, 2, 50, tzinfo=ZoneInfo("Europe/Rome"))
+    after = before.replace(minute=10, fold=1)
+    expires = after.replace(minute=20)
+    text = (
+        REQUEST
+        if locale == "it"
+        else (
+            "Check if I have 45 consecutive minutes today between 3 pm and 6 pm. "
+            "If none now, recheck and publish one alert in notifications before 2 pm."
+        )
+    )
+    ctx, access, reply = fixture(text, locale, accepted=before)
+    call = reply.call
+    reply = replace(reply, free=(), expires=expires)
+    (match,) = reconcile((call,), (reply,))
+    admission = active(ctx)
+    assert admission.current
+    assert ctx.decision.intent
+    assert ctx.decision.intent.conditional_request
+    state = replace(
+        admission.current,
+        as_of=after,
+        expires=expires,
+        deadline=ctx.decision.intent.conditional_request.publish_before,
+    )
+    receipt = replace(admission, received=before, current=state)
+    result = compose(ctx, access, after, match, receipt)
+    assert result
+    assert result.reading
+    assert result.reading.result == "NO_WINDOW"
+    assert result.current == state
+    for stale in (before.replace(minute=55), after):
+        expired = replace(reply, expires=stale)
+        (old,) = reconcile((call,), (expired,))
+        history = compose(
+            ctx, access, after, old, replace(receipt, current=replace(state, expires=stale))
+        )
+        assert history
+        assert history.reading
+        assert history.reading.result == "UNKNOWN"
+        assert history.current is None
+        assert history.reason == "history_only"
+    early = replace(receipt, received=after.replace(minute=30))
+    uncertain = compose(ctx, access, after, match, early)
+    assert uncertain
+    assert uncertain.admission == "OUTCOME_UNKNOWN"
+    assert compose(ctx, access, after.replace(fold=0), match) is None
+
+
+@pytest.mark.parametrize("locale", ["it", "en"])
+@pytest.mark.parametrize(
+    ("month", "day", "hour", "minute", "offsets"),
+    [
+        (10, 31, 0, 40, ("+0200", "+0100")),
+        (10, 31, 0, 5, ("+0200", "+0200")),
+        (10, 31, 1, 5, ("+0100", "+0100")),
+        (3, 28, 0, 40, ("+0100", "+0200")),
+    ],
+)
+def test_calendar_window_preserves_elapsed_time_at_clock_changes(
+    locale: str, month: int, day: int, hour: int, minute: int, offsets: tuple[str, str]
+) -> None:
+    start = datetime(2027, month, day, hour, minute, tzinfo=UTC)
+    end = start + timedelta(minutes=45)
+    accepted = start.replace(hour=0, minute=0)
+    ctx, access, reply = fixture(
+        "Controlla se oggi tra le 1 e le 5 ho 45 minuti consecutivi."
+        if locale == "it"
+        else "Check if I have 45 consecutive minutes today between 1 am and 5 am.",
+        locale,
+        accepted=accepted,
+    )
+    reply = replace(reply, free=((start, end),))
+    (match,) = reconcile((reply.call,), (reply,))
+    response = present(ctx, access, accepted, match)
+    assert response
+    (part,) = response.parts
+    assert isinstance(part, ReadPart)
+    assert part.window
+    assert part.window.start.astimezone(UTC) == start
+    assert part.window.end.astimezone(UTC) == end
+    assert [s for s in response.text.split() if s.startswith("+")] == list(offsets)
+    restored = Interval.model_validate_json(part.window.model_dump_json())
+    assert restored.end.astimezone(UTC) - restored.start.astimezone(UTC) == timedelta(minutes=45)
+    with pytest.raises(ValueError, match="Invalid availability interval"):
+        Interval(start=part.window.end, end=part.window.start, zone=part.window.zone)
 
 
 def test_unknown_is_not_absence_on_partial_expired_or_inconsistent_snapshot() -> None:

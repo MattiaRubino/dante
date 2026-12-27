@@ -411,6 +411,66 @@ async def test_duration_after_quoted_example(
 
 
 @pytest.mark.parametrize(
+    ("month", "day", "offsets"),
+    [
+        (3, 28, ("+0100", "+0200")),
+        (10, 31, ("+0200", "+0100")),
+    ],
+)
+async def test_elapsed_window_survives_replay_across_clock_change(
+    home: Scenario, month: int, day: int, offsets: tuple[str, str]
+) -> None:
+    start = datetime(2027, month, day, 0, 40, tzinfo=UTC)
+    home.at = start - 300 * MIN
+    await TemporalActivityApplication(home.factory).create_activity_with_schedule(
+        self_person_ref=home.ctx.self_person_ref,
+        life_area_ref=ensure_test_life_area(home.db, home.ctx.self_person_ref),
+        operation_id=f"panel:{uuid7()}",
+        title="Private activity",
+        placement=AbsoluteIntervalPlacement(start - 120 * MIN, start),
+    )
+    async with home.factory.begin() as db:
+        initial = await lock_roots(db, home.ctx.self_person_ref)
+    for question in (
+        "Controlla se domani tra le 1 e le 5 ho 45 minuti consecutivi.",
+        "Check if I have 45 consecutive minutes tomorrow between 1 am and 5 am.",
+    ):
+        q = ChatSend(
+            id=uuid4(),
+            request=uuid4(),
+            question=question,
+            language="it" if question.startswith("Controlla") else "en",
+        )
+        turns = set()
+        for _ in range(2):
+            async with home.factory.begin() as db:
+                result, job = await service.admit(
+                    db, home.ctx.principal, q, IDLE, identity=home.ctx, watch_cadence=15
+                )
+                assert not job
+                assert not result.timeline_changed
+                assert result.state == "completed"
+            async with home.factory.begin() as db:
+                saved = await outcome(
+                    db, home.ctx.principal.account_ref, ChatOutcomeQuery(id=q.id, request=q.request)
+                )
+                turns.add(saved.turn)
+                (reading,) = saved.parts
+                assert isinstance(reading, ReadPart)
+                assert reading.result == "WINDOW"
+                assert reading.window
+                assert reading.window.start.astimezone(UTC) == start
+                assert reading.window.end.astimezone(UTC) == start + 45 * MIN
+                row = await db.get(Turn, saved.turn)
+                assert row
+                assert row.answer
+                assert [v for v in row.answer.split() if v.startswith("+")] == list(offsets)
+                assert await lock_roots(db, home.ctx.self_person_ref) == initial
+        assert len(turns) == 1
+    assert await counts(home) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
     ("month", "days", "it", "en"),
     [
         (

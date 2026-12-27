@@ -32,6 +32,7 @@ from dante.platform.time import local_day_utc_bounds
 from .availability import free_windows, verified_basis
 from .preference_reason import Proof as PreferenceProof
 from .preferences import Reply, literal, series_question
+from .projection import interval_text
 from .series_reason import Proof
 
 _DURATION = r"(\d{1,4}) (?:minuti|minutes|min)"
@@ -218,14 +219,7 @@ async def answer(
         )
     left, right = choice.start.astimezone(local), choice.end.astimezone(local)
     length = (choice.end - choice.start) // timedelta(minutes=1)
-    span = f"{left:%Y-%m-%d %H:%M}\u2013{right:%H:%M}"
-    if (
-        left.date() != right.date()
-        or left.utcoffset() != right.utcoffset()
-        or left.fold
-        or right.fold
-    ):
-        span = f"{left:%Y-%m-%d %H:%M %z} \u2013 {right:%Y-%m-%d %H:%M %z}"
+    span = interval_text(left, right, separator="\u2013")
     effective = resolve(rules, choice.start, now)
     decisive = Resolution(
         effective.minutes if request.minutes is None else None,

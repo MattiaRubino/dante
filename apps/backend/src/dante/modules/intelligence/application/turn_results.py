@@ -255,6 +255,21 @@ class Match:
     status: InformationNeedStatus
 
 
+def _same_snapshot(left: Observation, right: Observation) -> bool:
+    # Dataclass equality alone equates True and 1, and ignores fold for
+    # datetimes using the same zone. Those can change the published outcome.
+    if left is right:
+        return True
+    if left != right or left.complete is not right.complete:
+        return False
+    if left.observed.fold != right.observed.fold or left.expires.fold != right.expires.fold:
+        return False
+    return all(
+        a.fold == x.fold and b.fold == y.fold
+        for (a, b), (x, y) in zip(left.free, right.free, strict=True)
+    )
+
+
 def reconcile(calls: tuple[Call, ...], replies: tuple[Observation, ...]) -> tuple[Match, ...]:
     """One outstanding attempt per logical operation. Only exact repeats coalesce."""
     by_id = {c.attempt: c for c in calls}
@@ -267,9 +282,14 @@ def reconcile(calls: tuple[Call, ...], replies: tuple[Observation, ...]) -> tupl
         key = r.call.attempt
         if by_id.get(key) != r.call:
             continue
-        if (key in found and found[key] != r) or results.setdefault(r.result_ref, key) != key:
-            conflicts.update((key, results.get(r.result_ref, key)))
-        found[key] = r
+        # Index both identities even after a conflict. A later reply may
+        # reuse this result for another attempt, in either arrival order.
+        owner = results.setdefault(r.result_ref, key)
+        previous = found.setdefault(key, r)
+        if owner != key:
+            conflicts.update((key, owner))
+        elif not _same_snapshot(previous, r):
+            conflicts.add(key)
     return tuple(
         Match(c, None, InformationNeedStatus.CONFLICTED)
         if c.attempt in conflicts
@@ -324,7 +344,12 @@ def _reading(ctx: Context, current: Access, matched: Match | None, now: datetime
         r.call != call
         or r.observed.utcoffset() is None
         or r.expires.utcoffset() is None
-        or not (d.graph.intake.accepted <= r.observed <= now < r.expires)
+        or not (
+            d.graph.intake.accepted.astimezone(UTC)
+            <= r.observed.astimezone(UTC)
+            <= now
+            < r.expires.astimezone(UTC)
+        )
     ):
         return Reading("UNKNOWN", now, InformationNeedStatus.STALE)
     unknown = Reading("UNKNOWN", now, InformationNeedStatus.PARTIAL)
@@ -337,7 +362,8 @@ def _reading(ctx: Context, current: Access, matched: Match | None, now: datetime
             or basis.basis_id != call.basis
             or (basis.work_id, basis.work_revision) != (call.work, call.revision)
             or basis.reality_scope != ctx.plan.reality_scope
-            or basis.basis_valid_at != r.observed
+            or basis.basis_valid_at.utcoffset() is None
+            or basis.basis_valid_at.astimezone(UTC) != r.observed.astimezone(UTC)
             or not basis.source_bindings
             or str(call.attempt) not in basis.dependency_refs
             or str(r.result_ref) not in basis.dependency_refs
@@ -425,12 +451,16 @@ def compose(
     """Revalidate at publication. Absence of a receipt never establishes acceptance."""
     d = ctx.decision
     turn = d.graph.intake
-    if (
-        not current.visible
-        or now.utcoffset() is None
-        or now < turn.accepted
-        or (current.work, current.revision, current.owner, current.branch)
-        != (ctx.plan.work_id, turn.revision, turn.owner, turn.branch)
+    if not current.visible or now.utcoffset() is None:
+        return None
+    # A local clock can repeat. Compare all publication boundaries by instant.
+    now = now.astimezone(UTC)
+    accepted = turn.accepted.astimezone(UTC)
+    if now < accepted or (current.work, current.revision, current.owner, current.branch) != (
+        ctx.plan.work_id,
+        turn.revision,
+        turn.owner,
+        turn.branch,
     ):
         return None
     read = _reading(ctx, current, matched, now)
@@ -445,7 +475,10 @@ def compose(
             current.revision,
             w.ref,
             turn.owner,
-        ) or (receipt.received.utcoffset() is None or not turn.accepted <= receipt.received <= now):
+        ) or (
+            receipt.received.utcoffset() is None
+            or not accepted <= receipt.received.astimezone(UTC) <= now
+        ):
             return Outcome(read, "OUTCOME_UNKNOWN", "reconcile")
         if receipt.outcome == "REFUSED":
             return Outcome(read, "REFUSED", "refused")
@@ -459,16 +492,20 @@ def compose(
             or state.revision < 1
             or state.as_of.utcoffset() is None
             or state.expires.utcoffset() is None
-            or not receipt.received <= state.as_of <= now < state.expires
+            or not receipt.received.astimezone(UTC)
+            <= state.as_of.astimezone(UTC)
+            <= now
+            < state.expires.astimezone(UTC)
             or state.status
             not in {"ACTIVE", "STOPPED", "FAILED", "REVOKED", "EXPIRED", "PUBLISHED"}
             or state.deadline.utcoffset() is None
             or not monitor
-            or state.deadline != monitor.publish_before
+            or monitor.publish_before.utcoffset() is None
+            or state.deadline.astimezone(UTC) != monitor.publish_before.astimezone(UTC)
             or (
                 state.status == "ACTIVE"
                 and (
-                    now >= state.deadline
+                    now >= state.deadline.astimezone(UTC)
                     or type(state.cadence_minutes) is not int
                     or state.cadence_minutes != d.cadence_minutes
                     or state.surface != monitor.surface
