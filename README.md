@@ -16,6 +16,8 @@
 
 **50A · [Analisi di 23 repository e possibilità di riuso in Dante](50a-repository-review/README.md)** · [Memoria GPU](50a-repository-review/01-memoria-gpu.md) · [Adattatori e lezioni](50a-repository-review/02-adattatori.md) · [Orchestrazione e recupero](50a-repository-review/03-orchestrazione.md) · [Valutazione](50a-repository-review/04-valutazione.md) · [Pianificazione e strumenti](50a-repository-review/05-pianificazione.md) · [Registro fonti](50a-repository-review/06-fonti.csv)
 
+**50B · [Compatibilità con il codice di Dante](50b-compatibilita-dante/README.md)** · [Memoria e ricerca](50b-compatibilita-dante/01-memoria-e-ricerca.md) · [Modelli e costi](50b-compatibilita-dante/02-modelli-e-costi.md) · [Decisioni sulle 23 repository](50b-compatibilita-dante/03-scelte-e-verifica.md) · [Fonti del candidato](50b-compatibilita-dante/04-fonti.csv)
+
 ## 1. Purpose and boundaries
 
 Study the next Intelligence and personal-assistant phases while the separate product/infrastructure work proceeds. The purpose is to understand contemporary techniques, identify realistic alternatives and prepare a coherent, testable proposal grounded in DANTE's existing architecture — not to build an unrelated chatbot or install a collection of AI projects.
