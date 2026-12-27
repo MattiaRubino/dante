@@ -212,20 +212,21 @@ _MOVE = re.compile(rf"{_ACTION} {_TARGET} {_DESTINATION}(?:,? {_FREE.pattern})?"
 _EARLY = re.compile(rf"{_DESTINATION},? {_ACTION} {_TARGET}(?:,? {_FREE.pattern})?", re.I)
 # Permission to publish or monitor requires its antecedent in source order.
 _GUARDS = (
-    (native._BAN, Profile.AVAILABILITY, "both"),
-    (native._WATCH, Profile.AVAILABILITY, "watch"),
-    (native._OTHER_CONDITION, Profile.AVAILABILITY, "watch"),
-    (native._UNRESOLVED_WATCH, Profile.AVAILABILITY, "watch"),
-    (native._CANCEL, Profile.AVAILABILITY, "watch"),
+    *(
+        (rule, Profile.AVAILABILITY, "both" if rule is native._BAN else "watch")
+        for rule in native._AVAILABILITY_GUARDS
+    ),
     (native._SERIES, Profile.MOVE, "change"),
     (native._PREVIEW, Profile.MOVE, "change"),
     (_FREE, Profile.MOVE, "change"),
     (native._FOLLOW, Profile.MOVE, "followup"),
 )
-_GAP = re.compile(r", *")
+_GUARD_ROLES = {rule: (kind, scope) for rule, kind, scope in _GUARDS}
+_GUARD_PATTERNS = tuple(_GUARD_ROLES)
 
 
 _MASK = {
+    "unresolved": "[unclear monitoring]",
     "day": "[day]",
     "duration": "[amount] minutes",
     "period": "[time of day]",
@@ -318,83 +319,53 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
     condition = ""
     watch_seen = False
     canonical = ""
-    for s in t.segments:
-        text = s.text.strip(" \t\r\n.?!;")
-        start = s.start + s.text.find(text)
-        if not text:
-            return None
-        pos = 0
-        while pos < len(text):
-            for pattern, kind, scope in _GUARDS:
-                guard = pattern.match(text, pos)
-                if not guard or (guard.end() != len(text) and text[guard.end()] != ","):
-                    continue
-                if (required or profile or kind) != kind:
-                    return None
-                if scope in {"watch", "followup"} and not profile:
-                    return None
-                required = kind
-                if scope == "watch":
-                    if (pattern is native._CANCEL) != watch_seen:
-                        return None
-                    watch_seen = True
-                if pattern is native._CANCEL:
-                    pieces.append(
-                        Piece("other", scope, start + pos, guard[0], "[withdraw monitoring]")
-                    )
-                elif pattern in (native._OTHER_CONDITION, native._UNRESOLVED_WATCH):
-                    pieces.append(
-                        Piece("unresolved", scope, start + pos, guard[0], "[unclear monitoring]")
-                    )
-                else:
-                    pieces.extend(_pieces(guard, start, scope))
-                if pattern is _FREE:
-                    condition = " " + guard[0]
-                else:
-                    suffix.append(guard[0])
-                end = guard.end()
-                break
-            else:
-                if profile:
-                    return None
-                # A comma inside a query is part of the query. Only a complete
-                # known guard may begin a separate clause at a comma.
-                end = next(
-                    (
-                        gap.start()
-                        for gap in _GAP.finditer(text, pos)
-                        if any(rule.match(text, gap.end()) for rule, _, _ in _GUARDS)
-                    ),
-                    len(text),
-                )
-                core = text[pos:end]
-                if query := _question(core, start + pos):
-                    profile = Profile.AVAILABILITY
-                    pieces.extend(query)
-                    canonical = _availability(query, t.locale == "it")
-                elif move := _MOVE.fullmatch(core) or _EARLY.fullmatch(core):
-                    if native.instance_request(t):
-                        return None
-                    profile = Profile.MOVE
-                    pieces.extend(_pieces(move, start + pos, "change"))
-                    canonical = (
-                        ("Sposta solo " if t.locale == "it" else "Move only ")
-                        + move["target"]
-                        + " "
-                        + move["new_start"]
-                    )
-                    if move["only_if_free"]:
-                        condition = " " + move["only_if_free"]
-                else:
-                    return None
-                if required and required != profile:
-                    return None
-            if end == len(text):
-                break
-            gap = _GAP.match(text, end)
-            if not gap or gap.end() == len(text):
+    for _, start, core, guard in native.calendar_clauses(t, _GUARD_PATTERNS):
+        if guard:
+            pattern = guard.re
+            kind, scope = _GUARD_ROLES[pattern]
+            if (required or profile or kind) != kind:
                 return None
-            pos = gap.end()
+            if scope in {"watch", "followup"} and not profile:
+                return None
+            required = kind
+            if scope == "watch":
+                if (pattern is native._CANCEL) != watch_seen:
+                    return None
+                watch_seen = True
+            if pattern is native._CANCEL:
+                pieces.append(Piece("other", scope, start, core, "[withdraw monitoring]"))
+            elif pattern in (native._OTHER_CONDITION, native._UNRESOLVED_WATCH):
+                pieces.append(Piece("unresolved", scope, start, core, _MASK["unresolved"]))
+            else:
+                pieces.extend(_pieces(guard, start - guard.start(), scope))
+            if pattern is _FREE:
+                condition = " " + core
+            else:
+                suffix.append(core)
+            continue
+        if profile:
+            return None
+        if query := _question(core, start):
+            profile = Profile.AVAILABILITY
+            pieces.extend(query)
+            canonical = _availability(query, t.locale == "it")
+        elif move := _MOVE.fullmatch(core) or _EARLY.fullmatch(core):
+            if native.instance_request(t):
+                return None
+            profile = Profile.MOVE
+            pieces.extend(_pieces(move, start, "change"))
+            canonical = (
+                ("Sposta solo " if t.locale == "it" else "Move only ")
+                + move["target"]
+                + " "
+                + move["new_start"]
+            )
+            if move["only_if_free"]:
+                condition = " " + move["only_if_free"]
+        else:
+            return None
+        if required and required != profile:
+            return None
     if not profile:
         return None
     pieces.sort(key=lambda item: item.start)

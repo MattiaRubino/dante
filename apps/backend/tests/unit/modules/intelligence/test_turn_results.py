@@ -337,3 +337,55 @@ def test_incomplete_read_without_conditional_branch_and_context_limits() -> None
         assert result.reading.result == "UNKNOWN"
         assert result.admission == "NOT_REQUESTED"
         assert result.current is None
+
+
+@pytest.mark.parametrize("locale", ["it", "en"])
+@pytest.mark.parametrize("cadence", [None, 15])
+@pytest.mark.parametrize("conditional", [False, True])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_delivery_choice_is_independent_of_cadence_and_window(
+    locale: str, cadence: int | None, conditional: bool, reverse: bool
+) -> None:
+    en = locale == "en"
+    query = (
+        "Check if I have 45 consecutive minutes today between 3 pm and 6 pm" if en else QUERY[:-1]
+    )
+    trigger = "If none now, " if en else "Se ora non ci sono, "
+    detection = "notify me when a slot opens" if en else "avvisami quando si libera uno spazio"
+    summary = "send me a final summary" if en else "mandami un riepilogo finale"
+    choices = (summary, detection) if reverse else (detection, summary)
+    request = (trigger if conditional else "") + (" or " if en else " oppure ").join(choices)
+    question = (
+        "Would you like an alert on detection or a final summary?"
+        if en
+        else "Vuoi un avviso al rilevamento o un riepilogo finale?"
+    )
+    for separator in (". ", "; ", ", ", "\n"):
+        ctx, access, evidence = fixture(query + separator + request + "?", locale, cadence)
+        assert ctx.decision.intent
+        assert ctx.decision.intent.conditional_request is None
+        assert ctx.decision.cadence_minutes is None
+        assert ctx.decision.condition_known is conditional
+        for free in (A, B):
+            (match,) = reconcile((evidence.call,), (replace(evidence, free=free),))
+            result = present(ctx, access, NOW, match)
+            assert result
+            read, watch = result.parts
+            assert isinstance(read, ReadPart)
+            assert read.result == ("WINDOW" if free == B else "NO_WINDOW")
+            assert isinstance(watch, WatchPart)
+            assert watch.current is None
+            if conditional and free == B:
+                assert watch.admission == "CONDITION_FALSE"
+                assert question not in result.text
+            else:
+                assert watch.admission == "UNRESOLVED"
+                assert result.text.endswith(question)
+            hidden = present(ctx, replace(access, panel=False), NOW, match)
+            assert hidden
+            assert hidden.parts == (read,)
+            assert question not in hidden.text
+        (missing,) = reconcile((evidence.call,), (replace(evidence, complete=False, free=()),))
+        partial = present(ctx, access, NOW, missing)
+        assert partial
+        assert question not in partial.text

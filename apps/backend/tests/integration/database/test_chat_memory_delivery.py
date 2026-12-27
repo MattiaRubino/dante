@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import select
 from tests.integration.database.chat_delivery_support import (
     DIALOGUE_PROBES,
+    STRUCTURED_PROBES,
     clients,
     lose_response,
     replay_dialogue,
@@ -678,48 +679,22 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     paid = metafunc.config.getoption("--home-delivery-openai-usd", default=None) == "0.10"
     probe = metafunc.config.getoption("--home-delivery-probe", default=None)
     if "structured_mode" in metafunc.fixturenames:
-        profiles = [
-            "availability",
-            "move",
-            "memory",
-            "availability-en",
-            "move-en",
-            "memory-en",
-            "exception",
-            "combined",
-            "combined-en",
-            "duration",
-            "duration-en",
-            "weekly",
-            "weekly-en",
-            "future",
-            "future-en",
-            "revision",
-            "revision-en",
-            "free",
-            "guarded",
-            "guarded-en",
-            "early",
-            "monitor",
-            "monitor-en",
-            "cancel-monitor",
-            "cancel-monitor-en",
-            "unclear-monitor",
-            "unclear-monitor-en",
-            "early-en",
-            "free-en",
-            "exception-en",
-            "remember",
-            "remember-en",
-            "correct",
-            "correct-en",
-        ]
         metafunc.parametrize(
             "structured_mode",
             ["live-" + probe]
-            if paid and probe in profiles
+            if paid and probe in STRUCTURED_PROBES
             else [
-                *profiles,
+                *STRUCTURED_PROBES,
+                "choice",
+                "choice-en",
+                "busy-unavailable-choice",
+                "busy-unavailable-choice-en",
+                "unavailable-choice",
+                "unavailable-choice-en",
+                "busy-choice-withdrawn",
+                "busy-choice-withdrawn-en",
+                "lost-choice",
+                "lost-choice-en",
                 "inverse",
                 "misbound",
                 "busy-monitor",
@@ -1067,7 +1042,14 @@ async def test_structured_delivery(
         case = case.split("-")[2]
     busy = case.startswith("busy-")
     case = case.removeprefix("busy-")
-    if busy:
+    choice = case in {
+        "choice",
+        "alternative",
+        "unavailable-choice",
+        "choice-withdrawn",
+        "lost-choice",
+    }
+    if (busy or choice) and case != "unavailable-choice":
         from unittest.mock import AsyncMock, Mock
 
         from dante.modules.chat import api as chat_api
@@ -1215,13 +1197,18 @@ async def test_structured_delivery(
         )
         kind = Profile.AVAILABILITY
         roles = "forbid_move day ask duration continuous window_start window_end"
-    monitoring = busy or case in {
-        "monitor",
-        "cancel-monitor",
-        "unclear-monitor",
-        "lost-veto",
-        "lost-ban",
-    }
+    monitoring = (
+        busy
+        or choice
+        or case
+        in {
+            "monitor",
+            "cancel-monitor",
+            "unclear-monitor",
+            "lost-veto",
+            "lost-ban",
+        }
+    )
     if kind is Profile.AVAILABILITY or monitoring or case == "wrong-scope":
         from dante.modules.watches import authority
 
@@ -1230,7 +1217,17 @@ async def test_structured_delivery(
         monkeypatch.setattr(authority, "now", database_clock)
     if monitoring:
         query, kind, roles = queries["availability"]
-        if case == "unclear-monitor":
+        if choice and case != "alternative":
+            query += (
+                " If none now, send me a final summary or notify me when a slot opens."
+                if en
+                else " Se ora non ci sono, avvisami se si libera uno spazio oppure mandami un riepilogo finale."
+            )
+            roles += " when_absent unresolved"
+            if case == "choice-withdrawn":
+                query += " Do not publish." if en else " Non pubblicare."
+                roles += " other"
+        elif case == "unclear-monitor":
             query += " Notify me later." if en else " Avvisami più tardi."
             roles += " unresolved"
         else:
@@ -1246,6 +1243,9 @@ async def test_structured_delivery(
             if case == "different":
                 query = query.replace("Se ora", "Se domani")
                 roles = roles.split(" when_absent")[0] + " unresolved"
+            if case == "alternative":
+                query = query[:-1] + (" or a final summary." if en else " o un riepilogo finale.")
+                roles += " unresolved"
             if case in {"cancel-monitor", "lost-veto"}:
                 query += " But do not publish." if en else " Ma non pubblicare."
                 roles += " other"
@@ -1420,6 +1420,8 @@ async def test_structured_delivery(
             anchors.pop()
         if case == "preview":
             assert anchors.pop()["role"] == "preview_only"
+        if case == "lost-choice":
+            assert anchors.pop(-2)["role"] == "unresolved"
         if case == "lost-veto":
             assert anchors.pop(-2)["role"] == "other"
         if case == "lost-ban":
@@ -1664,6 +1666,7 @@ async def test_structured_delivery(
                 "no-link": Signal.P2_INVALID,
                 "demoted": Signal.P2_INVALID,
                 "transferred": Signal.P2_INVALID,
+                "lost-choice": Signal.P2_INVALID,
                 "lost-veto": Signal.P2_INVALID,
                 "lost-ban": Signal.P2_INVALID,
                 "wrong-target-scope": Signal.P2_INVALID,
@@ -1727,13 +1730,18 @@ async def test_structured_delivery(
             if case == "preview":
                 assert "Simulazione" in answer
                 assert "Notifiche" not in answer
-            if busy or case in {
-                "availability",
-                "guarded",
-                "monitor",
-                "cancel-monitor",
-                "unclear-monitor",
-            }:
+            if (
+                busy
+                or (choice and case != "lost-choice")
+                or case
+                in {
+                    "availability",
+                    "guarded",
+                    "monitor",
+                    "cancel-monitor",
+                    "unclear-monitor",
+                }
+            ):
                 assert row.availability_receipt, answer
                 from dante.modules.chat.availability import Historical
                 from dante.modules.chat.contracts import ReadPart
@@ -1741,6 +1749,25 @@ async def test_structured_delivery(
                 history = Historical.load(row.availability_receipt)
                 assert isinstance(history.reading, ReadPart)
                 assert history.reading.result == ("NO_WINDOW" if busy else "WINDOW")
+                if choice:
+                    assert history.conditional
+                    expected_delivery = (
+                        "NOT_REQUESTED"
+                        if case == "choice-withdrawn"
+                        else "CONDITION_FALSE"
+                        if not busy
+                        else "REFUSED"
+                        if case == "unavailable-choice"
+                        else "UNRESOLVED"
+                    )
+                    assert history.conditional.admission == expected_delivery
+                    prompt = (
+                        "Would you like an alert on detection or a final summary?"
+                        if en
+                        else "Vuoi un avviso al rilevamento o un riepilogo finale?"
+                    )
+                    assert (prompt in answer) == (expected_delivery == "UNRESOLVED")
+                    assert not history.offer
                 if busy and case == "monitor":
                     assert history.offer
                     assert history.offer.cadence == 15
@@ -1813,6 +1840,44 @@ async def test_structured_delivery(
                 assert not row.timeline_action
                 assert not row.availability_receipt
                 assert rolled_back == (case == "rollback")
+        if choice and case != "lost-choice":
+            # Same decision from the native owner, without another model invocation.
+            native_question = (
+                "Check if I have 45 consecutive minutes tomorrow between 3 pm and 6 pm"
+                if en
+                else "Controlla se domani tra le 15 e le 18 ho 45 minuti consecutivi"
+            )
+            native_question += ", " + query.split(". ", 1)[1]
+            native_cmd = message(native_question).model_copy(update={"language": language})
+            native_receipt, native_answer = await exchange_turn(other, native_cmd)
+            assert await exchange_turn(other, native_cmd) == (native_receipt, native_answer)
+            assert (prompt in native_answer) == (prompt in answer)
+            for session, original_cmd, result in (
+                (client, cmd, receipt),
+                (other, native_cmd, native_receipt),
+            ):
+                outcome = await session.post(
+                    "chat/outcome",
+                    json={"id": str(original_cmd.id), "request": str(original_cmd.request)},
+                )
+                assert outcome.status_code == 200
+                detail = outcome.json()
+                assert detail["turn"] == str(result.turn)
+                assert "watches" not in detail["sync"]
+                read_part, watch_part = detail["parts"]
+                assert read_part["result"] == ("NO_WINDOW" if busy else "WINDOW")
+                assert watch_part["admission"] == expected_delivery
+                assert not watch_part.get("current")
+                async with scene.factory.begin() as db:
+                    persisted = await db.get(ChatTurnRow, result.turn)
+                    assert persisted
+                    assert persisted.availability_receipt
+                    assert not Historical.load(persisted.availability_receipt).offer
+                    assert not persisted.timeline_action
+                    if result == native_receipt:
+                        assert persisted.charge == 0
+            assert len(packets) == 1
+            assert await profile(other) == before
         if linked_success or scoped or case in {"free", "revision"}:
             native = (
                 "For Ceramica I prefer 45 minutes in the evening"

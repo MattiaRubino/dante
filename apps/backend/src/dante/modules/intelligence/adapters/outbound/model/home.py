@@ -71,7 +71,7 @@ def profile_prompt(profile: Profile, language: str) -> str:
 
 
 def profile_policy(profile: Profile, language: str) -> str:
-    version = {Profile.MOVE: 7, Profile.AVAILABILITY: 5, Profile.MEMORY: 7}[profile]
+    version = {Profile.MOVE: 7, Profile.AVAILABILITY: 6, Profile.MEMORY: 7}[profile]
     return f"home-interpret-{profile.value}-{language}-{version}"
 
 

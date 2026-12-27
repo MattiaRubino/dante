@@ -1,7 +1,7 @@
 """Pure C06 partition and C07 domain resolution. No storage, provider or command port."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
@@ -192,9 +192,35 @@ _FOLLOW_UP = (
     r"(?P<publish>pubblica|publish|post) (?P<at_most_one>un solo avviso|one alert|a single alert) "
     rf"(?P<private_panel>in notifiche|in notifications|nel mio pannello|in my (?:private )?panel)(?: (?P<before>(?:prima delle|before) {_CLOCK}))?"
 )
-_WATCH = re.compile(
-    r"(?P<when_absent>se ora non ci sono|if (?:there is no window now|not now|none now)),? "
-    + _FOLLOW_UP,
+_WHEN_ABSENT = r"(?P<when_absent>se ora non ci sono|if (?:there is no window now|not now|none now))"
+_SUMMARY_IT = r"(?:(?:mandami|inviami|pubblica|dammi) )?(?:(?:un|il) )?riepilogo (?:finale|alla fine|al termine)"
+_SUMMARY_EN = (
+    r"(?:(?:send me|give me|publish|post) )?(?:(?:a|the) )?(?:final summary|summary at the end)"
+)
+_DETECTION_IT = (
+    r"(?:(?:mandami|inviami|pubblica) )?(?:un (?:solo )?avviso|una notifica)(?: al rilevamento)?"
+    r"|(?:avvisami|notificami) (?:se|quando|appena) si libera (?:uno spazio|un intervallo|un posto|lo spazio)"
+)
+_DETECTION_EN = (
+    r"(?:(?:send me|publish|post) )?(?:an alert|a notification|one alert)(?: on detection)?"
+    r"|(?:notify|alert) me (?:if|when|as soon as) (?:a|the) (?:slot|window) opens"
+)
+_ALTERNATIVE = rf"(?:o(?:ppure)? {_SUMMARY_IT}|or {_SUMMARY_EN})"
+_WATCH = re.compile(rf"{_WHEN_ABSENT},? {_FOLLOW_UP}(?:,? (?P<unresolved>{_ALTERNATIVE}))?", re.I)
+
+
+def _either(first: str, second: str, conjunction: str) -> str:
+    return rf"(?:{first}),? (?:{conjunction}) (?:{second})|(?:{second}),? (?:{conjunction}) (?:{first})"
+
+
+# A choice concerns delivery, even when the person also supplied a trigger.
+# Only these closed alternatives can be isolated from the calendar question.
+_DELIVERY_CHOICE = re.compile(
+    rf"(?:{_WHEN_ABSENT},? )?(?P<unresolved>"
+    + _either(_DETECTION_IT, _SUMMARY_IT, "o|oppure")
+    + "|"
+    + _either(_DETECTION_EN, _SUMMARY_EN, "or")
+    + ")",
     re.I,
 )
 _OTHER_CONDITION = re.compile(r"(?:se domani non ci sono|if none tomorrow),? " + _FOLLOW_UP, re.I)
@@ -285,6 +311,51 @@ def _requires_alert(turn: Intake) -> bool:
     return required
 
 
+_AVAILABILITY_GUARDS = (
+    _BAN,
+    _WATCH,
+    _DELIVERY_CHOICE,
+    _OTHER_CONDITION,
+    _UNRESOLVED_WATCH,
+    _CANCEL,
+)
+_COMMA = re.compile(r", *")
+
+
+def calendar_clauses(
+    turn: Intake, guards: tuple[re.Pattern[str], ...]
+) -> Iterator[tuple[str, int, str, re.Match[str] | None]]:
+    """Preserve source offsets, including commas inside a query or a condition."""
+    for segment in turn.segments:
+        text = segment.text.strip(" \t\r\n.?!;")
+        start = segment.start + segment.text.find(text)
+        pos = 0
+        while True:
+            for pattern in guards:
+                match = pattern.match(text, pos)
+                if match and (match.end() == len(text) or text[match.end()] == ","):
+                    end = match.end()
+                    break
+            else:
+                match = None
+                end = next(
+                    (
+                        gap.start()
+                        for gap in _COMMA.finditer(text, pos)
+                        if any(rule.match(text, gap.end()) for rule in guards)
+                    ),
+                    len(text),
+                )
+            yield segment.ref, start + pos, text[pos:end], match
+            if end == len(text):
+                break
+            # end points at a comma. A dangling comma produces an empty
+            # residual clause, which callers must reject rather than skip.
+            pos = end + 1
+            while pos < len(text) and text[pos] == " ":
+                pos += 1
+
+
 def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
     if _requires_alert(t):
         if not scope.panel:
@@ -297,37 +368,36 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
     qrefs: list[str] = []
     wrefs: list[str] = []
     bans: list[str] = []
-    cancelled = unknown = False
-    for segment in t.segments:
-        text = segment.text.strip(" \t\r\n.?!;")
-        start = segment.start + segment.text.find(text)
-        if parts_here := _query(text, segment.ref, start):
+    cancelled = unknown = choice = False
+    for ref, start, text, guard in calendar_clauses(t, _AVAILABILITY_GUARDS):
+        if not guard:
+            parts_here = _query(text, ref, start)
+            if not parts_here:
+                return _single(t, "availability", State.NEEDS_INPUT, "residual_scope")
             if query or wrefs:
                 return _single(t, "availability", State.NEEDS_INPUT, "scope")
             if "duration" not in parts_here:
                 return _single(t, "availability", State.NEEDS_INPUT, "duration")
             query = {key: a.quote for key, a in parts_here.items()}
-            qrefs.append(segment.ref)
+            qrefs.append(ref)
             expected.update(parts_here.values())
-        elif m := _BAN.fullmatch(text):
-            bans.append(segment.ref)
-            expected.update(_anchors(m, segment.ref, start, "both"))
-        elif (m := _WATCH.fullmatch(text)) and query and not wrefs:
-            watch = m
-            wrefs.append(segment.ref)
-            expected.update(_anchors(m, segment.ref, start, "watch"))
-        elif _CANCEL.fullmatch(text) and wrefs:
-            cancelled = True
-            wrefs.append(segment.ref)
-        elif (
-            query
-            and not wrefs
-            and (_UNRESOLVED_WATCH.fullmatch(text) or _OTHER_CONDITION.fullmatch(text))
-        ):
-            unknown = True
-            wrefs.append(segment.ref)
-        else:
+        elif guard.re is _BAN:
+            bans.append(ref)
+            expected.update(_anchors(guard, ref, start - guard.start(), "both"))
+        elif not query or (guard.re is _CANCEL) != bool(wrefs) or cancelled:
             return _single(t, "availability", State.NEEDS_INPUT, "residual_scope")
+        else:
+            wrefs.append(ref)
+            if guard.re is _CANCEL:
+                cancelled = True
+                expected.add(Anchor(ref, start, text, "other", "watch"))
+            elif guard.re in (_UNRESOLVED_WATCH, _OTHER_CONDITION):
+                unknown = True
+                expected.add(Anchor(ref, start, text, "unresolved", "watch"))
+            else:
+                choice = guard["unresolved"] is not None
+                watch = guard if guard["when_absent"] else None
+                expected.update(_anchors(guard, ref, start - guard.start(), "watch"))
     if query is None:
         return _single(t, "availability", State.NEEDS_INPUT, "query")
     _check(candidate, expected, recoverable=frozenset({"forbid_move"}))
@@ -353,7 +423,7 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
         constraints.append("explicit_no_move")
     q = _node(
         t,
-        tuple(qrefs + bans),
+        tuple(dict.fromkeys(qrefs + bans)),
         "availability",
         State.READY if scope.own_calendar else State.BLOCKED,
         "resolved" if scope.own_calendar else "access",
@@ -369,6 +439,8 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
             status, reason = State.SUPERSEDED, "withdrawn"
         elif not scope.panel or not scope.own_calendar:
             status, reason = State.BLOCKED, "access"
+        elif choice:
+            reason = "observation"
         elif watch and not unknown:
             cadence = scope.cadence_minutes
             if not watch["before"]:
@@ -393,7 +465,7 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
                     reason = "repeated_time"
                 except ValueError:
                     reason = "deadline"
-        w = _node(t, tuple(wrefs + bans), "watch", status, reason, *constraints)
+        w = _node(t, tuple(dict.fromkeys(wrefs + bans)), "watch", status, reason, *constraints)
         parts.append(w)
         links.append(
             Link(

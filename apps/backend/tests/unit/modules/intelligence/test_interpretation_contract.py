@@ -1587,3 +1587,304 @@ def test_one_query_profile_never_collects_another_query_or_watch(language: str) 
             t = replace(intake(sep.join((query, watch, suffix))), locale=language)
             assert not build(t)
             assert restricted(t)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("conditional", [True, False])
+def test_delivery_alternatives_are_scoped_and_never_grant_a_watch(
+    language: str, conditional: bool
+) -> None:
+    from itertools import product
+
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    en = language == "en"
+    query = (
+        "Tomorrow, find 37 consecutive minutes from 3 pm to 6 pm"
+        if en
+        else "Domani, trova 37 minuti di fila dalle 15 alle 18"
+    )
+    native = (
+        "Check if tomorrow between 3 pm and 6 pm I have 37 consecutive minutes"
+        if en
+        else "Verifica se domani tra le 15 e le 18 ho 37 minuti di fila"
+    )
+    trigger = "If none now, " if en else "Se ora non ci sono, "
+    alerts = (
+        ("an alert on detection", "notify me if a slot opens")
+        if en
+        else ("un avviso al rilevamento", "avvisami se si libera uno spazio")
+    )
+    summaries = (
+        ("a final summary", "send me a summary at the end")
+        if en
+        else ("un riepilogo finale", "inviami un riepilogo alla fine")
+    )
+    ban = "Do not move anything" if en else "Non spostare niente"
+    cancel = "Do not publish" if en else "Non pubblicare"
+    for alert, summary, reverse, sep in product(
+        alerts, summaries, (True, False), (". ", ", ", "; ")
+    ):
+        options = [alert, summary]
+        choice = (" or " if en else " o ").join(options[::-1] if reverse else options)
+        branch = (trigger if conditional else "") + choice
+        suffix = sep + branch + sep + ban
+        t = replace(intake(query + suffix), locale=language)
+        p = build(t)
+        assert p
+        assert p.profile is Profile.AVAILABILITY
+        payload = p.payload("route")
+        assert "37" not in payload
+        assert alert not in payload
+        assert summary not in payload
+        parts = [
+            {"role": x.role, "applies_to": x.scope, "quote": s["text"], "segment": s["segment"]}
+            for x, s in zip(p.pieces, json.loads(payload)["segments"], strict=True)
+        ]
+        (unresolved,) = [x for x in parts if x["role"] == "unresolved"]
+        assert unresolved["applies_to"] == "watch"
+        assert sum(x["role"] == "when_absent" for x in parts) == int(conditional)
+        proof = p.verify(
+            uuid7(), "route", json.dumps({"profile": p.profile, "parts": parts[::-1]}), 1
+        )
+        canonical = proof.for_owner(t.bind_new_turn(t.branch, 2))
+        for source in (canonical, replace(intake(native + suffix), locale=language)):
+            decision = partition(source, SCOPE)
+            assert decision.intent
+            assert decision.intent.duration_minutes == 37
+            assert decision.intent.conditional_request is None
+            assert decision.condition_known is conditional
+            assert decision.graph.parts[1].reason == "observation"
+            assert all("explicit_no_move" in x.constraints for x in decision.graph.parts)
+            no_panel = partition(source, Scope(own_calendar=True))
+            assert no_panel.intent
+            assert no_panel.graph.parts[1].state is State.BLOCKED
+            assert partition(source, Scope(panel=True)).intent is None
+        for changes in (None, {"role": "publish"}, {"applies_to": "query"}):
+            altered = [x for x in parts if x is not unresolved]
+            if changes:
+                altered.append({**unresolved, **changes})
+            with pytest.raises(ProposalError):
+                p.verify(uuid7(), "route", json.dumps({"profile": p.profile, "parts": altered}), 1)
+        stopped = build(replace(intake(query + suffix + sep + cancel), locale=language))
+        assert stopped
+        assert partition(stopped.native_intake(), SCOPE).graph.parts[1].state is State.SUPERSEDED
+        for tail in (sep + branch, " only if free", " salvo urgenze", sep + query):
+            bad = replace(intake(query + suffix + tail), locale=language)
+            assert not build(bad)
+            assert restricted(bad)
+            assert not partition(
+                replace(intake(native + suffix + tail), locale=language), SCOPE
+            ).intent
+
+
+@pytest.mark.parametrize(
+    ("clause", "role"),
+    [
+        ("Ma non pubblicare", "other"),
+        ("Avvisami più tardi", "unresolved"),
+        ("Un avviso al rilevamento o un riepilogo finale", "unresolved"),
+        ("Notify me later", "unresolved"),
+        ("Do not publish", "other"),
+        ("A final summary or an alert on detection", "unresolved"),
+    ],
+)
+def test_candidate_must_retain_a_withdrawal_or_unresolved_delivery(clause: str, role: str) -> None:
+    raw = json.loads(QUERY)
+    if role == "other":
+        t = intake(TEXT + " " + clause)
+        ref = "d"
+    else:
+        t = intake(TEXT.split(". ", 1)[0] + ". " + clause + ". Non spostare niente.")
+        raw["parts"] = raw["parts"][:6] + raw["parts"][-1:]
+        ref = "b"
+    with pytest.raises(ProposalError, match="semantic_coverage"):
+        partition(t, SCOPE, propose(t, json.dumps(raw)))
+    raw["parts"].append({"role": role, "segment": ref, "quote": clause, "applies_to": "watch"})
+    result = partition(t, SCOPE, propose(t, json.dumps(raw)))
+    assert result.intent
+    assert result.intent.conditional_request is None
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize(
+    ("zone", "accepted", "window", "deadline", "minutes", "expected", "reason"),
+    [
+        (
+            "Europe/Rome",
+            "2027-03-27T18:00+00:00",
+            ("01:00", "04:00"),
+            "00:30",
+            120,
+            "2027-03-28",
+            "conditional",
+        ),
+        (
+            "Europe/Rome",
+            "2027-03-27T18:00+00:00",
+            ("01:00", "04:00"),
+            "00:30",
+            121,
+            None,
+            "interval",
+        ),
+        (
+            "Europe/Rome",
+            "2027-03-27T18:00+00:00",
+            ("02:30", "04:00"),
+            "01:00",
+            10,
+            None,
+            "missing_time",
+        ),
+        (
+            "Europe/Rome",
+            "2027-10-30T18:00+00:00",
+            ("01:00", "04:00"),
+            "00:45",
+            240,
+            "2027-10-31",
+            "conditional",
+        ),
+        (
+            "Europe/Rome",
+            "2027-10-30T18:00+00:00",
+            ("02:30", "04:00"),
+            "01:00",
+            10,
+            None,
+            "repeated_time",
+        ),
+        (
+            "America/New_York",
+            "2027-03-13T21:00+00:00",
+            ("04:00", "07:00"),
+            "02:30",
+            50,
+            "2027-03-14",
+            "missing_time",
+        ),
+        (
+            "America/New_York",
+            "2027-11-06T21:00+00:00",
+            ("04:00", "07:00"),
+            "01:30",
+            50,
+            "2027-11-07",
+            "repeated_time",
+        ),
+        (
+            "Asia/Kathmandu",
+            "2027-01-14T20:00+00:00",
+            ("06:10", "07:20"),
+            "06:10",
+            70,
+            "2027-01-16",
+            "conditional",
+        ),
+        (
+            "Asia/Kathmandu",
+            "2027-01-14T20:00+00:00",
+            ("06:10", "07:20"),
+            "06:11",
+            70,
+            "2027-01-16",
+            "deadline",
+        ),
+        (
+            "UTC",
+            "2027-01-14T23:55+00:00",
+            ("05:00", "05:02"),
+            "00:10",
+            2,
+            "2027-01-15",
+            "no_future_check",
+        ),
+        (
+            "UTC",
+            "2027-01-14T23:55+00:00",
+            ("05:00", "05:02"),
+            "00:11",
+            2,
+            "2027-01-15",
+            "conditional",
+        ),
+    ],
+)
+def test_masked_and_direct_requests_share_civil_boundaries_and_mandate(
+    language: str,
+    zone: str,
+    accepted: str,
+    window: tuple[str, str],
+    deadline: str,
+    minutes: int,
+    expected: str | None,
+    reason: str,
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.intelligence.application.interpretation_routes import build
+
+    start, end = window
+    if language == "en":
+        direct = f"Check tomorrow between {start} and {end} for {minutes} consecutive minutes"
+        masked = f"Find {minutes} consecutive minutes tomorrow from {start} to {end}"
+        suffix = f", if none now, recheck and publish one alert in notifications before {deadline}, do not move anything."
+    else:
+        direct = f"Verifica se domani tra le {start} e le {end} ho {minutes} minuti di fila"
+        masked = f"Cercami {minutes} minuti di fila domani dalle {start} alle {end}"
+        suffix = f", se ora non ci sono, ricontrolla e pubblica un solo avviso in notifiche prima delle {deadline}, non spostare niente."
+    source = replace(
+        intake(masked + suffix),
+        locale=language,
+        zone=zone,
+        accepted=datetime.fromisoformat(accepted),
+    )
+    projection = build(source)
+    assert projection
+    payload = json.loads(projection.payload("route"))
+    parts = [
+        {"role": x.role, "applies_to": x.scope, "quote": s["text"], "segment": s["segment"]}
+        for x, s in zip(projection.pieces, payload["segments"], strict=True)
+    ]
+    proof = projection.verify(
+        uuid7(), "route", json.dumps({"profile": projection.profile, "parts": parts[::-1]}), 10
+    )
+    native = replace(source, segments=intake(direct + suffix).segments)
+    interpreted = proof.for_owner(source.bind_new_turn(source.branch, 2))
+    got = partition(interpreted, SCOPE)
+    original = partition(native, SCOPE)
+    assert got.intent == original.intent
+    assert [p.reason for p in got.graph.parts] == [p.reason for p in original.graph.parts]
+    assert got.graph.parts[-1].reason == reason
+    if not expected:
+        assert got.intent is None
+        return
+    intent = got.intent
+    assert intent
+    assert intent.question == "continuous_availability"
+    assert intent.schema_version == 1
+    assert intent.calendar_scope == "own_dante_calendar"
+    assert intent.protected_constraints == ("no_calendar_mutation", "no_external_delivery")
+    assert intent.zone == zone
+    assert intent.duration_minutes == minutes
+    assert intent.window_start == datetime.fromisoformat(f"{expected}T{start}").replace(
+        tzinfo=ZoneInfo(zone)
+    )
+    assert intent.window_end == datetime.fromisoformat(f"{expected}T{end}").replace(
+        tzinfo=ZoneInfo(zone)
+    )
+    assert all("explicit_no_move" in p.constraints for p in got.graph.parts)
+    monitor = intent.conditional_request
+    if reason != "conditional":
+        assert not monitor
+        return
+    assert monitor
+    assert monitor.publish_before == datetime.fromisoformat(f"{expected}T{deadline}").replace(
+        tzinfo=ZoneInfo(zone)
+    )
+    assert monitor.when == "verified_no_window_now"
+    assert monitor.observe == "sample_current_state"
+    assert monitor.max_publications == 1
+    assert monitor.surface == "private_panel"
+    assert got.cadence_minutes == 15

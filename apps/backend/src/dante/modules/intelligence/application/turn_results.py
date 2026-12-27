@@ -487,7 +487,7 @@ def compose(
         return Outcome(read, "UNRESOLVED", "incomplete")
     if w.state is State.BLOCKED or (read and read.result == "DENIED"):
         return Outcome(read, "REFUSED", "access")
-    if not d.condition_known:
+    if not d.condition_known and w.reason != "observation":
         return Outcome(read, "UNRESOLVED", "condition")
     if not read:
         return Outcome(read, "UNRESOLVED", "incomplete")
