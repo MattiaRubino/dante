@@ -1,8 +1,8 @@
 """Withdrawal-only reconciliation for an isolated restore, never an HTTP command.
 
 The recovery owner holds exclusive access and independently attests both
-checkpoints and the intervening withdrawals. No keys, chat text or old values
-are needed. Unsupported changes keep the restored family in quarantine.
+checkpoints and intervening withdrawals. Historical receipt keys are supplied
+by the isolated writer, never included with chat text or old values in the feed. Unsupported changes keep the restored family in quarantine.
 """
 
 from collections.abc import Callable
@@ -10,9 +10,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.platform.database.mappings.chat import MemoryCopyRow
 
 from . import health_permission, owner
 from .evidence import Checkpoint, manifest, rebuild
@@ -25,11 +27,18 @@ class Withdrawal:
     command: MemoryChange | health_permission.HealthPermissionChoice
     revision: UUID
     recorded: datetime
+    receipt_format: str | None = None
 
     def __post_init__(self) -> None:
         change = self.command
         if (
-            not isinstance(self.revision, UUID)
+            (
+                self.receipt_format is not None
+                and (
+                    not isinstance(self.receipt_format, str) or not isinstance(change, MemoryChange)
+                )
+            )
+            or not isinstance(self.revision, UUID)
             or self.revision.version != 7
             or self.recorded.utcoffset() is None
             or not change.confirm_erasure
@@ -94,7 +103,12 @@ async def reconcile(
                 command = event.command
                 if isinstance(command, MemoryChange):
                     result = await owner._apply(
-                        db, ctx, command, event.recorded, restored=event.revision
+                        db,
+                        ctx,
+                        command,
+                        event.recorded,
+                        restored=event.revision,
+                        restored_format=event.receipt_format,
                     )
                     if result.replay or result.applied != event.revision:
                         raise MemoryConflictError
@@ -112,6 +126,14 @@ async def reconcile(
         # Verify the full final projection, including the absence of omitted
         # records and all scope revisions. A mismatch rolls back the savepoint.
         projection = await rebuild(db, ctx, now=now, independent=trusted.latest)
+        # No preparation or download locator can cross a physical restore.
+        await db.execute(
+            delete(MemoryCopyRow).where(
+                MemoryCopyRow.account_ref == current.account_ref,
+                MemoryCopyRow.self_person_ref == current.self_person_ref,
+                MemoryCopyRow.surface.in_(("EXPORT", "PREPARATION")),
+            )
+        )
         if authority() != trusted:
             raise MemoryConflictError
         return projection

@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261226_234` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261227_235` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -12,6 +12,14 @@
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
+
+## Private copy retirement
+
+[Revision 235](../../apps/backend/migrations/versions/20261227_235_memory_cleanup.py) introduces [memory_copy](dictionary/tables/memory_copy.json). Candidate topology `275|5|283|222|578|490|689`. Drain old workers and upgrade PostgreSQL before deploying the writer, recovery reader or cleanup task. Existing rows need no backfill. The runtime can select, insert and delete individual immutable handles. Pending obligations make rollback unsafe. Verify the current catalog, runtime grants and ownership, then run the [focused recovery checks](../workstreams/44-implementation-plan/registro.md#ciclo-conoscenza).
+
+For [ordinary command receipts](dictionary/tables/memory_receipt.json) provision `DANTE_MEMORY_RECEIPT_KEYS` in the server secret store. The first pair is active. Each pair consists of a nine-digit identifier, a colon and an independent 32-byte key encoded as unpadded base64url. Separate pairs by commas. Never reuse an identifier or an authentication key. Deploy a ring containing both keys with the previous one first, switch every writer to the new first key and keep prior versions available for retained receipts and recovery. No configured ring retains the unkeyed v2 writer for compatibility and cannot verify keyed receipts. Check the ring before opening the writer. Never remove the configuration to roll back. Historical replays select the original format. Recovery requires the original format and the key under separate custody.
+
+Local handles grant no right to export or transmit. Discard them during isolated reconciliation. The independent checkpoint includes external obligations and must match before reopening. A missing external record or missing key leaves recovery unverified. Do not equate an expired deadline or a dead process with remote erasure.
 
 ## Monthly session projections
 

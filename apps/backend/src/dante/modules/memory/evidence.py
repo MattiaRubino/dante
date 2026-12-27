@@ -27,6 +27,7 @@ from dante.platform.database.mappings.chat import (
 from dante.platform.database.mappings.chat import (
     ChatTurnRow as Turn,
 )
+from dante.platform.database.mappings.chat import MemoryCopyRow
 from dante.platform.database.mappings.chat import MemoryHabitOriginRow as HabitOrigin
 from dante.platform.database.mappings.chat import MemoryHabitRow as HabitValue
 from dante.platform.database.mappings.chat import MemoryHealthPermissionRow as HealthPermission
@@ -296,6 +297,19 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
         rows = await db.stream(query)
         async for record in rows:
             feed(model.__tablename__, *record)
+    # Local handles never survive isolated recovery. External obligations
+    # must match the independent cut even when the owner version is unchanged.
+    obligations = await db.stream(
+        select(MemoryCopyRow.__table__)
+        .where(
+            MemoryCopyRow.account_ref == account,
+            MemoryCopyRow.self_person_ref == person,
+            MemoryCopyRow.surface == "EXTERNAL",
+        )
+        .order_by(MemoryCopyRow.copy_ref)
+    )
+    async for obligation in obligations:
+        feed("memory_copy", *obligation)
     return digest.hexdigest()
 
 

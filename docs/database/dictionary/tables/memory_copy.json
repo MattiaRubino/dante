@@ -1,0 +1,292 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.memory_copy",
+    "type": "table",
+    "schema": "dante",
+    "name": "memory_copy",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Fence staged projections by owner generation and keep pending destination acknowledgements independent of client connection.",
+  "classification": {
+    "persistence_role": "memory_copy",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/personal-knowledge/46-personal-knowledge-lld/01-contratti.md",
+      "docs/architecture/personal-knowledge/46-personal-knowledge-lld/02-postgresql.md",
+      "docs/architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md"
+    ],
+    "domain_concepts": [
+      "Account",
+      "Person",
+      "Dependency",
+      "Provenance"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-MEMORY-COPIES",
+    "alembic_revision": "20261227_235",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.chat",
+      "symbol": "MemoryCopyRow"
+    },
+    "runtime_acl_stage": "AI-MEMORY-COPIES"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Verified account.",
+        "semantic_type": null,
+        "value_contract": "Verified account."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Self person of this account.",
+        "semantic_type": null,
+        "value_contract": "Self person of this account."
+      },
+      {
+        "name": "copy_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Server-generated opaque handle unique within its owner.",
+        "semantic_type": null,
+        "value_contract": "Server-generated opaque handle unique within its owner."
+      },
+      {
+        "name": "recipient_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exact recipient or process instance. Local packages target self.",
+        "semantic_type": null,
+        "value_contract": "Exact recipient or process instance. Local packages target self."
+      },
+      {
+        "name": "policy_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Version of the authorization checked for this surface.",
+        "semantic_type": null,
+        "value_contract": "Version of the authorization checked for this surface."
+      },
+      {
+        "name": "surface",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "PREPARATION, EXPORT or EXTERNAL. Only an external receipt may settle an external obligation.",
+        "semantic_type": null,
+        "value_contract": "PREPARATION, EXPORT or EXTERNAL. Only an external receipt may settle an external obligation."
+      },
+      {
+        "name": "generation",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Positive personal owner generation captured before preparation.",
+        "semantic_type": null,
+        "value_contract": "Positive personal owner generation captured before preparation."
+      },
+      {
+        "name": "expires_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exclusive end of usability. Expiry is never proof of remote erasure.",
+        "semantic_type": null,
+        "value_contract": "Exclusive end of usability. Expiry is never proof of remote erasure."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_memory_copy",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "copy_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_memory_copy_owner",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_memory_copy_scope",
+        "expression_contract": "generation>0 AND surface IN ('PREPARATION','EXPORT','EXTERNAL') AND isfinite(expires_at) AND (surface!='EXPORT' OR recipient_ref=self_person_ref)",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_memory_copy",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "copy_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Support ownership, independent evidence removal and ordered version resolution.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_memory_copy_expiry",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "surface",
+          "expires_at",
+          "copy_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Bound local retirement by destination and deadline.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Account and self person under context serialization.",
+    "chronology": "Generation at preparation, before invalidation.",
+    "immutability_policy": "No runtime update of recorded evidence."
+  },
+  "lifecycle": {
+    "retention": "Local handles end on consumption, retirement or expiry. Keep external obligations pending until an exact verified acknowledgement.",
+    "redaction": "No message content, personal value or activity title.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Retire the exact locator without changing the owner generation. Context deletion cascades."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "DELETE",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Verify field integrity, owner isolation, restricted runtime grants, replay and prevention of reuse after withdrawal."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_personal_memory.py",
+      "apps/backend/tests/integration/database/test_private_suggestions.py"
+    ],
+    "staged_evidence": []
+  }
+}

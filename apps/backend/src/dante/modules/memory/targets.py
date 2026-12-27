@@ -165,9 +165,12 @@ WITH fields AS MATERIALIZED (
      WHERE :term='' OR strpos(normalize(casefold(normalize(regexp_replace(title,'[[:space:]]+',' ','g')) COLLATE "pg_unicode_fast")),normalize(casefold(normalize(CAST(:term AS text)) COLLATE "pg_unicode_fast")))>0
      GROUP BY ref,kind,title,retired
 ), checked AS (
-    SELECT *, min(boundary) OVER () AS next_change FROM items
+    SELECT min(boundary) AS next_change,
+           sha256(string_agg(uuid_send(ref)||int4send(kind)||boolsend(retired)||
+                    sha256(convert_to(title,'UTF8')), ''::bytea ORDER BY ref,kind)) AS material
+      FROM items
 )
-SELECT ref,kind,title,retired,next_change FROM checked
+SELECT ref,kind,title,retired,next_change,material FROM items CROSS JOIN checked
  WHERE CAST(:after AS uuid) IS NULL OR (ref,kind) >= (CAST(:after AS uuid),:kind)
  ORDER BY ref,kind LIMIT 27
 """)
@@ -175,7 +178,7 @@ SELECT ref,kind,title,retired,next_change FROM checked
 
 async def inventory(
     db: AsyncSession, owner: Owner, now: datetime, after: Key | None, term: str
-) -> tuple[list[tuple[UUID, SeriesKind | None, str, bool]], datetime | None]:
+) -> tuple[list[tuple[UUID, SeriesKind | None, str, bool]], datetime | None, bytes]:
     rows = (
         await db.execute(
             _INVENTORY,
@@ -190,9 +193,11 @@ async def inventory(
             },
         )
     ).all()
-    return [(r.ref, KINDS[r.kind], r.title, r.retired) for r in rows], rows[
-        0
-    ].next_change if rows else None
+    return (
+        [(r.ref, KINDS[r.kind], r.title, r.retired) for r in rows],
+        rows[0].next_change if rows else None,
+        bytes(rows[0].material) if rows else b"",
+    )
 
 
 async def fields(

@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261226_234"
+_CURRENT_HEAD = "20261227_235"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -215,6 +215,7 @@ def test_chat_upgrade_preserves_existing_account_and_is_replayable(
             "SELECT timeline_day,proposal_revision,timeline_action,availability_receipt,"
             "presentation_state FROM dante.chat_turn"
         ).fetchone() == (None, None, "legacy", None, None)
+        assert connection.execute("SELECT count(*) FROM dante.memory_copy").fetchone() == (0,)
         assert connection.execute("SELECT count(*) FROM dante.watch_command").fetchone() == (0,)
         assert connection.execute("SELECT count(*) FROM dante.private_watch").fetchone() == (0,)
         assert connection.execute("SELECT count(*) FROM dante.chat_attempt").fetchone() == (0,)

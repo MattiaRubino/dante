@@ -130,21 +130,22 @@
       "AI-HEALTH-STORAGE",
       "AI-ROUTINE-INVENTORY",
       "AI-CALENDAR-SKIPS",
-      "AI-PREFERENCE-TARGETS"
+      "AI-PREFERENCE-TARGETS",
+      "AI-MEMORY-COPIES"
     ],
     "standalone_entries": {
-      "tables": 274,
+      "tables": 275,
       "views": 5,
       "routines": 283,
-      "total": 562
+      "total": 563
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 576
+      "physical_indexes": 578
     },
     "constraints": {
-      "foreign_keys": 489,
-      "check_constraints": 688
+      "foreign_keys": 490,
+      "check_constraints": 689
     }
   },
   "technical_foundation": {

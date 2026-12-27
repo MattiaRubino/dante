@@ -35,6 +35,7 @@ from dante.modules.memory.open_fields import (
     preview_revision,
     project,
 )
+from dante.modules.memory.source_changes import Producer
 from tests.producer_access import admitted
 
 MEANING = Meaning(
@@ -638,3 +639,177 @@ def test_migration_compares_complete_effects_and_records_only_first_authorized_d
             )
             is None
         )
+
+
+def test_configuration_never_reinterprets_an_existing_field_or_another_use() -> None:
+    from dante.modules.memory.contributions import Family, Treatment
+    from dante.modules.memory.source_changes import Configuration
+
+    grant = admitted(SCOPE, frozenset({T.field}), Purpose.PROJECTION)
+    config = Configuration(
+        Producer.REGISTER,
+        uuid7(),
+        uuid7(),
+        T,
+        MEANING,
+        Family.PRACTICE,
+        Treatment.LOCAL,
+        uuid7(),
+        Use.SUMMARY,
+        Relation.EXACT,
+        Status.QUALIFIED,
+        grant.policy.version,
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+    )
+    for status in Status:
+        for use in Use:
+            candidate = replace(config, status=status, use=use)
+            if status is Status.QUALIFIED:
+                assert candidate.qualify(grant).permits(T, candidate.purpose, use)
+            else:
+                with pytest.raises(PermissionError):
+                    candidate.qualify(grant)
+    for invalid in (
+        replace(config, family=Family.CONDITION),
+        replace(config, treatment=Treatment.DENY),
+        replace(config, revision=uuid7()),
+        replace(config, mapping=replace(MEANING, uses=frozenset())),
+        replace(config, relation=Relation.APPROXIMATE),
+    ):
+        with pytest.raises(PermissionError):
+            invalid.qualify(grant)
+    suspended = replace(config, status=Status.SUSPENDED, revision=uuid7())
+    config.transition(suspended)
+    suspended.transition(replace(config, revision=uuid7()))
+    terminal = replace(config, status=Status.RETIRED, revision=uuid7())
+    with pytest.raises(ValueError, match="new definition"):
+        terminal.transition(config)
+    for mapping in (
+        replace(MEANING, concept=uuid7()),
+        replace(MEANING, subject=uuid7()),
+        replace(MEANING, role=uuid7()),
+        replace(MEANING, grain=uuid7()),
+        replace(MEANING, time_basis=uuid7()),
+        replace(MEANING, correction=uuid7()),
+        replace(MEANING, treatment=uuid7()),
+        replace(MEANING, converter=uuid7()),
+    ):
+        changed = replace(config, revision=uuid7(), mapping=mapping)
+        with pytest.raises(ValueError, match="new definition"):
+            config.transition(changed)
+        config.transition(
+            replace(changed, column=replace(T, field=replace(T.field, version=uuid7())))
+        )
+    for changed in (
+        replace(config, revision=uuid7(), purpose=uuid7()),
+        replace(config, revision=uuid7(), definition=uuid7()),
+        replace(config, revision=uuid7(), owner=uuid7()),
+        replace(config, revision=uuid7(), coverage=uuid7()),
+        replace(config, revision=uuid7(), reset=uuid7()),
+        replace(config, revision=uuid7(), occurrence=uuid7()),
+        replace(config, revision=uuid7(), repetition=uuid7()),
+        replace(config, revision=uuid7(), retention=uuid7()),
+    ):
+        with pytest.raises(ValueError, match=r"different source|new definition"):
+            config.transition(changed)
+    # The origin remains usable without any personal grant.
+    assert update(EMPTY, {T: "Native only"}).cells[T] == "Native only"
+
+
+@pytest.mark.parametrize("kind", list(Producer))
+def test_producer_replay_window_move_and_retirement_match_a_fresh_read(kind: Producer) -> None:
+    from dante.modules.memory.contributions import Family, Treatment
+    from dante.modules.memory.source_changes import (
+        Batch,
+        Change,
+        Configuration,
+        Material,
+        Population,
+    )
+
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    grant = admitted(SCOPE, frozenset({T.field}), Purpose.PROJECTION)
+    config = Configuration(
+        kind,
+        uuid7(),
+        uuid7(),
+        T,
+        MEANING,
+        Family.PRACTICE,
+        Treatment.LOCAL,
+        uuid7(),
+        Use.SUMMARY,
+        Relation.EXACT,
+        Status.QUALIFIED,
+        grant.policy.version,
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+    )
+    empty = Population.empty(config, grant, uuid7())
+    a = Attempt(uuid7(), uuid7(), uuid7(), uuid7())
+    original = replace(update(EMPTY, {T: "A"}), attempt=a)
+    edited = update(original, {T: "B"})
+    old = Material(
+        original.row,
+        original.revision,
+        a,
+        SCOPE.person,
+        uuid7(),
+        now,
+        now,
+        now,
+        now,
+        now + timedelta(days=1),
+        frozenset(),
+    )
+    new = replace(old, revision=edited.revision, begin=now + timedelta(days=3), end=None)
+    insertion = Batch(config, grant, empty.cursor, uuid7(), True, (Change(None, old),))
+    first = empty.advance(insertion, limit=3, authorized=lambda _: True)
+    assert first.advance(insertion, limit=3, authorized=lambda _: True) is first
+    movement = Batch(config, grant, first.cursor, uuid7(), True, (Change(old, new),))
+    for bad in (
+        replace(movement, complete=False),
+        replace(movement, start=uuid7()),
+        replace(movement, definition=replace(config, revision=uuid7())),
+        replace(movement, grant=replace(grant, scope=replace(SCOPE, generation=99))),
+    ):
+        with pytest.raises(PermissionError):
+            first.advance(bad, limit=3, authorized=lambda _: True)
+    for ambiguous in (
+        Change(None, new),
+        Change(old, replace(new, attempt=replace(a, root=uuid7()))),
+        Change(old, replace(new, revision=old.revision)),
+        Change(new, None),
+    ):
+        with pytest.raises(ValueError, match=r"material|source change"):
+            first.advance(
+                replace(movement, changes=(ambiguous,)), limit=3, authorized=lambda _: True
+            )
+    pop = first.advance(movement, limit=3, authorized=lambda _: True)
+    assert pop == empty.advance(
+        replace(movement, start=empty.cursor, changes=(Change(None, new),)),
+        limit=3,
+        authorized=lambda _: True,
+    )
+    assert (
+        pop.read(old, resolve=lambda *_: pytest.fail("old record"), current=lambda *_: True) is None
+    )
+    assert pop.read(new, resolve=lambda *_: original, current=lambda *_: True) is None
+    assert pop.read(new, resolve=lambda *_: edited, current=lambda *_: True) == "B"
+    assert pop.correction_owner(new, current=lambda *_: True) == config.owner
+    checks = iter((True, True, False))
+    assert pop.read(new, resolve=lambda *_: edited, current=lambda *_: next(checks)) is None
+    removal = Batch(config, grant, pop.cursor, uuid7(), True, (Change(new, None),))
+    retired = pop.advance(removal, limit=3, authorized=lambda _: True)
+    assert not retired.basis
+    assert retired.correction_owner(new, current=lambda *_: True) is None
+    assert retired.advance(removal, limit=3, authorized=lambda _: True) is retired
+    with pytest.raises(PermissionError):
+        retired.advance(insertion, limit=3, authorized=lambda _: True)

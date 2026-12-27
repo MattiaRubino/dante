@@ -527,3 +527,39 @@ def test_duplicate_content_type_is_malformed_request(
 
     assert response.status_code == 400
     assert response.json()["code"] == "request.malformed"
+
+
+def test_copy_cleanup_receives_configured_receipt_keys_before_serving(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections.abc import AsyncIterator
+    from contextlib import asynccontextmanager
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from dante.platform.config.receipts import RECEIPT_KEYS
+
+    runtime, _, _ = _install_fake_runtimes(monkeypatch, ready=True)
+    factory = async_sessionmaker(autobegin=False)
+    runtime.session_factory = factory
+    states: list[str] = []
+    config = SecretStr(f"000000002:{_secret(b'x' * 32)},000000001:{_secret(b'y' * 32)}")
+    settings = _settings(Environment.DEV).model_copy(update={"memory_receipt_keys": config})
+
+    @asynccontextmanager
+    async def observe(received: object, *, consumers: dict[object, object]) -> AsyncIterator[None]:
+        assert received is factory
+        async with factory() as db:
+            ring = db.info[RECEIPT_KEYS]
+            assert ring.active == "000000002"
+            assert ring.keys == {"000000002": b"x" * 32, "000000001": b"y" * 32}
+        states.append("started")
+        yield
+        assert not runtime.disposed
+        states.append("stopped")
+
+    monkeypatch.setattr(_lifespan_module.cleanup, "running", observe)
+    with TestClient(create_app(settings)):
+        assert states == ["started"]
+    assert states == ["started", "stopped"]
+    assert runtime.disposed

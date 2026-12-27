@@ -13,6 +13,8 @@ from dante.auth.lifecycle_runtime import create_auth_lifecycle_runtime
 from dante.auth.provider_flow_runtime import create_provider_flow_runtime
 from dante.auth.service import create_auth_runtime
 from dante.modules.chat.ledger import recovery_worker
+from dante.modules.memory import cleanup
+from dante.platform.config.receipts import RECEIPT_KEYS
 from dante.platform.config.settings import Environment, Settings
 from dante.platform.database.runtime import create_database_runtime
 from dante.platform.observability.runtime import ObservabilityRuntime
@@ -37,6 +39,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             telemetry=observability_runtime.database,
         )
         stack.push_async_callback(database_runtime.dispose)
+        receipt_keys = settings.receipt_keys()
+        if receipt_keys is not None:
+            database_runtime.session_factory.configure(info={RECEIPT_KEYS: receipt_keys})
         app.state.database_runtime = database_runtime
         if settings.env in {Environment.LOCAL, Environment.UAT}:
             await stack.enter_async_context(recovery_worker(database_runtime.session_factory))
@@ -48,6 +53,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             Environment.DEV,
         }:
             await stack.enter_async_context(watches.running(database_runtime.session_factory))
+
+        if settings.env in {Environment.LOCAL, Environment.UAT, Environment.DEV}:
+            services = (watches.suggestions, watches.interests) if watches else ()
+            await stack.enter_async_context(
+                cleanup.running(
+                    database_runtime.session_factory,
+                    consumers={svc.instance: svc.retire for svc in services if svc is not None},
+                )
+            )
 
         auth_runtime = await create_auth_runtime(
             settings=settings.auth,

@@ -1,7 +1,7 @@
 """Private memory on disposable PostgreSQL. Only seeding uses the administrator."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -45,6 +45,7 @@ from dante.modules.memory.owner import (
     selected_rules,
 )
 from dante.modules.memory.rules import FieldChange, MemoryChange, expiry, resolve
+from dante.platform.config.receipts import ReceiptKeys
 from dante.platform.database.mappings.chat import (
     ActivityPreferenceRow as Rule,
 )
@@ -8606,8 +8607,10 @@ async def test_delayed_home_delivery_rechecks_source_and_session_at_each_effect(
     assert not after.entries
 
 
+@pytest.mark.parametrize("rotate", [False, True])
 async def test_quarantined_copy_replays_only_attested_withdrawals_or_rolls_back(
     scene: Scenario,
+    rotate: bool,
 ) -> None:
     from dante.modules.chat.retrieval import recover_cut
     from dante.modules.memory import habit_store
@@ -8635,6 +8638,11 @@ async def test_quarantined_copy_replays_only_attested_withdrawals_or_rolls_back(
 
     base = await external()
     async with _physical_copy(s) as replica:
+        from dante.platform.config.receipts import RECEIPT_KEYS
+
+        if rotate:
+            s.factory.configure(info={RECEIPT_KEYS: _ring(1)})
+            replica.session_factory.configure(info={RECEIPT_KEYS: _ring(2, 1)})
         erase = await _edit_lunch(s, None)
         receipt = await issue(s, erase)
         assert receipt.replay
@@ -8651,7 +8659,18 @@ async def test_quarantined_copy_replays_only_attested_withdrawals_or_rolls_back(
             revoked = await permissions.decide(db, s.ctx, suspend, BASE)
             assert revoked.revision
         latest = await external()
-        first = Withdrawal(erase, receipt.applied, BASE)
+        first = Withdrawal(
+            erase, receipt.applied, BASE, "mem:hmac:3:000000001:" if rotate else None
+        )
+        if rotate:
+            async with replica.session_factory.begin() as db:
+                db.info[RECEIPT_KEYS] = _ring(2)
+                missing_key = Recovery(
+                    base, latest, (first, Withdrawal(suspend, revoked.revision, BASE))
+                )
+                with pytest.raises(MemoryConflictError):
+                    await reconcile(db, s.ctx, authority=lambda: missing_key, now=BASE, limit=2)
+                assert await manifest(db, s.ctx) == base.manifest
         second = Withdrawal(suspend, revoked.revision, BASE)
         trusted = Recovery(base, latest, (first, second))
         with pytest.raises(MemoryConflictError):
@@ -9128,3 +9147,409 @@ async def test_prior_receipt_replays_without_rewriting_history_or_reapplying(
             await db.scalar(select(Receipt.intent).where(Receipt.request_ref == cmd.request))
             == digest
         )
+
+
+def _ring(*versions: int) -> ReceiptKeys:
+    from base64 import urlsafe_b64encode
+
+    from pydantic import SecretStr
+
+    raw = ",".join(
+        f"{n:09d}:" + urlsafe_b64encode(bytes([n]) * 32)[:-1].decode("ascii") for n in versions
+    )
+    return ReceiptKeys.parse(SecretStr(raw))
+
+
+async def test_receipt_rotation_requires_original_key_without_rewriting_history(
+    scene: Scenario,
+) -> None:
+    from dante.platform.config.receipts import RECEIPT_KEYS
+
+    s = scene
+    q = MemoryChange(request=uuid7(), expected=None, action="PAUSE", zone=ZONE)
+    s.factory.configure(info={RECEIPT_KEYS: _ring(1)})
+    first = await issue(s, q)
+    s.factory.configure(info={RECEIPT_KEYS: _ring(2, 1)})
+    newer = await issue(
+        s, MemoryChange(request=uuid7(), expected=first.applied, action="RESUME", zone=ZONE)
+    )
+    assert await issue(s, q) == MemoryResult(
+        applied=first.applied, current=newer.applied, replay=True
+    )
+    with pytest.raises(MemoryConflictError):
+        await issue(s, q.model_copy(update={"action": "RESUME"}))
+    for missing in (_ring(2), None):
+        s.factory.configure(info={RECEIPT_KEYS: missing})
+        with pytest.raises(MemoryConflictError):
+            await issue(s, q)
+    async with s.factory.begin() as db:
+        history = (
+            await db.scalars(
+                select(Receipt.intent)
+                .where(Receipt.account_ref == s.ctx.principal.account_ref)
+                .order_by(Receipt.generation)
+            )
+        ).all()
+        assert [x[:21] for x in history] == ["mem:hmac:3:000000001:", "mem:hmac:3:000000002:"]
+        assert all(len(x) == 64 for x in history)
+    assert (await view(s)).revision == newer.applied
+
+
+async def test_personal_copy_withdrawal_survives_disconnect_and_requires_destination_receipt(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory import cleanup as copies
+
+    s = scene
+    a, b = activity(s, "Robotics"), activity(s, "Quartet")
+    first = await issue(s, edit(a, None, duration(42)))
+    saved = await issue(s, edit(b, first.applied, duration(67)))
+    policy = uuid7()
+
+    async def stage() -> copies.Handle:
+        async with s.factory.begin() as db:
+            return await copies.prepare(
+                db,
+                s.ctx,
+                idle=3600,
+                policy=policy,
+                until=BASE + DAY,
+                clock=lambda: BASE,
+                current=lambda p: p == policy,
+            )
+
+    async def read(handle: copies.Handle) -> tuple[copies.ExportField, ...]:
+        async with s.factory.begin() as db:
+            return await copies.deliver(
+                db,
+                s.ctx,
+                handle,
+                idle=3600,
+                clock=lambda: BASE,
+                current=lambda p: p == policy,
+                page_limit=3,
+            )
+
+    async def outstanding() -> frozenset[copies.Surface]:
+        async with s.factory.begin() as db:
+            return await copies.pending(db, s.ctx, idle=3600, now=BASE)
+
+    staged = await stage()
+    async with s.factory.begin() as db:
+        remote = await copies.register(
+            db,
+            (staged.account, staged.person),
+            staged.generation,
+            copies.Surface.EXTERNAL,
+            uuid7(),
+            policy,
+            BASE + DAY,
+            BASE,
+        )
+    assert not await outstanding()
+    removal = MemoryChange(
+        action="FORGET",
+        target=a,
+        expected=saved.applied,
+        request=uuid7(),
+        zone=ZONE,
+        confirm_erasure=True,
+    )
+    async with s.factory.begin() as db:
+        await apply(db, s.ctx, removal, BASE)
+        await db.rollback()
+    assert not await outstanding()
+    assert {v.value for v in await read(await stage())} == {42, 67}
+    deleted = await issue(s, removal)
+    with pytest.raises(MemoryConflictError):
+        await read(staged)
+    expected = frozenset({copies.Surface.EXPORT, copies.Surface.EXTERNAL})
+    assert await outstanding() == expected
+    async with s.factory.begin() as db:
+        assert await copies.retire(db, limit=1, now=BASE, drop=lambda _: None) == 1
+        await db.rollback()
+    assert await outstanding() == expected
+    assert (await issue(s, removal)).replay
+    async with s.factory.begin() as db:
+        assert await copies.retire(db, limit=1, now=BASE, drop=lambda _: None) == 1
+    assert await outstanding() == {copies.Surface.EXTERNAL}
+    async with s.factory.begin() as db:
+        assert (
+            await copies.retire(
+                db, limit=8, now=BASE + 2 * DAY, drop=lambda _: pytest.fail("remote erasure")
+            )
+            == 0
+        )
+        with pytest.raises(MemoryConflictError):
+            await copies.acknowledge(db, s.ctx, remote, idle=3600, verified=lambda _: False)
+    assert await outstanding() == {copies.Surface.EXTERNAL}
+    async with s.factory.begin() as db:
+        assert await copies.acknowledge(
+            db, s.ctx, remote, idle=3600, verified=lambda proof: proof == remote
+        )
+    assert not await outstanding()
+    async with s.factory.begin() as db:
+        assert not await copies.acknowledge(db, s.ctx, remote, idle=3600, verified=lambda _: True)
+    fresh = await stage()
+    (remaining,) = await read(fresh)
+    assert (remaining.target, remaining.value, remaining.unit, remaining.zone) == (
+        b,
+        67,
+        "min",
+        ZONE,
+    )
+    assert "value=" not in repr(remaining)
+    with pytest.raises(MemoryConflictError):
+        await read(fresh)
+    assert (await view(s)).revision == deleted.applied
+
+
+async def test_private_export_rechecks_recipient_policy_and_deadline_at_delivery(
+    scene: Scenario,
+) -> None:
+    from dataclasses import replace
+
+    from dante.modules.memory import cleanup as copies
+
+    s = scene
+    await issue(s, edit(activity(s), None, duration(28)))
+    version = uuid7()
+    async with s.factory.begin() as db:
+        h = await copies.prepare(
+            db,
+            s.ctx,
+            idle=3600,
+            policy=version,
+            until=BASE + DAY,
+            clock=lambda: BASE,
+            current=lambda _: True,
+        )
+    for wrong in (
+        replace(h, person=uuid7()),
+        replace(h, account=uuid7()),
+        replace(h, recipient=uuid7()),
+        replace(h, policy=uuid7()),
+        replace(h, until=BASE + DAY + DAY),
+        replace(h, ref=uuid7()),
+    ):
+        async with s.factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await copies.deliver(
+                    db,
+                    s.ctx,
+                    wrong,
+                    idle=3600,
+                    clock=lambda: BASE,
+                    current=lambda _: True,
+                    page_limit=1,
+                )
+    for step, revoked in ((3, True), (3, False), (4, True), (4, False)):
+        checks = iter((*([True] * (step - 1)), not revoked))
+
+        def permitted(_: UUID, decisions: Iterator[bool] = checks) -> bool:
+            return next(decisions)
+
+        times = iter((*([BASE] * (step - 1)), BASE if revoked else BASE + DAY))
+        async with s.factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await copies.deliver(
+                    db,
+                    s.ctx,
+                    h,
+                    idle=3600,
+                    clock=times.__next__,
+                    current=permitted,
+                    page_limit=1,
+                )
+    async with s.factory.begin() as db:
+        assert await copies.pending(db, s.ctx, idle=3600, now=BASE + DAY) == {copies.Surface.EXPORT}
+
+
+async def test_restored_handles_cannot_reopen_or_hide_an_external_obligation(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory import cleanup as copies
+    from dante.modules.memory.recovery import Recovery, reconcile
+    from dante.platform.database.mappings.chat import MemoryCopyRow
+
+    s = scene
+    head = await issue(s, edit(activity(s), None, duration(31)))
+    async with s.factory.begin() as db:
+        staged = await copies.prepare(
+            db,
+            s.ctx,
+            idle=3600,
+            policy=uuid7(),
+            until=BASE + DAY,
+            clock=lambda: BASE,
+            current=lambda _: True,
+        )
+        before = await manifest(db, s.ctx)
+        remote = await copies.register(
+            db,
+            (staged.account, staged.person),
+            staged.generation,
+            copies.Surface.EXTERNAL,
+            uuid7(),
+            uuid7(),
+            BASE + DAY,
+            BASE,
+        )
+        trusted = Checkpoint(
+            staged.account,
+            staged.person,
+            staged.generation,
+            head.applied,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+        assert before != trusted.manifest
+    plan = Recovery(trusted, trusted, ())
+    async with _physical_copy(s) as replica:
+        async with replica.session_factory.begin() as db:
+            assert await copies.acknowledge(db, s.ctx, remote, idle=3600, verified=lambda _: True)
+            with pytest.raises(MemoryConflictError):
+                await reconcile(db, s.ctx, authority=lambda: plan, now=BASE, limit=1)
+            await db.rollback()
+        for _ in range(2):
+            async with replica.session_factory.begin() as db:
+                await reconcile(db, s.ctx, authority=lambda: plan, now=BASE, limit=1)
+            async with replica.session_factory.begin() as db:
+                assert (
+                    await db.scalars(
+                        select(MemoryCopyRow.copy_ref).where(
+                            MemoryCopyRow.account_ref == staged.account
+                        )
+                    )
+                ).all() == [remote.ref]
+                with pytest.raises(MemoryConflictError):
+                    await copies.deliver(
+                        db,
+                        s.ctx,
+                        staged,
+                        idle=3600,
+                        clock=lambda: BASE,
+                        current=lambda _: True,
+                        page_limit=2,
+                    )
+
+
+async def test_concurrent_export_consumers_and_retirement_batches_are_exactly_once(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory import cleanup as copies
+
+    s = scene
+    target = activity(s)
+    saved = await issue(s, edit(target, None, duration(30)))
+    policy = uuid7()
+    async with s.factory.begin() as db:
+        staged = [
+            await copies.prepare(
+                db,
+                s.ctx,
+                idle=3600,
+                policy=policy,
+                until=BASE + DAY,
+                clock=lambda: BASE,
+                current=lambda _: True,
+            )
+            for _ in range(10)
+        ]
+
+    async def consume() -> bool:
+        try:
+            async with s.factory.begin() as db:
+                return bool(
+                    await copies.deliver(
+                        db,
+                        s.ctx,
+                        staged[0],
+                        idle=3600,
+                        clock=lambda: BASE,
+                        current=lambda _: True,
+                        page_limit=2,
+                    )
+                )
+        except MemoryConflictError:
+            return False
+
+    assert sorted(await asyncio.gather(consume(), consume())) == [False, True]
+    await issue(s, edit(target, saved.applied, duration(33)))
+    seen: list[copies.Handle] = []
+
+    async def sweep() -> int:
+        async with s.factory.begin() as db:
+            return await copies.retire(db, limit=4, drop=seen.append, now=BASE)
+
+    assert sum(await asyncio.gather(sweep(), sweep())) in (4, 8)
+    while await sweep():
+        pass
+    assert len(seen) == 9
+    assert set(seen) == set(staged[1:])
+
+
+async def test_profile_cursor_tracks_only_visible_native_titles_across_large_pages(
+    scene: Scenario,
+    request: pytest.FixtureRequest,
+) -> None:
+    from time import perf_counter
+
+    s = scene
+    count = 2048
+    with s.admin() as conn:
+        conn.execute(
+            """CREATE TEMP TABLE personal_seed AS
+            SELECT uuidv7() AS key,i FROM generate_series(1,%s) AS i""",
+            (count,),
+        )
+        conn.execute("INSERT INTO dante.activity SELECT key FROM personal_seed")
+        conn.execute(
+            """INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at)
+            SELECT key,%s,'Ensemble '||i,now() FROM personal_seed""",
+            (s.ctx.self_person_ref,),
+        )
+        conn.execute(
+            """INSERT INTO dante.activity_preference(
+            account_ref,self_person_ref,target_ref,weekly,minutes,zone_id,since_at,confirmed_at,
+            revision,field_ref,dimension,disposition,generation,origin)
+            SELECT %s,%s,key,false,25,%s,%s,%s,uuidv7(),uuidv7(),'minutes','SET',1,'LEGACY'
+            FROM personal_seed""",
+            (s.ctx.principal.account_ref, s.ctx.self_person_ref, ZONE, BASE, BASE),
+        )
+        keys = [r[0] for r in conn.execute("SELECT key FROM personal_seed ORDER BY key")]
+    other = activity(s, "Ensemble unrelated")
+    started = perf_counter()
+    first = await view(s, MemoryQuery(search="ensemble"))
+    elapsed = perf_counter() - started
+    assert [r.target for r in first.entries] == keys[:25]
+    assert first.more
+    query = MemoryQuery(search="Ensemble", cursor=first.more)
+    before = await view(s, query)
+    assert [r.target for r in before.entries] == keys[25:50]
+    request.node.user_properties.extend(
+        [
+            ("synthetic_preferences", count),
+            ("first_ms", round(elapsed * 1000, 2)),
+            ("page_bytes", len(first.model_dump_json().encode())),
+        ]
+    )
+
+    def rename(key: UUID, name: str) -> None:
+        with s.admin() as conn:
+            conn.execute(
+                "UPDATE dante.activity_intention SET title=%s,profile_revision=1 WHERE activity_ref=%s",
+                (name, key),
+            )
+
+    rename(other, "Different")
+    assert await view(s, query) == before
+    rename(keys[-1], "Outside")
+    with pytest.raises(MemoryConflictError):
+        await view(s, query)
+    refreshed = await view(s, MemoryQuery(search="Ensemble"))
+    assert refreshed.entries == first.entries
+    assert refreshed.more != first.more
+    rename(keys[0], "Ensemble revised")
+    with pytest.raises(MemoryConflictError):
+        await view(s, MemoryQuery(search="Ensemble", cursor=refreshed.more))

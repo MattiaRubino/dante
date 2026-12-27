@@ -27,6 +27,7 @@ _TEST_OTP_KEY = _secret(b"o" * 32)
 
 _DANTE_ENVIRONMENT_VARIABLES = (
     "DANTE_ENV",
+    "DANTE_MEMORY_RECEIPT_KEYS",
     "DANTE_RELEASE_SHA",
     "DANTE_BUILD_ID",
     "DANTE_DEBUG",
@@ -552,3 +553,32 @@ def test_dotenv_local_is_not_loaded_implicitly(
 
     with pytest.raises(ValidationError, match="env"):
         Settings()
+
+
+def test_receipt_key_ring_is_separate_canonical_and_redacted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_valid_local_environment(monkeypatch)
+    first, second = _secret(b"x" * 32), _secret(b"y" * 32)
+    raw = f"000000002:{second},000000001:{first}"
+    monkeypatch.setenv("DANTE_MEMORY_RECEIPT_KEYS", raw)
+    settings = Settings()
+    ring = settings.receipt_keys()
+    assert ring
+    assert ring.active == "000000002"
+    assert ring.keys["000000001"] == b"x" * 32
+    assert raw not in repr(settings) + settings.model_dump_json() + repr(ring)
+    for wrong in (
+        "",
+        raw + ",",
+        f"000000002:{first}," + raw,
+        f"000000003:{second}," + raw,
+        f"not-an-id:{first}",
+        f"000000001:{first}=",
+        f"000000001:{first[:-1]}!",
+        *(f"000000001:{s}" for s in (_TEST_PEPPER, _TEST_CSRF_KEY, _TEST_OTP_KEY)),
+    ):
+        monkeypatch.setenv("DANTE_MEMORY_RECEIPT_KEYS", wrong)
+        with pytest.raises(ValidationError) as rejected:
+            Settings()
+        assert first not in str(rejected.value)

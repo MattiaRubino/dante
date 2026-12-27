@@ -1,6 +1,6 @@
 """Voluntary, silent panel projections. One contact identity across visit and preflight."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -16,6 +16,7 @@ from dante.modules.intelligence.application.attention import (
     origin_permission,
     panel_decision,
 )
+from dante.modules.memory import cleanup
 from dante.modules.temporal.availability import Question, Status, Window, assess
 from dante.modules.temporal.course_plan import Witness, verify
 from dante.platform.database.mappings.application_context import (
@@ -112,12 +113,41 @@ class Prepared:
     version: UUID
     policy: Catalog
     results: tuple[tuple[Candidate, Proof], ...] = field(repr=False)
+    handle: cleanup.Handle | None = None
 
 
 @dataclass(slots=True)
 class Suggestions:
     source: Coordinator
     _ready: dict[Owner, Prepared] = field(default_factory=dict, init=False, repr=False)
+
+    instance: UUID = field(default_factory=uuid7, init=False, repr=False)
+
+    def retire(self, h: cleanup.Handle) -> None:
+        owner = Owner(h.account, h.person)
+        prior = self._ready.get(owner)
+        if prior and prior.handle == h:
+            self._ready.pop(owner, None)
+
+    async def _take(
+        self, db: AsyncSession, owner: Owner, catalog: Catalog, now: datetime
+    ) -> Prepared | None:
+        ready = self._ready.pop(owner, None)
+        if (
+            ready
+            and ready.handle
+            and not await cleanup.consume_preparation(
+                db,
+                ready.handle,
+                owner.key,
+                catalog.memory_generation,
+                self.instance,
+                catalog.revision,
+                now,
+            )
+        ):
+            return None
+        return ready
 
     def clear(self) -> None:
         self._ready.clear()
@@ -222,10 +252,27 @@ class Suggestions:
             if not checked and prior is not None and self._ready.get(owner) is prior:
                 self._ready.pop(owner, None)
 
+    @asynccontextmanager
+    async def _staging(self, owner: Owner) -> AsyncIterator[Callable[[Prepared], None]]:
+        staged: Prepared | None = None
+
+        def stage(value: Prepared) -> None:
+            nonlocal staged
+            staged = value
+            self._ready[owner] = value
+
+        try:
+            yield stage
+        except BaseException:
+            # Commit failure or cancellation may race a replacement after lock release.
+            if staged is not None and self._ready.get(owner) is staged:
+                self._ready.pop(owner, None)
+            raise
+
     async def review(
         self, factory: async_sessionmaker[AsyncSession], policy: Policy, f: Fence, source: UUID
     ) -> None:
-        """Owner-source invalidation only. No user session, publication or durable work."""
+        """Preflight only. Persist a revocation handle for personal proofs, never their payload."""
         async with self._preparation(f.owner), factory.begin() as db:
             root = await guard(db, f)
             await lock_owner(db, f.owner)
@@ -247,7 +294,7 @@ class Suggestions:
                 return
             # A replacement may be cancelled, denied or yield no proof. Retire
             # its predecessor before touching the source, not on successful return.
-            saved = self._ready.pop(f.owner, None)
+            saved = await self._take(db, f.owner, catalog, now)
             rows = await self._unsuppressed(db, f, catalog, now, advance=True)
             if (
                 saved
@@ -263,7 +310,7 @@ class Suggestions:
             proofs = await self.source.compute(f.owner, rows, catalog)
         if not proofs:
             return
-        async with factory.begin() as db:
+        async with self._staging(f.owner) as stage, factory.begin() as db:
             root = await guard(db, f)
             await lock_owner(db, f.owner)
             now = await authorized(db, policy, f, root)
@@ -289,7 +336,22 @@ class Suggestions:
             current = self._collect(db, f, catalog, at, gates)
             valid = tuple((row, eligible[row]) for row in current if row in eligible)
             if valid:
-                self._ready[f.owner] = Prepared(f, version, catalog, valid)
+                handle = None
+                if catalog.memory_generation is not None:
+                    until = min(root.ends_at, catalog.until, f.valid_until)
+                    if at >= until:
+                        return
+                    handle = await cleanup.register(
+                        db,
+                        f.owner.key,
+                        catalog.memory_generation,
+                        cleanup.Surface.PREPARATION,
+                        self.instance,
+                        catalog.revision,
+                        until,
+                        at,
+                    )
+                stage(Prepared(f, version, catalog, valid, handle))
 
     async def switch(
         self,
@@ -419,7 +481,7 @@ class Suggestions:
                 return initial
             rows = await self._unsuppressed(db, f, catalog, now, advance=False)
             version = initial.version
-        ready = self._ready.pop(panel.owner, None)
+            ready = await self._take(db, panel.owner, catalog, now)
         cached = (
             dict(ready.results)
             if ready and (ready.fence, ready.version, ready.policy) == (f, version, catalog)

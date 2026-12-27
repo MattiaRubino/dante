@@ -786,3 +786,106 @@ async def test_retired_preparation_drops_its_private_proofs(source: Source, boun
             await attempt
     assert s.fence.owner not in svc._ready
     assert not svc.source.counts[Signal.PUBLISHED]
+
+
+async def test_cleanup_retires_only_the_interrupted_personal_preparation_without_a_visit(
+    source: Source,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from dante.modules.memory import cleanup
+    from dante.modules.memory.owner import apply
+    from dante.modules.memory.rules import MemoryChange
+
+    s = source.scene
+    svc = source.service()
+    source.policy = replace(source.policy, memory_generation=1)
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
+    prepared = svc._ready[s.fence.owner]
+    assert prepared.handle
+    async with s.factory.begin() as db:
+        await apply(
+            db,
+            s.ctx,
+            MemoryChange(
+                request=uuid7(), action="PAUSE", expected=None, zone=s.ctx.effective_zone_id
+            ),
+            BASE,
+        )
+    async with s.factory.begin() as db:
+        assert await cleanup.pending(db, s.ctx, idle=3600, now=BASE) == {
+            cleanup.Surface.PREPARATION
+        }
+        assert (
+            await cleanup.retire(
+                db, limit=1, now=BASE, instances=frozenset({uuid7()}), drop=svc.retire
+            )
+            == 0
+        )
+    calls: list[cleanup.Handle] = []
+
+    def fail_once(h: cleanup.Handle) -> None:
+        calls.append(h)
+        if len(calls) == 1:
+            raise SQLAlchemyError("private-canary-" + str(h.ref))
+        svc.retire(h)
+
+    async with cleanup.running(s.factory, consumers={svc.instance: fail_once}):
+        async with asyncio.timeout(15):
+            while True:
+                async with s.factory.begin() as db:
+                    if not await cleanup.pending(db, s.ctx, idle=3600, now=BASE):
+                        break
+                await asyncio.sleep(0.02)
+    assert calls == [prepared.handle, prepared.handle]
+    assert "memory.cleanup.unavailable" in caplog.text
+    assert "private-canary" not in caplog.text
+    assert str(prepared.handle.ref) not in caplog.text
+    assert s.fence.owner not in svc._ready
+    assert not svc.source.counts[Signal.PUBLISHED]
+
+
+@pytest.mark.parametrize("cancel", [True, False])
+async def test_preparation_commit_failure_retains_no_unregistered_proof(
+    source: Source, monkeypatch: pytest.MonkeyPatch, cancel: bool
+) -> None:
+    from collections.abc import AsyncIterator
+    from contextlib import asynccontextmanager
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    s = source.scene
+    svc = source.service()
+    source.policy = replace(source.policy, memory_generation=1)
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    begin = s.factory.begin
+    error = asyncio.CancelledError if cancel else RuntimeError
+
+    @asynccontextmanager
+    async def interrupt() -> AsyncIterator[AsyncSession]:
+        async with begin() as db:
+            yield db
+            if s.fence.owner in svc._ready:
+                raise error
+
+    key = next(iter(source.pages))
+    with monkeypatch.context() as patch:
+        patch.setattr(s.factory, "begin", interrupt)
+        with pytest.raises(error):
+            await svc.review(s.factory, source, s.fence, key)
+    assert s.fence.owner not in svc._ready
+    await svc.review(s.factory, source, s.fence, key)
+    replacement = svc._ready[s.fence.owner]
+    assert replacement.handle
+
+    async def replaced_during_commit() -> None:
+        async with svc._staging(s.fence.owner) as stage:
+            stage(replace(replacement))
+            svc._ready[s.fence.owner] = replacement
+            raise error
+
+    with pytest.raises(error):
+        await replaced_during_commit()
+    assert svc._ready[s.fence.owner] is replacement

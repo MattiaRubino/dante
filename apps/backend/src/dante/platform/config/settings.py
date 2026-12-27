@@ -5,7 +5,7 @@ from ipaddress import ip_address
 from typing import Annotated, Self
 from urllib.parse import urlsplit
 
-from pydantic import StringConstraints, model_validator
+from pydantic import Field, SecretStr, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from dante.platform.config.auth import AuthSettings, SmtpSecurity
@@ -20,6 +20,7 @@ from dante.platform.config.auth_provider import (
 )
 from dante.platform.config.database import DatabaseSettings
 from dante.platform.config.observability import ObservabilitySettings
+from dante.platform.config.receipts import ReceiptKeys
 
 IdentityValue = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -46,6 +47,7 @@ class Environment(StrEnum):
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="DANTE_",
+        hide_input_in_errors=True,
         env_nested_delimiter="__",
         extra="forbid",
         frozen=True,
@@ -58,9 +60,25 @@ class Settings(BaseSettings):
     database: DatabaseSettings
     auth: AuthSettings
     observability: ObservabilitySettings = ObservabilitySettings()
+    memory_receipt_keys: SecretStr | None = Field(default=None, repr=False, exclude=True)
+
+    def receipt_keys(self) -> ReceiptKeys | None:
+        if self.memory_receipt_keys is None:
+            return None
+        keys = ReceiptKeys.parse(self.memory_receipt_keys)
+        forbidden = {
+            self.auth.csrf_key_bytes,
+            *self.auth.password_pepper_bytes.values(),
+            *self.auth.signup_otp_key_bytes.values(),
+            *self.auth.email_payload_key_bytes.values(),
+        }
+        if not forbidden.isdisjoint(keys.keys.values()):
+            raise ValueError("memory receipt keys must be dedicated")
+        return keys
 
     @model_validator(mode="after")
     def validate_environment_safety(self) -> Self:
+        self.receipt_keys()
         if self.env is Environment.PROD and self.debug:
             raise ValueError("DANTE_DEBUG must be false when DANTE_ENV=prod")
         if self.env is not Environment.LOCAL:

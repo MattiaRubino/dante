@@ -234,7 +234,8 @@
               "AI-HEALTH-STORAGE",
               "AI-ROUTINE-INVENTORY",
               "AI-CALENDAR-SKIPS",
-              "AI-PREFERENCE-TARGETS"
+              "AI-PREFERENCE-TARGETS",
+              "AI-MEMORY-COPIES"
             ]
           }
         },
@@ -580,7 +581,8 @@
                   "AI-HEALTH-STORAGE",
                   "AI-ROUTINE-INVENTORY",
                   "AI-CALENDAR-SKIPS",
-                  "AI-PREFERENCE-TARGETS"
+                  "AI-PREFERENCE-TARGETS",
+                  "AI-MEMORY-COPIES"
                 ]
               }
             }

@@ -39,6 +39,7 @@ def _cursor(
     generation: int,
     week: datetime,
     boundary: datetime | None,
+    material: bytes,
     search: str,
 ) -> str:
     # A position, never a capability. Authenticate and recheck inventory on
@@ -47,7 +48,8 @@ def _cursor(
         map(
             str,
             (
-                "memory-target-asc-v5",
+                "memory-target-asc-v6",
+                material.hex(),
                 after,
                 ctx.principal.account_ref,
                 ctx.principal.auth_session_ref,
@@ -161,14 +163,21 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
             after = UUID(bytes=token[:16]), subjects.KINDS[token[16]]
         except ValueError, IndexError:
             raise MemoryConflictError from None
-    targets, boundary = await subjects.inventory(db, owner, now, after, search)
+    targets, boundary, material = await subjects.inventory(db, owner, now, after, search)
     if after is not None:
         if (
             not targets
             or targets[0][:2] != after
             or q.cursor
             != _cursor(
-                after, ctx, owner.memory_revision, owner.memory_generation, week, boundary, search
+                after,
+                ctx,
+                owner.memory_revision,
+                owner.memory_generation,
+                week,
+                boundary,
+                material,
+                search,
             )
         ):
             raise MemoryConflictError
@@ -224,6 +233,7 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
             owner.memory_generation,
             week,
             boundary,
+            material,
             search,
         )
         if len(targets) > 25

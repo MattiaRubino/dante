@@ -1,6 +1,8 @@
 """Private owner. All mutations serialize on the same account context as Home."""
 
+import hmac
 import json
+import re
 from base64 import urlsafe_b64encode
 from collections.abc import Sequence
 from dataclasses import replace
@@ -19,6 +21,7 @@ from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.interpretation_profiles import Profile
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
 from dante.modules.temporal.availability_guard import lock_roots, read_root
+from dante.platform.config.receipts import RECEIPT_KEYS, ReceiptKeys
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -796,6 +799,39 @@ async def apply(
 
 
 _COMMAND_FORMAT = "memory:sha256:json:2:"
+_KEYED = "mem:hmac:3:"
+
+
+def receipt_format(intent: str) -> str:
+    if re.fullmatch(r"[a-f0-9]{64}", intent):
+        return "legacy"
+    if (
+        len(intent) == 64
+        and (
+            intent.startswith(_COMMAND_FORMAT) or re.fullmatch(r"mem:hmac:3:[0-9]{9}:", intent[:21])
+        )
+        and re.fullmatch(r"[a-zA-Z0-9_-]{43}", intent[21:])
+    ):
+        return intent[:21]
+    raise MemoryConflictError
+
+
+def _receipt_key(db: AsyncSession, historical: str | None) -> tuple[str, bytes | None]:
+    ring = db.info.get(RECEIPT_KEYS)
+    if ring is not None and not isinstance(ring, ReceiptKeys):
+        raise MemoryConflictError
+    if historical is None:
+        if ring is None:
+            return _COMMAND_FORMAT, None
+        return _KEYED + ring.active + ":", ring.keys[ring.active]
+    if historical in ("legacy", _COMMAND_FORMAT):
+        return historical, None
+    if not ring or not re.fullmatch(r"mem:hmac:3:[0-9]{9}:", historical):
+        raise MemoryConflictError
+    key = ring.keys.get(historical[len(_KEYED) : -1])
+    if key is None:
+        raise MemoryConflictError
+    return historical, key
 
 
 def _command_intent(
@@ -806,12 +842,13 @@ def _command_intent(
     origin: str,
     source_ref: UUID | None,
     *,
-    legacy: bool,
+    encoding: str,
+    secret: bytes | None,
 ) -> str:
     """Compare equivalent instants while retaining the explicit civil zone and clause."""
     payload = command.model_dump(exclude_none=True, mode="json")
     payload["changes"] = sorted(payload["changes"], key=lambda x: (x["weekly"], x["dimension"]))
-    if legacy:
+    if encoding == "legacy":
         # Exact pre-transition representation for existing receipts only.
         return sha256(repr((origin, source_ref, payload)).encode()).hexdigest()
     for name in ("effective_from", "scheduled_for", "current_since", "week_end"):
@@ -839,12 +876,13 @@ def _command_intent(
         else:
             basis += ("direct",)
     wire = json.dumps(
-        (_COMMAND_FORMAT, str(account), str(person), origin, basis, payload),
+        (encoding, str(account), str(person), origin, basis, payload),
         sort_keys=True,
         separators=(",", ":"),
         allow_nan=False,
     ).encode()
-    return _COMMAND_FORMAT + urlsafe_b64encode(sha256(wire).digest()).decode("ascii").rstrip("=")
+    digest = hmac.digest(secret, wire, "sha256") if secret is not None else sha256(wire).digest()
+    return encoding + urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
 
 async def _apply(
@@ -854,6 +892,7 @@ async def _apply(
     now: datetime,
     *,
     restored: UUID | None,
+    restored_format: str | None = None,
     proposal: ChatApproval | DirectPreference | SeriesPreference | None = None,
     chat_control: bool = False,
 ) -> MemoryResult:
@@ -879,6 +918,9 @@ async def _apply(
         else None
     )
     prior = await db.get(Receipt, (account, person, command.request), populate_existing=True)
+    if restored is None and restored_format is not None:
+        raise MemoryConflictError
+    encoding, secret = _receipt_key(db, receipt_format(prior.intent) if prior else restored_format)
     digest = _command_intent(
         account,
         person,
@@ -886,10 +928,11 @@ async def _apply(
         proposal,
         origin,
         source_ref,
-        legacy=prior is not None and not prior.intent.startswith(_COMMAND_FORMAT),
+        encoding=encoding,
+        secret=secret,
     )
     if prior:
-        if prior.intent != digest:
+        if not hmac.compare_digest(prior.intent, digest):
             raise MemoryConflictError
         return MemoryResult(applied=prior.revision, current=owner.memory_revision, replay=True)
     if command.expected != owner.memory_revision or command.zone != ctx.effective_zone_id:

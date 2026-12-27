@@ -262,6 +262,36 @@ class ActivityPreferenceRow(Base):
     origin: Mapped[str] = mapped_column(Text)
 
 
+class MemoryCopyRow(Base):
+    """Opaque, revocable locator. No content, request body or transport address."""
+
+    __tablename__ = "memory_copy"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref"],
+            [
+                "dante.account_application_context.account_ref",
+                "dante.account_application_context.self_person_ref",
+            ],
+            name="fk_memory_copy_owner",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "generation>0 AND surface IN ('PREPARATION','EXPORT','EXTERNAL') AND isfinite(expires_at) AND (surface!='EXPORT' OR recipient_ref=self_person_ref)",
+            name="scope",
+        ),
+        Index("ix_memory_copy_expiry", "surface", "expires_at", "copy_ref"),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    copy_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    recipient_ref: Mapped[UUID]
+    policy_ref: Mapped[UUID]
+    surface: Mapped[str] = mapped_column(Text)
+    generation: Mapped[int] = mapped_column(BigInteger)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class MemoryReceiptRow(Base):
     __tablename__ = "memory_receipt"
     __table_args__ = (
