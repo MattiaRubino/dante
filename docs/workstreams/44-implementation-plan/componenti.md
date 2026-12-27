@@ -14,6 +14,8 @@
 
 [Blocco A · interpretazione personale](registro.md#regia-significato). `memory/habit_language.py` individua i ruoli e le posizioni. `memory/habits.py` controlla dichiarazioni, interrogazioni, ricorrenza, compatibilità e duplicati del turno. La rilettura presso il proprietario usa la stessa classificazione sul testo originale. `statement_v1` resta riservata alla conversione dei riferimenti storici.
 
+[Blocco A · vincolo della risposta](registro.md#regia-risposta). `interpretation_routes.Projection.expose` produce il pacchetto e la vista dello stesso tentativo. `chat/ledger.py` verifica il piano prima dell’invio. `adapters/outbound/model/home.py` separa stato terminale, consumo e testo utilizzabile. `chat/interpretation.py` riscontra la fonte corrente e la vista conservata prima della consegna. Per l’origine esterna controllare anche `turn_policy.home_plan`, `partition` e l’ammissione delle dichiarazioni personali.
+
 `memory/narrative.py` separa l’intenzione temporanea e le circostanze. `chat/personal.py` collega una richiesta relativa al tipo e al luogo dichiarati, poi verifica l’orario quando prepara la risposta. Il riconoscimento di un fatto del giorno non percorre l’ammissione delle abitudini.
 
 `intelligence/application/preference_parts.py` individua componenti e rettifiche del turno P2. `interpretation_routes.py` oscura i valori e verifica la corrispondenza tra relazioni e fonte prima di ricomporre la richiesta. L’ammissione e l’adozione rimangono a carico del proprietario della conoscenza.

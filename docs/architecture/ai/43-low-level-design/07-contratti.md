@@ -10,6 +10,8 @@ Specifica proposta per un solo profilo. Le forme JSON in questa pagina illustran
 
 Firma logica `interpret(view, profile, limits) → Candidate | Refusal | Incomplete | Invalid | Unavailable | Cancelled`. L’adattatore lega fuori dal messaggio generato il riferimento del tentativo, il lavoro e la revisione, la versione del profilo richiesto, il contratto di uscita, il termine e le regole di esposizione. Il modello non può riscriverli.
 
+Il vincolo è stabilito prima dell’invio. Verificare anche la fonte, la segmentazione, i riferimenti e le posizioni, la lingua, l’istante civile con il fuso, i limiti e il contenuto effettivamente esposto. Una vista integrale deve corrispondere alla segmentazione della fonte. Per una vista mascherata le lunghezze dei segnaposto possono differire da quelle dei brani originali. Due fonti con identica rappresentazione pubblica restano distinte. Il legame privato rimane locale e temporaneo. Alla ricezione confrontare la vista inviata e quella ancora ammissibile prima di risolvere i riferimenti.
+
 Per il [caso guida](../42-high-level-design/05-lavoro.md#caso) l’applicazione prepara questa vista minima. Le lettere sono riferimenti locali generati dal server. Le tre righe sono ordinate, co-presenti e fedeli al messaggio, compresa la punteggiatura. La classificazione dell’origine riguarda il contenitore. Il testo diretto può ancora includere una citazione.
 
 | Segmento | Origine verificata | Testo disponibile |
