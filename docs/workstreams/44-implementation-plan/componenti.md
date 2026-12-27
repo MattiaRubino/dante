@@ -18,6 +18,8 @@
 
 [Blocco A · modalità di avviso](registro.md#regia-modalita). `turn_policy.calendar_clauses` riconosce le clausole mantenendo i riferimenti al turno. `interpretation_routes` usa gli stessi confini e maschera le alternative. `partition` conserva la lettura indipendente. `turn_results.compose` distingue condizione falsa, ritiro, accesso e domanda sulla modalità. In `chat/availability.py` il percorso senza mandato non emette un’offerta.
 
+[Blocco A · validità settimanale](registro.md#regia-settimana). `preference_language.weekly_exceptions` descrive gli ordini ammessi per le due vie. `preference_parts` conserva le coordinate per l’interprete. `memory.admission` controlla la richiesta completa, il bersaglio e la validità locale. La scadenza resta di competenza della memoria.
+
 `memory/narrative.py` separa l’intenzione temporanea e le circostanze. `chat/personal.py` collega una richiesta relativa al tipo e al luogo dichiarati, poi verifica l’orario quando prepara la risposta. Il riconoscimento di un fatto del giorno non percorre l’ammissione delle abitudini.
 
 `intelligence/application/preference_parts.py` individua componenti e rettifiche del turno P2. `interpretation_routes.py` oscura i valori e verifica la corrispondenza tra relazioni e fonte prima di ricomporre la richiesta. L’ammissione e l’adozione rimangono a carico del proprietario della conoscenza.
