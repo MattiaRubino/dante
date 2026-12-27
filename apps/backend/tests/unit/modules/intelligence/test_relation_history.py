@@ -1,7 +1,7 @@
 """Synthetic future relations. Access now is independent of historical knowledge."""
 
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from uuid import uuid7
 from zoneinfo import ZoneInfo
 
@@ -12,9 +12,16 @@ from dante.modules.memory.contributions import Scope
 from dante.modules.memory.relation_history import (
     Basis,
     Change,
+    Coverage,
     Decision,
+    Footprint,
     History,
+    Invalidation,
+    Position,
     Relation,
+    commit_change,
+    coordinated,
+    month_coverage,
     resolve,
 )
 from dante.modules.memory.source_identity import Card, Cut, Key, Kind, References
@@ -222,3 +229,156 @@ def test_withdrawn_cached_cut_has_no_effect_on_order_counts_or_dispatch() -> Non
 
     assert consume(denied, True) == ([2, 1], 1, [YES])
     assert consume(denied, False) == consume(absent, True) == ([1, 2], 0, [])
+
+
+def test_consistent_vector_requires_one_live_position_per_relationship() -> None:
+    a = add(History(ACCESS, CUT), 1, 8, YES, 1)
+    other = replace(ACCESS, target=replace(ITEM, producer=uuid7()))
+    b = replace(add(History(other, CUT), 1, 8, NO, 3), cut=replace(CUT, revision=uuid7()))
+    p, q = (Position(h.cut, h.relation, 1) for h in (a, b))
+
+    def ask(
+        parts: tuple[Position, ...], checks: tuple[bool, ...] = (True, True), day: int = 4
+    ) -> tuple[Decision | None, ...] | None:
+        calls = iter(checks)
+        return coordinated(
+            (b, a),
+            parts,
+            BASE,
+            known=BASE + day * DAY,
+            current=lambda c, r: (c, r) in {(a.cut, a.relation), (b.cut, b.relation)},
+            synchronized=lambda v, k: v == parts and k == BASE + day * DAY and next(calls),
+            limit=2,
+        )
+
+    assert ask((p, q)) == (YES, NO)
+    assert ask((q, p), day=0) == (None, YES)
+    for parts in (
+        (p,),
+        (q, q),
+        (p, replace(q, revision=0)),
+        (p, replace(q, cut=p.cut)),
+        (p, replace(q, cut=replace(q.cut, purpose=uuid7()))),
+    ):
+        assert ask(parts, ()) is None
+    for checks in ((False,), (True, False)):
+        assert ask((p, q), checks) is None
+    rights = iter((True, True, True, True, False))
+    assert (
+        coordinated(
+            (a, b),
+            (p, q),
+            BASE,
+            known=BASE,
+            current=lambda *_: next(rights),
+            synchronized=lambda *_: True,
+            limit=2,
+        )
+        is None
+    )
+
+
+def test_only_exclusive_writer_can_replace_a_snapshot_and_replay_returns_original_revision() -> (
+    None
+):
+    first = add(History(ACCESS, CUT), 1, 12, YES, 1)
+    saved = [first]
+
+    def store(position: Position, candidate: History) -> bool:
+        live = saved[-1]
+        if position != Position(live.cut, live.relation, len(live.versions)):
+            return False
+        saved.append(candidate)
+        return True
+
+    def commit(before: History, c: Change) -> int:
+        return commit_change(
+            before, c, accepted=BASE + DAY, current=allowed, limit=10, compare_and_swap=store
+        )
+
+    cmd = Change(uuid7(), 1, Span(BASE + DAY, BASE + 3 * DAY), NO)
+    assert commit(first, cmd) == 2
+    with pytest.raises(ValueError, match="concurrent"):
+        commit(first, replace(cmd, request=uuid7(), decision=None))
+    assert commit(saved[-1], replace(cmd, request=uuid7(), expected=2, decision=None)) == 3
+    assert commit(saved[-1], cmd) == 2
+    assert len(saved) == 3
+    assert read(saved[-1], 2) is None
+    with pytest.raises(PermissionError):
+        commit_change(
+            saved[-1],
+            cmd,
+            accepted=BASE + DAY,
+            current=lambda *_: False,
+            limit=10,
+            compare_and_swap=store,
+        )
+
+
+@pytest.mark.parametrize(
+    "zone", ["Europe/Rome", "America/New_York", "Australia/Lord_Howe", "Asia/Kathmandu"]
+)
+def test_month_precision_and_civil_invalidation_use_both_local_midnights(zone: str) -> None:
+    from datetime import UTC
+
+    z = ZoneInfo(zone)
+    tick = timedelta(microseconds=1)
+    key = frozenset({uuid7()})
+    for month in range(1, 13):
+        start = datetime(2026, month, 1, tzinfo=z)
+        end = datetime(2026 + int(month == 12), month % 12 + 1, 1, tzinfo=z)
+        assert month_coverage(2026, month, zone, Span(start, end)) is Coverage.CONTAINED
+        assert month_coverage(2026, month, zone, Span(start, start + DAY)) is Coverage.POSSIBLE
+        assert month_coverage(2026, month, zone, Span(end, end + DAY)) is Coverage.OUTSIDE
+        cursor = start
+        while cursor < end:
+            midnight = (cursor + DAY).astimezone(UTC)
+            for x, expected in ((midnight - tick, True), (midnight, False)):
+                assert (
+                    Invalidation((Footprint(key, Span(x, x)),)).civil(key, cursor.date(), zone)
+                    is expected
+                )
+            cursor += DAY
+
+
+def test_correction_invalidates_old_new_and_future_dependencies_until_convergence() -> None:
+    group, old, new, proof = (uuid7() for _ in range(4))
+    x = BASE
+    y = x + 6 * DAY
+    trace = Invalidation(
+        (
+            Footprint(frozenset({old, group}), Span(x, x)),
+            Footprint(frozenset({new, proof}), Span(y, y + DAY)),
+        )
+    )
+    tick = timedelta(microseconds=1)
+    for width in (tick, DAY, 7 * DAY, 90 * DAY):
+        for key, a, b in ((group, x, x), (old, x, x), (new, y, y + DAY), (proof, y, y + DAY)):
+            for t in (a - tick, a, b + width - tick, b + width):
+                assert trace.rolling(frozenset({key}), t, width) is (a <= t < b + width)
+    for t in (x, y, y + DAY, y + 300 * DAY):
+        keys = frozenset({old, new})
+        assert trace.cumulative(keys, t)
+        assert trace.cumulative(keys, t, equivalent=y + DAY) is (t < y + DAY)
+    assert not trace.civil(frozenset({old}), date(2026, 4, 2), "Europe/Rome")
+    assert trace.cumulative(frozenset({new}), y, equivalent=x)
+    unknown = frozenset({uuid7()})
+    assert not trace.rolling(unknown, y, DAY)
+    assert Invalidation(None).rolling(unknown, y, DAY)
+    assert Invalidation(None).cumulative(unknown, y, equivalent=x)
+
+
+def test_gap_invalidation_reaches_all_superseded_supports_without_touching_neighbors() -> None:
+    base = add(History(ACCESS, CUT), 1, 12, YES, 1)
+    revised = add(base, 5, 8, NO, 2)
+    gap = add(revised, 4, 9, None, 3)
+    group = uuid7()
+    touched = Invalidation.from_correction(gap, current=allowed, keys=frozenset({group}))
+    for key in (group, ACCESS.predicate, PERSON.native, ITEM.native, NO.proof, YES.proof):
+        for day in range(1, 13):
+            assert touched.civil(frozenset({key}), date(2026, 4, day), "Europe/Rome") is (
+                4 <= day < 9
+            )
+    assert Invalidation.from_correction(gap, current=allowed, keys=None).changes is None
+    with pytest.raises(PermissionError):
+        Invalidation.from_correction(gap, current=lambda *_: False, keys=frozenset({group}))

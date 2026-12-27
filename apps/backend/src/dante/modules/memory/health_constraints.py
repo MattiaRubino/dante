@@ -7,6 +7,7 @@ versioned proposal. No decision here is a diagnosis or a safety guarantee.
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from fractions import Fraction
 from typing import Literal
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from dante.context.contracts import DanteContext
 from dante.modules.chat.access import require_interactive
 
 from . import health_permission
+from .measurements import Unit
 from .rules import application
 
 type Mode = Literal["point", "bounded", "continuous", "intermittent", "unknown_end"]
@@ -92,6 +94,45 @@ class Episode:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class MeasuredPoint:
+    """Local source only. No duration, diagnostic interpretation or operational effect."""
+
+    account: UUID
+    person: UUID
+    permission: UUID
+    evidence: UUID
+    record: UUID
+    revision: UUID
+    dimension: UUID
+    method: UUID
+    at: datetime
+    value: Fraction
+    unit: Unit
+
+    def __post_init__(self) -> None:
+        if (
+            not all(
+                isinstance(ref, UUID)
+                for ref in (
+                    self.account,
+                    self.person,
+                    self.permission,
+                    self.evidence,
+                    self.record,
+                    self.revision,
+                    self.dimension,
+                    self.method,
+                )
+            )
+            or not isinstance(self.value, Fraction)
+            or not isinstance(self.unit, Unit)
+            or self.unit.dimension != self.dimension
+        ):
+            raise ValueError("invalid point observation")
+        object.__setattr__(self, "at", _instant(self.at))
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class Snapshot:
     """No personal text. The producer resolves corrections and conflicts at its current cut."""
 
@@ -100,6 +141,23 @@ class Snapshot:
     proposal: Proposal
     complete: bool
     episodes: tuple[Episode, ...]
+
+    def with_points(self, points: tuple[MeasuredPoint, ...], *, limit: int) -> Snapshot:
+        """Validate one producer cut. Discard magnitudes before any proposal decision."""
+        if type(limit) is not int or limit < 1 or len(points) > limit:
+            raise ValueError("point budget")
+        seen: dict[UUID, MeasuredPoint] = {}
+        for point in points:
+            if (
+                point.account != self.account
+                or point.person != self.person
+                or point.permission != self.proposal.permission
+                or point.evidence != self.proposal.evidence_revision
+                or seen.setdefault(point.record, point) != point
+            ):
+                raise ValueError("inconsistent point population")
+        # A point supplies no interval evidence, even where an episode has ended.
+        return self
 
 
 type ReadSnapshot = Callable[[AsyncSession, DanteContext, Proposal], Awaitable[Snapshot | None]]

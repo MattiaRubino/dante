@@ -1364,8 +1364,7 @@ async def test_habits_use_separate_live_sources_and_exact_profile_controls(scene
 async def test_chat_settings_do_not_touch_personal_sources_or_resurrect_a_legacy_denial(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from dante.modules.memory import api as memory_api
-    from dante.modules.memory import declarations
+    from dante.modules.memory import declarations, targets
 
     s = scene
     async with s.factory.begin() as db:
@@ -1390,7 +1389,7 @@ async def test_chat_settings_do_not_touch_personal_sources_or_resurrect_a_legacy
         raise AssertionError("chat settings must not query knowledge")
 
     monkeypatch.setattr(declarations, "inventory", forbidden)
-    monkeypatch.setattr(memory_api, "inventory", forbidden)
+    monkeypatch.setattr(targets, "inventory", forbidden)
     result_chat = await view(s, MemoryQuery(scope="chat"))
     assert result_chat.declarations is None
     assert not result_chat.entries
@@ -1484,7 +1483,7 @@ async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_
     await summaries("SUMMARIES_ON")
     await _save_time(s, allowed, uuid7())
     assert "corsi e lezioni" in await recall(allowed)
-    await _change_origin(s, chat, "isolate")
+    await _change_origin(second, chat, "isolate")
     query = "Cosa ho il 2090-03-07 con le mie preferenze?"
     assert "45 min" in await send(query)
     assert "corsi e lezioni" not in await send(f'Riassumi la chat "{allowed}"')
@@ -1500,6 +1499,7 @@ async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_
         assert isolated.item.isolated
         assert "corsi e lezioni" not in (isolated.turns[-1].answer or "")
     await summaries("SUMMARIES_OFF")
+    assert "12:00" in await _office_question(second)
     assert "corsi e lezioni" not in await recall(allowed)
     assert await assess(proposal) == "EXCLUDE"
     assert "45 min" in await send(query)
@@ -1513,7 +1513,8 @@ async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_
         assert "Inglese" in excluded
         assert "45 min" not in excluded
     assert "45 min" in await send(query)
-    assert (await view(s)).revision == before.revision
+    assert (await view(second)).revision == before.revision
+    assert "12:00" in await _office_question(second)
     assert "sospesa" in await send("Sospendi la memoria")
     assert "45 min" not in await send(query)
     assert "sospesa" in await send("Per Inglese preferisco 20 minuti")
@@ -1527,7 +1528,8 @@ async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_
     assert "Nessun piano compatibile" in await send(evening)
     assert "riattivata" in await send("Riattiva la memoria")
     assert "45 min" in await send(query)
-    final = await view(s)
+    final = await view(second)
+    assert "12:00" in await _office_question(second)
     (entry,) = final.entries
     assert [f.minutes for f in entry.fields] == [45]
     assert [x.band for x in entry.exclusions] == ["evening"]
@@ -2124,6 +2126,7 @@ async def test_corrected_lunch_survives_branch_change_without_shared_time_or_sta
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     s = scene
+    other = await _second_session(s)
     seen = scripted_replies(monkeypatch, "Le nuvole contengono goccioline.")
     await _save_time(s, "A casa pranzo alle 12", uuid7())
     chat = uuid7()
@@ -2138,7 +2141,7 @@ async def test_corrected_lunch_survives_branch_change_without_shared_time_or_sta
     assert prior.revision
     assert prior.declarations
     assert prior.declarations.common_minute is None
-    await _edit_lunch(s, 780)
+    await _edit_lunch(other, 780)
     updated = await view(s)
     replay = await issue(s, original)
     assert replay.replay
@@ -2161,11 +2164,11 @@ async def test_corrected_lunch_survives_branch_change_without_shared_time_or_sta
         assert values["office"].corrected
         assert values["office"].minute == 780
         assert not values["office"].source
-        assert "13:00" in await _office_question(s)
+        assert "13:00" in await _office_question(other)
 
-    await _change_origin(s, chat, "archive")
+    await _change_origin(other, chat, "archive")
     await check_hidden_origin()
-    await _change_origin(s, chat, "restore")
+    await _change_origin(other, chat, "restore")
     restored = (await view(s)).declarations
     assert restored
     assert all(item.source for item in restored.items)
@@ -2179,7 +2182,7 @@ async def test_corrected_lunch_survives_branch_change_without_shared_time_or_sta
     assert len(seen) == 1
     assert "pranzo" not in str(seen[0]).lower()
     await check_hidden_origin()
-    await _change_origin(s, chat, "delete")
+    await _change_origin(other, chat, "delete")
     await check_hidden_origin()
 
 
@@ -2188,6 +2191,7 @@ async def test_targeted_habit_erasure_keeps_independent_duration_from_same_chat(
     scene: Scenario, erase_first: bool
 ) -> None:
     s = scene
+    other = await _second_session(s)
     target = activity(s)
     chat = uuid7()
     parent = await _save_time(s, "In ufficio pranzo alle 12", chat)
@@ -2198,26 +2202,26 @@ async def test_targeted_habit_erasure_keeps_independent_duration_from_same_chat(
     assert accepted.entries[0].target == target
     assert all(field.source_available for field in accepted.entries[0].fields)
     if erase_first:
-        await _edit_lunch(s, None)
+        await _edit_lunch(other, None)
         async with s.factory.begin() as db:
             row = await db.get(Turn, parent)
             assert row
             assert row.question == "In ufficio pranzo alle 12"
-        assert "12:00" not in await _office_question(s)
+        assert "12:00" not in await _office_question(other)
     await _change_origin(s, chat, "delete")
     if not erase_first:
-        assert "12:00" in await _office_question(s)
-        await _edit_lunch(s, None)
+        assert "12:00" in await _office_question(other)
+        await _edit_lunch(other, None)
     current = await view(s)
     assert current.declarations
     assert not current.declarations.items
-    assert "12:00" not in await _office_question(s)
+    assert "12:00" not in await _office_question(other)
     (entry,) = current.entries
     assert entry.target == target
     assert not any(field.source_available for field in entry.fields)
     assert any(field.minutes == 45 and field.effective for field in entry.fields)
     assert current.revision
-    await issue(s, edit(target, current.revision, duration(30)))
+    await issue(other, edit(target, current.revision, duration(30)))
     assert any(field.minutes == 30 for field in (await view(s)).entries[0].fields)
 
 
@@ -6885,6 +6889,50 @@ async def test_protected_constraint_windows_require_current_self_and_grant(
     unknown = policy.Episode("unknown_end", start - DAY, None, "incompatible")
     pulse = policy.Episode("intermittent", start - DAY, start, "incompatible")
     next_pulse = replace(pulse, start=end, end=end + DAY)
+    from fractions import Fraction
+
+    from dante.modules.memory.measurements import Unit
+
+    scale = Unit("synthetic", uuid7(), uuid7())
+    measured = policy.MeasuredPoint(
+        original.account,
+        original.person,
+        probe.permission,
+        probe.evidence_revision,
+        uuid7(),
+        uuid7(),
+        scale.dimension,
+        uuid7(),
+        start,
+        Fraction(7, 3),
+        scale,
+    )
+    for at in (start - DAY, start, end):
+        sample = replace(measured, at=at)
+        for episodes, expected in (
+            ((past,), "NO_APPLICABLE_RULE"),
+            ((past, ongoing), "EXCLUDE"),
+            ((unknown,), "UNKNOWN"),
+        ):
+            snapshot = replace(original, episodes=episodes)
+            minimal = snapshot.with_points((sample, sample), limit=2)
+            assert minimal == snapshot
+            assert await check(probe, minimal) == expected
+    for invalid in (
+        replace(measured, account=uuid7()),
+        replace(measured, person=uuid7()),
+        replace(measured, permission=uuid7()),
+        replace(measured, evidence=uuid7()),
+        replace(measured, revision=uuid7()),
+        replace(measured, method=uuid7()),
+        replace(measured, value=Fraction(0)),
+    ):
+        with pytest.raises(ValueError, match="inconsistent point"):
+            original.with_points((measured, invalid), limit=2)
+    with pytest.raises(ValueError, match="invalid point"):
+        replace(measured, dimension=uuid7())
+    with pytest.raises(ValueError, match="point budget"):
+        original.with_points((measured, measured), limit=1)
     assert await evaluate(past, point, future) == "NO_APPLICABLE_RULE"
     assert await evaluate(past, point, ongoing) == "EXCLUDE"
     assert await evaluate(unknown, past) == "UNKNOWN"
@@ -8264,3 +8312,485 @@ async def test_protected_screen_recomputes_chains_and_independent_support(scene:
     assert await _health_choice(s, "revoke", grant)
     with pytest.raises(MemoryConflictError):
         await read(independent)
+
+
+async def test_habit_edits_survive_parser_change_and_lost_replies_across_sessions(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.memory import habits
+
+    a, b = scene, await _second_session(scene)
+    seen = scripted_replies(monkeypatch)
+    actions = (
+        ("rise", "mi alzo", "get up"),
+        ("wake", "mi sveglio", "wake up"),
+        ("breakfast", "faccio colazione", "have breakfast"),
+        ("lunch", "pranzo", "have lunch"),
+        ("dinner", "ceno", "have dinner"),
+        ("bedtime", "vado a letto", "go to bed"),
+    )
+    source, dest = uuid7(), uuid7()
+    parent = None
+    originals: set[str] = set()
+    rows: dict[tuple[str, str], int] = {}
+    for i, (habit, it, en) in enumerate(actions):
+        for j, (day, name) in enumerate(habits.WEEKDAYS.items()):
+            clock = f"14:{7 * i + j:02}"
+            raw = (
+                f"Ogni {name} {it} alle {clock}",
+                f"I {en} every {day} at {clock}",
+                f"{it} alle {clock} ogni {name}",
+                f"Every {day} I {en} at {clock}",
+            )[(i + j) % 4]
+            originals.add(raw)
+            parent = await _save_time(a, raw, source, parent)
+            rows[habit, day] = 840 + 7 * i + j
+
+    async def verify(client: Scenario) -> None:
+        data = (await view(client)).declarations
+        assert data
+        assert {(r.habit, r.condition): r.minute for r in data.items} == rows
+
+    await verify(b)
+    head = await _save_time(b, "Agenda 2027-03-07", dest)
+    await _change_origin(b, dest, "isolate")
+
+    async def answer(raw: str) -> str:
+        nonlocal head
+        head = await _save_time(b, raw, dest, head)
+        async with b.factory.begin() as db:
+            projected = await window(
+                db,
+                b.ctx.principal.account_ref,
+                ChatWindow(id=dest),
+                session=b.ctx.principal.auth_session_ref,
+                ctx=b.ctx,
+            )
+            assert projected.item.isolated
+            return projected.turns[-1].answer or ""
+
+    async def command(client: Scenario, habit: str, day: str, minute: int | None) -> MemoryChange:
+        return MemoryChange.model_validate(
+            {
+                "action": "DECLARATION",
+                "zone": ZONE,
+                "request": uuid7(),
+                "expected": (await view(client)).revision,
+                "confirm_erasure": minute is None,
+                "control": {
+                    "habit": habit,
+                    "situation": day,
+                    "operation": "REMOVE" if minute is None else "CORRECT",
+                    "minute": minute,
+                },
+            }
+        )
+
+    commands = []
+    for i, (habit, _, _) in enumerate(actions):
+        day = tuple(habits.WEEKDAYS)[i]
+        first = await command(a, habit, day, 60 + i)
+        assert not (await issue(a, first)).replay
+        revised = await command(b, habit, day, 120 + i)
+        assert not (await issue(b, revised)).replay
+        commands.append(first)
+        rows[habit, day] = 120 + i
+    old_parser = habits.statement
+
+    def changed(raw: str) -> habits.Statement | None:
+        if raw in originals:
+            pytest.fail("a stored value was extracted again")
+        return old_parser(raw)
+
+    monkeypatch.setattr(habits, "statement", changed)
+    await verify(a)
+    await _change_origin(a, source, "delete")
+    await verify(b)
+    for i, ((habit, it, en), first) in enumerate(zip(actions, commands, strict=True)):
+        day = tuple(habits.WEEKDAYS)[i]
+        q = (
+            f"When do I {en} on {day}s?"
+            if i % 2
+            else f"A che ora {it} ogni {habits.WEEKDAYS[day]}?"
+        )
+        assert f"02:0{i}" in await answer(q)
+        current = await view(b)
+        assert (await issue(a, first)).replay
+        with pytest.raises(MemoryConflictError):
+            await issue(a, first.model_copy(update={"request": uuid7()}))
+        assert first.control
+        with pytest.raises(MemoryConflictError):
+            await issue(
+                a,
+                first.model_copy(
+                    update={"control": first.control.model_copy(update={"minute": 0})}
+                ),
+            )
+        assert (await view(b)).revision == current.revision
+        remove = await command(b, habit, day, None)
+        assert not (await issue(b, remove)).replay
+        del rows[habit, day]
+        assert (await issue(a, remove)).replay
+        assert f"02:0{i}" not in await answer(q)
+        assert (await issue(a, first)).replay
+        await verify(a)
+    async with owner_scene(a.db, monkeypatch) as other:
+        data = (await view(other)).declarations
+        assert data
+        assert not data.items
+    await verify(b)
+    assert not seen
+
+
+@pytest.mark.parametrize(
+    "cut", ["before", "received", "before_action", "delete_before", "delete_received"]
+)
+async def test_delayed_home_delivery_rechecks_source_and_session_at_each_effect(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, cut: str
+) -> None:
+    from sqlalchemy import update
+
+    from dante.platform.database.mappings.auth import AuthSessionRow
+    from dante.platform.database.mappings.chat import ChatAttemptRow
+
+    a, b = scene, await _second_session(scene)
+    key = uuid7()
+    head = await _save_time(a, "In ufficio pranzo alle 12", key)
+    baseline = await view(b)
+
+    async def interrupt() -> None:
+        if cut.startswith("delete"):
+            await _change_origin(b, key, "delete")
+        else:
+            async with b.factory.begin() as db:
+                await db.execute(
+                    update(AuthSessionRow)
+                    .where(AuthSessionRow.auth_session_ref == a.ctx.principal.auth_session_ref)
+                    .values(revoked_at=datetime.now(UTC), revocation_reason_code="logout")
+                )
+
+    answer = "Le nuvole contengono goccioline."
+    seen = scripted_replies(monkeypatch, answer)
+    transport = home.exchange
+
+    async def deliver(packet: ChatRequest) -> ChatResponse:
+        reply = await transport(packet)
+        if cut in ("received", "delete_received"):
+            await interrupt()
+        return reply
+
+    monkeypatch.setattr(home, "exchange", deliver)
+    question = ChatSend(
+        id=key, head=head, parent=head, request=uuid7(), question="Di cosa sono fatte le nuvole?"
+    )
+    async with a.factory.begin() as db:
+        receipt, job = await admit(db, a.ctx.principal, question, 3600, identity=a.ctx)
+        assert job
+        assert receipt.turn
+    if cut in ("before", "delete_before"):
+        await interrupt()
+    await complete(a.factory, job)
+    if cut == "before_action":
+        await interrupt()
+    await complete(a.factory, job)
+    dispatched = int(cut not in ("before", "delete_before"))
+    assert len(seen) == dispatched
+    async with b.factory.begin() as db:
+        row = await db.get(Turn, receipt.turn)
+        assert row
+        assert row.status == (
+            "deleted"
+            if cut.startswith("delete")
+            else "completed"
+            if cut == "before_action"
+            else "stopped"
+        )
+        assert row.answer == (answer if cut == "before_action" else None)
+        assert row.timeline_action is None
+        attempts = (
+            await db.scalars(select(ChatAttemptRow).where(ChatAttemptRow.turn_ref == receipt.turn))
+        ).all()
+        assert len(attempts) == dispatched
+    if not cut.startswith("delete"):
+        followup = ChatSend(
+            id=key,
+            head=receipt.turn,
+            parent=receipt.turn,
+            request=uuid7(),
+            question="In ufficio pranzo alle 15",
+        )
+        async with a.factory.begin() as db:
+            with pytest.raises(ProblemError, match="session"):
+                await admit(db, a.ctx.principal, followup, 3600, identity=a.ctx)
+    after = await view(b)
+    assert after.declarations
+    (value,) = after.declarations.items
+    assert value.minute == 720
+    assert bool(value.source) == (not cut.startswith("delete"))
+    # Removing a chat contributes exactly one withdrawal, never a new declaration.
+    assert after.generation == baseline.generation + int(cut.startswith("delete"))
+    async with b.factory.begin() as db:
+        effects = (
+            await db.scalars(
+                select(Receipt.action).where(
+                    Receipt.account_ref == b.ctx.principal.account_ref,
+                    Receipt.generation > baseline.generation,
+                )
+            )
+        ).all()
+        assert list(effects) == (["WITHDRAW"] if cut.startswith("delete") else [])
+    assert "12:00" in await _office_question(b)
+    assert not after.entries
+
+
+async def test_quarantined_copy_replays_only_attested_withdrawals_or_rolls_back(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.retrieval import recover_cut
+    from dante.modules.memory import habit_store
+    from dante.modules.memory.recovery import Recovery, Withdrawal, reconcile
+    from dante.platform.database.mappings.chat import ChatAttemptRow
+
+    s = scene
+    await _save_time(s, "A casa mi sveglio alle 7", uuid7())
+    await _save_time(s, "In ufficio pranzo alle 12", uuid7())
+    grant = await _health_choice(s, "grant", None)
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    await _persist(s, _protected_change(grant), keys)
+
+    async def external() -> Checkpoint:
+        async with s.factory.begin() as db:
+            head = await locked(db, s.ctx)
+            return Checkpoint(
+                head.account_ref,
+                head.self_person_ref,
+                head.memory_generation,
+                head.memory_revision,
+                "COMMITTED",
+                await manifest(db, s.ctx),
+            )
+
+    base = await external()
+    async with _physical_copy(s) as replica:
+        erase = await _edit_lunch(s, None)
+        receipt = await issue(s, erase)
+        assert receipt.replay
+        assert receipt.applied
+        suspend = permissions.HealthPermissionChoice(
+            request=uuid7(),
+            decision="revoke",
+            expected=grant,
+            purpose="health_proposals",
+            notice_version=1,
+            confirm_erasure=True,
+        )
+        async with s.factory.begin() as db:
+            revoked = await permissions.decide(db, s.ctx, suspend, BASE)
+            assert revoked.revision
+        latest = await external()
+        first = Withdrawal(erase, receipt.applied, BASE)
+        second = Withdrawal(suspend, revoked.revision, BASE)
+        trusted = Recovery(base, latest, (first, second))
+        with pytest.raises(MemoryConflictError):
+            Withdrawal(erase.model_copy(update={"confirm_erasure": False}), uuid7(), BASE)
+        with pytest.raises(MemoryConflictError):
+            Withdrawal(suspend.model_copy(update={"decision": "grant"}), uuid7(), BASE)
+        for interrupted in (
+            None,
+            replace(trusted, withdrawals=(first,)),
+            replace(trusted, withdrawals=(second,)),
+            replace(trusted, latest=replace(latest, status="PREPARED")),
+            replace(trusted, base=replace(base, person=uuid7())),
+            replace(trusted, base=replace(base, manifest=latest.manifest)),
+            replace(trusted, withdrawals=(first, first)),
+            replace(trusted, withdrawals=(first, replace(second, revision=uuid7()))),
+            trusted,
+        ):
+            async with replica.session_factory.begin() as db:
+                responses = iter((interrupted, None))
+                with pytest.raises(MemoryConflictError):
+                    await reconcile(db, s.ctx, authority=responses.__next__, now=BASE, limit=2)
+                assert await manifest(db, s.ctx) == base.manifest
+                with pytest.raises(MemoryConflictError):
+                    await recover_cut(db, s.ctx, s.chat, independent=latest)
+        for _ in range(2):
+            async with replica.session_factory.begin() as db:
+                assert not await reconcile(db, s.ctx, authority=lambda: trusted, now=BASE, limit=2)
+                await recover_cut(db, s.ctx, s.chat, independent=latest)
+                with pytest.raises(MemoryConflictError):
+                    await rebuild(db, s.ctx, now=BASE, independent=latest, pending=base)
+            await replica.engine.dispose()
+            async with replica.session_factory.begin() as db:
+                assert await manifest(db, s.ctx) == latest.manifest
+                assert not await db.scalar(select(HealthStatement))
+                assert not await db.scalar(select(HealthReceipt))
+                assert not await db.scalar(select(ChatAttemptRow))
+                assert (await permissions.state(db, s.ctx)).revision == revoked.revision
+                (saved,) = await habit_store.current(db, await locked(db, s.ctx))
+                assert (saved.habit, saved.condition, saved.minute) == ("wake", "home", 420)
+                assert (await apply(db, s.ctx, erase, BASE)).replay
+                assert await manifest(db, s.ctx) == latest.manifest
+
+
+@pytest.mark.parametrize("event", [False, True])
+async def test_future_series_preference_has_one_owner_and_no_calendar_effect(
+    scene: Scenario, event: bool
+) -> None:
+    s = scene
+    title = "Officina"
+    first = await _existing_series(s, event=event, title=title)
+    activity(s, title)
+    command = (
+        f"From Monday for the recurring event {title} I prefer 30 minutes"
+        if event
+        else f"Da lunedì per la routine {title} preferisco 30 minuti"
+    )
+    head = await _save_time(s, command, uuid7())
+    async with s.factory.begin() as db:
+        raw = await db.get(Turn, head)
+        assert raw
+        assert raw.answer
+        assert "30 min" in raw.answer
+        assert raw.timeline_action is None
+        monday = expiry(raw.created_at, ZONE)
+    now = datetime.now(UTC)
+    saved = await view(s, at=now)
+    (entry,) = saved.entries
+    assert entry.target == first
+    (field,) = entry.fields
+    assert field.pending
+    assert not field.effective
+    assert (field.since, field.minutes) == (monday, 30)
+    assert (await view(s, at=monday)).entries[0].fields[0].effective
+    await _existing_series(s, event=event, title=title, start="2090-05-04")
+    activity(s, title)
+    for phrase in (command.replace("30", "52"), f"Da lunedì per {title} preferisco 53 minuti"):
+        pending = await _save_time(s, phrase, uuid7())
+        async with s.factory.begin() as db:
+            row = await db.get(Turn, pending)
+            assert row
+            assert row.answer
+            assert row.timeline_action is None
+        again = await view(s, at=now)
+        assert again.generation == saved.generation
+        assert again.entries == saved.entries
+    with s.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (6,)
+
+
+async def test_worker_owner_and_origin_are_scoped_even_for_identical_titles(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import logging
+
+    from psycopg import sql
+    from psycopg.errors import ForeignKeyViolation
+    from tests.integration.database.watch_support import owner_scene
+
+    a = scene
+    title = "Acustica riservata"
+    caplog.set_level(logging.INFO, logger="dante")
+    seen = scripted_replies(monkeypatch, "Goccioline.")
+    async with owner_scene(a.db, monkeypatch) as b:
+        key = uuid7()
+        for person, hour in ((a, 12), (b, 14)):
+            activity(person, title)
+            await _save_time(person, f"In ufficio pranzo alle {hour}", key)
+        q = ChatSend(id=uuid7(), request=uuid7(), question="Di cosa sono fatte le nuvole?")
+        async with a.factory.begin() as db:
+            receipt, job = await admit(db, a.ctx.principal, q, 3600, identity=a.ctx)
+            assert job
+            assert receipt.turn
+        with a.admin() as conn:
+            role = conn.execute(
+                "SELECT tableowner FROM pg_tables WHERE schemaname='dante' AND tablename='memory_habit_origin'"
+            ).fetchone()
+            assert role
+            conn.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role[0])))
+            with pytest.raises(ForeignKeyViolation) as err, conn.transaction():
+                conn.execute(
+                    """UPDATE dante.memory_habit_origin AS dest
+                    SET chat_ref = src.chat_ref, turn_ref = src.turn_ref
+                    FROM dante.memory_habit_origin AS src
+                    WHERE dest.account_ref=%s AND src.account_ref=%s""",
+                    (b.ctx.principal.account_ref, a.ctx.principal.account_ref),
+                )
+            assert err.value.diag.constraint_name == "fk_habit_source_chat"
+        grant = await _health_choice(a, "grant", None)
+        async with b.factory.begin() as db:
+            for ref in (grant, uuid7()):
+                with pytest.raises(MemoryConflictError) as error:
+                    await permissions.require_grant(db, b.ctx, ref)
+                assert not str(error.value)
+        await complete(b.factory, replace(job, owner=b.ctx.principal))
+        assert not seen
+        async with a.factory.begin() as db:
+            row = await db.get(Turn, receipt.turn)
+            assert row
+            assert row.status == "running"
+            assert row.answer is None
+        await complete(a.factory, job)
+        assert len(seen) == 1
+        for person, minute in ((a, 720), (b, 840)):
+            declarations = (await view(person)).declarations
+            assert declarations
+            assert [v.minute for v in declarations.items] == [minute]
+        from dante.platform.observability.logging import DanteJsonFormatter
+
+        formatter = DanteJsonFormatter(maximum_message_characters=256)
+        rendered = [
+            formatter.format(record)
+            for record in caplog.records
+            if record.name.startswith("dante.")
+        ]
+        assert rendered
+        for secret in (title, q.question, "In ufficio pranzo", str(grant), str(receipt.turn)):
+            assert secret not in caplog.text
+            assert all(secret not in event for event in rendered)
+
+
+async def test_revocation_after_preview_fences_confirmation_without_retracting_saved_preference(
+    scene: Scenario,
+) -> None:
+    from sqlalchemy import update
+
+    from dante.modules.chat.timeline_checks import window as timeline_window
+    from dante.platform.database.mappings.auth import AuthSessionRow
+
+    a, b = scene, await _second_session(scene)
+    key = uuid7()
+    target = activity(a, "Scherma")
+    day = datetime(2090, 3, 7, tzinfo=UTC).date()
+    head = await _save_time(
+        a,
+        "Crea evento Riunione il 2090-03-07 alle 11 per 30 minuti. Ricordati che per Scherma preferisco 45 minuti",
+        key,
+    )
+    baseline = await view(b, at=datetime.now(UTC))
+    (entry,) = baseline.entries
+    assert entry.target == target
+    assert entry.fields[0].minutes == 45
+    async with b.factory.begin() as db:
+        initial = await timeline_window(db, b.ctx, day)
+        assert not initial
+        row = await db.get(Turn, head)
+        assert row
+        assert row.timeline_action
+        assert row.answer
+        assert "Anteprima" in row.answer
+        await db.execute(
+            update(AuthSessionRow)
+            .where(AuthSessionRow.auth_session_ref == a.ctx.principal.auth_session_ref)
+            .values(revoked_at=datetime.now(UTC), revocation_reason_code="logout")
+        )
+    confirm = ChatSend(id=key, head=head, parent=head, request=uuid7(), question="Confermo")
+    for _ in range(2):
+        async with a.factory.begin() as db:
+            with pytest.raises(ProblemError, match="session"):
+                await admit(db, a.ctx.principal, confirm, 3600, identity=a.ctx)
+        async with b.factory.begin() as db:
+            assert await timeline_window(db, b.ctx, day) == initial
+            assert not await db.scalar(select(Turn).where(Turn.request_ref == confirm.request))
+        assert await view(b, at=datetime.now(UTC)) == baseline

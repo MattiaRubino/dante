@@ -2,26 +2,43 @@
 
 import json
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from itertools import permutations
 from uuid import UUID, uuid7
 
 import pytest
 
+from dante.modules.intelligence.application.estimates import Span
 from dante.modules.memory.contributions import Field, Scope, Stage, ToolGrant
 from dante.modules.memory.measurements import Definition, Mode, Unit
 from dante.modules.memory.open_fields import (
+    Attempt,
+    Cardinality,
     Column,
+    Comparison,
+    Distribution,
+    Impact,
     Layout,
+    Meaning,
     Missing,
     Qualification,
     Record,
+    Relation,
     Shape,
+    Status,
+    Use,
+    compare_versions,
+    distribution,
     order,
     patch,
+    preview_revision,
     project,
 )
 
+MEANING = Meaning(
+    uuid7(), uuid7(), uuid7(), uuid7(), uuid7(), uuid7(), uuid7(), uuid7(), uses=frozenset(Use)
+)
 SCOPE = Scope(uuid7(), uuid7(), 4, uuid7())
 TOOL = uuid7()
 OPTIONS = (uuid7(), uuid7(), uuid7())
@@ -62,7 +79,7 @@ def test_local_fields_never_leave_the_owner_and_migration_requires_current_expli
     row = update(EMPTY, {T: text})
     assert row.cells[T] == text
     purpose = uuid7()
-    q = Qualification(ToolGrant(SCOPE, frozenset({T.field})), T, purpose, uuid7(), frozenset())
+    q = Qualification(ToolGrant(SCOPE, frozenset({T.field})), T, purpose, MEANING, frozenset())
     for denied in (None, q):
         assert (
             project(
@@ -204,3 +221,386 @@ def test_dependencies_are_bounded_through_aliases_and_independent_of_order() -> 
     for args in [(e, 4, 5, 5), (e, 5, 4, 5), (e, 5, 5, 4), (uuid7(), 5, 5, 5)]:
         with pytest.raises(ValueError, match=r"graph|unresolved"):
             compile_graph(*args)
+
+
+def test_multiple_values_are_checked_as_one_native_command_and_never_rounded() -> None:
+    tags = replace(CHOICE, cardinality=Cardinality(1, 2, True))
+    amounts = replace(
+        Q,
+        cardinality=Cardinality(0, 3, False),
+        decimals=2,
+        missing=frozenset({Missing.UNKNOWN}),
+        required_on_create=True,
+    )
+
+    def apply(row: Record, values: dict[Column, object], *, creating: bool = False) -> Record:
+        return patch(
+            row,
+            (amounts, tags, T),
+            json.dumps({str(c.field.field): v for c, v in values.items()}).encode(),
+            expected=row.revision,
+            revision=uuid7(),
+            byte_limit=500,
+            field_limit=3,
+            creating=creating,
+            valid=lambda r: r.cells.get(T) != "invalid",
+        )
+
+    with pytest.raises(ValueError, match="invalid field command"):
+        apply(EMPTY, {T: "missing"}, creating=True)
+    historic = apply(EMPTY, {T: "unrelated"})
+    assert amounts not in historic.cells
+    assert apply(historic, {T: "corrected"}).cells[T] == "corrected"
+    selected = [str(ref) for ref in OPTIONS[:2]]
+    row = apply(EMPTY, {tags: selected, amounts: [0, 0.07, 0.07]}, creating=True)
+    assert row.cells[amounts] == (Fraction(), Fraction(7, 100), Fraction(7, 100))
+    assert row.cells[tags] == OPTIONS[:2]
+    assert apply(row, {amounts: []}).cells[amounts] == ()
+    assert apply(row, {amounts: {"missing": "unknown"}}).cells[amounts] is Missing.UNKNOWN
+    invalid: tuple[dict[Column, object], ...] = (
+        {amounts: 0},
+        {amounts: [True]},
+        {amounts: [0.001]},
+        {amounts: [1, 2, 3, 4]},
+        {amounts: [{"missing": "unknown"}]},
+        {amounts: {"missing": "erased"}},
+        {tags: []},
+        {tags: selected[:1] * 2},
+        {tags: [str(OPTIONS[2])]},
+        {tags: [*selected, str(uuid7())]},
+        {tags: [0]},
+        {tags: selected, T: "invalid"},
+    )
+    for changes in invalid:
+        with pytest.raises(ValueError, match=r"invalid field command|incompatible record"):
+            apply(row, changes)
+        assert row.cells[tags] == OPTIONS[:2]
+    for minimum, maximum in ((-1, 2), (2, 1), (0, 0)):
+        with pytest.raises(ValueError, match="invalid cardinality"):
+            Cardinality(minimum, maximum, True)
+
+
+def test_purpose_lifecycle_does_not_promote_a_mapping_or_reinterpret_a_row() -> None:
+    row = update(EMPTY, {T: "viola"})
+    purpose = uuid7()
+    q = Qualification(
+        ToolGrant(SCOPE, frozenset({T.field})),
+        T,
+        purpose,
+        MEANING,
+        frozenset({(row.row, row.revision)}),
+    )
+    calls: list[Qualification] = []
+    for status in Status:
+        for use in Use:
+            for relation in Relation:
+                for requested in Use:
+                    allowed = (
+                        status is Status.QUALIFIED
+                        and use is requested
+                        and (relation is Relation.EXACT or use in {Use.SEARCH, Use.SUGGEST})
+                    )
+                    calls.clear()
+
+                    def check(grant: Qualification) -> bool:
+                        calls.append(grant)
+                        return True
+
+                    decision = replace(q, status=status, use=use, relation=relation)
+                    result = project(
+                        row, T, purpose, qualified=decision, current=check, use=requested
+                    )
+                    assert result == ("viola" if allowed else None)
+                    assert calls == ([decision, decision] if allowed else [])
+    assert row.cells[T] == "viola"
+
+
+@pytest.mark.parametrize("order_ids", list(permutations(OPTIONS)))
+def test_ordinal_counts_are_versioned_and_never_interpolate(order_ids: tuple[UUID, ...]) -> None:
+    ordinal = replace(CHOICE, scale=order_ids)
+    a, b, c = order_ids
+    rows = tuple(Record(SCOPE, TOOL, uuid7(), uuid7(), {ordinal: v}) for v in (c, a, a, b, b))
+    purpose = uuid7()
+
+    def qualify(values: tuple[Record, ...]) -> Qualification:
+        return Qualification(
+            ToolGrant(SCOPE, frozenset({ordinal.field})),
+            ordinal,
+            purpose,
+            MEANING,
+            frozenset((r.row, r.revision) for r in values),
+        )
+
+    grant = qualify(rows)
+
+    def read(values: tuple[Record, ...], q: Qualification = grant) -> Distribution | None:
+        return distribution(values, ordinal, purpose, qualified=q, current=lambda _: True, limit=10)
+
+    result = read(rows)
+    assert result
+    assert result.counts == ((a, 2), (b, 2), (c, 1))
+    assert result.median == b
+    assert read((*reversed(rows), rows[0])) == result
+    assert read(rows[:-1]) is None
+    assert read((*rows, replace(rows[0], cells={ordinal: a}))) is None
+    assert read(rows, replace(grant, status=Status.RETIRED)) is None
+    assert read(rows, replace(grant, relation=Relation.APPROXIMATE)) is None
+    mixed = (
+        *rows[:-1],
+        replace(
+            rows[-1], cells={replace(ordinal, field=replace(ordinal.field, version=uuid7())): a}
+        ),
+    )
+    assert read(mixed) is None
+    even = read(rows[1:], qualify(rows[1:]))
+    assert even
+    assert even.median is None
+    partial = read((*rows[:-1], replace(rows[-1], cells={})))
+    assert partial
+    assert partial.missing == 1
+    assert partial.median is None
+    checks = iter((True, False))
+    assert (
+        distribution(
+            rows, ordinal, purpose, qualified=grant, current=lambda _: next(checks), limit=5
+        )
+        is None
+    )
+    with pytest.raises(ValueError, match="invalid column"):
+        replace(ordinal, scale=(a, a, c))
+
+
+def test_semantic_revision_is_exact_for_all_values_and_never_extends_permission() -> None:
+    assert Q.quantity
+    source = replace(Q, cardinality=Cardinality(1, 3, False))
+    row = replace(EMPTY, cells={source: (Fraction(1250), Fraction(), Fraction(1))})
+    purpose = uuid7()
+    field = replace(F, version=uuid7(), unit="t")
+    unit = replace(Q.quantity.unit, code="t", version=uuid7(), scale=Fraction(1000))
+    definition = replace(Q.quantity, field=field, unit=unit)
+    target = replace(source, field=field, quantity=definition, decimals=3)
+    before = Qualification(
+        ToolGrant(SCOPE, frozenset({F})),
+        source,
+        purpose,
+        MEANING,
+        frozenset({(row.row, row.revision)}),
+    )
+    after = replace(
+        before,
+        grant=ToolGrant(SCOPE, frozenset({field})),
+        column=target,
+        mapping=replace(MEANING, converter=uuid7()),
+    )
+    result = preview_revision(row, before, after, current=lambda *_: True)
+    assert result
+    assert result.original == row.cells[source]
+    assert result.converted == (Fraction(5, 4), Fraction(), Fraction(1, 1000))
+    assert result.converter == after.mapping.converter
+    assert target not in row.cells
+    assert project(row, target, purpose, qualified=after, current=lambda _: True) is None
+    checks = iter((True, False))
+    assert preview_revision(row, before, after, current=lambda *_: next(checks)) is None
+    for incompatible in (
+        replace(after, admitted=frozenset()),
+        replace(after, purpose=uuid7()),
+        replace(after, status=Status.RETIRED),
+        replace(after, mapping=MEANING),
+        replace(after, column=replace(target, decimals=2)),
+        replace(after, column=replace(target, quantity=replace(definition, mode=Mode.POSITION))),
+        replace(after, column=replace(target, quantity=replace(definition, semantic=uuid7()))),
+        replace(
+            after,
+            column=replace(
+                target, quantity=replace(definition, unit=replace(unit, dimension=uuid7()))
+            ),
+        ),
+        replace(after, mapping=replace(after.mapping, uses=frozenset({Use.LEARN}))),
+        replace(after, mapping=replace(after.mapping, losses=frozenset({uuid7()}))),
+        replace(
+            after,
+            mapping=replace(after.mapping, dependencies=frozenset({T.field}), formula=uuid7()),
+        ),
+        replace(after, mapping=replace(after.mapping, concept=uuid7())),
+        replace(after, mapping=replace(after.mapping, subject=uuid7())),
+        replace(after, mapping=replace(after.mapping, role=uuid7())),
+        replace(after, mapping=replace(after.mapping, grain=uuid7())),
+        replace(after, mapping=replace(after.mapping, time_basis=uuid7())),
+        replace(after, mapping=replace(after.mapping, correction=uuid7())),
+        replace(after, mapping=replace(after.mapping, treatment=uuid7())),
+    ):
+        assert preview_revision(row, before, incompatible, current=lambda *_: True) is None
+
+
+def test_split_categories_stay_historical_and_new_requirements_do_not_invalidate_old_rows() -> None:
+    row = update(EMPTY, {CHOICE: str(OPTIONS[0])})
+    needed = replace(T, required_on_create=True)
+    field = replace(CHOICE.field, version=uuid7())
+    split = Column(field, Shape.OPTION, frozenset({uuid7(), uuid7(), OPTIONS[1]}))
+    old = Qualification(
+        ToolGrant(SCOPE, frozenset({CHOICE.field})),
+        CHOICE,
+        uuid7(),
+        MEANING,
+        frozenset({(row.row, row.revision)}),
+    )
+    new = replace(old, column=split, grant=ToolGrant(SCOPE, frozenset({field})))
+    assert preview_revision(row, old, new, current=lambda *_: True) is None
+    assert project(row, CHOICE, old.purpose, qualified=old, current=lambda _: True) == OPTIONS[0]
+    corrected = patch(
+        row,
+        (needed, Q, split),
+        json.dumps({str(F.field): 0}).encode(),
+        expected=row.revision,
+        revision=uuid7(),
+        byte_limit=500,
+        field_limit=3,
+        valid=lambda _: True,
+    )
+    assert corrected.cells == {CHOICE: OPTIONS[0], Q: Fraction()}
+    with pytest.raises(ValueError, match="invalid field command"):
+        patch(
+            EMPTY,
+            (needed, Q, split),
+            b"{}",
+            creating=True,
+            expected=EMPTY.revision,
+            revision=uuid7(),
+            byte_limit=500,
+            field_limit=3,
+            valid=lambda _: True,
+        )
+
+
+def test_repeated_rows_are_bound_to_the_native_attempt_and_copy_root() -> None:
+    a = Attempt(uuid7(), uuid7(), uuid7(), uuid7())
+    column = replace(CHOICE, scale=OPTIONS)
+    source = replace(EMPTY, cells={column: OPTIONS[1]}, attempt=a)
+    copy = replace(source, row=uuid7(), attempt=replace(a, execution=uuid7()))
+    extra = replace(source, row=uuid7(), attempt=replace(a, repetition=uuid7(), root=uuid7()))
+    purpose = uuid7()
+
+    def qualify(*records: Record) -> Qualification:
+        return Qualification(
+            ToolGrant(SCOPE, frozenset({column.field})),
+            column,
+            purpose,
+            MEANING,
+            frozenset((r.row, r.revision) for r in records),
+            attempts=frozenset((r.row, r.revision, r.attempt) for r in records if r.attempt),
+        )
+
+    q = qualify(source, copy, extra)
+
+    def read(grant: Qualification, *records: Record) -> Distribution | None:
+        return distribution(
+            records, column, purpose, qualified=grant, current=lambda _: True, limit=5
+        )
+
+    for order_rows in permutations((source, copy, extra)):
+        value = read(q, *order_rows)
+        assert value
+        assert value.median == OPTIONS[1]
+        assert dict(value.counts)[OPTIONS[1]] == 2
+    for wrong in (
+        None,
+        replace(a, execution=uuid7()),
+        replace(a, template_row=uuid7()),
+        replace(a, repetition=uuid7()),
+        replace(a, root=uuid7()),
+    ):
+        bad = replace(source, attempt=wrong)
+        assert read(q, bad, copy, extra) is None
+        assert project(bad, column, purpose, qualified=q, current=lambda _: True) is None
+    for bad_copy in (
+        replace(copy, cells={column: OPTIONS[0]}),
+        replace(copy, attempt=replace(a, root=uuid7())),
+    ):
+        assert read(qualify(source, bad_copy), source, bad_copy) is None
+    corrected = patch(
+        source,
+        (column,),
+        json.dumps({str(column.field.field): str(OPTIONS[0])}).encode(),
+        expected=source.revision,
+        revision=uuid7(),
+        byte_limit=500,
+        field_limit=1,
+        valid=lambda r: r.attempt == a,
+    )
+    assert project(corrected, column, purpose, qualified=q, current=lambda _: True) is None
+    assert (
+        project(corrected, column, purpose, qualified=qualify(corrected), current=lambda _: True)
+        == OPTIONS[0]
+    )
+
+
+def test_reject_ambiguous_revision_and_attempt_even_for_single_value_projection() -> None:
+    a = Attempt(uuid7(), uuid7(), uuid7(), uuid7())
+    row = replace(EMPTY, cells={T: "A"}, attempt=a)
+    key = (row.row, row.revision)
+    q = Qualification(
+        ToolGrant(SCOPE, frozenset({T.field})),
+        T,
+        uuid7(),
+        MEANING,
+        frozenset({key}),
+        attempts=frozenset({(*key, a)}),
+    )
+    assert project(row, T, q.purpose, qualified=q, current=lambda _: True) == "A"
+    with pytest.raises(ValueError, match="ambiguous admission"):
+        replace(q, admitted=frozenset({key, (row.row, uuid7())}), attempts=frozenset())
+    with pytest.raises(ValueError, match="ambiguous admission"):
+        replace(
+            q,
+            admitted=frozenset({key, (uuid7(), uuid7())}),
+            attempts=frozenset({(*key, a), (*key, replace(a, root=uuid7()))}),
+        )
+
+
+def test_migration_compares_complete_effects_and_records_only_first_authorized_divergence() -> None:
+    records = tuple(update(EMPTY, {T: str(i)}) for i in range(3))
+    records = tuple(replace(r, row=uuid7()) for r in records)
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    value = Impact(uuid7(), uuid7(), Span(start, start + timedelta(days=1)), False)
+    old = {(r.row, r.revision): frozenset({value}) for r in records}
+    before = Qualification(
+        ToolGrant(SCOPE, frozenset({T.field})), T, uuid7(), MEANING, frozenset(old)
+    )
+    column = replace(T, field=replace(T.field, version=uuid7()))
+    after = replace(before, column=column, grant=ToolGrant(SCOPE, frozenset({column.field})))
+    a, b, c = sorted(old)
+    for order_rows in permutations(records):
+        assert compare_versions(
+            order_rows, before, after, old, old, current=lambda *_: True, limit=6
+        ) == Comparison(3, None)
+        for changed in (
+            replace(value, excluded=True),
+            replace(value, episode=uuid7()),
+            replace(value, recipient=uuid7()),
+            replace(value, window=Span(start, start + timedelta(hours=1))),
+        ):
+            later = {**old, c: frozenset({changed}), b: frozenset({changed})}
+            assert compare_versions(
+                order_rows, before, after, old, later, current=lambda *_: True, limit=6
+            ) == Comparison(2, b[0])
+    assert (
+        compare_versions(records, before, after, old, {a: old[a]}, current=lambda *_: True, limit=6)
+        is None
+    )
+    assert (
+        compare_versions(records, before, after, old, old, current=lambda *_: True, limit=5) is None
+    )
+    for i in range(8):
+        checks = iter([True] * i + [False])
+        assert (
+            compare_versions(
+                records,
+                before,
+                after,
+                old,
+                old,
+                current=lambda *_, checks=checks: next(checks),
+                limit=6,
+            )
+            is None
+        )

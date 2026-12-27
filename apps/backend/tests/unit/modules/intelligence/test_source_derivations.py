@@ -20,7 +20,7 @@ from dante.modules.intelligence.application.interpretation_profiles import Profi
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
 from dante.modules.intelligence.contracts.bounded_json import Bounds
 from dante.modules.memory.contributions import Scope
-from dante.modules.memory.source_derivations import Entry, Lineage, Ref, Role, reject
+from dante.modules.memory.source_derivations import Entry, Lineage, Observation, Ref, Role, reject
 from dante.modules.memory.source_identity import Cut
 
 CUT = Cut(Scope(uuid7(), uuid7(), 7, uuid7()), uuid7(), uuid7(), True)
@@ -271,3 +271,59 @@ def test_return_cannot_start_work_even_when_rule_enabled_and_owner_controls_rema
     assert admit(exhausted) == "LIMIT_EFFECTS"
     assert admit(replace(exhausted, cause=Cause.CONTROL)) == "OWNER_ONLY"
     assert lineage.removal(TOOL).originals == {root.ref}
+
+
+def test_independent_observations_require_exact_groups_and_owner_attested_slots() -> None:
+    measured = Observation(uuid7(), uuid7())
+    alternate = replace(measured, slot=uuid7())
+    independent = replace(measured, episode=uuid7())
+    sources = tuple(replace(entry(), producer=uuid7(), observation=measured) for _ in range(9))
+    second = replace(entry(), observation=alternate)
+    third = replace(entry(), observation=independent)
+    unknown = entry()
+    for role in (Role.LINK, Role.DERIVED):
+        with pytest.raises(ValueError, match="invalid dependency"):
+            replace(entry(role, sources[0]), observation=independent)
+    for original in sources:
+        indexed = entry(Role.LINK, original)
+        translated = entry(Role.DERIVED, indexed)
+        group = frozenset({second.ref, unknown.ref})
+        options: tuple[tuple[Ref, frozenset[Ref]], ...] = (
+            (translated.ref, group),
+            (third.ref, frozenset()),
+            (unknown.ref, frozenset()),
+        )
+        rows = (*sources, indexed, translated, second, third, unknown)
+        assert graph(*rows).observations(options) == {measured, independent}
+        for missing in (original, indexed, translated, second, unknown):
+            assert graph(*(e for e in rows if e != missing)).observations(options) == {independent}
+        for replacement in (
+            replace(unknown.ref, version=uuid7()),
+            replace(unknown.ref, record=uuid7()),
+        ):
+            assert not graph(*rows).observations(((indexed.ref, frozenset({replacement})),))
+        all_groups = tuple((item.ref, frozenset[Ref]()) for item in rows)
+        assert graph(*rows).observations(all_groups) == {measured, alternate, independent}
+        assert len(graph(*rows).supports(all_groups)) == len(sources) + 3
+
+
+def test_many_views_of_one_proof_traverse_the_shared_closure_only_once() -> None:
+    count = 0
+
+    def allowed(cut: Cut) -> bool:
+        nonlocal count
+        count += 1
+        return cut == CUT
+
+    root = replace(entry(), observation=Observation(uuid7(), uuid7()))
+    chain = [root]
+    for _ in range(2048):
+        chain.append(entry(Role.LINK, chain[-1]))
+    live = Lineage(CUT, reversed(chain), current=allowed, limit=2 * len(chain))
+    groups = tuple((r.ref, frozenset[Ref]()) for r in chain)
+    assert live.observations(groups) == {root.observation}
+    assert count == 5
+    checks = iter((True, True, True, True, False))
+    denied = Lineage(CUT, chain, current=lambda _: next(checks), limit=2 * len(chain))
+    with pytest.raises(PermissionError, match="stale lineage"):
+        denied.observations(groups)

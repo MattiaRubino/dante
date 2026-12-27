@@ -98,9 +98,11 @@ async def _record(
     action: str,
     now: datetime,
     chat_result: str | None = None,
+    *,
+    restored: UUID | None = None,
 ) -> UUID:
     owner.memory_generation += 1
-    revision = uuid7()
+    revision = restored if restored is not None else uuid7()
     owner.memory_revision = revision
     entry = insert(Receipt).values(
         account_ref=owner.account_ref,
@@ -790,6 +792,30 @@ async def apply(
     proposal: ChatApproval | DirectPreference | SeriesPreference | None = None,
     chat_control: bool = False,
 ) -> MemoryResult:
+    return await _apply(
+        db, ctx, command, now, proposal=proposal, chat_control=chat_control, restored=None
+    )
+
+
+async def _apply(
+    db: AsyncSession,
+    ctx: DanteContext,
+    command: MemoryChange,
+    now: datetime,
+    *,
+    restored: UUID | None,
+    proposal: ChatApproval | DirectPreference | SeriesPreference | None = None,
+    chat_control: bool = False,
+) -> MemoryResult:
+    if restored is not None and (
+        proposal is not None
+        or chat_control
+        or command.action != "DECLARATION"
+        or not command.confirm_erasure
+        or not command.control
+        or command.control.operation != "REMOVE"
+    ):
+        raise MemoryConflictError
     owner = await locked(db, ctx)
     account, person = owner.account_ref, owner.self_person_ref
     if chat_control and (proposal is not None or command.action not in {"PAUSE", "RESUME"}):
@@ -949,7 +975,9 @@ async def apply(
             policy = await declarations.load(db, owner)
         except declarations.InvalidDecisionError as exc:
             raise MemoryConflictError from exc
-    revision = await _record(db, owner, command.request, digest, command.action, now, result)
+    revision = await _record(
+        db, owner, command.request, digest, command.action, now, result, restored=restored
+    )
     if controls:
         try:
             if command.control:

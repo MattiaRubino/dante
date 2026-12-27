@@ -11,7 +11,6 @@ from dante.modules.intelligence.application.interpretation_profiles import Profi
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 
 from .dependencies import dependencies
-from .evidence import Evidence, surviving
 from .source_identity import Cut
 
 
@@ -32,6 +31,18 @@ class Ref:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class Observation:
+    """Owner-attested independent opportunity and dimension, never a delivery ID."""
+
+    episode: UUID
+    slot: UUID
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.episode, UUID) or not isinstance(self.slot, UUID):
+            raise ValueError("unverified occurrence")
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class Entry:
     cut: Cut
     producer: UUID
@@ -40,12 +51,19 @@ class Entry:
     requires: frozenset[Ref] = frozenset()
     # Semantic IDs are resolved by the owner, never labels, index or model IDs.
     inference: UUID | None = None
+    observation: Observation | None = None
 
     def __post_init__(self) -> None:
         if (
             (
                 self.inference is not None
                 and (not isinstance(self.inference, UUID) or self.role is not Role.DERIVED)
+            )
+            or (
+                self.observation is not None
+                and (
+                    self.role is not Role.ORIGINAL or not isinstance(self.observation, Observation)
+                )
             )
             or not isinstance(self.role, Role)
             or not isinstance(self.producer, UUID)
@@ -125,7 +143,9 @@ class Lineage:
         self.ensure_current()
         if ref not in self._live:
             return frozenset()
-        pending = [ref]
+        return self._roots([ref])
+
+    def _roots(self, pending: list[Ref]) -> frozenset[Ref]:
         visited: set[Ref] = set()
         result: set[Ref] = set()
         while pending:
@@ -141,18 +161,28 @@ class Lineage:
         self.ensure_current()
         return frozenset(result)
 
-    def supports(self, alternatives: tuple[tuple[Ref, frozenset[Ref]], ...]) -> frozenset[UUID]:
-        """Each independently sufficient group binds every prerequisite by revision."""
+    def _supported(self, alternatives: tuple[tuple[Ref, frozenset[Ref]], ...]) -> frozenset[Ref]:
+        """Resolve the union once. A shared subtree does not cost one traversal per copy."""
         self.ensure_current()
-        groups: list[Evidence] = []
-        for source, necessary in alternatives:
-            if source not in self._live or not necessary <= self._live:
-                continue
-            required = frozenset(r.record for r in necessary)
-            groups.extend(
-                Evidence(source.record, root.record, required) for root in self.roots(source)
-            )
-        result = surviving(groups, frozenset(r.record for r in self._live))
+        pending = {
+            source
+            for source, necessary in alternatives
+            if source in self._live and necessary <= self._live
+        }
+        return self._roots(list(pending))
+
+    def supports(self, alternatives: tuple[tuple[Ref, frozenset[Ref]], ...]) -> frozenset[UUID]:
+        return frozenset(r.record for r in self._supported(alternatives))
+
+    def observations(
+        self, alternatives: tuple[tuple[Ref, frozenset[Ref]], ...]
+    ) -> frozenset[Observation]:
+        """A usable proof with unknown independence is not another observation."""
+        result = frozenset(
+            obs
+            for r in self._supported(alternatives)
+            if (obs := self._rows[r].observation) is not None
+        )
         self.ensure_current()
         return result
 

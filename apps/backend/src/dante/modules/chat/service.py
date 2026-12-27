@@ -1318,6 +1318,9 @@ async def execute(ledger: Ledger) -> Answer:
 
 
 async def complete(factory: Factory, job: Job) -> None:
+    # A misdirected worker has no authority even to stop the original turn.
+    if job.owner.account_ref != job.plan.turn.scope.account:
+        return
     started = monotonic()
     ledger = Ledger(factory, job)
     answer = Answer("cancelled")

@@ -94,6 +94,19 @@ async def retained(
 async def decide(
     db: AsyncSession, ctx: DanteContext, command: HealthPermissionChoice, now: datetime
 ) -> HealthPermissionState:
+    return await _decide(db, ctx, command, now, restored=None)
+
+
+async def _decide(
+    db: AsyncSession,
+    ctx: DanteContext,
+    command: HealthPermissionChoice,
+    now: datetime,
+    *,
+    restored: UUID | None,
+) -> HealthPermissionState:
+    if restored is not None and command.decision != "revoke":
+        raise MemoryConflictError
     row = await _current(db, ctx)
     current = _project(row)
     if command.confirm_erasure != (command.decision == "revoke"):
@@ -135,7 +148,7 @@ async def decide(
         row.store_head = None
     row.previous = command.expected
     row.request_ref = command.request
-    row.revision = uuid7()
+    row.revision = restored if restored is not None else uuid7()
     row.notice_version = command.notice_version
     row.decision = command.decision
     row.granted = command.decision in {"grant", "resume"}

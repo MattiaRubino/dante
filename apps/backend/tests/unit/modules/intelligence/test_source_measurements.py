@@ -8,6 +8,7 @@ from uuid import uuid7
 
 import pytest
 
+from dante.modules.intelligence.application.estimates import Span
 from dante.modules.memory.contributions import Field, Scope, Stage, ToolGrant
 from dante.modules.memory.measurements import (
     Collection,
@@ -26,6 +27,14 @@ from dante.modules.memory.measurements import (
     Unit,
     combine,
     evaluate,
+)
+from dante.modules.memory.open_fields import (
+    Binding,
+    Calculation,
+    Meaning,
+    Use,
+    calculate,
+    configure,
 )
 
 SCOPE = Scope(uuid7(), uuid7(), 3, uuid7())
@@ -454,3 +463,219 @@ def test_stock_transfers_do_not_establish_consumption_or_explain_inventory_drift
         stock(a, out, incoming)
     with pytest.raises(ValueError, match="ambiguous"):
         stock(a, b, out, incoming, use, replace(census, at=use.at))
+
+
+def test_typed_calculation_rechecks_each_source_and_never_uses_partial_values() -> None:
+    first, second = samples(Mode.INCREMENT, 40, 70)
+    other = replace(second, execution=uuid7())
+    meaning = Meaning(
+        first.definition.semantic,
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        frozenset({Use.SUMMARY}),
+        dependencies=frozenset({first.definition.field}),
+        formula=uuid7(),
+    )
+    grant = ToolGrant(SCOPE, meaning.dependencies)
+    rule = Criterion(uuid7(), UNIT, Fraction(110))
+    f = Calculation(
+        uuid7(),
+        meaning,
+        (snapshot(first), snapshot(other)),
+        Span(START, START + timedelta(days=1)),
+        UNIT,
+        configure(
+            meaning, (Binding(first.definition.field, uuid7()),), rule, nodes=3, edges=2, depth=3
+        ),
+        rule,
+    )
+    pages = ((first, first), (other,))
+
+    def run(
+        formula: Calculation = f, depth: int = 4, limit: int = 3, revoke: int = 0, expire: int = 0
+    ) -> Fraction:
+        calls = 0
+
+        def current(g: ToolGrant, c: Calculation) -> bool:
+            nonlocal calls
+            calls += 1
+            return g == grant and c == formula and calls != revoke
+
+        result = calculate(
+            formula,
+            grant,
+            pages,
+            current=current,
+            contributions=limit,
+            nodes=4,
+            edges=3,
+            depth=depth,
+            clock=lambda: 100 if calls + 1 == expire else 99,
+            deadline_ns=100,
+        )
+        assert result.meets
+        assert result.basis == (((first.ref, 1),), ((other.ref, 1),))
+        return result.amount
+
+    assert run() == 110
+    for step in range(1, 11):
+        with pytest.raises(PermissionError):
+            run(revoke=step)
+        with pytest.raises(TimeoutError):
+            run(expire=step)
+    with pytest.raises(ValueError, match="budget"):
+        run(depth=3)
+    with pytest.raises(ValueError, match="budget"):
+        run(limit=2)
+    for wrong in (
+        replace(f, window=Span(START, other.at)),
+        replace(f, output=replace(UNIT, scale=Fraction(50)), criterion=None),
+        replace(f, meaning=replace(meaning, concept=uuid7())),
+        replace(f, inputs=(snapshot(first), snapshot(other, replace(other, ref=uuid7())))),
+        replace(
+            f,
+            inputs=(replace(snapshot(first), scope=replace(SCOPE, generation=4)), snapshot(other)),
+        ),
+        replace(f, meaning=replace(meaning, losses=frozenset({uuid7()}))),
+    ):
+        with pytest.raises(
+            ValueError,
+            match=r"invalid calculation|outside calculation window|incomplete population",
+        ):
+            run(wrong)
+    with pytest.raises(ValueError, match="conflicting calculation inputs"):
+        run(replace(f, inputs=(snapshot(first), snapshot(second))))
+    with pytest.raises(PermissionError, match="unrelated measurement"):
+        run(replace(f, inputs=(snapshot(first), snapshot(replace(other, execution=uuid7())))))
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [
+        (Mode.RATIO, Fraction(10, 12)),
+        (Mode.POSITION, Fraction(9)),
+        (Mode.REGISTER, Fraction(2)),
+        (Mode.INCREMENT, Fraction(10)),
+    ],
+)
+def test_one_native_operator_never_sums_positions_or_averages_ratios(
+    mode: Mode, expected: Fraction
+) -> None:
+    a, b = samples(mode, 1, 9)
+    if mode is Mode.RATIO:
+        a, b = replace(a, denominator=Fraction(2)), replace(b, denominator=Fraction(10))
+    meaning = Meaning(
+        a.definition.semantic,
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        frozenset({Use.SUMMARY}),
+        dependencies=frozenset({a.definition.field}),
+        formula=uuid7(),
+    )
+    f = Calculation(
+        uuid7(),
+        meaning,
+        (snapshot(a, b),),
+        Span(START, START + timedelta(days=1)),
+        UNIT,
+        configure(
+            meaning, (Binding(a.definition.field, uuid7()),), None, nodes=2, edges=1, depth=2
+        ),
+    )
+
+    def value(last: Sample) -> Fraction:
+        return calculate(
+            f,
+            ToolGrant(SCOPE, meaning.dependencies),
+            ((last, a),),
+            current=lambda *_: True,
+            contributions=2,
+            nodes=2,
+            edges=1,
+            depth=2,
+            clock=lambda: 0,
+            deadline_ns=1,
+        ).amount
+
+    assert value(b) == expected
+    if mode is Mode.RATIO:
+        with pytest.raises(ValueError, match="incomplete"):
+            value(replace(b, denominator=None))
+
+
+def test_execution_recompiles_the_authorized_alias_graph_under_current_budgets() -> None:
+    (a,) = samples(Mode.INCREMENT, 8)
+    (b,) = samples(Mode.INCREMENT, 2)
+    b = replace(b, definition=replace(b.definition, semantic=a.definition.semantic))
+    fields = frozenset({a.definition.field, b.definition.field})
+    m = Meaning(
+        a.definition.semantic,
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        frozenset({Use.SUMMARY}),
+        dependencies=fields,
+        formula=uuid7(),
+    )
+    rule = Criterion(uuid7(), UNIT, Fraction(11))
+    left = Binding(a.definition.field, uuid7(), (uuid7(), uuid7()))
+    right = Binding(b.definition.field, uuid7(), (uuid7(),))
+    plan = configure(m, (left, right), rule, nodes=7, edges=6, depth=5)
+    assert plan.steps == (m.formula, rule.version)
+    f = Calculation(
+        uuid7(),
+        m,
+        (snapshot(a), snapshot(b)),
+        Span(START, START + timedelta(days=1)),
+        UNIT,
+        plan,
+        rule,
+    )
+    grant = ToolGrant(SCOPE, fields)
+
+    def run(candidate: Calculation, n: int = 8, e: int = 7, d: int = 6) -> Fraction:
+        value = calculate(
+            candidate,
+            grant,
+            ((a,), (b,)),
+            current=lambda g, c: g == grant and c == f,
+            contributions=2,
+            nodes=n,
+            edges=e,
+            depth=d,
+            clock=lambda: 1,
+            deadline_ns=2,
+        )
+        assert value.meets is False
+        return value.amount
+
+    assert run(f) == 10
+    for budgets in ((7, 7, 6), (8, 6, 6), (8, 7, 5)):
+        with pytest.raises(ValueError, match=r"graph budget|graph depth"):
+            run(f, *budgets)
+    with pytest.raises(ValueError, match="invalid calculation plan"):
+        run(replace(f, program=replace(plan, steps=plan.steps[::-1])))
+    with pytest.raises(PermissionError, match="withdrawn"):
+        run(replace(f, program=replace(plan, bindings=(replace(left, aliases=(uuid7(),)), right))))
+    for wrong in (
+        replace(right, node=left.node),
+        replace(right, aliases=left.aliases),
+        replace(right, field=left.field),
+        replace(right, aliases=(rule.version,)),
+    ):
+        with pytest.raises(ValueError, match=r"conflicting|invalid calculation graph|unresolved"):
+            configure(m, (left, wrong), rule, nodes=10, edges=10, depth=10)
