@@ -118,6 +118,8 @@ Valutare ogni bisogno richiesto per quello specifico destinatario, poi il gruppo
 
 Se coesistono problemi mantenere i motivi per bisogno. Per scegliere l’azione immediata applicare prima revoca e diniego, poi invalidità della base, conflitto, necessità di una scelta umana, recupero utile e infine insufficienza residua. Un diniego su materiale facoltativo ne elimina il contenuto. Ricomporre e rivalutare i requisiti senza svelarne l’esistenza. Una clausola obbligatoria non può diventare facoltativa perché la fonte è inaccessibile.
 
+In [Home](../../../workstreams/44-implementation-plan/registro.md#regia-garanzie) una mancanza obbligatoria ormai irreparabile impedisce di avviare altre letture facoltative per tentare di risolverla. Mantenere separati tutti i motivi. Rivalutare bisogni e strategie dai requisiti del lavoro anche quando gli identificativi sono invariati. Verificare congiuntamente soggetto, permessi, lingua, scopo, destinazione, ordine dei profili, costo e scadenza. Confrontare gli istanti sulla linea temporale anche durante l’ora ripetuta.
+
 **Quando cambia la vista.** Se cambiano contenuto, versione della fonte, destinatario, profilo, budget effettivo, scopo, autorizzazioni o istante rilevante, rivalutare prima dell’uso. Se cambia il perimetro necessario, rivedere il piano. Se cambia solo la rappresentazione a parità di requisiti, creare una nuova proiezione e rivalutazione. Una vista pronta per il modello A non certifica la vista per B.
 
 ### Come distinguere una richiesta di chiarimento da un limite del servizio

@@ -24,6 +24,8 @@
 
 [Blocco A · dipendenze e scadenza](registro.md#regia-dipendenze). `ClauseGraph.affected` visita i dipendenti mediante un indice per origine. `ordered` verifica prerequisiti interni ed esterni alle unità indivisibili. `PresentedView` normalizza la scadenza prima del confronto fra vista e ricevuta.
 
+[Blocco A · garanzie del contesto](registro.md#regia-garanzie). G07 verifica ruoli e ambiti rispetto al testo di origine. G09 riconvalida bisogni, strategie e limiti. G08 controlla il profilo e consegna al trasporto gli stessi byte verificati. G26 distingue percorso, ritiro della revisione, riuso, prenotazione e misura senza acquisire il testo. La contabilità resta in `chat.ledger`.
+
 `memory/narrative.py` separa l’intenzione temporanea e le circostanze. `chat/personal.py` collega una richiesta relativa al tipo e al luogo dichiarati, poi verifica l’orario quando prepara la risposta. Il riconoscimento di un fatto del giorno non percorre l’ammissione delle abitudini.
 
 `intelligence/application/preference_parts.py` individua componenti e rettifiche del turno P2. `interpretation_routes.py` oscura i valori e verifica la corrispondenza tra relazioni e fonte prima di ricomporre la richiesta. L’ammissione e l’adozione rimangono a carico del proprietario della conoscenza.
