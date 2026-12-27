@@ -1167,6 +1167,7 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     dest = g.interpretation(Profile.MEMORY, "it")
     assert dest.validator == "linked-anchors-v4"
     assert g.interpretation(Profile.MOVE, "it").validator == "anchors-v2"
+    assert g.interpretation(Profile.AVAILABILITY, "en").validator == "anchors-v3"
     monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
     assert g.qualified(Profile.MEMORY, "it") == dest
     assert not g.qualified(Profile.MEMORY, "en")
@@ -1296,6 +1297,20 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
             "standard-short-2026-12-19-luna",
             "gpt-6-luna",
             "home-interpret-single_move_interpretation_v1-en-5",
+        ),
+        (
+            "home-interpret-availability_watch_v1-it-3",
+            "0d180510dba1e968fec4ede15d967b30a1b6e13e8e37bdde37e1863ed28d452b",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-availability_watch_v1-it-3",
+        ),
+        (
+            "home-interpret-availability_watch_v1-en-3",
+            "734aea821b24e43a055bb74bd36eaf3e594617f7dffec342ef4216e72ae34572",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-availability_watch_v1-en-3",
         ),
         (
             "home-interpret-availability_watch_v1-it-1",

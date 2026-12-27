@@ -1219,3 +1219,173 @@ def test_unbound_calendar_conditions_cannot_be_dropped_or_sent_to_dialogue(text:
     t = intake(text)
     assert build(t) is None
     assert restricted(t)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize(
+    "case", ["complete", "cancel", "deadline", "unknown", "different", "required"]
+)
+def test_query_and_monitoring_keep_separate_authority(language: str, case: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+
+    en = language == "en"
+    ban = "Don't move anything" if en else "Non spostare nulla"
+    query = (
+        "Find 45 consecutive minutes tomorrow from 3 pm to 6 pm"
+        if en
+        else "Trova 45 minuti di fila domani dalle 15 alle 18"
+    )
+    watch = (
+        "If none now, recheck and publish one alert in notifications"
+        if en
+        else "Se ora non ci sono, ricontrolla e pubblica un solo avviso in notifiche"
+    )
+    if case != "deadline":
+        watch += " before 2 pm" if en else " prima delle 14"
+    if case == "cancel":
+        watch += ", but do not publish" if en else ", ma non pubblicare"
+    if case == "unknown":
+        watch = "Notify me later" if en else "Avvisami più tardi"
+    if case == "different":
+        watch = watch.replace("none now", "none tomorrow").replace("Se ora", "Se domani")
+    if case == "required":
+        query += " only if you can also notify me" if en else " solo se puoi anche avvisarmi"
+    for sep in (". ", ", "):
+        text = sep.join((ban, query, watch, ban))
+        t = replace(intake(text), locale=language)
+        p = build(t)
+        if case == "required":
+            assert p is None
+            continue
+        assert p
+        assert p.profile is Profile.AVAILABILITY
+        payload = p.payload("route")
+        assert not any(token in payload for token in ("14", "2 pm", "45", "tomorrow", "domani"))
+        parts = [
+            {
+                "role": piece.role,
+                "applies_to": piece.scope,
+                "segment": s["segment"],
+                "quote": s["text"],
+            }
+            for piece, s in zip(p.pieces, json.loads(payload)["segments"], strict=True)
+        ]
+        proof = p.verify(
+            uuid7(), "route", json.dumps({"profile": p.profile, "parts": parts[::-1]}), 1
+        )
+        canon = proof.for_owner(t.bind_new_turn(t.branch, 2))
+        decision = partition(canon, SCOPE)
+        assert decision.intent
+        assert decision.intent.duration_minutes == 45
+        assert (decision.intent.conditional_request is not None) == (case == "complete")
+        assert decision.graph.parts[1].reason == {
+            "complete": "conditional",
+            "deadline": "deadline",
+            "cancel": "withdrawn",
+        }.get(case, "condition")
+        assert all("explicit_no_move" in item.constraints for item in decision.graph.parts)
+        assert len([a for a in proof.candidate.anchors if a.role == "forbid_move"]) == 2
+        for index in (0, -1, -2):
+            subset = parts.copy()
+            subset.pop(index)
+            with pytest.raises(ProposalError):
+                p.verify(uuid7(), "route", json.dumps({"profile": p.profile, "parts": subset}), 1)
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "Non pubblicare",
+        "Avvisami. Avvisami",
+        "Avvisami. Se ora non ci sono, ricontrolla e pubblica un solo avviso in notifiche",
+        "Avvisami. Non pubblicare. Non pubblicare",
+        "Se ora non ci sono, ricontrolla e pubblica un solo avviso in notifiche. Non pubblicare in ufficio",
+    ],
+)
+def test_watch_residue_is_not_a_permission(suffix: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    turn = intake("Trova 45 minuti di fila domani dalle 15 alle 18. " + suffix)
+    assert build(turn) is None
+    assert restricted(turn)
+
+
+def test_availability_wire_matches_owner_contract_for_all_roles_and_scopes() -> None:
+    from dante.modules.intelligence.application.interpretation_profiles import (
+        contract,
+        response_format,
+    )
+
+    profile = Profile.AVAILABILITY
+    spec = contract(profile)
+    schema = json.loads(spec.schema_json)
+    assert response_format(profile) == {
+        "type": "json_schema",
+        "name": profile.value,
+        "strict": True,
+        "schema": schema,
+    }
+    roles = [
+        "ask",
+        "day",
+        "window_start",
+        "window_end",
+        "duration",
+        "continuous",
+        "when_absent",
+        "recheck",
+        "publish",
+        "at_most_one",
+        "private_panel",
+        "before",
+        "forbid_move",
+        "reported",
+        "hypothetical",
+        "other",
+        "unresolved",
+    ]
+    scopes = ["query", "watch", "both", "neither", "unresolved"]
+    assert schema["properties"]["profile"] == {"type": "string", "enum": [profile.value]}
+    item = schema["properties"]["parts"]["items"]
+    assert item["properties"]["role"] == {"type": "string", "enum": roles}
+    assert item["properties"]["applies_to"] == {"type": "string", "enum": scopes}
+    for node, fields in (
+        (schema, {"profile", "parts"}),
+        (item, {"segment", "quote", "role", "applies_to"}),
+    ):
+        assert set(node["properties"]) == fields
+        assert set(node["required"]) == fields
+        assert node["additionalProperties"] is False
+    turn = intake(TEXT)
+    for role in roles:
+        for scope in scopes:
+            doc = json.loads(QUERY)
+            doc["parts"][0].update(role=role, applies_to=scope)
+            payload = json.dumps(doc)
+            validate_structured_output(spec, payload)
+            if (role, scope) == ("ask", "query"):
+                assert partition(turn, SCOPE, propose(turn, payload)).intent
+            else:
+                with pytest.raises(ProposalError):
+                    partition(turn, SCOPE, propose(turn, payload))
+
+    for root, keys in (
+        (True, ("profile", "parts")),
+        (False, ("role", "quote", "segment", "applies_to")),
+    ):
+        for key in keys:
+            for value in (None, False, {"invalid": 0}, 1, ["invalid"]):
+                doc = json.loads(QUERY)
+                node = doc if root else doc["parts"][0]
+                node[key] = value
+                with pytest.raises(StructuredOutputValidationError):
+                    validate_structured_output(spec, json.dumps(doc))
+            doc = json.loads(QUERY)
+            node = doc if root else doc["parts"][0]
+            removed = node.pop(key)
+            with pytest.raises(StructuredOutputValidationError):
+                validate_structured_output(spec, json.dumps(doc))
+            node[key] = removed
+            node["command"] = "publish"
+            with pytest.raises(StructuredOutputValidationError):
+                validate_structured_output(spec, json.dumps(doc))

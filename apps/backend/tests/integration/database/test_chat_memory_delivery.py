@@ -22,6 +22,7 @@ from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, ChatResponse
 from dante.modules.memory.api import MemoryPage
 from dante.modules.memory.rules import DeclarationControl, FieldChange, MemoryChange
+from dante.modules.watches.authority import now as database_clock
 from dante.platform.database.mappings.chat import ChatAttemptRow, ChatTurnRow, MemoryReceiptRow
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
@@ -699,6 +700,12 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
             "guarded",
             "guarded-en",
             "early",
+            "monitor",
+            "monitor-en",
+            "cancel-monitor",
+            "cancel-monitor-en",
+            "unclear-monitor",
+            "unclear-monitor-en",
             "early-en",
             "free-en",
             "exception-en",
@@ -715,6 +722,13 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 *profiles,
                 "inverse",
                 "misbound",
+                "busy-monitor",
+                "busy-cancel-monitor",
+                "busy-unclear-monitor",
+                "busy-deadline",
+                "busy-different",
+                "lost-veto",
+                "lost-ban",
                 "wrong-target-scope",
                 "lost-condition",
                 "wrong-revision",
@@ -1043,6 +1057,16 @@ async def test_structured_delivery(
     language = "en" if case.endswith("-en") else "it"
     en = language == "en"
     case = case.removesuffix("-en")
+    busy = case.startswith("busy-")
+    case = case.removeprefix("busy-")
+    if busy:
+        from unittest.mock import AsyncMock, Mock
+
+        from dante.modules.chat import api as chat_api
+
+        # No worker in the fixture. Expose only its cadence, never a mandate.
+        panel = Mock(idle=3600, cadence=AsyncMock(return_value=15))
+        monkeypatch.setattr(chat_api, "for_owner", lambda *_: panel)
     blocked = case.startswith("withdraw-")
     withdrawals: list[MemoryPage] = []
 
@@ -1183,6 +1207,42 @@ async def test_structured_delivery(
         )
         kind = Profile.AVAILABILITY
         roles = "forbid_move day ask duration continuous window_start window_end"
+    monitoring = busy or case in {
+        "monitor",
+        "cancel-monitor",
+        "unclear-monitor",
+        "lost-veto",
+        "lost-ban",
+    }
+    if kind is Profile.AVAILABILITY or monitoring or case == "wrong-scope":
+        from dante.modules.watches import authority
+
+        # The worker fixture freezes its epoch. Publication must instead
+        # share PostgreSQL time with the interactive session and observation.
+        monkeypatch.setattr(authority, "now", database_clock)
+    if monitoring:
+        query, kind, roles = queries["availability"]
+        if case == "unclear-monitor":
+            query += " Notify me later." if en else " Avvisami più tardi."
+            roles += " unresolved"
+        else:
+            query += (
+                " If none now, recheck and publish one alert in notifications before 2 pm."
+                if en
+                else " Se ora non ci sono, ricontrolla e pubblica un solo avviso in notifiche prima delle 14."
+            )
+            roles += " when_absent recheck publish at_most_one private_panel before"
+            if case == "deadline":
+                query = query.replace(" prima delle 14", "")
+                roles = roles.removesuffix(" before")
+            if case == "different":
+                query = query.replace("Se ora", "Se domani")
+                roles = roles.split(" when_absent")[0] + " unresolved"
+            if case in {"cancel-monitor", "lost-veto"}:
+                query += " But do not publish." if en else " Ma non pubblicare."
+                roles += " other"
+        query += " Do not move anything." if en else " Non spostare niente."
+        roles += " forbid_move"
     if case in {"early", "lost-condition", "wrong-target-scope"}:
         query = (
             f"Do not change the series, if still free, at 11:30, could you reschedule just Inglese on {NEXT}, just show me what would change?"
@@ -1300,6 +1360,18 @@ async def test_structured_delivery(
                     if kind is Profile.MOVE
                     else "both"
                     if role == "forbid_move"
+                    else "watch"
+                    if role
+                    in {
+                        "when_absent",
+                        "recheck",
+                        "publish",
+                        "at_most_one",
+                        "private_panel",
+                        "before",
+                        "other",
+                        "unresolved",
+                    }
                     else "query"
                 )
             anchors.append(anchor)
@@ -1308,10 +1380,10 @@ async def test_structured_delivery(
         if live:
             response = await actual(packet)
             # Fixed synthetic probes only. Never log the answer or any quoted fragment.
-            if kind is Profile.MOVE and response.finish == "stop":
+            if kind in (Profile.MOVE, Profile.AVAILABILITY) and response.finish == "stop":
                 parts = json.loads(response.text).get("parts", [])
                 print(  # noqa: T201
-                    "HOME_MOVE_MATCH",
+                    "HOME_MOVE_MATCH" if kind is Profile.MOVE else "HOME_AVAILABILITY_MATCH",
                     len(parts),
                     [
                         tuple(part.get(k) == v for k, v in expected_part.items())
@@ -1328,6 +1400,10 @@ async def test_structured_delivery(
             anchors.pop()
         if case == "preview":
             assert anchors.pop()["role"] == "preview_only"
+        if case == "lost-veto":
+            assert anchors.pop(-2)["role"] == "other"
+        if case == "lost-ban":
+            assert anchors.pop()["role"] == "forbid_move"
         if case == "wrong-target-scope":
             (target_part,) = (a for a in anchors if a["role"] == "target")
             target_part["applies_to"] = "both"
@@ -1423,6 +1499,19 @@ async def test_structured_delivery(
     else:
         monkeypatch.setattr(home, "credential", lambda: "unused")
     async with clients(scene) as (client, other):
+        if busy:
+            from datetime import timedelta
+            from zoneinfo import ZoneInfo
+
+            async with scene.factory.begin() as db:
+                at = await database_clock(db)
+            tomorrow = at.astimezone(ZoneInfo(scene.ctx.effective_zone_id)).date() + timedelta(
+                days=1
+            )
+            preview, _ = await exchange_turn(
+                other, message(f"Crea evento Laboratorio il {tomorrow} alle 15 per 180 minuti")
+            )
+            await exchange_turn(other, message("Confermo", preview), changed=True)
         if case in {"correct", "demoted"}:
             await exchange_turn(other, message("Per Ceramica preferisco 20 minuti nel pomeriggio"))
         prior, _ = await exchange_turn(client, message("Ogni martedì pranzo alle 13"))
@@ -1485,6 +1574,8 @@ async def test_structured_delivery(
                 "no-link": Signal.P2_INVALID,
                 "demoted": Signal.P2_INVALID,
                 "transferred": Signal.P2_INVALID,
+                "lost-veto": Signal.P2_INVALID,
+                "lost-ban": Signal.P2_INVALID,
                 "wrong-target-scope": Signal.P2_INVALID,
                 "lost-condition": Signal.P2_INVALID,
                 "series": Signal.P2_INVALID,
@@ -1546,8 +1637,30 @@ async def test_structured_delivery(
             if case == "preview":
                 assert "Simulazione" in answer
                 assert "Notifiche" not in answer
-            if case in {"availability", "guarded"}:
+            if busy or case in {
+                "availability",
+                "guarded",
+                "monitor",
+                "cancel-monitor",
+                "unclear-monitor",
+            }:
                 assert row.availability_receipt, answer
+                from dante.modules.chat.availability import Historical
+                from dante.modules.chat.contracts import ReadPart
+
+                history = Historical.load(row.availability_receipt)
+                assert isinstance(history.reading, ReadPart)
+                assert history.reading.result == ("NO_WINDOW" if busy else "WINDOW")
+                if busy and case == "monitor":
+                    assert history.offer
+                    assert history.offer.cadence == 15
+                    assert history.offer.minutes == 45
+                    assert history.offer.deadline.hour == 14
+                else:
+                    assert not history.offer
+                if history.conditional:
+                    assert history.conditional.admission != "ACCEPTED"
+                    assert history.conditional.current is None
                 assert not row.timeline_action
                 assert after == before
             elif case in {"preview", "early"}:

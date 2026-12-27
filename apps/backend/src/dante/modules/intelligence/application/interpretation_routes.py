@@ -50,7 +50,13 @@ class Projection:
         return replace(
             self.turn,
             segments=tuple(
-                Segment(chr(97 + i), p.start, p.public, Mode.DIRECT, self.turn.revision)
+                Segment(
+                    chr(97 + i) if i < 26 else f"s{i + 1}",
+                    p.start,
+                    p.public,
+                    Mode.DIRECT,
+                    self.turn.revision,
+                )
                 for i, p in enumerate(self.pieces)
             ),
         )
@@ -193,6 +199,9 @@ _EARLY = re.compile(rf"{_DESTINATION},? {_ACTION} {_TARGET}(?:,? {_FREE.pattern}
 _GUARDS = (
     (native._BAN, Profile.AVAILABILITY, "both"),
     (native._WATCH, Profile.AVAILABILITY, "watch"),
+    (native._OTHER_CONDITION, Profile.AVAILABILITY, "watch"),
+    (native._UNRESOLVED_WATCH, Profile.AVAILABILITY, "watch"),
+    (native._CANCEL, Profile.AVAILABILITY, "watch"),
     (native._SERIES, Profile.MOVE, "change"),
     (native._PREVIEW, Profile.MOVE, "change"),
     (_FREE, Profile.MOVE, "change"),
@@ -292,6 +301,7 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
     required = None
     suffix = []
     condition = ""
+    watch_seen = False
     canonical = ""
     for s in t.segments:
         text = s.text.strip(" \t\r\n.?!;")
@@ -309,7 +319,20 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
                 if scope in {"watch", "followup"} and not profile:
                     return None
                 required = kind
-                pieces.extend(_pieces(guard, start, scope))
+                if scope == "watch":
+                    if (pattern is native._CANCEL) != watch_seen:
+                        return None
+                    watch_seen = True
+                if pattern is native._CANCEL:
+                    pieces.append(
+                        Piece("other", scope, start + pos, guard[0], "[withdraw monitoring]")
+                    )
+                elif pattern in (native._OTHER_CONDITION, native._UNRESOLVED_WATCH):
+                    pieces.append(
+                        Piece("unresolved", scope, start + pos, guard[0], "[unclear monitoring]")
+                    )
+                else:
+                    pieces.extend(_pieces(guard, start, scope))
                 if pattern is _FREE:
                     condition = " " + guard[0]
                 else:
@@ -406,7 +429,10 @@ def build(t: Intake) -> Projection | None:
         return None
     if any(t.text[x.start : x.start + len(x.literal)] != x.literal for x in pieces):
         return None
-    if len({(x.scope, x.role) for x in pieces}) != len(pieces):
+    # C07-03 permits repeated prohibitions. Each occurrence still needs
+    # its own segment and quote. No other duplicate can be silently merged.
+    unique = [(x.scope, x.role) for x in pieces if x.role != "forbid_move"]
+    if len(set(unique)) != len(unique) or len(pieces) > _LIMITS.parts:
         return None
     rebuilt = _rebuild(t, canonical, t.revision)
     if profile is Profile.MOVE and not native.instance_request(rebuilt):
