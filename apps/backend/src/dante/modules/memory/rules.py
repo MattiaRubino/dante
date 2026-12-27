@@ -28,7 +28,7 @@ type Level = tuple[bool, str]
 
 
 def expiry(now: datetime, zone: str) -> datetime:
-    local = now.astimezone(ZoneInfo(zone)).date()
+    local = _instant(now).astimezone(ZoneInfo(zone)).date()
     return local_day_utc_bounds(local + timedelta(days=7 - local.weekday()), zone)[0]
 
 
@@ -230,9 +230,7 @@ def application(
 ) -> Application:
     """Compare half-open instants, including both folds of a repeated civil hour."""
     points = (start, end, valid_from, valid_until)
-    if any(t.utcoffset() is None for t in points):
-        raise ValueError("unresolved_instant")
-    left, right, lower, upper = (t.astimezone(UTC) for t in points)
+    left, right, lower, upper = map(_instant, points)
     if left >= right or lower >= upper:
         raise ValueError("empty_interval")
     return Application(
@@ -240,13 +238,25 @@ def application(
     )
 
 
+def _instant(value: datetime) -> datetime:
+    if value.tzinfo is UTC:
+        return value
+    if value.utcoffset() is None:
+        raise ValueError("unresolved_instant")
+    return value.astimezone(UTC)
+
+
 def upcoming(rows: Iterable[Rule], now: datetime) -> list[Rule]:
     """Expose just the latest confirmed version at each future boundary per field."""
+    now = _instant(now)
     result: dict[tuple[datetime, str], Rule] = {}
     for row in rows:
-        if row.weekly or row.disposition != "SET" or not row.confirmed_at <= now < row.since_at:
+        if row.weekly or row.disposition != "SET":
             continue
-        key = (row.since_at, row.dimension)
+        since = _instant(row.since_at)
+        if not _instant(row.confirmed_at) <= now < since:
+            continue
+        key = (since, row.dimension)
         if key not in result or row.generation > result[key].generation:
             result[key] = row
     return [result[k] for k in sorted(result)]
@@ -255,73 +265,99 @@ def upcoming(rows: Iterable[Rule], now: datetime) -> list[Rule]:
 def _precedence(row: Rule) -> tuple[datetime, int]:
     # An immediate edit today does not cancel a separately agreed future
     # change. Retrospective corrections retain their time of knowledge.
-    return max(row.since_at, row.confirmed_at), row.generation
+    return max(_instant(row.since_at), _instant(row.confirmed_at)), row.generation
+
+
+def _apply(row: Rule, current: dict[Level, Rule], bans: dict[Band, Rule]) -> None:
+    if row.disposition == "EXCLUDE":
+        for band in BANDS:
+            if row.period == band and row.dimension == "exclude_" + band:
+                if band not in bans or _precedence(row) > _precedence(bans[band]):
+                    bans[band] = row
+                return
+        raise ValueError("invalid_exclusion")
+    key = (row.weekly, row.dimension)
+    if key not in current or _precedence(row) > _precedence(current[key]):
+        current[key] = row
+
+
+def _state(
+    rows: Iterable[Rule], at: datetime, known: datetime
+) -> tuple[dict[Level, Rule], dict[Band, Rule]]:
+    at, known = _instant(at), _instant(known)
+    current: dict[Level, Rule] = {}
+    bans: dict[Band, Rule] = {}
+    for r in rows:
+        if _instant(r.confirmed_at) <= known and _instant(r.since_at) <= at:
+            _apply(r, current, bans)
+    return current, bans
+
+
+def _active(row: Rule | None, at: datetime) -> bool:
+    return row is not None and (row.ends_at is None or at < _instant(row.ends_at))
 
 
 def layers(rows: Iterable[Rule], at: datetime, known: datetime) -> dict[Level, Rule]:
     """Only for a single authorized target. An expired replacement never restores an old exception."""
-    current: dict[Level, Rule] = {}
-    for r in rows:
-        if r.disposition == "EXCLUDE":
-            continue
-        key = (r.weekly, r.dimension)
-        if (
-            r.confirmed_at <= known
-            and r.since_at <= at
-            and (key not in current or _precedence(r) > _precedence(current[key]))
-        ):
-            current[key] = r
-    return {k: v for k, v in current.items() if v.ends_at is None or at < v.ends_at}
+    at = _instant(at)
+    current, _ = _state(rows, at, known)
+    return {k: v for k, v in current.items() if _active(v, at)}
 
 
 def exclusions(rows: Iterable[Rule], at: datetime, known: datetime) -> dict[Band, Rule]:
-    active: dict[Band, Rule] = {}
-    for row in rows:
-        if row.disposition != "EXCLUDE" or row.confirmed_at > known or row.since_at > at:
-            continue
-        for band in BANDS:
-            if row.period == band and row.dimension == "exclude_" + band:
-                active[band] = row
-                break
-        else:
-            raise ValueError("invalid_exclusion")
-    return active
+    at = _instant(at)
+    _, bans = _state(rows, at, known)
+    return {k: v for k, v in bans.items() if _active(v, at)}
+
+
+def _resolution(at: datetime, current: dict[Level, Rule], bans: dict[Band, Rule]) -> Resolution:
+    def pick(dimension: Dimension) -> Rule | None:
+        # A mask is a decision, not a missing value.
+        for weekly in (True, False):
+            row = current.get((weekly, dimension))
+            if _active(row, at):
+                return row
+        return None
+
+    period = pick("period")
+    if period and any(period.period == band and _active(row, at) for band, row in bans.items()):
+        period = None
+    return Resolution(pick("minutes"), period)
 
 
 def resolve(rows: Iterable[Rule], at: datetime, known: datetime) -> Resolution:
-    material = list(rows)
-    available = layers(material, at, known)
-
-    def pick(dimension: Dimension) -> Rule | None:
-        # A mask is a decision, not a missing value.
-        return available.get((True, dimension), available.get((False, dimension)))
-
-    period = pick("period")
-    if period and period.period in exclusions(material, at, known):
-        period = None
-    return Resolution(pick("minutes"), period)
+    at = _instant(at)
+    return _resolution(at, *_state(rows, at, known))
 
 
 def segments(
     rows: list[Rule], start: datetime, end: datetime, known: datetime
 ) -> list[tuple[datetime, datetime, Resolution]]:
+    """One sweep of the effective-time boundaries at a fixed knowledge cut."""
+    start, end, known = _instant(start), _instant(end), _instant(known)
     if end <= start:
         raise ValueError("empty_interval")
-    edges = sorted(
-        {start, end}
-        | {
-            x
-            for r in rows
-            if r.confirmed_at <= known
-            for x in (r.since_at, r.ends_at)
-            if x and start < x < end
-        }
-    )
+    changes: dict[datetime, list[Rule]] = {start: [], end: []}
+    for row in rows:
+        if _instant(row.confirmed_at) > known:
+            continue
+        since = _instant(row.since_at)
+        if since >= end:
+            continue
+        changes.setdefault(max(since, start), []).append(row)
+        if row.ends_at is not None:
+            until = _instant(row.ends_at)
+            if start < until < end:
+                changes.setdefault(until, [])
+    current: dict[Level, Rule] = {}
+    bans: dict[Band, Rule] = {}
     result: list[tuple[datetime, datetime, Resolution]] = []
-    for left, right in pairwise(edges):
-        current = resolve(rows, left, known)
-        if result and result[-1][2] == current:
-            result[-1] = (result[-1][0], right, current)
+    for left, right in pairwise(sorted(changes)):
+        for row in changes[left]:
+            _apply(row, current, bans)
+        value = _resolution(left, current, bans)
+        if result and result[-1][2] == value:
+            result[-1] = (result[-1][0], right, value)
         else:
-            result.append((left, right, current))
+            result.append((left, right, value))
     return result

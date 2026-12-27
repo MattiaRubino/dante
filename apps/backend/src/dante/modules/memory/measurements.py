@@ -16,7 +16,7 @@ from dante.modules.intelligence.application.criteria import Reading, cumulative
 from dante.modules.intelligence.application.estimates import utc
 from dante.modules.temporal.home_read_plan import prepare_home_read
 
-from .contributions import Field, Scope, Stage, ToolGrant, require_scope
+from .contributions import Field, Scope, Stage, ToolGrant, authorized_scope
 
 
 class Mode(StrEnum):
@@ -280,6 +280,7 @@ async def objective_quantity(
     objective: UUID,
     unit: Unit,
     *,
+    idle: int,
     parts: Reader | None = None,
 ) -> ObjectiveQuantity | None:
     """Resolve the actual native observation before comparing owner-certified parts.
@@ -287,48 +288,48 @@ async def objective_quantity(
     Only server-owned unit mappings may be supplied. A different threshold
     is a separate calculation and cannot edit an accepted objective.
     """
-    await require_scope(db, ctx, scope)
-    await prepare_home_read(db)
-    row = (
-        await db.execute(
-            text("""
-        SELECT observation_ref,evaluation_state_ref,observed_numeric,unit_code,assessment_code
-        FROM dante.list_self_temporal_objectives(:actor,:kind,:subject)
-        WHERE objective_ref=:objective AND result_kind='quantity'
-    """),
-            {"actor": scope.person, "kind": kind, "subject": subject, "objective": objective},
+    async with authorized_scope(db, ctx, scope, idle=idle):
+        await prepare_home_read(db)
+        row = (
+            await db.execute(
+                text("""
+            SELECT observation_ref,evaluation_state_ref,observed_numeric,unit_code,assessment_code
+            FROM dante.list_self_temporal_objectives(:actor,:kind,:subject)
+            WHERE objective_ref=:objective AND result_kind='quantity'
+        """),
+                {"actor": scope.person, "kind": kind, "subject": subject, "objective": objective},
+            )
+        ).one_or_none()
+        if (
+            not row
+            or row.observed_numeric is None
+            or not row.observation_ref
+            or not row.evaluation_state_ref
+        ):
+            return None
+        if row.unit_code != unit.code:
+            raise ValueError("incompatible measurement")
+        result = parts.finish() if parts else None
+        if result and (
+            result.snapshot.scope != scope
+            or result.snapshot.definition.mode is not Mode.COMPONENTS
+            or result.episodes != frozenset({subject})
+            or result.snapshot.definition.semantic != objective
+            or result.snapshot.execution != row.observation_ref
+            or result.snapshot.definition.unit.dimension != unit.dimension
+        ):
+            raise PermissionError("unrelated objective")
+        return ObjectiveQuantity(
+            objective,
+            row.observation_ref,
+            row.evaluation_state_ref,
+            row.assessment_code,
+            unit,
+            Fraction(row.observed_numeric),
+            result,
+            scope,
+            subject,
         )
-    ).one_or_none()
-    if (
-        not row
-        or row.observed_numeric is None
-        or not row.observation_ref
-        or not row.evaluation_state_ref
-    ):
-        return None
-    if row.unit_code != unit.code:
-        raise ValueError("incompatible measurement")
-    result = parts.finish() if parts else None
-    if result and (
-        result.snapshot.scope != scope
-        or result.snapshot.definition.mode is not Mode.COMPONENTS
-        or result.episodes != frozenset({subject})
-        or result.snapshot.definition.semantic != objective
-        or result.snapshot.execution != row.observation_ref
-        or result.snapshot.definition.unit.dimension != unit.dimension
-    ):
-        raise PermissionError("unrelated objective")
-    return ObjectiveQuantity(
-        objective,
-        row.observation_ref,
-        row.evaluation_state_ref,
-        row.assessment_code,
-        unit,
-        Fraction(row.observed_numeric),
-        result,
-        scope,
-        subject,
-    )
 
 
 @dataclass(frozen=True, slots=True, repr=False)

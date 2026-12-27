@@ -1022,7 +1022,11 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
     scope = c.Scope(uuid7(), uuid7(), 4, uuid7())
     column = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PERFORMED, "seconds")
     grant = c.ToolGrant(scope, frozenset({column}))
-    sample = c.Sample(column, uuid7(), uuid7(), uuid7(), scope.person, scope.person, 95)
+    key = c.SampleKey(uuid7(), uuid7(), uuid7(), uuid7(), uuid7())
+    sample = c.Sample(column, key, scope.person, scope.person, 95)
+
+    def current(scope_: c.Scope, field: c.Field, requested: c.SampleKey) -> bool:
+        return (scope_, field, requested) == (scope, column, key)
 
     def denied(bound: c.Scope, definition: c.Field) -> c.Sample:
         raise AssertionError("unauthorized producer access")
@@ -1033,22 +1037,55 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
         replace(scope, work=uuid7()),
         replace(scope, account=uuid7()),
     ):
-        assert c.tool(other_scope, column, denied, grant=grant) is None
-    assert c.tool(scope, column, denied, grant=c.ToolGrant(scope, frozenset())) is None
+        assert (
+            c.tool(other_scope, column, denied, expected=key, current=current, grant=grant) is None
+        )
+    assert (
+        c.tool(
+            scope,
+            column,
+            denied,
+            expected=key,
+            current=current,
+            grant=c.ToolGrant(scope, frozenset()),
+        )
+        is None
+    )
     for field in (
         replace(column, field=uuid7()),
         replace(column, version=uuid7()),
         replace(column, stage=c.Stage.PLAN),
     ):
-        assert c.tool(scope, field, denied, grant=grant) is None
+        assert c.tool(scope, field, denied, expected=key, current=current, grant=grant) is None
     for field in (replace(column, unit="untyped"), replace(column, stage=c.Stage.PREFERENCE)):
-        assert c.tool(scope, field, denied, grant=c.ToolGrant(scope, frozenset({field}))) is None
+        assert (
+            c.tool(
+                scope,
+                field,
+                denied,
+                expected=key,
+                current=current,
+                grant=c.ToolGrant(scope, frozenset({field})),
+            )
+            is None
+        )
 
     def collect(value: c.Sample | None) -> c.Duration | None:
-        return c.tool(scope, column, lambda bound, definition: value, grant=grant)
+        return c.tool(
+            scope,
+            column,
+            lambda bound, definition: value,
+            expected=key,
+            current=current,
+            grant=grant,
+        )
 
     for wrong in (
         None,
+        *(
+            replace(sample, key=replace(key, **{k: uuid7()}))
+            for k in ("incarnation", "slot", "execution", "row", "revision")
+        ),
         replace(sample, value=-1),
         replace(sample, value=2**80),
         replace(sample, author=uuid7()),
@@ -1062,10 +1099,52 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
     assert evidence.amount == timedelta(seconds=95)
     assert not c.practice(scope, (evidence,))
     assert c.distinct(scope, (evidence, evidence)) == (evidence,)
-    changed = collect(replace(sample, revision=uuid7()))
-    assert changed
-    with pytest.raises(ValueError, match="conflicting"):
-        c.distinct(scope, (evidence, changed))
+    assert (
+        c.tool(scope, column, denied, grant=grant, expected=key, current=lambda *_: False) is None
+    )
+    valid = iter([True, False])
+    assert (
+        c.tool(
+            scope,
+            column,
+            lambda *_: sample,
+            grant=grant,
+            expected=key,
+            current=lambda *_: next(valid),
+        )
+        is None
+    )
+    for new in (
+        replace(key, revision=uuid7()),
+        replace(key, incarnation=uuid7()),
+        replace(key, slot=uuid7()),
+        replace(key, execution=uuid7()),
+    ):
+        changed = c.tool(
+            scope,
+            column,
+            lambda *_, k=new: replace(sample, key=k),
+            grant=grant,
+            expected=new,
+            current=lambda *_: True,
+        )
+        assert changed
+        if new.revision != key.revision:
+            with pytest.raises(ValueError, match="conflicting"):
+                c.distinct(scope, (evidence, changed))
+        else:
+            assert len(c.distinct(scope, (evidence, changed))) == 2
+    other = replace(column, tool=uuid7())
+    independent = c.tool(
+        scope,
+        other,
+        lambda *_: replace(sample, definition=other),
+        grant=c.ToolGrant(scope, frozenset({other})),
+        expected=key,
+        current=lambda *_: True,
+    )
+    assert independent
+    assert len(c.distinct(scope, (evidence, independent))) == 2
 
 
 @pytest.mark.parametrize(
@@ -1197,3 +1276,93 @@ def test_series_period_is_a_soft_start_preference_while_duration_must_fit() -> N
     masked = select_slot(free, rows, replace(query, minutes=44), START, zone)
     assert masked
     assert masked.start == START
+
+
+@pytest.mark.parametrize(
+    ("zone", "stamp"),
+    [
+        ("Europe/Rome", "2027-10-31T02:25"),
+        ("America/New_York", "2027-11-07T01:15"),
+        ("Australia/Lord_Howe", "2027-04-04T01:40"),
+    ],
+)
+def test_repeated_clock_is_two_different_effective_and_knowledge_instants(
+    zone: str, stamp: str
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.memory.rules import exclusions, upcoming
+
+    a = datetime.fromisoformat(stamp).replace(tzinfo=ZoneInfo(zone))
+    b = a.replace(fold=1)
+    first, second = a.astimezone(UTC), b.astimezone(UTC)
+    assert first < second
+    begin, end = first - DAY, second + DAY
+
+    def planned(t: datetime, version: int) -> Rule:
+        return Rule(
+            weekly=False,
+            dimension="minutes",
+            generation=version,
+            disposition="SET",
+            minutes=10 * version,
+            since_at=t,
+            confirmed_at=begin,
+        )
+
+    one, two = planned(a, 1), planned(b, 2)
+    back = planned(a, 3)
+    back.confirmed_at = b
+    ban = Rule(
+        weekly=False,
+        dimension="exclude_evening",
+        generation=4,
+        disposition="EXCLUDE",
+        period="evening",
+        since_at=b,
+        confirmed_at=b,
+    )
+    assert upcoming([two, one], begin) == [one, two]
+    assert upcoming([two, one], a) == [two]
+    assert not exclusions([ban], a, b)
+    assert not exclusions([ban], b, a)
+    assert exclusions([ban], b, b) == {"evening": ban}
+    for rows in ([back, two, one], [one, two, back]):
+        assert resolve(rows, a, a).minutes is one
+        assert resolve(rows, b, a).minutes is two
+        assert resolve(rows, a, b).minutes is back
+        assert segments(rows, a, b, a) == [(first, second, resolve(rows, first, first))]
+        assert [(x, y, r.minutes) for x, y, r in segments(rows, begin, end, a)] == [
+            (begin, first, None),
+            (first, second, one),
+            (second, end, two),
+        ]
+    with pytest.raises(ValueError, match="unresolved_instant"):
+        resolve([one], a.replace(tzinfo=None), b)
+
+
+def test_segments_agree_with_point_reads_across_overrides_and_long_histories() -> None:
+    step = timedelta(minutes=1)
+    rows = [
+        Rule(
+            weekly=i % 4 == 0,
+            dimension="minutes",
+            disposition="SET",
+            minutes=10 + i % 60,
+            generation=i + 1,
+            since_at=START + i * step,
+            confirmed_at=START + (i * 3 % 97) * step,
+            ends_at=START + (i + 2) * step if i % 4 == 0 else None,
+        )
+        for i in range(160)
+    ]
+    for known in (START, START + 43 * step, START + DAY):
+        pieces = segments(rows[::-1], START, START + 170 * step, known)
+        assert pieces[0][0] == START
+        assert pieces[-1][1] == START + 170 * step
+        edge = START
+        for left, right, value in pieces:
+            assert edge == left
+            while edge < right:
+                assert value == resolve(rows, edge, known)
+                edge += step

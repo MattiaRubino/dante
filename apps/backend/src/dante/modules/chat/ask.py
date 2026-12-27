@@ -61,7 +61,7 @@ _READS = {
 
 
 def parse_ask(
-    question: str, today: date, prior: date | None, *, prior_kind: str = "agenda"
+    question: str, today: date, prior: date | None, *, prior_kind: str | None = "agenda"
 ) -> Ask | None:
     text, allow_preferences = read_scope(question)
     if len(text) > 240:

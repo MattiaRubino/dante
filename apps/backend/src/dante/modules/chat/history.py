@@ -492,11 +492,13 @@ async def window(
             binding = presentation.stored(head.presentation_state)
             scope, month = binding.activity_time, binding.recorded_month
             if bool(scope) != bool(month):
-                async with private_read(db, ctx, idle, head.turn_ref, ReadOperation.SESSIONS):
+                async with private_read(
+                    db, ctx, idle, head.turn_ref, ReadOperation.SESSIONS
+                ) as grant:
                     it = head.request_language == "it"
                     if scope:
                         brief, activity_options = await activity_time.project(
-                            db, ctx, scope, it, datetime.now(UTC)
+                            db, ctx, scope, it, datetime.now(UTC), work=head.turn_ref, access=grant
                         )
                     elif month and month.day == 1:
                         brief = await facts.answer(

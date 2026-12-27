@@ -190,3 +190,73 @@ def test_withdrawal_fences_rebuild_and_removes_only_the_unsupported_link() -> No
         project((a, b, c), ab, replace(ab, right=c.key))
     with pytest.raises(ValueError, match="veto"):
         project((a, b, c), replace(ab, same=False, proofs=frozenset()))
+
+
+@pytest.mark.parametrize("kind", list(Kind))
+def test_reference_use_binds_role_time_population_and_choice_before_ranking(kind: Kind) -> None:
+    from datetime import UTC, datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.memory.source_identity import Choice, Eligibility, Inquiry, Outcome
+
+    early = datetime(2027, 10, 31, 2, 20, tzinfo=ZoneInfo("Europe/Rome"))
+    late = early.replace(fold=1)
+    first, second, hidden = (card("Caffè", kind) for _ in range(3))
+    request = Inquiry(CUT, uuid7(), uuid7(), early, frozenset({kind}))
+
+    def allow(row: Card) -> Eligibility:
+        return Eligibility(CUT, row.key, row.revision, SCOPE.person, request.role, early, late)
+
+    grants = tuple(allow(r) for r in (first, second))
+    refs = project((first, second, hidden), edge(first, second))
+    unknown = refs.resolve(request, grants, direct=frozenset({hidden.key}), limit=3)
+    assert unknown.outcome is Outcome.UNKNOWN
+    assert unknown == refs.resolve(
+        request, grants, direct=frozenset({card("X", kind).key}), limit=3
+    )
+    for wrong in (
+        replace(allow(hidden), role=uuid7()),
+        replace(allow(hidden), person=uuid7()),
+        replace(allow(hidden), revision=uuid7()),
+        replace(allow(hidden), cut=replace(CUT, purpose=uuid7())),
+        replace(allow(hidden), start=late, end=late.astimezone(UTC) + timedelta(days=1)),
+    ):
+        result = refs.resolve(request, (*grants, wrong), label="CAFFE", limit=4)
+        assert result.outcome is Outcome.AMBIGUOUS
+        assert {k for k, _ in result.options} == {first.key, second.key}
+        assert result.target is None
+    limited = refs.resolve(request, grants, label="caffè", limit=1)
+    assert not limited.complete
+    assert limited.target is None
+    offered = refs.resolve(request, grants, label="caffè", limit=2)
+    assert offered == refs.resolve(request, grants[::-1], label="caffè", limit=2)
+    choice = Choice(offered, second.key)
+    chosen = refs.resolve(request, grants, label="caffè", choice=choice, limit=2)
+    assert chosen.target == (second.key, second.revision)
+    assert chosen.outcome is Outcome.TURN
+    for changed in (
+        replace(request, at=late),
+        replace(request, role=uuid7()),
+        replace(request, mention=uuid7()),
+    ):
+        assert refs.resolve(changed, grants, label="caffè", choice=choice, limit=2).target is None
+    assert refs.resolve(request, grants[:1], label="caffè", choice=choice, limit=2).target is None
+    assert refs.resolve(request, grants[:1], label="caffè", limit=2).target is None
+    assert (
+        refs.resolve(
+            request, grants, choice=Choice(limited, limited.options[0][0]), label="caffè", limit=1
+        ).target
+        is None
+    )
+    direct = refs.resolve(request, grants, direct=frozenset({first.key}), limit=2)
+    assert direct.outcome is Outcome.DIRECT
+    assert direct.target == (first.key, first.revision)
+    combined = frozenset({first.key, second.key})
+    assert refs.resolve(request, grants, direct=combined, limit=2).outcome is Outcome.RECONCILED
+    split = project((first, second))
+    assert split.resolve(request, grants, direct=combined, limit=2).outcome is Outcome.INCOMPATIBLE
+    # Inaccessible intermediaries must not be used to connect the two endpoints.
+    bridge = project((first, hidden, second), edge(first, hidden), edge(hidden, second))
+    assert bridge.resolve(request, grants, direct=combined, limit=2).outcome is Outcome.INCOMPATIBLE
+    with pytest.raises(ValueError, match="naive clock"):
+        replace(request, at=early.replace(tzinfo=None))

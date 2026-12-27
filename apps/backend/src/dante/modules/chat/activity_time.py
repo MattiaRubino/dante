@@ -1,7 +1,7 @@
 """Keep one Activity and one Routine distinct. Never total namesakes."""
 
 import re
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from hashlib import sha256
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -13,6 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.estimates import Span, minutes
+from dante.modules.intelligence.application.private_read import (
+    PrivateRead,
+    Projection,
+    ReadDecision,
+    ReadOperation,
+)
+from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDecisionOutcome
 from dante.modules.temporal import series_progress
 from dante.modules.temporal.availability_guard import lock_roots
 from dante.modules.temporal.occurrence import (
@@ -20,7 +27,7 @@ from dante.modules.temporal.occurrence import (
     OccurrencePersistenceError,
     OccurrenceSourceNotFoundError,
 )
-from dante.modules.temporal.recording_evidence import measure, recordings
+from dante.modules.temporal.recording_evidence import recorded_window, recordings
 from dante.modules.temporal.recurring_series_reconciliation import MAX_SERIES_INVENTORY
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.titles import title_expression
@@ -242,9 +249,40 @@ async def select_option(
 
 
 async def project(
-    db: AsyncSession, ctx: DanteContext, scope: Scope, it: bool, now: datetime
+    db: AsyncSession,
+    ctx: DanteContext,
+    scope: Scope,
+    it: bool,
+    now: datetime,
+    *,
+    work: UUID,
+    access: ReadDecision,
 ) -> tuple[str, list[str] | None]:
-    await lock_roots(db, ctx.self_person_ref)
+    # The outer private_read performs the live publication check. Bind this
+    # individual use before even resolving the title or the number of matches.
+    expected = PrivateRead(
+        work,
+        ReadOperation.SESSIONS,
+        ctx.principal.account_ref,
+        ctx.principal.auth_session_ref,
+        ctx.self_person_ref,
+        ctx.self_person_ref,
+    )
+    if (
+        access.request != expected
+        or access.request.operation is not ReadOperation.SESSIONS
+        or type(access.request.policy_revision) is not int
+        or access.boundary is not PolicyBoundary.CONTEXT_EXPOSURE
+        or access.outcome is not PolicyDecisionOutcome.ALLOW
+        or not access.sources
+        or not all(s.permits(Projection.DETAIL) for s in access.sources)
+        or access.valid_until is None
+        # Temporal as-of may be historical or simulated. Only the server
+        # clock determines whether this interactive authorization is live.
+        or not access.evaluated_at <= datetime.now(UTC) < access.valid_until
+    ):
+        return unavailable(it), None
+    (root,) = await lock_roots(db, ctx.self_person_ref)
     zone = ctx.effective_zone_id
     month = scope.month
     start, _ = local_day_utc_bounds(month, zone)
@@ -309,12 +347,14 @@ async def project(
         cut = await recordings(
             db, ctx, frozenset({scope.chosen}), max_attempts=MAX_SERIES_INVENTORY
         )
-        measured = measure(cut, start, end, now)
+        if cut.root != root or cut.attempts.keys() != {scope.chosen}:
+            return unavailable(it), None
+        measured = recorded_window(cut, start, end, now)
     except PermissionError, ValueError:
         return unavailable(it), None
     opened = measured.opened
     completed = measured.closed
-    total, seconds = elapsed(measured.intervals)
+    total, seconds = divmod(measured.active // timedelta(seconds=1), 60)
     period = f"{month:%Y-%m} · {zone}"
     if not completed:
         message = "Nessuna sessione conclusa registrata" if it else "No completed sessions recorded"

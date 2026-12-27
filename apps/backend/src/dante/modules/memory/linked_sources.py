@@ -39,23 +39,24 @@ async def execution(
     scope: c.Scope,
     link: Assignment,
     *,
+    idle: int,
     current: Callable[[Assignment], bool],
 ) -> Execution | None:
     """The owner attests the version actually assigned, not the current template.
 
     Re-read even on replay. A correction changes native evidence, never the assignment.
     """
-    await c.require_scope(db, ctx, scope)
-    if link.scope != scope or current(link) is not True:
-        raise PermissionError("unavailable assignment")
-    cut = await recordings(db, ctx, frozenset({link.activity}))
-    rows = c.sessions(scope, cut, link.activity)
-    if current(link) is not True:
-        raise PermissionError("withdrawn assignment")
-    for row in rows:
-        if row.root == (link.session,) and row.stage is c.Stage.PERFORMED:
-            return Execution(link, row)
-    return None
+    async with c.authorized_scope(db, ctx, scope, idle=idle):
+        if link.scope != scope or current(link) is not True:
+            raise PermissionError("unavailable assignment")
+        cut = await recordings(db, ctx, frozenset({link.activity}))
+        rows = c.sessions(scope, cut, link.activity)
+        if current(link) is not True:
+            raise PermissionError("withdrawn assignment")
+        for row in rows:
+            if row.root == (link.session,) and row.stage is c.Stage.PERFORMED:
+                return Execution(link, row)
+        return None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -83,17 +84,18 @@ async def checkpoint(
     scope: c.Scope,
     step: Milestone,
     *,
+    idle: int,
     event: UUID | None,
     current: Callable[[Milestone, UUID | None], bool],
 ) -> Checkpoint:
     """An appointment may supply context, never a milestone, date or skill."""
-    await c.require_scope(db, ctx, scope)
-    if step.scope != scope or current(step, event) is not True:
-        raise PermissionError("unavailable checkpoint")
-    context = await c.participation(db, ctx, scope, event) if event else None
-    if current(step, event) is not True:
-        raise PermissionError("withdrawn checkpoint")
-    return Checkpoint(step, event, context)
+    async with c.authorized_scope(db, ctx, scope, idle=idle):
+        if step.scope != scope or current(step, event) is not True:
+            raise PermissionError("unavailable checkpoint")
+        context = await c.participation(db, ctx, scope, event, idle=idle) if event else None
+        if current(step, event) is not True:
+            raise PermissionError("withdrawn checkpoint")
+        return Checkpoint(step, event, context)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -143,16 +145,16 @@ async def protected_point(
     async def read(
         session: AsyncSession, context: DanteContext, request: protected.Proposal
     ) -> protected.Snapshot | None:
-        await c.require_scope(session, context, scope)
-        if current(point) is not True:
-            return None
-        return protected.Snapshot(
-            scope.account,
-            scope.person,
-            request,
-            True,
-            (protected.Episode("point", point.at, None, "unproven"),),
-        )
+        async with c.authorized_scope(session, context, scope, idle=idle):
+            if current(point) is not True:
+                return None
+            return protected.Snapshot(
+                scope.account,
+                scope.person,
+                request,
+                True,
+                (protected.Episode("point", point.at, None, "unproven"),),
+            )
 
     result = await protected.assess(
         db, ctx, idle, proposal, purpose=purpose, recipient=recipient, read=read

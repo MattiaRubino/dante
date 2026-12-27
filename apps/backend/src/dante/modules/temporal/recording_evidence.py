@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
+from dante.platform.time import covered_duration
 
 from .availability_guard import Root, lock_roots
 from .execution_window import SessionPanelPauseRange
@@ -33,6 +34,15 @@ class Recordings:
     attempts: dict[UUID, list[Attempt]] = field(repr=False)
     skipped: frozenset[UUID]
     partial_marks: frozenset[UUID] = frozenset()
+
+    def covers_targets(self) -> bool:
+        targets = self.attempts.keys()
+        return (
+            len(targets) == len(self.versions)
+            and targets == {ref for ref, _ in self.versions}
+            and self.skipped <= targets
+            and self.partial_marks <= targets
+        )
 
 
 async def recordings(
@@ -196,11 +206,11 @@ def measure_pages(
             basis = version
         elif basis != version:
             raise ValueError("changed recording basis")
-        if len(cut.attempts) != len(cut.versions) or cut.attempts.keys() != {
-            ref for ref, _ in cut.versions
-        }:
+        if not cut.covers_targets():
             raise ValueError("incomplete recording scope")
         for ref, attempts in cut.attempts.items():
+            if attempts and ref in cut.skipped:
+                raise ValueError("inconsistent attempt")
             for attempt in attempts:
                 if attempt.session in seen:
                     old_ref, previous = seen[attempt.session]
@@ -226,8 +236,44 @@ def measure_pages(
                     if not edge <= a <= b <= stopped:
                         raise ValueError("invalid active interval")
                     edge = b
-                    if a < end and b > start:
+                    if a < b and a < end and b > start:
                         spans.append((max(a, start), min(b, end)))
     if cursor != end:
         raise ValueError("incomplete recording coverage")
     return TimeSlice(tuple(spans), closed, opened)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class RecordedWindow:
+    """Authorized internal result, valid only under the caller's current root lock."""
+
+    root: Root
+    versions: tuple[tuple[UUID, str], ...]
+    start: datetime
+    end: datetime
+    as_of: datetime
+    active: timedelta
+    closed: int
+    opened: int
+
+    @property
+    def final(self) -> timedelta | None:
+        """A total over all attempts cannot be final while an attempt is open."""
+        return None if self.opened else self.active
+
+
+def recorded_window(
+    cut: Recordings, start: datetime, end: datetime, now: datetime
+) -> RecordedWindow:
+    """Keep provenance through local use. Do not retain or publish raw intervals."""
+    sample = measure(cut, start, end, now)
+    return RecordedWindow(
+        cut.root,
+        cut.versions,
+        _instant(start),
+        _instant(end),
+        _instant(now),
+        covered_duration(sample.intervals),
+        sample.closed,
+        sample.opened,
+    )

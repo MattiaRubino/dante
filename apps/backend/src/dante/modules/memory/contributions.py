@@ -4,7 +4,8 @@ A quantity is not an identity. Keep production, classification and the
 owner's subsequent permission to use a result separate. No write port.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
@@ -15,11 +16,17 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.chat.access import require_interactive
 from dante.modules.intelligence.application.estimates import Span, utc
 from dante.modules.intelligence.application.timeline_intent import parse
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.modules.temporal.availability import Basis
-from dante.modules.temporal.recording_evidence import Attempt, Recordings, measure
+from dante.modules.temporal.recording_evidence import (
+    Attempt,
+    RecordedWindow,
+    Recordings,
+    recorded_window,
+)
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -95,11 +102,25 @@ class ToolGrant:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class SampleKey:
+    row: UUID
+    incarnation: UUID
+    execution: UUID
+    slot: UUID
+    revision: UUID
+
+    def __post_init__(self) -> None:
+        if not all(
+            isinstance(v, UUID)
+            for v in (self.row, self.incarnation, self.execution, self.slot, self.revision)
+        ):
+            raise ValueError("invalid measurement reference")
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class Sample:
     definition: Field
-    row: UUID
-    revision: UUID
-    execution: UUID
+    key: SampleKey
     author: UUID
     subject: UUID
     value: int
@@ -206,40 +227,62 @@ def planned(scope: Scope, source: Schedule) -> Duration | None:
     )
 
 
-def sessions(scope: Scope, cut: Recordings, activity: UUID) -> tuple[Duration, ...]:
-    """Only take current attempts from the owner's authenticated cut."""
-    if (
-        cut.root.person != scope.person
-        or activity not in cut.attempts
-        or not any(ref == activity for ref, _ in cut.versions)
-    ):
+def _session(activity: UUID, row: Attempt) -> tuple[Session, timedelta | None]:
+    """Normalize once. Python's wall-clock equality can hide a changed fold."""
+    begin = utc(row.start)
+    if row.end is None:
+        if row.active:
+            raise ValueError("open measurement")
+        return Session(
+            activity, Attempt(row.session, row.schedule, row.revision, begin, None, ())
+        ), None
+    end = utc(row.end)
+    if end <= begin or not row.active:
+        raise ValueError("missing recording")
+    amount = timedelta()
+    left = begin
+    active = []
+    for a, b in row.active:
+        a, b = utc(a), utc(b)
+        if not left <= a <= b <= end:
+            raise ValueError("invalid active interval")
+        # Pauses touching an edge can leave an empty interval.
+        if a < b:
+            active.append((a, b))
+            amount += b - a
+        left = b
+    attempt = Attempt(row.session, row.schedule, row.revision, begin, end, tuple(active))
+    return Session(activity, attempt), amount
+
+
+def session_groups(scope: Scope, cut: Recordings) -> dict[UUID, tuple[Duration, ...]]:
+    """One linear pass across opportunities. A session has one native activity."""
+    if cut.root.person != scope.person or not cut.covers_targets():
         raise PermissionError("missing recording basis")
-    result = []
-    for row in cut.attempts[activity]:
-        origin = Session(activity, row)
-        if row.end is None:
-            if row.active:
-                raise ValueError("open measurement")
-            result.append(
-                Duration(scope, origin, (row.session,), row.revision, Stage.OPEN, None, Use.NATIVE)
+    groups: dict[UUID, list[Duration]] = {ref: [] for ref in cut.attempts}
+    seen: dict[UUID, Session] = {}
+    for ref, attempts in cut.attempts.items():
+        if attempts and ref in cut.skipped:
+            raise ValueError("inconsistent attempt")
+        for row in attempts:
+            source, amount = _session(ref, row)
+            if row.session in seen:
+                if seen[row.session] != source:
+                    raise ValueError("conflicting attempt")
+                continue
+            seen[row.session] = source
+            stage = Stage.OPEN if amount is None else Stage.PERFORMED
+            groups[ref].append(
+                Duration(scope, source, (row.session,), row.revision, stage, amount, Use.NATIVE)
             )
-            continue
-        left = utc(row.start)
-        end = utc(row.end)
-        if end <= left or not row.active:
-            raise ValueError("missing recording")
-        amount = timedelta()
-        for a, b in row.active:
-            if not left <= utc(a) <= utc(b) <= end:
-                raise ValueError("invalid active interval")
-            amount += utc(b) - utc(a)
-            left = utc(b)
-        result.append(
-            Duration(
-                scope, origin, (row.session,), row.revision, Stage.PERFORMED, amount, Use.NATIVE
-            )
-        )
-    return distinct(scope, result)
+    return {ref: tuple(values) for ref, values in groups.items()}
+
+
+def sessions(scope: Scope, cut: Recordings, activity: UUID) -> tuple[Duration, ...]:
+    """Read only the requested activity after validating the cut as a whole."""
+    if activity not in cut.attempts:
+        raise PermissionError("missing recording basis")
+    return session_groups(scope, cut)[activity]
 
 
 def tool(
@@ -248,6 +291,8 @@ def tool(
     read: Callable[[Scope, Field], Sample | None],
     *,
     grant: ToolGrant,
+    expected: SampleKey,
+    current: Callable[[Scope, Field, SampleKey], bool],
 ) -> Duration | None:
     """Trusted owner callback, no default source, connector or inference rights."""
     if (
@@ -255,12 +300,14 @@ def tool(
         or definition not in grant.fields
         or definition.stage not in {Stage.PLAN, Stage.PERFORMED}
         or definition.unit not in {"minutes", "seconds"}
+        or current(scope, definition, expected) is not True
     ):
         return None
     sample = read(scope, definition)
     if (
         not sample
         or sample.definition != definition
+        or sample.key != expected
         or sample.subject != scope.person
         or sample.author != scope.person
         or type(sample.value) is not int
@@ -271,8 +318,17 @@ def tool(
         amount = timedelta(seconds=sample.value * (60 if definition.unit == "minutes" else 1))
     except OverflowError:
         return None
-    root = (definition.tool, definition.field, sample.row, sample.execution)
-    return Duration(scope, sample, root, sample.revision, definition.stage, amount, Use.TASK)
+    if current(scope, definition, expected) is not True:
+        return None
+    root = (
+        definition.tool,
+        definition.field,
+        expected.row,
+        expected.incarnation,
+        expected.execution,
+        expected.slot,
+    )
+    return Duration(scope, sample, root, expected.revision, definition.stage, amount, Use.TASK)
 
 
 def distinct(scope: Scope, items: Iterable[Duration]) -> tuple[Duration, ...]:
@@ -322,16 +378,23 @@ class Participation:
     basis: UUID | None
 
 
-async def require_scope(db: AsyncSession, ctx: DanteContext, scope: Scope) -> None:
+@asynccontextmanager
+async def authorized_scope(
+    db: AsyncSession, ctx: DanteContext, scope: Scope, *, idle: int
+) -> AsyncIterator[None]:
+    """The owner generation stays stable, while logout may still win during the read."""
+    await require_interactive(db, ctx, idle)
     if scope.person != ctx.self_person_ref or scope.account != ctx.principal.account_ref:
         raise PermissionError("unavailable contribution")
     generation = await db.scalar(
         select(Owner.memory_generation)
         .where(Owner.account_ref == scope.account, Owner.self_person_ref == scope.person)
-        .with_for_update()
+        .with_for_update(read=True)
     )
     if generation != scope.generation:
         raise PermissionError("unavailable contribution")
+    yield
+    await require_interactive(db, ctx, idle, lock=True)
 
 
 async def participation(
@@ -340,44 +403,45 @@ async def participation(
     scope: Scope,
     event: UUID,
     *,
+    idle: int,
     proof: Attendance | None = None,
 ) -> Participation:
     """Internal, authorized read. No personal attendance producer is enabled by default."""
-    await require_scope(db, ctx, scope)
-    # Read both native facets in a single snapshot. An invitee may be someone else.
-    row = (
-        await db.execute(
-            text("""
-        SELECT p.requirement_code, a.realization_occurred, a.material_state_ref
-        FROM dante.event_expectation e
-        LEFT JOIN LATERAL dante.list_self_event_expected_participation(:actor,e.event_ref) p
-            ON p.participant_person_ref=:actor
-        LEFT JOIN LATERAL dante.get_self_subject_actual(:actor,'event',e.event_ref) a ON TRUE
-        WHERE e.self_person_ref=:actor AND e.event_ref=:event
-    """),
-            {"actor": scope.person, "event": event},
+    async with authorized_scope(db, ctx, scope, idle=idle):
+        # Read both native facets in a single snapshot. An invitee may be someone else.
+        row = (
+            await db.execute(
+                text("""
+            SELECT p.requirement_code, a.realization_occurred, a.material_state_ref
+            FROM dante.event_expectation e
+            LEFT JOIN LATERAL dante.list_self_event_expected_participation(:actor,e.event_ref) p
+                ON p.participant_person_ref=:actor
+            LEFT JOIN LATERAL dante.get_self_subject_actual(:actor,'event',e.event_ref) a ON TRUE
+            WHERE e.self_person_ref=:actor AND e.event_ref=:event
+        """),
+                {"actor": scope.person, "event": event},
+            )
+        ).one_or_none()
+        if not row:
+            raise PermissionError("unavailable participation")
+        if proof is None:
+            return Participation(row.requirement_code, row.realization_occurred, None, None)
+        if (
+            proof.scope != scope
+            or proof.event != event
+            or row.realization_occurred is not True
+            or proof.actual_state != row.material_state_ref
+            or not isinstance(proof.revision, UUID)
+            or not proof.visits
+            or any(span.end <= span.start for span in proof.visits)
+        ):
+            raise PermissionError("unavailable participation")
+        return Participation(
+            row.requirement_code,
+            True,
+            covered_duration((span.start, span.end) for span in proof.visits),
+            proof.revision,
         )
-    ).one_or_none()
-    if not row:
-        raise PermissionError("unavailable participation")
-    if proof is None:
-        return Participation(row.requirement_code, row.realization_occurred, None, None)
-    if (
-        proof.scope != scope
-        or proof.event != event
-        or row.realization_occurred is not True
-        or proof.actual_state != row.material_state_ref
-        or not isinstance(proof.revision, UUID)
-        or not proof.visits
-        or any(span.end <= span.start for span in proof.visits)
-    ):
-        raise PermissionError("unavailable participation")
-    return Participation(
-        row.requirement_code,
-        True,
-        covered_duration((span.start, span.end) for span in proof.visits),
-        proof.revision,
-    )
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -395,11 +459,7 @@ class ReportedPractice:
 @dataclass(frozen=True, slots=True, repr=False)
 class PracticeComparison:
     reported: ReportedPractice
-    period: Span
-    recorded: timedelta
-    versions: tuple[tuple[UUID, str], ...]
-    closed: int
-    opened: int
+    measurement: RecordedWindow
 
 
 def compare_practice(
@@ -427,15 +487,7 @@ def compare_practice(
         or statement.duration < timedelta()
     ):
         raise ValueError("invalid statement")
-    recorded = measure(cut, period.start, period.end, now)
-    result = PracticeComparison(
-        statement,
-        period,
-        covered_duration(recorded.intervals),
-        cut.versions,
-        recorded.closed,
-        recorded.opened,
-    )
+    result = PracticeComparison(statement, recorded_window(cut, period.start, period.end, now))
     if not current(statement):
         raise PermissionError("unavailable practice")
     return result

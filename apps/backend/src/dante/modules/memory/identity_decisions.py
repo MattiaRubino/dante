@@ -1,5 +1,6 @@
 """Private identity decisions for a typed native owner, never a global alias registry."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import Protocol
 from uuid import UUID, uuid7
@@ -10,7 +11,7 @@ from dante.context.contracts import DanteContext
 from dante.modules.chat.access import require_interactive
 
 from .owner import MemoryConflictError, locked
-from .source_identity import Card, Cut, Key, Link, References
+from .source_identity import Card, Choice, Cut, Eligibility, Inquiry, Key, Link, Match, References
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -182,3 +183,41 @@ async def rebuild(
     await require_interactive(db, ctx, idle, lock=True)
     if not await native.publish(db, expected, representatives):
         raise MemoryConflictError
+
+
+async def lookup(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    native: NativeOwner,
+    request: Inquiry,
+    eligible: Callable[[AsyncSession, Inquiry], Awaitable[tuple[Eligibility, ...]]],
+    *,
+    limit: int,
+    label: str = "",
+    direct: frozenset[Key] = frozenset(),
+    choice: Choice | None = None,
+) -> Match:
+    """Read only. Both native and role readers must fence their versions through use."""
+    expected = request.cut
+    await _admit(db, ctx, idle, expected)
+    if type(limit) is not int or limit <= 0 or len(direct) > limit:
+        raise ValueError("reference budget")
+    grants = await eligible(db, request)
+    if len(grants) > limit:
+        raise ValueError("reference budget")
+    value = await native.read(db, expected)
+    if value.cut != expected:
+        raise MemoryConflictError
+    answer = _projection(value, limit).resolve(
+        request, grants, label=label, direct=direct, choice=choice, limit=limit
+    )
+    current = await eligible(db, request)
+    if (
+        len(current) > limit
+        or set(current) != set(grants)
+        or (await native.read(db, expected)).cut != expected
+    ):
+        raise MemoryConflictError
+    await require_interactive(db, ctx, idle, lock=True)
+    return answer

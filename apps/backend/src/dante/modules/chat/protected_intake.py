@@ -157,19 +157,39 @@ def _resolve(statement: str, terms: tuple[Term, ...]) -> Term | Literal["clarify
 def _parts(question: str, now: datetime, zone: str) -> tuple[str, Ask | None]:
     # Only a separate, complete native read may run. Never send the remainder
     # to dialogue, use a previous date, resolve a command or infer a target.
+    # Preserve line boundaries before folding whitespace. Never split inside a time or date.
     value = protected_content.normalized(question)
-    sections = re.split(r"(?<=[.!?])\s+|\s*;\s*", value)
+    sections = [
+        protected_content.normalized(part)
+        for part in re.split(r"(?<=[.!?])\s+|[;\r\n]+", question.strip())
+    ]
     if len(sections) == 2:
         for i in (0, 1):
             statement, query = sections[i], sections[1 - i]
-            if not _DIRECT.fullmatch(statement) or not protected_content.excluded(statement):
+            if not protected_content.excluded(statement) or not (
+                _DIRECT.fullmatch(statement)
+                or _UNCERTAIN.match(statement)
+                or re.match(r"(?:mia |mio |lui |lei |my |he |she )", statement)
+            ):
                 continue
             if protected_content.excluded(query):
                 continue
-            ask = parse_ask(query, now.astimezone(ZoneInfo(zone)).date(), None)
+            ask = parse_ask(query, now.astimezone(ZoneInfo(zone)).date(), None, prior_kind=None)
             if ask and ask.day and ask.kind != "follow" and not ask.preferences:
                 return statement, ask
     return value, None
+
+
+async def _agenda(
+    db: AsyncSession, ctx: DanteContext, idle: int, q: ChatSend, now: datetime, reading: Ask | None
+) -> str | None:
+    if reading is None:
+        return None
+    async with private_read(db, ctx, idle, uuid7(), reading.operation) as access:
+        answer, _ = await ask_day(
+            db, ctx, reading, access, now, q.language == "it", ctx.effective_zone_id
+        )
+    return answer
 
 
 async def submit(
@@ -193,7 +213,15 @@ async def submit(
     branch = await _branch(db, channel.account, q, channel.conversation_revision)
     current = await health_permission.state(db, ctx)
     if not current.granted or current.revision != channel.permission:
-        return Result("permission_required")
+        # No positive interpretation, source tag, receipt lookup or protected read.
+        # Only an independently authorized, fully specified day query may proceed.
+        if branch != "current":
+            return Result("permission_required")
+        now = datetime.now(UTC)
+        _, independent = _parts(q.question, now, ctx.effective_zone_id)
+        return Result(
+            "permission_required", agenda=await _agenda(db, ctx, idle, q, now, independent)
+        )
     # Bind the original full command, including both clauses and the branch.
     # No question, excerpt or conversation reference goes to the store.
     tag = hmac.digest(
@@ -223,12 +251,7 @@ async def submit(
     now = datetime.now(UTC)
     statement, reading = _parts(q.question, now, ctx.effective_zone_id)
     resolved = _resolve(statement, channel.vocabulary)
-    agenda = None
-    if reading:
-        async with private_read(db, ctx, idle, uuid7(), reading.operation) as access:
-            agenda, _ = await ask_day(
-                db, ctx, reading, access, now, q.language == "it", ctx.effective_zone_id
-            )
+    agenda = await _agenda(db, ctx, idle, q, now, reading)
     await health_permission.require_grant(db, ctx, channel.permission)
     await require_interactive(db, ctx, idle, lock=True)
     if not isinstance(resolved, Term):

@@ -8794,3 +8794,87 @@ async def test_revocation_after_preview_fences_confirmation_without_retracting_s
             assert await timeline_window(db, b.ctx, day) == initial
             assert not await db.scalar(select(Turn).where(Turn.request_ref == confirm.request))
         assert await view(b, at=datetime.now(UTC)) == baseline
+
+
+async def test_protected_clause_never_controls_an_independent_native_read(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    s = scene
+    seen = scripted_replies(monkeypatch)
+    owner = s.ctx.principal.account_ref
+    async with s.factory.begin() as db:
+        initial = await window(db, owner, ChatWindow(id=s.chat))
+    expected = initial.turns[-1].answer
+    assert expected
+    channel = replace(_channel(s, uuid7()), conversation_revision=initial.item.revision)
+    agenda = "Agenda 2027-03-07?"
+
+    def command(question: str) -> ChatSend:
+        return ChatSend(
+            id=s.chat, head=initial.head, parent=initial.head, request=uuid7(), question=question
+        )
+
+    before = await view(s)
+    original = command(f"Sono celiaco. {agenda}")
+    for state in ("absent", "paused", "revoked", "obsolete"):
+        if state == "paused":
+            grant = await _health_choice(s, "grant", None)
+            channel = replace(channel, permission=grant)
+            paused = await _health_choice(s, "pause", grant)
+        elif state == "revoked":
+            revoked = await _health_choice(s, "revoke", paused)
+        elif state == "obsolete":
+            again = await _health_choice(s, "grant", revoked)
+        with monkeypatch.context() as guard:
+
+            def forbidden(*args: object, **kwargs: object) -> None:
+                pytest.fail("unexpected interpretation or protected storage access")
+
+            guard.setattr(intake, "_resolve", forbidden)
+            guard.setattr(store, "direct_receipt", forbidden)
+            guard.setattr(store, "declare", forbidden)
+            guard.setattr(store, "_load", forbidden)
+            for request in (original, command(f"{agenda} Ho l'asma.")):
+                result = await _submit_private(s, request, channel)
+                assert result == intake.Result("permission_required", agenda=expected)
+            for text in (
+                "Sono celiaco; e domani?",
+                "Sono celiaco; agenda domani con le mie preferenze",
+                "Sono celiaco. Cancella tutto",
+                "Sono celiaco. Se sì, agenda domani?",
+                "Sono celiaco. Agenda ieri? Agenda domani?",
+                "Sono celiaco.",
+            ):
+                assert await _submit_private(s, command(text), channel) == intake.Result(
+                    "permission_required"
+                )
+            stale = replace(channel, conversation_revision=initial.item.revision + 1)
+            assert not (await _submit_private(s, original, stale)).agenda
+        async with s.factory.begin() as db:
+            assert await window(db, owner, ChatWindow(id=s.chat)) == initial
+            for relation in (HealthReceipt, HealthStatement):
+                assert not await db.scalar(select(relation).where(relation.account_ref == owner))
+            assert await db.scalar(
+                select(ChatConversationRow.chat_ref).where(ChatConversationRow.account_ref == owner)
+            )
+        assert await view(s) == before
+    allowed = replace(channel, permission=again)
+    assert (await _retained(s, again, channel.keys)).entries == ()
+    for part, outcome in (
+        ("Non sono più celiaco.", "clarify"),
+        ("Forse sono celiaco.", "clarify"),
+        ("Mia figlia è celiaca.", "excluded"),
+    ):
+        result = await _submit_private(s, command(f"{part} {agenda}"), allowed)
+        assert result.outcome == outcome
+        assert result.receipt is None
+        assert result.agenda == expected
+    result = await _submit_private(s, original, allowed)
+    assert result.receipt
+    assert result.agenda == expected
+    assert await _submit_private(s, original, allowed) == intake.Result("recorded", result.receipt)
+    assert len((await _retained(s, again, channel.keys)).entries) == 1
+    assert not seen

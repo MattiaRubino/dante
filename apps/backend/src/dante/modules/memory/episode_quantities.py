@@ -1,4 +1,4 @@
-"""K16/K19: reconcile final amounts in one dimension, slot and authorized window.
+"""K16/K19: reconcile one additive dimension in an authorized window.
 
 A language candidate can raise an unresolved overlap but never write an
 observation. Episode bindings and native revisions come only from the owner.
@@ -15,7 +15,7 @@ from dante.modules.intelligence.application.interpretation_profiles import Profi
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 
 from .measurements import ObjectiveQuantity, Unit
-from .source_derivations import Ref
+from .source_derivations import Observation, Ref
 from .source_identity import Cut
 
 
@@ -27,12 +27,15 @@ class Reading:
     unit: Unit
     episode: UUID | None
     corroborates: Ref | None = None
+    part: UUID | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.amount, Fraction) or (
             self.episode is not None and not isinstance(self.episode, UUID)
         ):
             raise ValueError("invalid quantity")
+        if self.part is not None and (not isinstance(self.part, UUID) or self.episode is None):
+            raise ValueError("unbound part")
 
 
 def native(cut: Cut, result: ObjectiveQuantity) -> Reading:
@@ -104,10 +107,11 @@ class Summary:
     confirmed: Fraction | None
     evidence: frozenset[tuple[UUID, Ref]]
     pending: frozenset[Ref]
+    uncovered: frozenset[UUID]
 
     @property
     def complete(self) -> bool:
-        return self.confirmed is not None and not self.pending
+        return self.confirmed is not None and not self.pending and not self.uncovered
 
 
 def reconcile(
@@ -118,16 +122,28 @@ def reconcile(
     expected: frozenset[Ref],
     current: Callable[[Cut], bool],
     limit: int,
+    partitions: frozenset[Observation] = frozenset(),
 ) -> Summary:
-    """Require the current population. Delayed notifications cannot select a revision."""
+    """Rebuild from one current inventory, including owner-certified disjoint slots.
+
+    An empty partition is never evidence of a zero. Without an attested
+    partition, even a plausible subtotal cannot become a final measurement.
+    """
     if not cut.complete or not current(cut):
         raise PermissionError("quantity unavailable")
     if (
         type(limit) is not int
         or len(expected) > limit
+        or not isinstance(partitions, frozenset)
+        or len(partitions) > limit
         or len({r.record for r in expected}) != len(expected)
     ):
         raise ValueError("invalid inventory")
+    missing: dict[UUID, int] = {}
+    for entry in partitions:
+        missing[entry.episode] = missing.get(entry.episode, 0) + 1
+    conversions = {(target.code, target.version): target.scale}
+    details: dict[Observation, Fraction] = {}
     by_origin: dict[Ref, Reading] = {}
     amounts: dict[UUID, Fraction] = {}
     sources: set[tuple[UUID, Ref]] = set()
@@ -147,26 +163,52 @@ def reconcile(
         by_origin[row.origin] = row
         if row.unit.dimension != target.dimension:
             raise ValueError("incompatible measurement")
+        unit = row.unit
+        if conversions.setdefault((unit.code, unit.version), unit.scale) != unit.scale:
+            raise ValueError("conflicting conversion")
     if by_origin.keys() != expected:
         raise ValueError("incomplete inventory")
     for row in by_origin.values():
         if row.corroborates is not None:
             owner = by_origin.get(row.corroborates)
-            if owner is None or owner.episode != row.episode or owner.corroborates is not None:
+            if (
+                owner is None
+                or owner.episode != row.episode
+                or owner.part != row.part
+                or owner.corroborates is not None
+            ):
                 pending.add(row.origin)
                 continue
         if row.episode is None:
             pending.add(row.origin)
             continue
         value = row.amount * row.unit.scale / target.scale
-        if amounts.setdefault(row.episode, value) != value:
+        if row.part is not None:
+            slot = Observation(row.episode, row.part)
+            if slot not in partitions:
+                pending.add(row.origin)
+                continue
+            if slot not in details:
+                details[slot] = value
+                missing[row.episode] -= 1
+            elif details[slot] != value:
+                raise ValueError("conflicting episode")
+        elif amounts.setdefault(row.episode, value) != value:
             raise ValueError("conflicting episode")
         sources.add((row.episode, row.origin))
+    totals: dict[UUID, Fraction] = {}
+    for slot, value in details.items():
+        if not missing[slot.episode]:
+            totals[slot.episode] = totals.get(slot.episode, Fraction()) + value
+    for episode, subtotal in totals.items():
+        if amounts.setdefault(episode, subtotal) != subtotal:
+            raise ValueError("conflicting episode")
     result = Summary(
         target,
         sum(amounts.values(), Fraction()) if amounts else None,
         frozenset(sources),
         frozenset(pending),
+        frozenset(k for k, n in missing.items() if n),
     )
     if not current(cut):
         raise PermissionError("quantity unavailable")
@@ -192,4 +234,6 @@ def corroborate(
         or claim.amount * claim.unit.scale != observation.amount * observation.unit.scale
     ):
         raise ValueError("conflicting episode")
-    return replace(claim, episode=observation.episode, corroborates=observation.origin)
+    return replace(
+        claim, episode=observation.episode, part=observation.part, corroborates=observation.origin
+    )

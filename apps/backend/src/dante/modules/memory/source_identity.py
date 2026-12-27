@@ -1,12 +1,15 @@
 """One authorized, versioned view of referents. No identity creation or durable merges."""
 
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
+from heapq import nsmallest
 from unicodedata import category, normalize
 from uuid import UUID
 
+from dante.modules.intelligence.application.estimates import utc
 from dante.platform.titles import title_key
 
 from .contributions import Scope
@@ -126,6 +129,76 @@ def _loose(text: str) -> str:
     return "".join(c for c in normalize("NFD", title_key(text)) if category(c) != "Mn")
 
 
+class Outcome(StrEnum):
+    DIRECT = "direct"
+    RECONCILED = "reconciled"
+    TURN = "turn"
+    AMBIGUOUS = "ambiguous"
+    UNKNOWN = "unknown"
+    INCOMPATIBLE = "incompatible"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Inquiry:
+    """Server-bound subject, intended use and mention. Not a public selector."""
+
+    cut: Cut
+    mention: UUID
+    role: UUID
+    at: datetime
+    kinds: frozenset[Kind]
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.mention, UUID)
+            or not isinstance(self.role, UUID)
+            or not isinstance(self.kinds, frozenset)
+            or not self.kinds
+            or not all(isinstance(k, Kind) for k in self.kinds)
+        ):
+            raise ValueError("unverified inquiry")
+        object.__setattr__(self, "at", utc(self.at))
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Eligibility:
+    """A positive role attestation from the producer for one validity slice."""
+
+    cut: Cut
+    key: Key
+    revision: UUID
+    person: UUID
+    role: UUID
+    start: datetime
+    end: datetime
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "start", utc(self.start))
+        object.__setattr__(self, "end", utc(self.end))
+        if self.start >= self.end or not all(
+            isinstance(v, UUID) for v in (self.revision, self.person, self.role)
+        ):
+            raise ValueError("unverified role")
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Match:
+    inquiry: Inquiry
+    outcome: Outcome
+    complete: bool
+    target: tuple[Key, UUID] | None = None
+    options: tuple[tuple[Key, UUID], ...] = ()
+    basis: frozenset[Key] = frozenset()
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Choice:
+    """The trusted caller retains the offer. A label is never a gesture."""
+
+    offer: Match
+    key: Key
+
+
 class References:
     """Rebuild from the owner's complete accepted decisions, never from display order.
 
@@ -206,23 +279,107 @@ class References:
         if self._current(self.cut) is not True:
             raise PermissionError("reference no longer available")
 
-    def candidates(self, kind: Kind, label: str, *, limit: int) -> Candidates:
-        self._check()
+    def _rank(self, keys: Iterable[Key], label: str, limit: int) -> Candidates:
         if type(limit) is not int or limit <= 0:
             raise ValueError("reference budget")
         exact, loose = title_key(label), _loose(label)
-        ranks: list[tuple[int, Key]] = []
-        for key, card in self._cards.items():
-            if key.kind is not kind:
-                continue
-            if exact and any(title_key(name) == exact for name in card.labels):
-                ranks.append((0, key))
-            elif loose and any(_loose(name) == loose for name in card.labels):
-                ranks.append((1, key))
-        ranks.sort()
+
+        def ranked() -> Iterator[tuple[int, Key]]:
+            for key in keys:
+                labels = self._cards[key].labels
+                if exact and any(title_key(name) == exact for name in labels):
+                    yield 0, key
+                elif loose and any(_loose(name) == loose for name in labels):
+                    yield 1, key
+
+        ranks = nsmallest(limit + 1, ranked())
         self._check()
         return Candidates(
             self.cut, tuple(k for _, k in ranks[:limit]), self.cut.complete and len(ranks) <= limit
+        )
+
+    def candidates(self, kind: Kind, label: str, *, limit: int) -> Candidates:
+        self._check()
+        return self._rank((key for key in self._cards if key.kind is kind), label, limit)
+
+    def resolve(
+        self,
+        request: Inquiry,
+        grants: tuple[Eligibility, ...],
+        *,
+        limit: int,
+        direct: frozenset[Key] = frozenset(),
+        label: str = "",
+        choice: Choice | None = None,
+    ) -> Match:
+        """Filter before matching. Never traverse a denied intermediary or fall back from an ID."""
+        self._check()
+        if request.cut != self.cut:
+            raise PermissionError("reference no longer available")
+        if type(limit) is not int or limit <= 0:
+            raise ValueError("reference budget")
+        allowed = {
+            g.key
+            for g in grants
+            if g.cut == self.cut
+            and g.person == self.cut.scope.person
+            and g.role == request.role
+            and g.key.kind in request.kinds
+            and g.start <= request.at < g.end
+            and g.key in self._cards
+            and self._cards[g.key].revision == g.revision
+        }
+
+        def finish(result: Match) -> Match:
+            self._check()
+            return result
+
+        unknown = Match(request, Outcome.UNKNOWN, self.cut.complete)
+        if direct:
+            if not self.cut.complete or choice or not direct <= allowed:
+                return finish(unknown)
+            # Check only accepted paths inside the authorized subgraph.
+            first = min(direct)
+            seen = {first}
+            todo = [first]
+            remaining = set(direct)
+            remaining.remove(first)
+            while todo and remaining:
+                for peer in self._edges[todo.pop()]:
+                    if peer in allowed and peer not in seen:
+                        seen.add(peer)
+                        remaining.discard(peer)
+                        todo.append(peer)
+            if remaining:
+                return finish(Match(request, Outcome.INCOMPATIBLE, True))
+            if len(direct) > 1:
+                return finish(Match(request, Outcome.RECONCILED, True, basis=direct))
+            return finish(
+                Match(
+                    request,
+                    Outcome.DIRECT,
+                    True,
+                    (first, self._cards[first].revision),
+                    basis=direct,
+                )
+            )
+        ranked = self._rank(allowed, label, limit)
+        if not ranked.keys:
+            return finish(unknown)
+        options = tuple((key, self._cards[key].revision) for key in ranked.keys)
+        offer = Match(request, Outcome.AMBIGUOUS, ranked.complete, options=options)
+        if choice is None:
+            return finish(offer)
+        if not offer.complete or choice.offer != offer or choice.key not in ranked.keys:
+            return finish(unknown)
+        return finish(
+            Match(
+                request,
+                Outcome.TURN,
+                True,
+                (choice.key, self._cards[choice.key].revision),
+                basis=frozenset({choice.key}),
+            )
         )
 
     def selected(self, mention: UUID, gesture: Selection) -> Key | None:

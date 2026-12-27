@@ -359,6 +359,24 @@ def test_execution_pages_preserve_elapsed_time_across_civil_clock_changes(
     result = measure_pages(pages, stamp(0), stamp(120), end + DAY)
     assert result.closed == 2
     assert result.opened == 1
+    from dante.modules.temporal.recording_evidence import recorded_window
+
+    all_rows = Recordings(root, ((ref, "v1"),), {ref: [running, child, main]}, frozenset())
+    basis = recorded_window(all_rows, stamp(0), stamp(120), end + DAY)
+    assert basis.as_of == end + DAY
+    assert basis.start == day
+    assert basis.end == end
+    assert basis.closed == 2
+    assert basis.opened == 1
+    assert basis.active == timedelta(minutes=110)
+    assert basis.final is None
+    assert basis.versions == all_rows.versions
+    assert basis.root == root
+    finished = recorded_window(
+        replace(all_rows, attempts={ref: [child, main]}), stamp(0), stamp(120), end + DAY
+    )
+    assert finished.final == basis.active
+    assert str(ref) not in repr(basis)
     # Subtract 15 minutes of pause, restore only the independent 5 minutes
     # when the child is active and the parent is paused.
     assert minutes(tuple(Span(a, b) for a, b in result.intervals)) == 110
@@ -396,6 +414,54 @@ def test_duplicate_attempt_cannot_change_fold_with_the_same_clock_and_revision()
     assert same.intervals == ((start, start + timedelta(minutes=30)),)
     with pytest.raises(ValueError, match="conflicting attempt"):
         measure_pages((first, later(edge.replace(fold=1))), start, end, end)
+
+
+def test_assignment_groups_share_recording_identity_and_compare_instants() -> None:
+    from dante.modules.memory import contributions as c
+    from dante.modules.temporal.availability_guard import Root
+    from dante.modules.temporal.recording_evidence import Attempt, Recordings
+
+    scope = c.Scope(uuid7(), uuid7(), 1, uuid7())
+    root = Root(scope.person, 1, 1, 1, 1)
+    first, second, session, revision = uuid7(), uuid7(), uuid7(), uuid7()
+    zone = ZoneInfo("Europe/Rome")
+
+    def attempt(fold: int) -> Attempt:
+        left = datetime(2027, 10, 31, 2, 15, tzinfo=zone, fold=fold)
+        right = left.replace(minute=35)
+        return Attempt(session, None, revision, left, right, ((left, right),))
+
+    original = attempt(0)
+    cut = Recordings(
+        root, ((first, "a"), (second, "b")), {first: [original, original], second: []}, frozenset()
+    )
+    rows = c.session_groups(scope, cut)
+    assert rows[second] == ()
+    assert len(rows[first]) == 1
+    assert rows[first][0].amount == timedelta(minutes=20)
+    other = c.sessions(scope, replace(cut, attempts={first: [attempt(1)], second: []}), first)
+    with pytest.raises(ValueError, match="conflicting"):
+        c.practice(scope, (*rows[first], *other))
+    for attempts in (
+        {first: [original], second: [original]},
+        {first: [original, attempt(1)], second: []},
+    ):
+        with pytest.raises(ValueError, match="conflicting"):
+            c.session_groups(scope, replace(cut, attempts=attempts))
+    with pytest.raises(PermissionError):
+        c.session_groups(scope, replace(cut, versions=((first, "a"), (first, "a"))))
+    from dante.modules.temporal.recording_evidence import recorded_window
+
+    skipped = replace(cut, skipped=frozenset({first}))
+    with pytest.raises(ValueError, match="inconsistent"):
+        c.session_groups(scope, skipped)
+    left = original.start.astimezone(UTC)
+    right = left + timedelta(days=1)
+    with pytest.raises(ValueError, match="inconsistent"):
+        recorded_window(skipped, left, right, right)
+    partial = replace(cut, partial_marks=frozenset({first}))
+    assert recorded_window(partial, left, right, right).active == timedelta(minutes=20)
+    assert c.session_groups(scope, partial) == rows
 
 
 def test_routine_start_uses_first_real_candidate_across_gaps_and_checkpoint_windows() -> None:

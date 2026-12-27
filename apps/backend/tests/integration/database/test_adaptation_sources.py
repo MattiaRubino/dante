@@ -463,6 +463,80 @@ async def test_midnight_pause_splits_active_time_without_a_second_attempt(scene:
     assert total == measure(first, left, right, right)
 
 
+async def test_recorded_activity_delivery_needs_the_live_session_projection(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import date
+    from unittest.mock import AsyncMock
+
+    from dante.modules.chat import activity_time
+    from dante.modules.chat.access import private_read
+    from dante.modules.intelligence.application.private_read import ReadOperation
+
+    s = scene
+    ref = await create(s, "read:bound")
+    await SessionApplication(s.factory).record_manual(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="read:measurement",
+        activity_ref=ref,
+        started_at=START,
+        ended_at=END,
+    )
+    turn = uuid7()
+    async with (
+        s.factory.begin() as db,
+        private_read(db, s.ctx, 3600, turn, ReadOperation.SESSIONS) as grant,
+    ):
+        selected = await activity_time.resolve(db, s.ctx, date(2026, 1, 1), "Focus")
+        assert selected
+        assert selected.chosen == ref
+        now = datetime.now(UTC)
+        label, options = await activity_time.project(
+            db, s.ctx, selected, True, now, work=turn, access=grant
+        )
+        assert "60 min 0 s" in label
+        assert options is None
+        for as_of in (END + DAY, now + DAY):
+            answer, _ = await activity_time.project(
+                db, s.ctx, selected, True, as_of, work=turn, access=grant
+            )
+            assert answer == label
+        for key in (
+            turn,
+            s.ctx.self_person_ref,
+            s.ctx.principal.account_ref,
+            ref,
+            s.ctx.principal.auth_session_ref,
+        ):
+            assert str(key) not in label
+        forbidden = AsyncMock(side_effect=AssertionError("not a session read"))
+        monkeypatch.setattr(activity_time, "lock_roots", forbidden)
+        request = grant.request
+        for altered in (
+            replace(request, work=uuid7()),
+            replace(request, session=uuid7()),
+            replace(request, subject=uuid7()),
+            replace(request, recipient=uuid7()),
+            replace(request, account=uuid7()),
+            replace(request, operation=ReadOperation.EVENTS),
+            replace(request, destination="model"),
+            replace(request, purpose="other"),
+            replace(request, policy_revision=2),
+        ):
+            assert await activity_time.project(
+                db, s.ctx, selected, True, now, work=turn, access=replace(grant, request=altered)
+            ) == (activity_time.unavailable(True), None)
+        for denied in (
+            replace(grant, valid_until=now),
+            replace(grant, sources=()),
+            replace(grant, evaluated_at=now + DAY),
+        ):
+            assert await activity_time.project(
+                db, s.ctx, selected, True, now, work=turn, access=denied
+            ) == (activity_time.unavailable(True), None)
+        forbidden.assert_not_called()
+
+
 async def test_named_activity_time_choices_correction_and_withdrawal(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1666,11 +1740,15 @@ async def test_fold_keeps_proven_instants_separate_from_unlocated_duration(scene
         scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
         cut = await recordings(db, scene.ctx, frozenset({ref}))
         field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PERFORMED, "minutes")
-        sample = c.Sample(field, uuid7(), uuid7(), uuid7(), actor, actor, 41)
+        sample = c.Sample(
+            field, c.SampleKey(uuid7(), uuid7(), uuid7(), uuid7(), uuid7()), actor, actor, 41
+        )
         unlocated = c.tool(
             scope,
             field,
             lambda bound, definition: sample,
+            expected=sample.key,
+            current=lambda *_: True,
             grant=c.ToolGrant(scope, frozenset({field})),
         )
         assert unlocated
@@ -1750,16 +1828,21 @@ async def test_duration_contributions_keep_three_origins_without_recounting(
     assert chat.stage is c.Stage.PLAN
     assert chat.maximum is c.Use.TASK
     field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PLAN, "minutes")
-    row, revision, execution = uuid7(), uuid7(), uuid7()
+    key = c.SampleKey(uuid7(), uuid7(), uuid7(), uuid7(), uuid7())
 
     def read(bound: c.Scope, definition: c.Field) -> c.Sample:
         assert bound == scope
-        return c.Sample(definition, row, revision, execution, actor, actor, 60)
+        return c.Sample(definition, key, actor, actor, 60)
 
     for stage in (c.Stage.PLAN, c.Stage.PERFORMED):
         definition = replace(field, stage=stage)
         measurement = c.tool(
-            scope, definition, read, grant=c.ToolGrant(scope, frozenset({definition}))
+            scope,
+            definition,
+            read,
+            expected=key,
+            current=lambda *_: True,
+            grant=c.ToolGrant(scope, frozenset({definition})),
         )
         assert measurement
         assert measurement.stage is stage
@@ -2062,7 +2145,7 @@ async def test_event_expectation_and_shared_realization_never_supply_personal_mi
     async with s.factory.begin() as db:
         owner = await locked(db, s.ctx)
         scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
-        initial = await c.participation(db, s.ctx, scope, event)
+        initial = await c.participation(db, s.ctx, scope, event, idle=3600)
         assert initial.expected == requirement
         assert initial.occurred is None
         assert initial.attended is None
@@ -2079,7 +2162,7 @@ async def test_event_expectation_and_shared_realization_never_supply_personal_mi
         ended_at=END,
     )
     async with s.factory.begin() as db:
-        current = await c.participation(db, s.ctx, scope, event)
+        current = await c.participation(db, s.ctx, scope, event, idle=3600)
         assert current.occurred is True
         assert current.attended is None
         # The future person-specific producer can attest multiple visits.
@@ -2095,7 +2178,7 @@ async def test_event_expectation_and_shared_realization_never_supply_personal_mi
                 Span(START + 40 * MIN, START + 42 * MIN),
             ),
         )
-        observed = await c.participation(db, s.ctx, scope, event, proof=proof)
+        observed = await c.participation(db, s.ctx, scope, event, idle=3600, proof=proof)
         assert observed.attended == 26 * MIN
         assert observed.basis == proof.revision
         for other in (
@@ -2105,7 +2188,7 @@ async def test_event_expectation_and_shared_realization_never_supply_personal_mi
             replace(proof, actual_state=uuid7()),
         ):
             with pytest.raises(PermissionError):
-                await c.participation(db, s.ctx, scope, event, proof=other)
+                await c.participation(db, s.ctx, scope, event, idle=3600, proof=other)
         total = await recorded_total(db, s.ctx, START, END)
         assert total
         assert total.completed == 0
@@ -2120,8 +2203,8 @@ async def test_event_expectation_and_shared_realization_never_supply_personal_mi
     )
     async with s.factory.begin() as db:
         with pytest.raises(PermissionError):
-            await c.participation(db, s.ctx, scope, event, proof=proof)
-        updated = await c.participation(db, s.ctx, scope, event)
+            await c.participation(db, s.ctx, scope, event, idle=3600, proof=proof)
+        updated = await c.participation(db, s.ctx, scope, event, idle=3600)
         assert updated.occurred is False
         assert updated.attended is None
 
@@ -2154,7 +2237,10 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
             {"actor": actor, "objective": objective, "subject": ref},
         )
         assert (
-            await m.objective_quantity(db, s.ctx, scope, "activity", ref, objective, unit) is None
+            await m.objective_quantity(
+                db, s.ctx, scope, "activity", ref, objective, unit, idle=3600
+            )
+            is None
         )
     observation, state = uuid7(), uuid7()
     async with s.factory.begin() as db:
@@ -2202,7 +2288,7 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
 
     async with s.factory.begin() as db:
         measured = await m.objective_quantity(
-            db, s.ctx, scope, "activity", ref, objective, unit, parts=source(count)
+            db, s.ctx, scope, "activity", ref, objective, unit, idle=3600, parts=source(count)
         )
         assert measured
         assert measured.complete
@@ -2213,7 +2299,7 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
         higher = m.Criterion(uuid7(), unit, Fraction(4))
         assert m.evaluate(measured, higher).satisfied is False
         conflict = await m.objective_quantity(
-            db, s.ctx, scope, "activity", ref, objective, unit, parts=source(count + 1)
+            db, s.ctx, scope, "activity", ref, objective, unit, idle=3600, parts=source(count + 1)
         )
         assert conflict
         assert not conflict.complete
@@ -2222,10 +2308,19 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
             conflict.convert(metres)
         with pytest.raises(PermissionError):
             await m.objective_quantity(
-                db, s.ctx, replace(scope, person=uuid7()), "activity", ref, objective, unit
+                db,
+                s.ctx,
+                replace(scope, person=uuid7()),
+                "activity",
+                ref,
+                objective,
+                unit,
+                idle=3600,
             )
     async with s.factory.begin() as db:
-        live = await m.objective_quantity(db, s.ctx, scope, "activity", ref, objective, unit)
+        live = await m.objective_quantity(
+            db, s.ctx, scope, "activity", ref, objective, unit, idle=3600
+        )
         assert live
         assert live.evaluation == state
         assert live.assessment == "satisfied"
@@ -2247,9 +2342,11 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
     async with s.factory.begin() as db:
         with pytest.raises(PermissionError, match="unrelated"):
             await m.objective_quantity(
-                db, s.ctx, scope, "activity", ref, objective, unit, parts=source(count)
+                db, s.ctx, scope, "activity", ref, objective, unit, idle=3600, parts=source(count)
             )
-        revised = await m.objective_quantity(db, s.ctx, scope, "activity", ref, objective, unit)
+        revised = await m.objective_quantity(
+            db, s.ctx, scope, "activity", ref, objective, unit, idle=3600
+        )
         assert revised
         assert revised.evaluation != state
         assert revised.assessment == "not_satisfied"
@@ -2314,8 +2411,7 @@ async def test_manual_producer_versions_with_dialogue_and_model_disabled(
         if pending:
             with pytest.raises(PermissionError):
                 pending.finish()
-        async with scene.factory.begin() as db:
-            await c.require_scope(db, scene.ctx, scope)
+        async with scene.factory.begin() as db, c.authorized_scope(db, scene.ctx, scope, idle=3600):
             read = m.Reader(grant, current, current=authorized, limit=8)
             read.add(reversed(versions))
             read.add(versions)
@@ -2403,6 +2499,7 @@ async def test_assigned_execution_tracks_only_the_original_native_recording(
                 scene.ctx,
                 scope,
                 ref,
+                idle=3600,
                 current=lambda record: catalog.get(record.execution) == record,
             )
 
@@ -2443,6 +2540,48 @@ async def test_assigned_execution_tracks_only_the_original_native_recording(
         assert conn.execute("SELECT count(*) FROM dante.memory_receipt").fetchone() == (0,)
 
 
+async def test_contribution_access_fences_both_sides_of_an_owner_read(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from dante.context.contracts import DanteContext
+    from dante.modules.memory import contributions as c
+    from dante.modules.memory import linked_sources as links
+    from dante.modules.temporal.recording_evidence import Recordings
+    from dante.platform.http.problem import ProblemError
+
+    actor = scene.ctx.self_person_ref
+    activity = await create(scene, "assignment:revoke")
+    async with scene.factory.begin() as db:
+        owner = await locked(db, scene.ctx)
+        scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
+    link = links.Assignment(scope, uuid7(), uuid7(), uuid7(), uuid7(), activity, uuid7(), uuid7())
+    calls = 0
+    from dante.modules.temporal.recording_evidence import recordings as original
+
+    async def logout(db: AsyncSession, ctx: DanteContext, refs: frozenset[UUID]) -> Recordings:
+        nonlocal calls
+        calls += 1
+        cut = await original(db, ctx, refs)
+        with scene.admin() as conn:
+            conn.execute("SET LOCAL lock_timeout = '900ms'")
+            changed = conn.execute(
+                """UPDATE dante.auth_session SET revoked_at=clock_timestamp(),
+                  revocation_reason_code='logout' WHERE auth_session_ref=%s AND revoked_at IS NULL""",
+                (ctx.principal.auth_session_ref,),
+            )
+            assert changed.rowcount == 1
+        return cut
+
+    monkeypatch.setattr(links, "recordings", logout)
+    for idle in (0, 3600, 3600):
+        async with scene.factory.begin() as db:
+            with pytest.raises(ProblemError):
+                await links.execution(db, scene.ctx, scope, link, idle=idle, current=lambda _: True)
+        assert calls == int(idle > 0)
+
+
 async def test_undated_milestone_is_independent_of_native_appointment(scene: Scenario) -> None:
     from dante.modules.memory import contributions as c
     from dante.modules.memory import linked_sources as links
@@ -2462,6 +2601,7 @@ async def test_undated_milestone_is_independent_of_native_appointment(scene: Sce
                 scene.ctx,
                 scope,
                 step,
+                idle=3600,
                 event=event,
                 current=lambda candidate, subject: candidate == step and subject == event,
             )
@@ -2495,7 +2635,13 @@ async def test_undated_milestone_is_independent_of_native_appointment(scene: Sce
     async with scene.factory.begin() as db:
         with pytest.raises(PermissionError):
             await links.checkpoint(
-                db, scene.ctx, scope, step, event=event, current=lambda *_: next(decisions)
+                db,
+                scene.ctx,
+                scope,
+                step,
+                idle=3600,
+                event=event,
+                current=lambda *_: next(decisions),
             )
 
 
@@ -2725,15 +2871,15 @@ async def test_declared_practice_does_not_inflate_overlapping_native_hours(scene
         result = c.compare_practice(
             scope, report, cut, period, now=period.end, current=lambda q: q == report
         )
-        assert result.recorded == timedelta(hours=120)
-        assert result.closed == 7
+        assert result.measurement.active == timedelta(hours=120)
+        assert result.measurement.closed == 7
         assert result.reported.duration == timedelta(hours=200)
-        assert result.reported.period != result.period
-        assert result.versions == cut.versions
+        assert result.reported.period != Span(result.measurement.start, result.measurement.end)
+        assert result.measurement.versions == cut.versions
         partial = c.compare_practice(
             scope, report, cut, Span(START, END), now=period.end, current=lambda _: True
         )
-        assert partial.recorded == timedelta(hours=1)
+        assert partial.measurement.active == timedelta(hours=1)
         assert partial.reported == report
         for other in (
             replace(report, activity=uuid7()),
@@ -2787,7 +2933,7 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
     async def actual(i: int) -> Reading:
         async with s.factory.begin() as db:
             value = await objective_quantity(
-                db, s.ctx, scope, "activity", activities[i], targets[i], unit
+                db, s.ctx, scope, "activity", activities[i], targets[i], unit, idle=3600
             )
             assert value
             with pytest.raises(PermissionError):
@@ -2810,7 +2956,7 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
             )
             assert (
                 await objective_quantity(
-                    db, s.ctx, scope, "activity", activities[i], targets[i], unit
+                    db, s.ctx, scope, "activity", activities[i], targets[i], unit, idle=3600
                 )
                 is None
             )
@@ -2882,6 +3028,34 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
         assert result.complete is complete
         assert len(result.evidence) == len(permitted) + int(complete)
         assert counts() == baseline
+    # Only the component producer is simulated. The total is the actual revised objective.
+    from dante.modules.memory.source_derivations import Observation
+
+    components = tuple(
+        Reading(cut, Ref(uuid7(), uuid7()), Fraction(n), metres, activities[0], part=uuid7())
+        for n in (900, 0, 2300)
+    )
+    coverage = frozenset(Observation(activities[0], p.part) for p in components if p.part)
+
+    def combine(aggregate: Reading) -> Fraction | None:
+        permitted_group = (*components, second, aggregate)
+        result = reconcile(
+            cut,
+            (*reversed(components), aggregate, second, *components),
+            metres,
+            expected=frozenset(x.origin for x in permitted_group),
+            current=lambda c: c == cut,
+            limit=8,
+            partitions=coverage,
+        )
+        assert result.complete
+        assert len(result.evidence) == 5
+        return result.confirmed
+
+    with pytest.raises(ValueError, match="conflicting episode"):
+        combine(first)
+    assert combine(revised) == 6400
+    assert counts() == baseline
     # Withdrawal is from this projection only. The native objective is still there.
     assert await actual(0) == revised
     assert await actual(1) == second

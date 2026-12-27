@@ -20,7 +20,13 @@ from dante.modules.intelligence.application.interpretation_profiles import Profi
 from dante.modules.intelligence.application.turn_graph import prepare
 from dante.modules.intelligence.contracts.bounded_json import Bounds
 from dante.modules.memory.contributions import Scope
-from dante.modules.memory.episode_quantities import Reading, corroborate, reconcile, reported
+from dante.modules.memory.episode_quantities import (
+    Reading,
+    Summary,
+    corroborate,
+    reconcile,
+    reported,
+)
 from dante.modules.memory.measurements import Unit
 from dante.modules.memory.source_derivations import Ref
 from dante.modules.memory.source_identity import Cut
@@ -222,3 +228,71 @@ def test_a_link_is_not_an_independent_measurement_after_correction_or_withdrawal
         assert not result.complete
         assert result.pending == {statement.origin}
         assert result.confirmed == (8 if corrected in rows else None)
+
+
+def test_only_certified_disjoint_slots_compete_with_the_final_amount() -> None:
+    from dante.modules.memory.source_derivations import Observation
+
+    base = Unit("u", uuid7(), uuid7())
+    small = Unit("v", base.dimension, uuid7(), Fraction(1, 3))
+    episode, other = uuid7(), uuid7()
+    whole = Reading(CUT, Ref(uuid7(), uuid7()), Fraction(4), base, episode)
+    second = replace(whole, origin=Ref(uuid7(), uuid7()), episode=other)
+    for count in (1, 2, 3, 11):
+        parts = tuple(
+            Reading(CUT, Ref(uuid7(), uuid7()), Fraction(12, count), small, episode, part=uuid7())
+            for _ in range(count)
+        )
+        coverage = frozenset(Observation(episode, p.part) for p in parts if p.part is not None)
+        statement = replace(
+            whole, origin=Ref(uuid7(), uuid7()), episode=None, amount=Fraction(4, count)
+        )
+        linked = corroborate(statement, parts[0], authorized=lambda *_: True)
+        assert linked.part == parts[0].part
+
+        def read(
+            *items: Reading, certified: bool = True, slots: frozenset[Observation] = coverage
+        ) -> Summary:
+            return reconcile(
+                CUT,
+                items,
+                base,
+                expected=frozenset(r.origin for r in items),
+                current=lambda c: c == CUT,
+                limit=64,
+                partitions=slots if certified else frozenset(),
+            )
+
+        for rows in (parts, (*parts, whole, linked), (whole, *reversed(parts), *parts)):
+            result = read(second, *rows)
+            assert result.complete
+            assert result.confirmed == 8
+            assert len(result.evidence) == len({second.origin, *(x.origin for x in rows)})
+        partial = read(second, *parts[1:])
+        assert partial.confirmed == 4
+        assert not partial.complete
+        assert partial.uncovered == {episode}
+        unqualified = read(whole, *parts, certified=False)
+        assert unqualified.confirmed == 4
+        assert not unqualified.complete
+        assert unqualified.pending == {part.origin for part in parts}
+        detached = read(replace(linked, part=None), *parts)
+        assert detached.pending == {linked.origin}
+        assert detached.confirmed == 4
+        assert not detached.complete
+        with pytest.raises(ValueError, match="conflicting episode"):
+            read(*parts, replace(whole, amount=Fraction(8)))
+        with pytest.raises(ValueError, match="conflicting episode"):
+            read(*parts, replace(parts[0], origin=Ref(uuid7(), uuid7()), amount=Fraction(0)))
+        with pytest.raises(ValueError, match="conversion"):
+            read(whole, replace(second, unit=replace(base, scale=Fraction(2))))
+        with pytest.raises(ValueError, match="inventory"):
+            reconcile(
+                CUT,
+                (),
+                base,
+                expected=frozenset(),
+                current=lambda _: True,
+                limit=count - 1,
+                partitions=coverage,
+            )

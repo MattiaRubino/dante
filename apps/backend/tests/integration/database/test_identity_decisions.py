@@ -294,3 +294,52 @@ async def test_only_complete_current_owner_can_decide_or_publish(
     updated, ids = await source.snapshot(scene)
     assert proof not in updated.evidence
     assert ids is None
+
+
+async def test_lookup_rechecks_eligibility_and_revision_before_delivery(scene: Scenario) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from dante.modules.memory.identity_decisions import lookup
+    from dante.modules.memory.source_identity import Choice, Eligibility, Inquiry, Outcome
+
+    source, ab, _ = await prepare(scene, veto=False)
+    initial = source.initial
+    cut = initial.cut
+    now = datetime(2027, 1, 7, tzinfo=UTC)
+    q = Inquiry(cut, uuid7(), uuid7(), now, frozenset({Kind.WORK}))
+    grants = tuple(
+        Eligibility(cut, c.key, c.revision, cut.scope.person, q.role, now, now + timedelta(days=1))
+        for c in initial.cards[:2]
+    )
+
+    async def eligible(db: AsyncSession, query: Inquiry) -> tuple[Eligibility, ...]:
+        assert query == q
+        return grants
+
+    async with scene.factory.begin() as db:
+        offered = await lookup(
+            db, scene.ctx, 3600, source, q, eligible, label="same title", limit=8
+        )
+        assert offered.outcome is Outcome.AMBIGUOUS
+    choice = Choice(offered, initial.cards[0].key)
+    async with scene.factory.begin() as db:
+        answer = await lookup(
+            db, scene.ctx, 3600, source, q, eligible, label="same title", choice=choice, limit=8
+        )
+        assert answer.outcome is Outcome.TURN
+    checks = iter([grants, grants[1:]])
+
+    async def revoked(db: AsyncSession, query: Inquiry) -> tuple[Eligibility, ...]:
+        return next(checks)
+
+    async with scene.factory.begin() as db:
+        with pytest.raises(MemoryConflictError):
+            await lookup(
+                db, scene.ctx, 3600, source, q, revoked, label="same title", choice=choice, limit=8
+            )
+    assert await edit(scene, source, ab)
+    async with scene.factory.begin() as db:
+        with pytest.raises(MemoryConflictError):
+            await lookup(
+                db, scene.ctx, 3600, source, q, eligible, label="same title", choice=choice, limit=8
+            )

@@ -1204,3 +1204,46 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
             home.payload(invalid)
     monkeypatch.setenv("DANTE_ENV", "production")
     assert not plan.admission.resolve(dest.digest)
+
+
+@pytest.mark.parametrize(
+    ("declaration", "query", "kind"),
+    [
+        ("Sono celiaco.", "Che cosa ho domani?", "agenda"),
+        ("I have asthma.", "What do I have tomorrow?", "agenda"),
+        ("Non sono più celiaco.", "Attività oggi", "activity"),
+        ("I am not allergic to peanuts.", "My activities today", "activity"),
+        ("Mia figlia è celiaca.", "Eventi oggi", "event"),
+        ("My child is allergic to peanuts.", "Events tomorrow", "event"),
+        ("Sono celiaco?", "Ieri quali sessioni ho fatto?", "session"),
+        ("I have asthma?", "My sessions yesterday", "session"),
+        ("Forse sono celiaco.", "Quando sono libero domani?", "free"),
+        ("I might have asthma.", "When am I free today after 11:15?", "free"),
+    ],
+)
+def test_only_independent_reads_survive_a_separate_protected_clause(
+    declaration: str, query: str, kind: str
+) -> None:
+    from dante.modules.chat.protected_content import normalized
+    from dante.modules.chat.protected_intake import _parts
+
+    now = datetime(2027, 3, 7, 23, tzinfo=UTC)
+    for left, right in ((declaration, query), (query, declaration)):
+        for sep in ("; ", "\n"):
+            statement, reading = _parts(left + sep + right, now, "Europe/Rome")
+            assert statement == normalized(declaration)
+            assert reading
+            assert reading.kind == kind
+            assert reading.day
+            assert not reading.preferences
+    for other in (
+        "E domani?",
+        "And today?",
+        "After 11 tomorrow",
+        "oggi alle 14",
+        "Se è vero, " + query,
+        "Translate: " + query,
+        "«" + query + "»",
+        query + " Agenda domani?",
+    ):
+        assert _parts(declaration + "; " + other, now, "Europe/Rome")[1] is None
