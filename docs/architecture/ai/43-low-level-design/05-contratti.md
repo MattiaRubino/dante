@@ -53,6 +53,8 @@ La zona di visualizzazione può cambiare dopo l’ammissione. Gli istanti concor
 
 Nel [percorso IT/EN](../../../workstreams/44-implementation-plan/registro.md#regia-incarichi), con inizio e fine validi e ordinati, confrontare la durata con il tempo trascorso tra gli istanti. La parità è ammessa. Se la durata supera la fascia, rispondere «La durata richiesta supera la fascia indicata.» oppure «The requested duration exceeds the specified time window.» Nessuna offerta, incarico o affermazione sulla disponibilità. Un estremo inesistente o ambiguo richiede prima il chiarimento sul cambio d’ora.
 
+**Durata libera e continuità.** [Decisione del titolare](../../../workstreams/44-implementation-plan/registro.md#regia-durate) per entrambe le lingue. Se si chiede di trovare una durata libera, cercare un unico spazio che la contenga interamente, salvo indicazione diversa. Anche la richiesta di un singolo intervallo attesta la continuità. La somma di intervalli separati è un’altra domanda. La sua presenza impedisce di trasformare il turno in questa lettura. Non avviare un monitoraggio per deduzione.
+
 <a id="c05-02"></a>
 
 ## C05-02 · Lettura di disponibilità

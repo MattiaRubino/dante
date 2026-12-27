@@ -28,6 +28,8 @@
 
 [Blocco A · stato dei monitoraggi](registro.md#regia-incarichi). G06 e G07 separano una durata impossibile da una durata mancante. G20 e G25 condividono la definizione dell’incarico e dei comandi in `watches/mandates.py`. Il lettore `watches/receipts.py` ricostruisce le istruzioni da revisioni e dati nativi. Lo usano il recupero del comando, il pannello e la verifica prima della ripresa. G27 conserva la distinzione tra lettura e monitoraggio. G09 verifica separatamente l’esposizione della card.
 
+[Blocco A · durate e domande di disponibilità](registro.md#regia-durate). G06 e G07 condividono `intelligence/application/availability_language.py` per ricavare i minuti dalle unità della fonte. `turn_policy.py` risolve il turno locale. `interpretation_routes.py` conserva legame, ordine, qualificatori e modalità interrogativa nel profilo mascherato. G08 verifica la composizione linguistica della versione 7, con rendicontazione separata per i tentativi storici. Restano aperte le costruzioni fuori dal profilo.
+
 `memory/narrative.py` separa l’intenzione temporanea e le circostanze. `chat/personal.py` collega una richiesta relativa al tipo e al luogo dichiarati, poi verifica l’orario quando prepara la risposta. Il riconoscimento di un fatto del giorno non percorre l’ammissione delle abitudini.
 
 `intelligence/application/preference_parts.py` individua componenti e rettifiche del turno P2. `interpretation_routes.py` oscura i valori e verifica la corrispondenza tra relazioni e fonte prima di ricomporre la richiesta. L’ammissione e l’adozione rimangono a carico del proprietario della conoscenza.

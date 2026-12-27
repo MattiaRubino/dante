@@ -153,6 +153,8 @@ Un ruolo mancante non equivale a una negazione. La presenza di un qualunque indi
 
 **Identificazione delle parole.** Ogni quote deve essere non vuoto, contenuto letteralmente in un unico punto del segmento indicato e associato alla sua revisione. Per produrre la vista preservare la sequenza Unicode originale. Nessuna rimozione di accenti, sostituzione di virgolette o conversione di indici fra client e provider. Se la stessa espressione ricorre due volte nello stesso segmento, chiedere un riferimento più ampio o distinguere i segmenti alla fonte senza separare le condizioni. Un’eventuale normalizzazione per numeri e calendario opera su una copia dopo il legame con la fonte. Proposte duplicate identiche sono anomale e vanno respinte. Sovrapposizioni sono ammesse solo se ruoli e portate restano coerenti e distinti.
 
+Nel [percorso Home](../../../workstreams/44-implementation-plan/registro.md#regia-durate) verificare la portata interrogativa prima di separare i costituenti. Per una forma che potrebbe essere dichiarativa, come «ho tempo libero», il punto interrogativo deve appartenere allo stesso segmento. Conservare questo segnale nella vista mascherata. Un esempio, una citazione o una seconda frase interrogativa non autorizzano la lettura. La richiesta di una durata libera o di un singolo spazio soddisfa il ruolo `continuous` secondo [C05-01](05-contratti.md#c05-01). Il controllo esclude richieste di totale, alternative non risolte, condizioni residue e indicazioni di altri titolari.
+
 <a id="c07-04"></a>
 
 ## C07-04 · Costruzione della richiesta interna
