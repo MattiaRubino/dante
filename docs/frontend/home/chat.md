@@ -14,6 +14,8 @@ Per un’intenzione di oggi e un orario di pranzo esplicito, Dante può chiedert
 
 «Ogni martedì pranzo alle 13» indica un’abitudine. «Martedì pranzo alle 13» può riferirsi a una sola giornata. La distinzione vale per tutti i giorni della settimana e per i sei [orari abituali](../app-shell/memory.md). Se chiedi un orario per un giorno e un luogo, Dante confronta le due informazioni. Se una manca chiede l’orario, se sono diverse chiede quale usare. Se scrivi una frase come esempio da tradurre, Dante risponde alla richiesta di traduzione.
 
+Puoi indicare più orari abituali nello stesso messaggio. Per esempio, «A casa mi sveglio alle 7 e in ufficio pranzo alle 13» salva due voci distinte. Dante risponde una volta con «Terrò conto di questi orari quando sono pertinenti». Se indichi due orari diversi per la stessa abitudine nello stesso contesto, Dante chiede «Quale orario devo usare? Non ho salvato questi orari». Le voci precedenti restano invariate. Un «non salvare questo» nello stesso messaggio vale per tutto il gruppo. Se Dante riconosce un orario abituale ma non sa a quali condizioni applicarlo, può fermarsi senza inoltrare il testo al modello. Puoi [ritirare la dichiarazione appena fatta](../app-shell/memory.md#cambiare-idea).
+
 <a id="presentazione-piani"></a>
 
 ## Riferimento alla lista dei piani

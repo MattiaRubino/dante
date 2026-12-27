@@ -10,6 +10,8 @@ Per le [preferenze verificabili](../../../workstreams/44-implementation-plan/reg
 
 Per gli orari abituali distinguere il dettaglio corrente del Profilo dal motivo di una risposta. La provenienza testuale è facoltativa. Una lettura con giorno e luogo deve verificare entrambe le condizioni. Se sono in conflitto, mantenere la richiesta di chiarimento e non attribuire alla persona un orario scelto dal sistema. [Prove con e senza collegamento](../../../workstreams/44-implementation-plan/registro.md#verifica-riletture).
 
+Nel [gruppo di orari dichiarati insieme](../../../workstreams/44-implementation-plan/registro.md#dichiarazioni-composte) ogni voce ha identità e comandi indipendenti. La revisione iniziale può essere comune. Una correzione del Profilo conserva il collegamento facoltativo e sottrae la voce al ritiro immediato. Una sostituzione da altra fonte usa la propria revisione. Il ritiro non ripristina valori superati.
+
 [memory/api.py](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/memory/api.py#L117-L216) espone le operazioni memoryList e memoryApply. Il lettore delle attività richiede 26 elementi per mostrarne fino a 25 e sapere se esiste un seguito. Il limite di 100 campi del riepilogo in chat è un’altra unità. Non riciclare il conteggio della chat per selezionare voci da rimuovere. Conservare il contratto esistente per i client correnti. Per la copertura estesa specificare prima le seguenti proiezioni logiche, senza imporre nuovi endpoint.
 
 | Proiezione | Ingresso minimo | Risposta e limiti |

@@ -74,7 +74,7 @@ In ogni attività, «Fascia esclusa» indica il divieto espresso in chat e quand
 
 ## Cambiare idea
 
-Subito dopo una dichiarazione come «In ufficio pranzo alle 12», «Anzi, non salvare questo» ritira automaticamente quel solo dato appena salvato se è ancora intatto. Il messaggio resta nella chat. Una domanda, una citazione, un altro turno nel mezzo o una correzione da Conoscenza personale impediscono il ritiro implicito.
+Subito dopo aver dichiarato uno o più orari abituali, «Anzi, non salvare questo» ritira automaticamente gli orari appena salvati con quel messaggio e rimasti invariati. Se hai già corretto una voce nel Profilo, la correzione resta. Il messaggio resta nella chat. Una domanda, una citazione o un altro turno nel mezzo impediscono il ritiro implicito.
 
 Per una preferenza adottata, «Per Inglese non preferisco più la sera, ora preferisco la mattina» sostituisce la sera con la mattina e mostra la variazione. Se non indichi una nuova fascia Dante propone di rimuovere soltanto quella di base. Durata ed eccezioni restano indipendenti.
 

@@ -39,7 +39,7 @@ Ogni voce riusabile presenta valore comprensibile, tipo, soggetto, scopo, proven
 
 [Decisione D1](../../personal-knowledge/45-personal-knowledge-hld/02-decisioni.md#d1) · [Scrittura e revoca](../../personal-knowledge/46-personal-knowledge-lld/02-postgresql.md#d1). Distinguere oggetto, autorizzazione, operazione e ricevuta della chat da quelli della voce personale. «Elimina questa chat» non equivale a «dimentica quello che sai su di me». Per «cancella tutto» con più bersagli plausibili chiedere il perimetro.
 
-**Decisione del titolare.** «Anzi, non salvare questo» riferito senza ambiguità alla dichiarazione immediatamente precedente ritira la sola voce appena registrata senza conferma, preservando la conversazione. Serve la stessa fonte diretta, ancora attiva, mai corretta e disponibile alla testa del ramo. Nessun recupero di dichiarazioni superate. La cancellazione di un comportamento già adottato richiede invece riepilogo e conferma.
+**Decisione del titolare.** «Anzi, non salvare questo» riferito senza ambiguità al messaggio immediatamente precedente ritira senza conferma tutte e sole le voci di orario ancora invariate di quella dichiarazione, preservando la conversazione. Per ogni voce verificare identità, revisione originale e collegamento alla stessa fonte diretta ancora attiva alla testa del ramo. Una correzione o sostituzione esclude dal ritiro solo la voce interessata. Vedi [dichiarazioni composte](../../personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md). Nessun recupero di dichiarazioni superate. La cancellazione di un comportamento già adottato richiede invece riepilogo e conferma.
 
 | Espressione | Perimetro da risolvere | Conseguenza |
 |---|---|---|
