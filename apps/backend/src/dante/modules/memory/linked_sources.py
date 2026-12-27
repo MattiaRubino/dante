@@ -126,14 +126,14 @@ async def protected_point(
     owner: Key,
     grant: c.ToolGrant,
     expected: c.SampleKey,
-    current: Callable[[PersonalPoint], bool],
+    current: Callable[[c.ToolGrant, PersonalPoint], bool],
     purpose: str,
     recipient: str,
 ) -> protected.Result:
     """Only self observations with a qualified source may reach the local D5 boundary."""
     subject = point.subject
     if (
-        grant.purpose is not c.Purpose.HEALTH_PROPOSAL
+        not grant.active(c.Purpose.HEALTH_PROPOSAL)
         or point.scope != scope
         or grant.scope != scope
         or scope.account != ctx.principal.account_ref
@@ -150,12 +150,20 @@ async def protected_point(
     ):
         return "RESTRICTED"
 
+    selected = False
+
     async def read(
         session: AsyncSession, context: DanteContext, request: protected.Proposal
     ) -> protected.Snapshot | None:
         async with c.authorized_scope(session, context, scope, idle=idle):
-            if current(point) is not True:
+            nonlocal selected
+            if (
+                not grant.active(c.Purpose.HEALTH_PROPOSAL)
+                or current(grant, point) is not True
+                or not grant.active(c.Purpose.HEALTH_PROPOSAL)
+            ):
                 return None
+            selected = True
             return protected.Snapshot(
                 scope.account,
                 scope.person,
@@ -167,6 +175,10 @@ async def protected_point(
     result = await protected.assess(
         db, ctx, idle, proposal, purpose=purpose, recipient=recipient, read=read
     )
-    if result == "NO_APPLICABLE_RULE" and current(point) is not True:
+    if selected and (
+        not grant.active(c.Purpose.HEALTH_PROPOSAL)
+        or current(grant, point) is not True
+        or not grant.active(c.Purpose.HEALTH_PROPOSAL)
+    ):
         return "STALE"
     return result

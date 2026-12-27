@@ -215,6 +215,7 @@ class Sample:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Result:
+    grant: ToolGrant
     snapshot: Snapshot
     basis: tuple[tuple[UUID, int], ...]
     amount: Fraction | None
@@ -228,6 +229,8 @@ class Result:
         return self.amount is not None and not self.missing
 
     def convert(self, target: Unit) -> Fraction:
+        if not self.grant.active(Purpose.MEASUREMENT):
+            raise PermissionError("expired measurement")
         original = self.snapshot.definition.unit
         if (
             self.amount is None
@@ -288,48 +291,57 @@ async def objective_quantity(
     Only server-owned unit mappings may be supplied. A different threshold
     is a separate calculation and cannot edit an accepted objective.
     """
-    async with authorized_scope(db, ctx, scope, idle=idle):
-        await prepare_home_read(db)
-        row = (
-            await db.execute(
-                text("""
-            SELECT observation_ref,evaluation_state_ref,observed_numeric,unit_code,assessment_code
-            FROM dante.list_self_temporal_objectives(:actor,:kind,:subject)
-            WHERE objective_ref=:objective AND result_kind='quantity'
-        """),
-                {"actor": scope.person, "kind": kind, "subject": subject, "objective": objective},
+    try:
+        async with authorized_scope(db, ctx, scope, idle=idle):
+            await prepare_home_read(db)
+            row = (
+                await db.execute(
+                    text("""
+                SELECT observation_ref,evaluation_state_ref,observed_numeric,unit_code,assessment_code
+                FROM dante.list_self_temporal_objectives(:actor,:kind,:subject)
+                WHERE objective_ref=:objective AND result_kind='quantity'
+            """),
+                    {
+                        "actor": scope.person,
+                        "kind": kind,
+                        "subject": subject,
+                        "objective": objective,
+                    },
+                )
+            ).one_or_none()
+            if (
+                not row
+                or row.observed_numeric is None
+                or not row.observation_ref
+                or not row.evaluation_state_ref
+            ):
+                return None
+            if row.unit_code != unit.code:
+                raise ValueError("incompatible measurement")
+            result = parts.finish() if parts else None
+            if result and (
+                result.snapshot.scope != scope
+                or result.snapshot.definition.mode is not Mode.COMPONENTS
+                or result.episodes != frozenset({subject})
+                or result.snapshot.definition.semantic != objective
+                or result.snapshot.execution != row.observation_ref
+                or result.snapshot.definition.unit.dimension != unit.dimension
+            ):
+                raise PermissionError("unrelated objective")
+            return ObjectiveQuantity(
+                objective,
+                row.observation_ref,
+                row.evaluation_state_ref,
+                row.assessment_code,
+                unit,
+                Fraction(row.observed_numeric),
+                result,
+                scope,
+                subject,
             )
-        ).one_or_none()
-        if (
-            not row
-            or row.observed_numeric is None
-            or not row.observation_ref
-            or not row.evaluation_state_ref
-        ):
-            return None
-        if row.unit_code != unit.code:
-            raise ValueError("incompatible measurement")
-        result = parts.finish() if parts else None
-        if result and (
-            result.snapshot.scope != scope
-            or result.snapshot.definition.mode is not Mode.COMPONENTS
-            or result.episodes != frozenset({subject})
-            or result.snapshot.definition.semantic != objective
-            or result.snapshot.execution != row.observation_ref
-            or result.snapshot.definition.unit.dimension != unit.dimension
-        ):
-            raise PermissionError("unrelated objective")
-        return ObjectiveQuantity(
-            objective,
-            row.observation_ref,
-            row.evaluation_state_ref,
-            row.assessment_code,
-            unit,
-            Fraction(row.observed_numeric),
-            result,
-            scope,
-            subject,
-        )
+    finally:
+        if parts is not None:
+            parts.close()
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -349,6 +361,7 @@ def evaluate(result: Result | ObjectiveQuantity, rule: Criterion) -> Evaluation:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Collection:
+    grant: ToolGrant
     snapshot: Snapshot
     basis: tuple[tuple[UUID, int], ...]
     items: int
@@ -358,6 +371,7 @@ class Collection:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Stock:
+    grant: ToolGrant
     snapshot: Snapshot
     basis: tuple[tuple[UUID, int], ...]
     balances: tuple[tuple[UUID, Fraction], ...]
@@ -369,7 +383,9 @@ class Stock:
         return sum((n for _, n in self.balances), Fraction())
 
 
-def _stock(cut: Snapshot, basis: tuple[tuple[UUID, int], ...], rows: list[Sample]) -> Stock:
+def _stock(
+    grant: ToolGrant, cut: Snapshot, basis: tuple[tuple[UUID, int], ...], rows: list[Sample]
+) -> Stock:
     """One resource and coverage window certified by the owner. Never guess a missing balance."""
     operations: dict[UUID, list[Sample]] = {}
     for row in rows:
@@ -416,7 +432,7 @@ def _stock(cut: Snapshot, basis: tuple[tuple[UUID, int], ...], rows: list[Sample
                     raise ValueError("invalid consumption")
                 consumed -= value
             balances[location] += value
-    return Stock(cut, basis, tuple(sorted(balances.items())), consumed, tuple(discrepancies))
+    return Stock(grant, cut, basis, tuple(sorted(balances.items())), consumed, tuple(discrepancies))
 
 
 class Reader:
@@ -429,6 +445,7 @@ class Reader:
         *,
         current: Callable[[ToolGrant, Snapshot], bool],
         limit: int,
+        _formula_fields: frozenset[Field] | None = None,
     ) -> None:
         self._grant = grant
         self._cut = cut
@@ -438,23 +455,41 @@ class Reader:
         self._latest: dict[UUID, Sample] = {}
         self._failed = False
         if (
-            grant.purpose is not Purpose.MEASUREMENT
+            not grant.active(Purpose.MEASUREMENT)
             or cut.scope != grant.scope
             or cut.definition.field not in grant.fields
+            or (
+                len(grant.fields) != 1
+                if _formula_fields is None
+                else _formula_fields != grant.fields
+            )
             or cut.definition.field.stage is not Stage.PERFORMED
             or current(grant, cut) is not True
+            or not grant.active(Purpose.MEASUREMENT)
         ):
             raise PermissionError("unauthorized measurement")
         if type(limit) is not int or limit < 1 or len(cut.expected) > limit:
             raise ValueError("measurement budget")
 
+    def close(self) -> None:
+        """Drop all buffered references on cancellation, completion or a failed page."""
+        self._failed = True
+        self._seen.clear()
+        self._latest.clear()
+
     def add(self, rows: Iterable[Sample]) -> None:
+        try:
+            self._add(rows)
+        finally:
+            if self._failed:
+                self.close()
+
+    def _add(self, rows: Iterable[Sample]) -> None:
         if self._failed:
             raise ValueError("invalidated measurement")
         self._failed = True
         cut = self._cut
-        if self._current(self._grant, cut) is not True:
-            raise PermissionError("withdrawn measurement")
+        self._check_delivery()
         for row in rows:
             self._remaining -= 1
             if self._remaining < 0:
@@ -475,9 +510,12 @@ class Reader:
     def _select(self) -> tuple[tuple[tuple[UUID, int], ...], list[Sample]]:
         if self._failed:
             raise ValueError("invalidated measurement")
-        self._failed = True
+        try:
+            self._check_delivery()
+            selected = {key: r for key, r in self._latest.items() if not r.withdrawn}
+        finally:
+            self.close()
         cut = self._cut
-        selected = {key: r for key, r in self._latest.items() if not r.withdrawn}
         if {(r.ref, r.revision) for r in selected.values()} != cut.expected:
             raise ValueError("incomplete population")
         rows = sorted(selected.values(), key=lambda r: (r.at, r.ref))
@@ -485,14 +523,18 @@ class Reader:
         return basis, rows
 
     def _check_delivery(self) -> None:
-        if self._current(self._grant, self._cut) is not True:
+        if (
+            not self._grant.active(Purpose.MEASUREMENT)
+            or self._current(self._grant, self._cut) is not True
+            or not self._grant.active(Purpose.MEASUREMENT)
+        ):
             raise PermissionError("withdrawn measurement")
 
     def finish(self, *, details: bool = False) -> Result:
         basis, rows = self._select()
         if self._cut.definition.mode in (Mode.COLLECTION, Mode.STOCK):
             raise ValueError("specific measurement required")
-        result = _resolve(self._cut, basis, rows, details=details)
+        result = _resolve(self._cut, basis, rows, details=details, grant=self._grant)
         self._check_delivery()
         return result
 
@@ -510,14 +552,19 @@ class Reader:
                 raise ValueError("conflicting completion")
         self._check_delivery()
         return Collection(
-            self._cut, basis, len(set(members.values())), len(members), len(transitions)
+            self._grant,
+            self._cut,
+            basis,
+            len(set(members.values())),
+            len(members),
+            len(transitions),
         )
 
     def stock(self) -> Stock:
         basis, rows = self._select()
         if self._cut.definition.mode is not Mode.STOCK:
             raise ValueError("unrelated stock")
-        result = _stock(self._cut, basis, rows)
+        result = _stock(self._grant, self._cut, basis, rows)
         self._check_delivery()
         return result
 
@@ -529,18 +576,23 @@ def _amount(row: Sample) -> Fraction:
 
 
 def _resolve(
-    cut: Snapshot, basis: tuple[tuple[UUID, int], ...], rows: list[Sample], *, details: bool
+    cut: Snapshot,
+    basis: tuple[tuple[UUID, int], ...],
+    rows: list[Sample],
+    *,
+    details: bool,
+    grant: ToolGrant,
 ) -> Result:
     mode = cut.definition.mode
     if mode is Mode.REGISTER:
-        return Result(cut, basis, Fraction(len(rows)))
+        return Result(grant, cut, basis, Fraction(len(rows)))
     if not rows:
-        return Result(cut, basis, None)
+        return Result(grant, cut, basis, None)
     if mode is Mode.POSITION:
         last = rows[-1]
         if any(r.at == last.at and r.value != last.value for r in rows):
             raise ValueError("ambiguous position")
-        return Result(cut, basis, last.value)
+        return Result(grant, cut, basis, last.value)
     if mode is Mode.COUNTER:
         history = []
         previous = None
@@ -564,14 +616,18 @@ def _resolve(
             )
             previous = row
         if len(history) < 2:
-            return Result(cut, basis, None)
-        return Result(cut, basis, cumulative(history[0], tuple(history[1:]), history[-1].at).total)
+            return Result(grant, cut, basis, None)
+        return Result(
+            grant, cut, basis, cumulative(history[0], tuple(history[1:]), history[-1].at).total
+        )
     if mode is Mode.COMPONENTS:
-        return Result(cut, basis, _components(rows), episodes=frozenset(r.episode for r in rows))
+        return Result(
+            grant, cut, basis, _components(rows), episodes=frozenset(r.episode for r in rows)
+        )
     if mode is Mode.CHECKLIST:
         eligible = [r for r in rows if not r.excluded]
         ratio = (sum((_amount(r) for r in eligible), Fraction()), Fraction(len(eligible)))
-        return Result(cut, basis, ratio[0] / ratio[1] if ratio[1] else None, ratio=ratio)
+        return Result(grant, cut, basis, ratio[0] / ratio[1] if ratio[1] else None, ratio=ratio)
     if len({r.episode for r in rows}) != len(rows):
         raise ValueError("overlapping evidence")
     if mode is Mode.RATIO:
@@ -579,6 +635,7 @@ def _resolve(
         numerator = sum((_amount(r) for r in rows if r.denominator is not None), Fraction())
         denominator = sum((r.denominator for r in rows if r.denominator is not None), Fraction())
         return Result(
+            grant,
             cut,
             basis,
             numerator / denominator if denominator else None,
@@ -587,6 +644,7 @@ def _resolve(
         )
     if mode is Mode.INCREMENT:
         return Result(
+            grant,
             cut,
             basis,
             sum((_amount(r) for r in rows), Fraction()),
@@ -616,6 +674,7 @@ def _components(rows: list[Sample]) -> Fraction:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Combined:
+    grant: ToolGrant
     unit: Unit
     amount: Fraction
     sources: tuple[Result, ...]
@@ -626,8 +685,9 @@ def combine(
     sources: tuple[Result, ...],
     target: Unit,
     *,
-    allowed: Callable[[Scope, tuple[Result, ...], Unit], bool],
+    allowed: Callable[[ToolGrant, tuple[Result, ...], Unit], bool],
     limit: int,
+    joint: ToolGrant | None = None,
 ) -> Combined:
     """Combine producer-attested increments for the same authorized question.
 
@@ -641,17 +701,45 @@ def combine(
         or sum(len(s.basis) for s in sources) > limit
     ):
         raise ValueError("measurement budget")
-    if any(s.snapshot.scope != scope for s in sources) or not allowed(scope, sources, target):
+    fields = frozenset(s.snapshot.definition.field for s in sources)
+
+    # Multiple snapshots of a single field may share their exact decision.
+    # Joining different fields or separately authorized reads requires a
+    # fresh joint decision, verifiable by the owner at both boundaries.
+    decision = joint if joint is not None else sources[0].grant
+    if (
+        decision.scope != scope
+        or decision.fields != fields
+        or (joint is None and (len(fields) != 1 or any(s.grant != decision for s in sources)))
+        or any(
+            s.snapshot.scope != scope
+            or s.grant.scope != scope
+            or s.snapshot.definition.field not in s.grant.fields
+            for s in sources
+        )
+    ):
+        raise PermissionError("combined measurement denied")
+
+    def live() -> bool:
+        return decision.active(Purpose.MEASUREMENT) and all(
+            s.grant.active(Purpose.MEASUREMENT) for s in sources
+        )
+
+    if not live() or allowed(decision, sources, target) is not True or not live():
         raise PermissionError("combined measurement denied")
     semantic = sources[0].snapshot.definition.semantic
     shared = False
     roots: set[UUID] = set()
     episodes: set[UUID] = set()
     amount = Fraction()
+    definitions: dict[Field, Definition] = {}
+    units = {target.version: target}
     for s in sources:
         definition = s.snapshot.definition
         if (
-            definition.mode is not Mode.INCREMENT
+            definitions.setdefault(definition.field, definition) != definition
+            or units.setdefault(definition.unit.version, definition.unit) != definition.unit
+            or definition.mode is not Mode.INCREMENT
             or definition.semantic != semantic
             or definition.field.stage is not Stage.PERFORMED
             or not s.complete
@@ -675,7 +763,7 @@ def combine(
                 raise ValueError("missing details for overlapping evidence")
             if (
                 tuple((r.ref, r.revision) for r in s.details) != s.basis
-                or _resolve(s.snapshot, s.basis, list(s.details), details=True) != s
+                or _resolve(s.snapshot, s.basis, list(s.details), details=True, grant=s.grant) != s
             ):
                 raise ValueError("inconsistent evidence")
             for row in s.details:
@@ -690,6 +778,6 @@ def combine(
                 if by_episode.setdefault(row.episode, converted) != converted:
                     raise ValueError("conflicting episode")
         amount = sum(by_episode.values(), Fraction())
-    if not allowed(scope, sources, target):
+    if not live() or allowed(decision, sources, target) is not True or not live():
         raise PermissionError("combined measurement withdrawn")
-    return Combined(target, amount, sources)
+    return Combined(decision, target, amount, sources)

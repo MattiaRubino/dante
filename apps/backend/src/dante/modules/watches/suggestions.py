@@ -1,5 +1,7 @@
 """Voluntary, silent panel projections. One contact identity across visit and preflight."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Literal
@@ -208,11 +210,23 @@ class Suggestions:
             selected.append(row)
         return tuple(selected)
 
+    @asynccontextmanager
+    async def _preparation(self, owner: Owner) -> AsyncIterator[None]:
+        """Do not retain a private proof if authorization fails or is cancelled."""
+        prior = self._ready.get(owner)
+        checked = False
+        try:
+            yield
+            checked = True
+        finally:
+            if not checked and prior is not None and self._ready.get(owner) is prior:
+                self._ready.pop(owner, None)
+
     async def review(
         self, factory: async_sessionmaker[AsyncSession], policy: Policy, f: Fence, source: UUID
     ) -> None:
         """Owner-source invalidation only. No user session, publication or durable work."""
-        async with factory.begin() as db:
+        async with self._preparation(f.owner), factory.begin() as db:
             root = await guard(db, f)
             await lock_owner(db, f.owner)
             now = await authorized(db, policy, f, root)
@@ -381,15 +395,21 @@ class Suggestions:
 
     async def preferences(self, panel: Panel) -> SuggestionPage:
         """Settings never read the catalog contents or authorize publication."""
-        async with panel.factory.begin() as db:
-            f, now, _ = await panel._scope(db, stop=True)
-            page, _ = await effective(
+        async with self._preparation(panel.owner), panel.factory.begin() as db:
+            f, now, until = await panel._scope(db, stop=True)
+            page, catalog = await effective(
                 self.source.topic, db, panel.owner, allowed(panel.policy, self.source, f, now)
             )
+            ready = self._ready.get(panel.owner)
+            if ready and (
+                now >= until
+                or (ready.fence, ready.version, ready.policy) != (f, page.version, catalog)
+            ):
+                self._ready.pop(panel.owner, None)
             return page
 
     async def visit(self, panel: Panel) -> SuggestionPage:
-        async with panel.factory.begin() as db:
+        async with self._preparation(panel.owner), panel.factory.begin() as db:
             f, now, until = await panel._scope(db)
             initial, catalog = await effective(
                 self.source.topic, db, panel.owner, allowed(panel.policy, self.source, f, now)

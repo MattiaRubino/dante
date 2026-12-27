@@ -9032,3 +9032,99 @@ async def test_single_field_edit_keeps_other_dimensions_unread(scene: Scenario, 
         "minutes": 29,
         "period": "morning",
     }
+
+
+async def test_normalized_command_replay_after_erasure_preserves_historical_receipt(
+    scene: Scenario,
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    target = activity(scene)
+    override = FieldChange(weekly=True, dimension="period", operation="SET", period="morning")
+    q = edit(target, None, duration(47), override)
+    assert q.week_end is not None
+    other = await _second_session(scene)
+    same = q.model_copy(
+        update={
+            "week_end": q.week_end.astimezone(ZoneInfo("Asia/Tokyo")),
+            "changes": tuple(reversed(q.changes)),
+        }
+    )
+    assert same.model_dump_json() != q.model_dump_json()
+    async with scene.factory.begin() as db:
+        await apply(db, scene.ctx, q, BASE)
+        await db.rollback()
+    assert (await view(scene)).revision is None
+    a, b = await asyncio.gather(issue(scene, q), issue(other, same))
+    assert a.applied == b.applied
+    assert a.replay != b.replay
+    erased = await issue(
+        other,
+        MemoryChange(
+            action="FORGET",
+            target=target,
+            expected=a.applied,
+            request=uuid7(),
+            zone=ZONE,
+            confirm_erasure=True,
+        ),
+        BASE + DAY,
+    )
+    for cmd in (q, same):
+        result = await issue(scene, cmd, BASE + 9 * DAY)
+        assert result == MemoryResult(applied=a.applied, current=erased.applied, replay=True)
+    for changed in (
+        {"zone": "Asia/Tokyo"},
+        {"week_end": q.week_end + DAY},
+        {"target": uuid7()},
+        {"expected": erased.applied},
+        {"changes": (duration(49), override)},
+    ):
+        with pytest.raises(MemoryConflictError):
+            await issue(other, q.model_copy(update=changed))
+    assert not (await view(scene)).entries
+    async with scene.factory.begin() as db:
+        intents = (
+            await db.scalars(
+                select(Receipt.intent).where(Receipt.account_ref == scene.ctx.principal.account_ref)
+            )
+        ).all()
+        assert len(intents) == 2
+        assert all(
+            len(value) == 64 and value.startswith("memory:sha256:json:2:") for value in intents
+        )
+
+
+async def test_prior_receipt_replays_without_rewriting_history_or_reapplying(
+    scene: Scenario,
+) -> None:
+    from hashlib import sha256
+
+    s = scene
+    cmd = MemoryChange(request=uuid7(), expected=None, action="PAUSE", zone=ZONE)
+    saved = await issue(s, cmd)
+    digest = sha256(
+        repr(("SETTINGS", None, cmd.model_dump(exclude_none=True, mode="json"))).encode()
+    ).hexdigest()
+    with s.admin() as conn:
+        assert (
+            conn.execute(
+                "UPDATE dante.memory_receipt SET intent=%s WHERE account_ref=%s AND request_ref=%s",
+                (digest, s.ctx.principal.account_ref, cmd.request),
+            ).rowcount
+            == 1
+        )
+    newer = await issue(
+        s, MemoryChange(request=uuid7(), expected=saved.applied, action="RESUME", zone=ZONE)
+    )
+    assert await issue(s, cmd) == MemoryResult(
+        applied=saved.applied, current=newer.applied, replay=True
+    )
+    with pytest.raises(MemoryConflictError):
+        await issue(s, cmd.model_copy(update={"action": "RESUME", "expected": newer.applied}))
+    assert not (await view(s)).paused
+    async with s.factory.begin() as db:
+        assert (
+            await db.scalar(select(Receipt.intent).where(Receipt.request_ref == cmd.request))
+            == digest
+        )

@@ -748,3 +748,41 @@ async def test_personal_catalog_cannot_enable_from_stale_settings(
         panel,
     )
     assert set((await service.preferences(panel)).origins) == set(Origin)
+
+
+@pytest.mark.parametrize("boundary", ["settings", "review", "visit"])
+async def test_retired_preparation_drops_its_private_proofs(source: Source, boundary: str) -> None:
+    from dante.modules.memory.owner import apply
+    from dante.modules.memory.rules import MemoryChange
+
+    s = source.scene
+    svc = source.service()
+    source.policy = replace(source.policy, memory_generation=1)
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    key = next(iter(source.pages))
+    await svc.review(s.factory, source, s.fence, key)
+    assert svc._ready[s.fence.owner].results
+    assert (await svc.preferences(source.panel)).origins
+    assert s.fence.owner in svc._ready
+    if boundary == "settings":
+        async with s.factory.begin() as db:
+            await apply(
+                db,
+                s.ctx,
+                MemoryChange(
+                    request=uuid7(), action="PAUSE", expected=None, zone=s.ctx.effective_zone_id
+                ),
+                BASE,
+            )
+        assert not (await svc.preferences(source.panel)).origins
+    else:
+        s.trusted = False
+        attempt = (
+            svc.review(s.factory, source, s.fence, key)
+            if boundary == "review"
+            else svc.visit(source.panel)
+        )
+        with pytest.raises(WorkError):
+            await attempt
+    assert s.fence.owner not in svc._ready
+    assert not svc.source.counts[Signal.PUBLISHED]

@@ -6,8 +6,8 @@ owner's subsequent permission to use a result separate. No write port.
 
 from collections.abc import AsyncIterator, Callable, Iterable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -118,11 +118,101 @@ class Purpose(Enum):
     HEALTH_PROPOSAL = "health_proposal"
 
 
+class Family(Enum):
+    IDENTITY = "PK.F01"
+    PRACTICE = "PK.F02"
+    SKILL = "PK.F03"
+    INTEREST = "PK.F04"
+    PREFERENCE = "PK.F05"
+    HABIT = "PK.F06"
+    CONSTRAINT = "PK.F07"
+    CONDITION = "PK.F08"
+    RESOURCE = "PK.F09"
+    AVAILABILITY = "PK.F10"
+
+
+class Treatment(Enum):
+    LOCAL = "local_task"
+    HEALTH = "protected_proposal"
+    DENY = "restricted"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ClassifiedField:
+    field: Field
+    family: Family
+    treatment: Treatment
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ToolPolicy:
+    """Owner's private decision for one task. No retention or forwarding rights.
+
+    Combined treatment must be attested independently, even when every
+    individual field looks ordinary. The caller still verifies the live
+    decision and native revisions on each use.
+    """
+
+    scope: Scope
+    recipient: UUID
+    purpose: Purpose
+    version: UUID
+    decision: UUID
+    inputs: frozenset[ClassifiedField]
+    combined: Treatment
+    expires: datetime
+
+    def covers(self, scope: Scope, purpose: Purpose, fields: frozenset[Field]) -> bool:
+        if (
+            self.scope != scope
+            or self.recipient != scope.person
+            or self.purpose is not purpose
+            or not isinstance(self.version, UUID)
+            or not isinstance(self.decision, UUID)
+            or not isinstance(self.expires, datetime)
+            or self.expires.utcoffset() is None
+            or not isinstance(self.inputs, frozenset)
+            or not fields
+            or len(self.inputs) != len(fields)
+            or any(
+                not isinstance(i, ClassifiedField) or not isinstance(i.family, Family)
+                for i in self.inputs
+            )
+            or frozenset(i.field for i in self.inputs) != fields
+        ):
+            return False
+        if purpose is Purpose.HEALTH_PROPOSAL:
+            return (
+                len(fields) == 1
+                and self.combined is Treatment.HEALTH
+                and all(
+                    i.family is Family.CONDITION and i.treatment is Treatment.HEALTH
+                    for i in self.inputs
+                )
+            )
+        if purpose is Purpose.DURATION and (
+            len(fields) != 1 or any(i.family is not Family.PRACTICE for i in self.inputs)
+        ):
+            return False
+        return self.combined is Treatment.LOCAL and all(
+            i.treatment is Treatment.LOCAL for i in self.inputs
+        )
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
 @dataclass(frozen=True, slots=True, repr=False)
 class ToolGrant:
     scope: Scope
     fields: frozenset[Field]
     purpose: Purpose
+    policy: ToolPolicy
+    _covered: bool = field(init=False, repr=False, compare=False)
+
+    def active(self, purpose: Purpose) -> bool:
+        return self._covered and self.purpose is purpose and _now() < self.policy.expires
 
     def __post_init__(self) -> None:
         if (
@@ -135,6 +225,12 @@ class ToolGrant:
         # A grant cannot assign different meanings to one version of a column.
         if len({(f.tool, f.version, f.field) for f in self.fields}) != len(self.fields):
             raise ValueError("ambiguous producer field")
+        object.__setattr__(
+            self,
+            "_covered",
+            isinstance(self.policy, ToolPolicy)
+            and self.policy.covers(self.scope, self.purpose, self.fields),
+        )
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -280,6 +376,7 @@ class MessageTime:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Measurement:
+    grant: ToolGrant
     scope: Scope
     sample: Sample
     amount: timedelta
@@ -453,16 +550,17 @@ def tool(
     *,
     grant: ToolGrant,
     expected: SampleKey,
-    current: Callable[[Scope, Field, SampleKey], bool],
+    current: Callable[[ToolGrant, Field, SampleKey], bool],
 ) -> Duration | None:
     """Trusted owner callback, no default source, connector or inference rights."""
     if (
-        grant.purpose is not Purpose.DURATION
+        not grant.active(Purpose.DURATION)
         or scope != grant.scope
         or definition not in grant.fields
         or definition.stage not in {Stage.PLAN, Stage.PERFORMED}
         or definition.unit not in {"minutes", "seconds"}
-        or current(scope, definition, expected) is not True
+        or current(grant, definition, expected) is not True
+        or not grant.active(Purpose.DURATION)
     ):
         return None
     sample = read(scope, definition)
@@ -480,16 +578,27 @@ def tool(
         amount = timedelta(seconds=sample.value * (60 if definition.unit == "minutes" else 1))
     except OverflowError:
         return None
-    if current(scope, definition, expected) is not True:
+    if (
+        not grant.active(Purpose.DURATION)
+        or current(grant, definition, expected) is not True
+        or not grant.active(Purpose.DURATION)
+    ):
         return None
-    return Duration(Measurement(scope, sample, amount))
+    return Duration(Measurement(grant, scope, sample, amount))
 
 
 def distinct(scope: Scope, items: Iterable[Duration]) -> tuple[Duration, ...]:
     """Same version is inert. Two revisions require a fresh authorized read."""
     current: dict[tuple[type, tuple[UUID, ...]], Duration] = {}
     for item in items:
-        if item.scope != scope:
+        if item.scope != scope or (
+            isinstance(item.origin, Measurement)
+            and (
+                item.origin.grant.scope != scope
+                or not item.origin.grant.active(Purpose.DURATION)
+                or item.origin.sample.definition not in item.origin.grant.fields
+            )
+        ):
             raise PermissionError("stale contribution")
         key = (type(item.origin), item.root)
         if current.setdefault(key, item) != item:
@@ -630,7 +739,7 @@ def compare_practice(
         statement.scope != scope
         or cut.root.person != scope.person
         or cut.attempts.keys() != {statement.activity}
-        or not current(statement)
+        or current(statement) is not True
     ):
         raise PermissionError("unavailable practice")
     if (
@@ -642,6 +751,6 @@ def compare_practice(
     ):
         raise ValueError("invalid statement")
     result = PracticeComparison(statement, recorded_window(cut, period.start, period.end, now))
-    if not current(statement):
+    if current(statement) is not True:
         raise PermissionError("unavailable practice")
     return result

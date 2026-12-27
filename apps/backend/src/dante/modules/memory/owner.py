@@ -1,9 +1,10 @@
 """Private owner. All mutations serialize on the same account context as Home."""
 
 import json
+from base64 import urlsafe_b64encode
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
 from hashlib import sha256
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
@@ -794,6 +795,58 @@ async def apply(
     )
 
 
+_COMMAND_FORMAT = "memory:sha256:json:2:"
+
+
+def _command_intent(
+    account: UUID,
+    person: UUID,
+    command: MemoryChange,
+    proposal: ChatApproval | DirectPreference | SeriesPreference | None,
+    origin: str,
+    source_ref: UUID | None,
+    *,
+    legacy: bool,
+) -> str:
+    """Compare equivalent instants while retaining the explicit civil zone and clause."""
+    payload = command.model_dump(exclude_none=True, mode="json")
+    payload["changes"] = sorted(payload["changes"], key=lambda x: (x["weekly"], x["dimension"]))
+    if legacy:
+        # Exact pre-transition representation for existing receipts only.
+        return sha256(repr((origin, source_ref, payload)).encode()).hexdigest()
+    for name in ("effective_from", "scheduled_for", "current_since", "week_end"):
+        instant = getattr(command, name)
+        if instant is not None:
+            payload[name] = instant.astimezone(UTC).isoformat(timespec="microseconds")
+    basis: tuple[str | int, ...] | None = None
+    if proposal is not None:
+        turn = proposal.turn
+        basis = (
+            str(source_ref),
+            str(proposal.work),
+            str(turn.owner),
+            str(turn.branch),
+            str(turn.request),
+            turn.revision,
+            turn.accepted.astimezone(UTC).isoformat(),
+            turn.locale,
+            turn.zone,
+        )
+        if isinstance(proposal, ChatApproval):
+            basis += ("approval", str(proposal.subject))
+        elif isinstance(proposal, SeriesPreference):
+            basis += ("series", str(proposal.session), proposal.receipt)
+        else:
+            basis += ("direct",)
+    wire = json.dumps(
+        (_COMMAND_FORMAT, str(account), str(person), origin, basis, payload),
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode()
+    return _COMMAND_FORMAT + urlsafe_b64encode(sha256(wire).digest()).decode("ascii").rstrip("=")
+
+
 async def _apply(
     db: AsyncSession,
     ctx: DanteContext,
@@ -818,8 +871,6 @@ async def _apply(
     if chat_control and (proposal is not None or command.action not in {"PAUSE", "RESUME"}):
         raise MemoryConflictError
     origin = "CHAT" if proposal is not None or chat_control else "SETTINGS"
-    payload = command.model_dump(exclude_none=True, mode="json")
-    payload["changes"] = sorted(payload["changes"], key=lambda x: (x["weekly"], x["dimension"]))
     source_ref = (
         proposal.work
         if isinstance(proposal, DirectPreference)
@@ -827,8 +878,16 @@ async def _apply(
         if proposal
         else None
     )
-    digest = sha256(repr((origin, source_ref, payload)).encode()).hexdigest()
-    prior = await db.get(Receipt, (account, person, command.request))
+    prior = await db.get(Receipt, (account, person, command.request), populate_existing=True)
+    digest = _command_intent(
+        account,
+        person,
+        command,
+        proposal,
+        origin,
+        source_ref,
+        legacy=prior is not None and not prior.intent.startswith(_COMMAND_FORMAT),
+    )
     if prior:
         if prior.intent != digest:
             raise MemoryConflictError

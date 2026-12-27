@@ -32,6 +32,7 @@ from dante.modules.memory.rules import (
     segments,
 )
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
+from tests.producer_access import admitted
 
 START = datetime(2027, 3, 22, 10, tzinfo=UTC)
 DAY = timedelta(days=1)
@@ -1022,12 +1023,12 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
 
     scope = c.Scope(uuid7(), uuid7(), 4, uuid7())
     column = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PERFORMED, "seconds")
-    grant = c.ToolGrant(scope, frozenset({column}), c.Purpose.DURATION)
+    grant = admitted(scope, frozenset({column}), c.Purpose.DURATION)
     key = c.SampleKey(uuid7(), uuid7(), uuid7(), uuid7(), uuid7())
     sample = c.Sample(column, key, scope.person, scope.person, 95)
 
-    def current(scope_: c.Scope, field: c.Field, requested: c.SampleKey) -> bool:
-        return (scope_, field, requested) == (scope, column, key)
+    def current(issued: c.ToolGrant, field: c.Field, requested: c.SampleKey) -> bool:
+        return (issued, field, requested) == (grant, column, key)
 
     def denied(bound: c.Scope, definition: c.Field) -> c.Sample:
         raise AssertionError("unauthorized producer access")
@@ -1045,6 +1046,22 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
                 )
                 is None
             )
+    (declared,) = grant.policy.inputs
+    for family in c.Family:
+        if family is c.Family.PRACTICE:
+            continue
+        unrelated = replace(grant.policy, inputs=frozenset({replace(declared, family=family)}))
+        assert (
+            c.tool(
+                scope,
+                column,
+                denied,
+                grant=replace(grant, policy=unrelated),
+                expected=key,
+                current=lambda *_: pytest.fail("unrelated family"),
+            )
+            is None
+        )
     with pytest.raises(ValueError, match="ambiguous"):
         replace(grant, fields=frozenset({column, replace(column, unit="minutes")}))
     for other_scope in (
@@ -1063,7 +1080,7 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
             denied,
             expected=key,
             current=current,
-            grant=c.ToolGrant(scope, frozenset(), c.Purpose.DURATION),
+            grant=admitted(scope, frozenset(), c.Purpose.DURATION),
         )
         is None
     )
@@ -1081,7 +1098,7 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
                 denied,
                 expected=key,
                 current=current,
-                grant=c.ToolGrant(scope, frozenset({field}), c.Purpose.DURATION),
+                grant=admitted(scope, frozenset({field}), c.Purpose.DURATION),
             )
             is None
         )
@@ -1155,7 +1172,7 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
         scope,
         other,
         lambda *_: replace(sample, definition=other),
-        grant=c.ToolGrant(scope, frozenset({other}), c.Purpose.DURATION),
+        grant=admitted(scope, frozenset({other}), c.Purpose.DURATION),
         expected=key,
         current=lambda *_: True,
     )

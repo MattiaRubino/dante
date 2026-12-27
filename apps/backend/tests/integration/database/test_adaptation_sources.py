@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import text
 from tests.integration.database.watch_support import Scenario, owner_scene
 from tests.integration.database.watch_support import scene as scene
+from tests.producer_access import admitted
 
 from dante.modules.chat.adaptation import (
     RecordingGrant,
@@ -1749,7 +1750,7 @@ async def test_fold_keeps_proven_instants_separate_from_unlocated_duration(scene
             lambda bound, definition: sample,
             expected=sample.key,
             current=lambda *_: True,
-            grant=c.ToolGrant(scope, frozenset({field}), c.Purpose.DURATION),
+            grant=admitted(scope, frozenset({field}), c.Purpose.DURATION),
         )
         assert unlocated
         assert unlocated.amount == 41 * MIN
@@ -1854,7 +1855,7 @@ async def test_duration_contributions_keep_three_origins_without_recounting(
             read,
             expected=key,
             current=lambda *_: True,
-            grant=c.ToolGrant(scope, frozenset({definition}), c.Purpose.DURATION),
+            grant=admitted(scope, frozenset({definition}), c.Purpose.DURATION),
         )
         assert measurement
         assert measurement.stage is stage
@@ -2273,7 +2274,7 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
 
     field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PERFORMED, "m")
     definition = m.Definition(field, m.Mode.COMPONENTS, metres, objective)
-    grant = c.ToolGrant(scope, frozenset({field}), c.Purpose.MEASUREMENT)
+    grant = admitted(scope, frozenset({field}), c.Purpose.MEASUREMENT)
 
     def source(n: int) -> m.Reader:
         rows = [
@@ -2299,6 +2300,17 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
         return adapter
 
     async with s.factory.begin() as db:
+        pending_parts = source(count)
+        assert (
+            await m.objective_quantity(
+                db, s.ctx, scope, "activity", ref, uuid7(), unit, idle=3600, parts=pending_parts
+            )
+            is None
+        )
+        assert not pending_parts._seen
+        assert not pending_parts._latest
+        with pytest.raises(ValueError, match="invalidated"):
+            pending_parts.finish()
         measured = await m.objective_quantity(
             db, s.ctx, scope, "activity", ref, objective, unit, idle=3600, parts=source(count)
         )
@@ -2401,7 +2413,7 @@ async def test_manual_producer_versions_with_dialogue_and_model_disabled(
             owner.account_ref, scene.ctx.self_person_ref, owner.memory_generation, uuid7()
         )
     field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PERFORMED, "items")
-    grant = c.ToolGrant(scope, frozenset({field}), c.Purpose.MEASUREMENT)
+    grant = admitted(scope, frozenset({field}), c.Purpose.MEASUREMENT)
     definition = m.Definition(field, m.Mode.INCREMENT, m.Unit("items", uuid7(), uuid7()), uuid7())
     initial = m.Sample(definition, scope.person, uuid7(), uuid7(), 1, uuid7(), START, Fraction(12))
     edit = replace(initial, revision=2, value=Fraction(17))
@@ -2673,7 +2685,7 @@ async def test_protected_point_needs_the_current_self_and_local_proposal_permiss
         owner = await locked(db, scene.ctx)
         scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
     field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.OBSERVED, "kg")
-    grant = c.ToolGrant(scope, frozenset({field}), c.Purpose.HEALTH_PROPOSAL)
+    grant = admitted(scope, frozenset({field}), c.Purpose.HEALTH_PROPOSAL)
     key = c.SampleKey(uuid7(), uuid7(), uuid7(), uuid7(), uuid7())
     point = links.PersonalPoint(scope, me, actor, field, key, START)
     with pytest.raises(ValueError, match="unresolved"):
@@ -2681,9 +2693,9 @@ async def test_protected_point_needs_the_current_self_and_local_proposal_permiss
     proposal = policy.Proposal(uuid7(), uuid7(), point.key.revision, START, END)
     reads = []
 
-    def current(value: links.PersonalPoint) -> bool:
+    def current(issued: c.ToolGrant, value: links.PersonalPoint) -> bool:
         reads.append(value.key.revision)
-        return value == point
+        return issued == grant and value == point
 
     async def assess(value: links.PersonalPoint, recipient: str = "self") -> policy.Result:
         async with scene.factory.begin() as db:
@@ -2734,6 +2746,17 @@ async def test_protected_point_needs_the_current_self_and_local_proposal_permiss
             grant = replace(grant, purpose=other)
             assert await assess(point) == "RESTRICTED"
     grant = replace(grant, purpose=c.Purpose.HEALTH_PROPOSAL)
+    protected = grant
+    (classified,) = protected.policy.inputs
+    for policy_input in (
+        replace(classified, family=c.Family.PRACTICE),
+        replace(classified, treatment=c.Treatment.LOCAL),
+    ):
+        grant = replace(
+            protected, policy=replace(protected.policy, inputs=frozenset({policy_input}))
+        )
+        assert await assess(point) == "RESTRICTED"
+    grant = protected
     assert not reads
     assert await assess(point) == "NO_APPLICABLE_RULE"
     assert reads == [point.key.revision, point.key.revision]

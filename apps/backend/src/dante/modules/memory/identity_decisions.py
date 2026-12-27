@@ -56,7 +56,7 @@ class NativeOwner(Protocol):
         ...
 
 
-async def _admit(db: AsyncSession, ctx: DanteContext, idle: int, expected: Cut) -> None:
+async def _owner_generation(db: AsyncSession, ctx: DanteContext, idle: int, expected: Cut) -> int:
     await require_interactive(db, ctx, idle)
     scope = expected.scope
     if not expected.complete or (scope.account, scope.person) != (
@@ -66,7 +66,11 @@ async def _admit(db: AsyncSession, ctx: DanteContext, idle: int, expected: Cut) 
         raise MemoryConflictError
     # Covers even disconnected components with no decision rows yet.
     owner = await locked(db, ctx)
-    if scope.generation != owner.memory_generation:
+    return owner.memory_generation
+
+
+async def _admit(db: AsyncSession, ctx: DanteContext, idle: int, expected: Cut) -> None:
+    if expected.scope.generation != await _owner_generation(db, ctx, idle, expected):
         raise MemoryConflictError
 
 
@@ -115,19 +119,21 @@ async def apply(
 ) -> bool:
     """An exact replay is a no-op, never an assertion that the old relation still holds."""
     expected = change.cut
-    await _admit(db, ctx, idle, expected)
+    generation = await _owner_generation(db, ctx, idle, expected)
     key = change.request if isinstance(change, Withdrawal) else change.decision
     if not isinstance(key, UUID):
         raise MemoryConflictError
-    value = await native.read(db, expected)
-    if replace(value.cut, revision=expected.revision) != expected:
-        raise MemoryConflictError
+    # The receipt is scoped to the authenticated owner. An exact replay
+    # requires no source access, even if a later withdrawal changed generation.
     prior = await native.receipt(db, expected, key)
     if prior is not None:
         if prior != change:
             raise MemoryConflictError
         await require_interactive(db, ctx, idle, lock=True)
         return False
+    if expected.scope.generation != generation:
+        raise MemoryConflictError
+    value = await native.read(db, expected)
     if value.cut != expected:
         raise MemoryConflictError
     _validate(value, limit, withdrawing=isinstance(change, Withdrawal))

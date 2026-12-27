@@ -390,7 +390,7 @@ class Qualification:
 
     def permits(self, column: Column, purpose: UUID, use: Use) -> bool:
         return (
-            self.grant.purpose is Purpose.PROJECTION
+            self.grant.active(Purpose.PROJECTION)
             and self.status is Status.QUALIFIED
             and isinstance(use, Use)
             and self.use is use
@@ -400,12 +400,33 @@ class Qualification:
             and isinstance(self.mapping, Meaning)
             and use in self.mapping.uses
             and (not self.mapping.losses or use in {Use.SEARCH, Use.SUGGEST})
-            and self.mapping.dependencies <= self.grant.fields
+            and self.mapping.dependencies | {column.field} == self.grant.fields
             and column.field not in self.mapping.dependencies
             and isinstance(purpose, UUID)
             and self.purpose == purpose
-            and column.field in self.grant.fields
         )
+
+
+def _current(q: Qualification, current: Callable[[Qualification], bool]) -> bool:
+    return (
+        q.grant.active(Purpose.PROJECTION)
+        and current(q) is True
+        and q.grant.active(Purpose.PROJECTION)
+    )
+
+
+def _pair(
+    left: Qualification,
+    right: Qualification,
+    current: Callable[[Qualification, Qualification], bool],
+) -> bool:
+    return (
+        left.grant.active(Purpose.PROJECTION)
+        and right.grant.active(Purpose.PROJECTION)
+        and current(left, right) is True
+        and left.grant.active(Purpose.PROJECTION)
+        and right.grant.active(Purpose.PROJECTION)
+    )
 
 
 def project(
@@ -422,11 +443,11 @@ def project(
         q is None
         or not q.permits(column, purpose, use)
         or not q.admits(record)
-        or current(q) is not True
+        or not _current(q, current)
     ):
         return None
     value = record.cells.get(column)
-    if isinstance(value, Missing) or current(q) is not True:
+    if isinstance(value, Missing) or not _current(q, current):
         return None
     return value
 
@@ -469,6 +490,7 @@ def order(
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Distribution:
+    grant: ToolGrant
     column: Column
     # In declared order, including options with zero observations.
     counts: tuple[tuple[UUID, int], ...]
@@ -494,7 +516,7 @@ def distribution(
         or len(rows) > limit
         or len(qualified.admitted) > limit
         or not qualified.permits(column, purpose, Use.SUMMARY)
-        or current(qualified) is not True
+        or not _current(qualified, current)
     ):
         return None
     counts = dict.fromkeys(column.scale, 0)
@@ -540,8 +562,8 @@ def distribution(
                 median = key
                 break
             start += amount
-    result = Distribution(column, tuple(counts.items()), missing, median)
-    return result if current(qualified) is True else None
+    result = Distribution(qualified.grant, column, tuple(counts.items()), missing, median)
+    return result if _current(qualified, current) else None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -550,6 +572,8 @@ class Preview:
 
     row: UUID
     revision: UUID
+    source_grant: ToolGrant
+    target_grant: ToolGrant
     source: Column
     target: Column
     converter: UUID
@@ -577,7 +601,7 @@ def preview_revision(
         or after.mapping.losses
         or not before.admits(row)
         or not after.admits(row)
-        or current(before, after) is not True
+        or not _pair(before, after, current)
     ):
         return None
     if (
@@ -629,9 +653,19 @@ def preview_revision(
         _validate(b, converted, writing=True)
     except ValueError:
         return None
-    if current(before, after) is not True:
+    if not _pair(before, after, current):
         return None
-    return Preview(row.row, row.revision, a, b, after.mapping.converter, original, converted)
+    return Preview(
+        row.row,
+        row.revision,
+        before.grant,
+        after.grant,
+        a,
+        b,
+        after.mapping.converter,
+        original,
+        converted,
+    )
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -709,6 +743,7 @@ class Calculation:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Derived:
+    grant: ToolGrant
     formula: Calculation
     amount: Fraction
     meets: bool | None
@@ -743,14 +778,18 @@ def calculate(
     def check() -> bool:
         if clock() >= deadline_ns:
             raise TimeoutError("calculation deadline")
-        if current(grant, f) is not True:
+        if (
+            not grant.active(Purpose.MEASUREMENT)
+            or current(grant, f) is not True
+            or not grant.active(Purpose.MEASUREMENT)
+        ):
             raise PermissionError("calculation withdrawn")
         if clock() >= deadline_ns:
             raise TimeoutError("calculation deadline")
         return True
 
     if (
-        grant.purpose is not Purpose.MEASUREMENT
+        not grant.active(Purpose.MEASUREMENT)
         or not isinstance(f.purpose, UUID)
         or not m.formula
         or m.losses
@@ -758,7 +797,7 @@ def calculate(
         or f.window.start >= f.window.end
         or not isinstance(f.inputs, tuple)
         or m.dependencies != frozenset(c.definition.field for c in f.inputs)
-        or not m.dependencies <= grant.fields
+        or m.dependencies != grant.fields
         or any(c.scope != grant.scope or c.definition.semantic != m.concept for c in f.inputs)
         or any(
             c.definition.unit.version == f.output.version and c.definition.unit != f.output
@@ -801,7 +840,13 @@ def calculate(
     check()
     results: list[Result] = []
     for cut, page in zip(f.inputs, pages, strict=True):
-        reader = Reader(grant, cut, current=lambda *_: check(), limit=contributions)
+        reader = Reader(
+            grant,
+            cut,
+            current=lambda *_: check(),
+            limit=contributions,
+            _formula_fields=m.dependencies,
+        )
         for sample in page:
             if not f.window.start <= sample.at < f.window.end:
                 raise ValueError("outside calculation window")
@@ -814,7 +859,12 @@ def calculate(
     definition = first.snapshot.definition
     if len(results) > 1:
         amount = combine(
-            grant.scope, tuple(results), f.output, allowed=lambda *_: check(), limit=contributions
+            grant.scope,
+            tuple(results),
+            f.output,
+            allowed=lambda *_: check(),
+            limit=contributions,
+            joint=grant,
         ).amount
     elif definition.mode in (Mode.REGISTER, Mode.CHECKLIST, Mode.RATIO):
         if f.output != definition.unit or first.amount is None:
@@ -823,6 +873,7 @@ def calculate(
     else:
         amount = first.convert(f.output)
     derived = Derived(
+        grant,
         f,
         amount,
         None if f.criterion is None else amount >= f.criterion.minimum,
@@ -880,7 +931,7 @@ def compare_versions(
         or before.grant.scope != after.grant.scope
         or not before.permits(before.column, before.purpose, before.use)
         or not after.permits(after.column, before.purpose, before.use)
-        or current(before, after) is not True
+        or not _pair(before, after, current)
     ):
         return None
     indexed = {(r.row, r.revision): r for r in rows}
@@ -907,7 +958,7 @@ def compare_versions(
 
     def allowed(left: Qualification, right: Qualification) -> bool:
         nonlocal invalidated
-        invalidated = invalidated or current(left, right) is not True
+        invalidated = invalidated or not _pair(left, right, current)
         return not invalidated
 
     for i, key in enumerate(sorted(indexed), 1):
@@ -917,4 +968,4 @@ def compare_versions(
             or preview_revision(row, before, after, current=allowed) is None
         ):
             return Comparison(i, row.row) if allowed(before, after) else None
-    return Comparison(len(indexed), None) if current(before, after) is True else None
+    return Comparison(len(indexed), None) if allowed(before, after) else None

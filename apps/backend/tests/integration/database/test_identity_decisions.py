@@ -343,3 +343,37 @@ async def test_lookup_rechecks_eligibility_and_revision_before_delivery(scene: S
             await lookup(
                 db, scene.ctx, 3600, source, q, eligible, label="same title", choice=choice, limit=8
             )
+
+
+async def test_identity_replay_after_generation_change_never_reopens_source(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import BASE
+
+    from dante.modules.memory.owner import apply as change_memory
+    from dante.modules.memory.rules import MemoryChange
+
+    source, first, second = await prepare(scene, veto=False)
+    assert await edit(scene, source, first)
+    async with scene.factory.begin() as db:
+        await change_memory(
+            db,
+            scene.ctx,
+            MemoryChange(
+                request=uuid7(), expected=None, zone=scene.ctx.effective_zone_id, action="PAUSE"
+            ),
+            BASE,
+        )
+
+    async def unavailable(*_: object) -> Population:
+        pytest.fail("a stale source must not be opened")
+
+    monkeypatch.setattr(source, "read", unavailable)
+    assert not await edit(scene, source, first)
+    for stale in (
+        second,
+        replace(first, same=False),
+        replace(first, cut=replace(first.cut, purpose=uuid7())),
+    ):
+        with pytest.raises(MemoryConflictError):
+            await edit(scene, source, stale)

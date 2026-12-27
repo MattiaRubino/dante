@@ -89,7 +89,7 @@
         },
         "meaning": "Equality digest of the normalized, request-bound command.",
         "semantic_type": null,
-        "value_contract": "Equality digest of the normalized, request-bound command."
+        "value_contract": "Owner commands use memory:sha256:json:2: followed by the unpadded base64url SHA-256 digest of canonical JSON. Prior commands and internal source markers keep their hexadecimal format. Comparison only."
       },
       {
         "name": "action",

@@ -36,6 +36,7 @@ from dante.modules.memory.open_fields import (
     calculate,
     configure,
 )
+from tests.producer_access import admitted
 
 SCOPE = Scope(uuid7(), uuid7(), 3, uuid7())
 UNIT = Unit("items", uuid7(), uuid7())
@@ -74,7 +75,7 @@ def snapshot(*rows: Sample) -> Snapshot:
 
 
 def reader(cut: Snapshot, limit: int = 200) -> Reader:
-    grant = ToolGrant(SCOPE, frozenset({cut.definition.field}), Purpose.MEASUREMENT)
+    grant = admitted(SCOPE, frozenset({cut.definition.field}), Purpose.MEASUREMENT)
     return Reader(grant, cut, current=lambda g, c: g == grant and c == cut, limit=limit)
 
 
@@ -293,7 +294,7 @@ def test_rights_and_budget_hold_through_consumption() -> None:
         reader(replace(cut, scope=replace(SCOPE, generation=4)))
     with pytest.raises(ValueError, match="budget"):
         reader(cut, 1).add((row, row))
-    grant = ToolGrant(SCOPE, frozenset({row.definition.field}), Purpose.MEASUREMENT)
+    grant = admitted(SCOPE, frozenset({row.definition.field}), Purpose.MEASUREMENT)
     live = True
     request = Reader(grant, cut, current=lambda _grant, _cut: live, limit=1)
     request.add([row])
@@ -315,14 +316,29 @@ def test_exact_disjoint_sources_respect_definition_change_and_combined_permissio
     left = resolve(snapshot(a), a)
     right = resolve(snapshot(b), b)
 
-    def authorize(scope: Scope, items: tuple[Result, ...], target: Unit) -> bool:
-        return scope == SCOPE and len(items) == 2 and target == km
+    def authorize(issued: ToolGrant, items: tuple[Result, ...], target: Unit) -> bool:
+        return (
+            issued.scope == SCOPE
+            and issued.fields == frozenset(i.snapshot.definition.field for i in items)
+            and len(items) == 2
+            and target == km
+        )
 
-    total = combine(SCOPE, (left, right), km, allowed=authorize, limit=2)
+    joint = admitted(SCOPE, left.grant.fields | right.grant.fields, Purpose.MEASUREMENT)
+    with pytest.raises(PermissionError):
+        combine(
+            SCOPE,
+            (left, right),
+            km,
+            allowed=lambda *_: pytest.fail("missing joint permission"),
+            limit=2,
+        )
+    total = combine(SCOPE, (left, right), km, joint=joint, allowed=authorize, limit=2)
+    assert total.grant == joint
     assert total.amount == 2
     assert total.sources[0].amount == 800
     assert total.sources[1].amount == Fraction(6, 5)
-    assert combine(SCOPE, (right, left), km, allowed=authorize, limit=2).amount == 2
+    assert combine(SCOPE, (right, left), km, joint=joint, allowed=authorize, limit=2).amount == 2
     goal = replace(
         b.definition, field=replace(b.definition.field, stage=Stage.PLAN, version=uuid7())
     )
@@ -337,15 +353,33 @@ def test_exact_disjoint_sources_respect_definition_change_and_combined_permissio
         ),
     )
     with pytest.raises(ValueError, match="incompatible"):
-        combine(SCOPE, (replace(left, basis=((a.ref, 2),)), right), km, allowed=authorize, limit=2)
+        combine(
+            SCOPE,
+            (replace(left, basis=((a.ref, 2),)), right),
+            km,
+            joint=joint,
+            allowed=authorize,
+            limit=2,
+        )
     for wrong in (previous, other):
         with pytest.raises(ValueError, match="incompatible"):
-            combine(SCOPE, (resolve(snapshot(wrong), wrong), right), km, allowed=authorize, limit=2)
+            combine(
+                SCOPE,
+                (resolve(snapshot(wrong), wrong), right),
+                km,
+                joint=admitted(
+                    SCOPE,
+                    frozenset({wrong.definition.field, b.definition.field}),
+                    Purpose.MEASUREMENT,
+                ),
+                allowed=authorize,
+                limit=2,
+            )
     decisions = iter([True, False])
     with pytest.raises(PermissionError, match="withdrawn"):
-        combine(SCOPE, (left, right), km, allowed=lambda *_: next(decisions), limit=2)
+        combine(SCOPE, (left, right), km, joint=joint, allowed=lambda *_: next(decisions), limit=2)
     with pytest.raises(ValueError, match="budget"):
-        combine(SCOPE, (left, right), km, allowed=authorize, limit=1)
+        combine(SCOPE, (left, right), km, joint=joint, allowed=authorize, limit=1)
 
 
 def test_overlapping_aggregates_need_disaggregation_and_current_shared_revision() -> None:
@@ -361,6 +395,10 @@ def test_overlapping_aggregates_need_disaggregation_and_current_shared_revision(
 
     with pytest.raises(ValueError, match="missing details"):
         total(group(a, b, details=False), group(b, c, details=False))
+    different_scale = replace(UNIT, scale=Fraction(100))
+    modified = replace(b, definition=replace(b.definition, unit=different_scale))
+    with pytest.raises(ValueError, match="incompatible measurement"):
+        total(group(a), group(modified))
     reconstructed = group(a, b, c)
     assert reconstructed.amount == 14
     assert total(group(a, b), group(b, c)) == reconstructed.amount
@@ -481,7 +519,7 @@ def test_typed_calculation_rechecks_each_source_and_never_uses_partial_values() 
         dependencies=frozenset({first.definition.field}),
         formula=uuid7(),
     )
-    grant = ToolGrant(SCOPE, meaning.dependencies, Purpose.MEASUREMENT)
+    grant = admitted(SCOPE, meaning.dependencies, Purpose.MEASUREMENT)
     rule = Criterion(uuid7(), UNIT, Fraction(110))
     f = Calculation(
         uuid7(),
@@ -596,7 +634,7 @@ def test_one_native_operator_never_sums_positions_or_averages_ratios(
     def value(last: Sample) -> Fraction:
         return calculate(
             f,
-            ToolGrant(SCOPE, meaning.dependencies, Purpose.MEASUREMENT),
+            admitted(SCOPE, meaning.dependencies, Purpose.MEASUREMENT),
             ((last, a),),
             current=lambda *_: True,
             contributions=2,
@@ -645,7 +683,7 @@ def test_execution_recompiles_the_authorized_alias_graph_under_current_budgets()
         plan,
         rule,
     )
-    grant = ToolGrant(SCOPE, fields, Purpose.MEASUREMENT)
+    grant = admitted(SCOPE, fields, Purpose.MEASUREMENT)
 
     def run(candidate: Calculation, n: int = 8, e: int = 7, d: int = 6) -> Fraction:
         value = calculate(
@@ -684,7 +722,7 @@ def test_execution_recompiles_the_authorized_alias_graph_under_current_budgets()
 def test_measurement_permission_is_specific_and_positive_through_delivery() -> None:
     (row,) = samples(Mode.INCREMENT, 42)
     cut = snapshot(row)
-    grant = ToolGrant(SCOPE, frozenset({row.definition.field}), Purpose.MEASUREMENT)
+    grant = admitted(SCOPE, frozenset({row.definition.field}), Purpose.MEASUREMENT)
     for purpose in Purpose:
         if purpose is Purpose.MEASUREMENT:
             continue
@@ -708,3 +746,116 @@ def test_measurement_permission_is_specific_and_positive_through_delivery() -> N
     for step in range(3):
         with pytest.raises(PermissionError):
             deliver(step)
+
+
+@pytest.mark.parametrize("at_delivery", [False, True])
+def test_combination_requires_explicit_joint_permission(at_delivery: bool) -> None:
+    from typing import cast
+
+    row, other = samples(Mode.INCREMENT, 1, 3)
+    left, right = resolve(snapshot(row), row), resolve(snapshot(other), other)
+    decisions = iter(([True] if at_delivery else []) + [cast(bool, 1)])
+    with pytest.raises(PermissionError):
+        combine(SCOPE, (left, right), UNIT, allowed=lambda *_: next(decisions), limit=2)
+
+
+@pytest.mark.parametrize("stage", ["page", "delivery", "conflict", "complete"])
+def test_buffered_measurements_are_discarded_at_termination(stage: str) -> None:
+    (row,) = samples(Mode.INCREMENT, 3)
+    cut = snapshot(row)
+    grant = admitted(SCOPE, frozenset({row.definition.field}), Purpose.MEASUREMENT)
+    active = True
+    request = Reader(grant, cut, current=lambda *_: active, limit=2)
+    request.add((row,))
+    if stage == "complete":
+        assert request.finish().amount == 3
+    elif stage == "conflict":
+        with pytest.raises(ValueError, match="conflicting"):
+            request.add((replace(row, value=Fraction(17)),))
+    else:
+        active = False
+        if stage == "delivery":
+            with pytest.raises(PermissionError):
+                request.finish()
+        else:
+            with pytest.raises(PermissionError):
+                request.add((row,))
+    assert not request._seen
+    assert not request._latest
+    active = True
+    with pytest.raises(ValueError, match="invalidated"):
+        request.finish()
+
+
+def test_policy_is_bound_to_the_exact_inputs_and_combination_before_read() -> None:
+    from itertools import product
+
+    from dante.modules.memory.contributions import ClassifiedField, Family, Treatment
+
+    (a,) = samples(Mode.INCREMENT, 1)
+    (b,) = samples(Mode.INCREMENT, 2)
+    left, right = a.definition.field, b.definition.field
+    grant = admitted(SCOPE, frozenset({left, right}), Purpose.MEASUREMENT)
+    policy = grant.policy
+    with pytest.raises(PermissionError):
+        Reader(
+            grant, snapshot(a), current=lambda *_: pytest.fail("unnecessary second input"), limit=1
+        )
+    for first, second in product(Family, repeat=2):
+        one = ClassifiedField(left, first, Treatment.LOCAL)
+        two = ClassifiedField(right, second, Treatment.LOCAL)
+        local = replace(policy, inputs=frozenset({one, two}))
+        assert replace(grant, policy=local).active(Purpose.MEASUREMENT)
+        for restricted in (Treatment.DENY, Treatment.HEALTH):
+            for decision in (
+                replace(local, combined=restricted),
+                replace(local, inputs=frozenset({one, replace(two, treatment=restricted)})),
+                replace(local, inputs=frozenset({replace(one, treatment=restricted), two})),
+            ):
+                assert not replace(grant, policy=decision).active(Purpose.MEASUREMENT)
+    for wrong in (
+        replace(policy, scope=replace(SCOPE, generation=SCOPE.generation + 1)),
+        replace(policy, scope=replace(SCOPE, account=uuid7())),
+        replace(policy, scope=replace(SCOPE, work=uuid7())),
+        replace(policy, scope=replace(SCOPE, person=uuid7())),
+        replace(policy, recipient=uuid7()),
+        replace(policy, purpose=Purpose.PROJECTION),
+        replace(policy, inputs=frozenset()),
+        replace(policy, expires=START.replace(tzinfo=None)),
+        replace(policy, combined=Treatment.DENY),
+    ):
+        with pytest.raises(PermissionError):
+            Reader(
+                replace(grant, policy=wrong),
+                snapshot(a),
+                current=lambda *_: pytest.fail("unclassified access"),
+                limit=1,
+            )
+
+
+def test_policy_expiry_during_final_check_discards_the_measurement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.memory import contributions as c
+
+    (a,) = samples(Mode.INCREMENT, 1)
+    grant = admitted(SCOPE, frozenset({a.definition.field}), Purpose.MEASUREMENT)
+    clock = grant.policy.expires - timedelta(microseconds=1)
+    monkeypatch.setattr(c, "_now", lambda: clock)
+    remaining = 4
+
+    def current(issued: ToolGrant, cut: Snapshot) -> bool:
+        nonlocal clock, remaining
+        remaining -= 1
+        if not remaining:
+            clock = issued.policy.expires
+        return issued == grant and cut == snapshot_cut
+
+    snapshot_cut = snapshot(a)
+    request = Reader(grant, snapshot_cut, current=current, limit=1)
+    request.add([a])
+    with pytest.raises(PermissionError, match="withdrawn"):
+        request.finish()
+    assert remaining == 0
+    assert not request._latest
+    assert not request._seen
