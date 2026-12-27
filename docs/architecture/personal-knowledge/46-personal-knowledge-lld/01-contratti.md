@@ -130,6 +130,8 @@ Il ritiro della chat agisce sul dialogo e sui riferimenti ad esso. Le dichiarazi
 
 ## K10 · Spiegazione e diagnosi
 
+Per una nuova sessione proposta su una serie esistente motivare solo su domanda esplicita nella stessa diramazione. Confrontare il primo intervallo idoneo con quello scelto a parità di durata e disponibilità. Attribuire la scelta alla fascia soltanto se cambia l’inizio. Vincolare la prova al turno, alla sessione, alla persona, al fuso, allo stato della serie e alle sole revisioni determinanti. Rivalidare anche nella cronologia. In caso di perdita della base non sostituirla con le preferenze correnti e non riproporre un motivo superato.
+
 Restituire alla persona il valore consentito, la natura della fonte, la data, l’uso determinante e il controllo disponibile. Esempio — «Ho proposto martedì mattina perché la tua preferenza di questa settimana vale fino a lunedì prossimo. La durata resta 45 minuti». Rendere il motivo solo se effettivamente determinante. Nessuna motivazione generata da un elenco di dati non utilizzati. Telemetria aggregata per famiglia autorizzata, tipo di esito, ritardo e generazione. Escludere testo, titoli, valori e dettagli identificativi dalle metriche.
 
 ## K11 · Paginazione e sincronizzazione

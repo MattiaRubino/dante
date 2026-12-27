@@ -25,6 +25,8 @@ La prima pagina mantiene l’accesso a tutte le informazioni gestibili. Evitare 
 
 ## Anatomia di un dettaglio
 
+Per ciascuna dimensione di una preferenza di attività o serie presentare prima il valore applicabile ora e subito dopo la sua eventuale base. Conservare i comandi e lo stato di ciascuna regola. Spiegare in chat una proposta soltanto quando la persona ne chiede il motivo.
+
 **Fotografia · fascia preferita · mattina**
 
 «Da lunedì, per questa attività. Questa settimana vale invece il pomeriggio».

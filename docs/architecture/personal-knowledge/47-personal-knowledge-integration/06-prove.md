@@ -30,7 +30,7 @@ Stati ed evidenze nel [registro 44](../../../workstreams/44-implementation-plan/
 | PK84 | Un ID del produttore viene riutilizzato dopo eliminazione con diversa incarnazione | Nessun collegamento al vecchio referente tramite il solo ID | K27 |
 | PK85 | Risolvere una menzione «solo questa volta», poi ripeterla in una chat diversa | Nessun alias globale, nessuna creazione di persona implicita | K28 |
 | PK86 | A distinto da C. Due editor accettano contemporaneamente A=B e B=C | Nessun ordine di commit può unire A e C. Almeno una decisione respinta o da rivedere | K29 |
-| PK87 | Revocare A=B con percorso alternativo accettato A=C=B | Spiegare l’effetto reale. Nessuna falsa conferma della separazione completa | K30 |
+| PK87 | Revocare A=B con percorso alternativo accettato A=C=B | Esito solo interno. A e B restano associati tramite C. Conservare gli altri legami e le prove, invalidare e ricostruire l’indice. Verificare anche la perdita dell’ultimo percorso con una seconda revoca autorizzata. Nessun avviso o domanda | K30 |
 | PK88 | Separare due schede dopo un’aggiunta senza referente originario univoco | Dati originari ai rispettivi titolari. Nuovo dato sospeso, nessuna copia sui due | K30 |
 | PK89 | Ritirare l’unica prova di un’associazione durante l’aggiornamento dell’indice | Scomparsa del collegamento e dei derivati privi di base. Nessuna ripubblicazione tardiva | K29/30 |
 
@@ -61,7 +61,7 @@ In PK100 usare un esito finale attestato. Ripetere con e senza intervalli di pra
 | PK103 | Sei date distinte, tre settimane, sempre mattina. Prima rispetto a sera e seconda rispetto a pomeriggio | Nessuna proposta fino all’inversione osservata della stessa coppia e agli altri requisiti | K36 |
 | PK104 | Sei date con tutte le condizioni positive. Cambiare l’ultima scelta sulla stessa data a una fascia discordante | Prima una proposta da confermare, poi nessuna. Nessun settimo voto | K36 |
 | PK105 | Sesto voto esattamente sul limite di 90 giorni, poi appena dentro in una variante | Sul limite escluso. Dentro eleggibile a parità di tutti gli altri requisiti | K36 |
-| PK106 | Proposta aperta. Ripristinare la sesta azione oppure inserire una fascia futura | Ripetere anche con coppia invertita, duplicata o sostituita nel riscontro. Ogni variante impedisce l’adozione dalla base precedente | K36 |
+| PK106 | Proposta aperta. Ripristinare la sesta azione oppure inserire una fascia futura | Ripetere anche con coppia invertita, duplicata o sostituita nel riscontro, pagina diversa e variazione di inizio, fine o comandi della sola alternativa scartata. Ogni variante impedisce l’adozione dalla base precedente | K36 |
 | PK107 | Cinque contro uno con posizione costante, poi variante con vantaggio dipendente da una settimana | E2 neutro in entrambi i casi se rimuovendo quella settimana si perde il margine | K37 |
 | PK108 | Un Programma seleziona sempre la sera. La persona conferma un valore preimpostato | Nessun voto indipendente. Eventuali sessioni reali restano consultabili per pratica | K35/37 |
 | PK109 | Inserire la stessa radice nella storia e nella verifica. Poi confrontare un metodo che si astiene sui casi difficili | Primo confronto respinto. Nel secondo riportare copertura, sottostime ed errore sulle previsioni comuni. A parità di errore sui casi comuni, la sola esclusione del caso difficile non prova un miglioramento | K38 |

@@ -122,6 +122,8 @@ Puoi scrivere «Per la serie Coro preferisco 45 minuti la sera». Se la serie è
 
 Con «Quando potrei aggiungere una sessione della serie Coro venerdì?» ricevi una proposta in chat con giorno, orario, fuso e durata. Dante cerca spazio nella fascia preferita e può suggerire un altro orario libero. Se specifichi una durata, usa quella. Se non ne ha una, puoi rispondere alla domanda sui minuti anche solo con «30 minuti». Se un impegno ha un inizio ma manca il termine necessario a verificare la disponibilità, Dante lo segnala senza indicare uno spazio incerto. [Verifiche sulle serie esistenti](../../workstreams/44-implementation-plan/registro.md#serie-esistenti).
 
+Dopo la proposta per una routine o un evento ricorrente puoi chiedere «Perché questo orario?». Dante indica la fascia preferita solo se ha cambiato la scelta. Altrimenti risponde «Era il primo spazio libero adatto». Se non può più verificare le informazioni usate, anche riaprendo la chat, risponde «Non posso più verificare il motivo di questa proposta». La proposta e la spiegazione lasciano invariata l’agenda.
+
 <a id="piano-condizionato"></a>
 
 ## Pianificare conservando un orario

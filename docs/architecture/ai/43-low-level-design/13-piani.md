@@ -63,6 +63,8 @@ Per ogni finestra i di ampiezza Wᵢ introdurre presenza binaria yᵢ, minuti at
 
 ## C13-04 · Ricerca, stabilità e varianti
 
+Nel confronto delle priorità flessibili, per un solo giorno la copertura per rango fissa il numero di giorni liberi. Un ottimo verificato senza preferenze mancate che raggiunge il limite inferiore di carico è ottimo anche invertendo i criteri. Il limite somma l’unione degli impegni, i lavori obbligatori e, per ogni rango, le durate più brevi fino al numero coperto. Se queste condizioni non sono dimostrate, mantenere la seconda ricerca entro il budget originario. Un confronto incompleto non autorizza a presentare due piani come equivalenti.
+
 Nel profilo a sedute `Problem.fixed` conserva la collocazione, la dose e la ragione del blocco. `Neighborhood` contiene solo fissaggi temporanei ed eventuali partenze esplorabili. Per una riparazione di fattibilità, accettare il testimone locale verificato o riaprire l’intero problema nel tempo restante. I massimali di lavoro attivo tra insiemi di slot restano vincolanti in entrambe le ricerche. Il verificatore ricontrolla collocazioni, dosi e massimali.
 
 La ricerca di varianti esclude le combinazioni di date civili già verificate sul medesimo problema. Conservare nel risultato le combinazioni escluse per circoscrivere anche un esito negativo. Rilevare il tempo al primo testimone verificato. Se il termine scade prima della validazione del secondo livello, mantenere il primo testimone valido con i soli livelli provati.

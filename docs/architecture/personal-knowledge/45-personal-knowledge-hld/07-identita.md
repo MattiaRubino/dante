@@ -39,4 +39,6 @@ Una serie, un’occorrenza, una sessione e una valutazione restano oggetti disti
 
 ## Quanto chiedere alla persona
 
+La verifica dei legami residui dopo una rettifica è interna e silenziosa. Dante conserva i collegamenti ancora validi. Non chiede alla persona di suddividere le registrazioni e non presenta risultati tecnici in chat o nel Profilo. Questa verifica è distinta dalla scelta dell’oggetto di una richiesta ambigua.
+
 Se la domanda riguarda il tempo totale delle sessioni già attribuite, l’omonimia del docente è irrilevante. Se riguarda quale attrezzatura portare, presentare al massimo gli elementi distinguibili e pertinenti o chiedere «Quale fotocamera intendi?». Consentire «solo questa volta», «sono distinte» e «decido dopo». Una decisione puntuale non diventa un alias globale. Se una fonte è privata o non più disponibile, non rivelarne nome, presenza o quantità tramite la domanda.

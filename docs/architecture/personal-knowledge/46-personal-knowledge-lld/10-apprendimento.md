@@ -12,6 +12,8 @@ Nel [calcolo interno](../../../../apps/backend/src/dante/modules/intelligence/ap
 
 ## K36 · Riprodurre il caso verticale delle fasce
 
+Per le coppie equivalenti prodotte dal pianificatore settimanale verificare entrambe le alternative esposte, compresa quella scartata. Ricostruire pagina ed evento dalla vista, ordine e riferimenti dai due piani. Deve variare un solo inizio nello stesso giorno, a pari distanza dall’originale, a durata invariata e con il resto del comando identico. Una discordanza toglie alla scelta il valore di prova anche alla successiva conferma della deduzione.
+
 Comportamento letto in [period_choices](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/memory/period_choices.py#L54-L204). Queste condizioni appartengono alla proposta di fascia del candidato.
 
 1. Verificare pausa, blocchi, rifiuto e limite di ripresa. Considerare ramo vivo delle conversazioni disponibili e non archiviate, turni completati, coppia di spostamenti equivalenti presentata, applicazione coerente con proprietario, attore, sessione, passi e fuso. Escludere copie, citazioni e ripristini secondo il lettore nativo.

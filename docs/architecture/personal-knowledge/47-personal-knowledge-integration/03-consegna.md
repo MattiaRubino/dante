@@ -19,6 +19,8 @@ La [guida per Codex](04-guida-codex.md) dettaglia i punti di intervento e le evi
 
 ## Perimetro operativo per Codex
 
+PK87 si verifica internamente con un produttore sintetico e transazioni PostgreSQL. Il controllo dei collegamenti superstiti non apre interfacce e non chiede conferme. Distinguere la prova del contratto dal collegamento futuro di un proprietario reale e dei suoi consumatori. [Prove del percorso residuo](../../../workstreams/44-implementation-plan/registro.md#basi-proposte).
+
 Nel [ciclo delle informazioni personali](../../../workstreams/44-implementation-plan/registro.md#ciclo-conoscenza) distinguere tre esiti. Il ritiro blocca l’uso al cambio di generazione. La pulizia locale riparte automaticamente e in silenzio. Per una destinazione distinta serve un riscontro verificabile sulla copia esatta. Provare l’esportazione solo internamente con dati sintetici, senza interfaccia, file o invio. Conservare separate la rotazione della chiave delle ricevute e la custodia indipendente del recupero. Per i produttori futuri usare il contratto di modifica delle fonti su casi simulati.
 
 Per i [controlli K02, K04, K07, K09 e K44](../../../workstreams/44-implementation-plan/registro.md#controlli-conoscenza) seguire la stessa fonte fino al destinatario. Confrontare decisione singola e congiunta, cambiare permesso mentre il risultato è in elaborazione, ripetere una richiesta conclusa dopo il ritiro. Controllare separatamente il blocco logico, il rilascio delle copie locali e la prova durevole di pulizia per superficie. Le regole di [lettura e ripetizione](../46-personal-knowledge-lld/01-contratti.md) e [classificazione](../46-personal-knowledge-lld/15-scambi.md) si applicano anche agli adattatori simulati.
