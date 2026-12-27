@@ -20,6 +20,8 @@
 
 [Blocco A · validità settimanale](registro.md#regia-settimana). `preference_language.weekly_exceptions` descrive gli ordini ammessi per le due vie. `preference_parts` conserva le coordinate per l’interprete. `memory.admission` controlla la richiesta completa, il bersaglio e la validità locale. La scadenza resta di competenza della memoria.
 
+[Blocco A · ordine di arrivo](registro.md#regia-ordine). `turn_results.reconcile` associa i tentativi alle prove. `compose` verifica la validità degli istanti anche a cavallo dei cambi d’ora. `chat.contracts.Interval` verifica l’ordine temporale. `chat.projection.interval_text` rappresenta gli estremi anche nelle proposte di serie.
+
 `memory/narrative.py` separa l’intenzione temporanea e le circostanze. `chat/personal.py` collega una richiesta relativa al tipo e al luogo dichiarati, poi verifica l’orario quando prepara la risposta. Il riconoscimento di un fatto del giorno non percorre l’ammissione delle abitudini.
 
 `intelligence/application/preference_parts.py` individua componenti e rettifiche del turno P2. `interpretation_routes.py` oscura i valori e verifica la corrispondenza tra relazioni e fonte prima di ricomporre la richiesta. L’ammissione e l’adozione rimangono a carico del proprietario della conoscenza.

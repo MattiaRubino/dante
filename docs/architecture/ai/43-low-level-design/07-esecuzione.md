@@ -62,6 +62,8 @@ H05 usa chiamate applicative note. Questa interfaccia adiacente disciplina l’e
 5. Se occorre davvero un ulteriore passaggio, selezionare solo risultati trasferibili e ricontrollare la destinazione. Adattare identificatori e raggruppamento al protocollo. Se un dato obbligatorio per continuare è intrasferibile, concludere localmente o arrestare il percorso.
 6. Alla chiusura del turno interrompere le ulteriori richieste non necessarie. Una risposta tardiva non si applica alla nuova revisione. Per una mutazione già affidata, l’obbligo di conoscerne l’esito resta al servizio proprietario.
 
+Per la [riconciliazione delle letture](../../../workstreams/44-implementation-plan/registro.md#regia-ordine) continuare a registrare ogni associazione tra tentativo ammesso e risultato anche dopo il primo conflitto. Se un altro tentativo usa quello stesso risultato, isolare entrambi. Tenere fuori dal confronto le risposte prive di una chiamata corrispondente nella revisione attesa. Una replica identica non aggiunge una prova. Le due occorrenze della stessa ora civile possono rappresentare istanti diversi.
+
 <a id="c07-07"></a>
 
 ## C07-07 · Comporre la risposta
@@ -82,6 +84,8 @@ Il compositore riceve le parti, le prove di disponibilità, la ricevuta di ammis
 | PUBLISHED e successiva occupazione della fascia | «L’avviso è stato pubblicato. Il calendario è cambiato e quello spazio non è più libero.» | «Hai ancora sicuramente quei 45 minuti.» |
 
 Usare la frase sulla lista degli incarichi solo se quella superficie è disponibile e autorizzata. Se la nuova occupazione non è verificata, riferire soltanto l’istante della rilevazione e i limiti di attualità. Se la prima lettura non è stata eseguita, omettere il relativo esito. Se si perde l’accesso prima della risposta, applicare la decisione di pubblicazione corrente. L’eventuale esposizione della card è una verifica indipendente.
+
+Confrontare accettazione, osservazione, ricevuta, stato corrente e scadenza per istante. La scadenza è esclusiva. Per un intervallo verificato con un estremo nell’ora ripetuta o con cambio di scarto da UTC, [mostrare data e scarto](../../../workstreams/44-implementation-plan/registro.md#regia-ordine) per entrambi gli estremi nel formato delle proposte di serie. La durata resta tempo trascorso. Se invece l’utente indica un’ora ambigua senza altri riferimenti si applica il chiarimento di [C05-01](05-contratti.md#c05-01).
 
 **Regola di completamento.** Prima di chiudere confrontare tutte le clausole richieste col riepilogo delle conseguenze. Ogni affermazione di azione compiuta richiede una ricevuta. Ogni promessa futura richiede stato attivo, termine, frequenza e canale coerenti. Ogni vincolo rilevante deve risultare rispettato anche negli effetti intermedi. Correggere una frase inesatta non ripara una mutazione indebita.
 
