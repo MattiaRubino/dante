@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 
+from . import habit_language as language
 from .admission import normalized
 from .rules import Habit, Situation, Weekday
 
@@ -54,11 +55,8 @@ _VERBS: dict[str, Habit] = {
 _ACTION = "|".join(map(re.escape, _VERBS))
 
 
-def _statement_pattern(
-    conditions: dict[str, Situation], *, live: bool, clock_first: bool = False
-) -> re.Pattern[str]:
-    place = "|".join(map(re.escape, conditions))
-    between = rf"(?:(?P<middle>{place}) )?" if live else ""
+def _legacy_pattern() -> re.Pattern[str]:
+    place = "|".join(map(re.escape, _PLACES))
     subject = (
         r"(?P<subject>i )?(?P<before>always |usually |normally |di solito |normalmente )?"
         rf"(?P<action>{_ACTION})"
@@ -67,11 +65,7 @@ def _statement_pattern(
         r"(?P<at>alle|all'|at) ?(?P<hour>[01]?[0-9]|2[0-3])(?:[:.](?P<minute>[0-5][0-9]))?"
         r"(?P<period> am| pm)?"
     )
-    body = (
-        clock + ",? " + subject + r"(?P<after> sempre| di solito| abitualmente)?"
-        if clock_first
-        else subject + r" (?P<after>sempre |di solito |abitualmente )?" + between + clock
-    )
+    body = subject + r" (?P<after>sempre |di solito |abitualmente )?" + clock
     return re.compile(
         r"(?P<change>da questo mese |da oggi |from now on |starting this month )?"
         r"(?:(?P<leading>di solito|abitualmente|ogni giorno|ogni mattina|ogni sera|usually|every day),? )?"
@@ -81,7 +75,7 @@ def _statement_pattern(
     )
 
 
-_STATEMENT = _statement_pattern(_PLACES, live=False)
+_STATEMENT = _legacy_pattern()
 # Keep the old grammar immutable for source conversion. Only live statements
 # admit the expanded set of recurring weekdays.
 WEEKDAYS: dict[Weekday, str] = {
@@ -103,23 +97,20 @@ _RECURRING: dict[str, Weekday] = {
     for form in (*[label.casefold() for label in DAY_LABELS[day]], "ogni " + name, "every " + day)
 }
 _LOCATIONS = {key: scope for key, scope in _PLACES.items() if scope in ("office", "home")}
-_LIVE: dict[str, Situation] = {**_LOCATIONS, **_RECURRING}
-_LIVE_STATEMENT = _statement_pattern(_LIVE, live=True)
-_CLOCK_FIRST = _statement_pattern(_LIVE, live=True, clock_first=True)
 _DAY_NAMES = {name: day for day, name in WEEKDAYS.items()}
-_DAY = "|".join(map(re.escape, (*_RECURRING, *_DAY_NAMES)))
-_LOCATION = "|".join(map(re.escape, _LOCATIONS))
-_QUESTION = re.compile(
-    rf"(?:(?P<prefix>{_DAY}|{_LOCATION}),? )?"
-    r"(?P<intro>a che ora|quando|when do i|what time do i) (?:di solito |usually )?"
-    rf"(?P<action>{_ACTION})(?: (?:di solito|usually))?"
-    rf"(?: (?P<first>{_DAY}|{_LOCATION}))?(?: (?P<second>{_DAY}|{_LOCATION}))?"
+_LANGUAGE = language.Language(
+    tuple(_VERBS), tuple(_LOCATIONS), tuple(_RECURRING), tuple(_DAY_NAMES)
 )
+
+
+def _english(verb: str) -> bool:
+    return verb.split()[0] in {"get", "wake", "have", "eat", "go"}
 
 
 def statement(question: str) -> Statement | None:
     """Live intake may evolve independently of the pre-v5 pointer reader."""
-    return _statement(question, _LIVE_STATEMENT, _LIVE) or _statement(question, _CLOCK_FIRST, _LIVE)
+    clause = _clause(question, 0, len(question))
+    return clause.value if clause else None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -127,6 +118,8 @@ class Clause:
     start: int
     end: int
     value: Statement
+    parts: tuple[language.Part, ...]
+    habitual: bool
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -148,16 +141,7 @@ _JOIN = re.compile(
 
 def contains_time_claim(text: str) -> bool:
     """A partial match can only block unmasked dialogue, never supply a value."""
-    value = normalized(text)
-
-    def starts_at(offset: int) -> bool:
-        for grammar in (_LIVE_STATEMENT, _CLOCK_FIRST):
-            match = grammar.match(value, offset)
-            if match and _statement(match[0], grammar, _LIVE):
-                return True
-        return False
-
-    return starts_at(0) or any(starts_at(boundary.end()) for boundary in _JOIN.finditer(value))
+    return _LANGUAGE.private_fragment(text)
 
 
 def bundle(text: str) -> Bundle | None:
@@ -180,14 +164,14 @@ def bundle(text: str) -> Bundle | None:
                 prefix_commas += 1
                 continue
             return None
-        if coordinated and not _compatible(text, items[-1], part):
+        if coordinated and not _compatible(items[-1], part):
             return None
         items.append(part)
         coordinated = not boundary["sentence"]
         start = boundary.end()
         prefix_commas = 0
     tail = _clause(text, start, clean_end)
-    if not tail or (coordinated and not _compatible(text, items[-1], tail)):
+    if not tail or (coordinated and not _compatible(items[-1], tail)):
         return None
     items.append(tail)
     for part in items:
@@ -203,25 +187,53 @@ def bundle(text: str) -> Bundle | None:
     return Bundle(tuple(items), () if conflict else tuple(distinct.values()), conflict)
 
 
-def _compatible(text: str, left: Clause, right: Clause) -> bool:
+def _compatible(left: Clause, right: Clause) -> bool:
     # A bare adjacent action could share the stated weekday or location.
-    # Require explicit frequency for the general claim in either order.
     if (left.value.condition == "usual") == (right.value.condition == "usual"):
         return True
     general = left if left.value.condition == "usual" else right
-    raw = text[general.start : general.end]
-    return any(
-        _statement(raw, pattern, _LIVE, require_frequency=True)
-        for pattern in (_LIVE_STATEMENT, _CLOCK_FIRST)
-    )
+    return general.habitual
 
 
 def _clause(text: str, start: int, end: int) -> Clause | None:
     raw = text[start:end]
-    value = statement(raw.strip())
-    if not value:
+    if "?" in raw or len(raw.splitlines()) != 1 or "\n" in raw:
         return None
-    return Clause(end - len(raw.lstrip()), start + len(raw.rstrip()), value)
+    start, end = end - len(raw.lstrip()), start + len(raw.rstrip(" .!\t"))
+    reading = _LANGUAGE.read(text, start, end)
+    if not reading:
+        return None
+    fields = reading.tokens
+    if "clock" not in fields or fields.keys() & {"request", "day"}:
+        return None
+    english = _english(fields["verb"])
+    if english != ("subject" in fields):
+        return None
+    habit = _VERBS[fields["verb"]]
+    location = _LOCATIONS.get(fields.get("location", ""))
+    weekday = _RECURRING.get(fields.get("weekday", ""))
+    if weekday and (location or "daily" in fields):
+        return None
+    if "variable" in fields and (location != "office" or habit != "lunch"):
+        return None
+    # A leading clock on its own can be a plan for today.
+    if not (location or weekday or reading.habitual) and (
+        habit not in {"wake", "rise", "bedtime"}
+        or next(p.role for p in reading.parts if p.role in {"clock", "action"}) == "clock"
+    ):
+        return None
+    minute = language.civil_time(
+        fields["clock"], english=english, allow_bare=bool(location and habit == "lunch")
+    )
+    if minute is None:
+        return None
+    daily = fields.get("daily")
+    if daily in {"ogni mattina", "every morning"} and not 360 <= minute < 720:
+        return None
+    if daily in {"ogni sera", "every evening"} and minute < 1080:
+        return None
+    value = Statement(habit, location or weekday or "usual", minute, "variable" in fields)
+    return Clause(start, end, value, reading.parts, reading.habitual)
 
 
 def statement_v1(question: str) -> Statement | None:
@@ -230,20 +242,10 @@ def statement_v1(question: str) -> Statement | None:
     Keep the statement grammar, civil clock and normalization compatible.
     New forms belong to live intake, never to the migration of old turns.
     """
-    return _statement(question, _STATEMENT, _PLACES)
-
-
-def _statement(
-    question: str,
-    pattern: re.Pattern[str],
-    places: dict[str, Situation],
-    *,
-    require_frequency: bool = False,
-) -> Statement | None:
     if "?" in question or len(question.splitlines()) != 1 or "\n" in question:
         return None
     value = " ".join(question.casefold().replace("\u2019", "'").split()).strip(" .!?")
-    match = pattern.fullmatch(value)
+    match = _STATEMENT.fullmatch(value)
     if not match:
         return None
     english = match["at"] == "at"
@@ -251,20 +253,10 @@ def _statement(
         return None
     if english != (match["action"].split()[0] in {"get", "wake", "have", "eat", "go"}):
         return None
-    middle = match.groupdict().get("middle")
-    scopes = [places[v] for v in (match["place"], middle, match["suffix"]) if v and v in places]
+    scopes = [_PLACES[v] for v in (match["place"], match["suffix"]) if v and v in _PLACES]
     if len(scopes) > 1:
         return None
     place = scopes[0] if scopes else None
-    if (
-        place in WEEKDAYS
-        and pattern is not _STATEMENT
-        and (
-            match["leading"] in {"ogni giorno", "ogni mattina", "ogni sera", "every day"}
-            or match["suffix"] in {"every day", "ogni giorno"}
-        )
-    ):
-        return None
     habit = _VERBS[match["action"]]
     if match["variable"] and (place != "office" or habit != "lunch"):
         return None
@@ -273,25 +265,19 @@ def _statement(
         if not english or not 1 <= hour <= 12:
             return None
         hour = hour % 12 + (12 if match["period"] == " pm" else 0)
-    # Retain the original conditional lunch grammar. New English patterns
-    # require an unambiguous civil clock rather than assuming morning/evening.
     if (
         english
         and not match["period"]
         and 1 <= hour <= 12
         and not match["minute"]
-        and not (
-            place and habit == "lunch" and (pattern is _STATEMENT or place in {"office", "home"})
-        )
+        and not (place and habit == "lunch")
     ):
         return None
     if not place:
         habitual = any(match[key] for key in ("leading", "before", "after", "suffix"))
         # A bare first-person present can refer to today's plan. Require
         # explicit recurrence for meals and a precise clock for English.
-        if not habitual and (
-            require_frequency or pattern is _CLOCK_FIRST or habit not in {"rise", "wake", "bedtime"}
-        ):
+        if not habitual and habit not in {"rise", "wake", "bedtime"}:
             return None
     if (match["leading"] == "ogni mattina" and not 6 <= hour < 12) or (
         match["leading"] == "ogni sera" and hour < 18
@@ -303,13 +289,26 @@ def _statement(
 
 
 def recall(question: str) -> Question | None:
-    match = _QUESTION.fullmatch(normalized(question))
+    text = normalized(question)
+    match = _LANGUAGE.read(text, 0, len(text))
     if not match:
         return None
-    scopes = [v for v in (match["prefix"], match["first"], match["second"]) if v]
-    places = [_LOCATIONS[v] for v in scopes if v in _LOCATIONS]
-    days = [v for v in scopes if v not in _LOCATIONS]
-    if len(places) > 1 or len(days) > 1:
+    fields = match.tokens
+    if "request" not in fields or fields.keys() & {
+        "clock",
+        "directive",
+        "variable",
+        "change",
+        "subject",
+    }:
+        return None
+    if _english(fields["verb"]) != fields["request"].endswith(" i"):
+        return None
+    if next(p.role for p in match.parts if p.role in {"action", "request"}) != "request":
+        return None
+    places = [_LOCATIONS[fields["location"]]] if "location" in fields else []
+    days = [fields[k] for k in ("day", "weekday") if k in fields]
+    if len(days) > 1 or "daily" in fields:
         return None
     weekday = None
     if days:
@@ -317,5 +316,5 @@ def recall(question: str) -> Question | None:
             return None
         weekday = _RECURRING.get(days[0]) or _DAY_NAMES.get(days[0])
     return Question(
-        _VERBS[match["action"]], places[0] if places else weekday, weekday if places else None
+        _VERBS[fields["verb"]], places[0] if places else weekday, weekday if places else None
     )

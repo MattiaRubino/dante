@@ -10070,6 +10070,22 @@ async def test_recovery_replays_only_confirmed_personal_preference_erasure(scene
     ("statement", "query", "why", "wrong", "replacement", "clock"),
     [
         (
+            "Ricordati che alle 07:25 ogni martedì mi sveglio",
+            "Mi ricordi a che ora mi sveglio ogni martedì?",
+            "Perché alle 7:25?",
+            "Perché alle 7:15?",
+            "Da ora in poi ogni martedì mi sveglio alle 7:15",
+            "07:25",
+        ),
+        (
+            "Remember that at 8:05pm every Sunday I have dinner",
+            "On Sundays, can you tell me what time I normally have dinner?",
+            "Why 20:05?",
+            "Why 08:05?",
+            "From now on, I have dinner at 7pm on Sundays",
+            "20:05",
+        ),
+        (
             "Ogni martedì alle 07:25 mi sveglio",
             "Ogni martedì, quando mi sveglio?",
             "Perché alle 7:25?",
@@ -10187,8 +10203,9 @@ async def test_habit_reason_is_bound_to_the_decisive_scope_and_version(
 
 
 @pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("reordered", [False, True])
 async def test_compound_habit_replay_correction_and_exact_retraction(
-    scene: Scenario, language: str
+    scene: Scenario, language: str, reordered: bool
 ) -> None:
     s = scene
     chat = uuid7()
@@ -10197,6 +10214,12 @@ async def test_compound_habit_replay_correction_and_exact_retraction(
         if language == "it"
         else "At home I wake up at 7 am and at the office I have lunch at 1 pm. Every Sunday I eat dinner at 8:05 pm"
     )
+    if reordered:
+        question = (
+            "Ricordati che alle 7 a casa mi sveglio e in ufficio di solito pranzo alle 13. Alle 20:05 ogni domenica ceno"
+            if language == "it"
+            else "Remember that at 7am at home I wake up and at the office I normally have lunch at 1pm. At 8:05pm every Sunday I eat dinner"
+        )
     q = ChatSend.model_validate(
         {"id": chat, "request": uuid7(), "question": question, "language": language}
     )
@@ -10379,6 +10402,10 @@ async def test_compound_habit_unresolved_scope_cannot_enter_raw_dialogue(
             "en",
             "I have different hours. Every Thursday I usually wake up at 6 am unless I work late",
         ),
+        ("it", "Di solito, alle 7 a casa mi alzo solo se lavoro"),
+        ("it", "Forse ogni giovedì mi sveglio alle 8:15"),
+        ("en", "Remember that at 7am every Friday I wake up if I work"),
+        ("en", "At noon I usually eat lunch or at 1pm"),
         ("it", "A casa mi sveglio alle 6 o alle 7"),
     ):
         q = ChatSend.model_validate(

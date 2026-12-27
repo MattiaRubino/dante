@@ -1947,3 +1947,94 @@ def test_two_durations_never_become_a_single_measurement() -> None:
     assert proposal
     assert [(f.weekly, f.minutes) for f in proposal.claim.fields] == [(False, 40), (True, 20)]
     assert c.chat(scope, turn) is None
+
+
+@pytest.mark.parametrize(
+    ("it", "en", "kind"),
+    [
+        ("mi alzo", "get up", "rise"),
+        ("mi sveglio", "wake up", "wake"),
+        ("faccio colazione", "have breakfast", "breakfast"),
+        ("pranzo", "have lunch", "lunch"),
+        ("ceno", "have dinner", "dinner"),
+        ("vado a letto", "go to bed", "bedtime"),
+    ],
+)
+def test_time_roles_compose_without_changing_their_scope(it: str, en: str, kind: str) -> None:
+    from itertools import permutations
+
+    for key, italian, english in [
+        ("home", "a casa", "at home"),
+        ("office", "in ufficio", "at the office"),
+        *((day, f"ogni {label}", f"every {day}") for day, label in habits.WEEKDAYS.items()),
+    ]:
+        for verb, clock, where, prefix in (
+            (it, "alle 13:06", italian, "Ricordati che"),
+            ("I " + en, "at 1:06pm", english, "Remember that"),
+        ):
+            for words in permutations([verb, clock, where]):
+                raw = "  " + prefix + "  " + "   ".join(words) + ". "
+                parsed = habits.bundle(raw)
+                assert parsed, raw
+                (clause,) = parsed.items
+                assert (clause.value.habit, clause.value.condition, clause.value.minute) == (
+                    kind,
+                    key,
+                    786,
+                )
+                assert [raw[span.start : span.end] for span in clause.parts] == [prefix, *words]
+                assert not habits.statement_v1(raw)
+                assert habits.contains_time_claim(
+                    "Forse, " + raw.strip().removesuffix(".") + " unless busy"
+                )
+                for extra in (
+                    "?",
+                    " se riesco",
+                    " or at noon",
+                    " every day" if key not in {"home", "office"} else " ogni lunedì",
+                ):
+                    assert not habits.bundle(raw.strip().removesuffix(".") + extra)
+        for query in (
+            f"Mi ricordi a che ora di solito {it} {italian}?",
+            f"{english}, can you tell me what time I usually {en}?",
+            f"Normally, what time do I {en} {english}?",
+        ):
+            result = habits.recall(query)
+            assert result, query
+            assert (result.habit, result.condition) == (kind, key)
+            assert not habits.bundle(query)
+        for invalid in (
+            f"Credo che {italian} {it} alle 13:06",
+            f"Record that she usually {en} {english} at 1:06pm",
+            f"I might {en} at 1:06pm {english}",
+            f"Ricordati che {italian} non {it} alle 13:06",
+            f"Remember that I {en} {english} at 1:06pm unless I'm busy",
+            f"Ricordati che oggi {it} alle 13:06",
+            f"Every morning I {en} at 5:59am",
+            f"{italian} {it} alle 18 alle 13:06",
+            f"Non salvare: {it} {italian} alle 13:06",
+        ):
+            assert not habits.bundle(invalid)
+
+
+@pytest.mark.parametrize(
+    ("text", "minute"),
+    [
+        ("Quando sono in ufficio pranzo alle 13, a casa dipende", 780),
+        ("Quando sono a casa mi alzo alle 07:25", 445),
+        ("Normalmente, a casa, pranzo a mezzogiorno", 720),
+        ("In ufficio di solito ceno a mezzanotte", 0),
+        ("Every day I have lunch at noon", 720),
+        ("At midnight I normally go to bed", 0),
+        ("At home I usually wake up at 12:01am", 1),
+        ("At home I usually wake up at 12:01pm", 721),
+        ("Da ora in poi ogni giovedì mi alzo alle 06:35", 395),
+        ("From now on, I get up at 9:17am on Sundays", 557),
+    ],
+)
+def test_clock_words_retain_civil_time_and_reject_leftovers(text: str, minute: int) -> None:
+    claim = habits.statement(text)
+    assert claim, text
+    assert claim.minute == minute
+    for extra in ("?", " circa", " if free", " oppure alle 16", " e non ricordarlo"):
+        assert not habits.statement(text + extra)
