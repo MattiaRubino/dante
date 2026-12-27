@@ -79,6 +79,8 @@ La persona può gestire ciò che è stato registrato anche se non ha più la con
 
 ## Componenti e proprietà dei dati
 
+La [verifica delle versioni personali](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) separa tre effetti. La dichiarazione ammessa appartiene alla persona. Il collegamento alla chat scompare con la conversazione. Un lavoro in attesa deve ancora dimostrare di poter leggere, rispondere o modificare l’agenda. Una risposta già consegnata non autorizza il comando successivo.
+
 Per il ritiro di una fonte vale la [matrice dei controlli e delle prove indipendenti](../43-low-level-design/raccordi.md#fonti). Per distinguere l’isolamento di una chat, la pausa della personalizzazione, il rifiuto di una deduzione e il blocco di nuove acquisizioni vedere [C09-14](../43-low-level-design/09-controllo.md#c09-14). La [compatibilità delle preferenze](../43-low-level-design/09-regole.md#c09-08) riguarda anche la lettura delle versioni precedenti.
 
 ```mermaid

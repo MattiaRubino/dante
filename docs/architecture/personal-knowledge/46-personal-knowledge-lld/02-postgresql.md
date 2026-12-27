@@ -108,6 +108,8 @@ In una fase successiva confrontare 1, 5 e 10 anni, soggetto molto attivo e dati 
 
 ## Conservazione e uscita
 
+Il [recupero selettivo locale](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) opera su una copia segregata con accesso esclusivo. Prima verifica il manifesto v8 della copia, il proprietario e i due riscontri indipendenti confermati. Può riprodurre solo una rimozione puntuale di orario D1 e una revoca F08 con cancellazione confermata, anche nella stessa sequenza. Ripete le operazioni native con la revisione attestata e verifica l’intero stato finale. Se il riscontro cambia o non coincide annulla il lavoro. Una copia già allineata non genera nuove ricevute. Una differenza non supportata mantiene la quarantena. La custodia esterna di manifesti e comandi e il ripristino operativo restano aperti.
+
 | Classe | Termine proposto | Dopo il termine |
 |---|---|---|
 | Candidato transitorio | Fine del compito o scadenza della proposta | Distruggere payload e copie, nessuna promozione differita |

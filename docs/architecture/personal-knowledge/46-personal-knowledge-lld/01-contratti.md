@@ -80,6 +80,8 @@ Un termine ignoto non si converte meccanicamente in infinito. Registrare modalit
 
 ## K06 · Prove e indipendenza
 
+Nel [lettore delle dipendenze](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) solo una radice originale con episodio e dimensione attestati può fornire un’osservazione indipendente. La validità della prova da sola non basta. Prima verificare tutti i requisiti di ciascuna alternativa, poi visitare una sola volta le dipendenze comuni alle alternative superstiti. Nessun identificativo è ricavato da un titolo o dal valore.
+
 Una conclusione può avere più gruppi alternativi. Tutti i riferimenti necessari dentro un gruppo devono restare ammissibili. Almeno un gruppo deve bastare da solo. Esempio — il pranzo comune richiede casa **e** ufficio concordi. Togliendo casa cade la deduzione. Una dichiarazione generale autonoma può invece restare leggibile secondo le proprie condizioni. Una conferma di lettura non crea un secondo gruppo.
 
 Un episodio copiato, tradotto o indicizzato conta una volta. Con indipendenza incerta escluderlo dal conteggio aggiuntivo. Una scelta obbligata, una seconda alternativa mai presentata o un suggerimento dell’assistente non sono segnali indipendenti. Il [criterio di fascia del candidato](../47-personal-knowledge-integration/01-inventario.md) appartiene alla sola fascia di attività.

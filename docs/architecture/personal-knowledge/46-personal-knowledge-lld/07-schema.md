@@ -4,6 +4,8 @@
 
 ## K23 · Risoluzione della definizione
 
+Il [contratto di configurazione](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) associa la mappatura al concetto, soggetto, ruolo, grana, base temporale, rettifica, trattamento, convertitore, perdite, dipendenze e usi massimi. La qualificazione vale per una sola finalità e operazione. Anche una corrispondenza esatta con perdite non abilita riepilogo o apprendimento.
+
 Chiave interna composta da proprietario, ambito verificato U, identificatore stabile della definizione, campo e versione. Separare **versione di presentazione** (etichetta, disposizione, lingua) e **versione semantica** (soggetto, forma, unità, stadio, ripetizione, uso). Le relazioni non usano il percorso testuale di una colonna. Rinomine e spostamenti non cambiano l’identità. Una definizione rimossa resta interpretabile per i record storici ancora leciti.
 
 Per ciascuna versione registrare forma del valore, cardinalità, regola di unicità, opzioni con identificativi stabili, ammissibilità di assenza, unità e precisione, grana, aggregatori disponibili, dipendenze, effetto della correzione e operazioni massime consentite. Una mappatura aggiunge il concetto bersaglio, la relazione esatta, più ampia, più stretta o approssimativa, la versione del convertitore e le perdite note. Una corrispondenza approssimativa consente al massimo un suggerimento o una ricerca autorizzata.
@@ -21,6 +23,8 @@ Lo stato di qualificazione è per coppia definizione–uso. Un campo può essere
 
 ## K24 · Validazione prima del calcolo
 
+Per il [comando con più valori](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) controllare minimo, massimo, unicità, stati mancanti ammessi e precisione esatta. Un obbligo alla creazione non impone una compilazione retroattiva. Per le righe ripetute vincolare l’ammissione a esecuzione, riga, ripetizione, radice e revisione. Nella distribuzione ordinale contare una sola volta la radice copiata e rifiutare contraddizioni. Con dati mancanti o due ranghi centrali diversi non attribuire una mediana.
+
 Nel [contratto scalare](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) le chiavi del comando sono ID canonici. La revisione attesa è quella dell’intero record. Sono ammessi testo, opzione per ID e quantità decimale esatta senza esponente. L’assenza esplicita distingue ignoto, non rilevato, non applicabile, sospeso e ritirato. Convalidare i vincoli del record risultante prima del passaggio al produttore. Negli usi derivati l’autorità deve coprire lo scopo e la versione del record, anche a fine lettura. Il calcolo delle dipendenze comprende gli alias e non esegue espressioni libere.
 
 1. Decodificare secondo schema dichiarato con limiti espliciti su byte, campi, cardinalità, profondità e complessità delle formule. Se il profilo tecnico non dichiara limiti, non autorizzare l’esecuzione di formule utente. Rifiutare chiavi duplicate prima della conversione a JSONB, proprietà inattese nei comandi e tipi impliciti come booleano per quantità.
@@ -32,6 +36,8 @@ Nel [contratto scalare](../../../workstreams/44-implementation-plan/registro.md#
 
 ## K25 · Calcoli e campi derivati
 
+Il [profilo di esecuzione interno](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) applica l’operatore nativo alle misure di una finestra semiaperta. Può poi sommare incrementi compatibili e confrontare il risultato con una soglia versionata. I limiti su profondità, consegne incluse le copie e scadenza valgono anche a esecuzione. Riconvalidare l’intera combinazione fino alla consegna. In configurazione associare i campi versionati ai rispettivi nodi e percorsi di alias e calcolare l’ordine. A esecuzione ricostruire il grafo con i limiti attuali, confrontare con il piano approvato e rivalidare anche le associazioni e la generazione. Rifiutare ordini o riferimenti sostituiti anche se il valore sarebbe lo stesso. Il profilo eseguibile è chiuso e non interpreta formule testuali.
+
 Nel [contratto di lettura](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) la somma fra produttori è ammessa solo per incrementi della stessa grandezza e per lo stesso scopo autorizzato. Convertire sulla scala esatta dichiarata dalla versione dell’unità. Con una radice o un episodio in comune richiedere i dettagli e riconciliare prima di sommare. Una revisione discordante o l’assenza del dettaglio necessario impedisce il totale. Ripetere il controllo dell’autorizzazione composta prima della consegna.
 
 Un operatore riceve una firma tipizzata con grana, insieme delle radici, finestra, comportamento dei mancanti, unità d’uscita, precisione, versione e classe di trattamento. Funzioni iniziali ammissibili se previste dal produttore — conteggio distinto, ultimo valore con spareggio esplicito, somma, rapporto, unione di intervalli, confronto con soglia. Nessuna esecuzione diretta di codice o SQL liberamente forniti.
@@ -41,6 +47,8 @@ Costruire le dipendenze dalle identità dei campi, risolvendo anche alias e coll
 Esempio — un campo «pratica netta» deriva da durata e pause già escluse dal contatore nativo. Il contratto della durata dichiara se è già attiva. Sottrarre le pause una seconda volta deve essere respinto. Una somma fra aggregati con radici parzialmente comuni richiede disaggregazione o prova di disgiunzione. Se manca, risultato non calcolabile. Le autorizzazioni si verificano anche sul risultato combinato prima di renderlo disponibile.
 
 ## K26 · Evoluzione dello schema
+
+Il [confronto di versione](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) richiede autorizzazione congiunta prima e dopo la conversione sulla medesima riga. Mantiene separati valore originario e convertito e non scrive nella nuova colonna. Per la prova di migrazione richiedere lo stesso inventario completo. Confrontare destinatari, episodi, esclusioni e finestre. Per il proprietario registrare solo il numero di righe esaminate e il riferimento alla prima divergenza in ordine stabile. Se manca il permesso interrompere senza restituire il riferimento. Nessuna conversione se la precisione richiederebbe un arrotondamento, cambia il significato o manca la corrispondenza esatta di un’opzione.
 
 | Cambiamento | Trattamento | Verifica |
 |---|---|---|

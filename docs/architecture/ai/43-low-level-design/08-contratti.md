@@ -99,6 +99,8 @@ Nel [confronto privato di più proposte](../../../workstreams/44-implementation-
 
 ## C08-04 · Quando si può procedere
 
+Nel [percorso Home](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) l’account del lavoro e quello della conversazione pianificata devono coincidere prima di cercare il turno. Un incarico consegnato al proprietario errato non può nemmeno fermare quello legittimo. Per il proprietario corretto riconvalidare sessione, ramo e fonti prima di inviare e alla pubblicazione. Se la revoca segue l’invio, conservare il tentativo già avvenuto e negare effetti successivi.
+
 Valutare ogni bisogno richiesto per quello specifico destinatario, poi il gruppo indivisibile, poi le altre parti autonome. Il piano contiene solo i bisogni pertinenti alla valutazione o una proiezione esplicitamente delimitata con tutti i vincoli ereditati. Il verificatore richiede parità tra gli ID attesi e quelli valutati per quel piano. Una valutazione parziale del piano più ampio non può autorizzarlo per intero.
 
 | Stato dei bisogni o della vista | ContextReadinessState proposto | Passo ammesso |
