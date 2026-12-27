@@ -16,6 +16,8 @@
 
 [Blocco A · vincolo della risposta](registro.md#regia-risposta). `interpretation_routes.Projection.expose` produce il pacchetto e la vista dello stesso tentativo. `chat/ledger.py` verifica il piano prima dell’invio. `adapters/outbound/model/home.py` separa stato terminale, consumo e testo utilizzabile. `chat/interpretation.py` riscontra la fonte corrente e la vista conservata prima della consegna. Per l’origine esterna controllare anche `turn_policy.home_plan`, `partition` e l’ammissione delle dichiarazioni personali.
 
+[Blocco A · modalità di avviso](registro.md#regia-modalita). `turn_policy.calendar_clauses` riconosce le clausole mantenendo i riferimenti al turno. `interpretation_routes` usa gli stessi confini e maschera le alternative. `partition` conserva la lettura indipendente. `turn_results.compose` distingue condizione falsa, ritiro, accesso e domanda sulla modalità. In `chat/availability.py` il percorso senza mandato non emette un’offerta.
+
 `memory/narrative.py` separa l’intenzione temporanea e le circostanze. `chat/personal.py` collega una richiesta relativa al tipo e al luogo dichiarati, poi verifica l’orario quando prepara la risposta. Il riconoscimento di un fatto del giorno non percorre l’ammissione delle abitudini.
 
 `intelligence/application/preference_parts.py` individua componenti e rettifiche del turno P2. `interpretation_routes.py` oscura i valori e verifica la corrispondenza tra relazioni e fonte prima di ricomporre la richiesta. L’ammissione e l’adozione rimangono a carico del proprietario della conoscenza.
