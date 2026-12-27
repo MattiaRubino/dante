@@ -51,6 +51,8 @@ La firma logica proposta è `resolve(input, authenticated_context, shown_revisio
 
 La zona di visualizzazione può cambiare dopo l’ammissione. Gli istanti concordati rimangono invariati. «Segui l’orario locale mentre viaggio» richiede una semantica diversa e resta fuori da questo caso. Un campo aggiuntivo che modifica la conseguenza non può essere ignorato nella conversione fra versioni.
 
+Nel [percorso IT/EN](../../../workstreams/44-implementation-plan/registro.md#regia-incarichi), con inizio e fine validi e ordinati, confrontare la durata con il tempo trascorso tra gli istanti. La parità è ammessa. Se la durata supera la fascia, rispondere «La durata richiesta supera la fascia indicata.» oppure «The requested duration exceeds the specified time window.» Nessuna offerta, incarico o affermazione sulla disponibilità. Un estremo inesistente o ambiguo richiede prima il chiarimento sul cambio d’ora.
+
 <a id="c05-02"></a>
 
 ## C05-02 · Lettura di disponibilità
@@ -83,6 +85,8 @@ Le firme sono interne e proposte. Validare il bersaglio e l’autorizzazione anc
 | `list_active_watches` | Contesto del titolare, pagina e cursore entro ambito | Permette di ritrovare e fermare l’incarico senza la conversazione originale. Nessun recupero di testo cancellato. |
 
 Un riferimento sconosciuto o di un altro titolare restituisce la stessa indisponibilità esterna. Distinguere cause interne in modo minimizzato. Una revisione obsoleta su un oggetto visibile consente una rilettura. Il codice non deve riapplicare in automatico una correzione sopra un’altra modifica materiale.
+
+Nel [pannello privato](../../../workstreams/44-implementation-plan/registro.md#regia-incarichi) il cursore ricevuto indica l’ultimo incarico della pagina. Recuperare la coppia di istante di creazione e identificativo soltanto tra le righe del titolare che rispettano il filtro corrente. Proseguire in ordine decrescente con limite esclusivo. Un riferimento assente da tale insieme resta indisponibile. Dopo l’attesa dei blocchi rileggere lo stato, verificare ancora l’accesso e la visibilità di ogni card. Calcolare il contatore sugli incarichi pubblicati ancora da aprire dopo l’attesa. La sola consultazione della pagina non li segna letti.
 
 ### Identità e regole di ripetizione
 

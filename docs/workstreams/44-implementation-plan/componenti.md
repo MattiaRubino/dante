@@ -26,6 +26,8 @@
 
 [Blocco A · garanzie del contesto](registro.md#regia-garanzie). G07 verifica ruoli e ambiti rispetto al testo di origine. G09 riconvalida bisogni, strategie e limiti. G08 controlla il profilo e consegna al trasporto gli stessi byte verificati. G26 distingue percorso, ritiro della revisione, riuso, prenotazione e misura senza acquisire il testo. La contabilità resta in `chat.ledger`.
 
+[Blocco A · stato dei monitoraggi](registro.md#regia-incarichi). G06 e G07 separano una durata impossibile da una durata mancante. G20 e G25 condividono la definizione dell’incarico e dei comandi in `watches/mandates.py`. Il lettore `watches/receipts.py` ricostruisce le istruzioni da revisioni e dati nativi. Lo usano il recupero del comando, il pannello e la verifica prima della ripresa. G27 conserva la distinzione tra lettura e monitoraggio. G09 verifica separatamente l’esposizione della card.
+
 `memory/narrative.py` separa l’intenzione temporanea e le circostanze. `chat/personal.py` collega una richiesta relativa al tipo e al luogo dichiarati, poi verifica l’orario quando prepara la risposta. Il riconoscimento di un fatto del giorno non percorre l’ammissione delle abitudini.
 
 `intelligence/application/preference_parts.py` individua componenti e rettifiche del turno P2. `interpretation_routes.py` oscura i valori e verifica la corrispondenza tra relazioni e fonte prima di ricomporre la richiesta. L’ammissione e l’adozione rimangono a carico del proprietario della conoscenza.

@@ -64,6 +64,8 @@ H05 usa chiamate applicative note. Questa interfaccia adiacente disciplina l’e
 
 Per la [riconciliazione delle letture](../../../workstreams/44-implementation-plan/registro.md#regia-ordine) continuare a registrare ogni associazione tra tentativo ammesso e risultato anche dopo il primo conflitto. Se un altro tentativo usa quello stesso risultato, isolare entrambi. Tenere fuori dal confronto le risposte prive di una chiamata corrispondente nella revisione attesa. Una replica identica non aggiunge una prova. Le due occorrenze della stessa ora civile possono rappresentare istanti diversi.
 
+Nella [lettura del calendario](../../../workstreams/44-implementation-plan/registro.md#regia-incarichi) verificare anche la revisione intera e l’occorrenza di ciascun estremo nell’ora ripetuta. Ricontrollare il legame della prova con la richiesta al momento della composizione. Il permesso di leggere l’agenda, quello di esporre lo stato e quello di mostrare una card sono indipendenti. Un diniego certo ha la precedenza prevista dai [raccordi](raccordi.md#ingresso). La sola assenza di una cadenza operativa può dipendere dai limiti temporali del servizio. Se la condizione riconosciuta risulta falsa, conservare CONDITION_FALSE. In assenza di prova dell’attualità di uno stato, una ricevuta valida dimostra soltanto l’ammissione storica.
+
 <a id="c07-07"></a>
 
 ## C07-07 · Comporre la risposta
