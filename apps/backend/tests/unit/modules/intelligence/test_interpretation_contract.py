@@ -1888,3 +1888,71 @@ def test_masked_and_direct_requests_share_civil_boundaries_and_mandate(
     assert monitor.max_publications == 1
     assert monitor.surface == "private_panel"
     assert got.cadence_minutes == 15
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_weekly_clause_retains_its_own_positions_and_direction(language: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.memory.admission import ActivityClaim
+
+    it = language == "it"
+    first = (
+        "Preferisco la sera per 37 minuti per Legatoria"
+        if it
+        else "I prefer evenings for 37 minutes for Bookbinding"
+    )
+    time = "la mattina" if it else "mornings"
+    amount = "28 minuti" if it else "28 minutes"
+    week = "questa settimana" if it else "this week"
+    verb = "preferisco" if it else "I prefer"
+    for value in (time, amount, f"{amount} {time}", time + (" per " if it else " for ") + amount):
+        for clause in (f"{verb} {week} {value}", f"{verb} {value}, {week}"):
+            t = replace(intake(f"{first}. {clause}."), locale=language)
+            p = build(t)
+            assert p
+            assert [x.start for x in p.pieces] == sorted(x.start for x in p.pieces)
+            assert all(t.text[x.start : x.start + len(x.literal)] == x.literal for x in p.pieces)
+            assert [x.scope for x in p.pieces if x.role == "validity"] == ["weekly"]
+            wire = p.payload("route")
+            assert week not in wire
+            assert amount not in wire
+            assert time not in wire
+            anchors = [
+                {"segment": s["segment"], "quote": s["text"], "role": x.role}
+                for s, x in zip(json.loads(wire)["segments"], p.pieces, strict=True)
+            ]
+            a = {
+                "kind": "preference",
+                "act": "declare",
+                "local": "ordinary",
+                "anchors": anchors[:4],
+            }
+            b = {
+                "kind": "preference",
+                "act": "declare",
+                "local": "override",
+                "anchors": anchors[4:],
+            }
+            edge = {"from": "override", "to": "ordinary", "relation": "exception_to"}
+            doc = {"profile": p.profile, "claims": [b, a], "links": [edge]}
+            proof = p.verify(uuid7(), "route", json.dumps(doc), 1)
+            owner = proof.for_owner(t.bind_new_turn(t.branch, 2))
+            claim = ActivityClaim.from_source(owner)
+            assert claim
+            assert {x.dimension for x in claim.fields if x.weekly} == {
+                key for key, word in (("period", time), ("minutes", amount)) if word in value
+            }
+            for bad in (
+                dict(doc, links=[]),
+                dict(doc, claims=[dict(a, anchors=anchors[:5]), dict(b, anchors=anchors[5:])]),
+            ):
+                with pytest.raises(ProposalError):
+                    p.verify(uuid7(), "route", json.dumps(bad), 1)
+            for extra in (
+                "?",
+                " if possible",
+                " per altre attività",
+                " this week",
+                ". Actually forget it",
+            ):
+                assert build(replace(intake(f"{first}. {clause}{extra}"), locale=language)) is None

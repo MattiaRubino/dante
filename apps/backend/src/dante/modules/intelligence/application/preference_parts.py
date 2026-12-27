@@ -12,7 +12,7 @@ from . import preference_language as forms
 from .timeline_intent import qualified
 
 _ORDER = r"ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update"
-_ATTITUDE = r"preferisco|i (?:always )?prefer|la mia preferenza è|my preference is"
+_ATTITUDE = forms.ATTITUDE
 _AMOUNT = forms.BLOCK + forms.AMOUNT
 _PERIOD = r"al mattino|la mattina|di mattina|nel pomeriggio|il pomeriggio|al pomeriggio|la sera|di sera|in the (?:morning|afternoon|evening)|mornings|afternoons|evenings"
 _REVISION = r"anzi|mi correggo|rettifica|actually|correction|i mean"
@@ -38,7 +38,7 @@ _TOKEN = re.compile(
 _DELIMITER = re.compile(r"(?:, *| +)")
 _CONNECTOR = re.compile(r"(?:e|and|per|for) ", re.I)
 _CORRECTION = re.compile(rf"(?P<directive>{_REVISION})(?:[,:]? +)", re.I)
-_WEEK = re.compile(r"(?P<validity>questa settimana(?: però)?|this week(?: however)?),? +", re.I)
+_WEEKLY = forms.weekly_exceptions(rf"(?P<duration>{_AMOUNT})", rf"(?P<period>{_PERIOD})")
 _INLINE = re.compile(rf", +(?=(?:{_REVISION})\b)", re.I)
 _DIMENSIONS = {"duration", "period"}
 
@@ -56,11 +56,28 @@ def restricted(text: str) -> bool:
     return bool(_PREFERENCE.search(text) and _VALUE.search(text))
 
 
+def _valid_duration(literal: str) -> bool:
+    digits = re.search(r"\d+", literal)
+    return digits is None or 1 <= int(digits[0]) <= 1440
+
+
 def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
     pos = 0
     fields: dict[str, Field] = {}
-    if scope != "base":
-        intro = (_WEEK if scope == "weekly" else _CORRECTION).match(text)
+    if scope == "weekly":
+        match = next((m for pattern in _WEEKLY if (m := pattern.fullmatch(text))), None)
+        if not match:
+            return None
+        # The provider must see the actual order. A trailing validity is not
+        # the boundary between the base and the exception.
+        for role, value in match.groupdict().items():
+            if value is not None:
+                if role == "duration" and not _valid_duration(value):
+                    return None
+                fields[role] = Field(role, scope, offset + match.start(role), value)
+        return fields
+    if scope == "revision":
+        intro = _CORRECTION.match(text)
         if not intro or not intro.lastgroup:
             return None
         role = intro.lastgroup
@@ -82,11 +99,7 @@ def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
             return None
         if scope != "base" and role not in _DIMENSIONS | {"attitude"}:
             return None
-        if (
-            role == "duration"
-            and (digits := re.search(r"\d+", m[role]))
-            and not 1 <= int(digits[0]) <= 1440
-        ):
+        if role == "duration" and not _valid_duration(m[role]):
             return None
         if role == "target" and (qualified(m[role]) or _RESIDUE.search(m[role])):
             return None
@@ -125,7 +138,7 @@ def preference(
     weekly = ""
     if tail:
         clause, position = tail
-        scope = "weekly" if _WEEK.match(clause) else "revision"
+        scope = "revision" if _CORRECTION.match(clause) else "weekly"
         extra = _scan(clause, position, scope)
         if not extra or not _DIMENSIONS.intersection(extra).issubset(base):
             return None

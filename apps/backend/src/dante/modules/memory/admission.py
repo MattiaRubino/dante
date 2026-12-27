@@ -78,7 +78,7 @@ _END = rf"(?:,? (?P<last>{forms.VALIDITY}))?"
 # Consume a complete statement. Both orders produce the same named evidence.
 _ORDERS = forms.preference_orders(_AMOUNT, _TIME)
 _DECLARATIONS = tuple(re.compile(_HEADER + order + _END) for order in _ORDERS)
-_EXCEPTIONS = tuple(re.compile(forms.EXCEPTION + order) for order in _ORDERS)
+_EXCEPTIONS = forms.weekly_exceptions(_AMOUNT, _TIME)
 _ACTIVITY_DURATION = re.compile(
     rf"(?P<week>{forms.DATE})[, ]+(?P<attitude>preferisco(?= (?:studiare|fare) )|i prefer(?= (?:studying|doing) )) "
     rf"(?:studiare|fare|studying|doing) (?P<title>{_NAME}) "

@@ -2138,3 +2138,59 @@ def test_before_a_personal_time_keeps_context_action_and_boundary_independent() 
         "Domani sarò in ufficio, vorrei leggere prima di cena a casa",
     ):
         assert recognize(text) is None
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_weekly_exception_evidence_does_not_depend_on_validity_position(language: str) -> None:
+    it = language == "it"
+    title = "Planetario 3D"
+    base = (
+        f"Ricordati che per {title} preferisco 47 minuti la sera"
+        if it
+        else f"Remember that for {title} I prefer evenings for 47 minutes"
+    )
+    week = "questa settimana" if it else "this week"
+    verb = "preferisco" if it else "I prefer"
+    duration = "un minuto" if it else "one minute"
+    period = "nel pomeriggio" if it else "in the afternoon"
+    conjunction = " per " if it else " for "
+    for values in (duration, period, f"{duration} {period}", f"{period}{conjunction}{duration}"):
+        expected = ActivityClaim.from_source(source(f"{base}. {week} {verb} {values}"))
+        assert expected
+        for clause in (
+            f"{week}, {verb} {values}",
+            f"{verb} {week} {values}",
+            f"{verb} {values} {week}",
+            f"{verb} {values}, {week}",
+        ):
+            text = f"{base}. {clause}."
+            t = replace(source(text), locale=language)
+            claim = ActivityClaim.from_source(t)
+            assert claim == expected
+            profile = anchored(t)
+            assert profile
+            assert profile.grounded(t)
+            primary, secondary = profile.claims
+            assert primary.act == "remember"
+            assert secondary.act == "declare"
+            assert all(a.segment == "b" for a in secondary.anchors)
+            assert all(a.role != "validity" for a in primary.anchors)
+            assert [a.quote for a in secondary.anchors if a.role == "validity"] == [week]
+            assert not ActivityClaim.from_source(source(text, external=True))
+            for bad in (
+                f"{week} {clause}",
+                clause + "?",
+                clause + " unless late",
+                clause + " se posso",
+                clause + " per Teatro",
+            ):
+                assert not ActivityClaim.from_source(source(f"{base}. {bad}"))
+            agenda = (
+                "Crea evento Incontro domani alle 14 per 30 minuti"
+                if it
+                else "Create event Meeting tomorrow at 14 for 30 minutes"
+            )
+            for pair in (f"{agenda}. {base}. {clause}", f"{base}. {clause}. {agenda}"):
+                split = paired(pair, START, t.zone)
+                assert split
+                assert ActivityClaim.from_source(source(split.memory)) == expected

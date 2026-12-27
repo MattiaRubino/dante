@@ -709,6 +709,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                     for name in ("partial", "refusal", "mixed", "truncated", "changed", "transport")
                     for profile in ("memory", "move", "availability")
                 ),
+                "shift-week",
+                "shift-week-en",
+                "missing-week",
+                "missing-week-en",
                 "wrong-target-scope",
                 "lost-condition",
                 "wrong-revision",
@@ -1135,9 +1139,22 @@ async def test_structured_delivery(
         else:
             query = f"{scope}, {query}"
             roles = "validity " + roles
-    linked_success = case in {"exception", "remember", "correct", "combined", "duration"}
-    linked = linked_success or case in {"inverse", "misbound", "no-link", "transferred", "demoted"}
-    instructed = case in {"remember", "transferred", "correct", "demoted"}
+    positioned = case in {"week-tail", "week-middle", "shift-week", "missing-week"}
+    linked_success = case in {
+        "exception",
+        "remember",
+        "correct",
+        "combined",
+        "duration",
+        "week-tail",
+        "week-middle",
+    }
+    linked = (
+        linked_success
+        or positioned
+        or case in {"inverse", "misbound", "no-link", "transferred", "demoted"}
+    )
+    instructed = case in {"remember", "transferred", "correct", "demoted", "week-tail"}
     if linked:
         query = (
             "I prefer evenings for 45 minutes for Ceramica. This week I prefer mornings."
@@ -1160,6 +1177,22 @@ async def test_structured_delivery(
                 + (". This week I prefer " if en else ". Questa settimana preferisco ")
                 + temporary
             )
+        if positioned:
+            if case == "week-middle":
+                secondary = (
+                    "I prefer this week mornings for half an hour"
+                    if en
+                    else "Preferisco questa settimana la mattina per mezz\u2019ora"
+                )
+                roles = "attitude period duration target attitude validity period duration"
+            else:
+                secondary = (
+                    "I prefer 30 minutes in the morning this week"
+                    if en
+                    else "Preferisco 30 minuti la mattina, questa settimana"
+                )
+                roles = "attitude period duration target attitude duration period validity"
+            query = query.split(". ", 1)[0] + ". " + secondary
         if instructed:
             prefix = (
                 ("Update: " if en else "Correggi: ")
@@ -1444,11 +1477,18 @@ async def test_structured_delivery(
         obj: dict[str, object] = {"profile": kind}
         if linked or revising:
             cut = 5 if case == "misbound" or instructed else 4
+            if case == "shift-week":
+                # Keep every quote but attach the trailing validity to the base.
+                assert anchors[-1]["role"] == "validity"
+                anchors.insert(0, anchors.pop())
+                cut += 1
+            if case == "missing-week":
+                assert anchors.pop()["role"] == "validity"
             base_act = (
                 "correct"
                 if case == "correct"
                 else "remember"
-                if case in {"remember", "transferred"}
+                if case in {"remember", "transferred", "week-tail"}
                 else "declare"
             )
             edge = {"from": "temporary", "to": "general", "relation": "exception_to"}
@@ -1669,6 +1709,8 @@ async def test_structured_delivery(
                 "lost-choice": Signal.P2_INVALID,
                 "lost-veto": Signal.P2_INVALID,
                 "lost-ban": Signal.P2_INVALID,
+                "shift-week": Signal.P2_INVALID,
+                "missing-week": Signal.P2_INVALID,
                 "wrong-target-scope": Signal.P2_INVALID,
                 "lost-condition": Signal.P2_INVALID,
                 "series": Signal.P2_INVALID,
@@ -1791,7 +1833,7 @@ async def test_structured_delivery(
             elif linked_success:
                 (entry,) = after.entries
                 assert entry.target == target
-                minutes_changed = case in {"duration", "combined"}
+                minutes_changed = positioned or case in {"duration", "combined"}
                 period_changed = case != "duration"
                 wanted = {
                     ("minutes", False, 45, not minutes_changed),

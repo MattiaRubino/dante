@@ -380,6 +380,8 @@ _PREVIOUS_INTERPRETERS = {
     "1e9d43e96ebfedb225f1921e7186ee5bdf95a130fc285ca5a8ce552e817affc8": "home-interpret-availability_watch_v1-en-4",
     "418ef64c3690ffb088379399c32cdd99a577cdc42229cf809154d1cfed68e0a4": "home-interpret-single_move_interpretation_v1-it-6",
     "59be3ad9f27d114387fe3069814b37c6a3fb6bf663f6e9f539144a8f20191901": "home-interpret-single_move_interpretation_v1-en-6",
+    "e7f3d99be58a6428e5ba6f6904904646f84cf83807794fd311af1e7cca3b1ad6": "home-interpret-memory_claim_v1-it-7",
+    "5fa1839e1b5f876aaee1b264d22d6566ece19543812495ebe11a840a8a3eafbe": "home-interpret-memory_claim_v1-en-7",
     "a862b0dbf3005f3849e0b4a880df881e0d77664582dfed3ed3d33ccd2fe52fca": "home-interpret-memory_claim_v1-it-6",
     "6ea6ddc7303b873b256f748ec241310b5b1a4cd9dc2288feb9160b7843b71e1c": "home-interpret-memory_claim_v1-en-6",
     "463ace4341091a02f1506e78c7887cace4f5401fe10cd671b3dd21ae8eba4084": "home-interpret-availability_watch_v1-it-2",
