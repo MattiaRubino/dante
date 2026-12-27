@@ -1749,7 +1749,7 @@ async def test_fold_keeps_proven_instants_separate_from_unlocated_duration(scene
             lambda bound, definition: sample,
             expected=sample.key,
             current=lambda *_: True,
-            grant=c.ToolGrant(scope, frozenset({field})),
+            grant=c.ToolGrant(scope, frozenset({field}), c.Purpose.DURATION),
         )
         assert unlocated
         assert unlocated.amount == 41 * MIN
@@ -1813,6 +1813,18 @@ async def test_duration_contributions_keep_three_origins_without_recounting(
             c.sessions(replace(scope, person=uuid7()), cut, ref)
         assert performed.stage is c.Stage.PERFORMED
         assert performed.root == (item.session_ref,)
+        assert performed.revision == cut.attempts[ref][0].revision
+        assert performed.maximum is c.Use.NATIVE
+        assert performed.family == "PK.F02"
+        for forged in (
+            {"scope": replace(scope, person=uuid7())},
+            {"revision": uuid7()},
+            {"stage": c.Stage.PREFERENCE},
+            {"maximum": c.Use.OWNER_REVIEW},
+            {"amount": 5 * MIN},
+        ):
+            with pytest.raises(TypeError):
+                replace(performed, **forged)
     source = prepare(
         "Crea attività Focus il 2026-01-07 alle 10 per 60 minuti",
         request=uuid7(),
@@ -1842,7 +1854,7 @@ async def test_duration_contributions_keep_three_origins_without_recounting(
             read,
             expected=key,
             current=lambda *_: True,
-            grant=c.ToolGrant(scope, frozenset({definition})),
+            grant=c.ToolGrant(scope, frozenset({definition}), c.Purpose.DURATION),
         )
         assert measurement
         assert measurement.stage is stage
@@ -2261,7 +2273,7 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
 
     field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PERFORMED, "m")
     definition = m.Definition(field, m.Mode.COMPONENTS, metres, objective)
-    grant = c.ToolGrant(scope, frozenset({field}))
+    grant = c.ToolGrant(scope, frozenset({field}), c.Purpose.MEASUREMENT)
 
     def source(n: int) -> m.Reader:
         rows = [
@@ -2389,7 +2401,7 @@ async def test_manual_producer_versions_with_dialogue_and_model_disabled(
             owner.account_ref, scene.ctx.self_person_ref, owner.memory_generation, uuid7()
         )
     field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PERFORMED, "items")
-    grant = c.ToolGrant(scope, frozenset({field}))
+    grant = c.ToolGrant(scope, frozenset({field}), c.Purpose.MEASUREMENT)
     definition = m.Definition(field, m.Mode.INCREMENT, m.Unit("items", uuid7(), uuid7()), uuid7())
     initial = m.Sample(definition, scope.person, uuid7(), uuid7(), 1, uuid7(), START, Fraction(12))
     edit = replace(initial, revision=2, value=Fraction(17))
@@ -2661,13 +2673,16 @@ async def test_protected_point_needs_the_current_self_and_local_proposal_permiss
         owner = await locked(db, scene.ctx)
         scope = c.Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
     field = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.OBSERVED, "kg")
-    grant = c.ToolGrant(scope, frozenset({field}))
-    point = links.PersonalPoint(scope, me, actor, field, uuid7(), START)
-    proposal = policy.Proposal(uuid7(), uuid7(), point.revision, START, END)
+    grant = c.ToolGrant(scope, frozenset({field}), c.Purpose.HEALTH_PROPOSAL)
+    key = c.SampleKey(uuid7(), uuid7(), uuid7(), uuid7(), uuid7())
+    point = links.PersonalPoint(scope, me, actor, field, key, START)
+    with pytest.raises(ValueError, match="unresolved"):
+        replace(point, at=START.replace(tzinfo=None))
+    proposal = policy.Proposal(uuid7(), uuid7(), point.key.revision, START, END)
     reads = []
 
     def current(value: links.PersonalPoint) -> bool:
-        reads.append(value.revision)
+        reads.append(value.key.revision)
         return value == point
 
     async def assess(value: links.PersonalPoint, recipient: str = "self") -> policy.Result:
@@ -2681,6 +2696,7 @@ async def test_protected_point_needs_the_current_self_and_local_proposal_permiss
                 value,
                 owner=me,
                 grant=grant,
+                expected=key,
                 current=current,
                 purpose="health_proposals",
                 recipient=recipient,
@@ -2708,11 +2724,19 @@ async def test_protected_point_needs_the_current_self_and_local_proposal_permiss
         replace(me, kind=Kind.MODEL),
     ):
         assert await assess(replace(point, subject=wrong)) == "RESTRICTED"
+    for component in ("row", "incarnation", "execution", "slot", "revision"):
+        changed = replace(point, key=replace(key, **{component: uuid7()}))
+        assert await assess(changed) == "RESTRICTED"
     assert await assess(replace(point, author=uuid7())) == "RESTRICTED"
     assert await assess(point, "model") == "RESTRICTED"
+    for other in c.Purpose:
+        if other is not c.Purpose.HEALTH_PROPOSAL:
+            grant = replace(grant, purpose=other)
+            assert await assess(point) == "RESTRICTED"
+    grant = replace(grant, purpose=c.Purpose.HEALTH_PROPOSAL)
     assert not reads
     assert await assess(point) == "NO_APPLICABLE_RULE"
-    assert reads == [point.revision, point.revision]
+    assert reads == [point.key.revision, point.key.revision]
     async with scene.factory.begin() as db:
         await permissions.decide(
             db,
@@ -3082,3 +3106,50 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
             assert await db.scalar(text("SELECT count(*) FROM dante.memory_receipt")) == baseline[1]
             await db.rollback()
         assert counts() == baseline
+
+
+async def test_period_comparison_never_materializes_duration(scene: Scenario) -> None:
+    from sqlalchemy import event
+
+    from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
+
+    s = scene
+    ref = await create(s, "measure:period")
+    query = Comparison(
+        s.ctx.self_person_ref, uuid7(), uuid7(), uuid7(), uuid7(), ("am", "pm"), activity=ref
+    )
+    controls = Frontier(query, uuid7(), uuid7(), 1, True, START)
+    for edit in (
+        FieldChange(weekly=False, dimension="minutes", operation="SET", minutes=31),
+        FieldChange(weekly=False, dimension="period", operation="SET", period="morning"),
+    ):
+        async with s.factory.begin() as db:
+            owner = await locked(db, s.ctx)
+            await apply(
+                db,
+                s.ctx,
+                MemoryChange(
+                    request=uuid7(),
+                    action="EDIT",
+                    target=ref,
+                    expected=owner.memory_revision,
+                    zone=s.ctx.effective_zone_id,
+                    changes=(edit,),
+                ),
+                datetime.now(UTC),
+            )
+        async with s.factory.begin() as db:
+            loaded: set[str] = set()
+
+            @event.listens_for(db.sync_session, "loaded_as_persistent")
+            def remember_loaded(_session: object, obj: object, seen: set[str] = loaded) -> None:
+                if isinstance(obj, Rule):
+                    seen.add(obj.dimension)
+
+            result = await current_frontier(db, s.ctx, controls)
+            if edit.dimension == "minutes":
+                assert result is not None
+                assert not loaded
+            else:
+                assert result is None
+                assert loaded == {"period"}

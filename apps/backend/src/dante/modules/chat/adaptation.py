@@ -20,8 +20,8 @@ from dante.modules.intelligence.application.estimates import (
     utc,
 )
 from dante.modules.intelligence.application.evidence import EvidenceBundle
-from dante.modules.memory import contributions, declarations
-from dante.modules.memory.owner import locked, selected_rules
+from dante.modules.memory import contributions, declarations, targets
+from dante.modules.memory.owner import locked
 from dante.modules.memory.rules import Resolution, resolve
 from dante.modules.temporal.availability_guard import Root
 from dante.modules.temporal.recording_evidence import Recordings, recordings
@@ -253,7 +253,7 @@ async def current_frontier(
     if now is None:
         return None
     if controls.comparison.activity is not None:
-        rows = await selected_rules(db, owner, [controls.comparison.activity], now)
+        rows = await targets.activity_periods(db, owner, {controls.comparison.activity}, now)
         if resolve(rows, now, now).period is not None:
             return None
     since = max(controls.since, group.periods_since) if group.periods_since else controls.since

@@ -10,6 +10,7 @@ from typing import Literal
 from uuid import UUID, uuid7
 
 import pytest
+from sqlalchemy import event as orm_event
 from sqlalchemy import select
 from tests.integration.database.watch_support import BASE, Scenario
 from tests.integration.database.watch_support import scene as scene
@@ -678,7 +679,33 @@ async def test_activity_exclusion_is_scoped_immediate_and_rechecked_at_confirmat
     )
     assert not (await view(s, at=datetime.now(UTC))).entries[0].exclusions
     assert "Fatto" in await send("Per Inglese mai la mattina")
+    # The saved preference is still present, but a ban masks that band at use.
+    async with s.factory.begin() as db:
+        now = datetime.now(UTC)
+        from zoneinfo import ZoneInfo
+
+        when = now + DAY
+        day = when.astimezone(ZoneInfo(ZONE)).date()
+        for starts in (None, {target: when}):
+            assert await applicable(db, s.ctx, {target}, day, now, True, starts=starts) == {
+                target: "45 min"
+            }
     assert "sospesa" in await send("Sospendi la memoria")
+    from dante.modules.memory import targets as subjects
+
+    async with s.factory.begin() as db:
+        for planning in (True, False):
+            rows = await subjects.activity_fields(
+                db,
+                s.ctx.principal.account_ref,
+                s.ctx.self_person_ref,
+                {target},
+                datetime.now(UTC),
+                open_duration=True,
+                open_start=True,
+                planning=planning,
+            )
+            assert [r.dimension for r in rows] == (["exclude_morning"] if planning else [])
     assert "Nessun piano compatibile" in await send(evening.replace("18 alle 20", "9 alle 11"))
     assert "sospesa" in await send("Per Inglese mai la sera")
     assert "riattivata" in await send("Riattiva la memoria")
@@ -4368,6 +4395,25 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
         assert "Deduzione da 6 scelte" not in await send("Quando preferisco fare Inglese?")
         return
 
+    # An unrelated duration cannot contribute to (or disappear after)
+    # the review of a period. Observe this before any profile projection.
+    async with s.factory.begin() as db:
+        await apply(db, s.ctx, edit(offer.target, state.revision, duration(43)), datetime.now(UTC))
+        db.expunge_all()
+        loaded: list[str] = []
+
+        @orm_event.listens_for(db.sync_session, "loaded_as_persistent")
+        def remember_loaded(_session: object, obj: object) -> None:
+            if isinstance(obj, Rule):
+                loaded.append(obj.dimension)
+
+        proposed = await period_choices.suggestions(
+            db, await locked(db, s.ctx), datetime.now(UTC), ZONE
+        )
+        assert proposed == [offer]
+        assert loaded == []
+        await db.rollback()
+
     # A two-element receipt alone cannot establish that the alternative
     # really was presented in its recorded position.
     assert event
@@ -4731,12 +4777,22 @@ async def test_series_recovers_only_the_explicit_activity_preference(
                 kind = entry.series
                 state = await subjects.current(db, owner.self_person_ref, kind, entry.target)
                 assert state
+                # Inspect actual ORM materialization, not just the returned subset.
+                loaded: set[str] = set()
+
+                @orm_event.listens_for(db.sync_session, "loaded_as_persistent")
+                def remember_loaded(_session: object, obj: object) -> None:
+                    if isinstance(obj, Rule):
+                        loaded.add(obj.dimension)
+
                 for open_duration, open_start in (
                     (True, True),
                     (False, True),
                     (True, False),
                     (False, False),
                 ):
+                    db.expunge_all()
+                    loaded.clear()
                     rows = await subjects.proposal_fields(
                         db,
                         owner,
@@ -4747,6 +4803,11 @@ async def test_series_recovers_only_the_explicit_activity_preference(
                         open_duration=open_duration,
                         open_start=open_start,
                     )
+                    assert loaded == {
+                        k
+                        for k, enabled in (("minutes", open_duration), ("period", open_start))
+                        if enabled
+                    }
                     assert resolve_rules(rows, now, now).values == (
                         35 if open_duration else None,
                         "morning" if open_start else None,
@@ -8878,3 +8939,96 @@ async def test_protected_clause_never_controls_an_independent_native_read(
     assert await _submit_private(s, original, allowed) == intake.Result("recorded", result.receipt)
     assert len((await _retained(s, again, channel.keys)).entries) == 1
     assert not seen
+
+
+async def test_optional_reads_follow_committed_owner_across_sessions(scene: Scenario) -> None:
+    from dante.platform.database.mappings.application_context import (
+        AccountApplicationContextRow as Owner,
+    )
+
+    s = scene
+    target = activity(s)
+    saved = await issue(s, edit(target, None, duration(45)))
+    now = BASE + DAY
+    start = now + DAY
+    async with s.factory.begin() as reader:
+        # Keep a strong reference so the ORM cannot evict this earlier snapshot.
+        cached = await reader.get(Owner, s.ctx.principal.account_ref)
+        assert cached is not None
+
+        async def verify(expected: dict[UUID, str]) -> None:
+            for starts in (None, {target: start}):
+                assert (
+                    await applicable(
+                        reader, s.ctx, {target}, start.date(), now, True, starts=starts
+                    )
+                    == expected
+                )
+
+        await verify({target: "45 min"})
+        updated = await issue(
+            s, edit(target, saved.applied, duration(29)), BASE + timedelta(minutes=1)
+        )
+        await verify({target: "29 min"})
+        paused = await issue(
+            s,
+            MemoryChange(request=uuid7(), action="PAUSE", expected=updated.applied, zone=ZONE),
+            BASE + timedelta(minutes=2),
+        )
+        await verify({})
+        resumed = await issue(
+            s,
+            MemoryChange(request=uuid7(), action="RESUME", expected=paused.applied, zone=ZONE),
+            BASE + timedelta(minutes=3),
+        )
+        await verify({target: "29 min"})
+        await issue(
+            s,
+            MemoryChange(
+                request=uuid7(),
+                action="FORGET",
+                target=target,
+                confirm_erasure=True,
+                expected=resumed.applied,
+                zone=ZONE,
+            ),
+            BASE + timedelta(minutes=4),
+        )
+        await verify({})
+        assert cached.account_ref == s.ctx.principal.account_ref
+
+
+@pytest.mark.parametrize("kind", ["activity", "routine", "event"])
+async def test_single_field_edit_keeps_other_dimensions_unread(scene: Scenario, kind: str) -> None:
+    s = scene
+    title = "Scultura"
+    if kind == "activity":
+        ref = activity(s, title)
+    else:
+        ref = await _existing_series(s, event=kind == "event", title=title)
+    label = title if kind == "activity" else "la serie " + title
+    await _save_time(s, f"Per {label} preferisco 47 minuti la sera", uuid7())
+
+    async def change_field(value: str, dimension: str) -> None:
+        loaded: set[str] = set()
+        async with s.factory.begin() as db:
+
+            @orm_event.listens_for(db.sync_session, "loaded_as_persistent")
+            def track(_session: object, obj: object) -> None:
+                if isinstance(obj, Rule):
+                    loaded.add(obj.dimension)
+
+            q = ChatSend(id=uuid7(), request=uuid7(), question=f"Per {label} preferisco {value}")
+            receipt, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert not receipt.timeline_changed
+        assert loaded == {dimension}
+
+    await change_field("la mattina", "period")
+    await change_field("29 minuti", "minutes")
+    (entry,) = (await view(s, at=datetime.now(UTC))).entries
+    assert entry.target == ref
+    assert {field.dimension: field.minutes or field.period for field in entry.fields} == {
+        "minutes": 29,
+        "period": "morning",
+    }

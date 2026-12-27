@@ -354,7 +354,7 @@ async def preference(
         if not activity:
             return say(*bands.QUESTION)
         ref: UUID = activity.activity_ref
-        active = await selected_rules(db, owner, [ref], now)
+        active = await subjects.activity_periods(db, owner, {ref}, now)
         restricted = instruction.band in exclusions(active, now, now)
         label = literal(activity.title) + " · " + bands.BAND_NAMES[instruction.band][0 if it else 1]
         if instruction.operation == "exclude":
@@ -438,7 +438,7 @@ async def preference(
             )
         ref, name = subject
         if revision.replacement in exclusions(
-            await selected_rules(db, owner, [ref], now), now, now
+            await subjects.activity_periods(db, owner, {ref}, now), now, now
         ):
             return blocked
         prior_label = describe(None, revision.previous, it)
@@ -541,8 +541,8 @@ async def preference(
             ref, label_title = selected.activity_ref, literal(selected.title)
         else:
             raise MemoryConflictError
-        known = await selected_rules(
-            db, owner, [ref], now, inspect=cancelling, series=live.kind if live else None
+        known = await subjects.fields(
+            db, owner, [(ref, live.kind if live else None)], now, changes=choice.fields()
         )
         scheduled = None
         if choice.date_phrase:
@@ -745,8 +745,9 @@ async def preference(
         series=live.kind if live else None,
     )
     lines: list[str] = []
+    grouped = subjects.by_subject(rows)
     for ref, name, retired in targets[:100]:
-        entries = [r for r in rows if subjects.key(r) == (ref, live.kind if live else None)]
+        entries = grouped.get((ref, live.kind if live else None), [])
         limits = [
             ("fascia esclusa" if it else "excluded time")
             + " · "
@@ -845,15 +846,18 @@ async def applicable(
         }
     if not refs or end <= now:
         return {}
-    owner = await db.get(Owner, ctx.principal.account_ref)
-    if not owner or owner.self_person_ref != ctx.self_person_ref or owner.memory_paused:
-        return {}
-    rows = await selected_rules(db, owner, list(refs), now)
+    rows = await subjects.activity_fields(
+        db,
+        ctx.principal.account_ref,
+        ctx.self_person_ref,
+        refs,
+        now,
+        open_duration=True,
+        open_start=True,
+        planning=False,
+    )
     result = {}
-    for ref in refs:
-        rules = [r for r in rows if r.target_ref == ref]
-        if not rules:
-            continue
+    for (ref, _), rules in subjects.by_subject(rows).items():
         if starts is None:
             periods = segments(rules, max(start, now), end, now)
             if len(periods) > 1:

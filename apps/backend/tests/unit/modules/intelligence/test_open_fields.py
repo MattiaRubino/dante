@@ -10,7 +10,7 @@ from uuid import UUID, uuid7
 import pytest
 
 from dante.modules.intelligence.application.estimates import Span
-from dante.modules.memory.contributions import Field, Scope, Stage, ToolGrant
+from dante.modules.memory.contributions import Field, Purpose, Scope, Stage, ToolGrant
 from dante.modules.memory.measurements import Definition, Mode, Unit
 from dante.modules.memory.open_fields import (
     Attempt,
@@ -79,7 +79,9 @@ def test_local_fields_never_leave_the_owner_and_migration_requires_current_expli
     row = update(EMPTY, {T: text})
     assert row.cells[T] == text
     purpose = uuid7()
-    q = Qualification(ToolGrant(SCOPE, frozenset({T.field})), T, purpose, MEANING, frozenset())
+    q = Qualification(
+        ToolGrant(SCOPE, frozenset({T.field}), Purpose.PROJECTION), T, purpose, MEANING, frozenset()
+    )
     for denied in (None, q):
         assert (
             project(
@@ -89,6 +91,19 @@ def test_local_fields_never_leave_the_owner_and_migration_requires_current_expli
         )
     q = replace(q, admitted=frozenset({(row.row, row.revision)}))
     assert project(row, T, purpose, qualified=q, current=lambda _: True) == text
+    for other_use in Purpose:
+        if other_use is not Purpose.PROJECTION:
+            wrong = replace(q, grant=replace(q.grant, purpose=other_use))
+            assert (
+                project(
+                    row,
+                    T,
+                    purpose,
+                    qualified=wrong,
+                    current=lambda _: pytest.fail("cross-purpose read"),
+                )
+                is None
+            )
     for other in (
         replace(row, row=uuid7()),
         update(row, {T: text}),
@@ -284,7 +299,7 @@ def test_purpose_lifecycle_does_not_promote_a_mapping_or_reinterpret_a_row() -> 
     row = update(EMPTY, {T: "viola"})
     purpose = uuid7()
     q = Qualification(
-        ToolGrant(SCOPE, frozenset({T.field})),
+        ToolGrant(SCOPE, frozenset({T.field}), Purpose.PROJECTION),
         T,
         purpose,
         MEANING,
@@ -324,7 +339,7 @@ def test_ordinal_counts_are_versioned_and_never_interpolate(order_ids: tuple[UUI
 
     def qualify(values: tuple[Record, ...]) -> Qualification:
         return Qualification(
-            ToolGrant(SCOPE, frozenset({ordinal.field})),
+            ToolGrant(SCOPE, frozenset({ordinal.field}), Purpose.PROJECTION),
             ordinal,
             purpose,
             MEANING,
@@ -380,7 +395,7 @@ def test_semantic_revision_is_exact_for_all_values_and_never_extends_permission(
     definition = replace(Q.quantity, field=field, unit=unit)
     target = replace(source, field=field, quantity=definition, decimals=3)
     before = Qualification(
-        ToolGrant(SCOPE, frozenset({F})),
+        ToolGrant(SCOPE, frozenset({F}), Purpose.PROJECTION),
         source,
         purpose,
         MEANING,
@@ -388,7 +403,7 @@ def test_semantic_revision_is_exact_for_all_values_and_never_extends_permission(
     )
     after = replace(
         before,
-        grant=ToolGrant(SCOPE, frozenset({field})),
+        grant=ToolGrant(SCOPE, frozenset({field}), Purpose.PROJECTION),
         column=target,
         mapping=replace(MEANING, converter=uuid7()),
     )
@@ -438,13 +453,13 @@ def test_split_categories_stay_historical_and_new_requirements_do_not_invalidate
     field = replace(CHOICE.field, version=uuid7())
     split = Column(field, Shape.OPTION, frozenset({uuid7(), uuid7(), OPTIONS[1]}))
     old = Qualification(
-        ToolGrant(SCOPE, frozenset({CHOICE.field})),
+        ToolGrant(SCOPE, frozenset({CHOICE.field}), Purpose.PROJECTION),
         CHOICE,
         uuid7(),
         MEANING,
         frozenset({(row.row, row.revision)}),
     )
-    new = replace(old, column=split, grant=ToolGrant(SCOPE, frozenset({field})))
+    new = replace(old, column=split, grant=ToolGrant(SCOPE, frozenset({field}), Purpose.PROJECTION))
     assert preview_revision(row, old, new, current=lambda *_: True) is None
     assert project(row, CHOICE, old.purpose, qualified=old, current=lambda _: True) == OPTIONS[0]
     corrected = patch(
@@ -482,7 +497,7 @@ def test_repeated_rows_are_bound_to_the_native_attempt_and_copy_root() -> None:
 
     def qualify(*records: Record) -> Qualification:
         return Qualification(
-            ToolGrant(SCOPE, frozenset({column.field})),
+            ToolGrant(SCOPE, frozenset({column.field}), Purpose.PROJECTION),
             column,
             purpose,
             MEANING,
@@ -539,7 +554,7 @@ def test_reject_ambiguous_revision_and_attempt_even_for_single_value_projection(
     row = replace(EMPTY, cells={T: "A"}, attempt=a)
     key = (row.row, row.revision)
     q = Qualification(
-        ToolGrant(SCOPE, frozenset({T.field})),
+        ToolGrant(SCOPE, frozenset({T.field}), Purpose.PROJECTION),
         T,
         uuid7(),
         MEANING,
@@ -564,10 +579,16 @@ def test_migration_compares_complete_effects_and_records_only_first_authorized_d
     value = Impact(uuid7(), uuid7(), Span(start, start + timedelta(days=1)), False)
     old = {(r.row, r.revision): frozenset({value}) for r in records}
     before = Qualification(
-        ToolGrant(SCOPE, frozenset({T.field})), T, uuid7(), MEANING, frozenset(old)
+        ToolGrant(SCOPE, frozenset({T.field}), Purpose.PROJECTION),
+        T,
+        uuid7(),
+        MEANING,
+        frozenset(old),
     )
     column = replace(T, field=replace(T.field, version=uuid7()))
-    after = replace(before, column=column, grant=ToolGrant(SCOPE, frozenset({column.field})))
+    after = replace(
+        before, column=column, grant=ToolGrant(SCOPE, frozenset({column.field}), Purpose.PROJECTION)
+    )
     a, b, c = sorted(old)
     for order_rows in permutations(records):
         assert compare_versions(

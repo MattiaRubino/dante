@@ -9,7 +9,7 @@ from uuid import uuid7
 import pytest
 
 from dante.modules.intelligence.application.estimates import Span
-from dante.modules.memory.contributions import Field, Scope, Stage, ToolGrant
+from dante.modules.memory.contributions import Field, Purpose, Scope, Stage, ToolGrant
 from dante.modules.memory.measurements import (
     Collection,
     Criterion,
@@ -74,7 +74,7 @@ def snapshot(*rows: Sample) -> Snapshot:
 
 
 def reader(cut: Snapshot, limit: int = 200) -> Reader:
-    grant = ToolGrant(SCOPE, frozenset({cut.definition.field}))
+    grant = ToolGrant(SCOPE, frozenset({cut.definition.field}), Purpose.MEASUREMENT)
     return Reader(grant, cut, current=lambda g, c: g == grant and c == cut, limit=limit)
 
 
@@ -293,7 +293,7 @@ def test_rights_and_budget_hold_through_consumption() -> None:
         reader(replace(cut, scope=replace(SCOPE, generation=4)))
     with pytest.raises(ValueError, match="budget"):
         reader(cut, 1).add((row, row))
-    grant = ToolGrant(SCOPE, frozenset({row.definition.field}))
+    grant = ToolGrant(SCOPE, frozenset({row.definition.field}), Purpose.MEASUREMENT)
     live = True
     request = Reader(grant, cut, current=lambda _grant, _cut: live, limit=1)
     request.add([row])
@@ -481,7 +481,7 @@ def test_typed_calculation_rechecks_each_source_and_never_uses_partial_values() 
         dependencies=frozenset({first.definition.field}),
         formula=uuid7(),
     )
-    grant = ToolGrant(SCOPE, meaning.dependencies)
+    grant = ToolGrant(SCOPE, meaning.dependencies, Purpose.MEASUREMENT)
     rule = Criterion(uuid7(), UNIT, Fraction(110))
     f = Calculation(
         uuid7(),
@@ -596,7 +596,7 @@ def test_one_native_operator_never_sums_positions_or_averages_ratios(
     def value(last: Sample) -> Fraction:
         return calculate(
             f,
-            ToolGrant(SCOPE, meaning.dependencies),
+            ToolGrant(SCOPE, meaning.dependencies, Purpose.MEASUREMENT),
             ((last, a),),
             current=lambda *_: True,
             contributions=2,
@@ -645,7 +645,7 @@ def test_execution_recompiles_the_authorized_alias_graph_under_current_budgets()
         plan,
         rule,
     )
-    grant = ToolGrant(SCOPE, fields)
+    grant = ToolGrant(SCOPE, fields, Purpose.MEASUREMENT)
 
     def run(candidate: Calculation, n: int = 8, e: int = 7, d: int = 6) -> Fraction:
         value = calculate(
@@ -679,3 +679,32 @@ def test_execution_recompiles_the_authorized_alias_graph_under_current_budgets()
     ):
         with pytest.raises(ValueError, match=r"conflicting|invalid calculation graph|unresolved"):
             configure(m, (left, wrong), rule, nodes=10, edges=10, depth=10)
+
+
+def test_measurement_permission_is_specific_and_positive_through_delivery() -> None:
+    (row,) = samples(Mode.INCREMENT, 42)
+    cut = snapshot(row)
+    grant = ToolGrant(SCOPE, frozenset({row.definition.field}), Purpose.MEASUREMENT)
+    for purpose in Purpose:
+        if purpose is Purpose.MEASUREMENT:
+            continue
+        with pytest.raises(PermissionError):
+            Reader(
+                replace(grant, purpose=purpose),
+                cut,
+                current=lambda *_: pytest.fail("unrelated grant"),
+                limit=1,
+            )
+
+    def deliver(step: int) -> None:
+        from typing import cast
+
+        # A dynamically supplied reader can return a truthy non-boolean.
+        decisions = iter([True] * step + [cast(bool, 1)])
+        request = Reader(grant, cut, current=lambda *_: next(decisions), limit=1)
+        request.add([row])
+        request.finish()
+
+    for step in range(3):
+        with pytest.raises(PermissionError):
+            deliver(step)

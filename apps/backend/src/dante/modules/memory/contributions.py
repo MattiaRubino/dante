@@ -1,4 +1,4 @@
-"""Private, request-scoped duration evidence (K43/K44).
+"""Private, request-scoped evidence (K43/K44).
 
 A quantity is not an identity. Keep production, classification and the
 owner's subsequent permission to use a result separate. No write port.
@@ -19,7 +19,7 @@ from dante.context.contracts import DanteContext
 from dante.modules.chat.access import require_interactive
 from dante.modules.intelligence.application.estimates import Span, utc
 from dante.modules.intelligence.application.timeline_intent import parse
-from dante.modules.intelligence.application.turn_graph import Intake, Mode
+from dante.modules.intelligence.application.turn_graph import Intake, Mode, prepare
 from dante.modules.temporal.availability import Basis
 from dante.modules.temporal.recording_evidence import (
     Attempt,
@@ -32,7 +32,9 @@ from dante.platform.database.mappings.application_context import (
 )
 from dante.platform.time import covered_duration
 
+from . import habits
 from .admission import ActivityClaim
+from .rules import MemoryChange, SeriesKind
 
 
 class Stage(Enum):
@@ -72,6 +74,7 @@ class Chat:
     source: Intake
     # Resolved only by the activity owner after checking for namesakes.
     activity: UUID | None = None
+    series: SeriesKind | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -82,8 +85,10 @@ class Schedule:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Session:
+    scope: Scope
     activity: UUID
     attempt: Attempt
+    amount: timedelta | None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -94,11 +99,42 @@ class Field:
     stage: Stage
     unit: str
 
+    def __post_init__(self) -> None:
+        if (
+            not all(isinstance(v, UUID) for v in (self.tool, self.version, self.field))
+            or not isinstance(self.stage, Stage)
+            or not isinstance(self.unit, str)
+            or not self.unit.strip()
+        ):
+            raise ValueError("invalid producer field")
+
+
+class Purpose(Enum):
+    """Exclusive consumer of a field grant, in addition to the owner's per-request checks."""
+
+    DURATION = "duration"
+    MEASUREMENT = "measurement"
+    PROJECTION = "projection"
+    HEALTH_PROPOSAL = "health_proposal"
+
 
 @dataclass(frozen=True, slots=True, repr=False)
 class ToolGrant:
     scope: Scope
     fields: frozenset[Field]
+    purpose: Purpose
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.purpose, Purpose)
+            or not isinstance(self.scope, Scope)
+            or not isinstance(self.fields, frozenset)
+            or any(not isinstance(field, Field) for field in self.fields)
+        ):
+            raise ValueError("invalid producer grant")
+        # A grant cannot assign different meanings to one version of a column.
+        if len({(f.tool, f.version, f.field) for f in self.fields}) != len(self.fields):
+            raise ValueError("ambiguous producer field")
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -128,25 +164,186 @@ class Sample:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class MessageBasis:
-    activity: UUID | None
+    scope: Scope
+    root: tuple[UUID, UUID, UUID]
+    revision: int
+    accepted: datetime
+    zone: str
     locale: str
     segments: tuple[tuple[str, int, int], ...]
+    activity: UUID | None
+    series: SeriesKind | None
+
+
+def _message(scope: Scope, origin: Chat) -> MessageBasis | None:
+    """Rebuild boundaries on the exact authorized text. Never retain the text."""
+    t = origin.source
+    if (
+        t.owner != scope.account
+        or not all(isinstance(v, UUID) for v in (origin.turn, t.branch, t.request))
+        or (origin.activity is not None and not isinstance(origin.activity, UUID))
+        or (
+            origin.series is not None
+            and (origin.activity is None or origin.series not in ("routine", "event"))
+        )
+        or type(t.revision) is not int
+        or not t.segments
+        or any(s.mode is not Mode.DIRECT for s in t.segments)
+    ):
+        return None
+    try:
+        canonical = prepare(
+            t.text,
+            owner=t.owner,
+            branch=t.branch,
+            request=t.request,
+            revision=t.revision,
+            accepted=t.accepted,
+            zone=t.zone,
+            locale=t.locale,
+        )
+    except ValueError, KeyError:
+        return None
+    if canonical.segments != t.segments:
+        return None
+    return MessageBasis(
+        scope,
+        (t.branch, origin.turn, t.request),
+        t.revision,
+        t.accepted,
+        t.zone,
+        t.locale,
+        tuple((s.ref, s.start, len(s.text)) for s in t.segments),
+        origin.activity,
+        origin.series,
+    )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Preference:
+    basis: MessageBasis
+    claim: ActivityClaim
+
+    @property
+    def family(self) -> str | None:
+        # A cancellation or erasure is a control, never a new preference.
+        return "PK.F05" if any(f.operation == "SET" for f in self.claim.fields) else None
+
+    def permits(self, command: MemoryChange) -> bool:
+        return (
+            self.basis.scope.work == command.request
+            and self.basis.activity == command.target
+            and self.basis.series == command.series
+            and self.basis.zone == command.zone
+            and command.inference is None
+            and command.release is None
+            and command.current_since is None
+            and self.claim.permits(command)
+        )
+
+
+def preference(scope: Scope, origin: Chat) -> Preference | None:
+    """The owner still resolves the subject and verifies the live turn under lock."""
+    if origin.activity is None or not (basis := _message(scope, origin)):
+        return None
+    claim = ActivityClaim.from_source(origin.source)
+    return Preference(basis, claim) if claim else None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Habit:
+    basis: MessageBasis
+    statement: habits.Statement
+    family = "PK.F06"
+
+
+def habit(scope: Scope, origin: Chat) -> Habit | None:
+    if origin.activity is not None or not (basis := _message(scope, origin)):
+        return None
+    claim = habits.statement(origin.source.text)
+    return Habit(basis, claim) if claim else None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
 class PlanBasis:
+    scope: Scope
+    root: tuple[UUID, ...]
+    revision: UUID
     interval: Span
 
 
 @dataclass(frozen=True, slots=True, repr=False)
-class Duration:
+class MessageTime:
+    basis: MessageBasis
+    amount: timedelta
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Measurement:
     scope: Scope
-    origin: MessageBasis | PlanBasis | Session | Sample
-    root: tuple[UUID, ...]
-    revision: UUID | int
-    stage: Stage
-    amount: timedelta | None
-    maximum: Use
+    sample: Sample
+    amount: timedelta
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Duration:
+    """Identity, stage and rights follow the producer and cannot be set by consumers."""
+
+    origin: MessageTime | PlanBasis | Session | Measurement
+
+    @property
+    def scope(self) -> Scope:
+        item = self.origin
+        return item.basis.scope if isinstance(item, MessageTime) else item.scope
+
+    @property
+    def root(self) -> tuple[UUID, ...]:
+        item = self.origin
+        if isinstance(item, MessageTime):
+            return item.basis.root
+        if isinstance(item, PlanBasis):
+            return item.root
+        if isinstance(item, Session):
+            return (item.attempt.session,)
+        column, key = item.sample.definition, item.sample.key
+        return (column.tool, column.field, key.row, key.incarnation, key.execution, key.slot)
+
+    @property
+    def revision(self) -> UUID | int:
+        item = self.origin
+        if isinstance(item, MessageTime):
+            return item.basis.revision
+        if isinstance(item, PlanBasis):
+            return item.revision
+        if isinstance(item, Session):
+            return item.attempt.revision
+        return item.sample.key.revision
+
+    @property
+    def stage(self) -> Stage:
+        item = self.origin
+        if isinstance(item, MessageTime):
+            return Stage.PREFERENCE if item.basis.activity is not None else Stage.PLAN
+        if isinstance(item, PlanBasis):
+            return Stage.PLAN
+        if isinstance(item, Session):
+            return Stage.OPEN if item.attempt.end is None else Stage.PERFORMED
+        return item.sample.definition.stage
+
+    @property
+    def amount(self) -> timedelta | None:
+        item = self.origin
+        if isinstance(item, PlanBasis):
+            return utc(item.interval.end) - utc(item.interval.start)
+        return item.amount
+
+    @property
+    def maximum(self) -> Use:
+        if isinstance(self.origin, (Session, PlanBasis)):
+            return Use.NATIVE
+        if self.stage is Stage.PREFERENCE:
+            return Use.OWNER_REVIEW
+        return Use.TASK
 
     @property
     def family(self) -> str | None:
@@ -158,49 +355,24 @@ class Duration:
 
 
 def chat(scope: Scope, origin: Chat) -> Duration | None:
-    t = origin.source
-    if (
-        t.owner != scope.account
-        or not t.segments
-        or any(s.mode is not Mode.DIRECT or s.revision != t.revision for s in t.segments)
-    ):
-        return None
-    root = (t.branch, origin.turn, t.request)
-    basis = MessageBasis(
-        origin.activity, t.locale, tuple((s.ref, s.start, len(s.text)) for s in t.segments)
-    )
     if origin.activity is None:
-        request = parse(t.text, t.accepted.astimezone(ZoneInfo(t.zone)).date())
+        if not (basis := _message(scope, origin)):
+            return None
+        request = parse(origin.source.text, basis.accepted.astimezone(ZoneInfo(basis.zone)).date())
         if not request or not request.duration:
             return None
-        return Duration(
-            scope,
-            basis,
-            root,
-            t.revision,
-            Stage.PLAN,
-            timedelta(minutes=request.duration),
-            Use.TASK,
-        )
-    claim = ActivityClaim.from_source(t)
-    if not claim or claim.erase:
+        return Duration(MessageTime(basis, timedelta(minutes=request.duration)))
+    proposal = preference(scope, origin)
+    if not proposal or not proposal.family:
         return None
     values = [
         f.minutes
-        for f in claim.fields
+        for f in proposal.claim.fields
         if f.operation == "SET" and f.dimension == "minutes" and f.minutes is not None
     ]
     if len(values) != 1:
         return None
-    return Duration(
-        scope,
-        basis,
-        root,
-        t.revision,
-        Stage.PREFERENCE,
-        timedelta(minutes=values[0]),
-        Use.OWNER_REVIEW,
-    )
+    return Duration(MessageTime(proposal.basis, timedelta(minutes=values[0])))
 
 
 def planned(scope: Scope, source: Schedule) -> Duration | None:
@@ -216,26 +388,18 @@ def planned(scope: Scope, source: Schedule) -> Duration | None:
         return None
     row = entries[0]
     root = (row.schedule, row.occurrence) if row.occurrence else (row.schedule,)
-    return Duration(
-        scope,
-        PlanBasis(Span(row.interval.start, row.interval.end)),
-        root,
-        row.state,
-        Stage.PLAN,
-        utc(row.interval.end) - utc(row.interval.start),
-        Use.NATIVE,
-    )
+    return Duration(PlanBasis(scope, root, row.state, Span(row.interval.start, row.interval.end)))
 
 
-def _session(activity: UUID, row: Attempt) -> tuple[Session, timedelta | None]:
+def _session(scope: Scope, activity: UUID, row: Attempt) -> Session:
     """Normalize once. Python's wall-clock equality can hide a changed fold."""
     begin = utc(row.start)
     if row.end is None:
         if row.active:
             raise ValueError("open measurement")
         return Session(
-            activity, Attempt(row.session, row.schedule, row.revision, begin, None, ())
-        ), None
+            scope, activity, Attempt(row.session, row.schedule, row.revision, begin, None, ()), None
+        )
     end = utc(row.end)
     if end <= begin or not row.active:
         raise ValueError("missing recording")
@@ -252,7 +416,7 @@ def _session(activity: UUID, row: Attempt) -> tuple[Session, timedelta | None]:
             amount += b - a
         left = b
     attempt = Attempt(row.session, row.schedule, row.revision, begin, end, tuple(active))
-    return Session(activity, attempt), amount
+    return Session(scope, activity, attempt, amount)
 
 
 def session_groups(scope: Scope, cut: Recordings) -> dict[UUID, tuple[Duration, ...]]:
@@ -265,16 +429,13 @@ def session_groups(scope: Scope, cut: Recordings) -> dict[UUID, tuple[Duration, 
         if attempts and ref in cut.skipped:
             raise ValueError("inconsistent attempt")
         for row in attempts:
-            source, amount = _session(ref, row)
+            source = _session(scope, ref, row)
             if row.session in seen:
                 if seen[row.session] != source:
                     raise ValueError("conflicting attempt")
                 continue
             seen[row.session] = source
-            stage = Stage.OPEN if amount is None else Stage.PERFORMED
-            groups[ref].append(
-                Duration(scope, source, (row.session,), row.revision, stage, amount, Use.NATIVE)
-            )
+            groups[ref].append(Duration(source))
     return {ref: tuple(values) for ref, values in groups.items()}
 
 
@@ -296,7 +457,8 @@ def tool(
 ) -> Duration | None:
     """Trusted owner callback, no default source, connector or inference rights."""
     if (
-        scope != grant.scope
+        grant.purpose is not Purpose.DURATION
+        or scope != grant.scope
         or definition not in grant.fields
         or definition.stage not in {Stage.PLAN, Stage.PERFORMED}
         or definition.unit not in {"minutes", "seconds"}
@@ -320,15 +482,7 @@ def tool(
         return None
     if current(scope, definition, expected) is not True:
         return None
-    root = (
-        definition.tool,
-        definition.field,
-        expected.row,
-        expected.incarnation,
-        expected.execution,
-        expected.slot,
-    )
-    return Duration(scope, sample, root, expected.revision, definition.stage, amount, Use.TASK)
+    return Duration(Measurement(scope, sample, amount))
 
 
 def distinct(scope: Scope, items: Iterable[Duration]) -> tuple[Duration, ...]:

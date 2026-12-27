@@ -15,9 +15,8 @@ from dante.platform.database.mappings.activity import ActivityIntentionRow as Ac
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
-from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 
-from . import declarations
+from . import declarations, targets
 from .rules import BANDS, FieldChange, Period, exclusions, layers, upcoming
 
 WINDOW = timedelta(days=90)
@@ -230,19 +229,12 @@ async def suggestions(
     ]
     if not eligible:
         return []
-    rules: dict[UUID, list[Rule]] = defaultdict(list)
-    for rule in await db.scalars(
-        select(Rule).where(
-            Rule.account_ref == owner.account_ref,
-            Rule.self_person_ref == owner.self_person_ref,
-            Rule.target_ref.in_([item.target for item in eligible]),
-        )
-    ):
-        if rule.target_ref is not None:
-            rules[rule.target_ref].append(rule)
+    rules = targets.by_subject(
+        await targets.activity_periods(db, owner, {item.target for item in eligible}, now)
+    )
     result = []
     for suggestion in eligible:
-        rows = rules[suggestion.target]
+        rows = rules.get((suggestion.target, None), [])
         if any(field == "period" for _, field in layers(rows, now, now)) or any(
             row.dimension == "period" for row in upcoming(rows, now)
         ):

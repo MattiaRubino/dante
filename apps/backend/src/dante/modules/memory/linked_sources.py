@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -106,8 +106,13 @@ class PersonalPoint:
     subject: Key | None
     author: UUID
     field: c.Field
-    revision: UUID
+    key: c.SampleKey
     at: datetime
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.key, c.SampleKey) or self.at.utcoffset() is None:
+            raise ValueError("unresolved point")
+        object.__setattr__(self, "at", self.at.astimezone(UTC))
 
 
 async def protected_point(
@@ -120,6 +125,7 @@ async def protected_point(
     *,
     owner: Key,
     grant: c.ToolGrant,
+    expected: c.SampleKey,
     current: Callable[[PersonalPoint], bool],
     purpose: str,
     recipient: str,
@@ -127,7 +133,8 @@ async def protected_point(
     """Only self observations with a qualified source may reach the local D5 boundary."""
     subject = point.subject
     if (
-        point.scope != scope
+        grant.purpose is not c.Purpose.HEALTH_PROPOSAL
+        or point.scope != scope
         or grant.scope != scope
         or scope.account != ctx.principal.account_ref
         or scope.person != ctx.self_person_ref
@@ -138,7 +145,8 @@ async def protected_point(
         or point.author != scope.person
         or point.field.stage is not c.Stage.OBSERVED
         or point.field not in grant.fields
-        or point.revision != proposal.evidence_revision
+        or point.key != expected
+        or expected.revision != proposal.evidence_revision
     ):
         return "RESTRICTED"
 

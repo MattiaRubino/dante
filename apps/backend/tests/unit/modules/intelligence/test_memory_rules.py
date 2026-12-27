@@ -25,6 +25,7 @@ from dante.modules.memory.rules import (
     Application,
     FieldChange,
     MemoryChange,
+    SeriesKind,
     application,
     expiry,
     resolve,
@@ -1021,7 +1022,7 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
 
     scope = c.Scope(uuid7(), uuid7(), 4, uuid7())
     column = c.Field(uuid7(), uuid7(), uuid7(), c.Stage.PERFORMED, "seconds")
-    grant = c.ToolGrant(scope, frozenset({column}))
+    grant = c.ToolGrant(scope, frozenset({column}), c.Purpose.DURATION)
     key = c.SampleKey(uuid7(), uuid7(), uuid7(), uuid7(), uuid7())
     sample = c.Sample(column, key, scope.person, scope.person, 95)
 
@@ -1031,6 +1032,21 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
     def denied(bound: c.Scope, definition: c.Field) -> c.Sample:
         raise AssertionError("unauthorized producer access")
 
+    for purpose in c.Purpose:
+        if purpose is not c.Purpose.DURATION:
+            assert (
+                c.tool(
+                    scope,
+                    column,
+                    denied,
+                    grant=replace(grant, purpose=purpose),
+                    expected=key,
+                    current=lambda *_: pytest.fail("unrelated grant"),
+                )
+                is None
+            )
+    with pytest.raises(ValueError, match="ambiguous"):
+        replace(grant, fields=frozenset({column, replace(column, unit="minutes")}))
     for other_scope in (
         replace(scope, generation=5),
         replace(scope, person=uuid7()),
@@ -1047,7 +1063,7 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
             denied,
             expected=key,
             current=current,
-            grant=c.ToolGrant(scope, frozenset()),
+            grant=c.ToolGrant(scope, frozenset(), c.Purpose.DURATION),
         )
         is None
     )
@@ -1065,7 +1081,7 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
                 denied,
                 expected=key,
                 current=current,
-                grant=c.ToolGrant(scope, frozenset({field})),
+                grant=c.ToolGrant(scope, frozenset({field}), c.Purpose.DURATION),
             )
             is None
         )
@@ -1139,7 +1155,7 @@ def test_external_field_is_versioned_scoped_and_never_licenses_personal_writes()
         scope,
         other,
         lambda *_: replace(sample, definition=other),
-        grant=c.ToolGrant(scope, frozenset({other})),
+        grant=c.ToolGrant(scope, frozenset({other}), c.Purpose.DURATION),
         expected=key,
         current=lambda *_: True,
     )
@@ -1366,3 +1382,111 @@ def test_segments_agree_with_point_reads_across_overrides_and_long_histories() -
             while edge < right:
                 assert value == resolve(rows, edge, known)
                 edge += step
+
+
+@pytest.mark.parametrize("kind", [None, "routine", "event"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Per Coro preferisco 45 minuti la sera. Questa settimana però preferisco la mattina.",
+        "Remember that for Cycling I prefer 55 minutes in the evening. This week I prefer mornings.",
+        "Per Ceramica preferisco nel pomeriggio",
+        "For Reading I prefer mornings",
+    ],
+)
+def test_preference_seals_each_dimension_and_the_resolved_subject(
+    text: str, kind: SeriesKind | None
+) -> None:
+    from dante.modules.memory import contributions as c
+
+    t = source(text)
+    scope = c.Scope(t.owner, uuid7(), 2, uuid7())
+    turn = c.Chat(uuid7(), t, uuid7(), kind)
+    chosen = c.preference(scope, turn)
+    assert chosen
+    assert chosen.family == "PK.F05"
+    assert chosen.basis.root == (t.branch, turn.turn, t.request)
+    assert chosen.basis.zone == t.zone
+    assert chosen.basis.accepted == t.accepted
+    assert len(chosen.basis.segments) == len(t.segments)
+    assert text not in repr(chosen) + repr(chosen.basis)
+    command = MemoryChange(
+        request=scope.work,
+        target=turn.activity,
+        expected=uuid7(),
+        series=kind,
+        action="EDIT",
+        changes=chosen.claim.fields,
+        week_end=chosen.claim.week_end,
+        zone=t.zone,
+    )
+    assert chosen.permits(command)
+    for change in (
+        {"request": uuid7()},
+        {"target": uuid7()},
+        {"series": "event" if kind != "event" else "routine"},
+        {"zone": "Europe/London"},
+        {"changes": command.changes[:-1]},
+        {"current_since": t.accepted},
+        {
+            "changes": tuple(
+                f.model_copy(
+                    update={"period": "afternoon" if f.period != "afternoon" else "morning"}
+                )
+                if f.period
+                else f
+                for f in command.changes
+            )
+        },
+    ):
+        assert not chosen.permits(command.model_copy(update=change))
+    if chosen.claim.week_end:
+        assert len(chosen.claim.fields) == 3
+        assert not chosen.permits(
+            command.model_copy(update={"week_end": chosen.claim.week_end + timedelta(days=7)})
+        )
+    assert not c.preference(replace(scope, account=uuid7()), turn)
+    assert not c.habit(scope, turn)
+    for bad in (
+        replace(t.segments[0], start=1),
+        replace(t.segments[0], ref="other"),
+        replace(t.segments[0], revision=3),
+    ):
+        assert (
+            c.preference(scope, replace(turn, source=replace(t, segments=(bad, *t.segments[1:]))))
+            is None
+        )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Il martedì mi alzo alle 9",
+        "At home I have lunch at 12",
+        "Di solito faccio colazione alle 8",
+    ],
+)
+def test_habit_requires_own_direct_text_and_keeps_context(text: str) -> None:
+    from dante.modules.memory import contributions as c
+
+    t = source(text)
+    scope = c.Scope(t.owner, uuid7(), 2, uuid7())
+    turn = c.Chat(uuid7(), t)
+    chosen = c.habit(scope, turn)
+    assert chosen
+    assert chosen.family == "PK.F06"
+    assert chosen.statement == habits.statement(text)
+    assert chosen.basis.root == (t.branch, turn.turn, t.request)
+    assert text not in repr(chosen) + repr(chosen.basis)
+    assert not c.preference(scope, turn)
+    assert not c.habit(scope, replace(turn, activity=uuid7()))
+    assert not c.habit(replace(scope, account=uuid7()), turn)
+    for invalid in (
+        source(text + "?"),
+        source("«" + text + "»"),
+        source(text, external=True),
+        source("What if " + text),
+        source("Faccio colazione alle 8"),
+        replace(t, revision=t.revision + 1),
+    ):
+        assert c.habit(replace(scope, account=invalid.owner), replace(turn, source=invalid)) is None

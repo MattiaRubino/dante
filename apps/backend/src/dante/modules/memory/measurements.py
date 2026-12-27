@@ -16,7 +16,7 @@ from dante.modules.intelligence.application.criteria import Reading, cumulative
 from dante.modules.intelligence.application.estimates import utc
 from dante.modules.temporal.home_read_plan import prepare_home_read
 
-from .contributions import Field, Scope, Stage, ToolGrant, authorized_scope
+from .contributions import Field, Purpose, Scope, Stage, ToolGrant, authorized_scope
 
 
 class Mode(StrEnum):
@@ -438,10 +438,11 @@ class Reader:
         self._latest: dict[UUID, Sample] = {}
         self._failed = False
         if (
-            cut.scope != grant.scope
+            grant.purpose is not Purpose.MEASUREMENT
+            or cut.scope != grant.scope
             or cut.definition.field not in grant.fields
             or cut.definition.field.stage is not Stage.PERFORMED
-            or not current(grant, cut)
+            or current(grant, cut) is not True
         ):
             raise PermissionError("unauthorized measurement")
         if type(limit) is not int or limit < 1 or len(cut.expected) > limit:
@@ -452,7 +453,7 @@ class Reader:
             raise ValueError("invalidated measurement")
         self._failed = True
         cut = self._cut
-        if not self._current(self._grant, cut):
+        if self._current(self._grant, cut) is not True:
             raise PermissionError("withdrawn measurement")
         for row in rows:
             self._remaining -= 1
@@ -484,7 +485,7 @@ class Reader:
         return basis, rows
 
     def _check_delivery(self) -> None:
-        if not self._current(self._grant, self._cut):
+        if self._current(self._grant, self._cut) is not True:
             raise PermissionError("withdrawn measurement")
 
     def finish(self, *, details: bool = False) -> Result:

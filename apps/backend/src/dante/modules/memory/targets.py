@@ -4,17 +4,18 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import ColumnElement, Select, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 
 from .admission import SeriesName
-from .rules import SeriesKind
+from .rules import FieldChange, SeriesKind
 
 KINDS: tuple[SeriesKind | None, ...] = (None, "routine", "event")
 type Key = tuple[UUID, SeriesKind | None]
@@ -28,6 +29,14 @@ def key(row: Rule) -> Key:
     if row.target_ref is None:
         raise ValueError("missing_subject")
     return row.target_ref, None
+
+
+def by_subject(rows: list[Rule]) -> dict[Key, list[Rule]]:
+    """One pass without conflating Activity, Routine and recurring Event."""
+    grouped: dict[Key, list[Rule]] = {}
+    for row in rows:
+        grouped.setdefault(key(row), []).append(row)
+    return grouped
 
 
 def column(kind: SeriesKind | None) -> InstrumentedAttribute[UUID | None]:
@@ -186,22 +195,124 @@ async def inventory(
     ].next_change if rows else None
 
 
-async def fields(db: AsyncSession, owner: Owner, keys: list[Key], at: datetime) -> list[Rule]:
+async def fields(
+    db: AsyncSession,
+    owner: Owner,
+    keys: list[Key],
+    at: datetime,
+    *,
+    changes: tuple[FieldChange, ...] | None = None,
+) -> list[Rule]:
+    """Inventory or an exact edit under the owner lock, after subject resolution."""
     if not keys:
         return []
     predicates = [
         column(kind).in_(refs) for kind in KINDS if (refs := [ref for ref, k in keys if k == kind])
     ]
-    return list(
-        await db.scalars(
-            select(Rule).where(
-                Rule.account_ref == owner.account_ref,
-                Rule.self_person_ref == owner.self_person_ref,
-                Rule.generation <= owner.memory_generation,
-                Rule.confirmed_at <= at,
-                or_(*predicates),
-            )
+    query = select(Rule).where(
+        Rule.account_ref == owner.account_ref,
+        Rule.self_person_ref == owner.self_person_ref,
+        Rule.generation <= owner.memory_generation,
+        Rule.confirmed_at <= at,
+        or_(*predicates),
+    )
+    if changes is not None:
+        if not changes:
+            return []
+        relevant: ColumnElement[bool] = Rule.dimension.in_({c.dimension for c in changes})
+        if any(c.period is not None for c in changes):
+            relevant = or_(relevant, Rule.disposition == "EXCLUDE")
+        query = query.where(relevant)
+    return list(await db.scalars(query))
+
+
+def _for_use(
+    account: UUID,
+    person: UUID,
+    known: datetime,
+    *,
+    open_duration: bool,
+    open_start: bool,
+    enforce_exclusions: bool,
+) -> Select[tuple[Rule]]:
+    """Check permission and generation in the statement that fetches the values."""
+    dimensions = [
+        name for name, enabled in (("minutes", open_duration), ("period", open_start)) if enabled
+    ]
+    # NULL is the initial state, before the first pause or resume.
+    allowed: ColumnElement[bool] = Owner.memory_paused.is_not(True) & Rule.dimension.in_(dimensions)
+    if enforce_exclusions:
+        allowed = or_(allowed, Rule.disposition == "EXCLUDE")
+    elif open_start:
+        # Even a read-only comparison must mask a saved band that is now
+        # forbidden. Do not fetch any optional evidence during a pause.
+        allowed = or_(allowed, Owner.memory_paused.is_not(True) & (Rule.disposition == "EXCLUDE"))
+    return (
+        select(Rule)
+        .join(
+            Owner,
+            (Owner.account_ref == Rule.account_ref)
+            & (Owner.self_person_ref == Rule.self_person_ref),
         )
+        .where(
+            Rule.account_ref == account,
+            Rule.self_person_ref == person,
+            Rule.generation <= Owner.memory_generation,
+            Rule.confirmed_at <= known,
+            allowed,
+        )
+        .execution_options(populate_existing=True)
+    )
+
+
+async def activity_fields(
+    db: AsyncSession,
+    account: UUID,
+    person: UUID,
+    refs: set[UUID],
+    known: datetime,
+    *,
+    open_duration: bool,
+    open_start: bool,
+    planning: bool,
+) -> list[Rule]:
+    """An explicit ban survives a pause for planning only."""
+    if not refs or not (planning or open_duration or open_start):
+        return []
+    query = (
+        _for_use(
+            account,
+            person,
+            known,
+            open_duration=open_duration,
+            open_start=open_start,
+            enforce_exclusions=planning,
+        )
+        .join(Activity, Activity.activity_ref == Rule.target_ref)
+        .where(
+            Activity.self_person_ref == person,
+            Activity.retired_at.is_(None),
+            Rule.target_ref.in_(refs),
+        )
+    )
+    return list(await db.scalars(query))
+
+
+async def activity_periods(
+    db: AsyncSession, owner: Owner, refs: set[UUID], known: datetime
+) -> list[Rule]:
+    """Only time-of-day preferences and their masks can affect a band review."""
+    if owner.memory_paused:
+        return []
+    return await activity_fields(
+        db,
+        owner.account_ref,
+        owner.self_person_ref,
+        refs,
+        known,
+        open_duration=False,
+        open_start=True,
+        planning=False,
     )
 
 
@@ -221,9 +332,12 @@ async def proposal_fields(
         return []
     if state != await current(db, owner.self_person_ref, kind, ref):
         return []
-    return [
-        row
-        for row in await fields(db, owner, [(ref, kind)], known)
-        if (open_duration and row.dimension == "minutes")
-        or (open_start and row.dimension == "period")
-    ]
+    query = _for_use(
+        owner.account_ref,
+        owner.self_person_ref,
+        known,
+        open_duration=open_duration,
+        open_start=open_start,
+        enforce_exclusions=False,
+    ).where(column(kind) == ref, Owner.memory_generation == owner.memory_generation)
+    return list(await db.scalars(query))

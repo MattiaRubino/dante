@@ -19,7 +19,6 @@ from dante.modules.intelligence.application.criteria import Alternative, exact, 
 from dante.modules.intelligence.application.turn_policy import memory_exclusion
 from dante.modules.intelligence.application.week_intent import Request, option_ref, parse
 from dante.modules.memory import targets
-from dante.modules.memory.owner import selected_rules
 from dante.modules.memory.rules import BANDS, exclusions, segments
 from dante.modules.temporal import application as cal
 from dante.modules.temporal import availability, personal_plan
@@ -128,7 +127,7 @@ async def _civil_rules(
     instance: personal_plan.Source | None,
 ) -> list[str]:
     """Bind each move by identity. A new task can use only an unambiguous active title."""
-    owner = await run.db.get(Owner, run.ctx.principal.account_ref)
+    owner = await run.db.get(Owner, run.ctx.principal.account_ref, populate_existing=True)
     if owner is None or owner.self_person_ref != run.actor:
         raise personal_plan.ProtectedPlanError
     evidence: list[str] = []
@@ -176,7 +175,16 @@ async def _civil_rules(
                 "Ci sono più attività con questo titolo. Specifica un\u2019attività univoca.",
                 "Several activities have this title. Specify a unique activity.",
             )
-        rules = await selected_rules(run.db, owner, candidates, run.now, inspect=True)
+        rules = await targets.activity_fields(
+            run.db,
+            owner.account_ref,
+            run.actor,
+            set(candidates),
+            run.now,
+            open_duration=use_duration,
+            open_start=not item.prefer and not owner.memory_paused,
+            planning=True,
+        )
         if use_duration:
             # One job has one duration. A horizon with different applicable
             # values cannot be resolved by sampling just its first morning.

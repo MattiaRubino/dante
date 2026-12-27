@@ -10,7 +10,7 @@ from uuid import UUID
 from dante.modules.intelligence.application.estimates import Span
 from dante.modules.intelligence.contracts.bounded_json import Bounds, decode_decimal
 
-from .contributions import Field, Scope, ToolGrant
+from .contributions import Field, Purpose, Scope, ToolGrant
 from .dependencies import dependencies
 from .measurements import (
     Criterion,
@@ -390,7 +390,8 @@ class Qualification:
 
     def permits(self, column: Column, purpose: UUID, use: Use) -> bool:
         return (
-            self.status is Status.QUALIFIED
+            self.grant.purpose is Purpose.PROJECTION
+            and self.status is Status.QUALIFIED
             and isinstance(use, Use)
             and self.use is use
             and isinstance(self.relation, Relation)
@@ -749,7 +750,8 @@ def calculate(
         return True
 
     if (
-        not isinstance(f.purpose, UUID)
+        grant.purpose is not Purpose.MEASUREMENT
+        or not isinstance(f.purpose, UUID)
         or not m.formula
         or m.losses
         or Use.SUMMARY not in m.uses

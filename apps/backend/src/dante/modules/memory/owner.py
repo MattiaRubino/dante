@@ -42,7 +42,7 @@ from dante.platform.database.mappings.chat import (
 )
 from dante.platform.database.titles import title_expression
 
-from . import bands, contributions, declarations, habit_store, habits, period_choices, targets
+from . import bands, contributions, declarations, habit_store, period_choices, targets
 from .admission import (
     ActivityClaim,
     ChatApproval,
@@ -149,10 +149,12 @@ async def period_subject(
         if len(entries) > 100:
             return None
         matches = [(ref, title) for ref, title, retired in entries if not retired]
-    rows = await selected_rules(db, owner, [ref for ref, _ in matches], now)
+    grouped = targets.by_subject(
+        await targets.activity_periods(db, owner, {ref for ref, _ in matches}, now)
+    )
     candidates = []
     for ref, title in matches:
-        rule = layers((r for r in rows if r.target_ref == ref), now, now).get((False, "period"))
+        rule = layers(grouped.get((ref, None), []), now, now).get((False, "period"))
         if rule is not None and rule.period == change.previous:
             candidates.append((ref, title))
     return candidates[0] if len(candidates) == 1 else None
@@ -513,15 +515,19 @@ async def _verify_proposal(
             source = proof.for_owner(source)
         except ValueError as exc:
             raise MemoryConflictError from exc
+    scope = contributions.Scope(account, person, owner.memory_generation, command.request)
+    proposal = contributions.preference(
+        scope, contributions.Chat(source_ref, source, command.target, command.series)
+    )
     if isinstance(approval, DirectPreference):
-        declared = ActivityClaim.from_source(source)
+        declared = proposal.claim if proposal else None
         series_subject = series_name(declared.title) if declared else None
         if series_subject or command.series:
             if (
-                not declared
+                not proposal
                 or not series_subject
                 or not command.series
-                or not declared.permits(command)
+                or not proposal.permits(command)
             ):
                 raise MemoryConflictError
             found = await existing_series(
@@ -533,10 +539,9 @@ async def _verify_proposal(
     if command.series:
         if not isinstance(approval, SeriesPreference) or not series:
             raise MemoryConflictError
-        claim = ActivityClaim.from_source(source)
         if (
-            not claim
-            or not claim.permits(command)
+            not proposal
+            or not proposal.permits(command)
             or command.target != await bound_target(db, person, approval, series)
         ):
             raise MemoryConflictError
@@ -575,10 +580,9 @@ async def _verify_proposal(
         ):
             raise MemoryConflictError
         return
-    claim = ActivityClaim.from_source(source)
-    if not claim or not claim.permits(command):
+    if not proposal or not proposal.permits(command):
         raise MemoryConflictError
-    title = claim.title
+    title = proposal.claim.title
     if isinstance(approval, DirectPreference):
         explicit_activity = activity_name(title)
         if not explicit_activity and await targets.matching(
@@ -599,15 +603,6 @@ async def _verify_proposal(
     )
     if list(matches) != [command.target]:
         raise MemoryConflictError
-    if any(change.minutes is not None for change in command.changes):
-        scope = contributions.Scope(account, person, owner.memory_generation, command.request)
-        duration = contributions.chat(scope, contributions.Chat(source_ref, source, command.target))
-        if (
-            not duration
-            or duration.maximum is not contributions.Use.OWNER_REVIEW
-            or duration.stage is not contributions.Stage.PREFERENCE
-        ):
-            raise MemoryConflictError
 
 
 async def bound_target(
@@ -754,7 +749,9 @@ async def adopt_exclusion(
     resolved = await bands.subject(db, person, instruction)
     if not resolved or resolved.activity_ref != target:
         raise MemoryConflictError
-    if instruction.band in exclusions(await selected_rules(db, owner, [target], now), now, now):
+    if instruction.band in exclusions(
+        await targets.activity_periods(db, owner, {target}, now), now, now
+    ):
         return False
     revision = await _record(
         db, owner, turn, sha256(turn.bytes).hexdigest(), "EDIT", now, "adopted"
@@ -878,13 +875,27 @@ async def _apply(
             )
         ):
             raise MemoryConflictError
+    # The owner and Temporal roots stay locked across all validations.
+    # Load the affected dimensions at most once, even for a future change.
+    prior_rows: list[Rule] = []
+    if (
+        target
+        and command.changes
+        and (
+            proposal is not None
+            or command.scheduled_for
+            or command.current_since
+            or any(c.period is not None for c in command.changes)
+        )
+    ):
+        prior_rows = await targets.fields(
+            db, owner, [(target, command.series)], now, changes=command.changes
+        )
     original_zones: dict[str, str] = {}
     if command.scheduled_for is not None:
         if not target or command.scheduled_for <= now:
             raise MemoryConflictError
-        pending = upcoming(
-            await selected_rules(db, owner, [target], now, inspect=True, series=command.series), now
-        )
+        pending = upcoming(prior_rows, now)
         for change in command.changes:
             matching = next(
                 (
@@ -903,7 +914,7 @@ async def _apply(
             raise MemoryConflictError
         change = command.changes[0]
         active = layers(
-            await selected_rules(db, owner, [target], now, inspect=True, series=command.series),
+            prior_rows,
             now,
             now,
         )
@@ -929,9 +940,7 @@ async def _apply(
     ):
         raise MemoryConflictError
     if target and any(c.period for c in command.changes):
-        denied = exclusions(
-            await selected_rules(db, owner, [target], now, series=command.series), now, now
-        )
+        denied = exclusions(prior_rows, now, now)
         if any(c.period in denied for c in command.changes):
             raise MemoryConflictError
     if command.inference is not None:
@@ -951,7 +960,7 @@ async def _apply(
             result = "withdrawn"
         elif command.action == "EDIT" and target:
             current = layers(
-                await selected_rules(db, owner, [target], now, series=command.series),
+                prior_rows,
                 command.scheduled_for or now,
                 now,
             )
@@ -1087,31 +1096,50 @@ async def register_declaration(
     chat, turn = pending.chat_ref, pending.turn_ref
     await db.flush()
     owner = await locked(db, ctx)
-    source = await db.scalar(
-        select(Turn.question)
-        .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
-        .where(
-            Conversation.account_ref == owner.account_ref,
-            Conversation.chat_ref == chat,
-            Conversation.head_ref == turn,
-            ~Conversation.archived,
-            ~Conversation.deleted,
-            Turn.turn_ref == turn,
-            Turn.created_at == now,
-            Turn.parent_ref.is_not_distinct_from(Turn.expected_head),
-            Turn.status == "completed",
-            Turn.model == "boundary",
-            Turn.source_ref.is_(None),
-            Turn.quote_ref.is_(None),
-            Turn.quotation.is_(None),
-            Turn.timeline_action.is_(None),
-            Turn.proposal_revision.is_(None),
-            Turn.proposal_activity_ref.is_(None),
+    source = (
+        await db.execute(
+            select(Turn.question, Turn.request_ref, Turn.request_language, Conversation.revision)
+            .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+            .where(
+                Conversation.account_ref == owner.account_ref,
+                Conversation.chat_ref == chat,
+                Conversation.head_ref == turn,
+                ~Conversation.archived,
+                ~Conversation.deleted,
+                Turn.turn_ref == turn,
+                Turn.created_at == now,
+                Turn.parent_ref.is_not_distinct_from(Turn.expected_head),
+                Turn.status == "completed",
+                Turn.model == "boundary",
+                Turn.source_ref.is_(None),
+                Turn.quote_ref.is_(None),
+                Turn.quotation.is_(None),
+                Turn.timeline_action.is_(None),
+                Turn.proposal_revision.is_(None),
+                Turn.proposal_activity_ref.is_(None),
+            )
+            .with_for_update(skip_locked=True)
         )
-        .with_for_update(skip_locked=True)
-    )
-    if not source or not (claim := habits.statement(source)):
+    ).one_or_none()
+    if not source or source.request_language not in {"it", "en"}:
         raise MemoryConflictError
+    scope = contributions.Scope(
+        owner.account_ref, owner.self_person_ref, owner.memory_generation, turn
+    )
+    message = prepare(
+        source.question,
+        request=source.request_ref,
+        owner=owner.account_ref,
+        branch=chat,
+        revision=source.revision,
+        accepted=now,
+        zone=ctx.effective_zone_id,
+        locale=source.request_language,
+    )
+    proposal = contributions.habit(scope, contributions.Chat(turn, message))
+    if not proposal:
+        raise MemoryConflictError
+    claim = proposal.statement
     policy = await declarations.load(db, owner)
     prior = await db.get(Receipt, (owner.account_ref, owner.self_person_ref, turn))
     if policy.excludes(claim.habit) or prior is not None:
