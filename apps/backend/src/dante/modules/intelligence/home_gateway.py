@@ -374,6 +374,8 @@ _HISTORICAL = {
 
 
 _PREVIOUS_INTERPRETERS = {
+    "5b030dfa5449808afefe35c4f495a1fc27230e35b14e93f5f2caa8a0ed893304": "home-interpret-memory_claim_v1-it-5",
+    "d39e50e7b86b3a92d603fd41ee4a8d35c1ff9b6684deab7da0fdce31a6234db0": "home-interpret-memory_claim_v1-en-5",
     "a0d3acd71b5dfdd662b08041bfa5c48ae0a42cb394afe71c7702ff9ec4893592": "home-interpret-memory_claim_v1-it-4",
     "2cb06cfd91860e5ba5fe5a05d3af9f5c22c41a03ab27d80eab486a11d47173e7": "home-interpret-memory_claim_v1-en-4",
     "25fcea3cfc7b11f1996ce684e746a838a40812b9f15248399b035f82131b61f5": "home-interpret-memory_claim_v1-it-3",

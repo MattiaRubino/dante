@@ -969,3 +969,149 @@ def test_preference_units_order_and_validity_share_one_contract(
         altered = replace(intake(text + suffix), locale=t.locale)
         assert not build(altered)
         assert restricted(altered)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_free_preference_constituents_preserve_order_and_origin(language: str) -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim
+
+    it = language == "it"
+    title = "Riparazioni 3D" if it else "Model making"
+    attitude = "preferisco" if it else "I prefer"
+    intro = ("riguardo a " if it else "as for ") + title
+    fields = (
+        ("la mattina", "35 minuti", "da giovedì")
+        if it
+        else ("mornings", "35 minutes", "from Thursday")
+    )
+    expected = ActivityClaim.from_source(
+        intake(
+            f"Da giovedì per {title} preferisco 35 minuti la mattina"
+            if it
+            else f"From Thursday for {title} I prefer mornings for 35 minutes"
+        )
+    )
+    assert expected
+    for parts in permutations((intro, attitude, *fields)):
+        text = ", ".join(parts)
+        t = replace(intake(text), locale=language)
+        p = build(t)
+        assert p, text
+        assert p.profile is Profile.MEMORY
+        assert restricted(t)
+        assert ActivityClaim.from_source(p.native_intake()) == expected
+        assert [x.literal for x in p.pieces] == [title if part == intro else part for part in parts]
+        for x in p.pieces:
+            assert text[x.start : x.start + len(x.literal)] == x.literal
+        assert all(secret not in p.payload("route") for secret in (title, *fields))
+        assert not build(intake(text + ", " + fields[0]))
+        assert not build(intake(text + ", only if free"))
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("leading_target", [True, False])
+def test_same_turn_revision_is_neither_a_second_rule_nor_an_exception(
+    language: str, leading_target: bool
+) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.memory.admission import ActivityClaim
+
+    it = language == "it"
+    first = (
+        "Preferisco 45 minuti la sera per Canto"
+        if it
+        else "I prefer evenings for 45 minutes for Canto"
+    )
+    if leading_target:
+        first = (
+            "Per Canto preferisco 45 minuti la sera"
+            if it
+            else "For Canto I prefer 45 minutes in the evening"
+        )
+    marker = "Anzi, preferisco " if it else "Actually, I prefer "
+    for original in (first, ("Questa settimana " if it else "This week ") + first):
+        for connector in (". ", "; ", ", "):
+            for value, duration, period in (
+                ("la mattina" if it else "mornings", 45, "morning"),
+                ("un'ora" if it else "an hour", 60, "evening"),
+                (
+                    "15 minuti nel pomeriggio" if it else "afternoons for 15 minutes",
+                    15,
+                    "afternoon",
+                ),
+            ):
+                t = replace(intake(original + connector + marker + value), locale=language)
+                p = build(t)
+                assert p, t.text
+                groups: dict[str, list[dict[str, str]]] = {"base": [], "revision": []}
+                parts = json.loads(p.payload("route"))["segments"]
+                for x, s in zip(p.pieces, parts, strict=True):
+                    groups[x.scope].append(
+                        {"segment": s["segment"], "role": x.role, "quote": s["text"]}
+                    )
+                first_claim = {
+                    "local": "b",
+                    "kind": "preference",
+                    "act": "declare",
+                    "anchors": groups["base"],
+                }
+                correction = {
+                    "local": "a",
+                    "kind": "preference",
+                    "act": "correct",
+                    "anchors": groups["revision"],
+                }
+                edge = {"from": "a", "to": "b", "relation": "corrects"}
+                doc = {"profile": p.profile, "claims": [correction, first_claim], "links": [edge]}
+                proof = p.verify(uuid7(), "route", json.dumps(doc), 10)
+                claim = ActivityClaim.from_source(proof.for_owner(t.bind_new_turn(t.branch, 2)))
+                assert claim
+                assert {x.dimension: x.minutes or x.period for x in claim.fields} == {
+                    "minutes": duration,
+                    "period": period,
+                }
+                assert len(claim.fields) == 2
+                assert all(x.weekly == (original != first) for x in claim.fields)
+                for bad in (
+                    dict(doc, links=[]),
+                    dict(doc, links=[dict(edge, relation="exception_to")]),
+                    dict(doc, links=[{"from": "b", "to": "a", "relation": "corrects"}]),
+                    dict(doc, claims=[dict(correction, act="declare"), first_claim]),
+                    dict(
+                        doc, claims=[dict(correction, anchors=groups["revision"][1:]), first_claim]
+                    ),
+                ):
+                    with pytest.raises(ProposalError):
+                        p.verify(uuid7(), "route", json.dumps(bad), 10)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Preferisco 25 minuti per Canto. Anzi, preferisco la mattina",
+        "Riguardo a Yoga, preferisco la sera, a meno che piova",
+        "Forse preferisco 15 minuti per Scherma",
+        "Non preferisco 15 minuti per Scherma",
+        "I would prefer 5 minutes for Reading if I had time",
+        "As for Yoga, I prefer mornings, unless we travel",
+        "I prefer 15 minutes for Printmaking. Actually, I prefer 20 minutes for Sailing",
+        "I prefer 15 minutes for Printmaking. Actually, I prefer 20 minutes. Don't remember this",
+        "Actually, I prefer 40 minutes for Writing",
+        "Preferisco 15 minuti per Pittura, anzi 20 minuti se possibile",
+        "Preferisco 45 minuti per Teatro e cancella Canto",
+        "I prefer 0 minutes for Drums. Actually, I prefer 10 minutes",
+        "Preferisco 15 minuti per Danza, anzi 1441 minuti",
+        "Per Canto preferisco 30 minuti. Anzi, 40 minuti per altro",
+        "Per Canto preferisco 30 minuti. Anzi, 60 minuti se possibile",
+        "This week I prefer mornings for Studio, starting Friday",
+    ],
+)
+def test_unresolved_preference_roles_do_not_delegate_or_authorize(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    t = intake(text)
+    assert not build(t)
+    assert restricted(t)

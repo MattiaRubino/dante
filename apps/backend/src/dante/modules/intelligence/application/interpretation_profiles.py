@@ -28,7 +28,7 @@ MEMORY = StructuredOutputContract(
 
 
 def profile_validator(profile: Profile) -> str:
-    return "linked-anchors-v3" if profile is Profile.MEMORY else "anchors-v1"
+    return "linked-anchors-v4" if profile is Profile.MEMORY else "anchors-v1"
 
 
 def contract(profile: Profile) -> StructuredOutputContract:

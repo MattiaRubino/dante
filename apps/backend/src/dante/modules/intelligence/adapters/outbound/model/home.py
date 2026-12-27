@@ -58,7 +58,7 @@ def profile_prompt(profile: Profile, language: str) -> str:
     rules = {
         Profile.AVAILABILITY: "Use query for ask, day, duration, continuous, window_start, window_end. Use both for forbid_move. Use watch for the monitoring condition, recheck, publish, at_most_one, private_panel and before.",
         Profile.MOVE: "In input order, give each whole segment its own part. Use role move for a rescheduling request including a modal verb. An isolated word expressing exclusivity before the dated target has role one_occurrence. The entire placeholder [activity] has role target. The destination including its preposition has role new_start. For all these roles and for preview_only, only_if_free and protect_series set applies_to to change. Only panel_after_success uses followup. Never infer a preview or confirmation.",
-        Profile.MEMORY: "Use kind preference and default act declare for each direct preference. A leading explicit instruction to remember or update has role directive. Use act remember for remember instructions and act correct for update or correction instructions on that first claim only. Never transfer an instruction to a temporary claim. Use attitude for preference verbs, target for [activity], duration for [amount] minutes, period for [time of day]. [validity] belongs to the single preference. Use role validity and do not split it. If [temporary validity] occurs, it starts a separate temporary preference for the same target. Use role validity for that segment. Put it and all following segments in the second claim only, including its own duration, period or both in either order. Link from the temporary claim to the original claim with exception_to. Otherwise return one claim and no links.",
+        Profile.MEMORY: "Use kind preference and default act declare for each direct preference. A leading explicit instruction to remember or update has role directive. Use act remember for remember instructions and act correct for update or correction instructions on that first claim only. Never transfer an instruction to a temporary claim. Use attitude for preference verbs, target for [activity], duration for [amount] minutes, period for [time of day]. [validity] belongs to the single preference. Use role validity and do not split it. Constituents may arrive in any order. If [correction] occurs, it starts a second preference with act correct. Use role directive for [correction]. Keep it and all later segments in this second claim only. Link from this second claim to the first with corrects. If [temporary validity] occurs, it starts a separate temporary preference for the same target. Use role validity for that segment. Put it and all following segments in the second claim only, including its own duration, period or both in either order. Link from the temporary claim to the original claim with exception_to. Without either marker return one claim and no links.",
     }
     return (
         instructions(profile, language)
@@ -71,7 +71,7 @@ def profile_prompt(profile: Profile, language: str) -> str:
 
 
 def profile_policy(profile: Profile, language: str) -> str:
-    version = {Profile.MOVE: 4, Profile.AVAILABILITY: 2, Profile.MEMORY: 5}[profile]
+    version = {Profile.MOVE: 4, Profile.AVAILABILITY: 2, Profile.MEMORY: 6}[profile]
     return f"home-interpret-{profile.value}-{language}-{version}"
 
 

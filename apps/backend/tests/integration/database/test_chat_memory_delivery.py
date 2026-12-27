@@ -693,6 +693,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
             "weekly-en",
             "future",
             "future-en",
+            "revision",
+            "revision-en",
+            "free",
+            "free-en",
             "exception-en",
             "remember",
             "remember-en",
@@ -707,6 +711,8 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 *profiles,
                 "inverse",
                 "misbound",
+                "wrong-revision",
+                "lost-revision",
                 "no-link",
                 "transferred",
                 "demoted",
@@ -977,6 +983,10 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
         for unsupported in (
             "Trova 45 minuti di fila domani dalle 15 alle 18 solo se il laboratorio apre",
             "Find 35 consecutive minutes tomorrow from 3 pm to 6 pm. Only if the workshop is closed.",
+            "Riguardo a Ceramica, preferisco la mattina ma soltanto in estate",
+            "As for Ceramica, I prefer mornings. Actually, I prefer evenings if free",
+            "Forse preferisco 25 minuti per Ceramica",
+            "Preferisco 35 minuti per Ceramica e cancella Canto",
             "Preferisco 45 minuti per Ceramica se non piove.",
             "Preferisco la sera per Ceramica, da domani se possibile.",
             "Da lunedì preferisco blocchi da 25 minuti per Ceramica, da martedì.",
@@ -1138,6 +1148,27 @@ async def test_structured_delivery(
             )
             query = prefix + query
             roles = "directive " + roles
+    revising = case in {"revision", "wrong-revision", "lost-revision"}
+    if revising or case == "free":
+        query = (
+            "For Ceramica I prefer 45 minutes in the evening"
+            if en and revising
+            else "As for Ceramica, in the evening I prefer 45 minutes"
+            if en
+            else "Riguardo a Ceramica, la sera preferisco 45 minuti"
+        )
+        roles = (
+            "target attitude duration period"
+            if en and revising
+            else "target period attitude duration"
+        )
+        if revising:
+            query += (
+                ". Actually, I prefer 30 minutes in the morning"
+                if en
+                else ", anzi, preferisco 30 minuti la mattina"
+            )
+            roles += " directive attitude duration period"
     if case == "wrong-scope":
         query, kind, roles = queries["availability"]
     if case in {"preview", "series", "capacity"}:
@@ -1286,7 +1317,7 @@ async def test_structured_delivery(
         if case == "revoked":
             monkeypatch.delenv("DANTE_UAT_INTERPRETATION_ROUTES")
         obj: dict[str, object] = {"profile": kind}
-        if linked:
+        if linked or revising:
             cut = 5 if case == "misbound" or instructed else 4
             base_act = (
                 "correct"
@@ -1296,6 +1327,8 @@ async def test_structured_delivery(
                 else "declare"
             )
             edge = {"from": "temporary", "to": "general", "relation": "exception_to"}
+            if revising and case != "wrong-revision":
+                edge.update(relation="corrects")
             if case == "inverse":
                 edge.update({"from": "general", "to": "temporary"})
             obj.update(
@@ -1303,7 +1336,11 @@ async def test_structured_delivery(
                     {
                         "local": "temporary",
                         "kind": "preference",
-                        "act": "remember" if case == "transferred" else "declare",
+                        "act": "remember"
+                        if case == "transferred"
+                        else "correct"
+                        if revising and case != "lost-revision"
+                        else "declare",
                         "anchors": anchors[cut:],
                     },
                     {
@@ -1414,6 +1451,8 @@ async def test_structured_delivery(
                 "missing": Signal.P2_INVALID,
                 "wrong-scope": Signal.P2_INVALID,
                 "withdrawn": Signal.P2_INVALID,
+                "wrong-revision": Signal.P2_INVALID,
+                "lost-revision": Signal.P2_INVALID,
                 "inverse": Signal.P2_INVALID,
                 "misbound": Signal.P2_INVALID,
                 "no-link": Signal.P2_INVALID,
@@ -1510,14 +1549,18 @@ async def test_structured_delivery(
                 } == wanted
                 assert after.generation == before.generation + 1
                 assert not row.timeline_action
-            elif case == "memory" or scoped:
+            elif case in {"memory", "revision", "free"} or scoped:
                 assert after.entries, answer
                 (entry,) = after.entries
                 assert entry.target == target
+                assert after.generation == before.generation + 1
                 assert {f.dimension: f.minutes or f.period for f in entry.fields} == {
-                    "minutes": 45,
-                    "period": "evening",
+                    "minutes": 30 if revising else 45,
+                    "period": "morning" if revising else "evening",
                 }
+                if revising:
+                    assert "45 min" not in answer
+                    assert "30 min" in answer
                 assert not row.timeline_action
                 assert len(entry.fields) == 2
                 for field in entry.fields:
@@ -1538,13 +1581,19 @@ async def test_structured_delivery(
                 assert not row.timeline_action
                 assert not row.availability_receipt
                 assert rolled_back == (case == "rollback")
-        if linked_success or scoped:
+        if linked_success or scoped or case in {"free", "revision"}:
             native = (
                 "For Ceramica I prefer 45 minutes in the evening"
                 if en
                 else "Per Ceramica preferisco 45 minuti la sera"
             )
-            if scoped:
+            if revising:
+                native = (
+                    "For Ceramica I prefer 30 minutes in the morning"
+                    if en
+                    else "Per Ceramica preferisco 30 minuti la mattina"
+                )
+            elif scoped:
                 native += ", " + scope
             elif case == "combined":
                 native += (
@@ -1552,7 +1601,7 @@ async def test_structured_delivery(
                     if en
                     else ". Questa settimana preferisco la mattina per mezz'ora"
                 )
-            else:
+            elif linked_success:
                 native += ". " + query.split(". ", 1)[1]
             native_receipt, _ = await exchange_turn(
                 other, message(native).model_copy(update={"language": language})
@@ -1560,7 +1609,7 @@ async def test_structured_delivery(
             assert native_receipt.turn != receipt.turn
             assert (await profile(other)).entries == after.entries
             assert len(packets) == 1
-        if (case == "memory" or linked_success or scoped) and not live:
+        if (case in {"memory", "revision", "free"} or linked_success or scoped) and not live:
             # D1 applies to the validated source even after its transcript disappears.
             page = (await client.post("chat/window", json={"id": str(cmd.id)})).json()
             removed = await client.post(
