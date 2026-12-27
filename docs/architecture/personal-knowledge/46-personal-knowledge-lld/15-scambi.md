@@ -98,6 +98,8 @@ Prima del commit di Home applicare il punto 5. Se la serie è stata creata e fal
 
 ## K46 · Instradare una lettura per domanda
 
+Nella [lettura incrociata](../../../workstreams/44-implementation-plan/registro.md#qualifica-personale) la richiesta è privata e di sola lettura. Il servizio riceve dal chiamante autorizzato uno scopo, un destinatario, la sessione, il soggetto, la generazione, il lavoro, le revisioni per dimensione, le esclusioni e il limite. Le misure di esecuzione usano giorni civili conclusi nel fuso dell’agenda. Le occorrenze seguono la pianificazione. Quantità e valutazione sono quelle correnti della singola osservazione e non attestano un risultato nel mese. Restituire solo le dimensioni ammesse, mai le righe elementari. Un conflitto con le parti verificate sospende la misura composta e la relativa valutazione, lasciando disponibili le misure indipendenti. Nessuna lettura del produttore escluso. Rifiutare autorizzazione scaduta, base cambiata o copertura oltre limite. Al rilascio del blocco occorre una nuova lettura per un altro utilizzo.
+
 Per il [totale mensile personale](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) applicare K17 anche fra attività diverse. Rileggere la fonte alla riapertura dell’ultimo turno autorizzato nel fuso della richiesta. Memorizzare il riferimento civile e il messaggio di indisponibilità usato per le attività. La cronologia non ripubblica minuti o conteggi precedenti. I turni privi di riferimento strutturato non si riconoscono per somiglianza del testo.
 
 Nella [rettifica del mese in Home](../../../frontend/home/chat.md#orario-e-tempo-registrato) il mese civile di un totale generale e l’ambito di una singola attività o routine sono alternative distinte. Per quest’ultimo cambiare solo il periodo, mantenere identificativi, base della scelta e ambiguità residue e ricontrollare la fonte alla consegna. Per un totale generale eseguire una nuova lettura delle registrazioni. La proiezione della conversazione non conserva il valore calcolato come premessa riutilizzabile. Se il riferimento manca, è incompatibile o è stato ritirato non ripiegare sull’intera agenda.
@@ -124,6 +126,8 @@ Legare l’offerta a titolare, fuso, identità, revisioni, inizi e testi. Il can
 <a id="k47"></a>
 
 ## K47 · Avanzamento di una serie di attività
+
+Per il [raccordo con un obiettivo](../../../workstreams/44-implementation-plan/registro.md#qualifica-personale) dimostrare la relazione fra la singola attività e una delle occorrenze dovute nel periodo. Verificarla sullo stesso inventario della lettura e prima di interrogare l’obiettivo. Escludere attività omonime, giorni saltati e riferimenti fuori insieme. Dopo una modifica dei segmenti distinguere la rilettura di un vecchio turno dalla nuova domanda. Se la nuova coda manca, attendere il completamento esplicito di Temporal. Rileggere poi entrambi i segmenti mantenendo i salti validi. La risposta precedente rimane superata.
 
 Il lettore delle serie è di Temporal. Il servizio personale interviene per la relazione con un argomento, una valutazione o altre fonti. Per una lettura su una singola serie già identificata è sufficiente il lettore nativo. Contratto di destinazione da qualificare con il proprietario.
 

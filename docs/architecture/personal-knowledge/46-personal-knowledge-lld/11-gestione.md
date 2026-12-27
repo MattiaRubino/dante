@@ -42,6 +42,8 @@ Per [decisione del proprietario](../45-personal-knowledge-hld/10-gestione.md) di
 
 ## K42 · Stati dell’interfaccia e accessibilità
 
+In caso di conflitto attendere il completamento della richiesta e della rilettura prima di portare il focus al comando di ricarica. Se una pagina aggiuntiva fallisce, separare l’errore dall’elenco vuoto e consentire la ripresa dalla prima pagina. Su riconnessione una rilettura ordinaria non sottrae il focus alla ricerca.
+
 Distinguere caricamento iniziale, lista vuota, filtri senza risultati, aggiornamento in corso, parzialità, sessione scaduta, conflitto e indisponibilità. Una risposta tardiva deve corrispondere a sessione, vista e richiesta correnti. Dopo cambio account svuotare dati, selezione, bozze, messaggi, cronologia locale del pannello e richieste sospese. Dopo un segnale di sincronizzazione dalla chat rileggere, senza trattare il segnale come contenuto.
 
 Su schermo stretto aprire il dettaglio a pagina intera con ritorno all’elemento e ai filtri. Su schermo largo mantenere lo stesso ordine logico. Preferire «Carica altre» accessibile alla virtualizzazione precoce. Esporre stato e quantità aggiunta anche senza colore. Un aggiornamento ordinario viene annunciato senza spostare il focus. Una conferma distruttiva riceve nome accessibile, riepilogo leggibile, focus iniziale sicuro, navigazione confinata, uscita da tastiera prima dell’invio e ritorno al controllo originario o alla riga successiva disponibile. Chiudere una finestra dopo l’invio non annulla un comando già accettato. Rendere ritrovabile lo stato della richiesta senza ripeterla.

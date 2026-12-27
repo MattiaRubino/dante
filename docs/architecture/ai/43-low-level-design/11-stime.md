@@ -71,6 +71,8 @@ Per il conteggio delle occasioni, ogni unità obbligatoria deve appartenere all�
 
 ## C11-04 · E2 come spareggio reversibile
 
+Per la [consegna di un gruppo](../../personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md#spareggio-interno) il permesso vale per l’elenco esatto in quell’ordine. Il pianificatore resta responsabile della fattibilità. Vincoli, durata e contenuto delle alternative rimangono invariati. In assenza del permesso non leggere la storia delle scelte.
+
 Il chiamante consegna un gruppo di equivalenza definito esplicitamente da H12, l’ordine neutro deterministico e le dimensioni ammissibili. Se non esiste un gruppo valido, restituire l’ordine ricevuto senza consultare il profilo. Prima proposta limitata a **un confronto binario** entro gruppo. Per più opzioni raggruppare su una sola caratteristica autorizzata, preservare l'ordine interno e tornare a neutro in presenza di dipendenze o preferenze cicliche. Evitare confronti a coppie non transitivi passati direttamente a un algoritmo di ordinamento.
 
 Per ogni episodio indipendente con entrambe le opzioni esposte, distinguere scelta A, scelta B, rinuncia, automatismo e ignoto. Escludere precompilazioni confermate senza vera scelta, decisioni già obbligate e ripetizioni. Conservare rinunce ed esclusioni come diagnostica se ammesso. Un cambio prima dell’adozione sostituisce la selezione nell’episodio. La rettifica successiva è collegata e può invalidare la sua interpretazione.

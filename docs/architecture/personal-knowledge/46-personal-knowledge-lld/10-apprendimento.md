@@ -4,6 +4,8 @@
 
 ## K35 · Preparazione della popolazione
 
+Nel [lettore delle registrazioni](../../../workstreams/44-implementation-plan/registro.md#qualifica-personale) accettare un’interruzione finale soltanto dalla fonte autorizzata per quella popolazione, revisione e finestra di uso. Verificare insieme decisione, soggetto, sessione, generazione, impronta delle registrazioni e disponibilità dell’esito al taglio. Preservare tempo attivo e occupazione. Una pausa o la sola durata non attestano un’interruzione. Ripetere i controlli alla consegna anche se i minuti coincidono.
+
 Dichiarare domanda, unità (tentativo, occasione o scelta), criterio di comparabilità, dimensione, periodo, fuso, revisione di fonte, radice causale, limite temporale, impiego e regole per mancanti e rettifiche. Creare insiemi diversi per durata, esito e preferenza. Prima risolvere ultima revisione visibile per riferimento e ritiro. Poi filtrare coorte e finestra, come in [estimates](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/intelligence/application/estimates.py#L146-L196). Due versioni incompatibili a parità di revisione invalidano il calcolo.
 
 Per 8 occasioni ammesse con 5 durate complete (20, 25, 30, 45, 80), una non svolta, una interrotta e una non verificata, mediana delle complete 30, estremi 20 e 80. Se l’interruzione è esito finale noto e non è completamento, gli esiti definiti sono 7 su 8. Completamenti possibili da 5 a 6. La pratica parziale attendibile può entrare nel tempo svolto senza diventare una durata completa. Una sessione iniziata e ancora aperta non prova una durata finale breve. Senza inventario chiuso non esporre 5/8 come tasso generale.
@@ -24,7 +26,11 @@ Comportamento letto in [period_choices](https://github.com/MattiaRubino/dante/bl
 
 Per la coppia settimanale ricostruire i due identificativi nello stesso ordine della presentazione, usando sessione, impronta della proposta, revisione e partenze dei rispettivi piani. Il riscontro indicato dalla risposta deve essere unico e riferirsi alla conversazione e al turno di anteprima. I due piani riguardano lo stesso calendario e la stessa attività. Scartare anche una coppia della lunghezza corretta se invertita, duplicata o sostituita. Dopo il ripristino ammesso dal proprietario del piano, riesaminare la proposta anche a revisione personale invariata.
 
+<a id="spareggio-interno"></a>
+
 ## K37 · Tenere separato il confronto E2
+
+Nel [confronto privato](../../../workstreams/44-implementation-plan/registro.md#qualifica-personale) il pianificatore consegna il gruppo intero, la firma di equivalenza e la caratteristica ammessa. Controllare scopo, persona, sessione, politica e costo prima dello storico. Per più opzioni usare due classi stabili. Verificare di nuovo concessione, accesso e popolazione prima di consegnare l’ordine. L’assenza di una politica qualificata mantiene l’ordine neutro anche in presenza di preferenze ipotizzate in K36.
 
 [choices](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/intelligence/application/choices.py#L115-L245) verifica attore e destinatario, vista e riscontro, opzioni effettivamente esposte, selezione manuale, fattibilità, indipendenza, firma di comparabilità e assenza di preselezione. Rifiutare voti derivati da automazioni, trascinamenti obbligati o risposte senza prova di esposizione. Un ritiro invalida la base. Non convertire il conteggio K36 in voti E2.
 
@@ -33,6 +39,8 @@ Usare l’istante rettificato della scelta. Il limite storico esclude l’estrem
 Per la direzione binaria contare A e B indipendenti. Con n voti e vantaggio assoluto v, richiedere minimi qualificati di episodi e periodi, segno non nullo, v ≥ n × margine, e v−1 ≥ (n−1) × margine. Verificare vantaggio positivo in ciascuna posizione, assenza di periodo contrario e margine conservato togliendo ciascun periodo. Con 5 contro 1 tutti esposti nello stesso ordine restare neutrali. Riesaminare autorizzazione e base alla consegna. Per più opzioni applicare il criterio già definito in C11-04, senza ordinare coppie potenzialmente cicliche.
 
 ## K38 · Qualificazione per famiglia
+
+La [revisione interna](../../../workstreams/44-implementation-plan/registro.md#qualifica-personale) fissa famiglia, politica, riferimento, separazione temporale e soglie prima della valutazione. Rendere espliciti casi nascosti e ancora in attesa. Tenere separati i casi ignorati da quelli rifiutati. Escludere la contaminazione tra radici e decisioni. Arrestare separatamente durata, proposte e spareggio se falliscono i rispettivi criteri. Un rapporto favorevole non abilita automaticamente una politica.
 
 Separare per tempo di ricezione la storia dall’insieme successivo, senza radici comuni. Riprodurre ciò che era noto alla previsione. Una correzione tardiva può cambiare l’esito valutato e non le informazioni disponibili in anticipo. Usare [adaptation_review](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/intelligence/application/adaptation_review.py#L30-L95) come riferimento per il confronto appaiato. L’accordo osservato con la scelta non dimostra l’effetto causale della posizione.
 

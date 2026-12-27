@@ -60,6 +60,8 @@ Separare il contenuto originale autorizzato dalla sua interpretazione. Una stess
 
 ## 4. Come configurare un campo senza obbligare l’utente a progettare un database
 
+Questa configurazione riguarda gli strumenti dei Mondi quando saranno abilitati. Account → Profilo → Conoscenza personale mantiene le famiglie già disponibili. Il titolare ha escluso l’aggiunta di voci generiche con nome e valore nel Profilo.
+
 Il [contratto di lettura e modifica](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) separa anche la presentazione delle opzioni dalla loro identità. Un valore locale privo di qualificazione resta consultabile nello strumento autorizzato. La successiva qualificazione di un campo non autorizza automaticamente i record precedenti.
 
 Mostrare una domanda alla volta solo se cambia le operazioni disponibili. Il template precompila le risposte note. Per «Livello» chiedere anzitutto «Di cosa indica il livello?». Se riguarda l’acqua di un acquario, offrire misura e unità. Se riguarda una lingua, offrire autovalutazione o risultato di una prova. Se indica il livello interno di un gioco, consentire una scala locale. La somiglianza linguistica non attiva equivalenze.

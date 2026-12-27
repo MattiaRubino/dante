@@ -14,6 +14,8 @@ L’ammissione considera in ordine funzione disponibile, autorizzazione al tratt
 
 ## K02 · Busta della fonte
 
+Per una configurazione di strumento, vincolare alla decisione la definizione completa del produttore e ricontrollarla prima di ammettere i singoli contributi. Per le interruzioni finali dichiarate dal proprietario, usare la stessa richiesta di lettura, le stesse revisioni delle registrazioni e un permesso con decorrenza e scadenza proprie. Una nuova versione richiede una nuova lettura.
+
 Per un produttore di campi, associare alla base nativa una decisione del proprietario limitata al compito. Legare account, persona, generazione, lavoro, destinatario, scopo, revisione della politica, riferimento della decisione e scadenza. Allegare la classificazione di ogni campo identificato da produttore, versione, colonna, stadio e unità e quella dell’insieme. La decisione segue la misura e il calcolo locale con le rispettive basi. Un confronto di revisioni conserva le due basi distinte. Nessun diritto di conservare i valori oltre il compito o inoltrarli. Per le [integrazioni simulate](../../../workstreams/44-implementation-plan/registro.md#controlli-conoscenza) fornire la decisione dal lato del proprietario, mai nel testo dell’utente.
 
 | Campo logico | Vincolo | Esempio |

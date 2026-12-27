@@ -19,6 +19,8 @@ La [guida per Codex](04-guida-codex.md) dettaglia i punti di intervento e le evi
 
 ## Perimetro operativo per Codex
 
+Per la [qualifica personale](../../../workstreams/44-implementation-plan/registro.md#qualifica-personale) separare i controlli del Profilo con sessioni di prova, gli adattatori con concessioni sintetiche e le letture Temporal su PostgreSQL. Un risultato sulle fonti di prova non autorizza raccolta, nuove voci, connessione dei Mondi o riordino automatico in Home. Nessuna interfaccia generica nome e valore. Per le misure incrociate provare anche una valutazione contraria alle aspettative, una fonte estranea e la revoca prima della consegna.
+
 PK87 si verifica internamente con un produttore sintetico e transazioni PostgreSQL. Il controllo dei collegamenti superstiti non apre interfacce e non chiede conferme. Distinguere la prova del contratto dal collegamento futuro di un proprietario reale e dei suoi consumatori. [Prove del percorso residuo](../../../workstreams/44-implementation-plan/registro.md#basi-proposte).
 
 Nel [ciclo delle informazioni personali](../../../workstreams/44-implementation-plan/registro.md#ciclo-conoscenza) distinguere tre esiti. Il ritiro blocca l’uso al cambio di generazione. La pulizia locale riparte automaticamente e in silenzio. Per una destinazione distinta serve un riscontro verificabile sulla copia esatta. Provare l’esportazione solo internamente con dati sintetici, senza interfaccia, file o invio. Conservare separate la rotazione della chiave delle ricevute e la custodia indipendente del recupero. Per i produttori futuri usare il contratto di modifica delle fonti su casi simulati.

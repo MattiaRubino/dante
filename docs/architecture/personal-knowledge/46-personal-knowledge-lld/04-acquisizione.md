@@ -6,9 +6,11 @@
 
 ## K13 · Dichiarare la semantica alla configurazione
 
-Nel [contratto interno](../../../workstreams/44-implementation-plan/registro.md#ciclo-conoscenza) legare proprietario, definizione, colonna e significato a uso, relazione, trattamento e revisione della politica. Richiedere i riferimenti di conservazione, occorrenza, ripetizione, copertura e reset prima della qualificazione. Il cambio di significato impone una nuova definizione versionata. L’autorizzazione può restringere gli usi della definizione. La configurazione manuale nell’interfaccia resta da progettare con il titolare.
+Nel [contratto per i produttori](../../../workstreams/44-implementation-plan/registro.md#qualifica-personale) la decisione del proprietario deve identificare la configurazione completa. L’uguaglianza della versione di politica e della colonna non basta per autorizzare un nuovo scopo, una definizione diversa o un diverso responsabile. Ripetere il confronto alla proiezione anche se la popolazione è stata già qualificata.
 
-Il produttore registra una definizione versionata prima di alimentare un uso nuovo. La definizione identifica il significato della colonna o della misura nel dominio. Un’istanza fornisce il valore e la base materiale. La persona può configurare il campo a mano. La UI presenta un esempio del secondo inserimento, del risultato in caso di correzione e del perimetro di riuso. Non esporre i codici interni come opzioni del prodotto.
+Nel [contratto interno](../../../workstreams/44-implementation-plan/registro.md#ciclo-conoscenza) legare proprietario, definizione, colonna e significato a uso, relazione, trattamento e revisione della politica. Richiedere i riferimenti di conservazione, occorrenza, ripetizione, copertura e reset prima della qualificazione. Il cambio di significato impone una nuova definizione versionata. L’autorizzazione può restringere gli usi della definizione. Il Profilo mantiene le famiglie previste dal prodotto. Per decisione del titolare è escluso un modulo generico per inserire coppie di nomi e valori. La configurazione qui descritta compete al produttore nativo.
+
+Il produttore registra una definizione versionata prima di alimentare un uso nuovo. La definizione identifica il significato della colonna o della misura nel dominio. Un’istanza fornisce il valore e la base materiale. Nel futuro strumento che supporta la configurazione manuale, l’interfaccia del produttore presenta un esempio del secondo inserimento, del risultato in caso di correzione e del perimetro di riuso. Non esporre i codici interni come opzioni del prodotto.
 
 | Campo della definizione | Vincolo | Se assente o incompatibile |
 |---|---|---|
