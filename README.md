@@ -8,6 +8,8 @@
 
 **Conoscenza personale · proposta in revisione** · [Spiegazione di prodotto](45-personal-knowledge-hld/00-come-funziona.md) · [45 · HLD e tre ingressi](45-personal-knowledge-hld/README.md) · [46 · LLD e specifiche](46-personal-knowledge-lld/README.md) · [47 · Raccordo](47-personal-knowledge-integration/README.md) · [Decisioni aperte](47-personal-knowledge-integration/03-consegna.md) · [Guida per Codex](47-personal-knowledge-integration/04-guida-codex.md) · [Cinque approfondimenti e guida integrata](47-personal-knowledge-integration/05-guida-integrata.md) · [Casi PK70–119](47-personal-knowledge-integration/06-prove.md)
 
+**48 · [Modelli e specializzazione](48-models-and-specialization/README.md)** · [Compiti e prove Dante](48-models-and-specialization/01-dante.md) · [Evidenze esterne](48-models-and-specialization/02-evidenze.md) · [Modelli](48-models-and-specialization/03-modelli.md) · [Componenti](48-models-and-specialization/04-componenti.md) · [Architetture e decisioni](48-models-and-specialization/05-architetture.md)
+
 ## 1. Purpose and boundaries
 
 Study the next Intelligence and personal-assistant phases while the separate product/infrastructure work proceeds. The purpose is to understand contemporary techniques, identify realistic alternatives and prepare a coherent, testable proposal grounded in DANTE's existing architecture — not to build an unrelated chatbot or install a collection of AI projects.
