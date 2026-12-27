@@ -72,6 +72,7 @@ from . import (
     interpretation,
     origin,
     personal,
+    preference_reason,
     preferences,
     presentation,
     protected_content,
@@ -530,7 +531,7 @@ async def admit(
         and q.parent
         and q.parent == q.head
         and not (q.source or q.excerpt or q.quote or q.presentation_ref)
-        and series_reason.requested(q.question)
+        and (series_reason.requested(q.question) or preference_reason.requested(q.question))
     ):
         state = await db.scalar(
             select(Turn.presentation_state).where(
@@ -540,7 +541,10 @@ async def admit(
                 Turn.model == "boundary",
             )
         )
-        if presentation.stored(state).slot_proof:
+        previous_display = presentation.stored(state)
+        if previous_display.slot_proof or (
+            previous_display.preference_proof and preference_reason.requested(q.question)
+        ):
             # Keep even a stale or withdrawn explanation out of dialogue and extraction.
             route = "slot_reason"
             reason_for = q.parent
@@ -1213,6 +1217,7 @@ async def admit(
         else None,
         series_preference=series_stamp,
         slot_proof=reply.slot_proof if reply else None,
+        preference_proof=reply.preference_proof if reply else None,
         reason_for=reason_for,
         declaration_revision=declaration_revision,
         daily_generation=daily_generation,
@@ -1239,6 +1244,9 @@ async def admit(
             or display.series_detail
             or display.series_question
             or display.series_preference
+            or display.slot_proof
+            or display.preference_proof
+            or display.reason_for
             or display.summary_excluded
             or display.declaration_revision
             or display.daily_generation

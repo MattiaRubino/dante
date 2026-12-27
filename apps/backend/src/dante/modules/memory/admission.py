@@ -10,10 +10,10 @@ from zoneinfo import ZoneInfo
 from dante.modules.intelligence.application.change_intent import Change, changes
 from dante.modules.intelligence.application.interpretation_routes import Verified
 from dante.modules.intelligence.application.timeline_intent import Request, parse, qualified
-from dante.modules.intelligence.application.turn_graph import Intake, Mode
+from dante.modules.intelligence.application.turn_graph import Intake
 from dante.platform.time import local_day_utc_bounds
 
-from .claims import Profile, preference_profile
+from .claims import Profile, direct_source, preference_profile
 from .rules import Dimension, FieldChange, MemoryChange, Period, SeriesKind, expiry
 
 _PERIOD: dict[str, Period] = {
@@ -28,9 +28,11 @@ _PERIOD: dict[str, Period] = {
     "in the afternoon": "afternoon",
     "in the evening": "evening",
     "mornings": "morning",
+    "afternoons": "afternoon",
     "evenings": "evening",
 }
-_TITLE = r"([^\n,;!?]{1,160}?)"
+_NAME = r"[^\n,;!?]{1,160}?"
+_TITLE = f"({_NAME})"
 _DAYS = (
     "lunedì",
     "martedì",
@@ -81,22 +83,28 @@ def starts_on(token: str, accepted: datetime, zone: str) -> datetime | None:
         return None
 
 
-_DECLARATION = re.compile(
+_VALIDITY = r"(?:questa settimana|this week|" + _DATE + ")"
+_HEADER = (
     r"(?:(?:ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
-    r"(?:(questa settimana|this week|"
-    + _DATE
-    + r")[, ]+)?(?:per |for )"
-    + _TITLE
-    + r"[, ]+(?:preferisco|i prefer|i always prefer|vorrei) (?:sempre )?(?:blocchi da |blocks of )?"
-    r"(?:(\d{1,4}) (?:minuti|min|minutes)|(" + r"mezz'ora|half an hour|un'ora|an hour" + r"))?"
-    r" ?(" + "|".join(_PERIOD) + r")?(?: (questa settimana|this week|" + _DATE + r"))?"
+    rf"(?:(?P<week>{_VALIDITY})[, ]+)?(?:per |for )"
+    rf"(?P<title>{_NAME})[, ]+"
+    r"(?P<attitude>preferisco|i prefer|i always prefer|vorrei|la mia preferenza è|my preference is) (?:sempre )?"
+)
+_AMOUNT = (
+    r"(?:blocchi da |blocks of |sessioni da |sessions of )?"
+    r"(?P<amount>(?P<duration>\d{1,4}) (?:minuti|min|minutes)|mezz'ora|half an hour|un'ora|an hour)"
+)
+_TIME = "(?P<period>" + "|".join(_PERIOD) + ")"
+_END = rf"(?: (?P<last>{_VALIDITY}))?"
+# Consume a complete statement. Both orders produce the same named evidence.
+_DECLARATIONS = (
+    re.compile(_HEADER + _AMOUNT + "(?: " + _TIME + ")?" + _END),
+    re.compile(_HEADER + _TIME + r"(?: (?:per |for )?" + _AMOUNT + ")?" + _END),
 )
 _ACTIVITY_DURATION = re.compile(
-    r"("
-    + _DATE
-    + r")[, ]+(?:preferisco (?:studiare|fare)|i prefer (?:studying|doing)) "
-    + _TITLE
-    + r" (?:per|for) (\d{1,4}) (?:minuti|min|minutes)"
+    rf"(?P<week>{_DATE})[, ]+(?P<attitude>preferisco(?= (?:studiare|fare) )|i prefer(?= (?:studying|doing) )) "
+    rf"(?:studiare|fare|studying|doing) (?P<title>{_NAME}) "
+    r"(?:per|for) (?P<amount>(?P<duration>\d{1,4}) (?:minuti|min|minutes))"
 )
 YES = {
     "sì",
@@ -112,7 +120,7 @@ YES = {
     "confirm",
 }
 TARGET = re.compile(
-    r"(dimentica|forget|cosa ricordi (?:di|per)|che cosa ricordi (?:di|per)|(?:quali sono le mie )?preferenze per|quanto tempo preferisco per|quanto tempo dedicare a|quando preferisco fare|quale preferenza vale per|how long do i prefer for|what do you remember (?:about|for)|preferences for|what do i prefer for) (?:la preferenza per |le preferenze per )?"
+    r"(dimentica|forget|cosa ricordi (?:di|per)|che cosa ricordi (?:di|per)|(?:quali sono le mie )?preferenze per|quanto tempo preferisco per|quanto tempo dedicare a|quando preferisco fare|when do i prefer (?:to do|doing)|quale preferenza vale per|how long do i prefer for|what do you remember (?:about|for)|preferences for|what do i prefer for) (?:la preferenza per |le preferenze per )?"
     + _TITLE
 )
 
@@ -197,14 +205,15 @@ def _parse(text: str) -> tuple[Choice, re.Match[str], str | None] | None:
             return None
         phrase = extra[1]
     if not rest and (timed := _ACTIVITY_DURATION.fullmatch(first)):
-        when, title, raw = timed.groups()
+        when, title, raw = timed["week"], timed["title"], timed["duration"]
         if qualified(title) or not 1 <= int(raw) <= 1440:
             return None
         return Choice(title.strip(), int(raw), None, False, date_phrase=when), timed, None
-    m = _DECLARATION.fullmatch(first)
+    m = next((match for rule in _DECLARATIONS if (match := rule.fullmatch(first))), None)
     if not m:
         return None
-    week, title, duration, hour, period, last = m.groups()
+    week, title, duration, period, last = m.group("week", "title", "duration", "period", "last")
+    hour = m["amount"] if not duration else None
     if qualified(title):
         return None
     minutes = (
@@ -566,8 +575,7 @@ def period_revision(text: str) -> PeriodRevision | None:
 def direct(turn: Intake) -> bool:
     return (
         len(turn.segments) == 1
-        and turn.segments[0].mode is Mode.DIRECT
-        and turn.segments[0].revision == turn.revision
+        and direct_source(turn)
         and "?" not in turn.text
         and "\n" not in turn.text
     )

@@ -6,7 +6,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from dante.modules.intelligence.application.turn_graph import Intake, Mode, Segment
+from dante.modules.intelligence.application.turn_graph import Intake, Mode, Segment, prepare
 
 type Role = Literal[
     "directive",
@@ -58,6 +58,35 @@ class Link(Closed):
     relation: Literal["exception_to", "corrects", "refers_to", "restricts", "unresolved"]
 
 
+def direct_source(turn: Intake) -> bool:
+    """Rebuild the original split before trusting segment positions, modes or identities."""
+    if (
+        type(turn.revision) is not int
+        or not turn.segments
+        or any(
+            s.mode is not Mode.DIRECT or type(s.start) is not int or type(s.revision) is not int
+            for s in turn.segments
+        )
+    ):
+        return False
+    try:
+        return (
+            prepare(
+                turn.text,
+                request=turn.request,
+                owner=turn.owner,
+                branch=turn.branch,
+                revision=turn.revision,
+                accepted=turn.accepted,
+                zone=turn.zone,
+                locale=turn.locale,
+            )
+            == turn
+        )
+    except ValueError, KeyError:
+        return False
+
+
 class Profile(Closed):
     profile: Literal["memory_claim_v1"]
     claims: tuple[Claim, ...] = Field(max_length=16)
@@ -82,7 +111,7 @@ class Profile(Closed):
     def grounded(self, turn: Intake) -> bool:
         """Binding only. The owner must also reparse the whole authorized utterance."""
         sources = {s.ref: s for s in turn.segments}
-        if len(sources) != len(turn.segments):
+        if not direct_source(turn):
             return False
         used = set()
         for claim in self.claims:
@@ -114,27 +143,16 @@ def preference_profile(turn: Intake, base: re.Match[str], extra: str | None) -> 
     if len(turn.segments) != 1 + int(extra is not None):
         return None
     primary = turn.segments[0]
-    if len(base.groups()) == 3:
-        week, title, duration = base.groups()
-        hour = period = last = None
-    else:
-        week, title, duration, hour, period, last = base.groups()
     directive = re.match(r"ricordati|ricorda|correggi|aggiorna|remember|update", base[0])
-    outside_title = base[0][: base.start(2)] + " " + base[0][base.end(2) :]
-    attitude = re.search(r"preferisco|i always prefer|i prefer|vorrei", outside_title)
-    if not attitude:
-        return None
     values: list[tuple[Role, str]] = []
     if directive:
         values.append(("directive", directive[0]))
-    values.extend([("target", title), ("attitude", attitude[0])])
-    if duration:
-        values.append(("duration", " ".join(base[0][base.start(3) :].split(" ", 2)[:2])))
-    elif hour:
-        values.append(("duration", hour))
-    if period:
+    values.extend([("target", base["title"]), ("attitude", base["attitude"])])
+    if amount := base["amount"]:
+        values.append(("duration", amount))
+    if period := base.groupdict().get("period"):
         values.append(("period", period))
-    if validity := week or last:
+    if validity := base["week"] or base.groupdict().get("last"):
         values.append(("validity", validity))
     try:
         main = Claim(

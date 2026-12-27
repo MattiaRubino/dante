@@ -21,7 +21,7 @@ from dante.modules.memory.admission import (
     series_name,
     starts_on,
 )
-from dante.modules.memory.rules import BANDS, segments
+from dante.modules.memory.rules import BANDS, Resolution, resolve, segments
 from dante.modules.temporal.availability import Question, Window, assess
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -30,6 +30,7 @@ from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 from dante.platform.time import local_day_utc_bounds
 
 from .availability import free_windows, verified_basis
+from .preference_reason import Proof as PreferenceProof
 from .preferences import Reply, literal, series_question
 from .series_reason import Proof
 
@@ -225,11 +226,25 @@ async def answer(
         or right.fold
     ):
         span = f"{left:%Y-%m-%d %H:%M %z} \u2013 {right:%Y-%m-%d %H:%M %z}"
+    effective = resolve(rules, choice.start, now)
+    decisive = Resolution(
+        effective.minutes if request.minutes is None else None,
+        effective.period if preferred else None,
+    )
     return Reply(
         ("Serie" if it else "Series")
         + " · "
         + literal(series.title)
         + f" · {span} ({zone}) · {length} min",
+        preference_proof=PreferenceProof.capture(
+            ctx,
+            turn,
+            series.ref,
+            series.kind,
+            series.state,
+            decisive,
+            at=choice.start,
+        ),
         slot_proof=Proof.capture(
             ctx,
             turn,
@@ -237,8 +252,7 @@ async def answer(
             series.ref,
             series.state,
             choice.start,
-            rules,
-            now,
+            effective,
             uses_duration=request.minutes is None,
             preferred=preferred,
         ),

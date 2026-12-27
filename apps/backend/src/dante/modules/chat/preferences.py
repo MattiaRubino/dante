@@ -44,6 +44,7 @@ from dante.modules.memory.rules import (
     layers,
     resolve,
     segments,
+    snapshot,
     upcoming,
 )
 from dante.modules.memory.rules import (
@@ -61,6 +62,7 @@ from dante.platform.time import local_day_utc_bounds
 from .adaptation import declared
 from .contracts import ChatSend
 from .origin import CommandBasis, Operation
+from .preference_reason import Proof as PreferenceProof
 from .series_reason import Proof as SlotProof
 
 _CONTROL = {
@@ -78,6 +80,9 @@ _CONTROL = {
     "che cosa ricordi": "inspect",
     "cosa ricordi di me": "inspect",
     "le mie preferenze": "inspect",
+    "cosa ricordi delle mie preferenze": "inspect",
+    "che cosa ricordi delle mie preferenze": "inspect",
+    "what do you remember about my preferences": "inspect",
     "what do you remember": "inspect",
     "what do you remember about me": "inspect",
     "my preferences": "inspect",
@@ -94,6 +99,7 @@ class Reply:
     declaration: MemoryChange | None = None
     clarify_series: bool = False
     ask_minutes: bool = False
+    preference_proof: PreferenceProof | None = None
     slot_proof: SlotProof | None = None
 
 
@@ -150,7 +156,7 @@ def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
         if previous and (choice.title, choice.weekly) == (previous.title, previous.weekly):
             return Operation.CORRECT
         return Operation.PREFERENCE
-    target = TARGET.fullmatch(text)
+    target = None if text in _CONTROL else TARGET.fullmatch(text)
     action = _CONTROL.get(text)
     if action in {"pause", "resume"} or (target and target[1] in {"dimentica", "forget"}):
         return Operation.CONTROL
@@ -176,7 +182,7 @@ async def preference(
         return Reply(italian if it else english)
 
     action = _CONTROL.get(text)
-    target = TARGET.fullmatch(text)
+    target = None if text in _CONTROL else TARGET.fullmatch(text)
     choice = declaration(q.question)
     pending = parent is not None and parent.proposal_revision is not None
     deciding = pending and decision_on_proposal(q.question)
@@ -197,7 +203,7 @@ async def preference(
     )
     if not (choice or action or target or deciding or revision or instruction):
         if re.match(
-            r"^(?:ricorda(?:ti)? |remember |(?:per|for) .{1,160} (?:preferisco|i prefer|i always prefer) )",
+            r"^(?:ricorda(?:ti)? |remember |(?:per|for) .{1,160} (?:preferisco|i prefer|i always prefer|la mia preferenza è|my preference is) )",
             text,
         ):
             return say(
@@ -214,7 +220,7 @@ async def preference(
     forgetting = bool(target and target[1] in ("dimentica", "forget"))
     if (deciding or forgetting or action in {"pause", "resume"}) and "?" in q.question:
         return say("Non ho effettuato modifiche.", "No changes made.")
-    if q.quote or q.source or "\n" in q.question:
+    if q.quote or q.source or q.excerpt or "\n" in q.question:
         return say(
             "Per gestire le preferenze scrivimi un nuovo messaggio senza citazioni.",
             "Use a new message without quotes to manage preferences.",
@@ -715,6 +721,8 @@ async def preference(
         and target[1].startswith(
             (
                 "quando preferisco fare",
+                "when do i prefer to do",
+                "when do i prefer doing",
                 "quale preferenza vale per",
                 "preferenze per",
                 "preferences for",
@@ -738,52 +746,103 @@ async def preference(
         targets = await inventory(
             db, owner, now, target=selected.activity_ref if selected else None, limit=101
         )
-    rows = await selected_rules(
-        db,
-        owner,
-        [ref for ref, _, _ in targets],
-        now,
-        inspect=inspecting,
-        series=live.kind if live else None,
+    duration_only = bool(
+        target
+        and target[1]
+        in {"quanto tempo preferisco per", "quanto tempo dedicare a", "how long do i prefer for"}
     )
+    period_only = bool(
+        target
+        and target[1]
+        in {"quando preferisco fare", "when do i prefer to do", "when do i prefer doing"}
+    )
+    if inspecting:
+        rows = await selected_rules(
+            db,
+            owner,
+            [ref for ref, _, _ in targets[:100]],
+            now,
+            inspect=True,
+            series=live.kind if live else None,
+        )
+    elif live:
+        rows = await subjects.proposal_fields(
+            db,
+            owner,
+            live.kind,
+            live.ref,
+            live.state,
+            now,
+            open_duration=not period_only,
+            open_start=not duration_only,
+        )
+    elif selected:
+        rows = await subjects.activity_fields(
+            db,
+            owner.account_ref,
+            owner.self_person_ref,
+            {selected.activity_ref},
+            now,
+            open_duration=not period_only,
+            open_start=not duration_only,
+            planning=False,
+        )
+    else:
+        return None
     lines: list[str] = []
     grouped = subjects.by_subject(rows)
     for ref, name, retired in targets[:100]:
-        entries = grouped.get((ref, live.kind if live else None), [])
+        display = snapshot(grouped.get((ref, live.kind if live else None), []), now)
         limits = [
             ("fascia esclusa" if it else "excluded time")
             + " · "
             + bands.BAND_NAMES[band][0 if it else 1]
-            for band in exclusions(entries, now, now)
+            for band in display.excluded
         ]
-        future = [
-            _details(r, it) + _starting(r.since_at, r.zone_id, it) for r in upcoming(entries, now)
-        ]
-        if inspecting or retired:
-            lines.extend(f"- {literal(name)} · {value}" for value in future)
-            lines.extend(f"- {literal(name)} · {limit}" for limit in limits)
         if not inspecting and not retired:
-            result = resolve(entries, now, now)
+            future = [
+                _details(r, it) + _starting(r.since_at, r.zone_id, it)
+                for r in display.fields
+                if r.since_at > now
+            ]
+            result = display.effective
             fields = [r for r in (result.minutes, result.period) if r]
             if not fields and not limits:
                 if future:
                     return Reply(literal(name) + " · " + " · ".join(future))
                 continue
-            suffix = next((_through(r, it) for r in fields if r.weekly), "")
-            masks = [_details(r, it) for r in fields if r.disposition == "MASK"]
-            values = " · ".join(filter(None, [describe(*result.values, it), *masks, *limits]))
+            values = " · ".join(
+                [
+                    *(_details(r, it) + (_through(r, it) if r.weekly else "") for r in fields),
+                    *limits,
+                ]
+            )
             return Reply(
                 ("Preferenza attuale" if it else "Current preference")
-                + f" · {literal(name)} · {values}{suffix}"
-                + ("\n\n" + " · ".join(future) if future else "")
+                + f" · {literal(name)} · {values}"
+                + ("\n\n" + " · ".join(future) if future else ""),
+                preference_proof=PreferenceProof.capture(
+                    ctx,
+                    basis.turn,
+                    ref,
+                    live.kind if live else None,
+                    live.state if live else None,
+                    result,
+                ),
             )
-        for rule in layers(entries, now, now).values():
+        for rule in display.fields:
+            if rule.since_at > now:
+                lines.append(
+                    f"- {literal(name)} · {_details(rule, it)}{_starting(rule.since_at, rule.zone_id, it)}"
+                )
+                continue
             details = _details(rule, it) + (_through(rule, it) if rule.weekly else " · base")
             if retired:
                 details += " · " + ("ritirata" if it else "retired")
             lines.append(
                 f"- {literal(name)} · {details} · {rule.confirmed_at.astimezone(ZoneInfo(rule.zone_id)):%Y-%m-%d}"
             )
+        lines.extend(f"- {literal(name)} · {value}" for value in limits)
     pause = ("Memoria sospesa. " if it else "Memory paused. ") if owner.memory_paused else ""
     if not lines:
         return Reply(

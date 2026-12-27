@@ -330,6 +330,33 @@ def resolve(rows: Iterable[Rule], at: datetime, known: datetime) -> Resolution:
     return _resolution(at, *_state(rows, at, known))
 
 
+@dataclass(frozen=True, slots=True)
+class Snapshot:
+    fields: tuple[Rule, ...]
+    effective: Resolution
+    excluded: dict[Band, Rule]
+
+
+def snapshot(rows: list[Rule], now: datetime) -> Snapshot:
+    """One authorized subject. Reuse the same winners for display, decisions and limits."""
+    at = _instant(now)
+    current, bans = _state(rows, at, at)
+    effective = _resolution(at, current, bans)
+    excluded = {k: v for k, v in bans.items() if _active(v, at)}
+    # Stable within each dimension. Future changes retain civil boundary order.
+    visible = [row for row in current.values() if _active(row, at)]
+    visible.extend(upcoming(rows, at))
+    visible.sort(
+        key=lambda r: (
+            r.dimension,
+            _instant(r.since_at) > at,
+            r is not effective.minutes and r is not effective.period,
+            r.weekly,
+        )
+    )
+    return Snapshot(tuple(visible), effective, excluded)
+
+
 def segments(
     rows: list[Rule], start: datetime, end: datetime, known: datetime
 ) -> list[tuple[datetime, datetime, Resolution]]:

@@ -23,7 +23,7 @@ from dante.context.contracts import DanteContext
 from dante.modules.chat.access import require_interactive
 from dante.modules.intelligence.application.estimates import Span, utc
 from dante.modules.intelligence.application.timeline_intent import parse
-from dante.modules.intelligence.application.turn_graph import Intake, Mode, prepare
+from dante.modules.intelligence.application.turn_graph import Intake
 from dante.modules.temporal.availability import Basis
 from dante.modules.temporal.recording_evidence import (
     Attempt,
@@ -38,6 +38,7 @@ from dante.platform.time import covered_duration
 
 from . import habits
 from .admission import ActivityClaim
+from .claims import direct_source
 from .rules import MemoryChange, SeriesKind
 
 
@@ -288,25 +289,8 @@ def _message(scope: Scope, origin: Chat) -> MessageBasis | None:
             origin.series is not None
             and (origin.activity is None or origin.series not in ("routine", "event"))
         )
-        or type(t.revision) is not int
-        or not t.segments
-        or any(s.mode is not Mode.DIRECT for s in t.segments)
+        or not direct_source(t)
     ):
-        return None
-    try:
-        canonical = prepare(
-            t.text,
-            owner=t.owner,
-            branch=t.branch,
-            request=t.request,
-            revision=t.revision,
-            accepted=t.accepted,
-            zone=t.zone,
-            locale=t.locale,
-        )
-    except ValueError, KeyError:
-        return None
-    if canonical.segments != t.segments:
         return None
     return MessageBasis(
         scope,

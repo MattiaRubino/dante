@@ -16,8 +16,7 @@ from dante.context.contracts import DanteContext
 from dante.modules.memory import targets
 from dante.modules.memory.admission import normalized
 from dante.modules.memory.owner import locked
-from dante.modules.memory.rules import SeriesKind, resolve
-from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
+from dante.modules.memory.rules import Resolution, SeriesKind, resolve
 
 
 def requested(text: str) -> bool:
@@ -63,13 +62,11 @@ class Proof(BaseModel):
         ref: UUID,
         state: UUID,
         start: datetime,
-        rules: list[Rule],
-        known: datetime,
+        effective: Resolution,
         *,
         uses_duration: bool,
         preferred: bool,
     ) -> Proof:
-        effective = resolve(rules, start, known)
         versions = []
         for required, row in ((uses_duration, effective.minutes), (preferred, effective.period)):
             if required and (row is None or row.disposition != "SET"):
@@ -118,6 +115,7 @@ class Proof(BaseModel):
             open_start=self.preferred,
         )
         try:
+            effective = resolve(rules, self.start, now)
             actual = Proof.capture(
                 ctx,
                 turn,
@@ -125,8 +123,7 @@ class Proof(BaseModel):
                 self.ref,
                 state,
                 self.start,
-                rules,
-                now,
+                effective,
                 uses_duration=self.uses_duration,
                 preferred=self.preferred,
             )
@@ -140,7 +137,7 @@ class Proof(BaseModel):
                 if it
                 else "It was the first suitable free slot."
             )
-        field = resolve(rules, self.start, now).period
+        field = effective.period
         if not field or not field.period:
             return missing
         words = {

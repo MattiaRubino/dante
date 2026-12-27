@@ -27,7 +27,7 @@ from .owner import (
     locked,
     settings_receipt,
 )
-from .rules import Band, MemoryChange, SeriesKind, exclusions, expiry, layers, resolve, upcoming
+from .rules import Band, MemoryChange, SeriesKind, expiry, snapshot
 
 router = APIRouter(prefix="/api/v1/memory", tags=["memory"])
 Context = Annotated[DanteContext, Depends(require_mutating_dante_context)]
@@ -186,17 +186,17 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
     rows = await subjects.fields(db, owner, [(t[0], t[1]) for t in targets[:25]], now)
     grouped = subjects.by_subject(rows)
     visible = {
-        key: [*(v for _, v in sorted(layers(group, now, now).items())), *upcoming(group, now)]
-        for key, group in grouped.items()
+        (ref, series): snapshot(grouped.get((ref, series), []), now)
+        for ref, series, _, _ in targets[:25]
     }
     # Trace only visible fields. Earlier versions and constraints are not
     # candidates for the optional adoption source on a profile card.
-    tracked = [row for group in visible.values() for row in group if row.origin == "CHAT"]
+    tracked = [row for group in visible.values() for row in group.fields if row.origin == "CHAT"]
     links = await explanations(db, ctx, tracked) if tracked else set()
     entries = []
     for ref, series, name, retired in targets[:25]:
-        relevant = grouped.get((ref, series), [])
-        use = resolve(relevant, now, now)
+        display = visible[(ref, series)]
+        use = display.effective
         fields = [
             MemoryField.model_validate(
                 {
@@ -217,11 +217,11 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
                     and r in (use.minutes, use.period),
                 }
             )
-            for r in visible.get((ref, series), [])
+            for r in display.fields
         ]
         constraints = [
             Exclusion(band=band, recorded=rule.confirmed_at)
-            for band, rule in exclusions(relevant, now, now).items()
+            for band, rule in display.excluded.items()
         ]
         entries.append(
             MemoryEntry(

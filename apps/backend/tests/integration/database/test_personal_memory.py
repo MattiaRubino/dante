@@ -7836,6 +7836,58 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
             assert removed.turns[-1].answer
             assert "verif" in removed.turns[-1].answer
             await db.rollback()
+        # A supplied number, even when equal to a preference, is not derived from it.
+        for explicit in (False, True):
+            new_chat = uuid7()
+            slot_prompt = (
+                (
+                    question[:-1] + " per 47 minuti?"
+                    if language == "it"
+                    else phrase.replace("25 minutes", "47 minutes")
+                )
+                if explicit
+                else (question if language == "it" else phrase.replace(" for 25 minutes", ""))
+            )
+            slot_message = q.model_copy(
+                update={"id": new_chat, "request": uuid7(), "question": slot_prompt}
+            )
+            async with s.factory.begin() as db:
+                proposal, job = await admit(db, s.ctx.principal, slot_message, 3600, identity=s.ctx)
+                assert not job
+                assert proposal.turn
+                row = await db.get(Turn, proposal.turn)
+                assert row
+                assert "47 min" in (row.answer or "")
+            follow_up = reason.model_copy(
+                update={
+                    "id": new_chat,
+                    "request": uuid7(),
+                    "parent": proposal.turn,
+                    "head": proposal.turn,
+                    "question": "Perché 47 minuti?" if language == "it" else "Why 47 minutes?",
+                }
+            )
+            async with s.factory.begin() as db:
+                explanation, job = await admit(db, s.ctx.principal, follow_up, 3600, identity=s.ctx)
+                assert not job
+                assert explanation.turn
+                page_now = await window(
+                    db,
+                    s.ctx.principal.account_ref,
+                    ChatWindow(id=new_chat),
+                    session=s.ctx.principal.auth_session_ref,
+                    ctx=s.ctx,
+                    idle=3600,
+                )
+                text_now = page_now.turns[-1].answer
+                assert text_now
+                if explicit:
+                    assert text_now == fallback_reason
+                else:
+                    assert "47 minut" in text_now
+                    assert title not in text_now
+                    assert "sera" not in text_now
+                    assert "evening" not in text_now
     assert await view(s, at=datetime.now(UTC)) == profile
     await issue(
         s, MemoryChange(request=uuid7(), expected=profile.revision, action="PAUSE", zone=ZONE)
@@ -9731,3 +9783,163 @@ async def test_profile_cursor_tracks_only_visible_native_titles_across_large_pag
     rename(keys[0], "Ensemble revised")
     with pytest.raises(MemoryConflictError):
         await view(s, MemoryQuery(search="Ensemble", cursor=refreshed.more))
+
+
+@pytest.mark.parametrize(("kind", "lang"), [(None, "it"), ("routine", "en"), ("event", "it")])
+async def test_preference_reason_uses_only_the_decisive_version(
+    scene: Scenario, kind: str | None, lang: str
+) -> None:
+    s = scene
+    it = lang == "it"
+    title = "Ceramica"
+    if kind:
+        await _existing_series(s, event=kind == "event", title=title)
+    else:
+        activity(s, title)
+    subject = (("la serie " if it else "the series ") if kind else "") + title
+
+    async def ask(text: str, chat: UUID, parent: UUID | None = None) -> tuple[UUID, str]:
+        q = ChatSend(
+            id=chat,
+            request=uuid7(),
+            head=parent,
+            parent=parent,
+            question=text,
+            language="it" if it else "en",
+        )
+        async with s.factory.begin() as db:
+            response, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert not job
+            assert response.turn
+            row = await db.get(Turn, response.turn)
+            assert row
+            assert row.answer
+            assert not row.timeline_action
+            return response.turn, row.answer
+
+    async def last(chat: UUID) -> str:
+        async with s.factory.begin() as db:
+            result = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=chat),
+                session=s.ctx.principal.auth_session_ref,
+                ctx=s.ctx,
+                idle=3600,
+            )
+            assert result.turns[-1].answer
+            return result.turns[-1].answer
+
+    _, saved = await ask(
+        f"Per {subject} preferisco la sera per 47 minuti"
+        if it
+        else f"For {subject} my preference is evenings for 47 minutes",
+        uuid7(),
+    )
+    assert "47 min" in saved
+    _, changed = await ask(
+        f"Questa settimana per {subject} preferisco 31 minuti"
+        if it
+        else f"This week for {subject} I prefer 31 minutes",
+        uuid7(),
+    )
+    assert "31 min" in changed
+    profile = await view(s, at=datetime.now(UTC))
+    assert len(profile.entries) == 1
+    assert [(f.dimension, f.minutes, f.effective) for f in profile.entries[0].fields] == [
+        ("minutes", 31, True),
+        ("minutes", 47, False),
+        ("period", None, True),
+    ]
+    _, inventory_text = await ask(
+        "Cosa ricordi delle mie preferenze?"
+        if it
+        else "What do you remember about my preferences?",
+        uuid7(),
+    )
+    if kind:
+        assert title not in inventory_text
+        assert "31 min" not in inventory_text
+        assert (
+            "No saved preferences" in inventory_text
+            if not it
+            else "Non ho preferenze" in inventory_text
+        )
+    else:
+        assert inventory_text.index("31 min") < inventory_text.index("47 min")
+    query = (
+        f"Quanto tempo preferisco per {subject}?" if it else f"How long do I prefer for {subject}?"
+    )
+    chat = uuid7()
+    read, answer = await ask(query, chat)
+    assert "31 min" in answer
+    assert "47 min" not in answer
+    assert "sera" not in answer
+    assert "evening" not in answer
+    why = "Perché 31 minuti?" if it else "Why 31 minutes?"
+    reason, fallback = await ask(why, chat, read)
+    assert "verif" in fallback
+    assert "31" not in fallback
+    explained = await last(chat)
+    assert "31 minut" in explained
+    assert "47" not in explained
+    assert title not in explained
+    assert ("questa settimana" if it else "this week") in explained
+    assert "sera" not in explained
+    assert "evening" not in explained
+    async with s.factory.begin() as db:
+        history = await window(db, s.ctx.principal.account_ref, ChatWindow(id=chat))
+        assert history.turns[-1].answer == fallback
+        for ref in (reason, read):
+            row = await db.get(Turn, ref)
+            assert row
+            await db.refresh(row, ["presentation_state"])
+            assert row.presentation_state
+            assert title not in row.presentation_state
+    other = uuid7()
+    question, _ = await ask(query, other)
+    await ask("Perché 47 minuti?" if it else "Why 47 minutes?", other, question)
+    assert await last(other) == fallback
+    assert (await view(s, at=datetime.now(UTC))).generation == profile.generation
+    await ask(
+        f"Per {subject} preferisco la mattina" if it else f"For {subject} I prefer mornings",
+        uuid7(),
+    )
+    assert await last(chat) == explained
+    await ask(
+        f"Questa settimana per {subject} preferisco 29 minuti"
+        if it
+        else f"This week for {subject} I prefer 29 minutes",
+        uuid7(),
+    )
+    assert await last(chat) == fallback
+
+    period_chat = uuid7()
+    period_query = (
+        f"Quando preferisco fare {subject}?" if it else f"When do I prefer doing {subject}?"
+    )
+    period_turn, band = await ask(period_query, period_chat)
+    assert ("mattina" if it else "morning") in band
+    assert "29 min" not in band
+    await ask("Perché la mattina?" if it else "Why the morning?", period_chat, period_turn)
+    explanation = await last(period_chat)
+    assert ("la mattina" if it else "the morning") in explanation
+    assert "29" not in explanation
+    assert title not in explanation
+    current = await view(s, at=datetime.now(UTC))
+    entry = current.entries[0]
+    await issue(
+        s,
+        MemoryChange(
+            request=uuid7(),
+            expected=current.revision,
+            action="FORGET",
+            target=entry.target,
+            series=entry.series,
+            confirm_erasure=True,
+            zone=ZONE,
+        ),
+        at=datetime.now(UTC),
+    )
+    assert await last(period_chat) == fallback
+    assert not (await view(s, at=datetime.now(UTC))).entries

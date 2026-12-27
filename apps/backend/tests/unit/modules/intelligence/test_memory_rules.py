@@ -1572,3 +1572,111 @@ def test_only_a_standalone_reason_question_can_request_the_previous_proof(messag
     for extra in (" Cambialo.", " for Alex?", " per domani?", " And move it to 7"):
         assert not requested(message.rstrip("?") + extra)
     assert not requested(f"“{message}”")
+
+
+@pytest.mark.parametrize(
+    ("prefix", "time", "duration"),
+    [
+        ("Per Liuteria la mia preferenza è", "la mattina", "37 minuti"),
+        ("Per Liuteria preferisco", "nel pomeriggio", "mezz\u2019ora"),
+        ("For Liuteria I prefer", "afternoons", "37 minutes"),
+        ("For Liuteria my preference is", "in the evening", "half an hour"),
+    ],
+)
+@pytest.mark.parametrize("reverse", [True, False])
+def test_preference_order_retains_exact_fields_and_source(
+    prefix: str, time: str, duration: str, reverse: bool
+) -> None:
+    it = prefix.startswith("Per")
+    join = " per " if it else " for "
+    fields = time + join + duration if reverse else duration + " " + time
+    text = f"{prefix} {fields}"
+    intake = source(text)
+    profile = anchored(intake)
+    assert profile
+    assert {a.role: a.quote for a in profile.claims[0].anchors} == {
+        "target": "Liuteria",
+        "duration": duration,
+        "period": time,
+        "attitude": prefix.split("Liuteria ")[1],
+    }
+    assert ActivityClaim.from_source(intake)
+    for extra in (
+        "?",
+        " se posso",
+        " only if free",
+        " o 35 minuti",
+        " and evenings",
+        ". Non salvare",
+    ):
+        assert not ActivityClaim.from_source(source(text + extra))
+    assert not ActivityClaim.from_source(source(text, external=True))
+
+
+def test_source_envelope_rejects_moved_or_renumbered_fragments() -> None:
+    turn = source("Per Scultura preferisco 47 minuti. Questa settimana preferisco la mattina.")
+    first, second = turn.segments
+    assert ActivityClaim.from_source(turn)
+    for changed in (
+        replace(second, start=0),
+        replace(second, ref="z"),
+        replace(second, revision=1),
+    ):
+        malformed = replace(turn, segments=(first, changed))
+        assert not anchored(malformed)
+        assert not ActivityClaim.from_source(malformed)
+    single = source("Dimentica Scultura")
+    assert not ActivityClaim.from_source(
+        replace(single, segments=(replace(single.segments[0], start=1),))
+    )
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_inventory_uses_the_same_visible_revisions_as_the_decision(reverse: bool) -> None:
+    from dante.modules.memory.rules import snapshot
+
+    def rule(
+        generation: int,
+        dimension: str,
+        kind: str,
+        *,
+        days: int = 0,
+        weekly: bool = False,
+        minutes: int | None = None,
+        period: str | None = None,
+    ) -> Rule:
+        return Rule(
+            generation=generation,
+            dimension=dimension,
+            disposition=kind,
+            weekly=weekly,
+            minutes=minutes,
+            period=period,
+            confirmed_at=START,
+            since_at=START + days * DAY,
+            ends_at=START + 4 * DAY if weekly else None,
+        )
+
+    history = [
+        rule(1, "minutes", "SET", minutes=40),
+        rule(2, "period", "SET", period="evening"),
+        rule(3, "period", "SET", weekly=True, period="afternoon"),
+        rule(4, "minutes", "MASK", weekly=True),
+        rule(5, "minutes", "SET", days=5, minutes=60),
+        rule(6, "minutes", "SET", days=5, minutes=35),
+        rule(7, "exclude_evening", "EXCLUDE", period="evening"),
+    ]
+    if reverse:
+        history.reverse()
+    for days, expected, values in (
+        (0, [4, 1, 6, 3, 2], (None, "afternoon")),
+        (4, [1, 6, 2], (40, None)),
+        (5, [6, 2], (35, None)),
+    ):
+        now = START + days * DAY
+        view = snapshot(history, now)
+        assert [f.generation for f in view.fields] == expected
+        assert view.effective == resolve(history, now, now)
+        assert view.effective.values == values
+        assert [f.generation for f in view.excluded.values()] == [7]
+    assert not snapshot(history, START - DAY).fields

@@ -29,6 +29,7 @@ from . import (
     preferences,
     presentation,
     protected_content,
+    series_reason,
     summaries,
     week,
 )
@@ -506,14 +507,24 @@ async def window(
                             Turn.timeline_action.is_(None),
                         )
                     )
-                    proof = presentation.stored(state).slot_proof
-                    if proof:
-                        brief = await proof.project(
+                    previous = presentation.stored(state)
+                    if previous.slot_proof and series_reason.requested(head.question):
+                        brief = await previous.slot_proof.project(
                             db,
                             ctx,
                             binding.reason_for,
                             datetime.now(UTC),
                             head.request_language == "it",
+                        )
+                    elif previous.preference_proof:
+                        brief = await previous.preference_proof.project(
+                            db,
+                            ctx,
+                            binding.reason_for,
+                            datetime.now(UTC),
+                            head.request_language == "it",
+                            head.question,
+                            at=previous.slot_proof.start if previous.slot_proof else None,
                         )
             elif bool(scope) != bool(month):
                 async with private_read(
