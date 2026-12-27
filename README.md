@@ -10,6 +10,8 @@
 
 **48 · [Modelli e specializzazione](48-models-and-specialization/README.md)** · [Compiti e prove Dante](48-models-and-specialization/01-dante.md) · [Evidenze esterne](48-models-and-specialization/02-evidenze.md) · [Modelli](48-models-and-specialization/03-modelli.md) · [Componenti](48-models-and-specialization/04-componenti.md) · [Architetture e decisioni](48-models-and-specialization/05-architetture.md)
 
+**49 · [Dati, generazione sintetica e validazione](49-datasets-and-validation/README.md)** · [Percorsi Dante](49-datasets-and-validation/01-dante.md) · [Dataset e aziende](49-datasets-and-validation/02-fonti.md) · [Storie e prove](49-datasets-and-validation/03-generazione.md) · [Validazione](49-datasets-and-validation/04-validazione.md) · [Quantità e costi](49-datasets-and-validation/05-quantita.md) · [Tracciabilità](49-datasets-and-validation/06-tracciabilita.csv)
+
 ## 1. Purpose and boundaries
 
 Study the next Intelligence and personal-assistant phases while the separate product/infrastructure work proceeds. The purpose is to understand contemporary techniques, identify realistic alternatives and prepare a coherent, testable proposal grounded in DANTE's existing architecture — not to build an unrelated chatbot or install a collection of AI projects.

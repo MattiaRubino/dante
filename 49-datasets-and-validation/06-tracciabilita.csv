@@ -1,0 +1,907 @@
+tipo,id,stato_nel_44,riferimento,riga_44,fonte
+C,C05-01,IN PROGRESS,G07 · G06,2474,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2474
+C,C05-02,VERIFIED,G21 · G20,2475,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2475
+C,C05-03,IN PROGRESS,G20,2476,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2476
+C,C05-04,IN PROGRESS,G20,2477,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2477
+C,C05-05,IN PROGRESS,G25,2478,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2478
+C,C05-06,IN PROGRESS,G25,2479,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2479
+AC,AC05-01,VERIFIED,"C05-01, C05-02",2480,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2480
+AC,AC05-02,VERIFIED,C05-01,2481,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2481
+AC,AC05-03,VERIFIED,"C05-03, C05-06",2482,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2482
+AC,AC05-04,VERIFIED,"C05-02, C05-04",2483,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2483
+AC,AC05-05,VERIFIED,"C05-02, C05-06",2484,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2484
+AC,AC05-06,VERIFIED,"C05-05, C05-06",2485,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2485
+AC,AC05-07,VERIFIED,"C05-03, C05-06",2486,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2486
+AC,AC05-08,VERIFIED,C05-05,2487,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2487
+AC,AC05-09,VERIFIED,"C05-04, C05-06",2488,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2488
+AC,AC05-10,VERIFIED,"C05-05, C05-06",2489,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2489
+AC,AC05-11,VERIFIED,"C05-05, C05-06",2490,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2490
+AC,AC05-12,VERIFIED,C05-06,2491,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2491
+AC,AC05-13,VERIFIED,"C05-03, C05-06",2492,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2492
+AC,AC05-14,VERIFIED,C05-04,2493,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2493
+AC,AC05-15,VERIFIED,C05-04,2494,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2494
+AC,AC05-16,VERIFIED,C05-03,2495,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2495
+AC,AC05-17,VERIFIED,C05-01,2496,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2496
+AC,AC05-18,VERIFIED,C05-05,2497,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2497
+AC,AC05-19,VERIFIED,"C05-03, C05-05",2498,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2498
+AC,AC05-20,VERIFIED,"C05-03, C05-06",2499,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2499
+C,C06-01,IN PROGRESS,G06,2509,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2509
+C,C06-02,IN PROGRESS,G06,2510,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2510
+C,C06-03,IN PROGRESS,G06,2511,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2511
+C,C06-04,IN PROGRESS,G06,2512,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2512
+C,C06-05,IN PROGRESS,G06,2513,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2513
+AC,AC06-01,VERIFIED,"C06-03, C06-05",2514,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2514
+AC,AC06-02,VERIFIED,"C06-03, C06-05",2515,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2515
+AC,AC06-03,VERIFIED,"C06-01, C06-02",2516,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2516
+AC,AC06-04,VERIFIED,"C06-02, C06-03",2517,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2517
+AC,AC06-05,VERIFIED,"C06-02, C06-05",2518,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2518
+AC,AC06-06,VERIFIED,"C06-02, C06-03",2519,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2519
+AC,AC06-07,VERIFIED,"C06-02, C06-03",2520,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2520
+AC,AC06-08,VERIFIED,"C06-01, C06-02, C06-03",2521,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2521
+AC,AC06-09,VERIFIED,C06-04,2522,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2522
+AC,AC06-10,VERIFIED,C06-04,2523,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2523
+AC,AC06-11,VERIFIED,"C06-04, C06-05",2524,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2524
+AC,AC06-12,IN PROGRESS,"C06-04, C06-05",2525,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2525
+AC,AC06-13,VERIFIED,"C06-01, C06-04",2526,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2526
+AC,AC06-14,VERIFIED,"C06-01, C06-05",2527,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2527
+AC,AC06-15,VERIFIED,"C06-02, C06-03",2528,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2528
+AC,AC06-16,VERIFIED,C06-05,2529,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2529
+C,C07-01,IN PROGRESS,G09,2539,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2539
+C,C07-02,IN PROGRESS,G07,2540,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2540
+C,C07-03,IN PROGRESS,G07,2541,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2541
+C,C07-04,IN PROGRESS,G07,2542,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2542
+C,C07-05,IN PROGRESS,G08,2543,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2543
+C,C07-06,IN PROGRESS,G27,2544,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2544
+C,C07-07,IN PROGRESS,G06,2545,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2545
+C,C07-08,IN PROGRESS,G26,2546,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2546
+AC,AC07-01,VERIFIED,"C07-02, C07-03",2547,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2547
+AC,AC07-02,VERIFIED,"C07-03, C07-04",2548,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2548
+AC,AC07-03,VERIFIED,"C07-03, C07-04",2549,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2549
+AC,AC07-04,VERIFIED,"C07-03, C07-04",2550,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2550
+AC,AC07-05,VERIFIED,"C07-02, C07-05",2551,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2551
+AC,AC07-06,VERIFIED,"C07-02, C07-05",2552,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2552
+AC,AC07-07,VERIFIED,"C07-05, C07-07, C07-08",2553,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2553
+AC,AC07-08,VERIFIED,"C07-01, C07-05, C07-08",2554,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2554
+AC,AC07-09,IN PROGRESS,"C07-01, C07-03",2555,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2555
+AC,AC07-10,VERIFIED,C07-06,2556,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2556
+AC,AC07-11,VERIFIED,"C07-06, C07-07",2557,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2557
+AC,AC07-12,VERIFIED,"C07-06, C07-07",2558,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2558
+AC,AC07-13,VERIFIED,C07-07,2559,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2559
+AC,AC07-14,VERIFIED,"C07-07, C07-08",2560,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2560
+AC,AC07-15,IN PROGRESS,"C07-01, C07-04",2561,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2561
+AC,AC07-16,VERIFIED,"C07-04, C07-08",2562,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2562
+C,C08-01,IN PROGRESS,G09,2572,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2572
+C,C08-02,IN PROGRESS,G09,2573,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2573
+C,C08-03,IN PROGRESS,G09,2574,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2574
+C,C08-04,IN PROGRESS,G09,2575,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2575
+C,C08-05,IN PROGRESS,G09,2576,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2576
+C,C08-06,IN PROGRESS,G09,2577,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2577
+C,C08-07,IN PROGRESS,G09,2578,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2578
+C,C08-08,IN PROGRESS,G09,2579,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2579
+C,C08-09,IN PROGRESS,G05,2580,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2580
+C,C08-10,IN PROGRESS,G09,2581,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2581
+C,C08-11,IN PROGRESS,G09,2582,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2582
+C,C08-12,IN PROGRESS,G18,2583,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2583
+C,C08-13,IN PROGRESS,G26,2584,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2584
+AC,AC08-01,VERIFIED,C08-09,2585,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2585
+AC,AC08-02,VERIFIED,"C08-04, C08-09",2586,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2586
+AC,AC08-03,VERIFIED,C08-09,2587,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2587
+AC,AC08-04,VERIFIED,C08-09,2588,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2588
+AC,AC08-05,VERIFIED,"C08-03, C08-09",2589,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2589
+AC,AC08-06,VERIFIED,"C08-01, C08-04",2590,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2590
+AC,AC08-07,VERIFIED,"C08-05, C08-09, C08-12",2591,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2591
+AC,AC08-08,VERIFIED,"C08-01, C08-05, C08-10",2592,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2592
+AC,AC08-09,VERIFIED,"C08-06, C08-08, C08-10",2593,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2593
+AC,AC08-10,VERIFIED,"C08-02, C08-03",2594,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2594
+AC,AC08-11,VERIFIED,C08-01,2595,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2595
+AC,AC08-12,VERIFIED,C08-01,2596,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2596
+AC,AC08-13,VERIFIED,"C08-01, C08-02",2597,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2597
+AC,AC08-14,VERIFIED,C08-02,2598,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2598
+AC,AC08-15,VERIFIED,"C08-02, C08-04",2599,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2599
+AC,AC08-16,VERIFIED,"C08-02, C08-04",2600,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2600
+AC,AC08-17,VERIFIED,"C08-02, C08-03, C08-04",2601,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2601
+AC,AC08-18,VERIFIED,"C08-03, C08-12",2602,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2602
+AC,AC08-19,VERIFIED,C08-03,2603,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2603
+AC,AC08-20,VERIFIED,"C08-03, C08-04",2604,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2604
+AC,AC08-21,VERIFIED,"C08-06, C08-07",2605,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2605
+AC,AC08-22,VERIFIED,"C08-06, C08-07",2606,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2606
+AC,AC08-23,VERIFIED,C08-07,2607,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2607
+AC,AC08-24,VERIFIED,C08-08,2608,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2608
+AC,AC08-25,VERIFIED,"C08-07, C08-08",2609,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2609
+AC,AC08-26,VERIFIED,"C08-06, C08-10",2610,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2610
+AC,AC08-27,VERIFIED,"C08-08, C08-11",2611,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2611
+AC,AC08-28,VERIFIED,"C08-07, C08-11",2612,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2612
+AC,AC08-29,VERIFIED,C08-05,2613,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2613
+AC,AC08-30,VERIFIED,C08-05,2614,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2614
+AC,AC08-31,VERIFIED,C08-11,2615,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2615
+AC,AC08-32,VERIFIED,C08-11,2616,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2616
+AC,AC08-33,VERIFIED,C08-11,2617,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2617
+AC,AC08-34,VERIFIED,C08-11,2618,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2618
+AC,AC08-35,VERIFIED,"C08-11, C08-12",2619,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2619
+AC,AC08-36,VERIFIED,"C08-10, C08-12",2620,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2620
+AC,AC08-37,VERIFIED,"C08-10, C08-12",2621,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2621
+AC,AC08-38,VERIFIED,"C08-12, C08-13",2622,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2622
+AC,AC08-39,VERIFIED,C08-13,2623,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2623
+AC,AC08-40,VERIFIED,C08-13,2624,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2624
+C,C09-01,IN PROGRESS,G17 · G18,2634,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2634
+C,C09-02,IN PROGRESS,G17 · G18,2635,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2635
+C,C09-03,IN PROGRESS,G17 · G18,2636,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2636
+C,C09-04,IN PROGRESS,G17 · G18,2637,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2637
+C,C09-05,IN PROGRESS,G17 · G18,2638,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2638
+C,C09-06,IN PROGRESS,G17 · G18,2639,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2639
+C,C09-07,IN PROGRESS,G17 · G18,2640,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2640
+C,C09-08,IN PROGRESS,G17 · G18,2641,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2641
+C,C09-09,IN PROGRESS,G18,2642,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2642
+C,C09-10,IN PROGRESS,G18,2643,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2643
+C,C09-11,IN PROGRESS,G18,2644,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2644
+C,C09-12,IN PROGRESS,G18,2645,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2645
+C,C09-13,IN PROGRESS,G18,2646,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2646
+C,C09-14,IN PROGRESS,G18,2647,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2647
+C,C09-15,IN PROGRESS,G18,2648,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2648
+C,C09-16,IN PROGRESS,G18,2649,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2649
+C,C09-17,IN PROGRESS,G18,2650,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2650
+AC,AC09-01,VERIFIED,"C09-01, C09-02, C09-03",2651,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2651
+AC,AC09-02,VERIFIED,C09-02,2652,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2652
+AC,AC09-03,VERIFIED,"C09-02, C09-11",2653,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2653
+AC,AC09-04,VERIFIED,"C09-01, C09-14",2654,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2654
+AC,AC09-05,VERIFIED,"C09-03, C09-04, C09-12",2655,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2655
+AC,AC09-06,VERIFIED,"C09-04, C09-10",2656,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2656
+AC,AC09-07,VERIFIED,"C09-02, C09-04",2657,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2657
+AC,AC09-08,VERIFIED,"C09-02, C09-03",2658,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2658
+AC,AC09-09,IN PROGRESS,"C09-02, C09-03",2659,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2659
+AC,AC09-10,VERIFIED,"C09-03, C09-12",2660,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2660
+AC,AC09-11,VERIFIED,"C09-01, C09-04",2661,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2661
+AC,AC09-12,TODO,"C09-01, C09-03, C09-04",2662,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2662
+AC,AC09-13,VERIFIED,"C09-05, C09-06, C09-08",2663,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2663
+AC,AC09-14,VERIFIED,"C09-06, C09-08",2664,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2664
+AC,AC09-15,VERIFIED,"C09-06, C09-14",2665,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2665
+AC,AC09-16,VERIFIED,"C09-06, C09-08, C09-14",2666,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2666
+AC,AC09-17,VERIFIED,"C09-06, C09-07",2667,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2667
+AC,AC09-18,VERIFIED,"C09-05, C09-07",2668,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2668
+AC,AC09-19,VERIFIED,C09-07,2669,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2669
+AC,AC09-20,VERIFIED,"C09-05, C09-07",2670,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2670
+AC,AC09-21,VERIFIED,"C09-05, C09-07",2671,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2671
+AC,AC09-22,VERIFIED,"C09-05, C09-07",2672,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2672
+AC,AC09-23,VERIFIED,"C09-05, C09-08, C09-13",2673,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2673
+AC,AC09-24,VERIFIED,"C09-05, C09-08, C09-13",2674,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2674
+AC,AC09-25,VERIFIED,C09-10,2675,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2675
+AC,AC09-26,VERIFIED,C09-10,2676,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2676
+AC,AC09-27,VERIFIED,C09-10,2677,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2677
+AC,AC09-28,VERIFIED,C09-10,2678,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2678
+AC,AC09-29,IN PROGRESS,C09-09,2679,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2679
+AC,AC09-30,VERIFIED,C09-09,2680,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2680
+AC,AC09-31,VERIFIED,"C09-09, C09-12",2681,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2681
+AC,AC09-32,VERIFIED,"C09-11, C09-12",2682,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2682
+AC,AC09-33,VERIFIED,C09-11,2683,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2683
+AC,AC09-34,VERIFIED,"C09-09, C09-12",2684,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2684
+AC,AC09-35,VERIFIED,"C09-10, C09-11, C09-17",2685,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2685
+AC,AC09-36,VERIFIED,C09-11,2686,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2686
+AC,AC09-37,VERIFIED,C09-14,2687,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2687
+AC,AC09-38,VERIFIED,"C09-12, C09-14",2688,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2688
+AC,AC09-39,VERIFIED,"C09-13, C09-14",2689,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2689
+AC,AC09-40,VERIFIED,C09-15,2690,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2690
+AC,AC09-41,VERIFIED,C09-15,2691,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2691
+AC,AC09-42,VERIFIED,C09-15,2692,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2692
+AC,AC09-43,IN PROGRESS,C09-16,2693,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2693
+AC,AC09-44,IN PROGRESS,C09-16,2694,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2694
+AC,AC09-45,VERIFIED,C09-16,2695,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2695
+AC,AC09-46,VERIFIED,"C09-14, C09-16",2696,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2696
+AC,AC09-47,VERIFIED,C09-16,2697,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2697
+AC,AC09-48,VERIFIED,C09-17,2698,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2698
+AC,AC09-49,VERIFIED,C09-17,2699,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2699
+AC,AC09-50,IN PROGRESS,C09-17,2700,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2700
+AC,AC09-51,VERIFIED,"C09-13, C09-17",2701,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2701
+AC,AC09-52,VERIFIED,C09-13,2702,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2702
+C,C10-01,IN PROGRESS,G10,2712,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2712
+C,C10-02,IN PROGRESS,G10,2713,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2713
+C,C10-03,IN PROGRESS,G11,2714,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2714
+C,C10-04,IN PROGRESS,G11,2715,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2715
+C,C10-05,IN PROGRESS,G11,2716,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2716
+C,C10-06,TODO,G11,2717,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2717
+C,C10-07,IN PROGRESS,G11,2718,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2718
+AC,AC10-01,IN PROGRESS,C10-01,2719,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2719
+AC,AC10-02,TODO,C10-01,2720,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2720
+AC,AC10-03,IN PROGRESS,C10-02,2721,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2721
+AC,AC10-04,TODO,C10-02,2722,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2722
+AC,AC10-05,IN PROGRESS,C10-02,2723,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2723
+AC,AC10-06,VERIFIED,C10-02,2724,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2724
+AC,AC10-07,VERIFIED,C10-02,2725,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2725
+AC,AC10-08,IN PROGRESS,C10-02,2726,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2726
+AC,AC10-09,IN PROGRESS,C10-03,2727,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2727
+AC,AC10-10,IN PROGRESS,C10-03,2728,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2728
+AC,AC10-11,VERIFIED,C10-03,2729,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2729
+AC,AC10-12,IN PROGRESS,C10-04,2730,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2730
+AC,AC10-13,IN PROGRESS,C10-04,2731,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2731
+AC,AC10-14,VERIFIED,C10-05,2732,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2732
+AC,AC10-15,IN PROGRESS,C10-05,2733,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2733
+AC,AC10-16,IN PROGRESS,C10-05,2734,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2734
+AC,AC10-17,TODO,C10-06,2735,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2735
+AC,AC10-18,TODO,C10-06,2736,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2736
+AC,AC10-19,TODO,C10-06,2737,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2737
+AC,AC10-20,VERIFIED,C10-07,2738,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2738
+C,C11-01,IN PROGRESS,G19,2748,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2748
+C,C11-02,VERIFIED,G19,2749,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2749
+C,C11-03,VERIFIED,G19,2750,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2750
+C,C11-04,VERIFIED,G19,2751,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2751
+C,C11-05,VERIFIED,G19,2752,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2752
+C,C11-06,IN PROGRESS,G19,2753,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2753
+AC,AC11-01,VERIFIED,C11-01,2754,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2754
+AC,AC11-02,VERIFIED,C11-01,2755,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2755
+AC,AC11-03,VERIFIED,C11-01,2756,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2756
+AC,AC11-04,VERIFIED,C11-01,2757,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2757
+AC,AC11-05,VERIFIED,C11-02,2758,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2758
+AC,AC11-06,VERIFIED,C11-02,2759,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2759
+AC,AC11-07,VERIFIED,C11-02,2760,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2760
+AC,AC11-08,VERIFIED,C11-02,2761,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2761
+AC,AC11-09,VERIFIED,C11-02,2762,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2762
+AC,AC11-10,VERIFIED,C11-03,2763,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2763
+AC,AC11-11,VERIFIED,C11-03,2764,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2764
+AC,AC11-12,VERIFIED,C11-03,2765,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2765
+AC,AC11-13,VERIFIED,C11-04,2766,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2766
+AC,AC11-14,VERIFIED,C11-04,2767,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2767
+AC,AC11-15,VERIFIED,C11-04,2768,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2768
+AC,AC11-16,VERIFIED,C11-05,2769,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2769
+AC,AC11-17,VERIFIED,C11-05,2770,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2770
+AC,AC11-18,VERIFIED,C11-05,2771,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2771
+AC,AC11-19,IN PROGRESS,C11-06,2772,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2772
+AC,AC11-20,VERIFIED,C11-06,2773,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2773
+C,C12-01,IN PROGRESS,G19,2783,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2783
+C,C12-02,IN PROGRESS,G19,2784,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2784
+C,C12-03,IN PROGRESS,G07,2785,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2785
+C,C12-04,IN PROGRESS,G23,2786,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2786
+C,C12-05,IN PROGRESS,G19,2787,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2787
+C,C12-06,IN PROGRESS,G23,2788,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2788
+AC,AC12-01,IN PROGRESS,C12-01,2789,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2789
+AC,AC12-02,VERIFIED,C12-01,2790,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2790
+AC,AC12-03,TODO,C12-01,2791,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2791
+AC,AC12-04,VERIFIED,C12-01,2792,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2792
+AC,AC12-05,VERIFIED,C12-02,2793,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2793
+AC,AC12-06,VERIFIED,C12-02,2794,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2794
+AC,AC12-07,TODO,C12-02,2795,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2795
+AC,AC12-08,TODO,C12-02,2796,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2796
+AC,AC12-09,TODO,C12-02,2797,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2797
+AC,AC12-10,VERIFIED,C12-03,2798,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2798
+AC,AC12-11,IN PROGRESS,C12-03,2799,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2799
+AC,AC12-12,VERIFIED,C12-03,2800,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2800
+AC,AC12-13,VERIFIED,C12-03,2801,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2801
+AC,AC12-14,VERIFIED,C12-04,2802,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2802
+AC,AC12-15,VERIFIED,C12-04,2803,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2803
+AC,AC12-16,VERIFIED,C12-05,2804,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2804
+AC,AC12-17,VERIFIED,C12-05,2805,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2805
+AC,AC12-18,VERIFIED,C12-05,2806,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2806
+AC,AC12-19,VERIFIED,C12-06,2807,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2807
+AC,AC12-20,TODO,C12-06,2808,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2808
+C,C13-01,IN PROGRESS,G23,2818,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2818
+C,C13-02,IN PROGRESS,G21,2819,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2819
+C,C13-03,VERIFIED,G22,2820,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2820
+C,C13-04,IN PROGRESS,G22,2821,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2821
+C,C13-05,IN PROGRESS,G23,2822,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2822
+C,C13-06,IN PROGRESS,G23,2823,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2823
+C,C13-07,IN PROGRESS,G30,2824,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2824
+AC,AC13-01,VERIFIED,C13-01,2825,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2825
+AC,AC13-02,VERIFIED,C13-01,2826,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2826
+AC,AC13-03,VERIFIED,C13-01,2827,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2827
+AC,AC13-04,VERIFIED,C13-02,2828,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2828
+AC,AC13-05,VERIFIED,C13-02,2829,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2829
+AC,AC13-06,IN PROGRESS,C13-02,2830,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2830
+AC,AC13-07,IN PROGRESS,C13-02,2831,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2831
+AC,AC13-08,VERIFIED,C13-03,2832,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2832
+AC,AC13-09,VERIFIED,C13-03,2833,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2833
+AC,AC13-10,VERIFIED,C13-03,2834,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2834
+AC,AC13-11,IN PROGRESS,C13-03,2835,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2835
+AC,AC13-12,VERIFIED,C13-04,2836,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2836
+AC,AC13-13,VERIFIED,C13-04,2837,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2837
+AC,AC13-14,VERIFIED,C13-04,2838,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2838
+AC,AC13-15,VERIFIED,C13-05,2839,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2839
+AC,AC13-16,VERIFIED,C13-05,2840,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2840
+AC,AC13-17,VERIFIED,C13-05,2841,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2841
+AC,AC13-18,IN PROGRESS,C13-06,2842,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2842
+AC,AC13-19,TODO,C13-06,2843,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2843
+AC,AC13-20,VERIFIED,C13-07,2844,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2844
+C,C14-01,IN PROGRESS,G20,2854,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2854
+C,C14-02,IN PROGRESS,G20,2855,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2855
+C,C14-03,IN PROGRESS,G28,2856,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2856
+C,C14-04,IN PROGRESS,G28,2857,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2857
+C,C14-05,IN PROGRESS,G28,2858,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2858
+C,C14-06,IN PROGRESS,G20,2859,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2859
+C,C14-07,IN PROGRESS,G28,2860,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2860
+AC,AC14-01,IN PROGRESS,C14-01,2861,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2861
+AC,AC14-02,IN PROGRESS,C14-01,2862,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2862
+AC,AC14-03,IN PROGRESS,C14-01,2863,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2863
+AC,AC14-04,IN PROGRESS,C14-02,2864,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2864
+AC,AC14-05,IN PROGRESS,C14-02,2865,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2865
+AC,AC14-06,IN PROGRESS,C14-02,2866,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2866
+AC,AC14-07,IN PROGRESS,C14-03,2867,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2867
+AC,AC14-08,IN PROGRESS,C14-03,2868,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2868
+AC,AC14-09,IN PROGRESS,C14-03,2869,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2869
+AC,AC14-10,IN PROGRESS,C14-04,2870,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2870
+AC,AC14-11,IN PROGRESS,C14-04,2871,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2871
+AC,AC14-12,VERIFIED,C14-04,2872,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2872
+AC,AC14-13,VERIFIED,C14-05,2873,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2873
+AC,AC14-14,VERIFIED,C14-05,2874,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2874
+AC,AC14-15,IN PROGRESS,C14-05,2875,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2875
+AC,AC14-16,IN PROGRESS,C14-06,2876,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2876
+AC,AC14-17,IN PROGRESS,C14-06,2877,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2877
+AC,AC14-18,IN PROGRESS,C14-06,2878,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2878
+AC,AC14-19,VERIFIED,C14-07,2879,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2879
+AC,AC14-20,VERIFIED,C14-07,2880,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2880
+C,C15-01,IN PROGRESS,G03,2890,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2890
+C,C15-02,IN PROGRESS,G03,2891,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2891
+C,C15-03,IN PROGRESS,G23,2892,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2892
+C,C15-04,IN PROGRESS,G03,2893,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2893
+C,C15-05,IN PROGRESS,G03,2894,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2894
+C,C15-06,IN PROGRESS,G23,2895,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2895
+C,C15-07,IN PROGRESS,G23,2896,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2896
+AC,AC15-01,IN PROGRESS,C15-01,2897,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2897
+AC,AC15-02,VERIFIED,C15-01,2898,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2898
+AC,AC15-03,VERIFIED,C15-02,2899,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2899
+AC,AC15-04,VERIFIED,C15-02,2900,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2900
+AC,AC15-05,TODO,C15-02,2901,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2901
+AC,AC15-06,TODO,C15-02,2902,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2902
+AC,AC15-07,VERIFIED,C15-03,2903,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2903
+AC,AC15-08,VERIFIED,C15-03,2904,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2904
+AC,AC15-09,VERIFIED,C15-03,2905,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2905
+AC,AC15-10,VERIFIED,C15-03,2906,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2906
+AC,AC15-11,TODO,C15-04,2907,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2907
+AC,AC15-12,VERIFIED,C15-04,2908,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2908
+AC,AC15-13,IN PROGRESS,C15-04,2909,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2909
+AC,AC15-14,TODO,C15-05,2910,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2910
+AC,AC15-15,VERIFIED,C15-05,2911,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2911
+AC,AC15-16,VERIFIED,C15-06,2912,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2912
+AC,AC15-17,VERIFIED,C15-06,2913,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2913
+AC,AC15-18,TODO,C15-06,2914,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2914
+AC,AC15-19,VERIFIED,C15-07,2915,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2915
+AC,AC15-20,TODO,C15-07,2916,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2916
+C,C16-01,IN PROGRESS,G25,2926,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2926
+C,C16-02,IN PROGRESS,G25,2927,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2927
+C,C16-03,IN PROGRESS,G20,2928,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2928
+C,C16-04,IN PROGRESS,G23,2929,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2929
+C,C16-05,IN PROGRESS,G20,2930,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2930
+C,C16-06,IN PROGRESS,G16,2931,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2931
+C,C16-07,IN PROGRESS,G25,2932,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2932
+AC,AC16-01,VERIFIED,C16-01,2933,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2933
+AC,AC16-02,IN PROGRESS,C16-01,2934,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2934
+AC,AC16-03,VERIFIED,C16-01,2935,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2935
+AC,AC16-04,IN PROGRESS,C16-02,2936,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2936
+AC,AC16-05,TODO,C16-02,2937,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2937
+AC,AC16-06,TODO,C16-02,2938,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2938
+AC,AC16-07,VERIFIED,C16-03,2939,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2939
+AC,AC16-08,VERIFIED,C16-03,2940,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2940
+AC,AC16-09,VERIFIED,C16-03,2941,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2941
+AC,AC16-10,VERIFIED,C16-04,2942,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2942
+AC,AC16-11,VERIFIED,C16-04,2943,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2943
+AC,AC16-12,TODO,C16-04,2944,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2944
+AC,AC16-13,IN PROGRESS,C16-04,2945,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2945
+AC,AC16-14,VERIFIED,C16-05,2946,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2946
+AC,AC16-15,IN PROGRESS,C16-05,2947,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2947
+AC,AC16-16,TODO,C16-05,2948,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2948
+AC,AC16-17,IN PROGRESS,C16-06,2949,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2949
+AC,AC16-18,TODO,C16-06,2950,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2950
+AC,AC16-19,IN PROGRESS,C16-07,2951,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2951
+AC,AC16-20,TODO,C16-07,2952,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2952
+C,C17-01,IN PROGRESS,G29,2962,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2962
+C,C17-02,IN PROGRESS,G29,2963,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2963
+C,C17-03,IN PROGRESS,G29,2964,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2964
+C,C17-04,IN PROGRESS,G29,2965,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2965
+C,C17-05,IN PROGRESS,G29,2966,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2966
+C,C17-06,IN PROGRESS,G29,2967,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2967
+C,C17-07,IN PROGRESS,G29,2968,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2968
+C,C17-08,IN PROGRESS,G27,2969,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2969
+AC,AC17-01,VERIFIED,C17-01,2970,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2970
+AC,AC17-02,VERIFIED,C17-01,2971,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2971
+AC,AC17-03,VERIFIED,C17-02,2972,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2972
+AC,AC17-04,VERIFIED,C17-02,2973,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2973
+AC,AC17-05,VERIFIED,C17-02,2974,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2974
+AC,AC17-06,VERIFIED,C17-03,2975,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2975
+AC,AC17-07,VERIFIED,C17-03,2976,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2976
+AC,AC17-08,VERIFIED,C17-03,2977,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2977
+AC,AC17-09,VERIFIED,C17-03,2978,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2978
+AC,AC17-10,VERIFIED,C17-04,2979,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2979
+AC,AC17-11,VERIFIED,C17-04,2980,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2980
+AC,AC17-12,IN PROGRESS,C17-04,2981,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2981
+AC,AC17-13,VERIFIED,C17-05,2982,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2982
+AC,AC17-14,VERIFIED,C17-05,2983,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2983
+AC,AC17-15,VERIFIED,C17-06,2984,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2984
+AC,AC17-16,VERIFIED,C17-06,2985,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2985
+AC,AC17-17,IN PROGRESS,C17-06,2986,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2986
+AC,AC17-18,VERIFIED,C17-07,2987,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2987
+AC,AC17-19,VERIFIED,C17-07,2988,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2988
+AC,AC17-20,VERIFIED,C17-08,2989,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2989
+C,C18-01,IN PROGRESS,G12,2999,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L2999
+C,C18-02,IN PROGRESS,G14,3000,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3000
+C,C18-03,IN PROGRESS,G09,3001,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3001
+C,C18-04,IN PROGRESS,G15,3002,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3002
+C,C18-05,IN PROGRESS,G12,3003,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3003
+C,C18-06,IN PROGRESS,G27,3004,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3004
+C,C18-07,IN PROGRESS,G12,3005,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3005
+C,C18-08,IN PROGRESS,G26,3006,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3006
+C,C18-09,IN PROGRESS,G30,3007,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3007
+AC,AC18-01,TODO,C18-01,3008,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3008
+AC,AC18-02,TODO,C18-01,3009,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3009
+AC,AC18-03,VERIFIED,C18-02,3010,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3010
+AC,AC18-04,VERIFIED,C18-02,3011,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3011
+AC,AC18-05,VERIFIED,C18-03,3012,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3012
+AC,AC18-06,IN PROGRESS,C18-03,3013,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3013
+AC,AC18-07,IN PROGRESS,C18-04,3014,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3014
+AC,AC18-08,VERIFIED,C18-04,3015,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3015
+AC,AC18-09,VERIFIED,C18-04,3016,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3016
+AC,AC18-10,VERIFIED,C18-05,3017,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3017
+AC,AC18-11,VERIFIED,C18-05,3018,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3018
+AC,AC18-12,IN PROGRESS,C18-05,3019,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3019
+AC,AC18-13,VERIFIED,C18-06,3020,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3020
+AC,AC18-14,TODO,C18-06,3021,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3021
+AC,AC18-15,IN PROGRESS,C18-07,3022,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3022
+AC,AC18-16,IN PROGRESS,C18-07,3023,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3023
+AC,AC18-17,IN PROGRESS,C18-07,3024,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3024
+AC,AC18-18,TODO,C18-08,3025,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3025
+AC,AC18-19,TODO,C18-08,3026,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3026
+AC,AC18-20,TODO,C18-09,3027,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3027
+C,C19-01,IN PROGRESS,G24,3037,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3037
+C,C19-02,IN PROGRESS,G24,3038,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3038
+C,C19-03,IN PROGRESS,G25,3039,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3039
+C,C19-04,IN PROGRESS,G21,3040,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3040
+C,C19-05,IN PROGRESS,G23,3041,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3041
+C,C19-06,IN PROGRESS,G10,3042,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3042
+C,C19-07,TODO,G11,3043,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3043
+C,C19-08,TODO,G18,3044,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3044
+C,C19-09,IN PROGRESS,G24,3045,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3045
+AC,AC19-01,VERIFIED,C19-01,3046,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3046
+AC,AC19-02,VERIFIED,C19-01,3047,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3047
+AC,AC19-03,VERIFIED,C19-02,3048,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3048
+AC,AC19-04,VERIFIED,C19-02,3049,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3049
+AC,AC19-05,VERIFIED,C19-03,3050,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3050
+AC,AC19-06,VERIFIED,C19-03,3051,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3051
+AC,AC19-07,VERIFIED,C19-03,3052,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3052
+AC,AC19-08,VERIFIED,C19-04,3053,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3053
+AC,AC19-09,VERIFIED,C19-04,3054,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3054
+AC,AC19-10,VERIFIED,C19-04,3055,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3055
+AC,AC19-11,VERIFIED,C19-04,3056,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3056
+AC,AC19-12,VERIFIED,C19-04,3057,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3057
+AC,AC19-13,VERIFIED,C19-05,3058,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3058
+AC,AC19-14,IN PROGRESS,C19-05,3059,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3059
+AC,AC19-15,VERIFIED,C19-06,3060,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3060
+AC,AC19-16,VERIFIED,C19-06,3061,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3061
+AC,AC19-17,TODO,C19-07,3062,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3062
+AC,AC19-18,TODO,C19-07,3063,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3063
+AC,AC19-19,TODO,C19-08,3064,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3064
+AC,AC19-20,IN PROGRESS,C19-09,3065,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3065
+C,C20-01,IN PROGRESS,G01,3075,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3075
+C,C20-02,IN PROGRESS,G03,3076,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3076
+C,C20-03,IN PROGRESS,G18,3077,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3077
+C,C20-04,TODO,G27,3078,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3078
+C,C20-05,IN PROGRESS,G12,3079,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3079
+C,C20-06,IN PROGRESS,G03,3080,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3080
+C,C20-07,IN PROGRESS,G05,3081,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3081
+C,C20-08,TODO,G24,3082,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3082
+AC,AC20-01,VERIFIED,C20-01,3083,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3083
+AC,AC20-02,IN PROGRESS,C20-01,3084,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3084
+AC,AC20-03,IN PROGRESS,C20-02,3085,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3085
+AC,AC20-04,IN PROGRESS,C20-02,3086,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3086
+AC,AC20-05,TODO,C20-02,3087,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3087
+AC,AC20-06,TODO,C20-03,3088,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3088
+AC,AC20-07,TODO,C20-03,3089,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3089
+AC,AC20-08,TODO,C20-03,3090,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3090
+AC,AC20-09,TODO,C20-04,3091,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3091
+AC,AC20-10,TODO,C20-04,3092,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3092
+AC,AC20-11,IN PROGRESS,C20-04,3093,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3093
+AC,AC20-12,TODO,C20-05,3094,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3094
+AC,AC20-13,TODO,C20-05,3095,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3095
+AC,AC20-14,IN PROGRESS,C20-05,3096,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3096
+AC,AC20-15,IN PROGRESS,C20-06,3097,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3097
+AC,AC20-16,IN PROGRESS,C20-06,3098,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3098
+AC,AC20-17,TODO,C20-06,3099,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3099
+AC,AC20-18,TODO,C20-07,3100,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3100
+AC,AC20-19,IN PROGRESS,C20-07,3101,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3101
+AC,AC20-20,TODO,C20-08,3102,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3102
+C,C21-01,IN PROGRESS,G26,3112,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3112
+C,C21-02,IN PROGRESS,G26,3113,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3113
+C,C21-03,IN PROGRESS,G26,3114,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3114
+C,C21-04,IN PROGRESS,G26,3115,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3115
+C,C21-05,IN PROGRESS,G26,3116,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3116
+C,C21-06,IN PROGRESS,G26,3117,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3117
+C,C21-07,TODO,G26,3118,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3118
+C,C21-08,IN PROGRESS,G26,3119,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3119
+AC,AC21-01,TODO,C21-01,3120,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3120
+AC,AC21-02,TODO,C21-01,3121,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3121
+AC,AC21-03,VERIFIED,C21-02,3122,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3122
+AC,AC21-04,VERIFIED,C21-02,3123,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3123
+AC,AC21-05,VERIFIED,C21-02,3124,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3124
+AC,AC21-06,VERIFIED,C21-03,3125,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3125
+AC,AC21-07,VERIFIED,C21-03,3126,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3126
+AC,AC21-08,IN PROGRESS,C21-03,3127,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3127
+AC,AC21-09,IN PROGRESS,C21-04,3128,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3128
+AC,AC21-10,IN PROGRESS,C21-04,3129,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3129
+AC,AC21-11,IN PROGRESS,C21-04,3130,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3130
+AC,AC21-12,TODO,C21-04,3131,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3131
+AC,AC21-13,VERIFIED,C21-05,3132,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3132
+AC,AC21-14,IN PROGRESS,C21-05,3133,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3133
+AC,AC21-15,IN PROGRESS,C21-05,3134,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3134
+AC,AC21-16,VERIFIED,C21-06,3135,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3135
+AC,AC21-17,TODO,C21-06,3136,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3136
+AC,AC21-18,TODO,C21-07,3137,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3137
+AC,AC21-19,TODO,C21-07,3138,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3138
+AC,AC21-20,VERIFIED,C21-08,3139,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3139
+C,C22-01,IN PROGRESS,G15,3149,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3149
+C,C22-02,IN PROGRESS,G15,3150,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3150
+C,C22-03,IN PROGRESS,G15,3151,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3151
+C,C22-04,IN PROGRESS,G15,3152,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3152
+C,C22-05,IN PROGRESS,G15,3153,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3153
+C,C22-06,IN PROGRESS,G15,3154,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3154
+C,C22-07,IN PROGRESS,G15,3155,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3155
+C,C22-08,IN PROGRESS,G15,3156,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3156
+C,C22-09,IN PROGRESS,G30,3157,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3157
+AC,AC22-01,TODO,C22-01,3158,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3158
+AC,AC22-02,TODO,C22-01,3159,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3159
+AC,AC22-03,VERIFIED,C22-02,3160,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3160
+AC,AC22-04,VERIFIED,C22-02,3161,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3161
+AC,AC22-05,VERIFIED,C22-02,3162,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3162
+AC,AC22-06,VERIFIED,C22-03,3163,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3163
+AC,AC22-07,VERIFIED,C22-03,3164,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3164
+AC,AC22-08,IN PROGRESS,C22-03,3165,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3165
+AC,AC22-09,VERIFIED,C22-04,3166,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3166
+AC,AC22-10,VERIFIED,C22-04,3167,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3167
+AC,AC22-11,VERIFIED,C22-05,3168,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3168
+AC,AC22-12,VERIFIED,C22-05,3169,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3169
+AC,AC22-13,VERIFIED,C22-05,3170,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3170
+AC,AC22-14,VERIFIED,C22-06,3171,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3171
+AC,AC22-15,VERIFIED,C22-06,3172,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3172
+AC,AC22-16,VERIFIED,C22-06,3173,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3173
+AC,AC22-17,VERIFIED,C22-07,3174,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3174
+AC,AC22-18,TODO,C22-07,3175,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3175
+AC,AC22-19,IN PROGRESS,C22-08,3176,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3176
+AC,AC22-20,VERIFIED,C22-09,3177,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3177
+C,C23-01,IN PROGRESS,G26,3187,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3187
+C,C23-02,TODO,G26,3188,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3188
+C,C23-03,IN PROGRESS,G26,3189,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3189
+C,C23-04,IN PROGRESS,G26,3190,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3190
+C,C23-05,TODO,G26,3191,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3191
+C,C23-06,IN PROGRESS,G26,3192,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3192
+C,C23-07,TODO,G26,3193,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3193
+AC,AC23-01,TODO,C23-01,3194,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3194
+AC,AC23-02,IN PROGRESS,C23-01,3195,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3195
+AC,AC23-03,IN PROGRESS,C23-01,3196,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3196
+AC,AC23-04,TODO,C23-02,3197,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3197
+AC,AC23-05,IN PROGRESS,C23-02,3198,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3198
+AC,AC23-06,TODO,C23-02,3199,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3199
+AC,AC23-07,TODO,C23-02,3200,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3200
+AC,AC23-08,IN PROGRESS,C23-03,3201,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3201
+AC,AC23-09,IN PROGRESS,C23-03,3202,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3202
+AC,AC23-10,VERIFIED,C23-03,3203,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3203
+AC,AC23-11,TODO,C23-04,3204,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3204
+AC,AC23-12,TODO,C23-04,3205,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3205
+AC,AC23-13,TODO,C23-05,3206,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3206
+AC,AC23-14,IN PROGRESS,C23-05,3207,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3207
+AC,AC23-15,VERIFIED,C23-06,3208,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3208
+AC,AC23-16,TODO,C23-06,3209,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3209
+AC,AC23-17,TODO,C23-06,3210,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3210
+AC,AC23-18,TODO,C23-07,3211,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3211
+AC,AC23-19,TODO,C23-07,3212,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3212
+AC,AC23-20,TODO,C23-07,3213,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3213
+C,C24-01,IN PROGRESS,G25,3223,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3223
+C,C24-02,IN PROGRESS,G25,3224,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3224
+C,C24-03,IN PROGRESS,G25,3225,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3225
+C,C24-04,IN PROGRESS,G18,3226,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3226
+C,C24-05,IN PROGRESS,G15,3227,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3227
+C,C24-06,IN PROGRESS,G29,3228,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3228
+C,C24-07,IN PROGRESS,G25,3229,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3229
+C,C24-08,TODO,G23,3230,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3230
+C,C24-09,TODO,G26,3231,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3231
+AC,AC24-01,IN PROGRESS,C24-01,3232,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3232
+AC,AC24-02,IN PROGRESS,C24-01,3233,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3233
+AC,AC24-03,IN PROGRESS,C24-02,3234,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3234
+AC,AC24-04,IN PROGRESS,C24-02,3235,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3235
+AC,AC24-05,TODO,C24-03,3236,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3236
+AC,AC24-06,TODO,C24-03,3237,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3237
+AC,AC24-07,IN PROGRESS,C24-04,3238,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3238
+AC,AC24-08,TODO,C24-04,3239,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3239
+AC,AC24-09,TODO,C24-04,3240,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3240
+AC,AC24-10,TODO,C24-04,3241,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3241
+AC,AC24-11,IN PROGRESS,C24-05,3242,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3242
+AC,AC24-12,TODO,C24-05,3243,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3243
+AC,AC24-13,VERIFIED,C24-05,3244,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3244
+AC,AC24-14,TODO,C24-06,3245,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3245
+AC,AC24-15,TODO,C24-06,3246,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3246
+AC,AC24-16,TODO,C24-07,3247,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3247
+AC,AC24-17,TODO,C24-07,3248,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3248
+AC,AC24-18,TODO,C24-08,3249,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3249
+AC,AC24-19,TODO,C24-08,3250,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3250
+AC,AC24-20,TODO,C24-09,3251,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3251
+C,C25-01,IN PROGRESS,G30,3261,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3261
+C,C25-02,IN PROGRESS,G30,3262,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3262
+C,C25-03,TODO,G30,3263,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3263
+C,C25-04,IN PROGRESS,G30,3264,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3264
+C,C25-05,TODO,G30,3265,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3265
+C,C25-06,IN PROGRESS,G30,3266,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3266
+C,C25-07,IN PROGRESS,G30,3267,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3267
+C,C25-08,IN PROGRESS,G30,3268,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3268
+C,C25-09,IN PROGRESS,G30,3269,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3269
+AC,AC25-01,TODO,C25-01,3270,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3270
+AC,AC25-02,IN PROGRESS,C25-01,3271,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3271
+AC,AC25-03,IN PROGRESS,C25-02,3272,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3272
+AC,AC25-04,TODO,C25-02,3273,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3273
+AC,AC25-05,TODO,C25-03,3274,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3274
+AC,AC25-06,TODO,C25-03,3275,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3275
+AC,AC25-07,TODO,C25-03,3276,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3276
+AC,AC25-08,TODO,C25-04,3277,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3277
+AC,AC25-09,TODO,C25-04,3278,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3278
+AC,AC25-10,TODO,C25-04,3279,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3279
+AC,AC25-11,TODO,C25-05,3280,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3280
+AC,AC25-12,TODO,C25-05,3281,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3281
+AC,AC25-13,TODO,C25-06,3282,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3282
+AC,AC25-14,IN PROGRESS,C25-06,3283,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3283
+AC,AC25-15,IN PROGRESS,C25-07,3284,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3284
+AC,AC25-16,IN PROGRESS,C25-07,3285,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3285
+AC,AC25-17,IN PROGRESS,C25-08,3286,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3286
+AC,AC25-18,TODO,C25-08,3287,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3287
+AC,AC25-19,IN PROGRESS,C25-09,3288,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3288
+AC,AC25-20,TODO,C25-09,3289,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3289
+C,C26-01,IN PROGRESS,G30,3299,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3299
+C,C26-02,IN PROGRESS,G24,3300,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3300
+C,C26-03,IN PROGRESS,G25,3301,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3301
+C,C26-04,IN PROGRESS,G24,3302,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3302
+C,C26-05,IN PROGRESS,G11,3303,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3303
+C,C26-06,IN PROGRESS,G14 · G29,3304,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3304
+C,C26-07,TODO,G26,3305,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3305
+C,C26-08,IN PROGRESS,G25,3306,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3306
+AC,AC26-01,IN PROGRESS,C26-01,3307,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3307
+AC,AC26-02,TODO,C26-01,3308,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3308
+AC,AC26-03,TODO,C26-02,3309,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3309
+AC,AC26-04,IN PROGRESS,C26-02,3310,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3310
+AC,AC26-05,TODO,C26-02,3311,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3311
+AC,AC26-06,IN PROGRESS,C26-03,3312,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3312
+AC,AC26-07,TODO,C26-03,3313,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3313
+AC,AC26-08,IN PROGRESS,C26-03,3314,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3314
+AC,AC26-09,TODO,C26-03,3315,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3315
+AC,AC26-10,TODO,C26-04,3316,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3316
+AC,AC26-11,TODO,C26-04,3317,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3317
+AC,AC26-12,IN PROGRESS,C26-04,3318,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3318
+AC,AC26-13,IN PROGRESS,C26-05,3319,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3319
+AC,AC26-14,IN PROGRESS,C26-05,3320,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3320
+AC,AC26-15,TODO,C26-06,3321,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3321
+AC,AC26-16,TODO,C26-06,3322,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3322
+AC,AC26-17,TODO,C26-07,3323,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3323
+AC,AC26-18,TODO,C26-07,3324,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3324
+AC,AC26-19,TODO,C26-08,3325,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3325
+AC,AC26-20,IN PROGRESS,C26-08,3326,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3326
+V,V01,VERIFIED,AC05-03,3336,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3336
+V,V02,IN PROGRESS,AC05-03,3337,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3337
+V,V03,VERIFIED,AC07-13,3338,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3338
+V,V04,VERIFIED,AC07-11,3339,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3339
+V,V05,VERIFIED,AC06-02,3340,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3340
+V,V06,VERIFIED,AC07-06,3341,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3341
+V,V07,VERIFIED,AC15-04,3342,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3342
+V,V08,VERIFIED,AC15-03,3343,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3343
+V,V09,VERIFIED,AC09-39,3344,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3344
+V,V10,VERIFIED,AC09-13,3345,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3345
+V,V11,VERIFIED,AC09-45,3346,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3346
+V,V12,IN PROGRESS,AC20-03,3347,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3347
+V,V13,VERIFIED,AC11-13,3348,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3348
+V,V14,IN PROGRESS,AC13-05,3349,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3349
+V,V15,VERIFIED,AC17-04,3350,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3350
+V,V16,IN PROGRESS,AC17-01,3351,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3351
+V,V17,IN PROGRESS,AC19-08,3352,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3352
+V,V18,IN PROGRESS,AC16-04,3353,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3353
+V,V19,IN PROGRESS,AC16-17,3354,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3354
+V,V20,IN PROGRESS,AC17-16,3355,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3355
+V,V21,IN PROGRESS,AC17-17,3356,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3356
+V,V22,TODO,AC22-12,3357,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3357
+V,V23,IN PROGRESS,AC22-14,3358,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3358
+V,V24,VERIFIED,AC22-15,3359,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3359
+V,V25,VERIFIED,AC05-19,3360,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3360
+V,V26,VERIFIED,AC23-15,3361,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3361
+V,V27,VERIFIED,AC14-12,3362,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3362
+V,V28,TODO,AC21-15,3363,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3363
+V,V29,TODO,AC24-11,3364,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3364
+V,V30,TODO,AC26-08,3365,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3365
+V,V31,IN PROGRESS,AC26-01,3366,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3366
+V,V32,IN PROGRESS,AC16-14,3367,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3367
+V,V33,IN PROGRESS,AC26-06,3368,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3368
+V,V34,IN PROGRESS,AC16-16,3369,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3369
+V,V35,IN PROGRESS,AC16-13,3370,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3370
+V,V36,VERIFIED,AC19-06,3371,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3371
+V,V37,IN PROGRESS,AC22-11,3372,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3372
+V,V38,IN PROGRESS,AC21-12,3373,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3373
+V,V39,IN PROGRESS,AC16-11,3374,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3374
+V,V40,IN PROGRESS,AC22-14,3375,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3375
+V,V41,VERIFIED,AC17-11,3376,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3376
+V,V42,IN PROGRESS,AC17-15,3377,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3377
+V,V43,VERIFIED,AC16-15,3378,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3378
+V,V44,VERIFIED,AC17-10,3379,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3379
+V,V45,VERIFIED,AC05-06,3380,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3380
+V,V46,IN PROGRESS,AC09-34,3381,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3381
+V,V47,VERIFIED,AC21-14,3382,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3382
+V,V48,IN PROGRESS,AC24-04,3383,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3383
+V,V49,IN PROGRESS,AC16-19,3384,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3384
+V,V50,IN PROGRESS,AC26-08,3385,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3385
+percorso,A,IN PROGRESS,A · Conversazione,3393,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3393
+percorso,B,IN PROGRESS,B · Ricevuta persa,3394,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3394
+percorso,C,IMPLEMENTED,C · Avviso unico,3395,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3395
+percorso,D,IN PROGRESS,D · Memoria,3396,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3396
+percorso,E,IN PROGRESS,E · Piano,3397,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3397
+percorso,F,IMPLEMENTED,F · Costo,3398,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3398
+percorso,G,IN PROGRESS,G · Recupero,3399,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3399
+percorso,H,IN PROGRESS,H · Dati e destinatario,3400,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3400
+percorso,I,IN PROGRESS,I · Qualità e risorse,3401,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3401
+K,K01,VERIFIED,Identità e ammissione,3512,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3512
+K,K02,IN PROGRESS,Busta della fonte,3513,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3513
+K,K03,VERIFIED,Proposta e scrittura,3514,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3514
+K,K04,VERIFIED,Lettura per scopo,3515,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3515
+K,K05,VERIFIED,Tempo e sovrapposizioni,3516,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3516
+K,K06,VERIFIED,Prove e indipendenza,3517,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3517
+K,K07,VERIFIED,Concorrenza e ripetizione,3518,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3518
+K,K08,VERIFIED,Dipendenze e copie,3519,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3519
+K,K09,VERIFIED,Ritiro,3520,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3520
+K,K10,IN PROGRESS,Spiegazione e diagnosi,3521,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3521
+K,K11,IN PROGRESS,Paginazione e sincronizzazione,3522,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3522
+K,K12,IN PROGRESS,Ripresa,3523,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3523
+K,K13,IN PROGRESS,Dichiarare la semantica alla configurazione,3529,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3529
+K,K14,VERIFIED,Identità del contributo,3530,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3530
+K,K15,VERIFIED,Ingresso strutturato dai Mondi,3531,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3531
+K,K16,IN PROGRESS,Ingresso dalla chat,3532,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3532
+K,K17,VERIFIED,Ingresso dalla Timeline,3533,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3533
+K,K18,VERIFIED,Algebra dei valori,3534,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3534
+K,K19,VERIFIED,Riconciliare prima di aggregare,3535,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3535
+K,K20,VERIFIED,Risposta interna minima,3536,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3536
+K,K21,VERIFIED,Ammissione progressiva e ritiro,3537,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3537
+K,K22,VERIFIED,Arresto delle catene,3538,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3538
+K,K23,VERIFIED,Risoluzione della definizione,3544,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3544
+K,K24,VERIFIED,Validazione prima del calcolo,3545,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3545
+K,K25,VERIFIED,Calcoli e campi derivati,3546,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3546
+K,K26,VERIFIED,Evoluzione dello schema,3547,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3547
+K,K27,VERIFIED,Chiavi e stati,3553,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3553
+K,K28,VERIFIED,Generare e giudicare candidati,3554,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3554
+K,K29,IN PROGRESS,Accettazione consistente,3555,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3555
+K,K30,IN PROGRESS,Separazione e propagazione,3556,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3556
+K,K31,VERIFIED,Coordinate di una lettura,3562,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3562
+K,K32,VERIFIED,Applicare il risolutore competente,3563,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3563
+K,K33,VERIFIED,Rettificare un tratto,3564,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3564
+K,K34,VERIFIED,Invalidare la regione effettivamente toccata,3565,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3565
+K,K35,IN PROGRESS,Preparazione della popolazione,3571,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3571
+K,K36,VERIFIED,Riprodurre il caso verticale delle fasce,3572,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3572
+K,K37,IN PROGRESS,Tenere separato il confronto E2,3573,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3573
+K,K38,IN PROGRESS,Qualificazione per famiglia,3574,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3574
+K,K39,IN PROGRESS,"Separare inventario, dettaglio e spiegazione",3580,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3580
+K,K40,VERIFIED,"Ricerca, ordinamento e scala",3581,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3581
+K,K41,VERIFIED,Modifica singola e operazioni estese,3582,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3582
+K,K42,IN PROGRESS,Stati dell’interfaccia e accessibilità,3583,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3583
+K,K43,VERIFIED,Comporre un candidato da tre tipi di ingresso,3589,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3589
+K,K44,VERIFIED,"Classificazione, autorizzazione e destinazione",3590,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3590
+K,K45,VERIFIED,Scrittura e rilettura senza copie concorrenti,3591,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3591
+K,K46,IN PROGRESS,Instradare una lettura per domanda,3592,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3592
+K,K47,IN PROGRESS,Avanzamento di una serie di attività,3593,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3593
+K,K48,VERIFIED,Dal risultato al consumatore,3594,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3594
+PK,PK01,VERIFIED,K01–03,3604,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3604
+PK,PK02,VERIFIED,"K02, K04",3605,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3605
+PK,PK03,VERIFIED,"K02, K06",3606,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3606
+PK,PK04,VERIFIED,K04–06,3607,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3607
+PK,PK05,VERIFIED,"K06, K09",3608,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3608
+PK,PK06,VERIFIED,K03–05,3609,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3609
+PK,PK07,VERIFIED,"K04, K06, K09",3610,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3610
+PK,PK08,VERIFIED,K08–10,3611,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3611
+PK,PK09,VERIFIED,"K01, K03",3612,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3612
+PK,PK10,VERIFIED,"K03, K05",3613,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3613
+PK,PK11,VERIFIED,K04–05,3614,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3614
+PK,PK12,VERIFIED,"K05, K07",3615,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3615
+PK,PK13,VERIFIED,"K04–05, K09",3616,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3616
+PK,PK14,VERIFIED,K06,3617,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3617
+PK,PK15,VERIFIED,"K03, K09",3618,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3618
+PK,PK16,VERIFIED,"K01, K04",3619,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3619
+PK,PK17,VERIFIED,K05,3620,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3620
+PK,PK18,VERIFIED,K04–05,3621,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3621
+PK,PK19,VERIFIED,"K01, K04",3622,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3622
+PK,PK20,VERIFIED,K02–05,3623,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3623
+PK,PK21,VERIFIED,"K04, K07",3624,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3624
+PK,PK22,VERIFIED,"K07, K11",3625,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3625
+PK,PK23,VERIFIED,"K04, K08",3626,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3626
+PK,PK24,VERIFIED,"K06, K09",3627,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3627
+PK,PK25,VERIFIED,"K04, K08–09",3628,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3628
+PK,PK26,VERIFIED,K11,3629,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3629
+PK,PK27,VERIFIED,"K01, K10",3630,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3630
+PK,PK28,VERIFIED,K07–09,3631,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3631
+PK,PK29,VERIFIED,K12,3632,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3632
+PK,PK30,VERIFIED,"K01, K04, K09",3633,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3633
+PK,PK31,VERIFIED,"K09–10, K12",3634,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3634
+PK,PK32,VERIFIED,"K06, K08–09",3635,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3635
+PK,PK33,VERIFIED,"K02, K04, K12",3636,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3636
+PK,PK34,VERIFIED,K13–15,3642,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3642
+PK,PK35,VERIFIED,K13/18,3643,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3643
+PK,PK36,VERIFIED,K18,3644,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3644
+PK,PK37,VERIFIED,K14/15,3645,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3645
+PK,PK38,VERIFIED,K15/18,3646,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3646
+PK,PK39,VERIFIED,K14/15,3647,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3647
+PK,PK40,VERIFIED,K15/18,3648,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3648
+PK,PK41,VERIFIED,K13/15/17,3649,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3649
+PK,PK42,VERIFIED,K15/17,3650,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3650
+PK,PK43,VERIFIED,K15/18,3651,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3651
+PK,PK44,VERIFIED,K13/21,3652,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3652
+PK,PK45,VERIFIED,K13/18,3653,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3653
+PK,PK46,VERIFIED,K18/20,3654,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3654
+PK,PK47,VERIFIED,K14/19/20,3655,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3655
+PK,PK48,VERIFIED,K16/19,3656,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3656
+PK,PK49,VERIFIED,K16/22,3657,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3657
+PK,PK50,VERIFIED,K14/16,3658,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3658
+PK,PK51,VERIFIED,K17/18,3659,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3659
+PK,PK52,VERIFIED,K17/18,3660,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3660
+PK,PK53,VERIFIED,K17/20,3661,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3661
+PK,PK54,VERIFIED,K17,3662,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3662
+PK,PK55,VERIFIED,K17/18,3663,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3663
+PK,PK56,VERIFIED,K17,3664,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3664
+PK,PK57,VERIFIED,K17/19,3665,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3665
+PK,PK58,VERIFIED,K18/19,3666,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3666
+PK,PK59,VERIFIED,K19,3667,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3667
+PK,PK60,VERIFIED,K14/19,3668,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3668
+PK,PK61,VERIFIED,K14/22,3669,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3669
+PK,PK62,VERIFIED,K20/21,3670,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3670
+PK,PK63,VERIFIED,K15/21,3671,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3671
+PK,PK64,VERIFIED,K13/21,3672,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3672
+PK,PK65,VERIFIED,K16/21,3673,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3673
+PK,PK66,VERIFIED,K22,3674,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3674
+PK,PK67,VERIFIED,K13/21,3675,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3675
+PK,PK68,VERIFIED,K21/22,3676,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3676
+PK,PK69,VERIFIED,K13–15/21,3677,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3677
+PK,PK70,VERIFIED,K23,3683,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3683
+PK,PK71,VERIFIED,K23/26,3684,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3684
+PK,PK72,VERIFIED,K24,3685,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3685
+PK,PK73,VERIFIED,K24,3686,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3686
+PK,PK74,VERIFIED,K24,3687,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3687
+PK,PK75,VERIFIED,K24/25,3688,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3688
+PK,PK76,VERIFIED,K26,3689,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3689
+PK,PK77,VERIFIED,K25,3690,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3690
+PK,PK78,VERIFIED,K25,3691,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3691
+PK,PK79,VERIFIED,K23/26,3692,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3692
+PK,PK80,VERIFIED,K27/28,3693,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3693
+PK,PK81,VERIFIED,K28,3694,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3694
+PK,PK82,VERIFIED,K27,3695,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3695
+PK,PK83,VERIFIED,K27/28,3696,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3696
+PK,PK84,VERIFIED,K27,3697,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3697
+PK,PK85,VERIFIED,K28,3698,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3698
+PK,PK86,VERIFIED,K29,3699,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3699
+PK,PK87,VERIFIED,K30,3700,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3700
+PK,PK88,VERIFIED,K30,3701,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3701
+PK,PK89,VERIFIED,K29/30,3702,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3702
+PK,PK90,VERIFIED,K31/33,3703,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3703
+PK,PK91,VERIFIED,K33,3704,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3704
+PK,PK92,VERIFIED,K31/34,3705,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3705
+PK,PK93,VERIFIED,K32,3706,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3706
+PK,PK94,VERIFIED,K32,3707,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3707
+PK,PK95,VERIFIED,K32,3708,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3708
+PK,PK96,VERIFIED,K32,3709,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3709
+PK,PK97,VERIFIED,K31,3710,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3710
+PK,PK98,VERIFIED,K34,3711,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3711
+PK,PK99,VERIFIED,K31/34,3712,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3712
+PK,PK100,VERIFIED,K35,3718,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3718
+PK,PK101,VERIFIED,K35,3719,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3719
+PK,PK102,VERIFIED,K36,3720,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3720
+PK,PK103,VERIFIED,K36,3721,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3721
+PK,PK104,VERIFIED,K36,3722,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3722
+PK,PK105,VERIFIED,K36,3723,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3723
+PK,PK106,VERIFIED,K36,3724,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3724
+PK,PK107,VERIFIED,K37,3725,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3725
+PK,PK108,VERIFIED,K35/37,3726,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3726
+PK,PK109,VERIFIED,K38,3727,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3727
+PK,PK110,VERIFIED,K39,3728,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3728
+PK,PK111,VERIFIED,K40,3729,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3729
+PK,PK112,IN PROGRESS,K40,3730,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3730
+PK,PK113,VERIFIED,K40,3731,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3731
+PK,PK114,VERIFIED,K41,3732,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3732
+PK,PK115,TODO,K41,3733,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3733
+PK,PK116,VERIFIED,K41,3734,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3734
+PK,PK117,VERIFIED,K41,3735,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3735
+PK,PK118,VERIFIED,K42,3736,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3736
+PK,PK119,VERIFIED,K42,3737,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3737
+PK,PK120,VERIFIED,K43–44,3743,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3743
+PK,PK121,VERIFIED,K43–45,3744,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3744
+PK,PK122,VERIFIED,K43–45,3745,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3745
+PK,PK123,VERIFIED,K45,3746,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3746
+PK,PK124,VERIFIED,K45,3747,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3747
+PK,PK125,VERIFIED,K45/47,3748,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3748
+PK,PK126,VERIFIED,K45,3749,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3749
+PK,PK127,VERIFIED,K46,3750,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3750
+PK,PK128,VERIFIED,K47,3751,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3751
+PK,PK129,VERIFIED,K47,3752,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3752
+PK,PK130,VERIFIED,K47,3753,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3753
+PK,PK131,VERIFIED,K46–47,3754,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3754
+PK,PK132,VERIFIED,K47,3755,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3755
+PK,PK133,VERIFIED,K47–48,3756,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3756
+PK,PK134,VERIFIED,K48,3757,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3757
+PK,PK135,VERIFIED,K48,3758,https://github.com/MattiaRubino/dante/blob/a0034327860ef29f3d78f7f1b5760a9e055f7a44/docs/workstreams/44-implementation-plan/registro.md#L3758
