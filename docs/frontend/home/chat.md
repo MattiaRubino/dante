@@ -126,6 +126,8 @@ Dopo la proposta per una routine o un evento ricorrente puoi chiedere «Perché 
 
 «Cosa ricordi delle mie preferenze?» riepiloga le attività. Per consultare una serie chiedi «Preferenze per la serie …». Se chiedi solo la durata, Dante mostra la durata. Subito dopo la risposta puoi chiedere «Perché 30 minuti?». Se ha usato il valore di questa settimana, risponde «Per questa settimana hai indicato 30 minuti». La regola di base resta nel Profilo. Se avevi già indicato tu i minuti nella richiesta di un nuovo orario, Dante non li attribuisce alla preferenza salvata. Se la prova viene meno, il motivo non è più disponibile.
 
+Puoi indicare il giorno ricorrente e l’orario prima dell’azione, per esempio «Ogni martedì alle 07:25 mi sveglio». Dopo una risposta basata su quel dato puoi chiedere «Perché alle 7:25?». Dante ricontrolla l’orario del martedì. Se lo hai cambiato, non attribuisce il nuovo orario alla vecchia risposta. Se elimini la chat di origine, una nuova domanda può ancora usare il valore salvato nel Profilo.
+
 <a id="piano-condizionato"></a>
 
 ## Pianificare conservando un orario

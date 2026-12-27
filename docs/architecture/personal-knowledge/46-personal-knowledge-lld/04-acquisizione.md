@@ -106,6 +106,8 @@ Usare i [contratti linguistici della regia](../../ai/43-low-level-design/regia-m
 
 Nel percorso locale per le preferenze, verificare la dichiarazione intera sia con durata prima della fascia sia nell’ordine inverso. Allineare ruolo, posizione, citazione originale e revisione. Conservare il legame fra regola ed eventuale eccezione. Una domanda, una citazione esterna o una condizione rimasta senza interpretazione non autorizzano il salvataggio. La [prova IT/EN](../../../workstreams/44-implementation-plan/registro.md#preferenze-verificabili) riguarda questa grammatica e non qualifica un interprete di testo libero.
 
+Per [gli orari abituali](../../../workstreams/44-implementation-plan/registro.md#verifica-riletture) ammettere anche l’orario anticipato rispetto all’azione e il contesto anticipato nelle domande. Verificare l’intera frase, la prima persona, la precisione dell’ora e la ricorrenza. Un giorno isolato, due ambiti inconciliabili, una condizione non interpretata o un orario ambiguo non autorizzano la nuova scrittura. Il lettore delle vecchie dichiarazioni conserva la grammatica originaria.
+
 La regia H06/H07 propone segmenti con riferimento al turno originale, posizione sul testo effettivo, soggetto, modalità linguistica, intervallo, correzioni, negazioni e possibili bersagli autorizzati. Verificare che gli ancoraggi appartengano alla revisione corrente. Un ordine, una dichiarazione e un esempio possono condividere il turno. Una subordinata può limitare il significato di più azioni.
 
 | Esito della classificazione | Destino |
