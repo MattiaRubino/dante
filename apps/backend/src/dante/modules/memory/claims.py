@@ -139,7 +139,9 @@ def literal(segment: Segment, role: Role, token: str) -> Anchor:
     return Anchor(segment=segment.ref, role=role, quote=matches[0][0])
 
 
-def preference_profile(turn: Intake, base: re.Match[str], extra: str | None) -> Profile | None:
+def preference_profile(
+    turn: Intake, base: re.Match[str], extra: re.Match[str] | None
+) -> Profile | None:
     if len(turn.segments) != 1 + int(extra is not None):
         return None
     primary = turn.segments[0]
@@ -169,17 +171,20 @@ def preference_profile(turn: Intake, base: re.Match[str], extra: str | None) -> 
         links = []
         if extra:
             second = turn.segments[1]
-            italian = "questa" in second.text.casefold()
+            evidence: list[tuple[Role, str]] = [
+                ("validity", extra["validity"]),
+                ("attitude", extra["attitude"]),
+            ]
+            if extra["amount"]:
+                evidence.append(("duration", extra["amount"]))
+            if extra["period"]:
+                evidence.append(("period", extra["period"]))
             claims.append(
                 Claim(
                     local="b",
                     kind="preference",
                     act="declare",
-                    anchors=(
-                        literal(second, "validity", "questa settimana" if italian else "this week"),
-                        literal(second, "attitude", "preferisco" if italian else "i prefer"),
-                        literal(second, "period", extra),
-                    ),
+                    anchors=tuple(literal(second, role, value) for role, value in evidence),
                 )
             )
             links.append(Link.model_validate({"from": "b", "to": "a", "relation": "exception_to"}))

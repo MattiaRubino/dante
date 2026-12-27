@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from uuid import UUID
 
 from ..contracts.bounded_json import Bounds
+from . import preference_language as forms
 from . import turn_policy as native
 from .interpretation import (
     Answer,
@@ -186,18 +187,27 @@ _DIRECTIVE = (
     r"(?:(?P<directive>ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[:,]? )?"
 )
 _ATTITUDE = r"(?P<attitude>preferisco|i (?:always )?prefer|la mia preferenza è|my preference is)"
-_AMOUNT = r"(?P<duration>(?:[0-9]{1,4} (?:minuti|minutes|min)|mezz['\u2019]ora|half an hour|un['\u2019]ora|an hour))"
-_PERIOD = r"(?P<period>al mattino|la mattina|di mattina|nel pomeriggio|al pomeriggio|la sera|di sera|in the (?:morning|afternoon|evening)|mornings|afternoons|evenings)"
-_WEEK = r"(?P<validity>questa settimana(?: però)?|this week(?: however)?)"
+_AMOUNT = rf"(?P<duration>{forms.BLOCK}{forms.AMOUNT})"
+_PERIOD = r"(?P<period>al mattino|la mattina|di mattina|nel pomeriggio|il pomeriggio|al pomeriggio|la sera|di sera|in the (?:morning|afternoon|evening)|mornings|afternoons|evenings)"
+_SCOPE = rf"(?P<validity>{forms.VALIDITY})"
+_IN_TARGET = re.compile(rf"\b(?:{forms.VALIDITY}|{forms.AMOUNT}|{_PERIOD})\b", re.I)
+_ORDERS = forms.preference_orders(_AMOUNT, _PERIOD)
+_SUBJECT = rf"(?:per|for) (?P<target>{_NAME})"
+# Without a comma, a trailing date might be part of the name. Never
+# reinterpret such a title as a shorter, different activity.
 _PREFERENCES = tuple(
-    re.compile(rf"{_DIRECTIVE}{_ATTITUDE} {order} (?:per|for) (?P<target>{_NAME})", re.I)
-    for order in (
-        rf"{_AMOUNT}(?: {_PERIOD})?",
-        rf"{_PERIOD}(?: (?:per |for )?{_AMOUNT})?",
+    re.compile(_DIRECTIVE + clause, re.I)
+    for order in _ORDERS
+    for clause in (
+        rf"(?:{_SCOPE},? )?{_ATTITUDE} {order} {_SUBJECT}",
+        rf"{_ATTITUDE} {order} {_SCOPE} {_SUBJECT}",
+        rf"{_ATTITUDE} {order} {_SUBJECT}, {_SCOPE}",
     )
 )
-_EXCEPTION = re.compile(rf"{_WEEK} (?P<attitude>preferisco|i prefer) {_PERIOD}", re.I)
-_PREFERENCE_START = re.compile(rf"{_DIRECTIVE}{_ATTITUDE} (?:{_PERIOD}\b|{_AMOUNT}\b|[0-9])", re.I)
+_EXCEPTIONS = tuple(re.compile(forms.EXCEPTION + order, re.I) for order in _ORDERS)
+_PREFERENCE_START = re.compile(
+    rf"{_DIRECTIVE}(?:{_SCOPE},? )?{_ATTITUDE} (?:{_PERIOD}\b|{_AMOUNT}\b|[0-9])", re.I
+)
 _MASK = {
     "day": "[day]",
     "duration": "[amount] minutes",
@@ -213,7 +223,13 @@ _MASK = {
 
 def _pieces(m: re.Match[str], start: int, scope: str) -> list[Piece]:
     return [
-        Piece(k, scope, start + m.start(k), v, _MASK.get(k, v))
+        Piece(
+            k,
+            scope,
+            start + m.start(k),
+            v,
+            "[validity]" if k == "validity" and scope == "base" else _MASK.get(k, v),
+        )
         for k, v in m.groupdict().items()
         if v is not None
     ]
@@ -232,16 +248,17 @@ def _question(text: str, start: int) -> list[Piece]:
 def _preference(
     text: str, start: int, tail: list[Segment], it: bool
 ) -> tuple[list[Piece], str] | None:
-    if len(tail) > 1:
+    if len(tail) > 1 or len(text) > 350:
         return None
     match = next((m for pattern in _PREFERENCES if (m := pattern.fullmatch(text))), None)
-    if not match or qualified(match["target"]):
+    if not match or qualified(match["target"]) or _IN_TARGET.search(match["target"]):
         return None
     pieces = _pieces(match, start, "base")
     canonical = " ".join(
         x
         for x in (
             match["directive"],
+            match["validity"],
             "Per" if it else "For",
             match["target"],
             "preferisco" if it else "I prefer",
@@ -255,8 +272,10 @@ def _preference(
         # target, unconsumed qualifier or change of act is never implicit.
         s = tail[0]
         clause = s.text.strip(" \t\r\n.!;")
-        extra = _EXCEPTION.fullmatch(clause)
-        if not extra or not match["period"]:
+        extra = next((m for pattern in _EXCEPTIONS if (m := pattern.fullmatch(clause))), None)
+        if not extra or match["validity"]:
+            return None
+        if any(extra[key] and not match[key] for key in ("duration", "period")):
             return None
         pieces.extend(_pieces(extra, s.start + s.text.find(clause), "weekly"))
         canonical += ". " + clause

@@ -685,6 +685,14 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
             "move-en",
             "memory-en",
             "exception",
+            "combined",
+            "combined-en",
+            "duration",
+            "duration-en",
+            "weekly",
+            "weekly-en",
+            "future",
+            "future-en",
             "exception-en",
             "remember",
             "remember-en",
@@ -970,6 +978,10 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
             "Trova 45 minuti di fila domani dalle 15 alle 18 solo se il laboratorio apre",
             "Find 35 consecutive minutes tomorrow from 3 pm to 6 pm. Only if the workshop is closed.",
             "Preferisco 45 minuti per Ceramica se non piove.",
+            "Preferisco la sera per Ceramica, da domani se possibile.",
+            "Da lunedì preferisco blocchi da 25 minuti per Ceramica, da martedì.",
+            "I prefer sessions of 40 minutes from Monday for Ceramica unless late.",
+            "This week I prefer one minute for Ceramica. Do not save it.",
             "Ho una richiesta. Preferisco la sera per Ceramica. Questa settimana preferisco la mattina se posso.",
             "I have a request. Find 35 consecutive minutes tomorrow from 3 pm to 6 pm. Only if free.",
             "Ho una richiesta. Puoi spostare soltanto Restauro del 2090-03-07 alle 14:30? A condizione che non piova.",
@@ -1076,7 +1088,24 @@ async def test_structured_delivery(
         ),
     }
     query, kind, roles = queries.get(case, queries["memory"])
-    linked_success = case in {"exception", "remember", "correct"}
+    scoped = case in {"weekly", "future"}
+    scope = ""
+    if scoped:
+        scope = (
+            ("This week" if en else "Questa settimana")
+            if case == "weekly"
+            else (f"Starting {NEXT}" if en else f"Dal {NEXT}")
+        )
+        if en:
+            query = f"{query}, {scope}"
+            roles += " validity"
+        elif case == "weekly":
+            query = f"Preferisco 45 minuti la sera {scope} per Ceramica"
+            roles = "attitude duration period validity target"
+        else:
+            query = f"{scope}, {query}"
+            roles = "validity " + roles
+    linked_success = case in {"exception", "remember", "correct", "combined", "duration"}
     linked = linked_success or case in {"inverse", "misbound", "no-link", "transferred", "demoted"}
     instructed = case in {"remember", "transferred", "correct", "demoted"}
     if linked:
@@ -1086,6 +1115,21 @@ async def test_structured_delivery(
             else "Preferisco la sera per 45 minuti per Ceramica. Questa settimana però preferisco la mattina."
         )
         roles = "attitude period duration target validity attitude period"
+        if case in {"duration", "combined"}:
+            temporary = "30 minutes" if en else "30 minuti"
+            roles = "attitude period duration target validity attitude duration"
+            if case == "combined":
+                temporary = (
+                    "sessions of 30 minutes and mornings"
+                    if en
+                    else "blocchi da 30 minuti e la mattina"
+                )
+                roles += " period"
+            query = (
+                query.split(". ")[0]
+                + (". This week I prefer " if en else ". Questa settimana preferisco ")
+                + temporary
+            )
         if instructed:
             prefix = (
                 ("Update: " if en else "Correggi: ")
@@ -1177,6 +1221,8 @@ async def test_structured_delivery(
                 "Ceramica",
                 "11:30",
                 "45",
+                "30 minuti",
+                "30 minutes",
                 "pranzo",
                 "martedì",
                 "lunch",
@@ -1447,18 +1493,24 @@ async def test_structured_delivery(
             elif linked_success:
                 (entry,) = after.entries
                 assert entry.target == target
-                assert len(entry.fields) == 3
+                minutes_changed = case in {"duration", "combined"}
+                period_changed = case != "duration"
+                wanted = {
+                    ("minutes", False, 45, not minutes_changed),
+                    ("period", False, "evening", not period_changed),
+                }
+                if minutes_changed:
+                    wanted.add(("minutes", True, 30, True))
+                if period_changed:
+                    wanted.add(("period", True, "morning", True))
+                assert len(entry.fields) == len(wanted)
                 assert {
                     (f.dimension, f.weekly, f.minutes or f.period, f.effective)
                     for f in entry.fields
-                } == {
-                    ("minutes", False, 45, True),
-                    ("period", False, "evening", False),
-                    ("period", True, "morning", True),
-                }
+                } == wanted
                 assert after.generation == before.generation + 1
                 assert not row.timeline_action
-            elif case == "memory":
+            elif case == "memory" or scoped:
                 assert after.entries, answer
                 (entry,) = after.entries
                 assert entry.target == target
@@ -1466,6 +1518,19 @@ async def test_structured_delivery(
                     "minutes": 45,
                     "period": "evening",
                 }
+                assert not row.timeline_action
+                assert len(entry.fields) == 2
+                for field in entry.fields:
+                    assert field.weekly == (case == "weekly")
+                    assert field.pending == (case == "future")
+                    assert field.effective == (case != "future")
+                    if case == "future":
+                        from dante.platform.time import local_day_utc_bounds
+
+                        assert (
+                            field.since
+                            == local_day_utc_bounds(NEXT, scene.ctx.effective_zone_id)[0]
+                        )
             elif case == "race":
                 assert [f.minutes for e in after.entries for f in e.fields] == [25]
             else:
@@ -1473,19 +1538,29 @@ async def test_structured_delivery(
                 assert not row.timeline_action
                 assert not row.availability_receipt
                 assert rolled_back == (case == "rollback")
-        if linked_success:
+        if linked_success or scoped:
             native = (
-                "For Ceramica I prefer 45 minutes in the evening. This week I prefer mornings"
+                "For Ceramica I prefer 45 minutes in the evening"
                 if en
-                else "Per Ceramica preferisco 45 minuti la sera. Questa settimana preferisco la mattina"
+                else "Per Ceramica preferisco 45 minuti la sera"
             )
+            if scoped:
+                native += ", " + scope
+            elif case == "combined":
+                native += (
+                    ". This week I prefer mornings for half an hour"
+                    if en
+                    else ". Questa settimana preferisco la mattina per mezz'ora"
+                )
+            else:
+                native += ". " + query.split(". ", 1)[1]
             native_receipt, _ = await exchange_turn(
                 other, message(native).model_copy(update={"language": language})
             )
             assert native_receipt.turn != receipt.turn
             assert (await profile(other)).entries == after.entries
             assert len(packets) == 1
-        if (case == "memory" or linked_success) and not live:
+        if (case == "memory" or linked_success or scoped) and not live:
             # D1 applies to the validated source even after its transcript disappears.
             page = (await client.post("chat/window", json={"id": str(cmd.id)})).json()
             removed = await client.post(

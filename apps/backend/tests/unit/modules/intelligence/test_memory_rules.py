@@ -305,6 +305,23 @@ def test_calendar_memory_pair_is_grounded_in_two_independent_directives() -> Non
         assert pair.memory == memory
         assert pair.request.day == (START + DAY).date()
         assert pair.request.title == "English"
+    for separator in (". ", "; ", " and "):
+        linked = f"{memory}; This week I prefer 30 minutes"
+        for text in (agenda + separator + linked, linked + separator + agenda):
+            pair = paired(text, START, "Europe/Rome")
+            assert pair
+            assert pair.memory == linked
+            claim = ActivityClaim.from_source(source(pair.memory))
+            assert claim
+            assert [(f.weekly, f.minutes) for f in claim.fields] == [(False, 45), (True, 30)]
+    for text in (
+        f"{memory}. {agenda}. This week I prefer 30 minutes",
+        f"{agenda}. {memory}. This week I prefer 30 minutes if free",
+        f"{agenda}. {memory}. This week I prefer 30 minutes. Do not save.",
+        f"{agenda}. {memory}. Remember that for English I prefer mornings",
+        f"{agenda}. {memory}. This week I prefer 30 minutes for Swimming",
+    ):
+        assert paired(text, START, "Europe/Rome") is None
     for text in (
         f"Translate {agenda}. {memory}",
         f"{agenda}. «{memory}»",
@@ -1826,3 +1843,107 @@ def test_compound_habit_full_scope_and_source_integrity() -> None:
         " For example, I get up at 8 am",
     ):
         assert not habits.bundle(first + "." + extra)
+
+
+@pytest.mark.parametrize(
+    ("base", "weekly", "minutes", "period"),
+    [
+        ("Per Danza preferisco 45 minuti la sera", "Questa settimana preferisco 1 min", 1, None),
+        (
+            "For A2 I prefer evenings for 45 minutes",
+            "This week I prefer half an hour in the afternoon",
+            30,
+            "afternoon",
+        ),
+        (
+            "Per Teatro preferisco la sera per 45 minuti",
+            "Questa settimana però preferisco la mattina per un\u2019ora",
+            60,
+            "morning",
+        ),
+        (
+            "For Vela I prefer 45 minutes in the evening",
+            "This week however I prefer mornings for 1440 minutes",
+            1440,
+            "morning",
+        ),
+    ],
+)
+def test_weekly_overrides_are_atomic_across_dimensions(
+    base: str, weekly: str, minutes: int, period: str | None
+) -> None:
+    turn = source(f"{base}. {weekly}.")
+    claim = ActivityClaim.from_source(turn)
+    assert claim
+    assert claim.week_end == expiry(START, "Europe/Rome")
+    expected = {(False, "minutes"): 45, (False, "period"): "evening", (True, "minutes"): minutes}
+    if period:
+        expected[True, "period"] = period
+    assert {(f.weekly, f.dimension): f.minutes or f.period for f in claim.fields} == expected
+    profile = anchored(turn)
+    assert profile
+    assert profile.grounded(turn)
+    assert {a.role for a in profile.claims[1].anchors} == {"validity", "attitude", "duration"} | (
+        {"period"} if period else set()
+    )
+    cmd = MemoryChange(
+        request=uuid7(),
+        action="EDIT",
+        target=uuid7(),
+        expected=uuid7(),
+        changes=claim.fields,
+        week_end=claim.week_end,
+        zone=turn.zone,
+    )
+    assert claim.permits(cmd)
+    for n in range(len(claim.fields)):
+        assert not claim.permits(
+            cmd.model_copy(update={"changes": claim.fields[:n] + claim.fields[n + 1 :]})
+        )
+    for suffix in (" se possibile", " unless late", ". Forget it", " domani", " for 20 minutes"):
+        assert not ActivityClaim.from_source(source(f"{base}. {weekly}{suffix}"))
+
+
+@pytest.mark.parametrize(
+    ("text", "minutes"),
+    [
+        ("Da lunedì preferisco studiare Canto per 30 minuti", 30),
+        ("Da lunedì preferisco fare Canto per un minuto", 1),
+        ("From Monday I prefer doing Canto for half an hour", 30),
+        ("From Monday I prefer studying Canto for sessions of 42 minutes", 42),
+    ],
+)
+def test_future_clarification_only_changes_the_named_subject(text: str, minutes: int) -> None:
+    from dante.modules.memory.admission import clarified_declaration
+
+    original = ActivityClaim.from_source(source(text))
+    assert original
+    assert original.fields[0].minutes == minutes
+    assert original.scheduled_for == expiry(START, "Europe/Rome")
+    for detail, title in (
+        ("l'attività", "the activity canto"),
+        ("routine", "routine canto"),
+        ("the recurring event", "recurring event canto"),
+    ):
+        selected = clarified_declaration(text, detail)
+        assert selected == text.casefold().replace("canto", title)
+        assert ActivityClaim.from_source(source(selected)) == replace(original, title=title)
+    for detail in (
+        "the activity from tomorrow",
+        "routine for 10 minutes",
+        "routine?",
+        "il 2027-03-25",
+    ):
+        assert not clarified_declaration(text, detail)
+
+
+def test_two_durations_never_become_a_single_measurement() -> None:
+    from dante.modules.memory import contributions as c
+
+    s = source("For Printmaking I prefer 40 minutes. This week I prefer 20 minutes.")
+    scope = c.Scope(s.owner, uuid7(), 1, uuid7())
+    turn = c.Chat(uuid7(), s, uuid7())
+    proposal = c.preference(scope, turn)
+    assert proposal
+    assert [(f.weekly, f.minutes) for f in proposal.claim.fields] == [(False, 40), (True, 20)]
+    assert c.chat(scope, turn) is None

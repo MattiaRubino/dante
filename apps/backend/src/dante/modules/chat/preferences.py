@@ -583,9 +583,9 @@ async def preference(
                 label = label_title + " · " + _details(existing, it)
             label += _starting(scheduled, ctx.effective_zone_id, it)
         until = expiry(now, ctx.effective_zone_id) if choice.bounded else None
-        if choice.exception:
+        if choice.exception or choice.exception_minutes:
             label += (" · base\n\n" if it else " · default\n\n") + describe(
-                None, choice.exception, it
+                choice.exception_minutes, choice.exception, it
             )
         if until:
             label += (

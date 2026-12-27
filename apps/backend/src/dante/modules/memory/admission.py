@@ -7,6 +7,7 @@ from hashlib import sha256
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from dante.modules.intelligence.application import preference_language as forms
 from dante.modules.intelligence.application.change_intent import Change, changes
 from dante.modules.intelligence.application.interpretation_routes import Verified
 from dante.modules.intelligence.application.timeline_intent import Request, parse, qualified
@@ -21,6 +22,7 @@ _PERIOD: dict[str, Period] = {
     "la mattina": "morning",
     "di mattina": "morning",
     "nel pomeriggio": "afternoon",
+    "il pomeriggio": "afternoon",
     "al pomeriggio": "afternoon",
     "la sera": "evening",
     "di sera": "evening",
@@ -33,32 +35,11 @@ _PERIOD: dict[str, Period] = {
 }
 _NAME = r"[^\n,;!?]{1,160}?"
 _TITLE = f"({_NAME})"
-_DAYS = (
-    "lunedì",
-    "martedì",
-    "mercoledì",
-    "giovedì",
-    "venerdì",
-    "sabato",
-    "domenica",
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-    "sunday",
-)
-_DATE = (
-    r"(?:da |dal |from |starting )(?:domani|tomorrow|\d{4}-\d\d-\d\d|"
-    + "|".join(day.replace("ì", "[iì]") for day in _DAYS)
-    + ")"
-)
 _CANCEL = re.compile(
     r"(?:annulla (?:il )?cambio (?:di )?(durata|fascia(?: oraria)?) per |cancel (?:the )?(duration|time of day) change for )"
     + _TITLE
     + r" ("
-    + _DATE
+    + forms.DATE
     + r")"
 )
 
@@ -73,7 +54,9 @@ def starts_on(token: str, accepted: datetime, zone: str) -> datetime | None:
             day = date.fromisoformat(value)
         else:
             index = next(
-                i for i, d in enumerate(_DAYS) if d.replace("ì", "i") == value.replace("ì", "i")
+                i
+                for i, d in enumerate(forms.DAYS)
+                if d.replace("ì", "i") == value.replace("ì", "i")
             )
             day = today + timedelta(days=(index - today.weekday()) % 7 or 7)
         if day <= today:
@@ -83,28 +66,23 @@ def starts_on(token: str, accepted: datetime, zone: str) -> datetime | None:
         return None
 
 
-_VALIDITY = r"(?:questa settimana|this week|" + _DATE + ")"
 _HEADER = (
     r"(?:(?:ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
-    rf"(?:(?P<week>{_VALIDITY})[, ]+)?(?:per |for )"
+    rf"(?:(?P<week>{forms.VALIDITY})[, ]+)?(?:per |for )"
     rf"(?P<title>{_NAME})[, ]+"
     r"(?P<attitude>preferisco|i prefer|i always prefer|vorrei|la mia preferenza è|my preference is) (?:sempre )?"
 )
-_AMOUNT = (
-    r"(?:blocchi da |blocks of |sessioni da |sessions of )?"
-    r"(?P<amount>(?P<duration>\d{1,4}) (?:minuti|min|minutes)|mezz'ora|half an hour|un'ora|an hour)"
-)
+_AMOUNT = rf"{forms.BLOCK}(?P<amount>{forms.AMOUNT})"
 _TIME = "(?P<period>" + "|".join(_PERIOD) + ")"
-_END = rf"(?: (?P<last>{_VALIDITY}))?"
+_END = rf"(?:,? (?P<last>{forms.VALIDITY}))?"
 # Consume a complete statement. Both orders produce the same named evidence.
-_DECLARATIONS = (
-    re.compile(_HEADER + _AMOUNT + "(?: " + _TIME + ")?" + _END),
-    re.compile(_HEADER + _TIME + r"(?: (?:per |for )?" + _AMOUNT + ")?" + _END),
-)
+_ORDERS = forms.preference_orders(_AMOUNT, _TIME)
+_DECLARATIONS = tuple(re.compile(_HEADER + order + _END) for order in _ORDERS)
+_EXCEPTIONS = tuple(re.compile(forms.EXCEPTION + order) for order in _ORDERS)
 _ACTIVITY_DURATION = re.compile(
-    rf"(?P<week>{_DATE})[, ]+(?P<attitude>preferisco(?= (?:studiare|fare) )|i prefer(?= (?:studying|doing) )) "
+    rf"(?P<week>{forms.DATE})[, ]+(?P<attitude>preferisco(?= (?:studiare|fare) )|i prefer(?= (?:studying|doing) )) "
     rf"(?:studiare|fare|studying|doing) (?P<title>{_NAME}) "
-    r"(?:per|for) (?P<amount>(?P<duration>\d{1,4}) (?:minuti|min|minutes))"
+    rf"(?:per|for) {_AMOUNT}"
 )
 YES = {
     "sì",
@@ -134,10 +112,11 @@ class Choice:
     exception: Period | None = None
     date_phrase: str | None = None
     cancel: Dimension | None = None
+    exception_minutes: int | None = None
 
     @property
     def bounded(self) -> bool:
-        return self.weekly or self.exception is not None
+        return self.weekly or self.exception is not None or self.exception_minutes is not None
 
     def fields(self) -> tuple[FieldChange, ...]:
         if self.cancel:
@@ -153,6 +132,15 @@ class Choice:
             updates.append(
                 FieldChange(
                     dimension="period", weekly=self.weekly, operation="SET", period=self.period
+                )
+            )
+        if self.exception_minutes is not None:
+            updates.append(
+                FieldChange(
+                    dimension="minutes",
+                    weekly=True,
+                    operation="SET",
+                    minutes=self.exception_minutes,
                 )
             )
         if self.exception:
@@ -186,7 +174,18 @@ def read_scope(question: str) -> tuple[str, bool]:
     return text, True
 
 
-def _parse(text: str) -> tuple[Choice, re.Match[str], str | None] | None:
+def _minutes(match: re.Match[str]) -> int | None:
+    amount = match["amount"]
+    if not amount:
+        return None
+    if amount[0].isdigit():
+        return int(amount.split()[0])
+    if amount in {"un minuto", "one minute"}:
+        return 1
+    return 30 if amount.startswith(("mezz", "half")) else 60
+
+
+def _parse(text: str) -> tuple[Choice, re.Match[str], re.Match[str] | None] | None:
     if len(text) > 350 or "\n" in text or "?" in text:
         return None
     if period_revision(text):
@@ -194,45 +193,42 @@ def _parse(text: str) -> tuple[Choice, re.Match[str], str | None] | None:
     first, *rest = re.split(r"[.;]\s+", normalized(text))
     if len(rest) > 1:
         return None
-    exception = None
-    phrase = None
+    extra = None
+    override = None
     if rest:
-        extra = re.fullmatch(
-            r"(?:questa settimana(?: però)? preferisco|this week(?: however)? i prefer) (.+)",
-            rest[0],
-        )
-        if not extra or not (exception := _PERIOD.get(extra[1])):
+        extra = next((m for rule in _EXCEPTIONS if (m := rule.fullmatch(rest[0]))), None)
+        if not extra:
             return None
-        phrase = extra[1]
+        override = _minutes(extra)
+        if override is not None and not 1 <= override <= 1440:
+            return None
     if not rest and (timed := _ACTIVITY_DURATION.fullmatch(first)):
-        when, title, raw = timed["week"], timed["title"], timed["duration"]
-        if qualified(title) or not 1 <= int(raw) <= 1440:
+        title = timed["title"]
+        minutes = _minutes(timed)
+        if qualified(title) or minutes is None or not 1 <= minutes <= 1440:
             return None
-        return Choice(title.strip(), int(raw), None, False, date_phrase=when), timed, None
+        return Choice(title.strip(), minutes, None, False, date_phrase=timed["week"]), timed, None
     m = next((match for rule in _DECLARATIONS if (match := rule.fullmatch(first))), None)
     if not m:
         return None
-    week, title, duration, period, last = m.group("week", "title", "duration", "period", "last")
-    hour = m["amount"] if not duration else None
-    if qualified(title):
+    week, title, period, last = m.group("week", "title", "period", "last")
+    minutes = _minutes(m)
+    if qualified(title) or (minutes is not None and not 1 <= minutes <= 1440):
         return None
-    minutes = (
-        int(duration)
-        if duration
-        else (30 if hour.startswith(("mezz", "half")) else 60)
-        if hour
-        else None
-    )
-    if (minutes is None and not period) or (minutes is not None and not 1 <= minutes <= 1440):
-        return None
-    if (week and last) or (exception and (week or last)):
+    if (week and last) or (extra and (week or last)):
         return None
     validity = week or last
     weekly = validity in {"questa settimana", "this week"}
     choice = Choice(
-        title.strip(), minutes, _PERIOD.get(period), weekly, exception, None if weekly else validity
+        title.strip(),
+        minutes,
+        _PERIOD.get(period),
+        weekly,
+        exception=_PERIOD.get(extra["period"]) if extra else None,
+        exception_minutes=override,
+        date_phrase=None if weekly else validity,
     )
-    return choice, m, phrase
+    return choice, m, extra
 
 
 def declaration(text: str) -> Choice | None:
@@ -413,7 +409,7 @@ def clarified_declaration(original: str, answer: str, previous: tuple[str, ...] 
         noun = {"routine": "routine", "event": "recurring event", None: "series"}[kind]
         new = noun + " " + title + (" starting " + start.isoformat() if start else "")
     text = normalized(original)
-    left, right = match.span(2)
+    left, right = match.span("title")
     result = text[:left] + new + text[right:]
     after = declaration(result)
     if not after or after.fields() != choice.fields() or after.date_phrase != choice.date_phrase:
@@ -506,18 +502,27 @@ def paired(text: str, accepted: datetime, zone: str) -> Pair | None:
     """Two standalone directives only. Reconstruct from the original local day on consent."""
     if len(text) > 720 or re.search(r"""[\r\n?!«»“”"\u2018\x60]|(?:^|\s)'""", text):
         return None
-    parts = re.split(
-        r"[.;]\s+|,?\s+(?:e|and)\s+(?=(?:ricorda(?:ti)?|remember|crea|sposta|create|move|add|schedule|aggiungi)\b)",
-        text.strip().removesuffix("."),
-        flags=re.I,
+    text = text.strip().removesuffix(".")
+    splits = list(
+        re.finditer(
+            r"[.;]\s+|,?\s+(?:e|and)\s+(?=(?:ricorda(?:ti)?|remember|crea|sposta|create|move|add|schedule|aggiungi)\b)",
+            text,
+            re.I,
+        )
     )
-    if len(parts) != 2:
+    if not 1 <= len(splits) <= 2:
         return None
-    for agenda, memory in (parts, reversed(parts)):
+    # Only the memory directive can span two clauses. Keep the original
+    # separator and require a complete declaration, including any override.
+    first, last = splits[0], splits[-1]
+    for agenda, memory in (
+        (text[: first.start()], text[first.end() :]),
+        (text[last.end() :], text[: last.start()]),
+    ):
         if not re.match(r"(?:ricorda(?:ti)?|remember)\b", memory, re.I):
             continue
         choice = declaration(memory)
-        if not choice:
+        if not choice or (len(splits) == 2 and not (choice.exception or choice.exception_minutes)):
             continue
         request = parse(agenda, accepted.astimezone(ZoneInfo(zone)).date())
         if request and not request.simulate:

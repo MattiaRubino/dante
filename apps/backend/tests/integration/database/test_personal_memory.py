@@ -4038,8 +4038,21 @@ async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
     assert await view(s) == fresh
 
 
+@pytest.mark.parametrize(
+    ("override", "shown", "minutes", "period"),
+    [
+        ("la mattina", "mattina", None, "morning"),
+        ("30 minuti", "30 min", 30, None),
+        ("un'ora nel pomeriggio", "60 min · pomeriggio", 60, "afternoon"),
+        ("la mattina per 15 minuti", "15 min · mattina", 15, "morning"),
+    ],
+)
 async def test_direct_declaration_adopts_both_layers_once_without_a_confirmation(
     scene: Scenario,
+    override: str,
+    shown: str,
+    minutes: int | None,
+    period: str | None,
 ) -> None:
     target = activity(scene)
     pending = await view(scene, at=datetime.now(UTC))
@@ -4048,7 +4061,7 @@ async def test_direct_declaration_adopts_both_layers_once_without_a_confirmation
         request=uuid7(),
         question=(
             "Ricordati che per Inglese preferisco 45 minuti la sera. "
-            "Questa settimana però preferisco la mattina."
+            f"Questa settimana però preferisco {override}."
         ),
     )
     async with scene.factory.begin() as db:
@@ -4059,7 +4072,7 @@ async def test_direct_declaration_adopts_both_layers_once_without_a_confirmation
         assert row.answer
         assert "?" not in row.answer
         assert "45 min · sera · base" in row.answer
-        assert "mattina · solo questa settimana" in row.answer
+        assert f"{shown} · solo questa settimana" in row.answer
         assert not row.proposal_activity_ref
         assert not row.proposal_revision
         boundary = expiry(row.created_at, ZONE)
@@ -4071,11 +4084,17 @@ async def test_direct_declaration_adopts_both_layers_once_without_a_confirmation
     assert current.generation == pending.generation + 1
     assert current.entries[0].target == target
     assert all(f.source_available for f in current.entries[0].fields)
-    assert {(f.weekly, f.minutes, f.period, f.effective) for f in current.entries[0].fields} == {
-        (False, 45, None, True),
-        (False, None, "evening", False),
-        (True, None, "morning", True),
+    expected: set[tuple[bool, int | None, str | None, bool]] = {
+        (False, 45, None, minutes is None),
+        (False, None, "evening", period is None),
     }
+    if minutes is not None:
+        expected.add((True, minutes, None, True))
+    if period:
+        expected.add((True, None, period, True))
+    assert {
+        (f.weekly, f.minutes, f.period, f.effective) for f in current.entries[0].fields
+    } == expected
     later = await view(scene, at=boundary)
     assert {(f.minutes, f.period) for f in later.entries[0].fields if f.effective} == {
         (45, None),
@@ -5014,6 +5033,24 @@ async def test_calendar_and_memory_have_independent_decisions_and_live_previews(
     assert denied.answer
     assert "Non trovo questa attività" in denied.answer
     assert (await view(s)).entries[0].fields[0].minutes == 25
+
+    # A weekly override is part of the preference, never a third operation.
+    for index in range(2):
+        duration = 20 + index
+        combined = (
+            f"{remember} la sera; Questa settimana preferisco la mattina per {duration} minuti"
+        )
+        event = create.replace("11", "17")
+        offer = await send(f"{combined}. {event}" if index else f"{event}. {combined}")
+        assert offer.timeline_action
+        assert offer.answer
+        assert f"{duration} min · mattina" in offer.answer
+        saved = await view(s, at=offer.created_at)
+        assert {
+            (f.weekly, f.minutes, f.period) for f in saved.entries[0].fields if f.effective
+        } == {(True, duration, None), (True, None, "morning")}
+        await send("No")
+        assert await view(s, at=offer.created_at) == saved
 
 
 async def test_generated_claim_of_approval_and_mixed_restriction_do_not_adopt(

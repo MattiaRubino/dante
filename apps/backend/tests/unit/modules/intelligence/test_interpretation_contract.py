@@ -656,29 +656,46 @@ def test_masked_exception_has_native_meaning_and_exact_claim_ownership(language:
         title = ("Pittura 3D", "Caffè e tè", "Trail running")[i]
         minutes = (1, 53, 1440)[i]
         amount = f"{minutes} " + ("minuti" if it else "minutes")
-        for fields in (period, f"{amount} {period}", f"{period} {prep} {amount}"):
+        other = "60 minuti" if it else "60 minutes"
+        for fields, override in (
+            (period, extra),
+            (f"{amount} {period}", extra),
+            (f"{period} {prep} {amount}", extra),
+            (amount, other),
+            (f"{amount} {period}", other),
+            (f"{amount} {period}", f"{other} {extra}"),
+            (f"{period} {prep} {amount}", f"{extra} {prep} {other}"),
+        ):
             t = replace(
-                intake(f"  {verb} {fields} {prep} {title}. {validity} {extra}."), locale=language
+                intake(f"  {verb} {fields} {prep} {title}. {validity} {override}."), locale=language
             )
             p = build(t)
             assert p
             assert p.profile is Profile.MEMORY
             wire = p.payload("selected")
             parts = json.loads(wire)["segments"]
-            for secret in (title, period, extra, str(minutes)):
+            for secret in (title, period, extra, str(minutes), other):
                 assert all(secret not in part["text"] for part in parts)
             anchors = [
                 {"segment": s["segment"], "role": x.role, "quote": s["text"]}
                 for s, x in zip(parts, p.pieces, strict=True)
             ]
-            assert [a["role"] for a in anchors[-3:]] == ["validity", "attitude", "period"]
+            roles = ["validity", "attitude"]
+            if override.startswith(extra):
+                roles.append("period")
+            if other in override:
+                roles.append("duration")
+            if override.endswith(extra) and extra != override:
+                roles.append("period")
+            cut = -len(roles)
+            assert [a["role"] for a in anchors[cut:]] == roles
             main = {
                 "kind": "preference",
                 "act": "declare",
                 "local": "xyz",
-                "anchors": anchors[:-3][::-1],
+                "anchors": anchors[:cut][::-1],
             }
-            ex = {"kind": "preference", "act": "declare", "local": "base", "anchors": anchors[-3:]}
+            ex = {"kind": "preference", "act": "declare", "local": "base", "anchors": anchors[cut:]}
             edge = {"from": "base", "to": "xyz", "relation": "exception_to"}
             body = {"profile": p.profile, "claims": [ex, main], "links": [edge]}
             result = p.verify(uuid7(), "selected", json.dumps(body), 10)
@@ -689,7 +706,7 @@ def test_masked_exception_has_native_meaning_and_exact_claim_ownership(language:
                 + ". "
                 + validity
                 + " "
-                + extra
+                + override
             )
             expected = ActivityClaim.from_source(
                 replace(intake(native), locale=language, accepted=t.accepted)
@@ -746,7 +763,12 @@ def test_projection_requires_original_direct_segmentation(text: str) -> None:
         "Preferisco la sera per Acquerello. Questa settimana preferisco la mattina per Musica",
         "I prefer 35 minutes for Design. This week I prefer mornings",
         "I prefer mornings for Running. This week I prefer evenings unless late",
-        "Preferisco 35 minuti la mattina per Nuoto. Questa settimana preferisco 60 minuti",
+        "Preferisco 35 minuti la mattina per Nuoto. Questa settimana preferisco 60 minuti se posso",
+        "Preferisco 35 minuti per Nuoto. Questa settimana preferisco 60 minuti la sera",
+        "This week I prefer mornings for Running. This week I prefer evenings",
+        "Preferisco 35 minuti per Nuoto da domani",
+        "From monday I prefer evenings for Running from tuesday",
+        "Questa settimana preferisco 25 minuti per Canto questa settimana",
     ],
 )
 def test_linked_memory_never_invents_missing_scope(text: str) -> None:
@@ -825,3 +847,125 @@ def test_directive_authority_stops_at_the_claim(directive: str, act: str) -> Non
                     json.dumps(dict(doc, claims=[bad, secondary] if extra else [bad])),
                     10,
                 )
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_scoped_single_preference_preserves_local_validity(language: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim
+
+    it = language == "it"
+    scopes = (
+        "questa settimana|da domani|dal 2028-02-29|da lunedì|da martedì|da mercoledì|da giovedì|da venerdì|da sabato|da domenica"
+        if it
+        else "this week|from tomorrow|starting 2028-02-29|from monday|from tuesday|from wednesday|from thursday|from friday|from saturday|from sunday"
+    )
+    text = (
+        "preferisco 35 minuti la mattina per Canto"
+        if it
+        else "I prefer mornings for 35 minutes for Canto"
+    )
+    native = (
+        "per Canto preferisco la mattina per 35 minuti"
+        if it
+        else "for Canto I prefer 35 minutes in the morning"
+    )
+    for i, scope in enumerate(scopes.split("|")):
+        t = replace(intake(f"{scope}, {text}."), locale=language)
+        p = build(t)
+        assert p
+        assert restricted(t)
+        parts = json.loads(p.payload("selected"))["segments"]
+        assert parts[0]["text"] == "[validity]"
+        assert all(secret not in s["text"] for s in parts for secret in (scope, "Canto", "35"))
+        anchors = [
+            {"segment": s["segment"], "role": x.role, "quote": s["text"]}
+            for s, x in zip(parts, p.pieces, strict=True)
+        ]
+        main = {"local": "direct", "act": "declare", "kind": "preference", "anchors": anchors}
+        body = {"profile": p.profile, "claims": [main], "links": []}
+        result = p.verify(uuid7(), "selected", json.dumps(body), 10)
+        actual = ActivityClaim.from_source(result.for_owner(t.bind_new_turn(t.branch, 2)))
+        assert actual
+        assert actual == ActivityClaim.from_source(
+            replace(intake(f"{scope} {native}"), locale=language)
+        )
+        assert all(c.weekly == (i == 0) for c in actual.fields)
+        assert bool(actual.scheduled_for) == (i > 0)
+        assert bool(actual.week_end) == (i == 0)
+        for bad in (anchors[1:], [dict(anchors[0], role="period"), *anchors[1:]]):
+            with pytest.raises(ProposalError):
+                p.verify(
+                    uuid7(),
+                    "selected",
+                    json.dumps(dict(body, claims=[dict(main, anchors=bad)])),
+                    10,
+                )
+    for invalid in ("from 2027-02-29", "dal 2026-01-01", "from 2027-01-14"):
+        projection = build(replace(intake(f"{invalid} {text}"), locale=language))
+        assert not projection or not ActivityClaim.from_source(projection.native_intake())
+
+
+@pytest.mark.parametrize(
+    ("text", "native", "minutes", "weekly"),
+    [
+        (
+            "Preferisco blocchi da 1 minuto e la sera per Canto, questa settimana",
+            "Questa settimana per Canto preferisco la sera per 1 min",
+            1,
+            True,
+        ),
+        (
+            "I prefer evenings and sessions of 1 minute for Diving, from Friday",
+            "From Friday for Diving I prefer 1 min in the evening",
+            1,
+            False,
+        ),
+        (
+            "Preferisco sessioni da mezz\u2019ora e la mattina da sabato per Restauro",
+            "Da sabato per Restauro preferisco 30 minuti la mattina",
+            30,
+            False,
+        ),
+        (
+            "I prefer blocks of half an hour and mornings this week for Making",
+            "For Making I prefer 30 minutes in the morning this week",
+            30,
+            True,
+        ),
+        (
+            "Preferisco il pomeriggio e un minuto per Musica",
+            "Per Musica preferisco 1 min nel pomeriggio",
+            1,
+            False,
+        ),
+        (
+            "I prefer one minute and afternoons for Tuning",
+            "For Tuning I prefer 1 min in the afternoon",
+            1,
+            False,
+        ),
+    ],
+)
+def test_preference_units_order_and_validity_share_one_contract(
+    text: str, native: str, minutes: int, weekly: bool
+) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim
+
+    t = replace(intake(text), locale="en" if text.startswith("I ") else "it")
+    p = build(t)
+    assert p
+    assert restricted(t)
+    evidence = ActivityClaim.from_source(p.native_intake())
+    assert evidence
+    assert evidence == ActivityClaim.from_source(replace(intake(native), locale=t.locale))
+    assert [(f.minutes, f.weekly) for f in evidence.fields] == [(minutes, weekly), (None, weekly)]
+    assert [x.start for x in p.pieces] == sorted(text.index(x.literal) for x in p.pieces)
+    for slot in p.pieces:
+        if slot.role != "attitude":
+            assert slot.literal not in p.payload("route")
+    for suffix in (" unless late", " se possibile", ". No changes.", " or 30 minutes"):
+        altered = replace(intake(text + suffix), locale=t.locale)
+        assert not build(altered)
+        assert restricted(altered)
