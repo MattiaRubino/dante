@@ -51,11 +51,11 @@ class SuggestionPage:
     cards: tuple[HomeSuggestion, ...] = ()
 
 
-async def effective(
-    topic_ref: UUID, db: AsyncSession, owner: Owner, catalog: Catalog | None
-) -> tuple[SuggestionPage, Catalog | None]:
+async def current_catalog(
+    db: AsyncSession, owner: Owner, catalog: Catalog | None
+) -> Catalog | None:
+    """Called under the owner context read lock, including on first enable."""
     if catalog and catalog.memory_generation is not None:
-        # _scope and review hold the context read lock until publication.
         # Check before enumeration, after expensive work and on cache reuse.
         current = await db.scalar(
             select(Context.memory_generation).where(
@@ -65,7 +65,14 @@ async def effective(
             )
         )
         if current != catalog.memory_generation:
-            catalog = None
+            return None
+    return catalog
+
+
+async def effective(
+    topic_ref: UUID, db: AsyncSession, owner: Owner, catalog: Catalog | None
+) -> tuple[SuggestionPage, Catalog | None]:
+    catalog = await current_catalog(db, owner, catalog)
     topic = await get(db, owner, "TOPIC", topic_ref)
     enabled = []
     if topic and topic.state == "ON" and catalog and topic.basis_ref == catalog.revision:
@@ -283,7 +290,11 @@ class Suggestions:
             old = await get(db, panel.owner, "TOPIC", self.source.topic)
             if (old.version_ref if old else None) != version:
                 raise WorkError("revision_conflict")
-            catalog = allowed(panel.policy, self.source, f, now) if requested else None
+            catalog = (
+                await current_catalog(db, panel.owner, allowed(panel.policy, self.source, f, now))
+                if requested
+                else None
+            )
             if requested and (
                 catalog is None
                 or catalog.revision != expected

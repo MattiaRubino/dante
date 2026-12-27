@@ -6255,7 +6255,7 @@
       "path": "apps/backend/tests/integration/database/test_private_suggestions.py",
       "suite": "postgresql",
       "contract_id": "AI-ATTENTION",
-      "purpose": "Feed a derived chain back to the real panel and verify no new work, paid attention or personal evidence after correction. Exercise silent publication and ignored courses through expiry. Run concurrent owner-scoped reservations, memory withdrawal during computation, visit projections and topic controls against disposable PostgreSQL with real calendar reads.",
+      "purpose": "Reject stale personal catalog grants on first enable and update while preserving stop and independent topics. Feed a derived chain back to the real panel and verify no new work, paid attention or personal evidence after correction. Exercise silent publication and ignored courses through expiry. Run concurrent owner-scoped reservations, memory withdrawal during computation, visit projections and topic controls against disposable PostgreSQL with real calendar reads.",
       "invariant": "Namesake records from another account cannot influence selection. A template is never an instruction. Concurrent stop, changed sources and stale revisions cannot expose obsolete proposals. Derived copies create no independent evidence, memory or new proposal. Unknown delivery keeps the same occasion consumed.",
       "status": "QUALIFIED"
     },

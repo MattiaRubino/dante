@@ -686,3 +686,65 @@ async def test_last_source_change_excludes_namesake_and_keeps_template_inert(
             assert await get(db, f.owner, "PANEL", withdrawn.opportunity.key) is None
             assert await get(db, f.owner, "PANEL", foreign.opportunity.key) is None
             assert await get(db, other.fence.owner, "PANEL", foreign.opportunity.key) is None
+
+
+@pytest.mark.parametrize("topic", ["courses", "interests"])
+@pytest.mark.parametrize("initially_on", [False, True])
+@pytest.mark.parametrize("withdrawal", ["pause", "stale"])
+async def test_personal_catalog_cannot_enable_from_stale_settings(
+    source: Source,
+    topic: api.SuggestionSubject,
+    initially_on: bool,
+    withdrawal: str,
+) -> None:
+    from dante.modules.memory.owner import apply
+    from dante.modules.memory.rules import MemoryChange
+
+    s = source.scene
+    courses, interests = source.service(), source.service()
+    interests.source.topic = INTERESTS
+    service = courses if topic == "courses" else interests
+    panel = replace(source.panel, policy=WatchRuntime(source, (s.fence,), courses, interests))
+    source.policy = replace(source.policy, memory_generation=1)
+    if initially_on:
+        await service.switch(panel, None, frozenset({Origin.VISIT}), source.policy.revision)
+    page = await service.preferences(panel)
+    assert page.policy_ref == source.policy.revision
+    pending = api.SuggestionTopic(
+        topic=topic, version=page.version, policy_ref=page.policy_ref, origins=list(Origin)
+    )
+    if withdrawal == "pause":
+        async with s.factory.begin() as db:
+            await apply(
+                db,
+                s.ctx,
+                MemoryChange(
+                    request=uuid7(), action="PAUSE", expected=None, zone=s.ctx.effective_zone_id
+                ),
+                BASE,
+            )
+    else:
+        source.policy = replace(source.policy, memory_generation=2)
+
+    assert (await service.preferences(panel)).policy_ref is None
+    with pytest.raises(ProblemError) as denied:
+        await api.suggestion_topic(pending, panel)
+    assert denied.value.status == 503
+    assert (await service.preferences(panel)).version == page.version
+    assert not (await api.suggestion_visit(panel, topic)).cards
+    await api.suggestion_topic(pending.model_copy(update={"origins": []}), panel)
+    # An independently rebuilt catalog needs no personal input.
+    source.policy = replace(source.policy, memory_generation=None, revision=uuid7())
+    rebuilt = await service.preferences(panel)
+    assert not rebuilt.origins
+    assert rebuilt.policy_ref == source.policy.revision
+    await api.suggestion_topic(
+        api.SuggestionTopic(
+            topic=topic,
+            version=rebuilt.version,
+            policy_ref=rebuilt.policy_ref,
+            origins=list(Origin),
+        ),
+        panel,
+    )
+    assert set((await service.preferences(panel)).origins) == set(Origin)

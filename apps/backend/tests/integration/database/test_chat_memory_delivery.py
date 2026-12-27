@@ -732,7 +732,9 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
             pytest.fail("unapproved Home estimate")
         packets.append(packet)
         if transport_mode == "openai":
-            return await actual(packet)
+            response = await actual(packet)
+            print("HOME_DIALOGUE_USD", home.rate(packet.model).cost(response.usage))  # noqa: T201
+            return response
         return home.parse_response(
             {
                 "model": packet.model,
@@ -742,7 +744,14 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
                     {
                         "type": "message",
                         "role": "assistant",
-                        "content": [{"type": "output_text", "text": expected.capitalize()}],
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "text": f"«{expected}»"
+                                if dialogue_probe == "quote-en"
+                                else expected.capitalize(),
+                            }
+                        ],
                     }
                 ],
                 "usage": {
@@ -1157,7 +1166,20 @@ async def test_structured_delivery(
         assert home.rate(packet.model).ceiling(home.INPUT, home.OUTPUT) <= Decimal("0.10")
         packets.append(packet)
         if live:
-            return await actual(packet)
+            response = await actual(packet)
+            # Fixed synthetic probes only. Never log the answer or any quoted fragment.
+            if kind is Profile.MOVE and response.finish == "stop":
+                parts = json.loads(response.text).get("parts", [])
+                print(  # noqa: T201
+                    "HOME_MOVE_MATCH",
+                    len(parts),
+                    [
+                        tuple(part.get(k) == v for k, v in expected_part.items())
+                        for part, expected_part in zip(parts, anchors, strict=False)
+                    ],
+                    home.rate(packet.model).cost(response.usage),
+                )
+            return response
         if case == "withdraw-during":
             await revoke()
         if case == "race":

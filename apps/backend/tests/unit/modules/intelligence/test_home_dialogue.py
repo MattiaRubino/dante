@@ -994,7 +994,7 @@ def test_prior_compositions_remain_identifiable_only_for_historical_receipts() -
     resolve = home_gateway.historical_profile
     for route in home_gateway.catalogue():
         old = previous[route.model]
-        assert route.policy == "home-bilingual-8"
+        assert route.policy == "home-bilingual-9"
         assert route.digest not in previous.values()
         assert resolve("home-bilingual-6", old, route.model, route.tariff.version)
         assert not resolve(route.policy, old, route.model, route.tariff.version)
@@ -1268,6 +1268,20 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
             "home-interpret-availability_watch_v1-en-1",
         ),
         (
+            "home-interpret-single_move_interpretation_v1-it-3",
+            "317507e4d9b9b9075f27e77973dae950f1f38817008c317500059d06c142f35f",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-it-3",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-en-3",
+            "665952d469590d37095d10ff5159b50c5bebe7e4b6b788784b88285d07c0fe3b",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-en-3",
+        ),
+        (
             "home-interpret-single_move_interpretation_v1-it-2",
             "482ef1a20f2edc0d2c7c447ab84bd7923701e2e279b32e606371ccb6a1414f75",
             "standard-short-2026-12-19-luna",
@@ -1315,6 +1329,27 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
             "standard-short-2026-12-19-sol",
             "gpt-6.2-sol",
             "home-sol-v7",
+        ),
+        (
+            "home-bilingual-8",
+            "34ae7bc5f1b403d4dfb4f8e0a5487b1ba253469d661c1c90933b092643c165b6",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-luna-v8",
+        ),
+        (
+            "home-bilingual-8",
+            "1638db744e84ac7ae53bdf17f1caa52d1ab20bacdca612422f9d33910621008f",
+            "standard-short-2026-12-19-terra",
+            "gpt-6.1-terra",
+            "home-terra-v8",
+        ),
+        (
+            "home-bilingual-8",
+            "e44c84cc01befe46559b98053371c707477ce57951d8fc78bce49d4b58a76bfb",
+            "standard-short-2026-12-19-sol",
+            "gpt-6.2-sol",
+            "home-sol-v8",
         ),
     ],
 )

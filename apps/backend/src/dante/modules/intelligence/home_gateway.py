@@ -374,12 +374,19 @@ _HISTORICAL = {
 
 
 _PREVIOUS_INTERPRETERS = {
+    "317507e4d9b9b9075f27e77973dae950f1f38817008c317500059d06c142f35f": "home-interpret-single_move_interpretation_v1-it-3",
+    "665952d469590d37095d10ff5159b50c5bebe7e4b6b788784b88285d07c0fe3b": "home-interpret-single_move_interpretation_v1-en-3",
     "db4b2448560e95ba66bd1f387fcf635d2822480ab31181aa84a1dcbfefad28a4": "home-interpret-availability_watch_v1-it-1",
     "62ab41ec6ce1b199bac7b7608656baebbd40867b62ca0451202f38aff6957e18": "home-interpret-availability_watch_v1-en-1",
     "482ef1a20f2edc0d2c7c447ab84bd7923701e2e279b32e606371ccb6a1414f75": "home-interpret-single_move_interpretation_v1-it-2",
     "d264a19612974c6c213f5164a8e745af8549c5d63538ad640f6d7afac9ae2ebb": "home-interpret-single_move_interpretation_v1-en-2",
     "bc79d69e319c2152dd6bdc6e43c9bdb4328ebda5647960fd57187b2b5e1b29cc": "home-interpret-memory_claim_v1-it-1",
     "2ccdde330ebf5f9dc8341dcbf656f84a4acc684b9486d42aa0198c1d3e61475f": "home-interpret-memory_claim_v1-en-1",
+}
+_V8 = {
+    "34ae7bc5f1b403d4dfb4f8e0a5487b1ba253469d661c1c90933b092643c165b6": "gpt-6-luna",
+    "1638db744e84ac7ae53bdf17f1caa52d1ab20bacdca612422f9d33910621008f": "gpt-6.1-terra",
+    "e44c84cc01befe46559b98053371c707477ce57951d8fc78bce49d4b58a76bfb": "gpt-6.2-sol",
 }
 _V7 = {
     "25cb0c341520a42bf70df389fd07ec6f88018af42f00a15340775f59a509dd4d": "gpt-6-luna",
@@ -413,7 +420,7 @@ def _billing_profiles() -> dict[tuple[str, str, str, str], BillingProfile]:
             RouteConfigIdentity(revision, digest), rate, ceiling
         )
 
-    for version, routes in ((5, _HISTORICAL), (6, _V6), (7, _V7)):
+    for version, routes in ((5, _HISTORICAL), (6, _V6), (7, _V7), (8, _V8)):
         for digest, model in routes.items():
             retired(
                 f"home-bilingual-{version}", digest, model, f"home-{home.MODELS[model]}-v{version}"

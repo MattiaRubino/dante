@@ -75,6 +75,11 @@ DIALOGUE_PROBES: dict[str, tuple[str, str, Literal["it", "en"]]] = {
         "purple",
         "it",
     ),
+    "quote-en": (
+        "Quote only the exact last word in «La mongolfiera è viola».",
+        "viola",
+        "en",
+    ),
     "reply-en": (
         "Nella frase «La mongolfiera è viola» qual è il colore? Rispondi in inglese con il solo colore.",
         "purple",
@@ -232,7 +237,12 @@ async def replay_dialogue(
     page = await client.post("chat/window", json={"id": str(chat)})
     assert page.status_code == 200
     assert page.json()["head"] == str(receipt.turn)
-    assert page.json()["turns"][-1]["answer"].strip().lower().rstrip(".") == answer
+    delivered = page.json()["turns"][-1]["answer"].strip()
+    if probe == "quote-en":
+        # A quotation may be delimited. Its contents must match the source exactly.
+        assert delivered in {answer, f"«{answer}»", f'"{answer}"', f"\u201c{answer}\u201d"}
+    else:
+        assert delivered.lower().rstrip(".") == answer
     async with s.factory.begin() as db:
         (turn,) = await db.scalars(select(ChatTurnRow).where(ChatTurnRow.request_ref == q.request))
         assert turn.turn_ref == receipt.turn
