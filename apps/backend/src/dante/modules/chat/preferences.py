@@ -61,6 +61,7 @@ from dante.platform.time import local_day_utc_bounds
 from .adaptation import declared
 from .contracts import ChatSend
 from .origin import CommandBasis, Operation
+from .series_reason import Proof as SlotProof
 
 _CONTROL = {
     "disattiva la memoria": "pause",
@@ -93,6 +94,7 @@ class Reply:
     declaration: MemoryChange | None = None
     clarify_series: bool = False
     ask_minutes: bool = False
+    slot_proof: SlotProof | None = None
 
 
 PERIOD_BLOCKED = (

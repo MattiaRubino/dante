@@ -1,7 +1,7 @@
 """Scoped identity and withdrawal for simulated owners, not a persistent merge service."""
 
 from dataclasses import replace
-from itertools import permutations
+from itertools import combinations, pairwise, permutations
 from uuid import uuid7
 
 import pytest
@@ -129,6 +129,44 @@ def test_removing_a_direct_edge_does_not_remove_an_alternate_explanation() -> No
     assert split.bind(frozenset({a.key})) == frozenset({a.key})
     assert split.bind(frozenset({b.key})) == frozenset({b.key, c.key})
     assert split.bind(frozenset({a.key, b.key})) is None
+
+
+@pytest.mark.parametrize("kind", list(Kind))
+def test_every_five_node_topology_after_a_single_detach(kind: Kind) -> None:
+    nodes = tuple(card(str(i), kind) for i in range(5))
+    left, right, *others = (node.key for node in nodes)
+    removed, *candidates = (edge(a, b) for a, b in combinations(nodes, 2))
+    pair = frozenset((left, right))
+    # Enumerate simple paths independently of the projection's graph traversal.
+    routes = [
+        (left, *via, right)
+        for size in range(1, len(others) + 1)
+        for via in permutations(others, size)
+    ]
+    for mask in range(1 << len(candidates)):
+        links = tuple(item for i, item in enumerate(candidates) if mask & (1 << i))
+        remaining = {frozenset((link.left, link.right)) for link in links}
+        valid = [
+            route
+            for route in routes
+            if all(frozenset(step) in remaining for step in pairwise(route))
+        ]
+        before = project(nodes, removed, *links)
+        after = project(nodes, *links)
+        path = after.path(left, right)
+        if valid:
+            assert path in valid
+            assert len(path) == len(valid[0])
+            assert after.bind(pair) == before.bind(pair)
+        else:
+            assert not path
+            assert after.bind(pair) is None
+            a = after.bind(frozenset({left}))
+            b = after.bind(frozenset({right}))
+            assert a is not None
+            assert b is not None
+            assert a.isdisjoint(b)
+            assert a | b == before.bind(pair)
 
 
 def test_an_episode_survives_two_views_but_joint_attribution_waits_after_split() -> None:

@@ -183,12 +183,19 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
             raise MemoryConflictError
         targets = targets[1:]
     rows = await subjects.fields(db, owner, [(t[0], t[1]) for t in targets[:25]], now)
-    links = await explanations(db, ctx, rows)
+    grouped = subjects.by_subject(rows)
+    visible = {
+        key: [*(v for _, v in sorted(layers(group, now, now).items())), *upcoming(group, now)]
+        for key, group in grouped.items()
+    }
+    # Trace only visible fields. Earlier versions and constraints are not
+    # candidates for the optional adoption source on a profile card.
+    tracked = [row for group in visible.values() for row in group if row.origin == "CHAT"]
+    links = await explanations(db, ctx, tracked) if tracked else set()
     entries = []
     for ref, series, name, retired in targets[:25]:
-        relevant = [row for row in rows if subjects.key(row) == (ref, series)]
+        relevant = grouped.get((ref, series), [])
         use = resolve(relevant, now, now)
-        present = [row for _, row in sorted(layers(relevant, now, now).items())]
         fields = [
             MemoryField.model_validate(
                 {
@@ -209,7 +216,7 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
                     and r in (use.minutes, use.period),
                 }
             )
-            for r in [*present, *upcoming(relevant, now)]
+            for r in visible.get((ref, series), [])
         ]
         constraints = [
             Exclusion(band=band, recorded=rule.confirmed_at)
@@ -240,7 +247,7 @@ async def page(db: AsyncSession, ctx: DanteContext, q: MemoryQuery, now: datetim
         else None
     )
     return MemoryPage(
-        declarations=await personal.inventory(db, owner),
+        declarations=None if after else await personal.inventory(db, owner),
         deductions=[] if after else await period_choices.suggestions(db, owner, now, zone),
         revision=owner.memory_revision,
         generation=owner.memory_generation,

@@ -188,6 +188,26 @@ def audit(w: Week, starts: tuple[int | None, ...]) -> Option:
     return Option(starts, tuple(loads), tuple(free), moves, shift, missed, tuple(hits.values()))
 
 
+def _also_balanced(w: Week, optimum: Option) -> bool:
+    """Certify the reverse objective without changing rank coverage.
+
+    On one day the set of empty days is fixed by the coverage counts.
+    The minimum possible load is bounded below by the shortest jobs for
+    each covered rank, ignoring feasibility. If the audited optimum attains
+    that bound and misses no preference, putting peak and misses first
+    cannot improve it. Moves, displacement and the start tie-break are
+    already optimal among the remaining schedules.
+    """
+    if len(w.days) != 1 or optimum.missed:
+        return False
+    minimum = sum(b - a for a, b in union(w.days[0].occupied))
+    minimum += sum(job.minutes for job in w.jobs if job.priority is None)
+    for rank, count in zip(ranks(w), optimum.covered, strict=True):
+        durations = sorted(job.minutes for job in w.jobs if job.priority == rank)
+        minimum += sum(durations[:count])
+    return optimum.loads == (minimum,)
+
+
 def solve(w: Week, *, seconds: float = 1.5) -> Result:
     if not 0 < seconds <= 3:
         raise ValueError("Invalid time budget")
@@ -196,6 +216,8 @@ def solve(w: Week, *, seconds: float = 1.5) -> Result:
     primary = search(w, deadline, False)
     if not primary.options:
         return primary
+    if primary.status == "optimal" and _also_balanced(w, primary.options[0]):
+        return replace(primary, compared=True)
     second = search(w, deadline, True)
     if not second.options:
         return primary if second.status == "timeout" else Result("invalid")

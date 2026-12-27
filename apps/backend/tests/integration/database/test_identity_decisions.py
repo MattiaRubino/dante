@@ -1,7 +1,9 @@
-"""PK86/89. Synthetic native producer, real owner, session, transactions and index."""
+"""PK86/87/89. Synthetic native producer, real owner, session, transactions and index."""
 
 import asyncio
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
 
 import pytest
@@ -11,8 +13,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.integration.database.watch_support import Scenario, owner_scene
 from tests.integration.database.watch_support import scene as scene
 
+from dante.context.contracts import DanteContext
 from dante.modules.memory.contributions import Scope
-from dante.modules.memory.identity_decisions import Decision, Population, Withdrawal, apply, rebuild
+from dante.modules.memory.identity_decisions import (
+    Decision,
+    Detach,
+    Mandate,
+    Population,
+    Separation,
+    Withdrawal,
+    apply,
+    rebuild,
+)
 from dante.modules.memory.owner import MemoryConflictError, locked
 from dante.modules.memory.source_identity import Card, Cut, Key, Kind, Link
 
@@ -52,18 +64,53 @@ class Source:
         )
         return self.catalog[key] if applied else None
 
-    async def commit_change(self, db: AsyncSession, change: Decision, updated: Population) -> bool:
-        key = change.request if isinstance(change, Withdrawal) else change.decision
+    async def mandate(
+        self, db: AsyncSession, ctx: DanteContext, change: Decision
+    ) -> Mandate | None:
+        row = (
+            await db.execute(
+                text("""SELECT policy,starts,ends,actor,session_ref
+            FROM native.population WHERE account=:a AND person=:p AND revision=:r FOR SHARE"""),
+                {
+                    "a": ctx.principal.account_ref,
+                    "p": ctx.self_person_ref,
+                    "r": change.cut.revision,
+                },
+            )
+        ).one_or_none()
+        if not row:
+            return None
+        return Mandate(change, row.session_ref, row.actor, row.policy, row.starts, row.ends)
+
+    async def commit_change(
+        self,
+        db: AsyncSession,
+        change: Decision,
+        updated: Population,
+        *,
+        mandate: Mandate,
+        separation: Separation | None,
+    ) -> bool:
+        key = change.decision if isinstance(change, Link) else change.request
         assert self.catalog.setdefault(key, change) == change
         return bool(
             await db.scalar(
                 text("""UPDATE native.population
             SET revision=:new, links=CAST(:links AS uuid[]), proofs=CAST(:proofs AS uuid[]),
-                receipts=array_append(receipts,:key), representatives=NULL
-            WHERE revision=:old RETURNING true"""),
+                receipts=array_append(receipts,:key), representatives=NULL,
+                separated=:separated, remaining=CAST(:path AS uuid[]),
+                affected=CAST(:affected AS uuid[])
+            WHERE revision=:old AND policy=:policy AND starts<=clock_timestamp()
+              AND clock_timestamp()<ends AND actor=:actor AND session_ref=:session RETURNING true"""),
                 {
                     "new": updated.cut.revision,
                     "old": change.cut.revision,
+                    "separated": separation.separated if separation else None,
+                    "path": [p.native for p in separation.path] if separation else None,
+                    "affected": [p.native for p in separation.affected] if separation else None,
+                    "policy": mandate.policy,
+                    "actor": mandate.actor,
+                    "session": mandate.session,
                     "links": [item.decision for item in updated.links],
                     "proofs": list(updated.evidence),
                     "key": key,
@@ -116,15 +163,24 @@ async def prepare(s: Scenario, *, veto: bool) -> tuple[Source, Link, Link]:
         conn.execute("CREATE SCHEMA native")
         conn.execute("""CREATE TABLE native.population (
             account uuid, person uuid, revision uuid PRIMARY KEY, links uuid[] NOT NULL,
-            proofs uuid[] NOT NULL, receipts uuid[] NOT NULL, representatives uuid[])""")
+            proofs uuid[] NOT NULL, receipts uuid[] NOT NULL, representatives uuid[],
+            policy uuid NOT NULL, actor uuid NOT NULL, session_ref uuid NOT NULL,
+            starts timestamptz NOT NULL DEFAULT clock_timestamp(),
+            ends timestamptz NOT NULL DEFAULT (clock_timestamp() + interval '1 day'),
+            separated boolean, remaining uuid[], affected uuid[])""")
         conn.execute(
-            "INSERT INTO native.population VALUES (%s,%s,%s,%s,%s,'{}',NULL)",
+            """INSERT INTO native.population
+            (account,person,revision,links,proofs,receipts,policy,actor,session_ref)
+            VALUES (%s,%s,%s,%s,%s,'{}',%s,%s,%s)""",
             (
                 scope.account,
                 scope.person,
                 cut.revision,
                 [item.decision for item in state.links],
                 proofs,
+                uuid7(),
+                scope.person,
+                s.ctx.principal.auth_session_ref,
             ),
         )
         conn.execute(sql.SQL("GRANT USAGE ON SCHEMA native TO {}").format(sql.Identifier(role)))
@@ -297,8 +353,6 @@ async def test_only_complete_current_owner_can_decide_or_publish(
 
 
 async def test_lookup_rechecks_eligibility_and_revision_before_delivery(scene: Scenario) -> None:
-    from datetime import UTC, datetime, timedelta
-
     from dante.modules.memory.identity_decisions import lookup
     from dante.modules.memory.source_identity import Choice, Eligibility, Inquiry, Outcome
 
@@ -377,3 +431,121 @@ async def test_identity_replay_after_generation_change_never_reopens_source(
     ):
         with pytest.raises(MemoryConflictError):
             await edit(scene, source, stale)
+
+
+async def test_single_detach_preserves_an_indirect_path_and_shared_evidence(
+    scene: Scenario,
+) -> None:
+    s = scene
+    source, ab, bc = await prepare(s, veto=False)
+    assert await edit(s, source, ab)
+    state, _ = await source.snapshot(s)
+    assert await edit(s, source, replace(bc, cut=state.cut))
+    state, _ = await source.snapshot(s)
+    ac = replace(ab, cut=state.cut, decision=uuid7(), right=bc.right)
+    assert await edit(s, source, ac)
+    before, _ = await source.snapshot(s)
+    await source.refresh(s, before.cut)
+    remove = Detach(before.cut, uuid7(), replace(ab, cut=before.cut))
+    with pytest.raises(MemoryConflictError):
+        await edit(s, source, replace(remove, link=replace(remove.link, right=bc.right)))
+    assert await edit(s, source, remove)
+    after, index = await source.snapshot(s)
+    assert index is None
+    assert {e.decision for e in after.links} == {bc.decision, ac.decision}
+    assert after.evidence == before.evidence
+    with s.admin() as conn:
+        row = conn.execute(
+            "SELECT separated, remaining, affected FROM native.population"
+        ).fetchone()
+        assert row is not None
+        separate, path, affected = row
+        assert separate is False
+        assert path == [ab.left.native, bc.right.native, ab.right.native]
+        assert set(affected) == set(path)
+    await source.refresh(s, after.cut)
+    _, ids = await source.snapshot(s)
+    assert ids
+    assert len(set(ids)) == 1
+    assert not await edit(s, source, remove)
+    with pytest.raises(MemoryConflictError):
+        await edit(s, source, replace(remove, request=uuid7()))
+    assert await edit(s, source, Detach(after.cut, uuid7(), replace(ac, cut=after.cut)))
+    with s.admin() as conn:
+        assert conn.execute("SELECT separated,remaining FROM native.population").fetchone() == (
+            True,
+            [],
+        )
+    final, _ = await source.snapshot(s)
+    await source.refresh(s, final.cut)
+    _, ids = await source.snapshot(s)
+    assert ids
+    assert ids[0] != ids[1] == ids[2]
+    assert final.evidence == before.evidence
+    assert not await edit(s, source, remove)
+
+
+async def test_native_authority_covers_exact_operation_and_live_validity(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    s = scene
+    source, ab, bc = await prepare(s, veto=True)
+    async with s.factory.begin() as db:
+        grant = await source.mandate(db, s.ctx, ab)
+    assert grant
+    assert grant.permits(s.ctx, ab, grant.start)
+    assert not grant.permits(s.ctx, bc, grant.start)
+    assert not grant.permits(s.ctx, ab, grant.end)
+    assert not grant.permits(s.ctx, ab, grant.start - timedelta(microseconds=1))
+    with pytest.raises(ValueError, match="invalid mandate interval"):
+        replace(grant, end=grant.start)
+    with pytest.raises(ValueError, match="unverified authority"):
+        replace(grant, start=grant.start.replace(tzinfo=None))
+    veto = source.initial.links[0]
+    with pytest.raises(MemoryConflictError):
+        await edit(s, source, Detach(ab.cut, uuid7(), veto))
+    for denied in (
+        None,
+        replace(grant, session=uuid7()),
+        replace(grant, actor=uuid7()),
+        replace(grant, change=bc),
+        replace(grant, policy=uuid7()),
+        replace(
+            grant, start=datetime(2000, 1, 1, tzinfo=UTC), end=datetime(2001, 1, 1, tzinfo=UTC)
+        ),
+    ):
+        for phase in (0, 1):
+            replies = iter((grant, denied) if phase else (denied, denied))
+
+            async def issue(
+                *args: object, results: Iterator[Mandate | None] = replies
+            ) -> Mandate | None:
+                return next(results)
+
+            with monkeypatch.context() as patch:
+                patch.setattr(source, "mandate", issue)
+                with pytest.raises(MemoryConflictError):
+                    await edit(s, source, ab)
+            assert await source.snapshot(s) == (source.initial, None)
+    # A late refusal inside a larger transaction must roll back even when caught.
+    original = source.commit_change
+
+    async def late(
+        db: AsyncSession,
+        change: Decision,
+        updated: Population,
+        *,
+        mandate: Mandate,
+        separation: Separation | None,
+    ) -> bool:
+        assert await original(db, change, updated, mandate=mandate, separation=separation)
+        return False
+
+    with monkeypatch.context() as patch:
+        patch.setattr(source, "commit_change", late)
+        async with s.factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await apply(db, s.ctx, 3600, source, ab, limit=8)
+    assert await source.snapshot(s) == (source.initial, None)
+    assert await edit(s, source, ab)

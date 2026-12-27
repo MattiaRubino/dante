@@ -2,9 +2,11 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from typing import Protocol
 from uuid import UUID, uuid7
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
@@ -21,7 +23,64 @@ class Withdrawal:
     proof: UUID
 
 
-type Decision = Link | Withdrawal
+@dataclass(frozen=True, slots=True, repr=False)
+class Detach:
+    """Revoke one exact, positive decision. Never consume a shared proof."""
+
+    cut: Cut
+    request: UUID
+    link: Link
+
+
+type Decision = Link | Withdrawal | Detach
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Mandate:
+    """Server-only authorization from the native writer for this command and no other."""
+
+    change: Decision
+    session: UUID
+    actor: UUID
+    policy: UUID
+    start: datetime
+    end: datetime
+
+    def __post_init__(self) -> None:
+        if (
+            not all(isinstance(k, UUID) for k in (self.session, self.actor, self.policy))
+            or self.start.utcoffset() is None
+            or self.end.utcoffset() is None
+        ):
+            raise ValueError("unverified authority")
+        object.__setattr__(self, "start", self.start.astimezone(UTC))
+        object.__setattr__(self, "end", self.end.astimezone(UTC))
+        if self.end <= self.start:
+            raise ValueError("invalid mandate interval")
+
+    def permits(self, ctx: DanteContext, change: Decision, at: datetime) -> bool:
+        scope = self.change.cut.scope
+        return (
+            self.change == change
+            and self.session == ctx.principal.auth_session_ref
+            and self.actor == ctx.self_person_ref == scope.person
+            and ctx.principal.account_ref == scope.account
+            and at.utcoffset() is not None
+            and self.start <= at.astimezone(UTC) < self.end
+        )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Separation:
+    """Internal explanation only. A surviving path rules out a full separation."""
+
+    revision: UUID
+    affected: frozenset[Key]
+    path: tuple[Key, ...]
+
+    @property
+    def separated(self) -> bool:
+        return not self.path
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -45,8 +104,22 @@ class NativeOwner(Protocol):
 
     async def receipt(self, db: AsyncSession, expected: Cut, key: UUID) -> Decision | None: ...
 
-    async def commit_change(self, db: AsyncSession, change: Decision, updated: Population) -> bool:
-        """CAS on change.cut, record decision + receipt and invalidate dependents together."""
+    async def mandate(
+        self, db: AsyncSession, ctx: DanteContext, change: Decision
+    ) -> Mandate | None:
+        """Hold the policy fence through commit. Only the producer can issue this decision."""
+        ...
+
+    async def commit_change(
+        self,
+        db: AsyncSession,
+        change: Decision,
+        updated: Population,
+        *,
+        mandate: Mandate,
+        separation: Separation | None,
+    ) -> bool:
+        """CAS the cut and mandate. Record receipt, internal effect and invalidation atomically."""
         ...
 
     async def publish(
@@ -108,6 +181,14 @@ def _projection(value: Population, limit: int) -> References:
     )
 
 
+async def _now(db: AsyncSession) -> datetime:
+    # Transaction time is frozen while a writer waits for a lock.
+    now = await db.scalar(select(func.clock_timestamp()))
+    if not isinstance(now, datetime):
+        raise MemoryConflictError
+    return now
+
+
 async def apply(
     db: AsyncSession,
     ctx: DanteContext,
@@ -120,7 +201,7 @@ async def apply(
     """An exact replay is a no-op, never an assertion that the old relation still holds."""
     expected = change.cut
     generation = await _owner_generation(db, ctx, idle, expected)
-    key = change.request if isinstance(change, Withdrawal) else change.decision
+    key = change.decision if isinstance(change, Link) else change.request
     if not isinstance(key, UUID):
         raise MemoryConflictError
     # The receipt is scoped to the authenticated owner. An exact replay
@@ -132,6 +213,9 @@ async def apply(
         await require_interactive(db, ctx, idle, lock=True)
         return False
     if expected.scope.generation != generation:
+        raise MemoryConflictError
+    permission = await native.mandate(db, ctx, change)
+    if not permission or not permission.permits(ctx, change, await _now(db)):
         raise MemoryConflictError
     value = await native.read(db, expected)
     if value.cut != expected:
@@ -147,6 +231,10 @@ async def apply(
         links = tuple(
             item for item in value.links if change.proof not in item.proofs or not item.same
         )
+    elif isinstance(change, Detach):
+        if not change.link.same or change.link not in value.links:
+            raise MemoryConflictError
+        links = tuple(item for item in value.links if item != change.link)
     else:
         links = (*value.links, change)
     cut = replace(expected, revision=uuid7())
@@ -156,11 +244,29 @@ async def apply(
         tuple(replace(edge, cut=cut) for edge in links),
         evidence,
     )
+    separation = None
     if isinstance(change, Link):
         _projection(updated, limit)
+    elif isinstance(change, Detach):
+        left, right = change.link.left, change.link.right
+        affected = _projection(value, limit).bind(frozenset({left, right}))
+        if not affected:
+            raise MemoryConflictError
+        path = _projection(updated, limit).path(left, right)
+        separation = Separation(cut.revision, affected, path)
     await require_interactive(db, ctx, idle, lock=True)
-    if not await native.commit_change(db, change, updated):
+    if await native.mandate(db, ctx, change) != permission or not permission.permits(
+        ctx, change, await _now(db)
+    ):
         raise MemoryConflictError
+    # Roll back a late refusal even when an outer transaction catches it.
+    async with db.begin_nested():
+        if not await native.commit_change(
+            db, change, updated, mandate=permission, separation=separation
+        ):
+            raise MemoryConflictError
+        if not permission.permits(ctx, change, await _now(db)):
+            raise MemoryConflictError
     return True
 
 

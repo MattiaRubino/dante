@@ -77,6 +77,7 @@ from . import (
     protected_content,
     protected_intake,
     series_preference,
+    series_reason,
     series_suggestion,
     summaries,
     timeline_titles,
@@ -312,6 +313,7 @@ async def admit(
     series_stamp = None
     detail = None
     suggestion = None
+    reason_for = None
     previous_detail = None
     deferred_agenda = False
     declaration_revision = None
@@ -521,6 +523,27 @@ async def admit(
         and restricted(intake)
     ):
         route = "clarify"
+    if (
+        view
+        and existing
+        and not existing.replay
+        and q.parent
+        and q.parent == q.head
+        and not (q.source or q.excerpt or q.quote or q.presentation_ref)
+        and series_reason.requested(q.question)
+    ):
+        state = await db.scalar(
+            select(Turn.presentation_state).where(
+                Turn.chat_ref == existing.chat_ref,
+                Turn.turn_ref == q.parent,
+                Turn.status == "completed",
+                Turn.model == "boundary",
+            )
+        )
+        if presentation.stored(state).slot_proof:
+            # Keep even a stale or withdrawn explanation out of dialogue and extraction.
+            route = "slot_reason"
+            reason_for = q.parent
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify"}
     conversational = route in {"discussion", "dialogue", "interpret"}
@@ -669,7 +692,9 @@ async def admit(
             shown = displayed_choice.position
 
     requested = Operation.DIALOGUE
-    if pair or series or detail:
+    if reason_for:
+        requested = Operation.READ
+    elif pair or series or detail:
         requested = Operation.PREFERENCE
     elif personal_request:
         requested = {
@@ -766,7 +791,12 @@ async def admit(
         if pending is None:
             record(Signal.P2_UNAVAILABLE)
     if view and identity and owner is not None and route not in {"discussion", "interpret"}:
-        if series:
+        if reason_for:
+            # The stored answer is safe even after withdrawal. The authorized
+            # window projects the explanation only for the current exchange.
+            summary_excluded = True
+            reply = Reply(series_reason.unavailable(q.language == "it"))
+        elif series:
             await require_interactive(db, view, idle, lock=True)
             reply, ticket, series_stamp = await series_preference.preview(
                 db, view, q, parent, now, owner, basis, series, idle
@@ -777,7 +807,14 @@ async def admit(
                 if not access.valid_until:
                     raise problem("session", 403)
                 reply = await series_suggestion.answer(
-                    db, view, owner, suggestion, now, access.valid_until, q.language == "it"
+                    db,
+                    view,
+                    owner,
+                    suggestion,
+                    now,
+                    access.valid_until,
+                    q.language == "it",
+                    turn=turn,
                 )
         elif personal_request:
             # Like an explicit preference, intake can advance the owner revision.
@@ -1175,6 +1212,8 @@ async def admit(
         )
         else None,
         series_preference=series_stamp,
+        slot_proof=reply.slot_proof if reply else None,
+        reason_for=reason_for,
         declaration_revision=declaration_revision,
         daily_generation=daily_generation,
         lists=plan.lists if isinstance(plan, ListQuestion) and view else None,

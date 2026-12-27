@@ -17,6 +17,16 @@ import type {
 import { useMemory, useHealthPermission } from '../application/memory';
 import type { WebAuthenticatedSession } from '../application/account-settings';
 
+// Keep the effective override next to its fallback. Sort a copy so a
+// background refresh never changes the identity of an open editor.
+function orderedFields(fields: readonly MemoryField[]) {
+  return [...fields].sort((a, b) => {
+    if (a.dimension !== b.dimension) return a.dimension === 'minutes' ? -1 : 1;
+    if (!!a.pending !== !!b.pending) return a.pending ? 1 : -1;
+    return Number(b.effective) - Number(a.effective);
+  });
+}
+
 type Props = {
   scope: 'chat' | 'personal';
   openHealth?: boolean;
@@ -1113,7 +1123,7 @@ function MemoryView({
               )}
             </div>
           ))}
-          {entry.fields.map((field) => {
+          {orderedFields(entry.fields).map((field) => {
             const suspend =
               !entry.retired &&
               !page.paused &&

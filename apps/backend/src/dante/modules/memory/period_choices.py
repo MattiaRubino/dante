@@ -101,9 +101,42 @@ class _DisplayProof(BaseModel):
     options: tuple[UUID, UUID]
     starts: tuple[tuple[int | None, ...], tuple[int | None, ...]]
 
+    view: UUID
+    page: UUID
+    event: UUID
+    previous: tuple[datetime, datetime]
+    slots: tuple[tuple[datetime, datetime], tuple[datetime, datetime]]
+
     def matches(self) -> bool:
         left, right = self.starts
-        if not left or len(left) != len(right) or left == right:
+        if (
+            not left
+            or len(left) != len(right)
+            or uuid5(self.view, "whole-page/v1") != self.page
+            or uuid5(self.page, "rendered/v1") != self.event
+        ):
+            return False
+        # The weekly solver changes exactly one start to its mirror position.
+        # Compare wall-clock minutes in the bundle's own verified calendar.
+        changed = [(x, y) for x, y in zip(left, right, strict=True) if x != y]
+        if len(changed) != 1:
+            return False
+        a, b = changed[0]
+        if a is None or b is None or a < 0 or b < 0 or a // 1440 != b // 1440:
+            return False
+        original, end = self.previous
+        for start, finish in (self.previous, *self.slots):
+            if any(t.tzinfo is not None or t.second or t.microsecond for t in (start, finish)):
+                return False
+            if finish <= start or finish - start != end - original:
+                return False
+        first, second = self.slots[0][0], self.slots[1][0]
+        if (
+            first.date() != second.date()
+            or first - original != original - second
+            or first.hour * 60 + first.minute != a % 1440
+            or second.hour * 60 + second.minute != b % 1440
+        ):
             return False
         return self.options == tuple(
             option_ref(self.session, self.stamp, self.revision, plan) for plan in self.starts
@@ -126,10 +159,14 @@ WITH RECURSIVE path(chat_ref,turn_ref) AS (
  WHERE t.status<>'deleted' AND t.parent_ref IS NOT NULL
 )
 SELECT t.turn_ref,t.created_at,CAST(t.presentation_state AS jsonb)->>'period_review',
-       chosen.i,chosen.step->'slot'->>0 AS slot, other.step->'slot'->>0 AS alternative,
+       chosen.i,
        CAST(jsonb_build_object(
            'session',result->'session','stamp',offered->'stamp','revision',display.item->'revision',
            'options',display.item->'ordered_options',
+           'view',display.item->'view','page',display.item->'page_ref','event',display.item->'event_ref',
+           'previous',chosen.step->'previous',
+           'slots',jsonb_build_array(offered#>'{choices,0,bundle,steps,0,slot}',
+                                     offered#>'{choices,1,bundle,steps,0,slot}'),
            'starts',jsonb_build_array(offered->'choices'->0->'starts',offered->'choices'->1->'starts')
        ) AS text) AS witness
 FROM path JOIN dante.chat_turn t USING(chat_ref,turn_ref)
@@ -172,7 +209,12 @@ WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p
   AND chosen.bundle->>'state'='pending' AND other.bundle->>'state'='pending'
   AND other.bundle->>'owner'=:account_text AND other.bundle->>'actor'=:actor
   AND other.bundle->>'session'=result->>'session' AND other.bundle->>'zone'=:zone
-  AND chosen.step->'schedule'=other.step->'schedule'
+  AND chosen.step->>'schedule'=other.step->>'schedule'
+  AND chosen.step->'previous'=other.step->'previous'
+  AND CASE WHEN jsonb_typeof(chosen.bundle->'steps')='array'
+            AND jsonb_typeof(other.bundle->'steps')='array'
+           THEN ((chosen.bundle->'steps') - 0)=((other.bundle->'steps') - 0)
+           ELSE false END
   AND NOT EXISTS (SELECT FROM dante.chat_turn u WHERE u.chat_ref=t.chat_ref AND u.parent_ref=t.turn_ref
                   AND u.status='completed' AND CAST(u.timeline_action AS jsonb)->>'state'='restored')
 """)
@@ -199,12 +241,13 @@ async def suggestions(
         },
     )
     groups: dict[UUID, list[Decision]] = defaultdict(list)
-    async for ref, at, target, i, start, alternative, witness in records:
+    async for ref, at, target, i, witness in records:
         try:
-            if not _DisplayProof.model_validate_json(witness).matches():
+            display = _DisplayProof.model_validate_json(witness)
+            if not display.matches():
                 continue
             activity = UUID(target)
-            a, b = datetime.fromisoformat(start), datetime.fromisoformat(alternative)
+            a, b = display.slots[i][0], display.slots[1 - i][0]
         except ValueError, TypeError:
             continue
         left = band(a.hour * 60 + a.minute)

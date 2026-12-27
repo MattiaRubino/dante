@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +31,7 @@ from dante.platform.time import local_day_utc_bounds
 
 from .availability import free_windows, verified_basis
 from .preferences import Reply, literal, series_question
+from .series_reason import Proof
 
 _DURATION = r"(\d{1,4}) (?:minuti|minutes|min)"
 _PREFIX = (
@@ -112,7 +114,17 @@ def select_slot(
     known: datetime,
     zone: ZoneInfo,
 ) -> Window | None:
-    """Compare possible starts on the elapsed timeline. A band constrains only the start."""
+    return selection(free, rules, request, known, zone)[0]
+
+
+def selection(
+    free: tuple[tuple[datetime, datetime], ...],
+    rules: list[Rule],
+    request: Request,
+    known: datetime,
+    zone: ZoneInfo,
+) -> tuple[Window | None, bool]:
+    """The first feasible start is the counterfactual without soft preferences."""
     first = None
     unit = timedelta(minutes=1)
     for left, right in free:
@@ -136,9 +148,9 @@ def select_slot(
             while cursor < stop and right - cursor >= delta:
                 wall = cursor.astimezone(zone)
                 if lo <= wall.hour * 60 + wall.minute < hi:
-                    return Window(cursor, cursor + delta)
+                    return Window(cursor, cursor + delta), cursor != first.start
                 cursor += unit
-    return first
+    return first, False
 
 
 async def answer(
@@ -149,6 +161,8 @@ async def answer(
     now: datetime,
     until: datetime,
     it: bool,
+    *,
+    turn: UUID,
 ) -> Reply:
     unknown = Reply(
         "Non riesco a verificare tutta la fascia." if it else "I cannot verify the entire interval."
@@ -194,7 +208,7 @@ async def answer(
     available = tuple(
         (max(a, evidence.observed), b) for a, b in free_windows(evidence) if b > evidence.observed
     )
-    choice = select_slot(available, rules, request, now, local)
+    choice, preferred = selection(available, rules, request, now, local)
     if not choice:
         return Reply(
             "Non trovo un intervallo adatto entro la giornata."
@@ -215,5 +229,17 @@ async def answer(
         ("Serie" if it else "Series")
         + " · "
         + literal(series.title)
-        + f" · {span} ({zone}) · {length} min"
+        + f" · {span} ({zone}) · {length} min",
+        slot_proof=Proof.capture(
+            ctx,
+            turn,
+            series.kind,
+            series.ref,
+            series.state,
+            choice.start,
+            rules,
+            now,
+            uses_duration=request.minutes is None,
+            preferred=preferred,
+        ),
     )

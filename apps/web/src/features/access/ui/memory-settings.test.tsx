@@ -621,6 +621,22 @@ it.each(['same', 'changed', 'account', 'mixed'] as const)(
     });
     expect(screen.getAllByRole('region')).toHaveLength(25);
     expect(screen.queryByText('Attività 26')).toBeNull();
+    const card = screen.getAllByRole('region')[0];
+    if (!card) throw new Error('Missing preference card');
+    const fields = Array.from(card.querySelectorAll('.memory-field'));
+    expect(
+      fields.map(
+        (f) => f.querySelector('strong')?.textContent?.split(' · ')[0],
+      ),
+    ).toEqual([
+      'Durata in minuti',
+      'Durata in minuti',
+      'Fascia oraria',
+      'Fascia oraria',
+    ]);
+    expect(
+      fields.map((f) => f.textContent?.includes('Questa settimana · In uso')),
+    ).toEqual([true, false, true, false]);
     fireEvent.click(more);
     if (version === 'account') {
       await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));

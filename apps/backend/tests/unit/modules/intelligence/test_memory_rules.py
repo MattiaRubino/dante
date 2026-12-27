@@ -25,6 +25,7 @@ from dante.modules.memory.rules import (
     Application,
     FieldChange,
     MemoryChange,
+    Period,
     SeriesKind,
     application,
     expiry,
@@ -1507,3 +1508,67 @@ def test_habit_requires_own_direct_text_and_keeps_context(text: str) -> None:
         replace(t, revision=t.revision + 1),
     ):
         assert c.habit(replace(scope, account=invalid.owner), replace(turn, source=invalid)) is None
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Asia/Kathmandu", "America/St_Johns"])
+@pytest.mark.parametrize("band", ["morning", "afternoon", "evening"])
+@pytest.mark.parametrize("weekly", [True, False])
+def test_slot_reason_requires_a_different_feasible_start_without_the_period(
+    zone: str, band: Period, weekly: bool
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.chat.series_suggestion import Request, selection
+    from dante.modules.memory.admission import SeriesName
+
+    local = ZoneInfo(zone)
+    midnight = datetime(2028, 2, 29, tzinfo=local).astimezone(UTC)
+    preferred = midnight + timedelta(minutes=BANDS[band][0])
+    request = Request(SeriesName("Test"), midnight.astimezone(local).date(), 37)
+    length = timedelta(minutes=37)
+    before = preferred - timedelta(hours=2)
+    rule = Rule(
+        weekly=weekly,
+        dimension="period",
+        period=band,
+        since_at=START,
+        confirmed_at=START,
+        generation=2,
+        disposition="SET",
+    )
+    for earlier, later in ((True, True), (False, True), (True, False), (False, False)):
+        free = tuple(
+            (start, start + length) for start, ok in ((before, earlier), (preferred, later)) if ok
+        )
+        chosen, used = selection(free, [rule], request, START, local)
+        neutral, neutral_used = selection(free, [], request, START, local)
+        assert not neutral_used
+        assert used is (earlier and later)
+        assert used == (chosen != neutral)
+        if earlier or later:
+            assert chosen
+            assert chosen.start == (preferred if later else before)
+        else:
+            assert chosen is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Perché?",
+        "Come mai hai proposto quest\u2019orario?",
+        "Perché proprio questa fascia?",
+        "Perche hai scelto quell'ora?",
+        "Why?",
+        "Why did you suggest that slot?",
+        "Why this time?",
+        "Why did you pick that time slot?",
+    ],
+)
+def test_only_a_standalone_reason_question_can_request_the_previous_proof(message: str) -> None:
+    from dante.modules.chat.series_reason import requested
+
+    assert requested(message)
+    for extra in (" Cambialo.", " for Alex?", " per domani?", " And move it to 7"):
+        assert not requested(message.rstrip("?") + extra)
+    assert not requested(f"“{message}”")

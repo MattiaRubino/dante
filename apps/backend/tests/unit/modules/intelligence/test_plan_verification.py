@@ -436,3 +436,77 @@ def test_late_solver_reply_cannot_add_an_unverified_level(
         assert result.status == "feasible"
         assert result.witness
         assert result.proven == ("peak",)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        (),
+        (week.Job(29, priority=1),),
+        (week.Job(15, priority=2), week.Job(25, priority=2)),
+    ],
+)
+def test_one_day_reuses_a_proven_optimum_without_a_second_search(
+    monkeypatch: pytest.MonkeyPatch,
+    extra: tuple[week.Job, ...],
+) -> None:
+    from time import monotonic
+
+    plan = week.Week(
+        (week.Day((480, 820), ((490, 505), (500, 510))),),
+        (week.Job(41, original=650), week.Job(36, only=(650, 686)), *extra),
+    )
+    reverse = week.search(plan, monotonic() + 3, True)
+    assert reverse.status == "optimal"
+    seen = []
+    search = week.search
+
+    def trace(w: week.Week, deadline: float, balance_first: bool) -> week.Result:
+        seen.append(balance_first)
+        return search(w, deadline, balance_first)
+
+    monkeypatch.setattr(week, "search", trace)
+    result = week.solve(plan)
+    assert result.compared
+    assert seen == [False]
+    (option,) = result.options
+    (other,) = reverse.options
+    assert week.audit(plan, option.starts) == option
+    assert replace(option, starts=other.starts, free=other.free) == other
+    assert sum(x or 0 for x in option.starts) == sum(x or 0 for x in other.starts)
+
+
+def test_second_search_is_required_when_the_first_does_not_prove_balance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    day = week.Day((540, 660))
+    # A preference can justify moving. Optional jobs at one rank can have
+    # unequal loads, even if they cover the same number of tasks.
+    cases = (
+        week.Week((day,), (week.Job(30, original=540, prefer=(600, 660)),)),
+        week.Week(
+            (day,),
+            (
+                week.Job(30, original=540),
+                week.Job(90, priority=1),
+                week.Job(40, priority=1, only=(540, 580)),
+            ),
+        ),
+        week.Week((day, day), (week.Job(25), week.Job(20))),
+    )
+    original = week.search
+
+    def interrupt(plan: week.Week, deadline: float, balance_first: bool) -> week.Result:
+        if balance_first:
+            return week.Result("timeout")
+        return original(plan, deadline, False)
+
+    for plan in cases:
+        full = week.solve(plan)
+        assert full.compared
+        assert len(full.options) == 2
+        with monkeypatch.context() as patch:
+            patch.setattr(week, "search", interrupt)
+            result = week.solve(plan)
+            assert result.options == full.options[:1]
+            assert not result.compared

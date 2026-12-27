@@ -4419,6 +4419,38 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
     # really was presented in its recorded position.
     assert event
     first, second = event.ordered_options
+    # The unselected plan must still describe the alternative that was offered.
+    # An intact display receipt cannot repair a different or incomplete slot.
+    import json
+
+    for tamper in ("end", "start", "steps", "page"):
+        async with s.factory.begin() as db:
+            prior = await db.get(Turn, event.turn)
+            assert prior
+            assert prior.timeline_action
+            await db.refresh(prior, ["presentation_state"])
+            data = json.loads(prior.timeline_action)
+            other = data["choices"][2 - position]["bundle"]
+            step = other["steps"][0]
+            if tamper == "page":
+                witness = presentation.stored(prior.presentation_state)
+                prior.presentation_state = witness.model_copy(
+                    update={"events": (event.model_copy(update={"page_ref": uuid7()}),)}
+                ).model_dump_json()
+            elif tamper == "steps":
+                other["steps"].append(step)
+            else:
+                index = int(tamper == "end")
+                instant = datetime.fromisoformat(step["slot"][index])
+                step["slot"][index] = (instant + timedelta(minutes=5)).isoformat()
+            prior.timeline_action = json.dumps(data)
+            await db.flush()
+            assert not await period_choices.suggestions(
+                db, await locked(db, s.ctx), datetime.now(UTC), ZONE
+            ), tamper
+            with pytest.raises(MemoryConflictError):
+                await apply(db, s.ctx, command, datetime.now(UTC))
+            await db.rollback()
     for events in (
         (),
         (event, event),
@@ -5227,6 +5259,8 @@ async def test_profile_lists_every_field_even_when_chat_summary_is_truncated(
     cursor = MemoryQuery(cursor=first.more)
     last = await view(s, cursor, now)
     assert len(last.entries) == 1
+    assert last.declarations is None
+    assert not last.deductions
     assert not last.more
     entries = [*first.entries, *last.entries]
     assert [entry.target for entry in entries] == sorted(targets)
@@ -7663,7 +7697,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
         placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(minutes=23), ZONE),
     )
     profile = await view(s, at=datetime.now(UTC))
-    for language, phrase, end, duration in (
+    for language, phrase, end, expected_minutes in (
         (
             "it",
             f"Quando potrei aggiungere una sessione della serie {title} il 2090-03-08?",
@@ -7691,15 +7725,96 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
             row = await db.get(Turn, response.turn)
             assert row
             assert row.answer
-            assert f"2090-03-08 18:23\u2013{end} ({ZONE}) · {duration} min" in row.answer
+            assert f"2090-03-08 18:23\u2013{end} ({ZONE}) · {expected_minutes} min" in row.answer
             assert "Privato" not in row.answer
             assert row.timeline_action is None
         async with s.factory.begin() as db:
             assert await admit(db, s.ctx.principal, q, 3600, identity=s.ctx) == (response, None)
+        assert "prefer" not in row.answer.lower()
+        reason = ChatSend(
+            id=q.id,
+            request=uuid7(),
+            head=response.turn,
+            parent=response.turn,
+            question="Perché questo orario?" if language == "it" else "Why did you pick that time?",
+            language=q.language,
+        )
+        async with s.factory.begin() as db:
+            answer, job = await admit(db, s.ctx.principal, reason, 3600, identity=s.ctx)
+            assert job is None
+            assert not answer.timeline_changed
+            assert answer.turn
+            stored = await db.get(Turn, answer.turn)
+            assert stored
+            assert stored.answer
+            assert "verif" in stored.answer
+            fallback_reason = stored.answer
+            assert not stored.timeline_action
+        async with s.factory.begin() as db:
+            assert await admit(db, s.ctx.principal, reason, 3600, identity=s.ctx) == (answer, None)
+            current = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=q.id),
+                session=s.ctx.principal.auth_session_ref,
+                ctx=s.ctx,
+                idle=3600,
+            )
+            shown = current.turns[-1].answer
+            assert shown
+            assert ("preferisci la sera" if language == "it" else "prefer the evening") in shown
+            assert "Privato" not in shown
+            assert title not in shown
+            history = await window(db, s.ctx.principal.account_ref, ChatWindow(id=q.id))
+            assert history.turns[-1].answer == stored.answer
+            assert shown != stored.answer
+            # Replacing a dimension not used by the proposal cannot invalidate the reason.
+            correction = edit(ref, profile.revision, duration(29)).model_copy(
+                update={"series": "event" if event else "routine"}
+            )
+            await apply(db, s.ctx, correction, datetime.now(UTC))
+            updated = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=q.id),
+                session=s.ctx.principal.auth_session_ref,
+                ctx=s.ctx,
+                idle=3600,
+            )
+            assert updated.turns[-1].answer == (stored.answer if language == "it" else shown)
+            await db.rollback()
+        async with s.factory.begin() as db:
+            correction = edit(
+                ref,
+                profile.revision,
+                FieldChange(weekly=False, dimension="period", operation="RETIRE_BASE"),
+            ).model_copy(update={"series": "event" if event else "routine"})
+            await apply(db, s.ctx, correction, datetime.now(UTC))
+            removed = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=q.id),
+                session=s.ctx.principal.auth_session_ref,
+                ctx=s.ctx,
+                idle=3600,
+            )
+            assert removed.turns[-1].answer
+            assert "verif" in removed.turns[-1].answer
+            await db.rollback()
     assert await view(s, at=datetime.now(UTC)) == profile
     await issue(
         s, MemoryChange(request=uuid7(), expected=profile.revision, action="PAUSE", zone=ZONE)
     )
+    async with s.factory.begin() as db:
+        unavailable = await window(
+            db,
+            s.ctx.principal.account_ref,
+            ChatWindow(id=q.id),
+            session=s.ctx.principal.auth_session_ref,
+            ctx=s.ctx,
+            idle=3600,
+        )
+        assert unavailable.turns[-1].answer == fallback_reason
     chat = uuid7()
     if event:
         await _existing_series(s, event=False, title=title, start="2090-05-04")
@@ -7722,6 +7837,18 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
         assert slot.answer
         assert "00:00\u201300:28" in slot.answer
         assert "28 min" in slot.answer
+    reason_turn = await _save_time(s, "Perché?", chat, result)
+    async with s.factory.begin() as db:
+        current = await window(
+            db,
+            s.ctx.principal.account_ref,
+            ChatWindow(id=chat),
+            session=s.ctx.principal.auth_session_ref,
+            ctx=s.ctx,
+            idle=3600,
+        )
+        assert current.turns[-1].id == reason_turn
+        assert current.turns[-1].answer == "Era il primo spazio libero adatto."
     assert (await view(s, at=datetime.now(UTC))).paused
     with s.admin() as conn:
         assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (

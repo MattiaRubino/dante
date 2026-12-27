@@ -25,6 +25,7 @@ from .access import require_interactive
 from .activity_time import Scope as ActivityTimeScope
 from .contracts import PresentationV1, problem
 from .course_types import CoursePage
+from .series_reason import Proof as SlotProof
 
 
 class Record(BaseModel):
@@ -38,6 +39,8 @@ class Record(BaseModel):
     series_question: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     series_detail: str | None = Field(default=None, exclude_if=lambda value: value is None)
     series_preference: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    slot_proof: SlotProof | None = Field(default=None, exclude_if=lambda value: value is None)
+    reason_for: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     period_review: UUID | None = None
     inference: UUID | None = None
     declaration_revision: UUID | None = None

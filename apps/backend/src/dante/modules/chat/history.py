@@ -491,7 +491,31 @@ async def window(
             await db.refresh(head, ["presentation_state"])
             binding = presentation.stored(head.presentation_state)
             scope, month = binding.activity_time, binding.recorded_month
-            if bool(scope) != bool(month):
+            if binding.reason_for and binding.reason_for == head.parent_ref == head.expected_head:
+                async with private_read(db, ctx, idle, head.turn_ref, ReadOperation.HISTORY):
+                    state = await db.scalar(
+                        select(Turn.presentation_state).where(
+                            Turn.chat_ref == c.chat_ref,
+                            Turn.turn_ref == binding.reason_for,
+                            Turn.status == "completed",
+                            Turn.model == "boundary",
+                            Turn.read_zone == ctx.effective_zone_id,
+                            Turn.source_ref.is_(None),
+                            Turn.quote_ref.is_(None),
+                            Turn.quotation.is_(None),
+                            Turn.timeline_action.is_(None),
+                        )
+                    )
+                    proof = presentation.stored(state).slot_proof
+                    if proof:
+                        brief = await proof.project(
+                            db,
+                            ctx,
+                            binding.reason_for,
+                            datetime.now(UTC),
+                            head.request_language == "it",
+                        )
+            elif bool(scope) != bool(month):
                 async with private_read(
                     db, ctx, idle, head.turn_ref, ReadOperation.SESSIONS
                 ) as grant:
