@@ -20,6 +20,8 @@ Per la chat distinguere una richiesta di comando da un contributo. «Metti Ingle
 
 **Durate e rifiuto circoscritto.** Il contributo conserva per il lavoro corrente la radice del produttore e la revisione. Nel testo diretto bastano i riferimenti ai segmenti e all’eventuale attività risolta. Un intervallo prenotato resta pianificato. Un tentativo aperto resta privo di totale definitivo. Per il tempo registrato, unire solo gli intervalli attivi attestati dalle sessioni chiuse. Due revisioni della stessa radice richiedono una rilettura. Il campo simulato è vincolato a persona, account, lavoro, generazione, definizione e versione. Anche quando documenta una quantità svolta, da solo non aggiunge una sessione né abilita una scrittura personale.
 
+Nelle [parti personali](../../../workstreams/44-implementation-plan/registro.md#fonti-e-usi) tenere insieme le modifiche espresse dalla stessa dichiarazione. Una fascia può essere l’unico campo. Durata, fascia di base ed eccezione possono condividere il turno mantenendo livelli e decorrenze distinti. Un ritiro resta un comando. Un orario abituale segue il proprio controllo di tipo e contesto. Una regola riferita a un’attività non può migrare su una serie omonima.
+
 Se una persona rifiuta la memoria facoltativa per il turno, valutare il comando completo indipendente con i normali controlli e conservare il rifiuto quando si rilegge l’origine dopo una revisione del piano. Escludere la scelta fra alternative dall’apprendimento. Nessuna modifica delle impostazioni permanenti. In caso di dipendenza irrisolta, sospendere l’azione.
 
 <a id="k44"></a>
@@ -47,6 +49,8 @@ Il procedimento applica il [criterio di ammissione C09-03](12-ammissione-famigli
 <a id="k45"></a>
 
 ## K45 · Scrittura e rilettura senza copie concorrenti
+
+Nella [rettifica di un campo](../../../workstreams/44-implementation-plan/registro.md#fonti-e-usi) di attività, routine o evento ricorrente, controllare il bersaglio prima di leggere le dimensioni interessate. Riutilizzare le righe lette sotto il blocco del proprietario per la verifica della decorrenza, del divieto pertinente e dell’esito. Una modifica della sola fascia conserva i minuti senza consultarli. La modifica della sola durata non richiede la preferenza di fascia.
 
 Usare la [mappa fisica di 46.2](02-postgresql.md) e le [condizioni di 46.5](05-persistenza-ingressi.md). La tabella seguente indica la direzione applicativa. I campi fisici sono definiti nel Dictionary.
 

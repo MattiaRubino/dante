@@ -27,6 +27,8 @@ L’ammissione considera in ordine funzione disponibile, autorizzazione al tratt
 
 Riferimenti a fonti non tipizzate, scopi sconosciuti, payload non finiti, duplicati JSON e unità incompatibili sono rifiutati. Un hash del testo non è un identificatore sicuro di indipendenza né una tecnica sufficiente di anonimizzazione.
 
+Per i [contributi della chat](../../../workstreams/44-implementation-plan/registro.md#fonti-e-usi) la base di lavoro lega persona, account, generazione, operazione, conversazione, turno, richiesta, revisione, istante accettato, lingua e zona. Ricostruire gli intervalli sul testo della parte autorizzata. Confrontare riferimenti, posizioni, modalità e revisione. Mantenere separati i controlli sulla testa del ramo e sul soggetto risolto dal proprietario. Per le misure native ricavare identità, stadio e uso massimo dalla fonte verificata.
+
 <a id="k03"></a>
 
 ## K03 · Proposta e scrittura
@@ -48,6 +50,8 @@ Il proprietario accetta soltanto un comando tipizzato. L’estrattore identifica
 Modifiche dipendenti presentate insieme hanno un unico esito atomico presso il proprietario. Se la seconda clausola cambia il senso della prima, un’ambiguità blocca entrambe. Azioni di più proprietari richiedono esiti separati e visibili, salvo un protocollo atomico già qualificato. Un fallback non amplia il mandato.
 
 ## K04 · Lettura per scopo
+
+Nella [lettura facoltativa](../../../workstreams/44-implementation-plan/registro.md#fonti-e-usi) controllare la persona, la pausa e la generazione insieme ai campi letti, anche se la sessione possiede già una versione del profilo. La pausa mai impostata consente la lettura ordinaria. Un orario escluso rende inapplicabile la preferenza di quella fascia senza rimuovere la durata indipendente. Durante la pausa il pianificatore continua a rispettare le esclusioni esplicite. Un confronto facoltativo non deve mostrare né preferenze né esclusioni. Per una proposta chiedere soltanto le dimensioni ancora libere.
 
 Ingresso interno minimo — caso d’uso, bersaglio, dimensioni richieste, intervallo di applicazione T, eventuale tempo di conoscenza K, zona, destinatario, esclusioni del turno e limite di lavoro. Il server associa la revisione delle politiche, il ramo necessario e la versione della vista ove pertinente.
 

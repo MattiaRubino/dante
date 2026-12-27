@@ -85,4 +85,6 @@ In PK100 usare un esito finale attestato. Ripetere con e senza intervalli di pra
 
 ## Come riconoscere una falsa conformità
 
+Per [fonti e usi](../../../workstreams/44-implementation-plan/registro.md#fonti-e-usi) tenere aperta una sessione che abbia già letto il profilo e correggere dall’altra. Ripetere dopo pausa, ripresa e ritiro. Confrontare sia l’intera giornata sia un istante preciso. Controllare i campi caricati prima del calcolo, compresi i casi in cui durata e fascia sono già fissate. Sullo strumento simulato cambiare soltanto lo scopo, poi una coordinata della prova alla volta. Un rifiuto precedente alla consultazione non deve raggiungere il produttore.
+
 Per PK78, PK86, PK89, PK98, PK101 e PK116 confrontare risultato incrementale e ricostruzione dalla stessa base autorizzata anche dopo consegne duplicate. Per PK92, PK108, PK113 e PK118 affiancare un controllo privo del dato vietato e confrontare anche ordine, conteggi, lavori e destinatari. Per PK110–119 distinguere contratto server, comportamento del client e verifica assistiva manuale. Un esito positivo su uno di questi livelli non copre gli altri.

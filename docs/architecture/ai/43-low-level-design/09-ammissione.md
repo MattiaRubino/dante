@@ -115,6 +115,8 @@ Separare un’identità fisica di versione, un’identità logica dell’oggetto
 
 [Specifica comune nel 46](../../personal-knowledge/46-personal-knowledge-lld/12-ammissione-famiglie.md#c09-03) · La chat consegna al dominio i candidati ancorati di C09-02 e i limiti del turno. Riceve un esito per parte. Una proposta linguistica valida non basta a produrre una memoria durevole.
 
+Per le [dichiarazioni verificate](../../../workstreams/44-implementation-plan/registro.md#fonti-e-usi), il proprietario rilegge la parte ammessa, anche quando il turno contiene un comando. Mantiene distinti il riferimento al turno, la richiesta e il lavoro di adozione. La verifica della fascia e dell’eccezione settimanale richiede la stessa origine della durata. Una modifica riferita a una serie resta legata al tipo e al riferimento nativo risolti. La conferma della sola agenda non autorizza un altro campo personale.
+
 <a id="c09-04"></a>
 
 ## C09-04 · Quando chiedere e come rispondere
