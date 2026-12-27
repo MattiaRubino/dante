@@ -443,7 +443,7 @@ class MemoryHabitOriginRow(Base):
             name="fk_habit_source_turn",
             ondelete="CASCADE",
         ),
-        UniqueConstraint("account_ref", "chat_ref", "turn_ref", name="uq_memory_habit_source"),
+        Index("ix_memory_habit_source", "account_ref", "chat_ref", "turn_ref"),
     )
     account_ref: Mapped[UUID] = mapped_column(primary_key=True)
     self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)

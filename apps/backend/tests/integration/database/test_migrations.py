@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261227_235"
+_CURRENT_HEAD = "20261228_236"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -196,12 +196,45 @@ def test_chat_upgrade_preserves_existing_account_and_is_replayable(
     command.upgrade(alembic_config, "20261222_206")
     with psycopg.connect(**credentials) as connection:
         connection.execute("UPDATE dante.chat_turn SET timeline_action='legacy'")
+    command.upgrade(alembic_config, "20261227_235")
+    with psycopg.connect(**credentials) as connection:
+        person = connection.execute(
+            "SELECT self_person_ref FROM dante.ensure_account_application_context(%s,%s)",
+            (owner, uuid7()),
+        ).fetchone()
+        assert person
+        rev = uuid7()
+        bindings = []
+        for condition in ("home", "usual"):
+            entry = uuid7()
+            connection.execute(
+                """INSERT INTO dante.memory_habit
+                    (account_ref,self_person_ref,entry_ref,revision,habit,condition,minute,
+                    generation,saved_at,corrected,semantic_version)
+                    VALUES (%s,%s,%s,%s,'wake',%s,405,2,now(),false,1)""",
+                (owner, person[0], entry, rev, condition),
+            )
+            bindings.append((owner, person[0], entry, rev, chat, turn))
+        link = """INSERT INTO dante.memory_habit_origin
+                  (account_ref,self_person_ref,entry_ref,revision,chat_ref,turn_ref)
+                  VALUES (%s,%s,%s,%s,%s,%s)"""
+        connection.execute(link, bindings[0])
+        with pytest.raises(psycopg.errors.UniqueViolation) as old, connection.transaction():
+            connection.execute(link, bindings[1])
+        assert old.value.diag.constraint_name == "uq_memory_habit_source"
     command.upgrade(alembic_config, "head")
     command.upgrade(alembic_config, "head")
     with psycopg.connect(**credentials) as connection:
         assert connection.execute(
             "SELECT account_ref,status_code FROM dante.account"
         ).fetchall() == [(owner, "active")]
+        origins = "SELECT account_ref,self_person_ref,entry_ref,revision,chat_ref,turn_ref FROM dante.memory_habit_origin"
+        assert connection.execute(origins).fetchall() == bindings[:1]
+        connection.execute(link, bindings[1])
+        assert set(connection.execute(origins).fetchall()) == set(bindings)
+        with pytest.raises(psycopg.errors.UniqueViolation) as same, connection.transaction():
+            connection.execute(link, bindings[0])
+        assert same.value.diag.constraint_name == "pk_memory_habit_origin"
         assert connection.execute("SELECT head_ref FROM dante.chat_conversation").fetchall() == [
             (turn,)
         ]
@@ -425,7 +458,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve private monthly projections"):
+    with pytest.raises(RuntimeError, match="Preserve shared habit origins"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
@@ -445,6 +478,8 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20261224_229", "Preserve protected personal withdrawals"),
         ("20261225_230", "Preserve independent weekday declarations"),
         ("20261225_231", "Preserve scoped routine inventory reads"),
+        ("20261226_234", "Preserve private monthly projections"),
+        ("20261227_235", "Preserve unresolved personal copy obligations"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(

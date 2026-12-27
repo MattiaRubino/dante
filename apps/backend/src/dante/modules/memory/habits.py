@@ -122,6 +122,94 @@ def statement(question: str) -> Statement | None:
     return _statement(question, _LIVE_STATEMENT, _LIVE) or _statement(question, _CLOCK_FIRST, _LIVE)
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class Clause:
+    start: int
+    end: int
+    value: Statement
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Bundle:
+    items: tuple[Clause, ...]
+    values: tuple[Statement, ...]
+    conflict: bool
+
+
+# Keep clock punctuation, introductory commas and the explicit home exception.
+# Offsets always refer to the unnormalized message.
+_JOIN = re.compile(
+    r"(?P<sentence>[;!\n]|\.(?!\d))\s*|"
+    r"(?P<comma>,)(?!\s*(?:a casa dipende|at home it depends)\b)\s*(?:(?:e|and)\s+)?|"
+    r"\b(?:e|and)\s+",
+    re.I,
+)
+
+
+def bundle(text: str) -> Bundle | None:
+    """Only complete, independently scoped clauses can share a transaction."""
+    if "?" in text:
+        return None
+    items: list[Clause] = []
+    distinct: dict[tuple[Habit, Situation], Statement] = {}
+    conflict = False
+    start = 0
+    coordinated = False
+    clean_end = len(text.rstrip(" .!\t\r\n"))
+    prefix_commas = 0
+    for boundary in _JOIN.finditer(text, 0, clean_end):
+        part = _clause(text, start, boundary.start())
+        if not part:
+            # The live grammar permits one comma after each of the
+            # frequency, condition and leading clock. Bound rescans.
+            if boundary["comma"] and prefix_commas < 3:
+                prefix_commas += 1
+                continue
+            return None
+        if coordinated and not _compatible(text, items[-1], part):
+            return None
+        items.append(part)
+        coordinated = not boundary["sentence"]
+        start = boundary.end()
+        prefix_commas = 0
+    tail = _clause(text, start, clean_end)
+    if not tail or (coordinated and not _compatible(text, items[-1], tail)):
+        return None
+    items.append(tail)
+    for part in items:
+        value = part.value
+        key = value.habit, value.condition
+        prior = distinct.get(key)
+        if prior and prior.minute != value.minute:
+            conflict = True
+        if not prior or value.variable_home:
+            distinct[key] = value
+    if ("lunch", "home") in distinct and any(v.variable_home for v in distinct.values()):
+        conflict = True
+    return Bundle(tuple(items), () if conflict else tuple(distinct.values()), conflict)
+
+
+def _compatible(text: str, left: Clause, right: Clause) -> bool:
+    # A bare adjacent action could share the stated weekday or location.
+    # Require explicit frequency for the general claim in either order.
+    if (left.value.condition == "usual") == (right.value.condition == "usual"):
+        return True
+    general = left if left.value.condition == "usual" else right
+    raw = text[general.start : general.end]
+    return any(
+        _statement(raw, pattern, _LIVE, require_frequency=True)
+        for pattern in (_LIVE_STATEMENT, _CLOCK_FIRST)
+    )
+
+
+def _clause(text: str, start: int, end: int) -> Clause | None:
+    raw = text[start:end]
+    value = statement(raw.strip())
+    if not value:
+        return None
+    return Clause(end - len(raw.lstrip()), start + len(raw.rstrip()), value)
+
+
 def statement_v1(question: str) -> Statement | None:
     """Frozen semantics of admitted time statements for v1-4 conversion.
 
@@ -132,7 +220,11 @@ def statement_v1(question: str) -> Statement | None:
 
 
 def _statement(
-    question: str, pattern: re.Pattern[str], places: dict[str, Situation]
+    question: str,
+    pattern: re.Pattern[str],
+    places: dict[str, Situation],
+    *,
+    require_frequency: bool = False,
 ) -> Statement | None:
     if "?" in question or len(question.splitlines()) != 1 or "\n" in question:
         return None
@@ -183,7 +275,9 @@ def _statement(
         habitual = any(match[key] for key in ("leading", "before", "after", "suffix"))
         # A bare first-person present can refer to today's plan. Require
         # explicit recurrence for meals and a precise clock for English.
-        if not habitual and (pattern is _CLOCK_FIRST or habit not in {"rise", "wake", "bedtime"}):
+        if not habitual and (
+            require_frequency or pattern is _CLOCK_FIRST or habit not in {"rise", "wake", "bedtime"}
+        ):
             return None
     if (match["leading"] == "ogni mattina" and not 6 <= hour < 12) or (
         match["leading"] == "ogni sera" and hour < 18

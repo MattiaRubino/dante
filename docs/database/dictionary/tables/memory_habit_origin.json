@@ -210,20 +210,7 @@
         "semantic_reason": "Database-enforced exact ownership/binding invariant."
       }
     ],
-    "unique_constraints": [
-      {
-        "name": "uq_memory_habit_source",
-        "columns": [
-          "account_ref",
-          "chat_ref",
-          "turn_ref"
-        ],
-        "reason": "One explanation per source and lookup on withdrawal.",
-        "deferrable": false,
-        "initially": "NOT DEFERRABLE",
-        "enforced": true
-      }
-    ],
+    "unique_constraints": [],
     "check_constraints": [],
     "indexes": [
       {
@@ -244,9 +231,9 @@
         "live": true
       },
       {
-        "name": "uq_memory_habit_source",
+        "name": "ix_memory_habit_source",
         "method": "btree",
-        "unique": true,
+        "unique": false,
         "keys": [
           "account_ref",
           "chat_ref",
@@ -254,8 +241,8 @@
         ],
         "predicate": null,
         "include": [],
-        "source": "unique_constraint",
-        "reason": "One explanation per source and lookup on withdrawal.",
+        "source": "explicit_index",
+        "reason": "Locate all current entries linked to one authorized source on withdrawal. Each entry has at most one optional origin.",
         "valid": true,
         "ready": true,
         "live": true
@@ -312,7 +299,7 @@
   },
   "proof": {
     "obligations": [
-      "Verify D1 survival, origin withdrawal, owner binding, migration and irrevocable personal erasure."
+      "Verify D1 survival, origin withdrawal, owner binding, migration, several independent entries per source and irrevocable personal erasure."
     ],
     "test_refs": [
       "apps/backend/tests/integration/database/test_current_catalog.py",

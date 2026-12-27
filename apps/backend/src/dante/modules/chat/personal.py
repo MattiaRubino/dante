@@ -29,6 +29,12 @@ class Request:
     habit: Habit = "lunch"
     activity: str | None = None
     weekday: Weekday | None = None
+    declarations: habits.Bundle | None = None
+
+
+_VETO = r"(?:non (?:salvare|memorizzare) questo|do not save this|don't (?:save|remember) this)"
+_RETRACT = re.compile(rf"(?:(?:anzi|actually)[, ]+)?{_VETO}")
+_EXCLUDE = re.compile(rf"(?:^|[.,;:!] *| (?:e|ma|and|but) ){_VETO}(?=$|[.,;:!]| (?:e|and) )")
 
 
 def recognize(question: str) -> Request | None:
@@ -42,25 +48,21 @@ def recognize(question: str) -> Request | None:
         return Request("block_purchase")
     if (
         "?" not in question
-        and "\n" not in question
-        and re.fullmatch(
-            r"(?:(?:anzi|actually)[, ]+)?(?:non (?:salvare|memorizzare) questo|do not save this|don't (?:save|remember) this)",
-            value,
-        )
+        and not any(ch in question for ch in "\r\n")
+        and _RETRACT.fullmatch(value)
     ):
         return Request("retract")
-    if re.search(
-        r"(?:^|[.,;] )(?:non salvare questo|non memorizzare questo|do not save this|don't remember this)(?:$|[.,;:])",
-        value,
-    ):
+    # Keep line boundaries for inline exclusions. Only a standalone request
+    # can refer back to the parent turn.
+    if _EXCLUDE.search(normalized("; ".join(question.splitlines()))):
         return Request("exclude")
     if narrative.matches(question):
         return Request("daily")
     if narrative.gift(question):
         return Request("gift")
-    claim = habits.statement(question)
-    if claim:
-        return Request("declare", claim.condition, claim.habit)
+    claims = habits.bundle(question)
+    if claims:
+        return Request("declare", declarations=claims)
     query = habits.recall(question)
     if query:
         return Request("recall", query.condition, query.habit, weekday=query.weekday)
@@ -163,16 +165,30 @@ async def handle(
             "Non userò gli acquisti per costruire la tua memoria personale. La cronologia resta invariata.",
             "I won't use purchases to build your personal memory. Chat history is unchanged.",
         )
-    enabled = not policy.excludes(request.habit)
     if request.kind == "recall":
+        enabled = not policy.excludes(request.habit)
         # Persist only a fallback. Resolve the permitted reference again at delivery.
         selection = await _select(db, ctx, owner, request, turn, policy) if enabled else None
         return unknown(it, request.habit), selection.basis if selection else None
-    if not enabled or not request.condition:
+    claims = request.declarations
+    if not claims:
+        raise ValueError("missing declarations")
+    if any(policy.excludes(item.value.habit) for item in claims.items):
         return say(
             "L'informazione resta in questa chat. Puoi gestire il divieto in Profilo → Conoscenza personale.",
             "This information stays in this chat. Manage the restriction in Profile → Personal knowledge.",
         )
+    if claims.conflict:
+        return say(
+            "Quale orario devo usare? Non ho salvato questi orari.",
+            "Which time should I use? I haven't saved these times.",
+        )
+    if len(claims.values) > 1:
+        return (
+            "Terrò conto di questi orari quando sono pertinenti."
+            if it
+            else "I'll use these times when relevant."
+        ), "register"
     answer, _ = say(
         "Terrò conto di questo orario quando è pertinente.",
         "I'll use this time when relevant.",

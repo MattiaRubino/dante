@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261227_235` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261228_236` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -46,6 +46,8 @@ Revision [20261224_229](../../apps/backend/migrations/versions/20261224_229_heal
 Stop earlier writers before upgrading. Schedule the permission table lock, deploy matching readers and writers and verify the upgraded catalog. Recovery uses the v7 manifest across permission, receipts and statements. Retain the prior attestation, reconcile the old cut under the corresponding version before upgrade and obtain an independent v7 checkpoint of the verified cut before resuming recovery. Never promote a restored copy to its own authority. Forward recovery only. Keys and positive input remain synthetic under [D5](../architecture/personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5).
 
 ## Personal times and optional origin
+
+[Revision 236](../../apps/backend/migrations/versions/20261228_236_habit_origins.py) replaces the unique source lookup with a non-unique index on the same three columns of [memory_habit_origin](dictionary/tables/memory_habit_origin.json). The entry primary key, revision and owner constraints, privileges and object counts are unchanged. Drain older readers and writers, allow for the table lock and index build, upgrade before enabling multi-time intake and verify catalog parity. No value or link is rewritten. Recover forward because many entries can now share a turn.
 
 Revision `20261225_230` widens only the situation check on [saved habitual times](dictionary/tables/memory_habit.json). All seven recurring weekdays are distinct from the usual time and from home and office. No backfill or chat reclassification. The same owner, origin, revision, generation and privileges remain in force. Object counts are unchanged. Drain old readers and writers, allow for the table lock and validation scan, apply the forward migration, then enable matching readers, client and writers together. Recovery after admitting new values requires a compatible release or forward repair.
 

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select, text
@@ -212,12 +212,10 @@ async def load(db: AsyncSession, owner: Owner) -> Policy:
         if legacy is None:
             unavailable += 1
             continue
-        await habit_store.save(
+        await habit_store.insert_times(
             db,
             owner,
-            habit=item.habit,
-            condition=item.condition,
-            minute=legacy.minute,
+            [(uuid7(), habits.Statement(item.habit, item.condition, legacy.minute))],
             saved=legacy.recorded,
             revision=revision if legacy.corrected else legacy.source_revision,
             corrected=legacy.corrected,

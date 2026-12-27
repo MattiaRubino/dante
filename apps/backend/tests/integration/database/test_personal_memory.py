@@ -10147,3 +10147,182 @@ async def test_habit_reason_is_bound_to_the_decisive_scope_and_version(
     assert (ExplanationFamily.HABIT, True) in signals
     assert (ExplanationFamily.HABIT, False) in signals
     assert all(family is ExplanationFamily.HABIT for family, _ in signals)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_compound_habit_replay_correction_and_exact_retraction(
+    scene: Scenario, language: str
+) -> None:
+    s = scene
+    chat = uuid7()
+    question = (
+        "A casa mi sveglio alle 7 e in ufficio pranzo alle 13. Ogni domenica ceno alle 20:05"
+        if language == "it"
+        else "At home I wake up at 7 am and at the office I have lunch at 1 pm. Every Sunday I eat dinner at 8:05 pm"
+    )
+    q = ChatSend.model_validate(
+        {"id": chat, "request": uuid7(), "question": question, "language": language}
+    )
+    await _save_time(s, "A casa pranzo alle 14", uuid7())
+    before = await view(s)
+    for _ in range(2):
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert not job
+            assert not result.timeline_changed
+            assert result.turn
+            row = await db.get(Turn, result.turn)
+            assert row
+            assert row.answer == (
+                "Terrò conto di questi orari quando sono pertinenti."
+                if language == "it"
+                else "I'll use these times when relevant."
+            )
+            parent = result.turn
+        saved = await view(s)
+        assert saved.generation == before.generation + 1
+        assert saved.declarations
+        assert {(r.habit, r.condition): r.minute for r in saved.declarations.items} == {
+            ("lunch", "home"): 840,
+            ("lunch", "office"): 780,
+            ("wake", "home"): 420,
+            ("dinner", "sunday"): 1205,
+        }
+        with s.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*),count(DISTINCT revision) FROM dante.memory_habit_origin WHERE turn_ref=%s",
+                (parent,),
+            ).fetchone() == (3, 1)
+    await _edit_lunch(s, 810)
+    edited = await view(s)
+    await _save_time(s, "Anzi, non salvare questo", chat, parent)
+    after = await view(s)
+    assert after.generation == edited.generation + 1
+    assert after.declarations
+    assert {(r.condition, r.minute, r.corrected) for r in after.declarations.items} == {
+        ("office", 810, True),
+        ("home", 840, False),
+    }
+
+
+async def test_compound_habit_conflict_rollback_and_source_withdrawal(scene: Scenario) -> None:
+    s = scene
+    await _save_time(s, "Di solito mi alzo alle 5", uuid7())
+    before = await view(s)
+    text = "Di solito mi alzo alle 6; ogni giovedì mi alzo alle 7"
+    conflict = await _save_time(s, text + " e ogni giovedì mi alzo alle 8", uuid7())
+    async with s.factory.begin() as db:
+        row = await db.get(Turn, conflict)
+        assert row
+        assert row.answer == "Quale orario devo usare? Non ho salvato questi orari."
+    assert await view(s) == before
+    chat = uuid7()
+    q = ChatSend(id=chat, request=uuid7(), question=text)
+
+    async def cancel() -> None:
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert result.turn
+            assert not job
+            raise RuntimeError("cancel transaction")
+
+    with pytest.raises(RuntimeError, match="cancel transaction"):
+        await cancel()
+    assert await view(s) == before
+    head = await _save_time(s, text + "; ogni giovedì mi alzo alle 07:00", chat)
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.memory_habit_origin WHERE turn_ref=%s", (head,)
+        ).fetchone() == (2,)
+    await _change_origin(s, chat, "delete")
+    profile = await view(s)
+    assert profile.declarations
+    assert {(r.condition, r.minute, r.source) for r in profile.declarations.items} == {
+        ("usual", 360, ""),
+        ("thursday", 420, ""),
+    }
+
+
+async def test_compound_habit_all_slots_have_bounded_writes_and_group_controls(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory.habits import WEEKDAYS
+
+    s = scene
+    conditions = [
+        "Di solito",
+        "A casa",
+        "In ufficio",
+        *(f"Ogni {name}" for name in WEEKDAYS.values()),
+    ]
+    verbs = ["mi alzo", "mi sveglio", "faccio colazione", "pranzo", "ceno", "vado a letto"]
+    message = "; ".join(
+        f"{cond} {verb} alle 13:{i * 6 + j:02}"
+        for i, cond in enumerate(conditions)
+        for j, verb in enumerate(verbs)
+    )
+    chat = uuid7()
+    q = ChatSend(id=chat, request=uuid7(), question=message)
+    writes: list[str] = []
+
+    def track(_connection: object, _cursor: object, statement: str, *_args: object) -> None:
+        if statement.startswith(
+            ("DELETE FROM dante.memory_habit", "INSERT INTO dante.memory_habit")
+        ):
+            writes.append(statement.split()[0])
+
+    async with s.factory.begin() as db:
+        connection = (await db.connection()).sync_connection
+        orm_event.listen(connection, "before_cursor_execute", track)
+        try:
+            result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert result.turn
+            assert not job
+        finally:
+            orm_event.remove(connection, "before_cursor_execute", track)
+    assert writes == ["DELETE", "INSERT", "INSERT"]
+    saved = await view(s)
+    assert saved.declarations
+    assert {v.minute for v in saved.declarations.items} == set(range(780, 840))
+    titles = {v.source for v in saved.declarations.items}
+    assert len(titles) == 1
+    assert "" not in titles
+    await issue(
+        s,
+        MemoryChange.model_validate(
+            {
+                "action": "DECLARATION",
+                "zone": ZONE,
+                "request": uuid7(),
+                "expected": saved.revision,
+                "confirm_erasure": True,
+                "control": {"operation": "BLOCK_HABITS"},
+            }
+        ),
+    )
+    blocked = await view(s)
+    assert blocked.declarations
+    assert not blocked.declarations.items
+    await _save_time(s, message, uuid7())
+    assert await view(s) == blocked
+    with s.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.memory_habit_origin").fetchone() == (0,)
+
+
+async def test_compound_habit_veto_stays_local_and_never_undoes_the_parent(scene: Scenario) -> None:
+    s = scene
+    chat = uuid7()
+    parent = await _save_time(s, "A casa mi sveglio alle 7", chat)
+    before = await view(s)
+    for message in (
+        "Di solito mi alzo alle 8 e in ufficio ceno alle 19 e non salvare questo",
+        "At home I wake up at 8 am and at the office I eat lunch at 1 pm, don't save this",
+        "Non memorizzare questo: a casa mi alzo alle 9 e il lunedì pranzo alle 14",
+        "At home I eat lunch at 1 pm. I usually get up at 7 am\nDo not save this",
+    ):
+        parent = await _save_time(s, message, chat, parent)
+        async with s.factory.begin() as db:
+            row = await db.get(Turn, parent)
+            assert row
+            assert row.answer == "Non aggiungo questo messaggio alla memoria. Resta nella chat."
+        assert await view(s) == before

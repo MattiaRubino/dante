@@ -1493,7 +1493,7 @@ def test_habit_requires_own_direct_text_and_keeps_context(text: str) -> None:
     chosen = c.habit(scope, turn)
     assert chosen
     assert chosen.family == "PK.F06"
-    assert chosen.statement == habits.statement(text)
+    assert chosen.declarations.values == (habits.statement(text),)
     assert chosen.basis.root == (t.branch, turn.turn, t.request)
     assert text not in repr(chosen) + repr(chosen.basis)
     assert not c.preference(scope, turn)
@@ -1720,3 +1720,109 @@ def test_time_first_declarations_and_context_first_questions(
             f"Every {day} at 1 I {english}",
         ):
             assert habits.statement(single) is None
+
+
+@pytest.mark.parametrize(
+    ("it", "en", "kind"),
+    [
+        ("mi alzo", "get up", "rise"),
+        ("mi sveglio", "wake up", "wake"),
+        ("faccio colazione", "have breakfast", "breakfast"),
+        ("pranzo", "have lunch", "lunch"),
+        ("ceno", "have dinner", "dinner"),
+        ("vado a letto", "go to bed", "bedtime"),
+    ],
+)
+def test_compound_habit_preserves_every_original_span(it: str, en: str, kind: str) -> None:
+    for day, italian in habits.WEEKDAYS.items():
+        for parts, joiner in [
+            (
+                [
+                    f"Ogni {italian}, alle 00.05 {it}",
+                    f"A casa {it} alle 23:59",
+                    f"In ufficio {it} alle 13",
+                ],
+                " e ",
+            ),
+            (
+                [
+                    f"Every {day} at 12:05 am I {en}",
+                    f"At home I {en} at 11:59 pm",
+                    f"At the office I {en} at 1 pm",
+                ],
+                " and ",
+            ),
+        ]:
+            for delimiter in (joiner, ", ", "; ", ". ", "\n"):
+                original = "  " + delimiter.join(parts) + ". "
+                parsed = habits.bundle(original)
+                assert parsed
+                assert not parsed.conflict
+                assert [original[item.start : item.end] for item in parsed.items] == parts
+                assert [
+                    (x.value.habit, x.value.condition, x.value.minute) for x in parsed.items
+                ] == [(kind, day, 5), (kind, "home", 1439), (kind, "office", 780)]
+                assert not habits.statement_v1(original)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "a casa mi sveglio alle 7 se posso",
+        "mi alzo alle 7",
+        "oggi ceno alle 20",
+        "martedì pranzo alle 13",
+        "I usually eat lunch at 1",
+        "non salvare questo",
+        "«A casa mi sveglio alle 7»",
+        "in ufficio ceno alle 20?",
+        "mia sorella pranza alle 14",
+        "ogni venerdì pranzo alle 25",
+        "in ufficio non pranzo alle 12",
+    ],
+)
+def test_compound_habit_never_accepts_an_unresolved_tail(extra: str) -> None:
+    text = "Ogni domenica mi alzo alle 8 e " + extra
+    assert not habits.bundle(text)
+
+
+def test_compound_habit_conflicts_are_order_independent() -> None:
+    a = "in ufficio pranzo alle 13, a casa dipende"
+    for b in ("a casa pranzo alle 14", "in ufficio pranzo alle 12"):
+        for first, second in ((a, b), (b, a)):
+            parsed = habits.bundle(first + "; " + second)
+            assert parsed
+            assert parsed.conflict
+    repeated = habits.bundle("A casa pranzo alle 13 e a casa alle 13:00 pranzo")
+    assert repeated
+    assert not repeated.conflict
+    assert len(repeated.items) == 2
+    assert len(repeated.values) == 1
+
+
+def test_compound_habit_full_scope_and_source_integrity() -> None:
+    from dante.modules.memory import contributions as c
+
+    first = "Ogni domenica, alle 7, mi alzo"
+    second = "Di solito, alle 8, faccio colazione"
+    for text in (first + " e " + second, second + ", " + first):
+        t = source(text)
+        scope = c.Scope(t.owner, uuid7(), 2, uuid7())
+        turn = c.Chat(uuid7(), t)
+        proposal = c.habit(scope, turn)
+        assert proposal
+        assert {it.value.condition for it in proposal.declarations.items} == {"sunday", "usual"}
+        assert proposal.basis.revision == t.revision
+        assert not c.habit(scope, replace(turn, source=replace(t, revision=t.revision + 1)))
+        assert not c.habit(replace(scope, account=uuid7()), turn)
+        assert not c.habit(
+            scope, replace(turn, source=replace(t, segments=(replace(t.segments[0], start=2),)))
+        )
+        assert text not in repr(proposal)
+    assert not habits.bundle("Mi alzo alle 7 e mi sveglio alle 6 ogni domenica")
+    for extra in (
+        " Non salvare questo.",
+        " «Di solito mi sveglio alle 6»",
+        " For example, I get up at 8 am",
+    ):
+        assert not habits.bundle(first + "." + extra)

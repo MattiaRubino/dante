@@ -339,15 +339,17 @@ def preference(scope: Scope, origin: Chat) -> Preference | None:
 @dataclass(frozen=True, slots=True, repr=False)
 class Habit:
     basis: MessageBasis
-    statement: habits.Statement
+    declarations: habits.Bundle
     family = "PK.F06"
 
 
 def habit(scope: Scope, origin: Chat) -> Habit | None:
     if origin.activity is not None or not (basis := _message(scope, origin)):
         return None
-    claim = habits.statement(origin.source.text)
-    return Habit(basis, claim) if claim else None
+    claims = habits.bundle(origin.source.text)
+    if not claims or claims.conflict:
+        return None
+    return Habit(basis, claims)
 
 
 @dataclass(frozen=True, slots=True, repr=False)

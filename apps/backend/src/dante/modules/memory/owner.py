@@ -1292,30 +1292,13 @@ async def register_declaration(
     proposal = contributions.habit(scope, contributions.Chat(turn, message))
     if not proposal:
         raise MemoryConflictError
-    claim = proposal.statement
+    claims = proposal.declarations.values
     policy = await declarations.load(db, owner)
     prior = await db.get(Receipt, (owner.account_ref, owner.self_person_ref, turn))
-    if policy.excludes(claim.habit) or prior is not None:
+    if prior is not None or any(policy.excludes(claim.habit) for claim in claims):
         raise MemoryConflictError
-    existing = await habit_store.current(db, owner, claim.habit)
-    previous = next((x for x in existing if x.condition == claim.condition), None)
-    if claim.variable_home:
-        for value in existing:
-            if value.condition == "home":
-                await habit_store.forget(db, owner, value)
     revision = await _record_source(db, owner, turn, policy, now)
-    await habit_store.save(
-        db,
-        owner,
-        habit=claim.habit,
-        condition=claim.condition,
-        minute=claim.minute,
-        revision=revision,
-        saved=now,
-        corrected=False,
-        source=(chat, turn),
-        previous=previous,
-    )
+    await habit_store.replace_times(db, owner, claims, revision, now, (chat, turn))
 
 
 async def restrict_purchases(db: AsyncSession, owner: Owner, turn: UUID, now: datetime) -> None:
@@ -1350,21 +1333,25 @@ async def retract_last_declaration(
     receipt = await db.get(Receipt, (owner.account_ref, owner.self_person_ref, parent.turn_ref))
     if not receipt or receipt.action != "SOURCE":
         return False
-    value = await db.scalar(
-        select(HabitValue)
-        .join_from(HabitValue, HabitOrigin)
+    removed = await db.scalar(
+        delete(HabitValue)
         .where(
             HabitValue.account_ref == owner.account_ref,
             HabitValue.self_person_ref == owner.self_person_ref,
             HabitValue.revision == receipt.revision,
             ~HabitValue.corrected,
+            HabitOrigin.account_ref == HabitValue.account_ref,
+            HabitOrigin.self_person_ref == HabitValue.self_person_ref,
+            HabitOrigin.entry_ref == HabitValue.entry_ref,
+            HabitOrigin.revision == HabitValue.revision,
             HabitOrigin.chat_ref == chat.chat_ref,
             HabitOrigin.turn_ref == parent.turn_ref,
         )
+        .returning(HabitValue.entry_ref)
+        .execution_options(synchronize_session="fetch")
     )
-    if not value:
+    if not removed:
         return False
-    await habit_store.forget(db, owner, value)
     await _record_source(db, owner, turn, policy, now)
     return True
 

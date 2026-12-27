@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid7
 
-from sqlalchemy import Select, and_, delete, insert, select, text, update
+from sqlalchemy import Select, and_, delete, insert, select, text, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.platform.database.mappings.application_context import (
@@ -12,6 +12,7 @@ from dante.platform.database.mappings.application_context import (
 from dante.platform.database.mappings.chat import MemoryHabitOriginRow as Origin
 from dante.platform.database.mappings.chat import MemoryHabitRow as Value
 
+from .habits import Statement
 from .rules import Habit, Situation
 
 
@@ -168,40 +169,80 @@ async def correct(
         raise ValueError("stale_habit")
 
 
-async def save(
+async def replace_times(
     db: AsyncSession,
     owner: Owner,
+    claims: tuple[Statement, ...],
+    revision: UUID,
+    saved: datetime,
+    source: tuple[UUID, UUID],
+) -> None:
+    """Replace only the admitted slots, in one transaction under the owner lock."""
+    slots = {(item.habit, item.condition) for item in claims}
+    if not claims or len(slots) != len(claims):
+        raise ValueError("unresolved_habit_slots")
+    if any(item.variable_home for item in claims):
+        slots.add(("lunch", "home"))
+    rows = await db.execute(
+        delete(Value)
+        .where(
+            Value.account_ref == owner.account_ref,
+            Value.self_person_ref == owner.self_person_ref,
+            Value.semantic_version == 1,
+            Value.generation <= owner.memory_generation,
+            tuple_(Value.habit, Value.condition).in_(slots),
+        )
+        .returning(Value.habit, Value.condition, Value.entry_ref)
+    )
+    existing = {(habit, condition): entry for habit, condition, entry in rows}
+    await insert_times(
+        db,
+        owner,
+        [(existing.get((item.habit, item.condition)) or uuid7(), item) for item in claims],
+        revision=revision,
+        saved=saved,
+        source=source,
+        corrected=False,
+    )
+
+
+async def insert_times(
+    db: AsyncSession,
+    owner: Owner,
+    entries: list[tuple[UUID, Statement]],
     *,
-    habit: Habit,
-    condition: Situation,
-    minute: int,
     revision: UUID,
     saved: datetime,
     corrected: bool,
-    source: tuple[UUID, UUID] | None,
-    previous: Value | None = None,
+    source: tuple[UUID, UUID],
 ) -> None:
-    """Replace one revision atomically. No history or chat payload in personal storage."""
-    entry = previous.entry_ref if previous else uuid7()
-    if previous:
-        await forget(db, owner, previous)
-    key = {
-        "account_ref": owner.account_ref,
-        "self_person_ref": owner.self_person_ref,
-        "entry_ref": entry,
-        "revision": revision,
-    }
+    """One insert per table. Converted legacy values remain insert-only."""
+    keys = [
+        {
+            "account_ref": owner.account_ref,
+            "self_person_ref": owner.self_person_ref,
+            "entry_ref": entry,
+            "revision": revision,
+        }
+        for entry, _ in entries
+    ]
     await db.execute(
         insert(Value).values(
-            **key,
-            habit=habit,
-            condition=condition,
-            minute=minute,
-            corrected=corrected,
-            saved_at=saved,
-            generation=owner.memory_generation,
-            semantic_version=1,
+            [
+                dict(
+                    **key,
+                    habit=claim.habit,
+                    condition=claim.condition,
+                    minute=claim.minute,
+                    corrected=corrected,
+                    saved_at=saved,
+                    generation=owner.memory_generation,
+                    semantic_version=1,
+                )
+                for key, (_, claim) in zip(keys, entries, strict=True)
+            ]
         )
     )
-    if source:
-        await db.execute(insert(Origin).values(**key, chat_ref=source[0], turn_ref=source[1]))
+    await db.execute(
+        insert(Origin).values([dict(**key, chat_ref=source[0], turn_ref=source[1]) for key in keys])
+    )
