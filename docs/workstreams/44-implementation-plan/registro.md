@@ -26,7 +26,7 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino a [qualifica personale](#qualifica-personale), schema candidato `20261227_235`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino a [esito del Profilo](#esito-profilo), schema candidato `20261227_235`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -35,23 +35,53 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino a [qualifi
 | [Varianti V](#varianti) | 50 | 22 | 0 | 24 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
 | **Chat AI** | **723** | **308** | **2** | **292** | **121** | **0** |
-| [Contratti K](#contratti-k) | 48 | 40 | 0 | 8 | 0 | 0 |
+| [Contratti K](#contratti-k) | 48 | 41 | 0 | 7 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
-| **Conoscenza personale** | **183** | **173** | **0** | **9** | **1** | **0** |
-| **Totale** | **906** | **481** | **2** | **301** | **122** | **0** |
+| **Conoscenza personale** | **183** | **174** | **0** | **8** | **1** | **0** |
+| **Totale** | **906** | **482** | **2** | **300** | **122** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 182 | 0 | 63 | 2 | 0 | 65 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 183 | 0 | 62 | 2 | 0 | 64 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 76 | 0 | 45 | 18 | 0 | 63 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 127 | 0 | 46 | 6 | 0 | 52 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 94 | 0 | 108 | 67 | 0 | 175 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 2 | 2 | 39 | 29 | 0 | 70 |
-| **Totale** | **723** | **183** | **906** | **481** | **2** | **301** | **122** | **0** | **425** |
+| **Totale** | **723** | **183** | **906** | **482** | **2** | **300** | **122** | **0** | **424** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
-**Perimetro in corso della tappa 1.** [H09](#h09), K02/10/16/39/42. [Qualifica personale](#qualifica-personale) copre la sincronizzazione del Profilo Web, il confronto privato e le letture congiunte. Tenere separata la ripresa di un’operazione già accettata dal server. [Basi delle proposte](#basi-proposte) distingue la spiegazione della scelta di orario, i controlli sulla coppia di piani e la verifica interna dei collegamenti. [Ciclo delle informazioni personali](#ciclo-conoscenza) copre ricevute, fonti simulate, ricerca nativa e ripresa silenziosa. [Controlli della conoscenza](#controlli-conoscenza) verifica K04 e K44 per le letture e destinazioni approvate. [Fonti e usi](#fonti-e-usi) verifica le letture mirate, le correzioni concorrenti e gli ingressi della chat, di Temporal e dei produttori simulati. [Parti e fonti](#parti-e-fonti) copre la lettura locale autonoma accanto alla clausola protetta nel canale di prova. Restano la classificazione libera, l’unificazione dei vincoli della fonte e le altre destinazioni. Le [versioni personali](#versioni-personali) coprono gli scenari PK07–08/17/22–23/30 e il controllo del worker di PK27 nel perimetro di servizio. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+**Perimetro in corso della tappa 1.** [H09](#h09), K02/10/16/39. [Esito del Profilo](#esito-profilo) verifica il recupero di una conferma persa in rete. [Qualifica personale](#qualifica-personale) copre la sincronizzazione del Profilo Web, il confronto privato e le letture congiunte. Tenere separata la ripresa di un’operazione già accettata dal server. [Basi delle proposte](#basi-proposte) distingue la spiegazione della scelta di orario, i controlli sulla coppia di piani e la verifica interna dei collegamenti. [Ciclo delle informazioni personali](#ciclo-conoscenza) copre ricevute, fonti simulate, ricerca nativa e ripresa silenziosa. [Controlli della conoscenza](#controlli-conoscenza) verifica K04 e K44 per le letture e destinazioni approvate. [Fonti e usi](#fonti-e-usi) verifica le letture mirate, le correzioni concorrenti e gli ingressi della chat, di Temporal e dei produttori simulati. [Parti e fonti](#parti-e-fonti) copre la lettura locale autonoma accanto alla clausola protetta nel canale di prova. Restano la classificazione libera, l’unificazione dei vincoli della fonte e le altre destinazioni. Le [versioni personali](#versioni-personali) coprono gli scenari PK07–08/17/22–23/30 e il controllo del worker di PK27 nel perimetro di servizio. Completare il ciclo della [voce personale D1](#prove-orari-autonomi) e del [permesso D5](#permesso-d5) in Home e Profilo. Con due account sintetici distinguere salvataggio ammesso e negato, eliminazione della conversazione, rettifica, pausa con sola conservazione, ripresa, revoca con cancellazione confermata, richiesta ripetuta e lavoro già in coda. Verificare anche la mancata esposizione al secondo account e al modello esterno. Una richiesta di agenda indipendente conserva la propria decisione. Rispettare i limiti di [D5](#salute-d5) prima di qualunque uso reale.
+
+<a id="esito-profilo"></a>
+
+### Esito delle modifiche al Profilo
+
+**Prima delle prove.** Base pulita `beb0127d585d2638877755d006047d4318cf5f2a`, K42 aperto. Una risposta persa dopo il commit non autorizza una seconda modifica. Consultare solo la richiesta originale, con il titolare e la sessione correnti. Separare le ricevute ordinarie dal permesso salute. Verificare assenza, rollback, modifica concorrente, richiesta incompatibile, ritiro, scadenza della sessione e perdita della risposta anche alla lettura. Nessuna nuova voce o superficie. Confini di prova in `test_personal_memory.py`, contratto OpenAPI, client generato, `memory-settings.test.tsx` e componente isolato Profilo in `personal-controls.spec.ts`. Escluse E2E e B14.
+
+**Esito su `f781ed23e48c23189ca7784a94a4311ae0cf11da`.** Un salvataggio, una consultazione della stessa richiesta e rilettura della proiezione. In assenza di prova nessun nuovo invio automatico. Una precedente revisione ordinaria può essere confermata come storica anche dopo una rimozione. Il permesso salute superato non può tornare corrente. Nessun contenuto clinico nei comandi di autorizzazione. Interruzione verificata sul componente Profilo isolato con HTTP sintetico su tre motori a 360 × 740. Sul backend ASGI con contesto di prova e PostgreSQL isolato, inclusi rifiuto dopo cambio titolare e sessione non valida. Sono confini distinti. E2E e B14 non eseguite.
+
+**Riproduzione in WSL.** Log locali sotto `temp/`. Backend da `apps/backend` con prefisso `.venv/bin/python -m pytest -q --tb=short --no-cov`. Web da `apps/web` con Node 24.19.0 e pnpm 11.22.0. Risultati per selezione, senza sommare le ripetizioni.
+
+- Prima della correzione `tests/integration/database/test_personal_memory.py -k "health_permission_routes or normalized_command_replay or receipt_rotation_requires"` 3 FAIL, `receipt_red15.log`. Vitest `node_modules/.bin/vitest run src/features/access/ui/memory-settings.test.tsx` 11 FAIL su 62, `web_red15.log`. Aggiunte anche due controprove sulla chiusura della vista e la modifica della richiesta in memoria.
+- `tests/integration/database/test_personal_memory.py -k "health_permission or receipt or recovery or concurrent_commands or lost_ack or command_replay or chat_outcomes or withdrawn or withdrawal or independent or controls"` 31 PASS, `profile_pg15.log`.
+- `tests/unit/modules/intelligence tests/unit/temporal/test_objective_measurements.py tests/unit/test_architecture_boundaries.py tests/unit/temporal/test_schedule_dual_zone_boundaries.py tests/test_recurrence_fingerprint.py tests/test_temporal_timeline.py tests/test_occurrence_evaluator.py tests/test_occurrence_edit_scope.py tests/unit/modules/search tests/test_database_dictionary_scope.py tests/test_settings.py tests/test_database_runtime.py tests/test_candidate_solver.py tests/test_bootstrap.py tests/test_openapi_export.py` 1.271 PASS, `unit15.log`, incluso confronto OpenAPI generato da `pnpm api:generate` alla radice (`generate15.log`).
+- Corretti il tipo della variabile di prova e i rilievi ESLint (`checks15.log`). `web_green15.log` 64 PASS. `profile_checks15.log` 64 PASS e 45 PASS browser. Ripetizione finale dopo lo stato di attesa IT/EN in `profile_last15.log` 64 PASS e 45 PASS su Chromium, Firefox e WebKit. `pkg15.log` 11 PASS client, 6 PASS traduzioni, controllo architetturale senza violazioni.
+- Controlli di struttura superati con 596 nomi, 598 file registrati e trovati, 477 non ancora revisionati. Ruff e formato sui quattro file Python, Mypy su 747 sorgenti. Nessuna migrazione.
+
+```sh
+# Dalla radice
+python3 tooling/check-test-file-names.py && python3 tooling/testing/verify_test_integrity.py && cd apps/backend && .venv/bin/ruff check --output-format concise src/dante/modules/memory/{owner,health_permission,api}.py tests/integration/database/test_personal_memory.py && .venv/bin/ruff format --check src/dante/modules/memory/{owner,health_permission,api}.py tests/integration/database/test_personal_memory.py && MYPYPATH=src .venv/bin/mypy && cd ../.. && git diff --check
+# Da apps/web, comandi indipendenti
+../../node_modules/.bin/prettier --write src/features/access/ui/memory-settings{,.test}.tsx src/platform/api/web-memory-remote.ts tests-browser/personal-controls/personal-controls.spec.ts ../../packages/api-client/src/index.ts ../../packages/i18n/src/resources/{en,it}/shell.ts
+../../node_modules/.bin/eslint src/features/access/ui/memory-settings{,.test}.tsx src/platform/api/web-memory-remote.ts tests-browser/personal-controls/personal-controls.spec.ts ../../packages/api-client/src/index.ts ../../packages/i18n/src/resources/{en,it}/shell.ts
+node_modules/.bin/tsc --noEmit -p tsconfig.json
+node_modules/.bin/vitest run src/features/access/ui/memory-settings.test.tsx
+node_modules/.bin/playwright test -c playwright.fixtures.config.ts personal-controls --grep-invert monitoring --browser=all --output ../../temp/profile-fixture15b --timeout 20000
+cd ../.. && pnpm --filter @dante/api-client typecheck && pnpm --filter @dante/api-client test && pnpm architecture:check && pnpm --filter @dante/i18n test
+```
+
+**Avanzamento.** K42 verificato per il Profilo Web approvato. Conoscenza personale 174/183, Chat AI 308/723, insieme 482/906. Restano K02/10/12/16/29/30/39 e i due rinvii PK112/115.
 
 <a id="qualifica-personale"></a>
 
@@ -3643,7 +3673,7 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 | [K39](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md) | 1 | IN PROGRESS | Separare inventario, dettaglio e spiegazione | [Profilo](#pk-profilo) | [Basi delle proposte](#basi-proposte) · Ordine efficace e base per dimensione, fonti dei campi visibili, continuazioni senza ripetizioni, spiegazione separata per le serie. Restano storia e dipendenze ammesse per ciascuna famiglia. |
 | [K40](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md) | 1 | VERIFIED | Ricerca, ordinamento e scala | [Profilo](#pk-profilo) | [Ciclo delle informazioni personali](#ciclo-conoscenza) · Ricerca e ordine nativo approvati, carico sintetico di 2.048 preferenze, invalidazione dei titoli anche oltre pagina. Filtro di stato separato in PK112. |
 | [K41](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md) | 1 | VERIFIED | Modifica singola e operazioni estese | [Profilo](#pk-profilo) | [Ciclo delle informazioni personali](#ciclo-conoscenza) · Editor, confronto e rimozione approvati. Conferma e ricevuta idempotente, pulizia dopo interruzione, controllo alla consegna interna. Selezione multipla rinviata in PK115. |
-| [K42](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md) | 1 | IN PROGRESS | Stati dell’interfaccia e accessibilità | [Profilo](#pk-profilo) | [Qualifica personale](#qualifica-personale) · Profilo Web, 360 × 740, tastiera, ritorno del focus, pagina interrotta e conflitti. Resta la prova del recupero per chiave dopo un salvataggio con esito di rete incerto. |
+| [K42](../../architecture/personal-knowledge/46-personal-knowledge-lld/11-gestione.md) | 1 | VERIFIED | Stati dell’interfaccia e accessibilità | [Profilo](#pk-profilo) | [Esito del Profilo](#esito-profilo) · Recupero con la stessa richiesta e una sola scrittura. [Qualifica personale](#qualifica-personale) · Tastiera, focus, conflitto e ripresa su tre motori. |
 
 #### K43 · Scambi
 

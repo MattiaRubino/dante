@@ -32,6 +32,8 @@ Per ogni attività o serie la vista indica durata in minuti e fascia oraria, reg
 
 Se una modifica fatta da un’altra finestra supera una bozza aperta, al termine della rilettura puoi usare la tastiera per ricaricare il Profilo. Il contenuto di una pagina interrotta non viene aggiunto alle voci già lette. Rimangono disponibili soltanto le categorie previste da Dante.
 
+Se la risposta a un salvataggio si interrompe, il Profilo mostra «Sto verificando se la modifica è stata salvata» mentre controlla la richiesta originale. Non ripete la modifica. Se non riesce a verificarla, ricarica le informazioni prima di decidere di nuovo. Il controllo delle autorizzazioni salute riguarda solo la scelta ancora valida.
+
 Se una preferenza ha un’eccezione attiva, vedi prima il valore che vale ora e subito sotto la regola di base per la stessa durata o fascia. Ogni comando continua ad agire sulla voce a cui appartiene.
 
 Il cambio di account, di sessione o di sezione tra profilo e memoria delle chat chiude la bozza e l’eventuale conferma precedente. Una risposta tardiva della vecchia sessione non può ripopolare il nuovo editor. Anche lo stato di attesa e il messaggio di salvataggio appartengono alla sessione che ha avviato il comando. Un cambio di sessione lascia utilizzabili i comandi della nuova finestra.

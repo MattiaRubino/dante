@@ -42,6 +42,8 @@ Per [decisione del proprietario](../45-personal-knowledge-hld/10-gestione.md) di
 
 ## K42 · Stati dell’interfaccia e accessibilità
 
+Il client Web mantiene il comando in memoria per la sola operazione in corso. In caso di risposta persa, scaduta, illeggibile o di errore del server verifica una volta la ricevuta della medesima richiesta. I due percorsi POST di sola lettura sono `/api/v1/memory/change/receipt` e `/api/v1/memory/health/permission/receipt`. Usano il corpo del comando corrispondente e gli stessi controlli di sessione e CSRF. Niente ripetizione del comando o copia persistente nel browser. Su rifiuto esplicito, incluso un conflitto, seguire direttamente la gestione dell’errore. Se la prova è disponibile confrontarla con la vista corrente prima di dichiarare il salvataggio. Se manca o non è più verificabile richiedere la rilettura. [Evidenza](../../../workstreams/44-implementation-plan/registro.md#esito-profilo).
+
 In caso di conflitto attendere il completamento della richiesta e della rilettura prima di portare il focus al comando di ricarica. Se una pagina aggiuntiva fallisce, separare l’errore dall’elenco vuoto e consentire la ripresa dalla prima pagina. Su riconnessione una rilettura ordinaria non sottrae il focus alla ricerca.
 
 Distinguere caricamento iniziale, lista vuota, filtri senza risultati, aggiornamento in corso, parzialità, sessione scaduta, conflitto e indisponibilità. Una risposta tardiva deve corrispondere a sessione, vista e richiesta correnti. Dopo cambio account svuotare dati, selezione, bozze, messaggi, cronologia locale del pannello e richieste sospese. Dopo un segnale di sincronizzazione dalla chat rileggere, senza trattare il segnale come contenuto.
