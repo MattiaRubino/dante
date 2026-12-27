@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from ..contracts.bounded_json import Bounds
-from . import preference_parts
+from . import availability_language, preference_parts
 from . import turn_policy as native
 from .interpretation import (
     Answer,
@@ -192,17 +192,29 @@ def _rebuild(t: Intake, text: str, revision: int) -> Intake:
 _NAME = r"[\w][\w '\u2019-]{0,159}?"
 _CLOCK = native._CLOCK
 _REQUEST = r"(?:(?:puoi|potresti|mi puoi|can you|could you|please) )?"
+_SPOKEN_REQUEST = (
+    rf"(?<!\w)(?P<ask>{_REQUEST}(?:trova(?:mi)?|cerca(?:mi)?|(?:find|look for)(?: me)?)"
+    r"|(?:puoi|potresti|mi puoi|mi potresti|riesci a) (?:trovare|cercare|trovarmi|cercarmi)"
+    r"|(?:can|could|would) you (?:please )?check (?:if|whether)"
+    r"|(?:puoi|potresti|riesci a) (?:verificare|controllare) se)"
+)
+# These forms can also be assertions. Only punctuation on this very segment
+# can make them questions. Do not treat a later question as authority.
+_INTERROGATIVE = re.compile(
+    r"(?<!\w)(?P<ask>ho|sono|ci sono|c['\u2019]è|am i|do i have|is there|are there)(?=$|[, ])",
+    re.I,
+)
 _QUERY = tuple(
     re.compile(rf"(?:{block})(?=$|[, ])", re.I)
     for block in (
-        rf"(?<!\w)(?P<ask>{_REQUEST}(?:(?:trova(?:mi)?|cerca(?:mi)?)(?: uno spazio (?:di|da))?|(?:find|look for)(?: me)?(?: a slot of)?))",
+        _SPOKEN_REQUEST,
         native._DAY,
-        rf"(?P<window_start>(?:dalle|from) {_CLOCK}) (?P<window_end>(?:alle|to|until) {_CLOCK})",
+        native._FROM_WINDOW,
         native._WINDOW,
-        native._LENGTH,
-        native._EN_LENGTH,
+        *availability_language.LENGTHS,
     )
 )
+_QUESTIONS = (_INTERROGATIVE, *_QUERY)
 _ACTION = rf"(?P<move>{_REQUEST}(?:sposta(?:re)?|move|reschedule|riprogramma(?:re)?)) (?P<one_occurrence>solo|soltanto|only|just)"
 _TARGET = rf"(?P<target>{_NAME} (?:del|il|on) (?:\d{{4}}-\d\d-\d\d|oggi|domani|today|tomorrow))"
 _DESTINATION = rf"(?P<new_start>(?:alle|to|at) {_CLOCK})"
@@ -253,14 +265,26 @@ def _pieces(m: re.Match[str], start: int, scope: str) -> list[Piece]:
     ]
 
 
-def _question(text: str, start: int) -> list[Piece]:
+def _question(text: str, start: int, *, interrogative: bool) -> list[Piece]:
     roles = native._query(text, "a", start, blocks=_QUERY)
+    if roles is None and interrogative:
+        roles = native._query(text, "a", start, blocks=_QUESTIONS)
     if not roles or not {"duration", "continuous"} <= roles.keys():
         return []
-    return [
-        Piece(x.role, x.scope, x.start, x.quote, _MASK.get(x.role, x.quote))
-        for x in sorted(roles.values(), key=lambda x: x.start)
-    ]
+    if availability_language.minutes(roles["duration"].quote, roles["continuous"].quote) <= 0:
+        return []
+    pieces = []
+    for x in sorted(roles.values(), key=lambda x: x.start):
+        public = _MASK.get(x.role, x.quote)
+        if x.role == "ask" and interrogative and _INTERROGATIVE.fullmatch(x.quote):
+            # The verb by itself is ambiguous after segmentation. The question
+            # belongs to this source segment only, never to a later sentence.
+            public = f"[question] {x.quote} ...?"
+        elif x.role == "continuous" and x.quote.lower().endswith((" hour", " hours")):
+            # The masked amount is already expressed in minutes.
+            public = x.quote.split()[0]
+        pieces.append(Piece(x.role, x.scope, x.start, x.quote, public))
+    return pieces
 
 
 def _preference(
@@ -306,10 +330,12 @@ def restricted(t: Intake) -> bool:
 def _restricted_clause(text: str) -> bool:
     if _MOVE_HINT.search(text) or preference_parts.restricted(text):
         return True
-    hints = {
-        name for rule in _QUERY if rule.search(text.rstrip(".?!;")) for name in rule.groupindex
-    }
-    return {"ask", "window_start", "window_end"} <= hints
+    body = text.rstrip(".?!;")
+    # Routing alone needs no matching of quantities, and grants no read.
+    return bool(
+        (_QUERY[0].search(body) or _INTERROGATIVE.search(body))
+        and any(pattern.search(body) for pattern in native._WINDOW_HINTS)
+    )
 
 
 def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
@@ -321,7 +347,8 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
     condition = ""
     watch_seen = False
     canonical = ""
-    for _, start, core, guard in native.calendar_clauses(t, _GUARD_PATTERNS):
+    questions = {s.ref for s in t.segments if s.text.rstrip().endswith("?")}
+    for ref, start, core, guard in native.calendar_clauses(t, _GUARD_PATTERNS):
         if guard:
             pattern = guard.re
             kind, scope = _GUARD_ROLES[pattern]
@@ -347,7 +374,7 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
             continue
         if profile:
             return None
-        if query := _question(core, start):
+        if query := _question(core, start, interrogative=ref in questions):
             profile = Profile.AVAILABILITY
             pieces.extend(query)
             canonical = _availability(query, t.locale == "it")
@@ -381,7 +408,7 @@ def _availability(pieces: list[Piece], it: bool) -> str:
         values[k].lower().split(" ", 1)[1].removeprefix("le ")
         for k in ("window_start", "window_end")
     )
-    length = values["duration"].split()[0]
+    length = availability_language.minutes(values["duration"], values["continuous"])
     return (
         f"Controlla se {day} tra le {begin} e le {end} ho {length} minuti consecutivi"
         if it

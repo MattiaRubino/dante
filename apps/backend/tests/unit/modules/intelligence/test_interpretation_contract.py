@@ -2014,3 +2014,212 @@ def test_weekly_clause_retains_its_own_positions_and_direction(language: str) ->
                 ". Actually forget it",
             ):
                 assert build(replace(intake(f"{first}. {clause}{extra}"), locale=language)) is None
+
+
+@pytest.mark.parametrize(
+    ("locale", "amount", "minutes"),
+    [
+        ("it", "90 minuti liberi", 90),
+        ("it", "un minuto libero", 1),
+        ("it", "mezz\u2019ora libera", 30),
+        ("it", "un'ora e mezza di fila", 90),
+        ("it", "2 ore e 17 minuti consecutivi", 137),
+        ("it", "1 h 05 min di fila", 65),
+        ("it", "un quarto d'ora libero", 15),
+        ("it", "un\u2019ora e un quarto libera", 75),
+        ("it", "due ore libere", 120),
+        ("it", "tre quarti d\u2019ora di fila", 45),
+        ("en", "one free minute", 1),
+        ("en", "73 free minutes", 73),
+        ("en", "25 minutes free", 25),
+        ("en", "half an hour free", 30),
+        ("en", "an hour and a half straight", 90),
+        ("en", "two consecutive hours", 120),
+        ("en", "1 hour and 7 minutes in a row", 67),
+        ("en", "a quarter of an hour free", 15),
+        ("en", "2h 09min straight", 129),
+        ("en", "an hour and a quarter free", 75),
+    ],
+)
+def test_availability_duration_preserves_units_for_local_and_masked_queries(
+    locale: str, amount: str, minutes: int
+) -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.interpretation_routes import build
+
+    en = locale == "en"
+    day = "tomorrow" if en else "domani"
+    window = "between 3:15 pm and 6:45 pm" if en else "tra le 15:15 e le 18:45"
+    direct = "Check" if en else "Verifica se"
+    find = "Find me" if en else "Trovami"
+    suffix = ". Do not move anything." if en else ". Non spostare niente."
+    for order in permutations(("ask", day, amount, window)):
+        body = ", ".join(order)
+        t = replace(intake(body.replace("ask", find) + suffix), locale=locale)
+        local = replace(intake(body.replace("ask", direct) + suffix), locale=locale)
+        native = partition(local, SCOPE)
+        assert native.intent, local.text
+        assert native.intent.duration_minutes == minutes
+        p = build(t)
+        assert p, t.text
+        assert p.profile is Profile.AVAILABILITY
+        payload = p.payload("route")
+        assert "15:15" not in payload
+        assert "3:15" not in payload
+        assert amount not in payload
+        pieces = json.loads(payload)["segments"]
+        assert {x.role for x in p.pieces} == {
+            "ask",
+            "duration",
+            "continuous",
+            "day",
+            "window_start",
+            "window_end",
+            "forbid_move",
+        }
+        for x in p.pieces:
+            assert t.text[x.start : x.start + len(x.literal)] == x.literal
+        answer = [
+            {"segment": s["segment"], "quote": s["text"], "role": x.role, "applies_to": x.scope}
+            for s, x in zip(pieces, p.pieces, strict=True)
+        ]
+        proof = p.verify(
+            uuid7(), "route", json.dumps({"profile": p.profile, "parts": answer[::-1]}), 10
+        )
+        got = partition(proof.for_owner(t.bind_new_turn(t.branch, 2)), SCOPE)
+        assert got.intent == native.intent
+        assert got.graph.parts[0].constraints == native.graph.parts[0].constraints
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_single_slot_duration_boundaries_preserve_conditions_and_refuse_residuals(
+    language: str,
+) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    en = language == "en"
+    query = (
+        "Tomorrow find me a slot of 1 hour and 14 minutes from 3 pm to 4:14 pm"
+        if en
+        else "Domani cercami uno spazio di 1 ora e 14 minuti dalle 15 alle 16:14"
+    )
+    watch = (
+        ". If none now, recheck and publish one alert in notifications before 2 pm."
+        if en
+        else ". Se ora non ci sono, ricontrolla e pubblica un solo avviso in notifiche prima delle 14."
+    )
+    t = replace(intake(query + watch), locale=language)
+    p = build(t)
+    assert p
+    decision = partition(p.native_intake(), SCOPE)
+    assert decision.intent
+    assert decision.intent.duration_minutes == 74
+    assert decision.intent.conditional_request
+    assert decision.intent.conditional_request.publish_before.hour == 14
+    longer = build(replace(intake(query.replace("14 min", "15 min") + watch), locale=language))
+    assert longer
+    limit = partition(longer.native_intake(), SCOPE)
+    assert limit.intent is None
+    assert limit.graph.parts[0].reason == "duration_exceeds_window"
+    for extra in (
+        " in total",
+        " anche separati",
+        " even in separate slots",
+        " senza usare il calendario",
+        " per un altro utente",
+        " in Maria's calendar",
+        " se puoi sposta tutto",
+        " except lunch",
+        " not necessarily consecutive",
+        " più o meno",
+        " or 30 minutes",
+        " e domani",
+    ):
+        ambiguous = replace(intake(query + extra), locale=language)
+        assert not build(ambiguous)
+        assert restricted(ambiguous)
+    assert not build(replace(intake(f"«{query}»"), locale=language))
+    for bad in ("1h 64min", "1h -5min", "1.5", "1h and a bit", "-30 min"):
+        source = query.replace("1 hour and 14 minutes" if en else "1 ora e 14 minuti", bad)
+        assert build(replace(intake(source), locale=language)) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "locale", "expected"),
+    [
+        ("Domani ho novanta minuti liberi dalle 15 alle 18?", "it", 90),
+        ("Tra le 9 e le 11 domani sono libero per quarantacinque minuti?", "it", 45),
+        ("Domani dalle 14 alle 17 c'è uno spazio di ventitré minuti?", "it", 23),
+        ("Domani ci sono trentotto minuti di fila fra le 14 e le 16?", "it", 38),
+        ("Riesci a trovarmi ventuno minuti liberi domani dalle 10 alle 11?", "it", 21),
+        ("Puoi verificare se ho ventuno minuti liberi domani dalle 10 alle 11?", "it", 21),
+        ("Tomorrow do I have ninety free minutes from 3 pm to 6 pm?", "en", 90),
+        ("Am I free for forty-five minutes tomorrow between 09:00 and 11:00?", "en", 45),
+        ("Is there a slot of twenty three minutes tomorrow between 2 pm and 5 pm?", "en", 23),
+        ("Tomorrow are there thirty-eight consecutive minutes between 2 pm and 4 pm?", "en", 38),
+        ("Can you check if I have twenty-one free minutes tomorrow from 10 am to 11 am?", "en", 21),
+    ],
+)
+def test_direct_free_time_questions_retain_single_interval_and_authority(
+    text: str, locale: str, expected: int
+) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    def turn(body: str) -> Intake:
+        return replace(intake(body), locale=locale)
+
+    t = turn(text)
+    projection = build(t)
+    assert projection
+    assert projection.profile is Profile.AVAILABILITY
+    assert restricted(t)
+    decision = partition(projection.native_intake(), SCOPE)
+    assert decision.intent
+    assert decision.intent.duration_minutes == expected
+    assert decision.intent.conditional_request is None
+    wire = json.loads(projection.payload("route"))
+    for s, piece in zip(wire["segments"], projection.pieces, strict=True):
+        if piece.role == "ask" and piece.literal.casefold() in {
+            "ho",
+            "sono",
+            "ci sono",
+            "c'è",
+            "do i have",
+            "am i",
+            "is there",
+            "are there",
+        }:
+            assert s["text"].endswith("?")
+            assert piece.literal in s["text"]
+        if piece.role in ("duration", "day", "window_start", "window_end"):
+            assert piece.literal.casefold() not in s["text"].casefold()
+    assert not build(turn("«" + text + "»"))
+    assert not build(turn("Explain " + text))
+    for extra in (" Se non piove.", " Except before lunch.", " Anche a pezzi.", " In total."):
+        extended = turn(text + extra)
+        assert not build(extended)
+        assert restricted(extended)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Domani ho novanta minuti liberi dalle 15 alle 18.",
+        "Ho novanta minuti liberi tra le 10 e le 16 domani.",
+        "Trovami qualche minuto libero domani tra le 10 e le 16.",
+        "Do I have several free minutes tomorrow from 3 pm to 6 pm?",
+        "Sono libero per 25 minuti domani tra le 14 e le 17.",
+        "Ci sono trenta minuti liberi domani tra le 10 e le 12.",
+        "Tomorrow I have twenty free minutes from 3 pm to 6 pm.",
+        "Domani ho un'ora libera tra le 14 e le 17. E tu?",
+        "Domani ho 27 minuti liberi dalle 15 alle 18 e posso spostare tutto?",
+        "Tomorrow do I have twenty free minutes in total between 2 pm and 5 pm?",
+    ],
+)
+def test_availability_never_derives_permission_from_declarations_or_disjoint_time(
+    text: str,
+) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+
+    assert not build(intake(text))

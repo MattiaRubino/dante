@@ -999,6 +999,10 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
                 assert detail.reading.reason == "needs_input"
                 assert not detail.offer
         for unsupported in (
+            "Domani trovami 90 minuti liberi tra le 15 e le 16 in totale.",
+            "Find me two free hours tomorrow from 3 pm to 6 pm in separate slots.",
+            "Domani ho 47 minuti liberi tra le 14 e le 16? Solo se non piove.",
+            "Am I free for 40 minutes tomorrow from 2 pm to 4 pm? Except for lunch.",
             "Trova 45 minuti di fila domani dalle 15 alle 18 solo se il laboratorio apre",
             "Find 35 consecutive minutes tomorrow from 3 pm to 6 pm. Only if the workshop is closed.",
             "Riguardo a Ceramica, preferisco la mattina ma soltanto in estate",
@@ -1260,6 +1264,34 @@ async def test_structured_delivery(
                 else ", anzi, preferisco 30 minuti la mattina"
             )
             roles += " directive attitude duration period"
+    if case == "spoken-window":
+        query = (
+            "Am I free for forty-five minutes tomorrow between 3 pm and 6 pm?"
+            if en
+            else "Domani ho quarantacinque minuti liberi dalle 15 alle 18?"
+        )
+        kind = Profile.AVAILABILITY
+        roles = (
+            "ask continuous duration day window_start window_end"
+            if en
+            else "day ask duration continuous window_start window_end"
+        )
+    if case == "free-window":
+        query = (
+            "Tomorrow find me 90 free minutes between 3 pm and 4 pm."
+            if en
+            else "Domani trovami 90 minuti liberi tra le 15 e le 16."
+        )
+        kind = Profile.AVAILABILITY
+        roles = "day ask duration continuous window_start window_end"
+    if case == "compound-window":
+        query = (
+            "Could you find me a slot of 1 hour and 17 minutes tomorrow from 3 pm to 6 pm. Do not move anything."
+            if en
+            else "Puoi cercarmi uno spazio di 1 ora e 17 minuti domani dalle 15 alle 18. Non spostare niente."
+        )
+        kind = Profile.AVAILABILITY
+        roles = "ask continuous duration day window_start window_end forbid_move"
     if case == "guarded":
         query = (
             "Do not move anything, tomorrow find 45 consecutive minutes from 3 pm to 6 pm."
@@ -1428,6 +1460,10 @@ async def test_structured_delivery(
         assert body["input"] == [{"role": "user", "content": text}]
         wire = json.loads(text)
         assert wire["profile"] == kind
+        if case in {"free-window", "compound-window", "spoken-window"}:
+            assert "forty" not in text
+            assert "quarantacinque" not in text
+            assert all(not any(c.isdigit() for c in part["text"]) for part in wire["segments"])
         anchors = []
         for piece, role in zip(wire["segments"], roles.split(), strict=True):
             anchor = {"segment": piece["segment"], "role": role, "quote": piece["text"]}
@@ -1812,8 +1848,26 @@ async def test_structured_delivery(
             if case == "preview":
                 assert "Simulazione" in answer
                 assert "Notifiche" not in answer
-            if (
+            if case == "free-window":
+                from dante.modules.chat.availability import Historical
+                from dante.modules.chat.contracts import LimitPart
+
+                assert row.availability_receipt
+                limited = Historical.load(row.availability_receipt)
+                assert isinstance(limited.reading, LimitPart)
+                assert limited.reading.reason == "needs_input"
+                assert not limited.offer
+                assert not limited.conditional
+                assert not row.timeline_action
+                assert after == before
+                assert answer == (
+                    "The requested duration exceeds the specified time window."
+                    if en
+                    else "La durata richiesta supera la fascia indicata."
+                )
+            elif (
                 busy
+                or case in {"compound-window", "spoken-window"}
                 or (choice and case != "lost-choice")
                 or case
                 in {
@@ -1831,6 +1885,12 @@ async def test_structured_delivery(
                 history = Historical.load(row.availability_receipt)
                 assert isinstance(history.reading, ReadPart)
                 assert history.reading.result == ("NO_WINDOW" if busy else "WINDOW")
+                if case in {"compound-window", "spoken-window"}:
+                    window = history.reading.window
+                    assert window
+                    required_minutes = 77 if case == "compound-window" else 45
+                    assert (window.end - window.start).total_seconds() == required_minutes * 60
+                    assert not history.conditional
                 if choice:
                     assert history.conditional
                     expected_delivery = (

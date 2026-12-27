@@ -14,7 +14,7 @@ from dante.platform.time import (
     resolve_local_time,
 )
 
-from . import change_intent, timeline_intent, week_intent
+from . import availability_language, change_intent, timeline_intent, week_intent
 from .interpretation import Anchor, Candidate, ProposalError
 from .interpretation_profiles import Profile
 from .turn_graph import ClauseGraph, Intake, Link, Mode, Part, Relation, State, discussion
@@ -130,8 +130,9 @@ _DAY = r"(?P<day>oggi|today|domani|tomorrow)"
 _WINDOW = (
     rf"(?P<window_start>(?:tra le|fra le|between) {_CLOCK}) (?P<window_end>(?:e le|and) {_CLOCK})"
 )
-_LENGTH = r"(?:ho |i have |for )?(?P<duration>[0-9]{1,4} (?:minuti|minutes)) (?P<continuous>consecutivi|di fila|straight|in a row|consecutive)"
-_EN_LENGTH = r"(?:i have |for )?(?P<duration>[0-9]{1,4}) (?P<continuous>consecutive) minutes"
+_FROM_WINDOW = (
+    rf"(?P<window_start>(?:dalle|from) {_CLOCK}) (?P<window_end>(?:alle|to|until) {_CLOCK})"
+)
 _NO_LENGTH = (
     r"(?:(?:ho |i have |for )?(?:minuti|minutes)(?: consecutivi| consecutive)?"
     r"|(?:ho |c[\u2019']è )(?:uno spazio|uno slot|un intervallo|tempo) libero"
@@ -139,11 +140,11 @@ _NO_LENGTH = (
 )
 _BLOCKS = tuple(
     re.compile(rf"(?:{pattern})(?=$|[, ])", re.I)
-    for pattern in (_ASK, _DAY, _WINDOW, _LENGTH, _EN_LENGTH, _NO_LENGTH)
+    for pattern in (_ASK, _DAY, _WINDOW, _FROM_WINDOW, *availability_language.LENGTHS, _NO_LENGTH)
 )
 _DELIMITER = re.compile(r"(?:, *| +)")
 _QUERY_HINT = re.compile(rf"\b{_ASK}\b", re.I)
-_WINDOW_HINT = re.compile(rf"\b{_WINDOW}\b", re.I)
+_WINDOW_HINTS = tuple(re.compile(rf"\b{pattern}\b", re.I) for pattern in (_WINDOW, _FROM_WINDOW))
 
 
 def _query(
@@ -164,8 +165,16 @@ def _query(
             offset = separator.end()
         for pattern in blocks:
             match = pattern.match(text, offset)
-            if match:
-                break
+            if not match:
+                continue
+            if "duration" in pattern.groupindex:
+                # A word-shaped constituent still needs an exact quantity.
+                # Otherwise "ho minuti" must reach the missing-duration rule.
+                try:
+                    availability_language.minutes(match["duration"], match["continuous"])
+                except ValueError:
+                    continue
+            break
         else:
             return None
         anchors = _anchors(match, ref, start, "query")
@@ -405,8 +414,8 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
     day = t.accepted.astimezone(ZoneInfo(t.zone))
     if query["day"].lower() in {"domani", "tomorrow"}:
         day += timedelta(days=1)
-    duration = int(query["duration"].split()[0])
     try:
+        duration = availability_language.minutes(query["duration"], query["continuous"])
         begin = _civil(query["window_start"], day, t.zone)
         end = _civil(query["window_end"], day, t.zone)
         elapsed = end.astimezone(UTC) - begin.astimezone(UTC)
@@ -724,7 +733,7 @@ def home_plan[T](
     if batch:
         return result("simulate" if batch[0] else "propose")
     if (
-        (_QUERY_HINT.search(text) and _WINDOW_HINT.search(text))
+        (_QUERY_HINT.search(text) and any(p.search(text) for p in _WINDOW_HINTS))
         or _MOVE.match(text)
         or re.match(
             r"^(?:non controllare|do not check|controlla (?:soltanto |solo )?se|check only if)\b",
