@@ -628,6 +628,10 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 [Fonti e usi](registro.md#fonti-e-usi) · `memory/contributions` distingue il lavoro dal riferimento della fonte e vincola lo scopo degli strumenti simulati. `memory/owner` ricostruisce la dichiarazione sul turno verificato. `memory/targets` limita le dimensioni lette da `chat/preferences`, `chat/week`, `chat/adaptation` e `memory/period_choices`. `memory/linked_sources` verifica la chiave della misura protetta. Le autorizzazioni di presentazione e la decisione D5 restano distinte.
 
+[Lingua dei prompt](registro.md#lingua-prompt) · `intelligence/application/interpretation` definisce le istruzioni comuni, `adapters/outbound/model/home` specializza il compito e delimita il dialogo. `home_gateway` distingue le composizioni attuali dalla contabilità storica usata da `chat/ledger` e `chat/balance`. Il client comunica la lingua di interfaccia. La regia mantiene i segmenti ammessi nella lingua originale.
+
+[Attivazione dei suggerimenti](registro.md#attivazione-personale) · In `watches/suggestions` il controllo `current_catalog` precede sia l’autorizzazione sia l’uso delle fonti. `Panel._scope` e `lock_owner` mantengono il blocco del titolare fino al termine della transazione.
+
 [Confine di transazione](registro.md#confine-transazione) · G23 e G25. `C/change_basis.py` collega le sessioni dei produttori al punto di ripristino Home. `C/changes.py` e `C/week.py` ne controllano la validità. `C/actions.py` respinge l’adozione da sessione estranea prima che cambi il ramo. Le ripetizioni autonome di `T/availability.py` e `T/occurrence_api.py` restano distinte dal recupero della ricevuta Home.
 
 [Decisione sulla singola istanza](registro.md#decisione-occorrenza). `C/occurrence_move.py` rivaluta la base di `T/availability.py` prima di applicare la modifica. La protezione dura fino al commit. Una successiva scrittura indipendente conserva la propria identità.

@@ -96,6 +96,8 @@ Per un futuro strumento, il contratto minimo del proprietario espone cinque capa
 
 ## K16 · Ingresso dalla chat
 
+Usare i [contratti linguistici della regia](../../ai/43-low-level-design/regia-modelli.md#lingua-interpreti). Verificare posizione e citazione sul testo effettivamente esposto, poi risalire al segmento locale della stessa revisione. Mantenere invariati soggetto, condizioni e negazioni. Una traduzione del modello non è evidenza letterale. Il cambio di lingua non modifica permessi, priorità o identità della conoscenza.
+
 La regia H06/H07 propone segmenti con riferimento al turno originale, posizione sul testo effettivo, soggetto, modalità linguistica, intervallo, correzioni, negazioni e possibili bersagli autorizzati. Verificare che gli ancoraggi appartengano alla revisione corrente. Un ordine, una dichiarazione e un esempio possono condividere il turno. Una subordinata può limitare il significato di più azioni.
 
 | Esito della classificazione | Destino |

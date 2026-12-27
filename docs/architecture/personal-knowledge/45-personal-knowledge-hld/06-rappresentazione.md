@@ -31,6 +31,8 @@ Il modello storico di [Subject](https://github.com/MattiaRubino/dante/blob/e03d1
 
 ## 3. Anatomia di un’informazione
 
+Seguire la [regola linguistica comune](../../ai/42-high-level-design/18-modelli.md#lingua-modelli). L’identità del soggetto, la proprietà e il valore tipizzato restano stabili se cambia la lingua di presentazione. Tradurre un’etichetta non produce una nuova osservazione. Conservare solo le evidenze ammesse e rispettare i limiti di conservazione della fonte.
+
 Una [correzione di versione](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) mantiene distinta la presentazione dal significato. Un dato storico può essere leggibile anche se la sua opzione non è più selezionabile. Un passaggio esatto di unità conserva l’originale. Una categoria suddivisa in due non assegna da sola una nuova categoria ai valori precedenti. Per conteggiare le prove distinguere la dimensione osservata, l’episodio e le copie della stessa registrazione.
 
 Nel [conteggio delle quantità](../../../workstreams/44-implementation-plan/registro.md#parti-e-fonti) la stessa misura può avere un valore finale e più componenti. Solo il produttore può attestare quali componenti coprono insieme l’episodio senza sovrapporsi. Un totale e i suoi parziali concordi valgono una volta. Se manca un parziale necessario, conservare distinta la parte verificata. La correzione di una misura richiede un nuovo controllo dei collegamenti.

@@ -52,11 +52,11 @@ Separare il [prompt conversazionale di Home](https://github.com/MattiaRubino/dan
 | memory_claim_v1 | Frase con soggetto, modalità e riferimenti di correzione leciti | [C09-02](09-ammissione.md#c09-02) → candidato per dimensione. Nessuna adozione implicita dal solo output. |
 | Esiti operativi | Campi consentiti delle ricevute e stato attuale | Template deterministici IT/EN. Eventuale riformulazione solo dopo confronto di tutti i campi critici. |
 
-**Istruzione base proposta per i tre interpreti.** Testo da versionare insieme al relativo schema. Il servizio fornisce il nome di un solo profilo e il documento degli input tramite serializzazione con separazione dei ruoli.
+<a id="lingua-interpreti"></a>
 
-> Analizza soltanto i segmenti ricevuti per il profilo richiesto. Rappresenta le parole della persona e indica a quale parte si applicano. Conserva negazioni, eccezioni, condizioni, date relative, rettifiche e limiti. Distingui una richiesta diretta da un esempio, da testo citato e da un’ipotesi. Usa soltanto riferimenti presenti e citazioni letterali. Se un dato è ambiguo usa la forma irrisolta prevista dal profilo. Non aggiungere identificativi, permessi, conferme o fatti di dominio. Non eseguire azioni. Restituisci un solo oggetto conforme allo schema fornito.
+**Istruzioni comuni.** Applicare la [regola linguistica di H18](../42-high-level-design/18-modelli.md#lingua-modelli). Versionare il testo effettivo con lo schema. La [base condivisa](../../../../apps/backend/src/dante/modules/intelligence/application/interpretation.py) riceve il profilo e il nome inglese della lingua di interfaccia. Il testo in ingresso può avere un’altra lingua. Serializzare i dati separatamente. Mantenere riferimenti e citazioni letterali nella proiezione concessa, compresi i segnaposto.
 
-Aggiungere per disponibilità la distinzione tra consultazione e condizione di monitoraggio, per movimento la precedenza di anteprima e portata della serie, per memoria la differenza tra dichiarazione, correzione e ordine esplicito. In EN mantenere gli stessi ruoli e citazioni nella lingua originale. Le istruzioni sono un aiuto. Nessuna decisione di sicurezza dipende dalla loro osservanza.
+La specializzazione per disponibilità distingue consultazione e condizione di monitoraggio, quella per movimento conserva precedenza dell’anteprima e portata della serie, quella per memoria distingue dichiarazione, correzione e ordine esplicito. [Home](../../../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py) completa le istruzioni con ruoli, granularità e regole di mascheramento comuni a IT ed EN. Nessuna decisione di sicurezza dipende dalla sola osservanza del prompt.
 
 ### Delega Home con segmenti mascherati
 

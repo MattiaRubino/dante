@@ -81,6 +81,8 @@ Prove da esaminare prima di estendere la copertura — [test_home_chat.py](../..
 
 ## 5. Scenari aggiuntivi proposti
 
+Per la [regola linguistica comune](../../ai/42-high-level-design/18-modelli.md#lingua-modelli) esercitare italiano e inglese. A parità di significato confrontare soggetto, dimensione, portata ed effetto. Variare lingua della UI, richiesta diretta e citazione. Escludere la sostituzione delle prove con traduzioni e verificare separatamente il testo localizzato, l’assenza di doppio invio e l’isolamento dei dati personali.
+
 Per PK120–122 il [registro di esecuzione](../../../workstreams/44-implementation-plan/registro.md#ingressi-durata) distingue PostgreSQL e chat autenticata dal campo di strumento simulato. Il confronto di stadio a parità di quantità riguarda quel campo. La pratica registrata viene misurata sul produttore Temporal.
 
 | Caso | Azione e controllo negativo | Risultato atteso | Contratto |

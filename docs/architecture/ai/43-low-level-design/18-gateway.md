@@ -25,6 +25,8 @@ Nel candidato [Task](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa3930
 
 ## C18-02 · Identità della configurazione e scelta
 
+Applicare la [regola H18](../42-high-level-design/18-modelli.md#lingua-modelli). Al cambio di istruzioni ricalcolare l’identità della composizione e rivalutare il budget. Per gli interpreti richiedere un’abilitazione esplicita per la nuova impronta e lingua. Il riscontro di una ricevuta storica conserva l’identità originaria, il modello, la tariffa e il massimale senza abilitare nuovi invii.
+
 Per ogni capacità legare alla revisione del percorso almeno i seguenti elementi.
 
 - **Modello e servizio.** Provider o runtime del server, endpoint ammesso, regione, livello di servizio, famiglia di protocollo, modello richiesto, versione risolta se disponibile, limiti di dati e conservazione. Per inferenza gestita da Dante includere pesi, quantizzazione, tokenizer, template e motore di decodifica.

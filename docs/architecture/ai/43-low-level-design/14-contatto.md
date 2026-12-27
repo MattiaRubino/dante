@@ -124,6 +124,8 @@ Per canali esterni futuri distinguere `intent → attempt → accepted | rejecte
 
 ## C14-07 · Risposta della persona e governo dell’attenzione
 
+Prima di attivare o modificare le origini di un tema applicare anche il controllo di [lettura per scopo](../../personal-knowledge/46-personal-knowledge-lld/01-contratti.md#lettura-scopo). Sotto lo stesso blocco del titolare verificare la versione delle impostazioni e del catalogo. Se il catalogo usa contributi personali, pausa o generazione superata impediscono di registrare il permesso. Conservare la possibilità di spegnere il tema. Le fonti indipendenti restano utilizzabili secondo le proprie autorizzazioni.
+
 | Segnale | Stato da cambiare | Cosa rimane invariato |
 |---|---|---|
 | Apri o chiudi | Stato di consultazione se osservabile e ammesso. | Preferenze e risultato dell’attività. |

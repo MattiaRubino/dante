@@ -15,6 +15,17 @@
 | «Confermo» | Se consentito dal profilo, recuperare la proposta esatta e verificarla. | Nessuna necessità di inferenza per un comando riconosciuto. | La scelta deve corrispondere alla forma richiesta e alla vista valida. |
 | Applicazione e avviso | H15, H16, H17, H14. | Eventuale formulazione su fatti già attestati. | Una frase generata non sostituisce le ricevute. Se il modello è indisponibile usare una formulazione deterministica ammessa. |
 
+<a id="lingua-modelli"></a>
+
+## Lingua delle istruzioni e delle risposte
+
+Decisione comune a Chat, regia, strumenti e Conoscenza personale, compresi i nuovi percorsi. Scrivere in inglese le istruzioni interne dei modelli, le descrizioni degli strumenti, i nomi dei campi, i ruoli e i valori tecnici dei contratti. Mantenere una sola versione della regola per compito. La lingua dell’interfaccia è un dato di contesto. Cambiarla non cambia il significato dei contratti.
+
+- Conservare testo, titoli, nomi, citazioni e riferimenti nella lingua originale. La proiezione autorizzata può mascherare o omettere dati. Il modello non deve tradurre le prove né ricostruire valori nascosti.
+- Nel dialogo seguire la lingua di risposta chiesta esplicitamente, altrimenti quella dell’ultima richiesta diretta, usando la conversazione se il turno è ambiguo. Un brano citato non cambia questa scelta. Anche una risposta di una parola segue la lingua scelta. Quando viene richiesta una citazione letterale o un codice preciso, conservarne la forma esatta. Per il testo generato dal prodotto, compresi esiti, avvisi e conferme deterministici, usare la localizzazione dell’interfaccia.
+- Mantenere la stessa semantica per classificazione, identificazione, ammissione, rettifica e uso personale in ogni lingua. Un candidato richiede comunque controlli applicativi indipendenti.
+- Verificare per ora italiano e inglese, anche con citazioni e richieste di risposta nell’altra lingua. Qualificare ogni combinazione ammessa di profilo e lingua secondo la [regia](../43-low-level-design/regia-modelli.md#lingua-interpreti). Una prova in una lingua non autorizza automaticamente l’altra.
+
 ## Separare regia, selezione e trasporto
 
 Il [conteggio comune](../43-low-level-design/raccordi.md#risorse) distingue tentativi del client, lavorazioni interne del fornitore e consultazioni della stessa operazione. Il limite di tentativi di un SDK non è una prova degli addebiti o delle garanzie di un lavoro remoto differito.

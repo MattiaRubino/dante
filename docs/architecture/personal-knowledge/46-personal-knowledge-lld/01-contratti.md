@@ -49,7 +49,11 @@ Il proprietario accetta soltanto un comando tipizzato. L’estrattore identifica
 
 Modifiche dipendenti presentate insieme hanno un unico esito atomico presso il proprietario. Se la seconda clausola cambia il senso della prima, un’ambiguità blocca entrambe. Azioni di più proprietari richiedono esiti separati e visibili, salvo un protocollo atomico già qualificato. Un fallback non amplia il mandato.
 
+<a id="lettura-scopo"></a>
+
 ## K04 · Lettura per scopo
+
+Nelle [impostazioni dei suggerimenti](../../../workstreams/44-implementation-plan/registro.md#attivazione-personale) verificare la dipendenza dalla conoscenza personale anche al salvataggio, sia per la prima attivazione sia per la modifica delle origini. Un catalogo personale richiede la generazione corrente della persona e l’assenza di pausa. Svolgere il controllo prima di scrivere il permesso, senza leggere i contenuti del catalogo. La disattivazione resta possibile.
 
 Nella [lettura facoltativa](../../../workstreams/44-implementation-plan/registro.md#fonti-e-usi) controllare la persona, la pausa e la generazione insieme ai campi letti, anche se la sessione possiede già una versione del profilo. La pausa mai impostata consente la lettura ordinaria. Un orario escluso rende inapplicabile la preferenza di quella fascia senza rimuovere la durata indipendente. Durante la pausa il pianificatore continua a rispettare le esclusioni esplicite. Un confronto facoltativo non deve mostrare né preferenze né esclusioni. Per una proposta chiedere soltanto le dimensioni ancora libere.
 
