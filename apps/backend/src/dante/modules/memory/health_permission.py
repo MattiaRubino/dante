@@ -91,6 +91,31 @@ async def retained(
     return row
 
 
+def _same_request(row: Permission | None, command: HealthPermissionChoice) -> bool:
+    if command.confirm_erasure != (command.decision == "revoke"):
+        raise MemoryConflictError
+    if row is not None and row.request_ref == command.request:
+        if (row.previous, row.decision, row.purpose, row.notice_version) != (
+            command.expected,
+            command.decision,
+            command.purpose,
+            command.notice_version,
+        ):
+            raise MemoryConflictError
+        return True
+    return False
+
+
+async def decision_receipt(
+    db: AsyncSession, ctx: DanteContext, command: HealthPermissionChoice
+) -> HealthPermissionState:
+    """Only the currently attested decision can be recovered, never an older grant."""
+    row = await _current(db, ctx)
+    if not _same_request(row, command):
+        raise MemoryConflictError
+    return _project(row)
+
+
 async def decide(
     db: AsyncSession, ctx: DanteContext, command: HealthPermissionChoice, now: datetime
 ) -> HealthPermissionState:
@@ -109,16 +134,7 @@ async def _decide(
         raise MemoryConflictError
     row = await _current(db, ctx)
     current = _project(row)
-    if command.confirm_erasure != (command.decision == "revoke"):
-        raise MemoryConflictError
-    if row is not None and row.request_ref == command.request:
-        if (row.previous, row.decision, row.purpose, row.notice_version) != (
-            command.expected,
-            command.decision,
-            command.purpose,
-            command.notice_version,
-        ):
-            raise MemoryConflictError
+    if _same_request(row, command):
         return current
     allowed = (
         {"pause", "revoke"}

@@ -1840,3 +1840,165 @@ it('keeps retention on pause, permits resumption, and requires review before wit
     });
   });
 });
+
+it.each(['network', 'timeout', 'upstream', 'truncated'])(
+  'checks the same profile receipt exactly once after %s',
+  async (failure) => {
+    const apiKey = 'current-csrf';
+    const cmd = {
+      action: 'PAUSE' as const,
+      request: crypto.randomUUID(),
+      expected: null,
+      zone: 'Europe/Rome',
+    };
+    const applied = crypto.randomUUID();
+    const proof = { applied, current: applied, replay: true };
+    const fetcher = vi.fn<typeof fetch>();
+    if (failure === 'network')
+      fetcher.mockRejectedValueOnce(new TypeError('network'));
+    else if (failure === 'timeout')
+      fetcher.mockRejectedValueOnce(
+        new DOMException('timeout', 'TimeoutError'),
+      );
+    else if (failure === 'truncated')
+      fetcher.mockResolvedValueOnce(
+        new Response('{"applied":', { status: 200 }),
+      );
+    else fetcher.mockResolvedValueOnce(Response.json({}, { status: 503 }));
+    fetcher.mockResolvedValueOnce(Response.json(proof));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(memoryApi(apiKey).apply(cmd)).resolves.toEqual(proof);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    for (const [index, [url, init]] of fetcher.mock.calls.entries()) {
+      expect(
+        (url instanceof Request ? url.url : url.toString()).endsWith(
+          index === 0 ? '/memory/change' : '/memory/change/receipt',
+        ),
+      ).toBe(true);
+      expect(new Headers(init?.headers).get('X-Dante-CSRF')).toBe(apiKey);
+      expect(init?.cache).toBe('no-store');
+      expect(init?.body).toBe(JSON.stringify(cmd));
+    }
+  },
+);
+
+it.each([400, 401, 403, 409, 422, 429])(
+  'never sends another request after a definitive %i response',
+  async (status) => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({}, { status }));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(
+      memoryApi('csrf').apply({
+        action: 'PAUSE',
+        request: crypto.randomUUID(),
+        expected: null,
+        zone: 'UTC',
+      }),
+    ).rejects.toThrow(status === 409 ? 'conflict' : 'unavailable');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  },
+);
+
+it.each(['missing', 'lost', 'invalid'])(
+  'does not repeat a change when its receipt is %s',
+  async (mode) => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('lost'));
+    const id = crypto.randomUUID();
+    if (mode === 'missing')
+      fetcher.mockResolvedValueOnce(Response.json({}, { status: 409 }));
+    if (mode === 'lost') fetcher.mockRejectedValueOnce(new TypeError('lost'));
+    if (mode === 'invalid')
+      fetcher.mockResolvedValueOnce(
+        Response.json({ applied: id, current: id, replay: false }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    await expect(
+      memoryApi('csrf').apply({
+        action: 'PAUSE',
+        request: crypto.randomUUID(),
+        expected: null,
+        zone: 'UTC',
+      }),
+    ).rejects.toThrow('unavailable');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[1]?.[0]).toContain('/memory/change/receipt');
+  },
+);
+
+it.each(['grant', 'pause', 'resume', 'revoke'] as const)(
+  'checks only the current permission receipt after losing %s',
+  async (decision) => {
+    const request = crypto.randomUUID();
+    const expected = decision === 'grant' ? null : crypto.randomUUID();
+    const next = {
+      revision: crypto.randomUUID(),
+      granted: decision === 'grant' || decision === 'resume',
+      paused: decision === 'pause',
+      changed_at: '2026-12-24T11:00:00Z',
+    };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('lost'))
+      .mockResolvedValueOnce(Response.json(next));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(
+      memoryApi('csrf').decidePermission(expected, decision, request),
+    ).resolves.toEqual(next);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[1]?.[0]).toContain(
+      '/memory/health/permission/receipt',
+    );
+    expect(fetcher.mock.calls[1]?.[1]?.body).toBe(
+      fetcher.mock.calls[0]?.[1]?.body,
+    );
+  },
+);
+
+it('does not send a receipt query from a closed session', async () => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockRejectedValueOnce(new TypeError('lost'));
+  vi.stubGlobal('fetch', fetcher);
+  await expect(
+    memoryApi('csrf').apply(
+      {
+        action: 'PAUSE',
+        request: crypto.randomUUID(),
+        expected: null,
+        zone: 'UTC',
+      },
+      () => false,
+    ),
+  ).rejects.toThrow('unavailable');
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the original request snapshot and separates applied from current revision', async () => {
+  const command = {
+    action: 'PAUSE' as const,
+    request: crypto.randomUUID(),
+    expected: null,
+    zone: 'UTC',
+  };
+  const proof = {
+    applied: crypto.randomUUID(),
+    current: crypto.randomUUID(),
+    replay: true,
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({}, { status: 408 }))
+    .mockResolvedValueOnce(Response.json(proof));
+  vi.stubGlobal('fetch', fetcher);
+  const result = memoryApi('csrf').apply(command);
+  command.request = crypto.randomUUID();
+  await expect(result).resolves.toEqual(proof);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher.mock.calls[0]?.[1]?.body).toBe(
+    fetcher.mock.calls[1]?.[1]?.body,
+  );
+});

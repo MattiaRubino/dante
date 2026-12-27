@@ -25,6 +25,7 @@ from .owner import (
     MemoryResult,
     apply,
     locked,
+    settings_receipt,
 )
 from .rules import Band, MemoryChange, SeriesKind, exclusions, expiry, layers, resolve, upcoming
 
@@ -286,6 +287,38 @@ async def change(
             await locked(db, ctx)
             await require_interactive(db, ctx, idle, lock=True)
             result = await apply(db, ctx, q, datetime.now(UTC))
+            await require_interactive(db, ctx, idle, lock=True)
+            return result
+    except MemoryConflictError:
+        raise conflict() from None
+
+
+@router.post("/change/receipt", operation_id="memoryChangeReceipt")
+async def read_change_receipt(
+    q: MemoryChange, request: Request, response: Response, ctx: Context
+) -> MemoryResult:
+    response.headers["Cache-Control"] = "no-store"
+    idle = get_auth_service(request).session_idle_seconds
+    try:
+        async with factory(request).begin() as db:
+            await require_interactive(db, ctx, idle)
+            result = await settings_receipt(db, ctx, q)
+            await require_interactive(db, ctx, idle, lock=True)
+            return result
+    except MemoryConflictError:
+        raise conflict() from None
+
+
+@router.post("/health/permission/receipt", operation_id="healthPermissionReceipt")
+async def read_permission_receipt(
+    q: health_permission.HealthPermissionChoice, request: Request, response: Response, ctx: Context
+) -> health_permission.HealthPermissionState:
+    response.headers["Cache-Control"] = "no-store"
+    idle = get_auth_service(request).session_idle_seconds
+    try:
+        async with factory(request).begin() as db:
+            await require_interactive(db, ctx, idle)
+            result = await health_permission.decision_receipt(db, ctx, q)
             await require_interactive(db, ctx, idle, lock=True)
             return result
     except MemoryConflictError:

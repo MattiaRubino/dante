@@ -7346,11 +7346,27 @@ async def test_health_permission_routes_accept_only_the_current_self_and_notice(
             assert listing.status_code == 200
             assert listing.headers.get("cache-control") == "no-store"
         pause = MemoryChange(request=uuid7(), action="PAUSE", expected=None, zone=ZONE)
+        from tests.integration.database.watch_support import owner_scene
+
+        receipt_path = "https://dante.test/api/v1/memory/change/receipt"
+        original = pause.model_dump(mode="json")
+        assert (await client.post(receipt_path, json=original)).status_code == 409
+        assert (await view(s)).revision is None
         saved = await client.post(
             "https://dante.test/api/v1/memory/change", json=pause.model_dump(mode="json")
         )
         assert saved.status_code == 200
         assert saved.headers.get("cache-control") == "no-store"
+        recovered = await client.post(receipt_path, json=original)
+        assert recovered.status_code == 200
+        assert recovered.headers["cache-control"] == "no-store"
+        assert recovered.json() == {**saved.json(), "replay": True}
+        for change in ({"action": "RESUME"}, {"request": str(uuid7())}, {"zone": "Asia/Tokyo"}):
+            assert (await client.post(receipt_path, json={**original, **change})).status_code == 409
+        async with owner_scene(s.db, monkeypatch) as other:
+            app.dependency_overrides[require_mutating_dante_context] = lambda: other.ctx
+            assert (await client.post(receipt_path, json=original)).status_code == 409
+        app.dependency_overrides[require_mutating_dante_context] = lambda: s.ctx
         query = {"purpose": "health_proposals"}
         first = await client.post("permission", json=query)
         assert first.status_code == 200
@@ -7380,11 +7396,26 @@ async def test_health_permission_routes_accept_only_the_current_self_and_notice(
             response = await client.post("permission/decide", json={**grant, **invalid})
             assert response.status_code == 422
             assert "private-synthetic" not in response.text
+        assert (await client.post("permission/receipt", json=grant)).status_code == 409
+        assert (await client.post("permission", json=query)).json() == first.json()
         accepted = await client.post("permission/decide", json=grant)
         assert accepted.status_code == 200
         assert accepted.headers["cache-control"] == "no-store"
         assert accepted.json()["granted"]
         assert accepted.json() == (await client.post("permission/decide", json=grant)).json()
+        proof = await client.post("permission/receipt", json=grant)
+        assert proof.status_code == 200
+        assert proof.headers["cache-control"] == "no-store"
+        assert proof.json() == accepted.json()
+        for mismatch in (
+            {"decision": "pause"},
+            {"expected": str(uuid7())},
+            {"confirm_erasure": True},
+            {"request": str(uuid7())},
+        ):
+            assert (
+                await client.post("permission/receipt", json={**grant, **mismatch})
+            ).status_code == 409
         owner_revision = UUID(accepted.json()["revision"])
         path = "https://dante.test/api/v1/memory/list"
         ordinary = (await client.post(path, json={"scope": "personal"})).json()
@@ -7449,10 +7480,14 @@ async def test_health_permission_routes_accept_only_the_current_self_and_notice(
         assert denied.status_code == 200
         assert not denied.json()["granted"]
         assert denied.json() == (await client.post("permission", json=query)).json()
+        assert (await client.post("permission/receipt", json=grant)).status_code == 409
+        assert (await client.post("permission/receipt", json=withdraw)).json() == denied.json()
         assert (await client.post("permission/decide", json=grant)).status_code == 409
         stale = replace(s.ctx, principal=replace(s.ctx.principal, auth_session_ref=uuid7()))
         app.dependency_overrides[require_mutating_dante_context] = lambda: stale
         assert (await client.post("permission", json=query)).status_code == 403
+        assert (await client.post(receipt_path, json=original)).status_code == 403
+        assert (await client.post("permission/receipt", json=withdraw)).status_code == 403
         assert (await client.post("permission/decide", json=withdraw)).status_code == 403
 
 
@@ -9196,11 +9231,16 @@ async def test_normalized_command_replay_after_erasure_preserves_historical_rece
             "changes": tuple(reversed(q.changes)),
         }
     )
+    from dante.modules.memory.owner import settings_receipt
+
     assert same.model_dump_json() != q.model_dump_json()
     async with scene.factory.begin() as db:
         await apply(db, scene.ctx, q, BASE)
         await db.rollback()
     assert (await view(scene)).revision is None
+    async with scene.factory.begin() as db:
+        with pytest.raises(MemoryConflictError):
+            await settings_receipt(db, scene.ctx, q)
     a, b = await asyncio.gather(issue(scene, q), issue(other, same))
     assert a.applied == b.applied
     assert a.replay != b.replay
@@ -9217,6 +9257,10 @@ async def test_normalized_command_replay_after_erasure_preserves_historical_rece
         BASE + DAY,
     )
     for cmd in (q, same):
+        async with scene.factory.begin() as db:
+            assert await settings_receipt(db, scene.ctx, cmd) == MemoryResult(
+                applied=a.applied, current=erased.applied, replay=True
+            )
         result = await issue(scene, cmd, BASE + 9 * DAY)
         assert result == MemoryResult(applied=a.applied, current=erased.applied, replay=True)
     for changed in (
@@ -9305,8 +9349,15 @@ async def test_receipt_rotation_requires_original_key_without_rewriting_history(
     )
     with pytest.raises(MemoryConflictError):
         await issue(s, q.model_copy(update={"action": "RESUME"}))
+    from dante.modules.memory.owner import settings_receipt
+
+    async with s.factory.begin() as db:
+        assert (await settings_receipt(db, s.ctx, q)).applied == first.applied
     for missing in (_ring(2), None):
         s.factory.configure(info={RECEIPT_KEYS: missing})
+        async with s.factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await settings_receipt(db, s.ctx, q)
         with pytest.raises(MemoryConflictError):
             await issue(s, q)
     async with s.factory.begin() as db:

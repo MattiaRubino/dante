@@ -165,6 +165,7 @@ function MemoryView({
   const [proposal, setProposal] = useState<string>();
   const [rejected, setRejected] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<'conflict' | 'error'>();
   const page = query.data?.pages[0];
   const [basis, setBasis] =
@@ -302,7 +303,11 @@ function MemoryView({
           ? (basis ?? page).week_end
           : undefined,
       };
-      const result = await apply(command);
+      const result = await apply(command, () => {
+        if (!active.current) return false;
+        setChecking(true);
+        return true;
+      });
       if (!active.current) return;
       if (result.applied !== result.current) throw new Error('conflict');
       const fresh = await query.refetch({ throwOnError: true });
@@ -337,6 +342,7 @@ function MemoryView({
         setProposal(undefined);
       }
       if (active.current) onBusy(false);
+      setChecking(false);
       setSaving(false);
     }
   }
@@ -368,6 +374,7 @@ function MemoryView({
       </>
     );
   }
+  if (checking) return <p role="status">{l.checkingReceipt}</p>;
   if (term !== search.term)
     return withSearch(<p role="status">{labels.loading}</p>);
   if (failure)
@@ -1243,6 +1250,7 @@ function HealthPermission({
   });
   const active = useLiveView();
   const { query, decide } = useHealthPermission(session);
+  const [checking, setChecking] = useState(false);
   const [failure, setFailure] = useState(false);
   const [review, setReview] = useState<string>();
   const current = query.data;
@@ -1260,6 +1268,11 @@ function HealthPermission({
         current.revision,
         decision,
         crypto.randomUUID(),
+        () => {
+          if (!active.current) return false;
+          setChecking(true);
+          return true;
+        },
       );
       if (!active.current) return;
       const fresh = await query.refetch({ throwOnError: true });
@@ -1267,9 +1280,13 @@ function HealthPermission({
     } catch {
       setFailure(true);
     } finally {
-      if (active.current) onBusy(false);
+      if (active.current) {
+        setChecking(false);
+        onBusy(false);
+      }
     }
   }
+  if (checking) return <p role="status">{l.checkingReceipt}</p>;
   if (failure || query.isError)
     return (
       <div role="alert">

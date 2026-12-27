@@ -149,6 +149,7 @@ export const shell = {
     fallback: 'Tornerà a valere la preferenza di base, se presente.',
     more: 'Mostra altre attività',
     error: 'Verifica le preferenze aggiornate prima di riprovare.',
+    checkingReceipt: 'Sto verificando se la modifica è stata salvata',
     reload: 'Ricarica memoria',
     conflict: 'La memoria è cambiata. Ricarica prima di decidere di nuovo.',
     draftValue: 'La tua modifica',

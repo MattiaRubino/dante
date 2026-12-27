@@ -35662,6 +35662,45 @@
         "tags": ["memory"]
       }
     },
+    "/api/v1/memory/change/receipt": {
+      "post": {
+        "operationId": "memoryChangeReceipt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Change Receipt",
+        "tags": ["memory"]
+      }
+    },
     "/api/v1/memory/health/permission": {
       "post": {
         "operationId": "healthPermissionRead",
@@ -35737,6 +35776,45 @@
           }
         },
         "summary": "Health Permission Decide",
+        "tags": ["memory"]
+      }
+    },
+    "/api/v1/memory/health/permission/receipt": {
+      "post": {
+        "operationId": "healthPermissionReceipt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthPermissionChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthPermissionState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Permission Receipt",
         "tags": ["memory"]
       }
     },

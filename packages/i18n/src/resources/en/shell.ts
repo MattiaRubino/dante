@@ -151,6 +151,7 @@ export const shell = {
     fallback: 'The default preference will apply again if available.',
     more: 'Show more activities',
     error: 'Check the latest preferences before trying again.',
+    checkingReceipt: 'Checking whether your change was saved',
     reload: 'Reload memory',
     conflict: 'Memory has changed. Reload before deciding again.',
     draftValue: 'Your change',

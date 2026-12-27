@@ -4944,6 +4944,70 @@ export const memoryApply = async (
   } as memoryApplyResponse;
 };
 
+export type memoryChangeReceiptResponse200 = {
+  data: MemoryResult;
+  status: 200;
+};
+
+export type memoryChangeReceiptResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type memoryChangeReceiptResponseSuccess =
+  memoryChangeReceiptResponse200 & {
+    headers: Headers;
+  };
+export type memoryChangeReceiptResponseError =
+  memoryChangeReceiptResponse422 & {
+    headers: Headers;
+  };
+
+export type memoryChangeReceiptResponse =
+  memoryChangeReceiptResponseSuccess | memoryChangeReceiptResponseError;
+
+export const getMemoryChangeReceiptUrl = () => {
+  return `/api/v1/memory/change/receipt`;
+};
+
+/**
+ * @summary Read Change Receipt
+ */
+export const memoryChangeReceipt = async (
+  memoryChange: MemoryChange,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<memoryChangeReceiptResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getMemoryChangeReceiptUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(memoryChange),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: memoryChangeReceiptResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as memoryChangeReceiptResponse;
+};
+
 export type healthPermissionReadResponse200 = {
   data: HealthPermissionState;
   status: 200;
@@ -5070,6 +5134,70 @@ export const healthPermissionDecide = async (
     status: res.status,
     headers: res.headers,
   } as healthPermissionDecideResponse;
+};
+
+export type healthPermissionReceiptResponse200 = {
+  data: HealthPermissionState;
+  status: 200;
+};
+
+export type healthPermissionReceiptResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type healthPermissionReceiptResponseSuccess =
+  healthPermissionReceiptResponse200 & {
+    headers: Headers;
+  };
+export type healthPermissionReceiptResponseError =
+  healthPermissionReceiptResponse422 & {
+    headers: Headers;
+  };
+
+export type healthPermissionReceiptResponse =
+  healthPermissionReceiptResponseSuccess | healthPermissionReceiptResponseError;
+
+export const getHealthPermissionReceiptUrl = () => {
+  return `/api/v1/memory/health/permission/receipt`;
+};
+
+/**
+ * @summary Read Permission Receipt
+ */
+export const healthPermissionReceipt = async (
+  healthPermissionChoice: HealthPermissionChoice,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<healthPermissionReceiptResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  const res = await (fetchFn ?? fetch)(getHealthPermissionReceiptUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(healthPermissionChoice),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: healthPermissionReceiptResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as healthPermissionReceiptResponse;
 };
 
 export type memoryListResponse200 = {

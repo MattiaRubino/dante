@@ -674,3 +674,59 @@ test('a reconnect rereads the authorized profile and does not move search focus'
   ]);
   await inspectPanel(page, 'reconnected');
 });
+
+test('a lost edit response recovers the committed request without another write', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  let current = office(720);
+  const writes: Body[] = [];
+  const checks: Body[] = [];
+  let refreshed = false;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await profile(page, async (body, route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/change/receipt')) {
+      checks.push(body);
+      await pending;
+      return route.fulfill({
+        json: {
+          applied: current.revision,
+          current: current.revision,
+          replay: true,
+        },
+      });
+    }
+    if (path.endsWith('/change')) {
+      writes.push(body);
+      current = office(810);
+      return route.abort('failed');
+    }
+    if (checks.length) refreshed = true;
+    return route.fulfill({ json: current });
+  });
+  await button(page, 'Correggi orario').press('Enter');
+  await page.locator('input[type=time]').fill('13:30');
+  await button(page, 'Salva').press('Enter');
+  try {
+    await expect(
+      page
+        .getByRole('status')
+        .filter({ hasText: 'Sto verificando se la modifica è stata salvata' }),
+    ).toBeVisible();
+    await expect(button(page, 'Salva')).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Modifiche salvate' }),
+  ).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(checks).toEqual(writes);
+  expect(refreshed).toBe(true);
+  await button(page, 'Correggi orario').press('Enter');
+  await expect(page.locator('input[type=time]')).toHaveValue('13:30');
+});

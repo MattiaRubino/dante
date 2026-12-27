@@ -885,6 +885,44 @@ def _command_intent(
     return encoding + urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
 
+def _verified_receipt(
+    db: AsyncSession,
+    owner: Owner,
+    prior: Receipt,
+    command: MemoryChange,
+    proposal: ChatApproval | DirectPreference | SeriesPreference | None,
+    origin: str,
+    source_ref: UUID | None,
+) -> MemoryResult:
+    encoding, secret = _receipt_key(db, receipt_format(prior.intent))
+    digest = _command_intent(
+        owner.account_ref,
+        owner.self_person_ref,
+        command,
+        proposal,
+        origin,
+        source_ref,
+        encoding=encoding,
+        secret=secret,
+    )
+    if not hmac.compare_digest(prior.intent, digest):
+        raise MemoryConflictError
+    return MemoryResult(applied=prior.revision, current=owner.memory_revision, replay=True)
+
+
+async def settings_receipt(
+    db: AsyncSession, ctx: DanteContext, command: MemoryChange
+) -> MemoryResult:
+    """Check a lost acknowledgement. Never admit a new command, even when valid."""
+    owner = await locked(db, ctx)
+    prior = await db.get(
+        Receipt, (owner.account_ref, owner.self_person_ref, command.request), populate_existing=True
+    )
+    if prior is None:
+        raise MemoryConflictError
+    return _verified_receipt(db, owner, prior, command, None, "SETTINGS", None)
+
+
 async def _apply(
     db: AsyncSession,
     ctx: DanteContext,
@@ -920,7 +958,9 @@ async def _apply(
     prior = await db.get(Receipt, (account, person, command.request), populate_existing=True)
     if restored is None and restored_format is not None:
         raise MemoryConflictError
-    encoding, secret = _receipt_key(db, receipt_format(prior.intent) if prior else restored_format)
+    if prior:
+        return _verified_receipt(db, owner, prior, command, proposal, origin, source_ref)
+    encoding, secret = _receipt_key(db, restored_format)
     digest = _command_intent(
         account,
         person,
@@ -931,10 +971,6 @@ async def _apply(
         encoding=encoding,
         secret=secret,
     )
-    if prior:
-        if not hmac.compare_digest(prior.intent, digest):
-            raise MemoryConflictError
-        return MemoryResult(applied=prior.revision, current=owner.memory_revision, replay=True)
     if command.expected != owner.memory_revision or command.zone != ctx.effective_zone_id:
         raise MemoryConflictError
     if command.week_end is not None and command.week_end != expiry(now, command.zone):

@@ -3,6 +3,8 @@ export * from './runtime/client';
 export {
   healthPermissionRead,
   healthPermissionDecide,
+  healthPermissionReceipt,
+  memoryChangeReceipt,
   memoryList,
   memoryApply,
   suggestionVisit,
