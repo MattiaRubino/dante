@@ -14,6 +14,8 @@
 
 **50 · [Tecniche di specializzazione](50-specialization-techniques/README.md)** · [Confini Dante](50-specialization-techniques/01-confini.md) · [Recupero](50-specialization-techniques/02-recupero.md) · [Comprensione](50-specialization-techniques/03-interpretazione.md) · [Addestramento](50-specialization-techniques/04-addestramento.md) · [Distillazione e router](50-specialization-techniques/05-distillazione.md) · [Componenti e reversibilità](50-specialization-techniques/06-componenti.md)
 
+**50A · [Analisi di 23 repository e possibilità di riuso in Dante](50a-repository-review/README.md)** · [Memoria GPU](50a-repository-review/01-memoria-gpu.md) · [Adattatori e lezioni](50a-repository-review/02-adattatori.md) · [Orchestrazione e recupero](50a-repository-review/03-orchestrazione.md) · [Valutazione](50a-repository-review/04-valutazione.md) · [Pianificazione e strumenti](50a-repository-review/05-pianificazione.md) · [Registro fonti](50a-repository-review/06-fonti.csv)
+
 ## 1. Purpose and boundaries
 
 Study the next Intelligence and personal-assistant phases while the separate product/infrastructure work proceeds. The purpose is to understand contemporary techniques, identify realistic alternatives and prepare a coherent, testable proposal grounded in DANTE's existing architecture — not to build an unrelated chatbot or install a collection of AI projects.
