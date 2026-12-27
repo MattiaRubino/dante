@@ -19,6 +19,8 @@ La [guida per Codex](04-guida-codex.md) dettaglia i punti di intervento e le evi
 
 ## Perimetro operativo per Codex
 
+Per i [controlli K02, K04, K07, K09 e K44](../../../workstreams/44-implementation-plan/registro.md#controlli-conoscenza) seguire la stessa fonte fino al destinatario. Confrontare decisione singola e congiunta, cambiare permesso mentre il risultato è in elaborazione, ripetere una richiesta conclusa dopo il ritiro. Controllare separatamente il blocco logico, il rilascio delle copie locali e la prova durevole di pulizia per superficie. Le regole di [lettura e ripetizione](../46-personal-knowledge-lld/01-contratti.md) e [classificazione](../46-personal-knowledge-lld/15-scambi.md) si applicano anche agli adattatori simulati.
+
 **D1 è decisa.** Il proprietario ha precisato che la cancellazione della chat elimina la conversazione e lascia intatte le informazioni raccolte e salvate. La nuova regola sostituisce la dipendenza dal turno di origine per gli orari. Nessuna conversione manuale, nessuna richiesta aggiuntiva per conservare un dato già salvato. [HLD](../45-personal-knowledge-hld/02-decisioni.md#d1) · [Dati e transizione](../46-personal-knowledge-lld/02-postgresql.md#d1) · [Prove](../46-personal-knowledge-lld/03-accettazione.md#d1) · [Piano 44](../../../workstreams/44-implementation-plan/chiusura-ai-conoscenza.md#d1).
 
 | Punto | Lavoro ammesso oggi | Limite da rispettare |

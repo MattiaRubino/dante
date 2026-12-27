@@ -28,6 +28,8 @@ Se una persona rifiuta la memoria facoltativa per il turno, valutare il comando 
 
 ## K44 · Classificazione, autorizzazione e destinazione
 
+Per [campi e misure](../../../workstreams/44-implementation-plan/registro.md#controlli-conoscenza) il produttore qualifica la famiglia di ogni dimensione e il trattamento massimo sia singolo sia congiunto. Esigere una decisione esatta sull’insieme prima di combinarlo. Una singola decisione sullo stesso campo può coprire più letture di quel campo se la base è ancora ammessa. Scopi distinti per durata, misura, proiezione e proposta protetta. Gli ingressi locali restano limitati al compito, senza autorizzare l’apprendimento. Una proposta protetta richiede una singola osservazione F08 della persona, il percorso locale dedicato e il permesso D5 corrente. Una combinazione protetta o vietata non passa al calcolo ordinario anche se le singole componenti sono ammesse. Il riferimento della politica non sostituisce la verifica corrente del proprietario.
+
 Il procedimento applica il [criterio di ammissione C09-03](12-ammissione-famiglie.md#c09-03). Riutilizzare lo stesso vocabolario per tutti i produttori. Separare le seguenti decisioni anche se vengono eseguite nella stessa transazione.
 
 1. Verificare che l’acquisizione sia lecita prima di espandere il contenuto. Risolvere soggetto e ruolo con K27–30. Bloccare un uso vietato prima di generare candidati di ricerca o invocare un modello.

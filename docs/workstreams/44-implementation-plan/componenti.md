@@ -632,6 +632,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 [Attivazione dei suggerimenti](registro.md#attivazione-personale) · In `watches/suggestions` il controllo `current_catalog` precede sia l’autorizzazione sia l’uso delle fonti. `Panel._scope` e `lock_owner` mantengono il blocco del titolare fino al termine della transazione.
 
+[Controlli della conoscenza](registro.md#controlli-conoscenza) · `memory/contributions` lega la decisione del produttore ai campi e al compito. `measurements` conserva la provenienza e controlla la combinazione, `open_fields` valida proiezione e formula, `linked_sources` ricontrolla la singola osservazione protetta. `memory/owner` confronta il comando normalizzato, `identity_decisions` recupera l’esito storico prima di riaprire la fonte. `watches/suggestions` ritira la preparazione superata anche nelle impostazioni. Il produttore di prova risiede solo in `tests/producer_access.py`.
+
 [Confine di transazione](registro.md#confine-transazione) · G23 e G25. `C/change_basis.py` collega le sessioni dei produttori al punto di ripristino Home. `C/changes.py` e `C/week.py` ne controllano la validità. `C/actions.py` respinge l’adozione da sessione estranea prima che cambi il ramo. Le ripetizioni autonome di `T/availability.py` e `T/occurrence_api.py` restano distinte dal recupero della ricevuta Home.
 
 [Decisione sulla singola istanza](registro.md#decisione-occorrenza). `C/occurrence_move.py` rivaluta la base di `T/availability.py` prima di applicare la modifica. La protezione dura fino al commit. Una successiva scrittura indipendente conserva la propria identità.

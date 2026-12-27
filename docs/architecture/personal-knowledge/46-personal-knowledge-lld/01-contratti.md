@@ -14,6 +14,8 @@ L’ammissione considera in ordine funzione disponibile, autorizzazione al tratt
 
 ## K02 · Busta della fonte
 
+Per un produttore di campi, associare alla base nativa una decisione del proprietario limitata al compito. Legare account, persona, generazione, lavoro, destinatario, scopo, revisione della politica, riferimento della decisione e scadenza. Allegare la classificazione di ogni campo identificato da produttore, versione, colonna, stadio e unità e quella dell’insieme. La decisione segue la misura e il calcolo locale con le rispettive basi. Un confronto di revisioni conserva le due basi distinte. Nessun diritto di conservare i valori oltre il compito o inoltrarli. Per le [integrazioni simulate](../../../workstreams/44-implementation-plan/registro.md#controlli-conoscenza) fornire la decisione dal lato del proprietario, mai nel testo dell’utente.
+
 | Campo logico | Vincolo | Esempio |
 |---|---|---|
 | owner, subject, scope, family | Derivati e verificati dal server. Famiglia ammessa dal proprietario | Persona corrente, Inglese identificato da riferimento stabile |
@@ -52,6 +54,8 @@ Modifiche dipendenti presentate insieme hanno un unico esito atomico presso il p
 <a id="lettura-scopo"></a>
 
 ## K04 · Lettura per scopo
+
+Per [misure, proiezioni e calcoli](../../../workstreams/44-implementation-plan/registro.md#controlli-conoscenza) richiedere uguaglianza fra campi necessari e autorizzati. Nella formula verificare prima l’intera dipendenza, poi ciascun ingresso e il risultato. L’ora limite è esclusa anche se raggiunta durante il controllo finale. Il riscontro del proprietario deve essere esplicitamente positivo per quella decisione e la versione della fonte. Le letture di un singolo campo non ereditano automaticamente un permesso congiunto.
 
 Nelle [impostazioni dei suggerimenti](../../../workstreams/44-implementation-plan/registro.md#attivazione-personale) verificare la dipendenza dalla conoscenza personale anche al salvataggio, sia per la prima attivazione sia per la modifica delle origini. Un catalogo personale richiede la generazione corrente della persona e l’assenza di pausa. Svolgere il controllo prima di scrivere il permesso, senza leggere i contenuti del catalogo. La disattivazione resta possibile.
 
@@ -98,6 +102,8 @@ Un episodio copiato, tradotto o indicizzato conta una volta. Con indipendenza in
 
 ## K07 · Concorrenza e ripetizione
 
+Per i [comandi personali ordinari](../../../workstreams/44-implementation-plan/registro.md#controlli-conoscenza) ordinare le modifiche per ambito e dimensione e ricondurre gli istanti a UTC mantenendo zona civile, origine e coordinate dell’eventuale proposta. La rappresentazione storica resta confrontabile solo per ricevute storiche. Una ricevuta del proprietario dell’identità si verifica entro la sessione autorizzata prima di riaprire la popolazione. Un riscontro identico segnala soltanto che la decisione era già stata applicata. Non attesta che la relazione sia attiva ora. Per il perimetro protetto preservare i vincoli specifici di [D5](02-postgresql.md).
+
 Identità logica della richiesta — account verificato, persona, proprietario e identificatore della richiesta. L’impronta del comando normalizzato lega azione, bersaglio, versione vista, proposta, intervallo già risolto, zona e valori tipizzati. Versionare normalizzazione e chiave dell’impronta. Non registrare il corpo nei log.
 
 1. Validare l’accesso e acquisire nell’ordine già stabilito dal percorso nativo. Evitare di attendere una seconda conversazione sotto il lock del proprietario.
@@ -111,6 +117,8 @@ Identità logica della richiesta — account verificato, persona, proprietario e
 Ogni derivato riusabile deve conservare riferimenti alle revisioni necessarie e alla politica. Se il proprietario non offre una revisione verificabile, calcolo effimero con rilettura o rinuncia. Le invalidazioni viaggiano con origine, generazione, famiglia e identificatori opachi. Lavorare per chiave idempotente. Il ricalcolo non genera un nuovo episodio, una proposta proattiva o una conferma. A ogni salto si applicano i limiti già progettati in [43](../../ai/43-low-level-design/cicli-automazioni.md).
 
 ## K09 · Ritiro
+
+I [lettori e le preparazioni locali](../../../workstreams/44-implementation-plan/registro.md#controlli-conoscenza) rilasciano le righe alla fine della lettura anche se fallisce una pagina, manca l’osservazione nativa o il proprietario nega la consegna. Per un suggerimento invalidare la preparazione alla verifica di impostazioni superate, al riesame negato e alla visita negata. Una verifica fallita non deve eliminare una preparazione successiva di un’altra operazione. La verifica locale alla prima occasione non attesta la pulizia delle altre istanze.
 
 Bloccare subito il riuso nel proprietario e avanzare la generazione. Invalidare risultati in corso, indici, cache, sintesi, stime e suggerimenti dipendenti. Distinguere prova indispensabile, prova alternativa e spiegazione facoltativa. Registrare stato di bonifica per superficie. Se una proiezione non ha provenienza sufficiente, disabilitarla e ricostruirla integralmente. Vietata la sola rimozione dell’estratto visibile.
 
