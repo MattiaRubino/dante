@@ -34,7 +34,7 @@ class ChatRequest:
 @dataclass(frozen=True, slots=True)
 class ChatResponse:
     text: str = field(repr=False)
-    finish: Literal["stop", "length", "refused"]
+    finish: Literal["stop", "length", "refused", "invalid"]
     usage: ProviderUsageEvidence
 
 

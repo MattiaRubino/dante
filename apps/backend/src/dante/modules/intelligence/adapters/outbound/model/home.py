@@ -71,8 +71,13 @@ def profile_prompt(profile: Profile, language: str) -> str:
 
 
 def profile_policy(profile: Profile, language: str) -> str:
-    version = {Profile.MOVE: 6, Profile.AVAILABILITY: 4, Profile.MEMORY: 6}[profile]
+    version = {Profile.MOVE: 7, Profile.AVAILABILITY: 5, Profile.MEMORY: 7}[profile]
     return f"home-interpret-{profile.value}-{language}-{version}"
+
+
+def _schema_digest(value: object) -> str:
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return sha256(canonical.encode()).hexdigest()
 
 
 @lru_cache(maxsize=12)
@@ -170,9 +175,6 @@ def snapshot(role: str, profile: Profile | None = None, language: str = "") -> R
             raise ValueError("unapproved composition")
         revision = profile_policy(profile, language)
         doc["revision"] = revision
-        schema = json.dumps(
-            response_format(profile), sort_keys=True, separators=(",", ":")
-        ).encode()
         changes = {
             "policy": revision,
             "language": language,
@@ -180,7 +182,7 @@ def snapshot(role: str, profile: Profile | None = None, language: str = "") -> R
             "validator": profile_validator(profile),
             "output": profile.value,
             "history": "current-only",
-            "schema": sha256(schema).hexdigest(),
+            "schema": _schema_digest(response_format(profile)),
             "prompt": sha256(profile_prompt(profile, language).encode()).hexdigest(),
             "treatment": "masked-constituents-v1",
         }
@@ -239,33 +241,59 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
     evidence = ProviderUsageEvidence(
         ProviderUsageState.KNOWN, *numbers[:5], cache_write_tokens=numbers[5]
     )
-    messages = [x for x in data["output"] if x["type"] != "reasoning"]
-    if any(
-        msg["type"] != "message"
-        or msg.get("role") != "assistant"
-        or any(p.get("type") != "output_text" for p in msg.get("content", []))
-        for msg in messages
-    ):
+    # Usage has already been established. A malformed message cannot erase
+    # that cost, grant a retry or supply a usable prefix of an answer.
+    invalid = ChatResponse("", "invalid", evidence)
+    output = data.get("output")
+    if not isinstance(output, list) or data.get("error") is not None:
+        return invalid
+    messages = []
+    for item in output:
+        if not isinstance(item, dict):
+            return invalid
+        if item.get("type") == "reasoning":
+            if item.get("status") not in (None, "completed", data["status"]):
+                return invalid
+            continue
+        if item.get("type") != "message" or item.get("role") != "assistant":
+            # Never repair or retry a tool-bearing truncated turn.
+            if data["status"] == "incomplete":
+                return ChatResponse("", "refused", evidence)
+            return invalid
+        messages.append(item)
+    partial = data["status"] == "incomplete"
+    details = data.get("incomplete_details")
+    if partial and (not isinstance(details, dict) or details.get("reason") != "max_output_tokens"):
         return ChatResponse("", "refused", evidence)
-    if (
-        data["status"] == "incomplete"
-        and (data.get("incomplete_details") or {}).get("reason") != "max_output_tokens"
-    ):
+    if not partial and details is not None:
+        return invalid
+    if partial and not messages:
+        return ChatResponse("", "length", evidence)
+    if len(messages) != 1:
+        return invalid
+    msg = messages[0]
+    if msg.get("status", data["status"]) != data["status"]:
+        return invalid
+    parts = msg.get("content")
+    if not isinstance(parts, list):
+        return invalid
+    if partial and not parts:
+        return ChatResponse("", "length", evidence)
+    if len(parts) != 1 or not isinstance(parts[0], dict):
+        return invalid
+    part = parts[0]
+    if part.get("type") == "refusal":
         return ChatResponse("", "refused", evidence)
-    text = ""
+    text = part.get("text")
     if (
-        len(messages) == 1
-        and messages[0]["type"] == "message"
-        and messages[0].get("role") == "assistant"
+        part.get("type") != "output_text"
+        or part.get("refusal") is not None
+        or not isinstance(text, str)
     ):
-        parts = messages[0]["content"]
-        if (
-            len(parts) == 1
-            and parts[0]["type"] == "output_text"
-            and isinstance(parts[0]["text"], str)
-        ):
-            text = parts[0]["text"]
-    return ChatResponse(text, "stop" if data["status"] == "completed" else "length", evidence)
+        return invalid
+    if partial:
+        return ChatResponse("", "length", evidence)
+    return ChatResponse(text, "stop", evidence) if text.strip() else invalid
 
 
 def interpretation_key(digest: str) -> tuple[Profile, str] | None:
@@ -284,7 +312,7 @@ def interpretation_enabled(digest: str) -> bool:
     )
 
 
-def payload(request: ChatRequest) -> dict[str, object]:
+def _request_key(request: ChatRequest) -> tuple[Profile, str] | None:
     system, *history = request.messages
     key = interpretation_key(request.composition) if request.composition else None
     if request.composition and (not key or len(history) != 1 or request.model != PRICES["luna"][0]):
@@ -295,6 +323,7 @@ def payload(request: ChatRequest) -> dict[str, object]:
         or system.content != expected
         or any(m.role == "system" for m in history)
         or request.model not in MODELS
+        or type(request.max_tokens) is not int
         or request.max_tokens != OUTPUT
         or sum(len(m.content.encode()) + 32 for m in request.messages) > INPUT
     ):
@@ -305,6 +334,12 @@ def payload(request: ChatRequest) -> dict[str, object]:
         or any(m.role != ("user" if i % 2 == 0 else "assistant") for i, m in enumerate(history))
     ):
         raise ValueError("invalid dialogue roles")
+    return key
+
+
+def payload(request: ChatRequest) -> dict[str, object]:
+    key = _request_key(request)
+    system, *history = request.messages
     return {
         "model": request.model,
         "instructions": system.content,
@@ -336,27 +371,39 @@ def _verify_final_body(request: ChatRequest, body: dict[str, object]) -> None:
     # change also needs separate authorization even if it fits the budget.
     if _encoded_size(body) > INPUT:
         raise ValueError("wire_size")
-    if request.composition:
-        if not interpretation_enabled(request.composition) or body != payload(request):
+    key = _request_key(request)
+    required = {
+        "model",
+        "instructions",
+        "input",
+        "reasoning",
+        "tools",
+        "store",
+        "background",
+        "stream",
+        "service_tier",
+        "truncation",
+        "max_output_tokens",
+    }
+    if key:
+        required.add("text")
+        if not request.composition or not interpretation_enabled(request.composition):
             raise ValueError("unapproved interpretation")
-        return
+        # Validate what is about to leave. Rendering again can reproduce
+        # the same defect, and Python equality conflates true with 1.
+        spec = body.get("text")
+        if not isinstance(spec, dict) or spec.keys() != {"format"}:
+            raise ValueError("unapproved interpretation")
+        controls = snapshot("luna", *key).document.control_profiles
+        if (
+            "schema:" + _schema_digest(spec["format"]) not in controls
+            or "prompt:" + sha256(request.messages[0].content.encode()).hexdigest() not in controls
+        ):
+            raise ValueError("unapproved interpretation")
     if (
-        body.keys()
-        != {
-            "model",
-            "instructions",
-            "input",
-            "reasoning",
-            "tools",
-            "store",
-            "background",
-            "stream",
-            "service_tier",
-            "truncation",
-            "max_output_tokens",
-        }
+        body.keys() != required
         or body["model"] != request.model
-        or body["instructions"] != SYSTEM
+        or body["instructions"] != request.messages[0].content
         or body["input"] != [{"role": m.role, "content": m.content} for m in request.messages[1:]]
         or body["reasoning"] != {"effort": "low"}
         or body["tools"] != []
@@ -365,6 +412,7 @@ def _verify_final_body(request: ChatRequest, body: dict[str, object]) -> None:
         or body["stream"] is not False
         or body["service_tier"] != "default"
         or body["truncation"] != "disabled"
+        or type(body["max_output_tokens"]) is not int
         or body["max_output_tokens"] != OUTPUT
     ):
         raise ValueError("unapproved envelope")

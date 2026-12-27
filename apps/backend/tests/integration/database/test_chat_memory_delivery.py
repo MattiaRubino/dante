@@ -729,6 +729,11 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 "busy-different",
                 "lost-veto",
                 "lost-ban",
+                *(
+                    f"terminal-{name}-{profile}"
+                    for name in ("partial", "refusal", "mixed", "truncated", "changed", "transport")
+                    for profile in ("memory", "move", "availability")
+                ),
                 "wrong-target-scope",
                 "lost-condition",
                 "wrong-revision",
@@ -1057,6 +1062,9 @@ async def test_structured_delivery(
     language = "en" if case.endswith("-en") else "it"
     en = language == "en"
     case = case.removesuffix("-en")
+    terminal = case.split("-")[1] if case.startswith("terminal-") else None
+    if terminal:
+        case = case.split("-")[2]
     busy = case.startswith("busy-")
     case = case.removeprefix("busy-")
     if busy:
@@ -1392,6 +1400,18 @@ async def test_structured_delivery(
                     home.rate(packet.model).cost(response.usage),
                 )
             return response
+        if terminal == "transport":
+            raise ConnectionError
+        if terminal == "changed":
+            from dataclasses import replace as change_limits
+
+            from dante.modules.intelligence.application import interpretation_routes as routes
+
+            monkeypatch.setattr(
+                routes,
+                "_LIMITS",
+                change_limits(routes._LIMITS, timeout_ms=routes._LIMITS.timeout_ms + 1),
+            )
         if case == "withdraw-during":
             await revoke()
         if case == "race":
@@ -1464,16 +1484,27 @@ async def test_structured_delivery(
             )
         else:
             obj.update(parts=anchors)
+        content = [{"type": "output_text", "text": json.dumps(obj)}]
+        if terminal in {"refusal", "mixed"}:
+            if terminal == "refusal":
+                content.clear()
+            content.append({"type": "refusal", "refusal": "private marker"})
         return home.parse_response(
             {
                 "model": packet.model,
                 "service_tier": "default",
-                "status": "completed",
+                "status": "incomplete" if terminal == "truncated" else "completed",
+                "incomplete_details": {"reason": "max_output_tokens"}
+                if terminal == "truncated"
+                else None,
                 "output": [
                     {
                         "type": "message",
                         "role": "assistant",
-                        "content": [{"type": "output_text", "text": json.dumps(obj)}],
+                        "status": "incomplete"
+                        if terminal in {"partial", "truncated"}
+                        else "completed",
+                        "content": content,
                     }
                 ],
                 "usage": {
@@ -1519,6 +1550,65 @@ async def test_structured_delivery(
         assert not packets
         cmd = message(query, prior).model_copy(update={"language": language})
         await lose_response(client, "chat/send", cmd.model_dump(mode="json"))
+        if terminal:
+            expected_outcome = {
+                "partial": "invalid",
+                "mixed": "invalid",
+                "refusal": "refused",
+                "truncated": "incomplete",
+                "transport": "unknown",
+                "changed": "completed",
+            }[terminal]
+            expected_state = (
+                expected_outcome
+                if expected_outcome in {"completed", "refused", "unknown"}
+                else "failed"
+            )
+            for _ in range(2):
+                response = await client.post("chat/send", json=cmd.model_dump(mode="json"))
+                assert response.status_code == 200
+                receipt = ChatReceipt.model_validate(response.json())
+                assert receipt.state == expected_state
+                assert not receipt.timeline_changed
+            assert len(packets) == 1
+            assert await profile(other) == before
+            assert signals == [
+                {
+                    "unknown": Signal.P2_UNAVAILABLE,
+                    "invalid": Signal.P2_MALFORMED,
+                    "incomplete": Signal.P2_INCOMPLETE,
+                    "refused": Signal.P2_REFUSED,
+                    "completed": Signal.P2_INVALID,
+                }[expected_outcome]
+            ]
+            async with scene.factory.begin() as db:
+                row = await db.get(ChatTurnRow, receipt.turn)
+                assert row
+                assert not row.timeline_action
+                assert not row.availability_receipt
+                assert not row.proposal_revision
+                assert "private marker" not in (row.answer or "")
+                assert "segments" not in (row.answer or "")
+                assert not await db.scalar(
+                    select(MemoryReceiptRow).where(MemoryReceiptRow.request_ref == cmd.request)
+                )
+                (attempt_row,) = list(
+                    await db.scalars(
+                        select(ChatAttemptRow).where(ChatAttemptRow.turn_ref == receipt.turn)
+                    )
+                )
+                assert attempt_row.outcome == expected_outcome
+                if terminal == "transport":
+                    assert attempt_row.input_tokens is None
+                    assert attempt_row.output_tokens is None
+                    assert attempt_row.charge == attempt_row.reserved
+                else:
+                    assert attempt_row.input_tokens == 60
+                    assert attempt_row.output_tokens == 30
+                assert row.charge == attempt_row.charge > 0
+                if kind is Profile.MOVE:
+                    assert days == [await personal_day(db, scene.ctx, d) for d in (DAY, NEXT)]
+            return
         if case == "race" or blocked:
             replay = await client.post("chat/send", json=cmd.model_dump(mode="json"))
             assert replay.status_code == 200

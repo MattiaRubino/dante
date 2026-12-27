@@ -6,7 +6,7 @@ by the interpreter is ever used to construct a domain request.
 
 import json
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from uuid import UUID
 
 from ..contracts.bounded_json import Bounds
@@ -16,8 +16,10 @@ from .interpretation import (
     Answer,
     Candidate,
     Limits,
+    MaskedIntake,
     ProposalError,
     Terminal,
+    View,
     interpret,
     prepare_view,
 )
@@ -46,8 +48,8 @@ class Projection:
     def native_intake(self) -> Intake:
         return _rebuild(self.turn, self.canonical, self.turn.revision)
 
-    def masked(self) -> Intake:
-        return replace(
+    def masked(self) -> MaskedIntake:
+        return MaskedIntake.from_source(
             self.turn,
             segments=tuple(
                 Segment(
@@ -62,28 +64,41 @@ class Projection:
         )
 
     def payload(self, digest: str) -> str:
+        return self.expose(self.turn.request, digest)[0]
+
+    def expose(self, attempt: UUID, digest: str) -> tuple[str, View]:
         if build(self.turn) != self:
             raise ProposalError("stale")
         view = prepare_view(
             self.masked(),
             self.profile,
-            self.turn.request,
+            attempt,
             _LIMITS,
             allowed=True,
             composition=digest,
         )
         wire = json.loads(view.wire)
-        return json.dumps(
+        payload = json.dumps(
             {"profile": self.profile, "segments": wire["segments"]},
             ensure_ascii=False,
             separators=(",", ":"),
         )
 
+        return payload, view
+
     def verify(self, attempt: UUID, digest: str, body: str, elapsed: int) -> Verified:
+        """Offline contract checks have no transport handoff."""
+        _, view = self.expose(attempt, digest)
+        return self.received(view, attempt, digest, body, elapsed)
+
+    def received(self, view: View, attempt: UUID, digest: str, body: str, elapsed: int) -> Verified:
+        if (
+            view.binding.attempt != attempt
+            or view.binding.profile is not self.profile
+            or view.limits != _LIMITS
+        ):
+            raise ProposalError("stale")
         current = self.masked()
-        view = prepare_view(
-            current, self.profile, attempt, _LIMITS, allowed=True, composition=digest
-        )
         candidate = interpret(
             view,
             Answer(view.binding, Terminal.COMPLETE, body.encode()),

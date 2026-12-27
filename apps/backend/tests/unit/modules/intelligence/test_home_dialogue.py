@@ -1165,9 +1165,9 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     projection = build(t)
     assert projection
     dest = g.interpretation(Profile.MEMORY, "it")
-    assert dest.validator == "linked-anchors-v4"
-    assert g.interpretation(Profile.MOVE, "it").validator == "anchors-v2"
-    assert g.interpretation(Profile.AVAILABILITY, "en").validator == "anchors-v3"
+    assert dest.validator == "linked-anchors-v5"
+    assert g.interpretation(Profile.MOVE, "it").validator == "anchors-v3"
+    assert g.interpretation(Profile.AVAILABILITY, "en").validator == "anchors-v4"
     monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
     assert g.qualified(Profile.MEMORY, "it") == dest
     assert not g.qualified(Profile.MEMORY, "en")
@@ -1297,6 +1297,48 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
             "standard-short-2026-12-19-luna",
             "gpt-6-luna",
             "home-interpret-single_move_interpretation_v1-en-5",
+        ),
+        (
+            "home-interpret-availability_watch_v1-it-4",
+            "00823076a059170ab8906d7336d3b63b77b01bc73f98faa12f820c616821461f",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-availability_watch_v1-it-4",
+        ),
+        (
+            "home-interpret-availability_watch_v1-en-4",
+            "1e9d43e96ebfedb225f1921e7186ee5bdf95a130fc285ca5a8ce552e817affc8",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-availability_watch_v1-en-4",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-it-6",
+            "418ef64c3690ffb088379399c32cdd99a577cdc42229cf809154d1cfed68e0a4",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-it-6",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-en-6",
+            "59be3ad9f27d114387fe3069814b37c6a3fb6bf663f6e9f539144a8f20191901",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-en-6",
+        ),
+        (
+            "home-interpret-memory_claim_v1-it-6",
+            "a862b0dbf3005f3849e0b4a880df881e0d77664582dfed3ed3d33ccd2fe52fca",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-memory_claim_v1-it-6",
+        ),
+        (
+            "home-interpret-memory_claim_v1-en-6",
+            "6ea6ddc7303b873b256f748ec241310b5b1a4cd9dc2288feb9160b7843b71e1c",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-memory_claim_v1-en-6",
         ),
         (
             "home-interpret-availability_watch_v1-it-3",
@@ -1537,3 +1579,88 @@ def test_current_projection_is_measured_but_not_treated_as_history() -> None:
     plain = "Remember that?"
     ordinary = select_context(plain, (), current=plain, system=system, ceiling=size)
     assert ordinary.readiness is ContextReadinessState.NEEDS_CLARIFICATION
+
+
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [
+        ("valid", "stop"),
+        ("reasoning", "stop"),
+        ("incomplete-reasoning", "invalid"),
+        ("failed-reasoning", "invalid"),
+        ("ambiguous-text", "invalid"),
+        ("refusal", "refused"),
+        ("truncated", "length"),
+        ("partial", "invalid"),
+        ("failed", "invalid"),
+        ("mixed", "invalid"),
+        ("no-message", "invalid"),
+        ("error", "invalid"),
+        ("multiple", "invalid"),
+        ("conflict", "invalid"),
+        ("incomplete-tool", "refused"),
+        ("missing", "invalid"),
+        ("bad-output", "invalid"),
+        ("invalid-text", "invalid"),
+    ],
+)
+def test_response_has_one_consistent_terminal_before_text_can_leave_adapter(
+    state: str, expected: str
+) -> None:
+    from typing import Any
+
+    packet: dict[str, Any] = {
+        "type": "message",
+        "role": "assistant",
+        "status": "completed",
+        "content": [{"type": "output_text", "text": "private"}],
+    }
+    body: dict[str, Any] = {
+        "model": "model",
+        "status": "completed",
+        "service_tier": "default",
+        "output": [packet],
+        "usage": {
+            "input_tokens": 8,
+            "output_tokens": 4,
+            "total_tokens": 12,
+            "input_tokens_details": {"cached_tokens": 0},
+            "output_tokens_details": {"reasoning_tokens": 0},
+        },
+    }
+    if state == "reasoning":
+        body["output"].insert(0, {"type": "reasoning", "summary": []})
+    if state in {"incomplete-reasoning", "failed-reasoning"}:
+        body["output"].insert(0, {"type": "reasoning", "status": state.split("-")[0]})
+    if state == "ambiguous-text":
+        packet["content"][0]["refusal"] = "private"
+    if state in ("refusal", "mixed"):
+        packet["content"] = (packet["content"] if state == "mixed" else []) + [
+            {"type": "refusal", "refusal": "private"}
+        ]
+    if state in ("partial", "failed"):
+        packet["status"] = "incomplete" if state == "partial" else "failed"
+    if state == "no-message":
+        body["output"] = []
+    if state == "bad-output":
+        body["output"] = None
+    if state == "missing":
+        packet.pop("content")
+    if state == "invalid-text":
+        packet["content"][0]["text"] = True
+    if state == "error":
+        body["error"] = {"message": "private"}
+    if state == "multiple":
+        body["output"].append(packet)
+    if state in ("truncated", "incomplete-tool", "conflict"):
+        body["incomplete_details"] = {"reason": "max_output_tokens"}
+        if state != "conflict":
+            body["status"] = "incomplete"
+            packet["status"] = "incomplete"
+        if state == "incomplete-tool":
+            body["output"].append({"type": "function_call"})
+    result = home.parse_response(body, "model")
+    assert result.finish == expected
+    assert result.text == ("private" if expected == "stop" else "")
+    assert result.usage.total_tokens == 12
+    assert "private" not in repr(result)

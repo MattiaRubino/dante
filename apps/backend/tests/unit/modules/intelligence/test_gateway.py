@@ -1,6 +1,7 @@
 """Home binding, cost and transport invariants. No live credentials or provider calls."""
 
 import asyncio
+import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -13,6 +14,7 @@ from dante.modules.intelligence import home_gateway as gw
 from dante.modules.intelligence.adapters.outbound.model import home, provider_http
 from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, Message
 from dante.modules.intelligence.application.dispatch import Task
+from dante.modules.intelligence.application.interpretation_profiles import Profile
 from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
     ProviderUsageState,
@@ -71,8 +73,6 @@ def test_final_wire_cannot_change_after_authorization(
             }
         }
 
-    import json
-
     measured = len(json.dumps(altered, ensure_ascii=False, separators=(",", ":")).encode())
     assert (measured > home.INPUT) == (extra == "oversize")
     if extra != "orphan":
@@ -89,6 +89,51 @@ def test_final_wire_cannot_change_after_authorization(
     reason = "wire_size" if extra == "oversize" else "unapproved envelope"
     assert str(denied.value.__cause__) == reason
     assert next(bodies) is original
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("profile", list(Profile))
+def test_interpreter_validates_the_actual_envelope_against_approved_controls(
+    monkeypatch: pytest.MonkeyPatch, language: str, profile: Profile
+) -> None:
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatPreflightError
+
+    route = gw.interpretation(profile, language)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", route.digest)
+    packet = ChatRequest(
+        route.model,
+        (Message("system", route.instructions), Message("user", "à\n[activity]")),
+        home.OUTPUT,
+        route.digest,
+    )
+    original = home.payload(packet)
+    home._verify_final_body(packet, original)
+    schema = json.loads(json.dumps(original["text"]))
+    schema["format"]["strict"] = 1
+    alternate = json.loads(json.dumps(original["text"]))
+    alternate["format"]["name"] = "_" * len(alternate["format"]["name"])
+    monkeypatch.setattr(home, "credential", lambda: pytest.fail("unadmitted envelope"))
+    monkeypatch.setattr(provider_http, "client", lambda: pytest.fail("unexpected transport"))
+    for override in (
+        {"text": schema},
+        {"text": alternate},
+        {"input": [{"role": "user", "content": "à\n[activitY]"}]},
+        {"instructions": "x" + route.instructions[1:]},
+        {"store": 0},
+        {"max_output_tokens": float(home.OUTPUT)},
+        {"model": "another"},
+        {"truncation": "auto"},
+        {"tools": [{"type": "function"}]},
+        {"previous_response_id": "other"},
+        {"text": None},
+    ):
+        altered = {**original, **override}
+        with monkeypatch.context() as layer:
+            layer.setattr(home, "payload", lambda _, value=altered: value)
+            with pytest.raises(ChatPreflightError):
+                asyncio.run(home.exchange(packet))
 
 
 def test_exact_inclusive_usage_and_outward_reservation_rounding() -> None:

@@ -1412,6 +1412,8 @@ async def complete(factory: Factory, job: Job) -> None:
                 record(Signal.P2_STALE)
             row.status = "stopped"
         elif any(a.outcome in {"unknown", "dispatching", "conflict"} for a in entries):
+            if job.interpretation:
+                record(Signal.P2_UNAVAILABLE)
             row.status = "unknown"
         elif (
             answer.text
@@ -1442,6 +1444,7 @@ async def complete(factory: Factory, job: Job) -> None:
                             job.basis,
                             job.idle,
                             entries[-1].attempt_ref,
+                            ledger.interpretation_view,
                             job.plan.turn.text,
                             answer.text,
                         )
@@ -1492,6 +1495,19 @@ async def complete(factory: Factory, job: Job) -> None:
                         row.timeline_action = (
                             result.ticket.model_dump_json() if result.ticket else None
                         )
+        elif (
+            job.interpretation
+            and entries
+            and entries[-1].outcome in {"invalid", "incomplete", "refused"}
+        ):
+            record(
+                {
+                    "refused": Signal.P2_REFUSED,
+                    "incomplete": Signal.P2_INCOMPLETE,
+                    "invalid": Signal.P2_MALFORMED,
+                }[entries[-1].outcome]
+            )
+            row.status = "refused" if entries[-1].outcome == "refused" else "failed"
         elif answer.reason in {"refused", "verification_failed", "repair_required"}:
             row.status = "refused"
         else:

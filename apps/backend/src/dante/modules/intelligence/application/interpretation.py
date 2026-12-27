@@ -6,13 +6,14 @@ import json
 from dataclasses import dataclass, field
 from enum import StrEnum
 from graphlib import CycleError, TopologicalSorter
+from hashlib import sha256
 from typing import Any
 from uuid import UUID
 
 from ..contracts.bounded_json import Bounds
 from .interpretation_profiles import Profile, contract
 from .structured_output import StructuredOutputValidationError, validated_value
-from .turn_graph import Intake, Mode
+from .turn_graph import Intake, Mode, Segment, prepare
 
 
 class Terminal(StrEnum):
@@ -61,12 +62,35 @@ class Limits:
 
 
 @dataclass(frozen=True, slots=True)
+class MaskedIntake(Intake):
+    # Local only. Masked words may be longer than the original spans.
+    source_digest: bytes = field(repr=False)
+
+    @classmethod
+    def from_source(cls, source: Intake, segments: tuple[Segment, ...]) -> MaskedIntake:
+        return cls(
+            source.request,
+            source.owner,
+            source.branch,
+            source.revision,
+            source.accepted,
+            source.zone,
+            source.locale,
+            segments,
+            sha256(source.text.encode()).digest(),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Binding:
     work: UUID
     revision: int
     attempt: UUID
     profile: Profile
     composition: str
+    # Server-local correlation only. Do not retain duplicate source text on answers.
+    view_digest: bytes = field(repr=False)
+    limits: Limits = field(repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,11 +159,43 @@ def prepare_view(
     composition: str | None = None,
 ) -> View:
     if (
-        not allowed
+        allowed is not True
         or not isinstance(profile, Profile)
-        or any(s.mode is not Mode.DIRECT or s.revision != intake.revision for s in intake.segments)
+        or not isinstance(attempt, UUID)
+        or (composition is not None and not composition.strip())
+        or type(intake.revision) is not int
+        or intake.revision < 1
+        or not intake.segments
+        or len({s.ref for s in intake.segments}) != len(intake.segments)
+        or any(
+            s.mode is not Mode.DIRECT
+            or type(s.revision) is not int
+            or s.revision != intake.revision
+            or not s.ref.strip()
+            or not s.text
+            or type(s.start) is not int
+            or s.start < 0
+            or (i and s.start <= intake.segments[i - 1].start)
+            for i, s in enumerate(intake.segments)
+        )
     ):
         raise ProposalError("exposure")
+    if not isinstance(intake, MaskedIntake):
+        try:
+            original = prepare(
+                intake.text,
+                request=intake.request,
+                owner=intake.owner,
+                branch=intake.branch,
+                revision=intake.revision,
+                accepted=intake.accepted,
+                zone=intake.zone,
+                locale=intake.locale,
+            )
+        except (ValueError, KeyError) as exc:
+            raise ProposalError("exposure") from exc
+        if original != intake:
+            raise ProposalError("exposure")
     schema = contract(profile)
     # This offline composition counts exact serialized bytes as a conservative
     # input bound. A real destination needs separate adapter qualification.
@@ -161,12 +217,31 @@ def prepare_view(
     ).encode()
     if len(wire) > min(limits.input_bytes, limits.capacity - limits.output - limits.margin):
         raise ProposalError("input_budget")
+    # The same request id and revision may be presented with a different
+    # time basis or source mapping. Neither belongs in the provider payload.
+    identity = sha256(wire)
+    identity.update(
+        json.dumps(
+            [
+                intake.accepted.isoformat(),
+                intake.accepted.fold,
+                intake.zone,
+                intake.locale,
+                [(s.ref, s.start) for s in intake.segments],
+            ],
+            separators=(",", ":"),
+        ).encode()
+    )
+    if isinstance(intake, MaskedIntake):
+        identity.update(intake.source_digest)
     binding = Binding(
         intake.key("turn", "interpret"),
         intake.revision,
         attempt,
         profile,
-        composition or f"local:{profile}:{intake.locale}:2",
+        composition or f"local:{profile}:{intake.locale}:3",
+        identity.digest(),
+        limits,
     )
     return View(intake, binding, limits, wire)
 
@@ -180,7 +255,13 @@ def interpret(
     elapsed_ms: int,
     composition: str | None = None,
 ) -> Candidate:
-    if not allowed or current != view.intake or answer.binding != view.binding:
+    if (
+        allowed is not True
+        or current != view.intake
+        or answer.binding != view.binding
+        or type(answer.binding.revision) is not int
+        or not isinstance(answer.binding.profile, Profile)
+    ):
         raise ProposalError("stale")
     # Rebuild from the current intake. An intact attempt id does not
     # cover a substituted schema, appended context or dropped prohibition.
@@ -193,7 +274,7 @@ def interpret(
         composition=composition,
     ):
         raise ProposalError("stale")
-    if not 0 <= elapsed_ms < view.limits.timeout_ms:
+    if type(elapsed_ms) is not int or not 0 <= elapsed_ms < view.limits.timeout_ms:
         raise ProposalError("deadline")
     if not isinstance(answer.terminal, Terminal):
         raise ProposalError("invalid")

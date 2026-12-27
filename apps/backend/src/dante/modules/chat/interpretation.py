@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence import home_gateway as gateway
+from dante.modules.intelligence.application.interpretation import View
 from dante.modules.intelligence.application.interpretation_profiles import Profile
 from dante.modules.intelligence.application.interpretation_routes import Projection
 from dante.modules.intelligence.application.turn_graph import prepare
@@ -55,7 +56,7 @@ class Pending:
     notices: bool
 
     async def current(
-        self, db: AsyncSession, c: Conversation, row: Turn, payload: str, *, publish: bool
+        self, db: AsyncSession, c: Conversation, row: Turn, *, publish: bool
     ) -> Owner | None:
         p = self.projection
         t = p.turn
@@ -81,11 +82,6 @@ class Pending:
             or t.zone != self.ctx.effective_zone_id
         ):
             return None
-        try:
-            if p.payload(self.digest) != payload:
-                return None
-        except ValueError:
-            return None
         owner = await db.scalar(
             select(Owner)
             .where(Owner.account_ref == t.owner, Owner.self_person_ref == self.ctx.self_person_ref)
@@ -108,13 +104,21 @@ class Pending:
         basis: CommandBasis,
         idle: int,
         attempt: UUID,
+        sent: View | None,
         payload: str,
         answer: str,
     ) -> bool:
-        owner = await self.current(db, c, row, payload, publish=True)
-        if not owner or row.finished_at is None or row.latency_ms is None:
+        if sent is None or row.finished_at is None or row.latency_ms is None:
             return False
-        proof = self.projection.verify(attempt, self.digest, answer, row.latency_ms)
+        try:
+            if self.projection.payload(self.digest) != payload:
+                return False
+        except ValueError:
+            return False
+        owner = await self.current(db, c, row, publish=True)
+        if not owner:
+            return False
+        proof = self.projection.received(sent, attempt, self.digest, answer, row.latency_ms)
         t = self.projection.turn
         source = prepare(
             row.question,

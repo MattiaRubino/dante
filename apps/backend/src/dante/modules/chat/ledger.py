@@ -20,6 +20,7 @@ from dante.modules.intelligence.application.attempts import Receipt, nano_usd
 from dante.modules.intelligence.application.capacity import Schedule
 from dante.modules.intelligence.application.context_composition import Projection
 from dante.modules.intelligence.application.dialogue import Access
+from dante.modules.intelligence.application.interpretation import ProposalError, View
 from dante.modules.intelligence.application.private_read import InteractiveAccess
 from dante.modules.intelligence.application.timeline_intent import Frame
 from dante.modules.intelligence.contracts.context import ContextManifest, ExposureState
@@ -181,6 +182,7 @@ class Ledger:
         self.factory = factory
         self.job = job
         self.claimed: list[UUID] = []
+        self.interpretation_view: View | None = None
         self.projections: dict[UUID, Projection] = {}
         self.manifests: dict[UUID, ContextManifest] = {}
 
@@ -230,6 +232,21 @@ class Ledger:
         ):
             record(Signal.STALE)
             return False
+        sent = None
+        if job.interpretation:
+            if (
+                self.claimed
+                or job.interpretation.digest != request.route_config_identity.content_sha256
+            ):
+                return False
+            try:
+                payload, sent = job.interpretation.projection.expose(
+                    request.provider_attempt_id, job.interpretation.digest
+                )
+            except ProposalError:
+                return False
+            if payload != request.rendered_input or payload != job.plan.turn.text:
+                return False
         async with self.factory.begin() as db:
             await lock_budget(db)
             c, row = await locked_turn(db, job)
@@ -242,9 +259,7 @@ class Ledger:
                 or not await authorized(db, job)
                 or (
                     job.interpretation is not None
-                    and not await job.interpretation.current(
-                        db, c, row, job.plan.turn.text, publish=False
-                    )
+                    and not await job.interpretation.current(db, c, row, publish=False)
                 )
                 or not await unchanged(db, c.chat_ref, job.plan.stamps, job.plan.cut)
             ):
@@ -325,6 +340,7 @@ class Ledger:
         # response is lost. A refusal by a provider is not proof of no send.
         attempt = request.provider_attempt_id
         record(Signal.REDUCED if self.job.plan.selection.trimmed else Signal.FULL)
+        self.interpretation_view = sent
         self.projections[attempt] = projection
         self.manifests[attempt] = projection.receipt(
             attempt, ExposureState.POSSIBLE, datetime.now(UTC)
