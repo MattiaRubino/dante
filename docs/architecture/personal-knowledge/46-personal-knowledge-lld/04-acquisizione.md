@@ -6,6 +6,8 @@
 
 ## K13 · Dichiarare la semantica alla configurazione
 
+Nel [contratto interno](../../../workstreams/44-implementation-plan/registro.md#ciclo-conoscenza) legare proprietario, definizione, colonna e significato a uso, relazione, trattamento e revisione della politica. Richiedere i riferimenti di conservazione, occorrenza, ripetizione, copertura e reset prima della qualificazione. Il cambio di significato impone una nuova definizione versionata. L’autorizzazione può restringere gli usi della definizione. La configurazione manuale nell’interfaccia resta da progettare con il titolare.
+
 Il produttore registra una definizione versionata prima di alimentare un uso nuovo. La definizione identifica il significato della colonna o della misura nel dominio. Un’istanza fornisce il valore e la base materiale. La persona può configurare il campo a mano. La UI presenta un esempio del secondo inserimento, del risultato in caso di correzione e del perimetro di riuso. Non esporre i codici interni come opzioni del prodotto.
 
 | Campo della definizione | Vincolo | Se assente o incompatibile |
@@ -67,6 +69,8 @@ Tutti i riferimenti devono essere verificati nel perimetro della persona. Una st
 Nel [lettore di prova](../../../workstreams/44-implementation-plan/registro.md#parti-e-fonti) la radice della misura puntuale comprende produttore, campo, riga, incarnazione della riga, esecuzione e posizione della misura. Verificare anche la revisione attesa prima e dopo l’accesso. Una consegna della vecchia incarnazione non sostituisce la nuova.
 
 ## K15 · Ingresso strutturato dai Mondi
+
+Per le nove classi di produttore simulate, compreso l’obiettivo, il cursore attesta un intervallo completo con origine e destinazione. Applicare rettifiche e spostamenti confrontando la revisione precedente, rifiutare i salti e ignorare la ripetizione già attestata. Il risultato conserva riferimenti, intervalli e dipendenze. Recuperare il valore dal proprietario, con nuova verifica dopo la lettura. Ridirigere allo stesso proprietario una richiesta di correzione.
 
 Per [Programma e Percorso](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) il produttore attesta la versione effettivamente assegnata e l’identità dell’esecuzione, oppure tappa, criterio e prova. La sessione si rilegge alla fonte anche dopo una correzione. L’aggiunta o lo spostamento di un appuntamento non modifica un traguardo già attestato senza data. Una misura puntuale sulla persona richiede il soggetto verificato, la versione corrente e lo scopo locale D5. Il solo punto non dimostra un vincolo valido per un intervallo.
 
@@ -184,6 +188,8 @@ Esempio risolto dal server, non risposta diretta al modello. Il periodo civile �
 Per la [lettura di una singola attività](../../../workstreams/44-implementation-plan/registro.md#parti-e-fonti) il risultato interno conserva le revisioni di Temporal, il periodo coperto, l’istante di osservazione, il tempo attivo delle sessioni concluse e i due conteggi. La chat mantiene separati titolo, fuso, turno e ammissione corrente. Il confronto con un tempo dichiarato riusa la stessa misura e conserva entrambe le finestre. Nessun intervallo grezzo deve raggiungere il testo della risposta.
 
 ## K21 · Ammissione progressiva e ritiro
+
+Per un nuovo uso o una diversa autorizzazione ripartire da una popolazione ammessa esplicitamente. Una consegna incrementale del vecchio insieme non autorizza il recupero del passato. Rifiutare il risultato se durante la rilettura manca la conferma sulla revisione esatta o se il costo supera il limite.
 
 Una registrazione che non soddisfa lo scopo personale resta nel suo dominio se autorizzata lì. Il diniego non blocca un uso manuale indipendente. Una nuova finalità richiede una nuova decisione. Nessuna nuova lettura retroattiva di campi esclusi. Un vincolo obbligatorio indisponibile impedisce di promettere compatibilità. La derivazione combinata di campi ordinari può richiedere una classe di trattamento più restrittiva. Il classificatore non deve inviare il contenuto altrove per scoprire se fosse autorizzato farlo.
 

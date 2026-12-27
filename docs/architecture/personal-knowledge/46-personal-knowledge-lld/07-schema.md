@@ -4,6 +4,8 @@
 
 ## K23 · Risoluzione della definizione
 
+Nel [contratto di configurazione](04-acquisizione.md#k13--dichiarare-la-semantica-alla-configurazione) distinguere la revisione della politica dalla versione della colonna. Non riaprire una versione ritirata. Un aggiornamento della politica, da solo, non può cambiare unità, soggetto, relazione, conservazione o dipendenze.
+
 Il [contratto di configurazione](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) associa la mappatura al concetto, soggetto, ruolo, grana, base temporale, rettifica, trattamento, convertitore, perdite, dipendenze e usi massimi. La qualificazione vale per una sola finalità e operazione. Anche una corrispondenza esatta con perdite non abilita riepilogo o apprendimento.
 
 Chiave interna composta da proprietario, ambito verificato U, identificatore stabile della definizione, campo e versione. Separare **versione di presentazione** (etichetta, disposizione, lingua) e **versione semantica** (soggetto, forma, unità, stadio, ripetizione, uso). Le relazioni non usano il percorso testuale di una colonna. Rinomine e spostamenti non cambiano l’identità. Una definizione rimossa resta interpretabile per i record storici ancora leciti.

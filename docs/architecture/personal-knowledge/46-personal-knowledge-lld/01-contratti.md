@@ -102,6 +102,8 @@ Un episodio copiato, tradotto o indicizzato conta una volta. Con indipendenza in
 
 ## K07 · Concorrenza e ripetizione
 
+Le [ricevute con chiave](../../../database/README.md#private-copy-retirement) legano il formato e la versione della chiave al comando normalizzato. Verificare sempre con il formato originale, anche se la chiave corrente è cambiata. Una versione ignota o non disponibile blocca il riscontro. Per la ripresa trasferire nel flusso attestato solo il riferimento al formato. Preservare separatamente le chiavi. Le autorizzazioni D5 restano soggette alla decisione corrente.
+
 Per i [comandi personali ordinari](../../../workstreams/44-implementation-plan/registro.md#controlli-conoscenza) ordinare le modifiche per ambito e dimensione e ricondurre gli istanti a UTC mantenendo zona civile, origine e coordinate dell’eventuale proposta. La rappresentazione storica resta confrontabile solo per ricevute storiche. Una ricevuta del proprietario dell’identità si verifica entro la sessione autorizzata prima di riaprire la popolazione. Un riscontro identico segnala soltanto che la decisione era già stata applicata. Non attesta che la relazione sia attiva ora. Per il perimetro protetto preservare i vincoli specifici di [D5](02-postgresql.md).
 
 Identità logica della richiesta — account verificato, persona, proprietario e identificatore della richiesta. L’impronta del comando normalizzato lega azione, bersaglio, versione vista, proposta, intervallo già risolto, zona e valori tipizzati. Versionare normalizzazione e chiave dell’impronta. Non registrare il corpo nei log.
@@ -118,6 +120,8 @@ Ogni derivato riusabile deve conservare riferimenti alle revisioni necessarie e 
 
 ## K09 · Ritiro
 
+Il [ciclo delle copie](../../../workstreams/44-implementation-plan/registro.md#ciclo-conoscenza) deriva lo stato pendente dalla generazione, dalla pausa e dalla scadenza di ogni riferimento. Riprendere in silenzio anche senza una visita. Il servizio può eliminare la propria preparazione identificata e i riferimenti locali ai pacchetti superati. Non dichiarare rimossa la copia di un’altra istanza o destinazione. Un riscontro esterno deve corrispondere esattamente a persona, copia, destinatario, politica e generazione.
+
 I [lettori e le preparazioni locali](../../../workstreams/44-implementation-plan/registro.md#controlli-conoscenza) rilasciano le righe alla fine della lettura anche se fallisce una pagina, manca l’osservazione nativa o il proprietario nega la consegna. Per un suggerimento invalidare la preparazione alla verifica di impostazioni superate, al riesame negato e alla visita negata. Una verifica fallita non deve eliminare una preparazione successiva di un’altra operazione. La verifica locale alla prima occasione non attesta la pulizia delle altre istanze.
 
 Bloccare subito il riuso nel proprietario e avanzare la generazione. Invalidare risultati in corso, indici, cache, sintesi, stime e suggerimenti dipendenti. Distinguere prova indispensabile, prova alternativa e spiegazione facoltativa. Registrare stato di bonifica per superficie. Se una proiezione non ha provenienza sufficiente, disabilitarla e ricostruirla integralmente. Vietata la sola rimozione dell’estratto visibile.
@@ -129,6 +133,8 @@ Il ritiro della chat agisce sul dialogo e sui riferimenti ad esso. Le dichiarazi
 Restituire alla persona il valore consentito, la natura della fonte, la data, l’uso determinante e il controllo disponibile. Esempio — «Ho proposto martedì mattina perché la tua preferenza di questa settimana vale fino a lunedì prossimo. La durata resta 45 minuti». Rendere il motivo solo se effettivamente determinante. Nessuna motivazione generata da un elenco di dati non utilizzati. Telemetria aggregata per famiglia autorizzata, tipo di esito, ritardo e generazione. Escludere testo, titoli, valori e dettagli identificativi dalle metriche.
 
 ## K11 · Paginazione e sincronizzazione
+
+Per il [profilo](../../../workstreams/44-implementation-plan/registro.md#ciclo-conoscenza) legare il cursore anche all’insieme ordinato e autorizzato di riferimenti, tipi, titoli e stati di ritiro nel filtro corrente. Una rinomina fuori pagina può cambiare l’insieme senza alterare la revisione personale. Una voce priva di preferenze o esclusa dal filtro prima e dopo non invalida la lettura. Non esporre al client l’impronta interna della popolazione.
 
 Cursore opaco legato a soggetto, scopo, ordinamento stabile, ultima chiave, revisione ed esclusioni. Se cambia la base chiedere ricaricamento senza fondere pagine incompatibili. Il segnale Home invita alla rilettura autenticata. Se la prima pagina è ancora in volo al momento del segnale, interrompere quella lettura e ricominciare. Nessuna risposta superata può riempire la cache dopo la nuova lettura. Un editor già aperto resta ancorato alla versione iniziale. Il cambio account svuota stato, cursori e bozze pertinenti. Una risposta tardiva della vecchia sessione non aggiorna la nuova.
 

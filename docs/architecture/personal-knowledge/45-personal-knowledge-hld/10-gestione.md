@@ -37,6 +37,8 @@ Mostrare il valore effettivo prima della regola sottostante. Prevedere data e fu
 
 ## Scegliere il comando giusto
 
+**Decisione del proprietario.** Dopo il blocco logico il servizio riprende la pulizia automaticamente e in silenzio. Nessun avviso di avanzamento nel Profilo. Il servizio distingue internamente la rimozione ancora pendente dal completamento verificato. L’esportazione rimane limitata a prove interne con dati sintetici e destinatario simulato, senza comando pubblico, file reale o invio. Vedere [K41–42](../46-personal-knowledge-lld/11-gestione.md).
+
 | Comando | Spiegazione prima dell’azione | Vincolo |
 |---|---|---|
 | Correggi | Cambia il dato indicato o apri il dominio che lo governa | Precisare intervallo e ricadute. Il dato personale resta correggibile anche dopo l’eliminazione della chat |

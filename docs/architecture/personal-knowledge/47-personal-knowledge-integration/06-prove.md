@@ -70,6 +70,8 @@ In PK100 usare un esito finale attestato. Ripetere con e senza intervalli di pra
 
 **Applicabilità corrente.** Per [decisione del proprietario](../45-personal-knowledge-hld/10-gestione.md) la ricerca nel profilo è singola. Esercitare PK111–114 e PK118–119 sulla vista personale disponibile. Mantenere separati i casi futuri sui filtri per stato di PK112 e sulla selezione multipla di PK115. Il rinvio non vale come verifica.
 
+Per PK31, PK116 e PK117 seguire la [decisione sulla pulizia](../45-personal-knowledge-hld/10-gestione.md). Lo stato pendente è osservabile dal servizio. Verificare la ripresa automatica anche dopo interruzione, il rifiuto della preparazione superata e la necessità di un riscontro indipendente per la copia esterna. Usare dati sintetici e un destinatario simulato. Nessuna abilitazione del prodotto.
+
 | Caso | Preparazione e azione | Risultato osservabile | Contratto |
 |---|---|---|---|
 | PK110 | 26 attività disponibili e più di 100 campi complessivi nella variante estesa | Prima pagina di 25, seconda di una. Riepilogo chat limitato e segnalazione del seguito. Nessuna perdita di accesso dal profilo | K39 |
