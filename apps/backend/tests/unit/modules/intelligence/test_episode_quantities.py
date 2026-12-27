@@ -296,3 +296,95 @@ def test_only_certified_disjoint_slots_compete_with_the_final_amount() -> None:
                 limit=count - 1,
                 partitions=coverage,
             )
+
+
+@pytest.mark.parametrize(
+    ("language", "message", "quote"),
+    [
+        ("it", "Ho intenzione di percorrere 3 km", "3 km"),
+        ("en", "I plan to walk 3 km", "3 km"),
+        ("en", "Today I walked 3 km yesterday", "3 km"),
+        ("it", "Ho contato 1 200 pezzi", "200 pezzi"),
+        ("it", "Ho corso - 3 km", "3 km"),
+        ("it", "Ho corso \u22123 km", "3 km"),
+        ("it", "Ho corso 3 km/h", "3 km"),
+        ("it", "Ho corso 3 km\u00b2", "3 km"),
+        ("en", "I measured 3 km / hour", "3 km"),
+        ("en", "I measured 2e3 km", "3 km"),
+        ("en", "I walked 1/3 km", "3 km"),
+        ("en", "I walked 1/ 3 km", "3 km"),
+        ("en", "I measured 3 km-long", "3 km"),
+        ("en", "Did I walk 3 km?", "3 km"),
+        ("it", "Non ho corso 3 km", "3 km"),
+        ("en", "I didn't walk 3 km", "3 km"),
+        ("it", "Ho corso 3 km o 5 km", "3 km"),
+        ("en", "I covered 3 km and 2 miles", "3 km"),
+        ("it", "Ho corso 3 km se il GPS funziona", "3 km"),
+        ("en", "I would have covered 3 km", "3 km"),
+        ("it", "Mia figlia ha corso 3 km", "3 km"),
+        ("en", "She ran 3 km", "3 km"),
+    ],
+)
+def test_unbound_or_partial_quantity_is_not_a_measurement(
+    language: str, message: str, quote: str
+) -> None:
+    candidate = proposal(language, message, quote, 51)
+    code = quote.split()[-1]
+    assert reported(CUT, candidate.intake, candidate, Unit(code, uuid7(), uuid7())) is None
+
+
+def test_quantity_revalidates_every_anchor_and_the_source_partition() -> None:
+    candidate = proposal("en", "I printed 3 sheets", "3 sheets", 51)
+    unit = Unit("sheets", uuid7(), uuid7())
+    (value,) = candidate.anchors
+    turn = candidate.intake
+    source = turn.segments[51]
+    subject = replace(value, role="subject", start=source.start + source.text.index("I"), quote="I")
+    target = replace(
+        value, role="target", start=source.start + source.text.index("printed"), quote="printed"
+    )
+    linked = replace(candidate, anchors=(subject, target, value))
+    assert reported(CUT, turn, linked, unit)
+    for anchors in (
+        (replace(subject, start=subject.start + 1), target, value),
+        (subject, replace(target, quote="walked"), value),
+        (subject, subject, value),
+        (replace(target, role="subject"), value),
+        (replace(value, role="subject"), value),
+        (replace(subject, start=True), target, value),
+    ):
+        assert reported(CUT, turn, replace(candidate, anchors=anchors), unit) is None
+    changed = replace(source, ref="new")
+    altered = replace(turn, segments=(*turn.segments[:51], changed, *turn.segments[52:]))
+    forged = replace(candidate, intake=altered, anchors=(replace(value, segment="new"),))
+    assert reported(CUT, altered, forged, unit) is None
+
+
+def test_episode_binding_cannot_override_a_conflicting_conversion_or_revision() -> None:
+    unit = Unit("steps", uuid7(), uuid7())
+    observation = Reading(CUT, Ref(uuid7(), uuid7()), Fraction(8), unit, uuid7())
+    statement = Reading(
+        CUT, Ref(uuid7(), uuid7()), Fraction(4), replace(unit, scale=Fraction(2)), None
+    )
+    with pytest.raises(ValueError, match="conversion"):
+        corroborate(statement, observation, authorized=lambda *_: True)
+    orphan = replace(statement, unit=unit, corroborates=observation.origin, amount=Fraction(8))
+    with pytest.raises(PermissionError):
+        corroborate(orphan, observation, authorized=lambda *_: True)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("code", ["kg", "m\u00b2", "km/h", "kWh", "%", "sheets"])
+def test_declared_unit_is_opaque_and_independent_of_report_position(
+    language: str, code: str
+) -> None:
+    quantity = ("4,25" if language == "it" else "4.25") + " " + code
+    lead, day = ("Ho registrato", "ieri") if language == "it" else ("I recorded", "yesterday")
+    unit = Unit(code, uuid7(), uuid7())
+    for message in (f"{day}, {lead} {quantity}", f"{lead} {quantity} {day}", f"{lead} {quantity}"):
+        candidate = proposal(language, message, quantity, 51)
+        pending = reported(CUT, candidate.intake, candidate, unit)
+        assert pending
+        assert pending.amount == Fraction(17, 4)
+        assert pending.episode is None
+        assert pending.unit == unit

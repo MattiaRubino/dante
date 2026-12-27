@@ -6319,7 +6319,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_episode_quantities.py",
       "suite": "backend-unit",
       "contract_id": "AI-ADAPTATION",
-      "purpose": "Reconcile owner-certified partitions, final totals and links by exact episode slot across units and revisions. Reconcile reported quantities against identified owner measurements, withdrawals, replays and uncertain links in both languages.",
+      "purpose": "Reconcile owner-certified partitions, final totals and links by exact episode slot across units and revisions. Reconcile reported quantities against identified owner measurements, withdrawals, replays and uncertain links in both languages. Revalidate all reported quantities against source partitions, independent anchors, civil language, unit boundaries and conversion identity before linking.",
       "invariant": "Only exact episode evidence can corroborate an existing amount. No candidate can create, merge or correct an owner record.",
       "status": "QUALIFIED"
     },

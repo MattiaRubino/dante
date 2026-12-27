@@ -12,7 +12,7 @@ from uuid import UUID
 
 from dante.modules.intelligence.application.interpretation import Candidate
 from dante.modules.intelligence.application.interpretation_profiles import Profile
-from dante.modules.intelligence.application.turn_graph import Intake, Mode
+from dante.modules.intelligence.application.turn_graph import Intake, Mode, prepare
 
 from .measurements import ObjectiveQuantity, Unit
 from .source_derivations import Observation, Ref
@@ -48,6 +48,90 @@ def native(cut: Cut, result: ObjectiveQuantity) -> Reading:
     )
 
 
+_NOT_ASSERTED = re.compile(
+    r"\b(?:non|mai|forse|circa|quasi|almeno|massimo|oltre|se|oppure|o|domani|vorrei|dovrei|"
+    r"avrei|fosse|potrei|voglio|intenzione|detto|letto|esempio|disse|dice|secondo|prima di|not|never|\w+n['\u2019]t|"
+    r"maybe|perhaps|about|around|almost|at least|at most|over|under|if|unless|or|tomorrow|"
+    r"would|could|might|should|will|intend|want|plan|expect|example|says|said|suppose|per hour|per second)\b",
+    re.I,
+)
+_DAY = r"(?:ieri|oggi|yesterday|today)"
+_TRAILING = re.compile(rf"(?:[ \t]+{_DAY})?[ \t]*[.!;]?[ \t\n]*", re.I)
+_LEADING = re.compile(rf"^{_DAY},?[ \t]+", re.I)
+_SELF = re.compile(r"(?:(?:io )?(?:ho|sono)|i(?:['\u2019]ve| have)?|altr[aeio]|another)\b", re.I)
+
+
+def _literal_source(turn: Intake, candidate: Candidate, label: str) -> tuple[str, str] | None:
+    """Check all spans against a fresh partition, including non-numeric roles."""
+    if (
+        not label.strip()
+        or type(turn.revision) is not int
+        or any(type(s.start) is not int or type(s.revision) is not int for s in turn.segments)
+    ):
+        return None
+    try:
+        if (
+            prepare(
+                turn.text,
+                owner=turn.owner,
+                branch=turn.branch,
+                request=turn.request,
+                revision=turn.revision,
+                accepted=turn.accepted,
+                zone=turn.zone,
+                locale=turn.locale,
+            )
+            != turn
+        ):
+            return None
+    except ValueError, KeyError:
+        return None
+    roles = {a.role: a for a in candidate.anchors}
+    if len(roles) != len(candidate.anchors) or not roles.keys() <= {"value", "target", "subject"}:
+        return None
+    value = roles.get("value")
+    if not value:
+        return None
+    source = next((s for s in turn.segments if s.ref == value.segment), None)
+    if not source or source.mode is not Mode.DIRECT:
+        return None
+    spans: list[tuple[int, int]] = []
+    for a in candidate.anchors:
+        if (
+            type(a.start) is not int
+            or a.scope != label
+            or a.segment != source.ref
+            or not a.quote.strip()
+            or (a.role == "subject" and a.quote.casefold() not in {"io", "i"})
+        ):
+            return None
+        pos = source.text.find(a.quote)
+        end = pos + len(a.quote)
+        if pos < 0 or source.text.rfind(a.quote) != pos or source.start + pos != a.start:
+            return None
+        if any(pos < right and left < end for left, right in spans):
+            return None
+        spans.append((pos, end))
+    start = value.start - source.start
+    before = source.text[:start]
+    after = source.text[start + len(value.quote) :]
+    if value.quote != value.quote.strip() or (before and not before[-1].isspace()):
+        return None
+    # Reject numeric suffixes, other measurements and compound units before
+    # conversion. The code itself is opaque and can contain digits or '/'.
+    if (
+        not re.fullmatch(r"[\w \t'\u2019,-]+", before)
+        or not before.rstrip()[-1:].isalpha()
+        or not _TRAILING.fullmatch(after)
+        or re.search(r"\d", before)
+        or not _SELF.match(_LEADING.sub("", before.strip()))
+        or len(re.findall(rf"\b{_DAY}\b", before + " " + after, re.I)) > 1
+        or _NOT_ASSERTED.search(before)
+    ):
+        return None
+    return value.quote, source.ref
+
+
 def reported(cut: Cut, turn: Intake, candidate: Candidate, unit: Unit) -> Reading | None:
     """Recheck a single anchored literal. No inferred subject, episode or recording."""
     if (
@@ -62,29 +146,10 @@ def reported(cut: Cut, turn: Intake, candidate: Candidate, unit: Unit) -> Readin
     local, kind, act = candidate.claims[0]
     if kind not in {"episode", "observation"} or act not in {"declare", "report"}:
         return None
-    values = [a for a in candidate.anchors if a.role == "value"]
-    if len(values) != 1 or any(
-        a.scope != local or a.role not in {"value", "target", "subject"} for a in candidate.anchors
-    ):
+    bound = _literal_source(turn, candidate, local)
+    if not bound:
         return None
-    anchor = values[0]
-    source = next((s for s in turn.segments if s.ref == anchor.segment), None)
-    if (
-        not source
-        or source.revision != turn.revision
-        or source.mode is not Mode.DIRECT
-        or any(a.segment != source.ref for a in candidate.anchors)
-        or source.text.count(anchor.quote) != 1
-        or source.start + source.text.find(anchor.quote) != anchor.start
-    ):
-        return None
-    start = anchor.start - source.start
-    end = start + len(anchor.quote)
-    if (start and source.text[start - 1] in "0123456789.,-+") or (
-        end < len(source.text) and source.text[end].isalnum()
-    ):
-        return None
-    literal = anchor.quote.strip()
+    literal, segment = bound
     if not literal.endswith(unit.code):
         return None
     number = literal[: -len(unit.code)].strip()
@@ -94,7 +159,7 @@ def reported(cut: Cut, turn: Intake, candidate: Candidate, unit: Unit) -> Readin
         return None
     return Reading(
         cut,
-        Ref(turn.key(source.ref, "quantity"), turn.key(source.ref, f"quantity:{turn.revision}")),
+        Ref(turn.key(segment, "quantity"), turn.key(segment, f"quantity:{turn.revision}")),
         Fraction(number.replace(",", ".")),
         unit,
         None,
@@ -221,6 +286,7 @@ def corroborate(
     """Apply a separate owner-confirmed link for this exact pair, never a fuzzy match."""
     if (
         claim.episode is not None
+        or claim.corroborates is not None
         or observation.episode is None
         or observation.corroborates is not None
         or claim.cut != observation.cut
@@ -229,6 +295,11 @@ def corroborate(
         or not authorized(claim.cut, claim.origin, observation.origin)
     ):
         raise PermissionError("missing episode confirmation")
+    if (claim.unit.code, claim.unit.version) == (
+        observation.unit.code,
+        observation.unit.version,
+    ) and claim.unit.scale != observation.unit.scale:
+        raise ValueError("conflicting conversion")
     if (
         claim.unit.dimension != observation.unit.dimension
         or claim.amount * claim.unit.scale != observation.amount * observation.unit.scale
