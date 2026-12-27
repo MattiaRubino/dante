@@ -17,13 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.temporal import series_progress
+from dante.modules.temporal.availability_guard import Root, lock_roots, read_root
 from dante.modules.temporal.recording_evidence import recorded_window, recordings
 from dante.modules.temporal.recurring_series_reconciliation import MAX_SERIES_INVENTORY
 from dante.platform.time import covered_duration, local_day_utc_bounds
 
 from . import measurements as m
 from .contributions import Purpose as FieldPurpose
-from .contributions import Scope, authorized_scope
+from .contributions import Scope, ToolGrant, authorized_scope
 
 
 class Purpose(Enum):
@@ -87,6 +88,8 @@ class Permit:
     generation: UUID
     expires: datetime
     revisions: frozenset[tuple[Metric, UUID]]
+    temporal: Root
+    parts: tuple[ToolGrant, m.Snapshot] | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -114,6 +117,8 @@ async def _check(
     if (
         not isinstance(permit, Permit)
         or permit.question != q
+        or not isinstance(permit.temporal, Root)
+        or permit.temporal.person != q.scope.person
         or not now
         or permit.expires.utcoffset() is None
         or permit.expires <= now
@@ -126,6 +131,33 @@ async def _check(
         )
     ):
         raise PermissionError
+    goal = q.objective if allowed & _CURRENT else None
+    if bool(goal and goal.components) != (permit.parts is not None):
+        raise PermissionError
+    if permit.parts is not None:
+        if not isinstance(permit.parts, tuple) or len(permit.parts) != 2:
+            raise PermissionError
+        grant, cut = permit.parts
+        if (
+            not goal
+            or not isinstance(grant, ToolGrant)
+            or not isinstance(cut, m.Snapshot)
+            or grant.policy.expires <= now
+            or grant.scope != q.scope
+            or cut.scope != q.scope
+            or not grant.active(FieldPurpose.MEASUREMENT)
+            or grant.policy.recipient != q.recipient
+            or grant.fields != frozenset({cut.definition.field})
+            or cut.definition.mode is not m.Mode.COMPONENTS
+            or cut.definition.semantic != goal.reference
+            or cut.definition.unit.dimension != goal.unit.dimension
+            or len(cut.expected) > q.limit
+            or (
+                Metric.QUANTITY in allowed
+                and cut.execution != dict(permit.revisions)[Metric.QUANTITY]
+            )
+        ):
+            raise PermissionError
     return permit, now
 
 
@@ -197,6 +229,7 @@ async def read(
         or not (allowed - _CURRENT)
         or not isinstance(q.recipient, UUID)
         or not q.recipient.int
+        or q.recipient != q.scope.person
         or q.session != ctx.principal.auth_session_ref
         or q.zone != ctx.effective_zone_id
         or type(q.limit) is not int
@@ -212,9 +245,19 @@ async def read(
         raise PermissionError
     async with authorized_scope(db, ctx, q.scope, idle=idle, require_enabled=True):
         permit, now = await _check(db, q, allowed, authorize)
+        if (await lock_roots(db, q.scope.person)) != (permit.temporal,):
+            raise PermissionError
         facts = await _sessions(db, ctx, q, goal, now)
+        reader = None
         value = None
         if goal:
+            if parts and permit.parts:
+                reader = parts(q.limit)
+                try:
+                    reader.verify_source(*permit.parts)
+                except BaseException:
+                    reader.close()
+                    raise
             value = await m.objective_quantity(
                 db,
                 ctx,
@@ -224,8 +267,16 @@ async def read(
                 goal.reference,
                 goal.unit,
                 idle=idle,
-                parts=parts(q.limit) if parts else None,
+                parts=reader,
             )
+            if value:
+                versions = dict(permit.revisions)
+                if (
+                    Metric.QUANTITY in allowed and versions[Metric.QUANTITY] != value.observation
+                ) or (
+                    Metric.ASSESSMENT in allowed and versions[Metric.ASSESSMENT] != value.evaluation
+                ):
+                    raise PermissionError("obsolete result version")
             if value and value.components and len(value.components.basis) > q.limit:
                 raise ValueError("component budget exceeded")
             complete = value is not None and value.complete
@@ -238,8 +289,21 @@ async def read(
             )
     # Logout may win during the read. Check the deadline and producer cut
     # only after the final interactive fence, including its lock wait.
-    if (await _check(db, q, allowed, authorize))[0] != permit:
+    # Admission validated the entire immutable grant. Reject a replacement
+    # before querying any dependent source, then time delivery once below.
+    if await authorize() != permit:
         raise PermissionError
-    if value and value.components and not value.components.grant.active(FieldPurpose.MEASUREMENT):
+    if await read_root(db, q.scope.person) != permit.temporal:
         raise PermissionError
+    if value:
+        await m.verify_activity_quantity(db, value)
+    delivered: datetime | None = await db.scalar(select(func.clock_timestamp()))
+    if (
+        delivered is None
+        or delivered >= permit.expires
+        or (permit.parts and delivered >= permit.parts[0].policy.expires)
+    ):
+        raise PermissionError
+    if reader and permit.parts:
+        reader.verify_source(*permit.parts)
     return View(permit, now, MappingProxyType({key: facts[key] for key in allowed}))

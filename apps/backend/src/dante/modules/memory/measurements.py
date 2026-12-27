@@ -1,7 +1,7 @@
 """Request-local measurements from a versioned producer. No storage or inference."""
 
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from fractions import Fraction
@@ -274,6 +274,60 @@ class ObjectiveQuantity:
         return self.amount * self.unit.scale / target.scale
 
 
+async def _native_quantity(
+    db: AsyncSession,
+    scope: Scope,
+    kind: Literal["activity", "event", "occurrence"],
+    subject: UUID,
+    objective: UUID,
+    unit: Unit,
+) -> ObjectiveQuantity | None:
+    row = (
+        await db.execute(
+            text("""
+        SELECT observation_ref,evaluation_state_ref,observed_numeric,unit_code,assessment_code
+        FROM dante.list_self_temporal_objectives(:actor,:kind,:subject)
+        WHERE objective_ref=:objective AND result_kind='quantity'
+    """),
+            {
+                "actor": scope.person,
+                "kind": kind,
+                "subject": subject,
+                "objective": objective,
+            },
+        )
+    ).one_or_none()
+    if (
+        not row
+        or row.observed_numeric is None
+        or not row.observation_ref
+        or not row.evaluation_state_ref
+    ):
+        return None
+    if row.unit_code != unit.code:
+        raise ValueError("incompatible measurement")
+    return ObjectiveQuantity(
+        objective,
+        row.observation_ref,
+        row.evaluation_state_ref,
+        row.assessment_code,
+        unit,
+        Fraction(row.observed_numeric),
+        None,
+        scope,
+        subject,
+    )
+
+
+async def verify_activity_quantity(db: AsyncSession, value: ObjectiveQuantity) -> None:
+    """Compare native revisions under the same owner fence before joint use."""
+    current = await _native_quantity(
+        db, value.scope, "activity", value.subject, value.objective, value.unit
+    )
+    if current != replace(value, components=None):
+        raise PermissionError("objective changed during read")
+
+
 async def objective_quantity(
     db: AsyncSession,
     ctx: DanteContext,
@@ -294,51 +348,20 @@ async def objective_quantity(
     try:
         async with authorized_scope(db, ctx, scope, idle=idle):
             await prepare_home_read(db)
-            row = (
-                await db.execute(
-                    text("""
-                SELECT observation_ref,evaluation_state_ref,observed_numeric,unit_code,assessment_code
-                FROM dante.list_self_temporal_objectives(:actor,:kind,:subject)
-                WHERE objective_ref=:objective AND result_kind='quantity'
-            """),
-                    {
-                        "actor": scope.person,
-                        "kind": kind,
-                        "subject": subject,
-                        "objective": objective,
-                    },
-                )
-            ).one_or_none()
-            if (
-                not row
-                or row.observed_numeric is None
-                or not row.observation_ref
-                or not row.evaluation_state_ref
-            ):
+            native = await _native_quantity(db, scope, kind, subject, objective, unit)
+            if native is None:
                 return None
-            if row.unit_code != unit.code:
-                raise ValueError("incompatible measurement")
             result = parts.finish() if parts else None
             if result and (
                 result.snapshot.scope != scope
                 or result.snapshot.definition.mode is not Mode.COMPONENTS
                 or result.episodes != frozenset({subject})
                 or result.snapshot.definition.semantic != objective
-                or result.snapshot.execution != row.observation_ref
+                or result.snapshot.execution != native.observation
                 or result.snapshot.definition.unit.dimension != unit.dimension
             ):
                 raise PermissionError("unrelated objective")
-            return ObjectiveQuantity(
-                objective,
-                row.observation_ref,
-                row.evaluation_state_ref,
-                row.assessment_code,
-                unit,
-                Fraction(row.observed_numeric),
-                result,
-                scope,
-                subject,
-            )
+            return replace(native, components=result)
     finally:
         if parts is not None:
             parts.close()
@@ -521,6 +544,12 @@ class Reader:
         rows = sorted(selected.values(), key=lambda r: (r.at, r.ref))
         basis = tuple((r.ref, r.revision) for r in rows)
         return basis, rows
+
+    def verify_source(self, grant: ToolGrant, snapshot: Snapshot) -> None:
+        """Recheck the exact authority without retaining or reopening buffered samples."""
+        if self._grant != grant or self._cut != snapshot:
+            raise PermissionError("different component basis")
+        self._check_delivery()
 
     def _check_delivery(self) -> None:
         if (

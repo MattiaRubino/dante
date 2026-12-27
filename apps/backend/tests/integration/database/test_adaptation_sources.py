@@ -1307,6 +1307,7 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
         objective = uuid7()
         from dante.modules.memory.measurements import Unit
 
+        observation, state = uuid7(), uuid7()
         unit = Unit("km", uuid7(), uuid7())
         await db.execute(
             text("""
@@ -1322,7 +1323,7 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
               :actor,'progress:observe',repeat('b',64),:objective,:observation,:state,
               NULL,2,NULL,NULL)
             """),
-            {"actor": actor, "objective": objective, "observation": uuid7(), "state": uuid7()},
+            {"actor": actor, "objective": objective, "observation": observation, "state": state},
         )
         q = p.Question(
             scope,
@@ -1338,12 +1339,16 @@ async def test_series_progress_distinguishes_due_sessions_and_open_evidence(
             60,
             objective=p.Objective(items[0], objective, unit),
         )
+        from dante.modules.temporal.availability_guard import read_root
+
+        native = {Metric.QUANTITY: observation, Metric.ASSESSMENT: state}
         decision = p.Permit(
             q,
             uuid7(),
             uuid7(),
             datetime.now(UTC) + DAY,
-            frozenset((key, uuid7()) for key in q.dimensions),
+            frozenset((key, native.get(key, uuid7())) for key in q.dimensions),
+            await read_root(db, actor),
         )
 
         async def permit_read() -> p.Permit:
@@ -2381,7 +2386,9 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
     definition = m.Definition(field, m.Mode.COMPONENTS, metres, objective)
     grant = admitted(scope, frozenset({field}), c.Purpose.MEASUREMENT)
 
-    def source(n: int, budget: int | None = None) -> m.Reader:
+    source_available = True
+
+    def population(n: int) -> tuple[m.Snapshot, list[m.Sample]]:
         rows = [
             m.Sample(
                 definition,
@@ -2399,10 +2406,16 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
         cut = m.Snapshot(
             scope, definition, observation, uuid7(), frozenset((r.ref, 1) for r in rows)
         )
+        return cut, rows
+
+    populations = {n: population(n) for n in (count, count + 1)}
+
+    def source(n: int, budget: int | None = None) -> m.Reader:
+        cut, rows = populations[n]
         adapter = m.Reader(
             grant,
             cut,
-            current=lambda g, k: g == grant and k == cut,
+            current=lambda g, k: source_available and g == grant and k == cut,
             limit=min(2 * n, budget) if budget is not None else 2 * n,
         )
         adapter.add(reversed(rows))
@@ -2445,17 +2458,22 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
             32,
             objective=p.Objective(ref, objective, unit, components=True),
         )
+        from dante.modules.temporal.availability_guard import read_root
+
+        native = {Metric.QUANTITY: observation, Metric.ASSESSMENT: state}
         decision = p.Permit(
             q,
             uuid7(),
             uuid7(),
             datetime.now(UTC) + DAY,
-            frozenset((key, uuid7()) for key in q.dimensions),
+            frozenset((key, native.get(key, uuid7())) for key in q.dimensions),
+            await read_root(db, actor),
         )
 
         async def permit_read() -> p.Permit:
             return decision
 
+        decision = replace(decision, parts=(grant, populations[count][0]))
         calls = []
 
         def parts(limit: int) -> m.Reader:
@@ -2483,6 +2501,18 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
         assert view.facts[Metric.ACTIVE].value == timedelta()
         assert view.facts[Metric.CLOSED].value == 0
         assert "satisfied" not in repr(view)
+        # A different population is not covered even with the same unit, policy and actor.
+        original_grant = decision
+        with pytest.raises(PermissionError):
+            await p.read(
+                db,
+                s.ctx,
+                q,
+                idle=3600,
+                authorize=permit_read,
+                parts=lambda budget: source(count + 1, budget),
+            )
+        decision = replace(decision, parts=(grant, populations[count + 1][0]))
         discordant = await p.read(
             db,
             s.ctx,
@@ -2494,6 +2524,46 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
         assert discordant.facts[Metric.QUANTITY].value is None
         assert discordant.facts[Metric.ASSESSMENT].value is None
         assert discordant.facts[Metric.CLOSED].value == 0
+        wrong_policy = replace(grant, policy=replace(grant.policy, version=uuid7()))
+        decision = replace(original_grant, parts=(wrong_policy, populations[count][0]))
+        incompatible = source(count)
+        with pytest.raises(PermissionError):
+            await p.read(
+                db, s.ctx, q, idle=3600, authorize=permit_read, parts=lambda _limit: incompatible
+            )
+        assert not incompatible._seen
+        assert not incompatible._latest
+        for excluded in (Metric.ASSESSMENT, Metric.QUANTITY):
+            decision = replace(
+                original_grant,
+                question=replace(q, excluded=frozenset({excluded})),
+                revisions=frozenset((k, v) for k, v in original_grant.revisions if k != excluded),
+            )
+            reduced = await p.read(
+                db, s.ctx, decision.question, idle=3600, authorize=permit_read, parts=parts
+            )
+            assert reduced.facts.keys() == q.dimensions - {excluded}
+        decision = original_grant
+        delivery_checks = 0
+
+        async def revoke_source() -> p.Permit:
+            nonlocal source_available, delivery_checks
+            delivery_checks += 1
+            if delivery_checks == 2:
+                source_available = False
+            return decision
+
+        with pytest.raises(PermissionError):
+            await p.read(db, s.ctx, q, idle=3600, authorize=revoke_source, parts=parts)
+        assert delivery_checks == 2
+        source_available = True
+        valid_grant = decision
+        decision = replace(decision, question=replace(q, recipient=uuid7()))
+        with pytest.raises(PermissionError):
+            await p.read(
+                db, s.ctx, decision.question, idle=3600, authorize=permit_read, parts=parts
+            )
+        decision = valid_grant
         grants = iter([decision, replace(decision, generation=uuid7())])
 
         async def stale() -> p.Permit:
@@ -2505,6 +2575,7 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
             decision,
             question=replace(q, excluded=frozenset({Metric.ASSESSMENT, Metric.QUANTITY})),
             revisions=frozenset((key, uuid7()) for key in (Metric.ACTIVE, Metric.CLOSED)),
+            parts=None,
         )
         minimal = await p.read(db, s.ctx, decision.question, idle=3600, authorize=permit_read)
         assert minimal.facts.keys() == {Metric.ACTIVE, Metric.CLOSED}
@@ -2541,20 +2612,33 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
         assert live.evaluation == state
         assert live.assessment == "satisfied"
         assert live.amount == measured.amount
-        await db.execute(
-            text("""
-            SELECT * FROM dante.correct_self_temporal_objective_result(
-             :actor,'measure:correct',repeat('c',64),:objective,:observation,:state,
-             NULL,2,NULL,NULL,:expected)
-            """),
-            {
-                "actor": actor,
-                "objective": objective,
-                "observation": uuid7(),
-                "state": uuid7(),
-                "expected": state,
-            },
-        )
+        # Change only the native result at the second authorization. No
+        # cooperating invalidation by the joint policy or component owner.
+        at_delivery = 0
+
+        async def change_native() -> p.Permit:
+            nonlocal at_delivery
+            at_delivery += 1
+            if at_delivery == 2:
+                await db.execute(
+                    text("""
+                    SELECT * FROM dante.correct_self_temporal_objective_result(
+                     :actor,'measure:correct',repeat('c',64),:objective,:observation,:state,
+                     NULL,2,NULL,NULL,:expected)
+                    """),
+                    {
+                        "actor": actor,
+                        "objective": objective,
+                        "observation": uuid7(),
+                        "state": uuid7(),
+                        "expected": state,
+                    },
+                )
+            return original_grant
+
+        with pytest.raises(PermissionError):
+            await p.read(db, s.ctx, q, idle=3600, authorize=change_native, parts=parts)
+        assert at_delivery == 2
     async with s.factory.begin() as db:
         with pytest.raises(PermissionError, match="unrelated"):
             await m.objective_quantity(
@@ -2574,9 +2658,36 @@ async def test_objective_result_is_one_measurement_across_views_thresholds_and_c
             uuid7(),
             uuid7(),
             datetime.now(UTC) + DAY,
-            frozenset((key, uuid7()) for key in updated.dimensions),
+            frozenset(
+                (
+                    key,
+                    {
+                        Metric.QUANTITY: revised.observation,
+                        Metric.ASSESSMENT: revised.evaluation,
+                    }.get(key, uuid7()),
+                )
+                for key in updated.dimensions
+            ),
+            await read_root(db, actor),
         )
         current = await p.read(db, s.ctx, updated, idle=3600, authorize=permit_read)
+        fresh_grant = decision
+        for variant in (Metric.ASSESSMENT, Metric.QUANTITY):
+            decision = replace(
+                fresh_grant,
+                revisions=frozenset(
+                    (k, native[k] if k == variant else v) for k, v in fresh_grant.revisions
+                ),
+            )
+            with pytest.raises(PermissionError):
+                await p.read(db, s.ctx, updated, idle=3600, authorize=permit_read)
+        decision = replace(
+            fresh_grant,
+            temporal=replace(fresh_grant.temporal, basis=fresh_grant.temporal.basis + 1),
+        )
+        with pytest.raises(PermissionError):
+            await p.read(db, s.ctx, updated, idle=3600, authorize=permit_read)
+        decision = fresh_grant
         assert current.facts[Metric.QUANTITY].value == 2
         assert current.facts[Metric.ASSESSMENT].value == "not_satisfied"
         valid = decision
