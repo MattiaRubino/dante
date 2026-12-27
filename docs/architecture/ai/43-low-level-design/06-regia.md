@@ -50,6 +50,8 @@ Si costruisce una vista per revisione. Le chiavi proposte dal modello hanno vali
 
 Per programmare le letture si raggruppano le unità indivisibili, si controllano contraddizioni interne e si ordinano REQUIRES e WHEN. Ogni prerequisito deve essere verificato anche dentro un gruppo. Un gruppo non può nascondere una dipendenza circolare. Le relazioni di esclusione e portata si applicano come vincoli. Per H05 il grafo è costruito direttamente dai tipi riconosciuti, senza un motore generico o un database a grafo.
 
+Nella [regia locale](../../../workstreams/44-implementation-plan/registro.md#regia-dipendenze) mantenere distinti l’ordine interno a un gruppo e quello tra gruppi. Un ciclo può manifestarsi in uno solo dei due. I membri di gruppi sovrapposti appartengono alla stessa unità indivisibile, da valutare per intero. I vincoli di esclusione e lo stato di blocco si propagano ai dipendenti. Una condizione richiede un predicato esplicito. Un legame storico non è un prerequisito.
+
 **Esempio.** Q chiede la disponibilità. W chiede il controllo futuro e autorizza al massimo una pubblicazione alle condizioni concordate. WHEN(Q, verified_no_window_now, W) dipende da Q. LIMITS(divieto_spostare, {Q,W}) rimane valido anche alla scadenza. La pubblicazione futura è una fase di W gestita da H05. Non inviare al pannello un comando parallelo alla prima lettura.
 
 <a id="c06-03"></a>
@@ -90,6 +92,8 @@ Firma proposta `revise(previous, delta, expected_revision, current_basis) → Up
 **Controllo di progresso.** Prima di ripetere una fase identificare parte, revisione, variabile irrisolta, nuova fonte o informazione disponibile, residuo di tempo e costo ammesso. A parità di tali elementi e risultato, fermare la ripetizione. Una successione di fonti mutevoli termina comunque al limite di servizio. Una lettura resa obsoleta può richiedere una nuova fotografia. Un output senza vincoli essenziali richiede ripristinare il contesto o chiedere chiarimenti. Un effetto incerto richiede riconciliazione. Un rifiuto di autorità chiude il percorso.
 
 **Concorrenza.** La revisione è verificata dal proprietario al momento della mutazione. Una vecchia risposta non può sovrascrivere una nuova scelta. Due dispositivi che correggono la stessa base ricevono un esito applicato e un conflitto da rileggere se le operazioni sono diverse. Una ripetizione della stessa operazione recupera la ricevuta. Rimangono vincolanti le [transazioni di H05](05-esecuzione.md#concorrenza).
+
+Per il [ricalcolo mirato](../../../workstreams/44-implementation-plan/registro.md#regia-dipendenze) propagare il cambiamento da fonte a dipendenti, in entrambi i versi per gruppi indivisibili ed esclusioni. Tenere separata la storia delle rettifiche. Nella verifica delle opzioni esposte confrontare l’istante di scadenza anche per l’identità della vista e della ricevuta. Alla scadenza il riferimento cessa di valere. Le due occorrenze della stessa ora locale non sono intercambiabili.
 
 <a id="c06-05"></a>
 

@@ -133,6 +133,8 @@ Per la [validità settimanale](registro.md#regia-settimana) variare la posizione
 
 Per le [prove di disponibilità](registro.md#regia-ordine) permutare anche le risposte incompatibili che condividono identificatori con altri tentativi. Verificare che un conflitto lasci utilizzabili le letture indipendenti. Ripetere una richiesta a cavallo dei cambi d’ora, controllando istanti e scarti da UTC anche nella risposta riletta dal database.
 
+Per le [dipendenze del turno](registro.md#regia-dipendenze) controllare il verso di ogni relazione, l’indipendenza dall’ordine dei collegamenti, i cicli prima e dopo il raggruppamento e la raggiungibilità del lavoro indipendente. Per le scelte da una lista verificare l’identità della vista anche quando l’ora di scadenza ricorre due volte.
+
 Per [attivazione dei suggerimenti](registro.md#attivazione-personale) aprire le impostazioni, cambiare la disponibilità personale e tentare di salvare con la stessa versione del tema. Confrontare prima attivazione, modifica e disattivazione nei due pannelli. Ripetere dopo una ricostruzione indipendente dalla conoscenza personale.
 
 Per i [controlli della conoscenza](registro.md#controlli-conoscenza) ripetere le prove con la stessa richiesta su due sessioni, istanti equivalenti e diversa zona civile esplicita, anche dopo ritiro. Verificare singolarmente le dieci famiglie e le coppie ordinate nel contratto simulato. Negare prima la componente, poi il trattamento congiunto e infine la consegna. Verificare la scadenza durante la lettura, la rinuncia a un obiettivo assente e la preparazione in attesa su impostazioni, visita e riesame. Rileggere K09 e PK116 prima di dichiarare completa la pulizia differita.

@@ -22,6 +22,8 @@
 
 [Blocco A · ordine di arrivo](registro.md#regia-ordine). `turn_results.reconcile` associa i tentativi alle prove. `compose` verifica la validità degli istanti anche a cavallo dei cambi d’ora. `chat.contracts.Interval` verifica l’ordine temporale. `chat.projection.interval_text` rappresenta gli estremi anche nelle proposte di serie.
 
+[Blocco A · dipendenze e scadenza](registro.md#regia-dipendenze). `ClauseGraph.affected` visita i dipendenti mediante un indice per origine. `ordered` verifica prerequisiti interni ed esterni alle unità indivisibili. `PresentedView` normalizza la scadenza prima del confronto fra vista e ricevuta.
+
 `memory/narrative.py` separa l’intenzione temporanea e le circostanze. `chat/personal.py` collega una richiesta relativa al tipo e al luogo dichiarati, poi verifica l’orario quando prepara la risposta. Il riconoscimento di un fatto del giorno non percorre l’ammissione delle abitudini.
 
 `intelligence/application/preference_parts.py` individua componenti e rettifiche del turno P2. `interpretation_routes.py` oscura i valori e verifica la corrispondenza tra relazioni e fonte prima di ricomporre la richiesta. L’ammissione e l’adozione rimangono a carico del proprietario della conoscenza.
