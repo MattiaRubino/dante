@@ -129,6 +129,8 @@ Per l’[esito del Profilo](registro.md#esito-profilo) interrompere la risposta 
 
 Per le [versioni delle fonti](registro.md#versioni-incrociate) mantenere la decisione aggregata invariata, correggere la sola osservazione nativa durante la consegna e ritirare separatamente il permesso del produttore delle parti. Nessuna risposta può sopravvivere al ritiro di una dipendenza necessaria.
 
+Per le [preferenze verificabili](registro.md#preferenze-verificabili) confrontare le dichiarazioni complete IT/EN in entrambi gli ordini. Verificare che un cambio di posizione o revisione del segmento impedisca l’ammissione. Passare dalla durata alla fascia e dalla regola ordinaria all’eccezione. A parità di minuti distinguere il numero scelto nella domanda da quello letto nella preferenza. Ripetere la spiegazione dopo correzione della stessa dimensione, modifica di un’altra e rimozione. Il riepilogo generale della chat resta sulle attività, il Profilo include le serie.
+
 Per il [confine di transazione](registro.md#confine-transazione) verificare anche la prima istruzione differita dopo la scadenza del punto di ripristino, il rollback della ricevuta e la conferma arrivata dalla sessione errata per prima. Per PK123 applicare [K45](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md#k45) distinguendo stato dell’agenda e preferenza autonoma.
 
 Per le [versioni presentate](registro.md#versioni-presentate) cambiare separatamente sessione, superficie, ordine, revisione, zona e disponibilità. Verificare anche la variante con serie nativa, una base senza durata e le transizioni in date diverse. Confrontare l’esito sia con gli intervalli effettivi sia con la memoria delle scelte. Una nuova vista da sola non equivale a una decisione.

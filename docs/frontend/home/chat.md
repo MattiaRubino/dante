@@ -124,6 +124,8 @@ Con «Quando potrei aggiungere una sessione della serie Coro venerdì?» ricevi 
 
 Dopo la proposta per una routine o un evento ricorrente puoi chiedere «Perché questo orario?». Dante indica la fascia preferita solo se ha cambiato la scelta. Altrimenti risponde «Era il primo spazio libero adatto». Se non può più verificare le informazioni usate, anche riaprendo la chat, risponde «Non posso più verificare il motivo di questa proposta». La proposta e la spiegazione lasciano invariata l’agenda.
 
+«Cosa ricordi delle mie preferenze?» riepiloga le attività. Per consultare una serie chiedi «Preferenze per la serie …». Se chiedi solo la durata, Dante mostra la durata. Subito dopo la risposta puoi chiedere «Perché 30 minuti?». Se ha usato il valore di questa settimana, risponde «Per questa settimana hai indicato 30 minuti». La regola di base resta nel Profilo. Se avevi già indicato tu i minuti nella richiesta di un nuovo orario, Dante non li attribuisce alla preferenza salvata. Se la prova viene meno, il motivo non è più disponibile.
+
 <a id="piano-condizionato"></a>
 
 ## Pianificare conservando un orario

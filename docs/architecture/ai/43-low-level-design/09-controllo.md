@@ -8,6 +8,8 @@
 
 Per una preferenza riferita alla serie mostrare «Serie · [titolo]». Ricerca e modifica devono conservare il tipo e l’identità del bersaglio attraverso il cambio di pagina o revisione. A parità di nome l’attività rimane indipendente. [Regole personali](../../personal-knowledge/46-personal-knowledge-lld/13-regole-personali.md#c09-05).
 
+In chat il riepilogo generale delle preferenze elenca solo le attività. La consultazione esplicita di una singola serie resta disponibile. «Cosa ricordi delle mie preferenze?» ha precedenza su una possibile ricerca per titolo. La richiesta del motivo riguarda il turno appena letto nella stessa diramazione. Per la risposta sulla durata o sulla fascia indicare solo il valore che ha determinato la risposta e l’eventuale ambito settimanale. [Prove congiunte](../../../workstreams/44-implementation-plan/registro.md#preferenze-verificabili).
+
 Per una serie esistente la dichiarazione chiara si applica direttamente. Se manca un riscontro univoco chiedere «Quale serie intendi? Indica il tipo e la data di inizio.» («Which series do you mean? Specify the type and start date.»). Ambito, tipo e data possono arrivare in risposte successive. Ogni precisazione deve conservare i vincoli precedenti, la durata, la fascia e la decorrenza della preferenza. Rifiutare la sostituzione del destinatario al salvataggio.
 
 Per una richiesta di disponibilità aggiuntiva rendere giorno, intervallo locale, durata e fuso. In caso di ambiguità dell’ora mostrare anche gli scarti UTC. Se mancano sia una durata richiesta sia un valore personale utilizzabile, riprendere la domanda sui minuti consecutivi. La risposta completa la lettura solo nel contesto della domanda. Nessun comando di agenda e nessuna nuova preferenza derivano dalla lettura.

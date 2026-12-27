@@ -27,6 +27,8 @@ La prima pagina mantiene l’accesso a tutte le informazioni gestibili. Evitare 
 
 Per ciascuna dimensione di una preferenza di attività o serie presentare prima il valore applicabile ora e subito dopo la sua eventuale base. Conservare i comandi e lo stato di ciascuna regola. Spiegare in chat una proposta soltanto quando la persona ne chiede il motivo.
 
+Il riepilogo generale delle preferenze in chat si limita alle attività. Il Profilo e la domanda puntuale sulla serie consentono di consultare anche routine ed eventi ricorrenti. Chiedere il motivo di un valore non apre il dettaglio. Se la decisione dipende dall’eccezione settimanale, la spiegazione cita soltanto quella.
+
 **Fotografia · fascia preferita · mattina**
 
 «Da lunedì, per questa attività. Questa settimana vale invece il pomeriggio».
