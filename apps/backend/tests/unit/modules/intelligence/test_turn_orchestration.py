@@ -2,8 +2,9 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from itertools import permutations, product
+from itertools import pairwise, permutations, product
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -154,6 +155,130 @@ def test_atomic_contraction_preserves_independent_acyclic_work_and_internal_depe
     assert plan.parts[0].revision == 1
 
 
+@pytest.mark.parametrize("kind", list(Relation))
+def test_dependency_closure_is_directed_and_independent_of_link_order(kind: Relation) -> None:
+    turn = make("A. B. C. D. E.")
+    parts = tuple(
+        Part(turn.key(s.ref, "read"), (s.ref,), "read", State.READY, "ok", 1) for s in turn.segments
+    )
+    a, b, c, d, e = (p.ref for p in parts)
+    relation = Link(b, c, kind, "verified" if kind is Relation.WHEN else None)
+    for links in permutations(
+        (Link(a, b, Relation.REQUIRES), relation, Link(c, d, Relation.REQUIRES))
+    ):
+        graph = ClauseGraph(turn, parts, links)
+        forward = {a, b} if kind is Relation.REVISES else {a, b, c, d}
+        backward = {b, c, d} if kind in (Relation.EXCLUDES, Relation.TOGETHER) else {c, d}
+        assert graph.affected(frozenset({a})) == forward
+        assert graph.affected(frozenset({c})) == backward
+        assert graph.affected(frozenset({a, e})) == forward | {e}
+        result = revise(graph, frozenset({a}), 1, uncertain=frozenset({d}))
+        if kind is Relation.REVISES:
+            assert result.state is RevisionState.UPDATED
+            assert result.graph.parts[2:] == parts[2:]
+        else:
+            assert result.state is RevisionState.RECONCILE
+            assert result.graph is graph
+
+
+def test_overlapping_groups_retain_internal_order_and_block_only_dependents() -> None:
+    turn = make("A. B. C. D. E. F. G.")
+    parts = tuple(
+        Part(turn.key(s.ref, "read"), (s.ref,), "read", State.READY, "ok", 1) for s in turn.segments
+    )
+    a, b, c, d, e, f, g = (p.ref for p in parts)
+    atomic = frozenset({frozenset({a, b, c, d})})
+    for groups in permutations(
+        (
+            Link(a, b, Relation.TOGETHER),
+            Link(c, d, Relation.TOGETHER),
+            Link(c, b, Relation.TOGETHER),
+        )
+    ):
+        edges = (
+            Link(d, c, Relation.REQUIRES),
+            Link(c, b, Relation.WHEN, "valid"),
+            Link(b, a, Relation.REQUIRES),
+            Link(d, e, Relation.REQUIRES),
+            Link(e, f, Relation.REQUIRES),
+        )
+        plan = ClauseGraph(turn, parts, groups + edges)
+        assert plan.ordered() == ((g,),)
+        assert plan.ordered(atomic=atomic) == ((d, c, b, a), (g,), (e,), (f,))
+        for extra in (
+            Link(a, d, Relation.REQUIRES),
+            Link(e, b, Relation.REQUIRES),
+            Link(a, d, Relation.EXCLUDES),
+        ):
+            assert replace(plan, links=(*plan.links, extra)).ordered(atomic=atomic) == ((g,),)
+        blocked = replace(parts[2], state=State.BLOCKED)
+        assert replace(plan, parts=(*parts[:2], blocked, *parts[3:])).ordered(atomic=atomic) == (
+            (g,),
+        )
+
+
+def test_three_part_plans_match_every_feasible_execution_prefix() -> None:
+    """Independent enumeration: 64 directed graphs, 5 partitions, 8 readiness sets."""
+    turn = make("A. B. C.")
+    ids = tuple(turn.key(s.ref, "read") for s in turn.segments)
+    a, b, c = ids
+    arcs = tuple(permutations(ids, 2))
+    groups = ((), (a, b), (a, c), (b, c), ids)
+    orders = tuple(permutations(ids, n) for n in range(4))
+    prefixes = tuple(order for choices in orders for order in choices)
+    for flags in product((False, True), repeat=len(arcs)):
+        requires = tuple(
+            Link(x, y, Relation.REQUIRES)
+            for (x, y), present in zip(arcs, flags, strict=True)
+            if present
+        )
+        valid = [
+            order
+            for order in prefixes
+            if all(
+                link.target not in order or link.source in order[: order.index(link.target)]
+                for link in requires
+            )
+        ]
+        for group in groups:
+            links = tuple(Link(x, y, Relation.TOGETHER) for x, y in pairwise(group))
+            unit = frozenset(group)
+            # If present at all, the group must be one contiguous block.
+            contiguous = [
+                order
+                for order in valid
+                if unit.isdisjoint(order)
+                or any(unit == frozenset(order[i : i + len(group)]) for i in range(len(order)))
+            ]
+            for ready in product((False, True), repeat=3):
+                parts = tuple(
+                    Part(k, (s.ref,), "read", State.READY if active else State.BLOCKED, "check", 1)
+                    for k, s, active in zip(ids, turn.segments, ready, strict=True)
+                )
+                blocked = {p.ref for p in parts if p.state is State.BLOCKED}
+                possible = [order for order in contiguous if blocked.isdisjoint(order)]
+                actual = ClauseGraph(turn, parts, requires + links).ordered(
+                    atomic=frozenset({unit})
+                )
+                flat = tuple(ref for batch in actual for ref in batch)
+                assert flat in possible
+                assert len(flat) == max(map(len, possible))
+                if not unit.isdisjoint(flat):
+                    assert unit in map(frozenset, actual)
+
+
+def test_graph_relation_requires_a_meaningful_predicate_only_for_conditions() -> None:
+    turn = make("A. B.")
+    parts = tuple(
+        Part(turn.key(s.ref, "read"), (s.ref,), "read", State.READY, "ok", 1) for s in turn.segments
+    )
+    a, b = (p.ref for p in parts)
+    for kind in Relation:
+        for predicate in ("", " ", "\t"):
+            with pytest.raises(ValueError, match="invalid_link"):
+                ClauseGraph(turn, parts, (Link(a, b, kind, predicate),))
+
+
 def test_second_requires_current_authorized_display_order_and_material_basis() -> None:
     a, b, c = uuid4(), uuid4(), uuid4()
     view = PresentedView(
@@ -207,6 +332,44 @@ def receipt(
     plan: PlaybackPlan, stage: PlaybackStage, end: int | None, start: int = 0
 ) -> PlaybackReceipt:
     return PlaybackReceipt(plan.content, plan.attempt, stage, start, end)
+
+
+@pytest.mark.parametrize("spoken", [False, True])
+def test_repeated_time_cannot_revive_or_replace_a_presentation(
+    playback: PlaybackPlan, spoken: bool
+) -> None:
+    at = datetime(2027, 10, 31, 2, 20, tzinfo=ZoneInfo("Europe/Rome"))
+    earlier = replace(playback.view, expires=at)
+    later = replace(playback.view, expires=at.replace(fold=1))
+    permitted = frozenset(earlier.options)
+
+    def proof(view: PresentedView) -> tuple[DisplayAck, ...] | SpokenReply:
+        if not spoken:
+            return (DisplayAck(view, view.options),)
+        plan = replace(playback, view=view)
+        return SpokenReply(plan, (receipt(plan, PlaybackStage.PLAYED, 3200),), True)
+
+    before = at.replace(minute=10)
+    between = at.replace(minute=40)
+    expired = before.replace(fold=1)
+    for now in (before, between, expired):
+        assert (
+            resolve_reference(later, proof(later), 2, now, permitted=permitted).option
+            == later.options[1]
+        )
+    assert (
+        resolve_reference(earlier, proof(earlier), 2, expired, permitted=permitted).option is None
+    )
+    assert resolve_reference(later, proof(earlier), 2, before, permitted=permitted).option is None
+    both = resolve_reference(
+        later, proof(later), 2, before, permitted=permitted, explicit=(earlier, later)
+    )
+    assert both.state is ReferenceState.AMBIGUOUS
+    same = replace(later, expires=at.replace(fold=1).astimezone(UTC))
+    assert (
+        resolve_reference(later, proof(same), 2, before, permitted=permitted).option
+        == later.options[1]
+    )
 
 
 def test_interruption_during_first_option_repeats_only_authorized_choices(

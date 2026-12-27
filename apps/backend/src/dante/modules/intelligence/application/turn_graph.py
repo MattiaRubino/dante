@@ -3,7 +3,7 @@
 import re
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from graphlib import TopologicalSorter
 from itertools import pairwise
@@ -208,7 +208,11 @@ class ClauseGraph:
             or link.target not in ids
             or link.source == link.target
             or not isinstance(link.kind, Relation)
-            or (link.kind is Relation.WHEN) != bool(link.predicate)
+            or (
+                (not isinstance(link.predicate, str) or not link.predicate.strip())
+                if link.kind is Relation.WHEN
+                else link.predicate is not None
+            )
             for link in self.links
         ):
             raise ValueError("invalid_link")
@@ -216,18 +220,41 @@ class ClauseGraph:
     def affected(self, changed: frozenset[UUID]) -> frozenset[UUID]:
         if not changed or not changed <= {p.ref for p in self.parts}:
             raise ValueError("invalid_delta")
+        # Historical links never make old work depend on a new revision.
+        adjacent: dict[UUID, list[UUID]] = {}
+        for edge in self.links:
+            if edge.kind is Relation.REVISES:
+                continue
+            adjacent.setdefault(edge.source, []).append(edge.target)
+            if edge.kind in (Relation.TOGETHER, Relation.EXCLUDES):
+                adjacent.setdefault(edge.target, []).append(edge.source)
         affected = set(changed)
-        before = -1
-        while before != len(affected):
-            before = len(affected)
-            for edge in self.links:
-                if edge.kind is Relation.REVISES:
-                    continue
-                if edge.source in affected:
-                    affected.add(edge.target)
-                if edge.kind in (Relation.TOGETHER, Relation.EXCLUDES) and edge.target in affected:
-                    affected.add(edge.source)
+        pending = list(changed)
+        while pending:
+            for target in adjacent.get(pending.pop(), ()):
+                if target not in affected:
+                    affected.add(target)
+                    pending.append(target)
         return frozenset(affected)
+
+    def _groups(self) -> tuple[dict[UUID, UUID], dict[UUID, set[UUID]]]:
+        # Merge smaller sets into larger ones. The first member in the
+        # original plan still determines each group's scheduling order.
+        group = {p.ref: p.ref for p in self.parts}
+        members = {k: {k} for k in group}
+        for link in self.links:
+            if link.kind is not Relation.TOGETHER:
+                continue
+            a, b = group[link.source], group[link.target]
+            if a == b:
+                continue
+            if len(members[a]) < len(members[b]):
+                a, b = b, a
+            moved = members.pop(b)
+            members[a].update(moved)
+            for ref in moved:
+                group[ref] = a
+        return group, members
 
     def ordered(
         self, *, atomic: frozenset[frozenset[UUID]] = frozenset()
@@ -235,46 +262,43 @@ class ClauseGraph:
         """Contract atomic groups, checking dependencies inside as well as across groups.
         Only independently schedulable components survive a cycle.
         """
-        ids = [p.ref for p in self.parts]
-        groups = {k: frozenset((k,)) for k in ids}
-        for e in self.links:
-            if e.kind is Relation.TOGETHER:
-                merged = groups[e.source] | groups[e.target]
-                for k in merged:
-                    groups[k] = merged
+        group, members = self._groups()
         inner: TopologicalSorter[UUID] = TopologicalSorter()
-        outer: TopologicalSorter[frozenset[UUID]] = TopologicalSorter()
+        outer: TopologicalSorter[UUID] = TopologicalSorter()
         blocked = {
-            groups[p.ref]
-            for p in self.parts
-            if p.state not in (State.READY, State.INFORMATION_ONLY)
+            k for k, refs in members.items() if len(refs) > 1 and frozenset(refs) not in atomic
         }
-        for k in ids:
-            inner.add(k)
-            outer.add(groups[k])
-            if len(groups[k]) > 1 and groups[k] not in atomic:
-                blocked.add(groups[k])
-        for e in self.links:
-            a, b = groups[e.source], groups[e.target]
-            if e.kind is Relation.EXCLUDES:
+        for part in self.parts:
+            inner.add(part.ref)
+            outer.add(group[part.ref])
+            if part.state not in (State.READY, State.INFORMATION_ONLY):
+                blocked.add(group[part.ref])
+        prerequisites: dict[UUID, set[UUID]] = {}
+        for edge in self.links:
+            a, b = group[edge.source], group[edge.target]
+            if edge.kind is Relation.EXCLUDES:
                 blocked.update((a, b))
-            if e.kind in (Relation.REQUIRES, Relation.WHEN):
-                inner.add(e.target, e.source)
+            if edge.kind in (Relation.REQUIRES, Relation.WHEN):
+                inner.add(edge.target, edge.source)
                 if a != b:
                     outer.add(b, a)
-        internal = _acyclic(inner)
-        blocked.update(groups[k] for k in ids if k not in internal)
+                    prerequisites.setdefault(b, set()).add(a)
+        # A cycle inside a group is invisible after contraction. Conversely,
+        # contracting distant nodes can create a new outer cycle.
+        ordered: dict[UUID, list[UUID]] = {}
+        for ref in _acyclic(inner):
+            ordered.setdefault(group[ref], []).append(ref)
         result = []
-        for group in _acyclic(outer):
-            if group in blocked or any(
-                e.kind in (Relation.REQUIRES, Relation.WHEN)
-                and e.target in group
-                and groups[e.source] in blocked
-                for e in self.links
+        for key in _acyclic(outer):
+            refs = ordered.get(key, [])
+            if (
+                key in blocked
+                or len(refs) != len(members[key])
+                or not blocked.isdisjoint(prerequisites.get(key, ()))
             ):
-                blocked.add(group)
+                blocked.add(key)
             else:
-                result.append(tuple(k for k in internal if k in group))
+                result.append(tuple(refs))
         return tuple(result)
 
 
@@ -351,6 +375,12 @@ class PresentedView:
     basis: UUID
     expires: datetime
     options: tuple[UUID, ...]
+
+    def __post_init__(self) -> None:
+        # Expiry participates in equality and hashing. Two occurrences of
+        # one local clock time must never share authority.
+        if self.expires.utcoffset() is not None:
+            object.__setattr__(self, "expires", self.expires.astimezone(UTC))
 
 
 @dataclass(frozen=True, slots=True)
@@ -507,9 +537,10 @@ def resolve_reference(
         return unknown
     ack = candidates.pop()
     shown = ack.displayed
+    displayed = frozenset(shown)
     if (
         ack.view != current
-        or tuple(k for k in current.options if k in shown) != shown
+        or tuple(k for k in current.options if k in displayed) != shown
         or position > len(shown)
     ):
         return unknown
