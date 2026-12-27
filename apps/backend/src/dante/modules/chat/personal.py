@@ -75,17 +75,9 @@ def recognize(question: str) -> Request | None:
     query = habits.recall(question)
     if query:
         return Request("recall", query.condition, query.habit, weekday=query.weekday)
-    if not any(ch in question for ch in "?\n\r;"):
-        follow = re.fullmatch(
-            r"(?:domani sarò|tomorrow i(?: will|'ll) be) (in ufficio|a casa|at the office|at home)[.,] "
-            r"(?:trovami un posto per|vorrei|find time for|i(?: want to|'d like to)) (.+) (?:prima di pranzo|before lunch)",
-            value,
-        )
-        if follow and (subject := narrative.activity(follow[2])):
-            context: Situation = (
-                "office" if follow[1] in ("in ufficio", "at the office") else "home"
-            )
-            return Request("recall", context, activity=subject)
+    if not any(ch in question for ch in "?\n\r;") and (follow := narrative.before_time(value)):
+        context, boundary, subject = follow
+        return Request("recall", context, boundary, activity=subject)
     return None
 
 

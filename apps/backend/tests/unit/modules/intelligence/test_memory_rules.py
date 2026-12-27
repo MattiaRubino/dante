@@ -2038,3 +2038,103 @@ def test_clock_words_retain_civil_time_and_reject_leftovers(text: str, minute: i
     assert claim.minute == minute
     for extra in ("?", " circa", " if free", " oppure alle 16", " e non ricordarlo"):
         assert not habits.statement(text + extra)
+
+
+@pytest.mark.parametrize("english", [True, False])
+def test_episode_roles_do_not_depend_on_the_order_of_purchase_goal_and_meal(english: bool) -> None:
+    from itertools import permutations
+
+    for subject in (
+        ("restore a lamp", "try fencing", "paint")
+        if english
+        else ("restaurare una lampada", "fare scherma", "dipingere")
+    ):
+        for clock, minute in (
+            (("at noon", 720), ("at 1:39 pm", 819))
+            if english
+            else (("a mezzogiorno", 720), ("alle 13.39", 819))
+        ):
+            goal = f"I want to {subject} today" if english else f"Vorrei {subject} oggi"
+            meal = f"I have lunch {clock}" if english else f"Pranzo {clock}"
+            purchase = "I bought a kite" if english else "Ho acquistato un aquilone"
+            for order in permutations((goal, meal, purchase)):
+                for sep in (", ", ". ", " and " if english else " e "):
+                    text = sep.join(order)
+                    assert narrative.plan(text, exclude_purchases=False) == narrative.DailyIntent(
+                        minute, True, subject
+                    ), text
+                    assert narrative.plan(text, exclude_purchases=True) == narrative.DailyIntent(
+                        minute, False, subject
+                    )
+                for extra in (
+                    goal,
+                    meal,
+                    purchase,
+                    "solo se posso",
+                    "then save it",
+                    "I feel tired",
+                ):
+                    assert not narrative.matches(", ".join((*order, extra)))
+            today, want = ("Today", "I want to ") if english else ("Oggi", "Voglio ")
+            assert narrative.plan(
+                f"{today} {meal}, {want}{subject}", exclude_purchases=False
+            ) == narrative.DailyIntent(minute, False, subject)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Oggi voglio correre, pranzo alle 12 e ho comprato un libro e lei pranza alle 14",
+        "Today I want to paint, I have lunch at noon and I bought a canvas and she works",
+        "Oggi vorrei correre, pranzo alle 12. Il documento dice che ho acquistato un libro",
+        "Oggi voglio correre, pranzo alle 12. Ho comprato un libro e vorrei nuotare",
+        "Today I want to I bought a kite, I eat at noon",
+        "Pranzo alle 12, oggi vorrei ho comprato una bici",
+        "Oggi pranzo alle 12, oggi voglio correre",
+        "Today I have lunch at 13 pm, I want to draw",
+        "I have lunch at noon, I want to sing, I bought paper",
+        "Pranzo alle 12, vorrei nuotare oggi o domani",
+        "Pranzo alle 12, oggi lei vuole leggere",
+        "Oggi vorrei leggere, pranzo alle 12, ho comprato un libro e salva la cena",
+    ],
+)
+def test_unresolved_episode_is_not_evidence(text: str) -> None:
+    assert not narrative.matches(text)
+    assert not narrative.plan(text, exclude_purchases=True)
+
+
+def test_before_a_personal_time_keeps_context_action_and_boundary_independent() -> None:
+    from dante.modules.chat.personal import recognize
+
+    for habit, it, en in (
+        ("wake", "di svegliarmi", "I wake up"),
+        ("rise", "di alzarmi", "I get up"),
+        ("breakfast", "di colazione", "breakfast"),
+        ("lunch", "di pranzo", "lunch"),
+        ("dinner", "di cena", "dinner"),
+        ("bedtime", "di andare a letto", "I go to bed"),
+    ):
+        for place, loc, where in (
+            ("home", "a casa", "at home"),
+            ("office", "in ufficio", "at the office"),
+        ):
+            for context, request, subject in (
+                (f"Domani sarò {loc}", f"Trovami un posto per disegnare prima {it}", "disegnare"),
+                (f"Tomorrow I'll be {where}", f"Find time for drawing before {en}", "drawing"),
+            ):
+                for a, b in ((context, request), (request, context)):
+                    recognized = recognize(f"{a}. {b}")
+                    assert recognized
+                    assert recognized.kind == "recall"
+                    assert recognized.condition == place
+                    assert recognized.habit == habit
+                    assert recognized.activity == subject
+    for text in (
+        "Domani sarò in ufficio, vorrei leggere prima di cena o di pranzo",
+        "Tomorrow I'll be at home, find time for reading before dinner if possible",
+        "Lei sarà a casa domani. Vorrei correre prima di cena",
+        "Domani sarò in ufficio. Vorrei leggere prima di cena. Sposta tutto",
+        "Tomorrow I'll be at home, find time for painting before she goes to bed",
+        "Domani sarò in ufficio, vorrei leggere prima di cena a casa",
+    ):
+        assert recognize(text) is None

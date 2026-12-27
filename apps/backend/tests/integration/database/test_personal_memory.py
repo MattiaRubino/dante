@@ -398,6 +398,8 @@ async def test_daily_run_and_gift_remain_in_the_turn_without_operational_effects
             "restaurare una sedia",
         ),
         ("Pranzo alle 13:27, oggi voglio dipingere", "dipingere"),
+        ("Ho acquistato un pennello. Pranzo alle 13:27. Vorrei scolpire oggi", "scolpire"),
+        ("Oggi pranzo alle 13:27 e ho acquistato un pennello e vorrei decorare", "decorare"),
     ):
         before = await view(s)
         key = uuid7()
@@ -1588,6 +1590,74 @@ async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_
     assert "20 minuti" not in str(packet)
     assert str(version) not in str(packet)
     assert [f.minutes for f in (await view(second)).entries[0].fields] == [45]
+
+
+@pytest.mark.parametrize(
+    ("language", "statement", "request_text", "correction", "activity"),
+    [
+        (
+            "it",
+            "A casa ceno alle 19:37",
+            "Trovami tempo per cucinare prima di cena. Domani sarò a casa",
+            "A casa ceno alle 20:10",
+            "cucinare",
+        ),
+        (
+            "en",
+            "At the office I have breakfast at 08:37",
+            "Tomorrow I'll be at the office. Find time to walk before breakfast",
+            "At the office I have breakfast at 09:10",
+            "walk",
+        ),
+    ],
+)
+async def test_relative_request_reads_one_current_habit_without_creating_a_plan(
+    scene: Scenario,
+    language: Literal["it", "en"],
+    statement: str,
+    request_text: str,
+    correction: str,
+    activity: str,
+) -> None:
+    async def speak(text: str, key: UUID) -> UUID:
+        async with scene.factory.begin() as db:
+            q = ChatSend(id=key, request=uuid7(), question=text, language=language)
+            receipt, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+            assert job is None
+            assert receipt.turn
+            assert not receipt.timeline_changed
+            turn = await db.get(Turn, receipt.turn)
+            assert turn
+            assert not turn.timeline_action
+            assert not turn.proposal_revision
+            assert not turn.availability_receipt
+            assert ":37" not in (turn.answer or "")
+            return receipt.turn
+
+    async def read_answer(key: UUID) -> str:
+        async with scene.factory.begin() as db:
+            page = await window(
+                db,
+                scene.ctx.principal.account_ref,
+                ChatWindow(id=key),
+                session=scene.ctx.principal.auth_session_ref,
+                ctx=scene.ctx,
+            )
+            return page.turns[-1].answer or ""
+
+    await speak(statement, uuid7())
+    before = await view(scene)
+    key = uuid7()
+    await speak(request_text, key)
+    answer = await read_answer(key)
+    assert activity in answer
+    assert ":37" in answer
+    assert await view(scene) == before
+    await speak(correction, uuid7())
+    assert ":37" not in await read_answer(key)
+    newer = uuid7()
+    await speak(request_text, newer)
+    assert ":10" in await read_answer(newer)
 
 
 async def test_saved_habits_survive_chat_isolation_and_source_withdrawal(
