@@ -399,6 +399,25 @@ def _digest(note: Note, keys: frozenset[str]) -> str:
     return json.dumps({"partial_assistant_excerpt": picked}, ensure_ascii=False)
 
 
+def _input_size(current: str, system: str, ceiling: int, measure: Callable[[str], int]) -> int:
+    base = measure(current) + measure(system) + 64
+    if base > ceiling:
+        raise ValueError("input length")
+    return base
+
+
+def select_current_projection(
+    *, current: str, system: str, ceiling: int, encoded_size: Callable[[str], int]
+) -> Selection:
+    """The structured envelope has no dialogue dependencies or optional history."""
+    base = _input_size(current, system, ceiling, encoded_size)
+    return Selection(
+        ContextReadinessState.READY,
+        estimated_tokens=estimate(current) + estimate(system) + 64,
+        upper_bound=base,
+    )
+
+
 def select_context(
     question: str,
     sources: tuple[Source, ...],
@@ -540,10 +559,8 @@ def select_context(
     # Account for escaped content before compacting assistant replies. Keep
     # the dialogue projection's independent UTF-8 measure in Selection.
     measure = encoded_size or (lambda text: len(text.encode()))
-    base = measure(current) + measure(system) + 64
+    base = _input_size(current, system, ceiling, measure)
     soft = estimate(current) + estimate(system) + 64
-    if base > ceiling:
-        raise ValueError("input length")
     target = 6000 if recap else 4000 if recall or ordinal else 2200
     chosen: dict[UUID, tuple[str, str]] = {}
     summaries: list[UUID] = []

@@ -1298,6 +1298,13 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
             "home-interpret-single_move_interpretation_v1-en-2",
         ),
         (
+            "home-interpret-memory_claim_v1-it-3",
+            "25fcea3cfc7b11f1996ce684e746a838a40812b9f15248399b035f82131b61f5",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-memory_claim_v1-it-3",
+        ),
+        (
             "home-interpret-memory_claim_v1-it-2",
             "5f13b64f2dbe2a2326278989fce85262d53458a214bdab5851d0cfc9004c3e86",
             "standard-short-2026-12-19-luna",
@@ -1310,6 +1317,13 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
             "standard-short-2026-12-19-luna",
             "gpt-6-luna",
             "home-interpret-memory_claim_v1-it-1",
+        ),
+        (
+            "home-interpret-memory_claim_v1-en-3",
+            "63da3697459c03c2377646f5c9372eaf7be698f4191b6efe038d597b54d9d62d",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-memory_claim_v1-en-3",
         ),
         (
             "home-interpret-memory_claim_v1-en-2",
@@ -1411,3 +1425,30 @@ def test_english_instructions_apply_to_each_home_route() -> None:
         assert it.digest != en.digest
         assert it.policy != en.policy
         assert it.output_profile == en.output_profile == profile.value
+
+
+def test_current_projection_is_measured_but_not_treated_as_history() -> None:
+    from dante.modules.intelligence import home_gateway as g
+    from dante.modules.intelligence.application.conversation import (
+        select_context,
+        select_current_projection,
+    )
+    from dante.modules.intelligence.contracts.context import ContextReadinessState
+
+    question = '{"segments":[{"text":"Remember that"},{"text":"[activity]"}]}'
+    system = "Istruzioni · English"
+    size = g.encoded_size(question) + g.encoded_size(system) + 64
+    selected = select_current_projection(
+        current=question, system=system, ceiling=size, encoded_size=g.encoded_size
+    )
+    assert selected.readiness is ContextReadinessState.READY
+    assert selected.upper_bound == size
+    assert not selected.pairs
+    assert not selected.refs
+    with pytest.raises(ValueError, match="input length"):
+        select_current_projection(
+            current=question, system=system, ceiling=size - 1, encoded_size=g.encoded_size
+        )
+    plain = "Remember that?"
+    ordinary = select_context(plain, (), current=plain, system=system, ceiling=size)
+    assert ordinary.readiness is ContextReadinessState.NEEDS_CLARIFICATION

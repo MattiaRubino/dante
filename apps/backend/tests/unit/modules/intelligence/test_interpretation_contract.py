@@ -754,3 +754,74 @@ def test_linked_memory_never_invents_missing_scope(text: str) -> None:
 
     assert not build(intake(text))
     assert restricted(intake(text))
+
+
+@pytest.mark.parametrize(
+    ("directive", "act"),
+    [
+        ("Ricorda", "remember"),
+        ("Ricordati che", "remember"),
+        ("Aggiorna:", "correct"),
+        ("Correggi", "correct"),
+        ("Remember that", "remember"),
+        ("Remember", "remember"),
+        ("Update:", "correct"),
+    ],
+)
+def test_directive_authority_stops_at_the_claim(directive: str, act: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.memory.admission import anchored
+
+    english = directive.startswith(("Remember", "Update"))
+    text = (
+        "I prefer half an hour in the afternoon for Mixed media"
+        if english
+        else "Preferisco mezz\u2019ora nel pomeriggio per Modellismo"
+    )
+    for extra in (
+        "",
+        ". This week I prefer evenings" if english else ". Questa settimana preferisco la sera",
+    ):
+        t = replace(intake(directive + " " + text + extra), locale="en" if english else "it")
+        projection = build(t)
+        assert projection
+        assert projection.profile is Profile.MEMORY
+        wire = projection.payload("route")
+        assert "mezz" not in wire
+        assert "half" not in wire
+        parts = json.loads(wire)["segments"]
+        roles = ["directive", "attitude", "duration", "period", "target"]
+        if extra:
+            roles += ["validity", "attitude", "period"]
+        anchors = [
+            {"segment": s["segment"], "role": role, "quote": s["text"]}
+            for s, role in zip(parts, roles, strict=True)
+        ]
+        main = {"local": "first", "act": act, "anchors": anchors[:5], "kind": "preference"}
+        secondary = {
+            "local": "last",
+            "act": "declare",
+            "anchors": anchors[5:],
+            "kind": "preference",
+        }
+        doc = {
+            "profile": projection.profile,
+            "claims": [main, secondary] if extra else [main],
+            "links": [{"from": "last", "relation": "exception_to", "to": "first"}] if extra else [],
+        }
+        proof = projection.verify(uuid7(), "route", json.dumps(doc), 10)
+        native = anchored(proof.for_owner(t.bind_new_turn(t.branch, 2)))
+        assert native
+        assert [x.act for x in native.claims] == ([act, "declare"] if extra else [act])
+        for bad in (
+            dict(main, act="declare"),
+            dict(main, anchors=anchors[1:5]),
+            dict(main, act="remember" if act == "correct" else "correct"),
+        ):
+            with pytest.raises(ProposalError):
+                projection.verify(
+                    uuid7(),
+                    "route",
+                    json.dumps(dict(doc, claims=[bad, secondary] if extra else [bad])),
+                    10,
+                )

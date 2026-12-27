@@ -686,6 +686,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
             "memory-en",
             "exception",
             "exception-en",
+            "remember",
+            "remember-en",
+            "correct",
+            "correct-en",
         ]
         metafunc.parametrize(
             "structured_mode",
@@ -696,6 +700,8 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 "inverse",
                 "misbound",
                 "no-link",
+                "transferred",
+                "demoted",
                 "withdraw-before",
                 "withdraw-during",
                 "withdraw-returned",
@@ -1070,7 +1076,9 @@ async def test_structured_delivery(
         ),
     }
     query, kind, roles = queries.get(case, queries["memory"])
-    linked = case in {"exception", "inverse", "misbound", "no-link"}
+    linked_success = case in {"exception", "remember", "correct"}
+    linked = linked_success or case in {"inverse", "misbound", "no-link", "transferred", "demoted"}
+    instructed = case in {"remember", "transferred", "correct", "demoted"}
     if linked:
         query = (
             "I prefer evenings for 45 minutes for Ceramica. This week I prefer mornings."
@@ -1078,6 +1086,14 @@ async def test_structured_delivery(
             else "Preferisco la sera per 45 minuti per Ceramica. Questa settimana però preferisco la mattina."
         )
         roles = "attitude period duration target validity attitude period"
+        if instructed:
+            prefix = (
+                ("Update: " if en else "Correggi: ")
+                if case in {"correct", "demoted"}
+                else ("Remember that " if en else "Ricordati che ")
+            )
+            query = prefix + query
+            roles = "directive " + roles
     if case == "wrong-scope":
         query, kind, roles = queries["availability"]
     if case in {"preview", "series", "capacity"}:
@@ -1225,7 +1241,14 @@ async def test_structured_delivery(
             monkeypatch.delenv("DANTE_UAT_INTERPRETATION_ROUTES")
         obj: dict[str, object] = {"profile": kind}
         if linked:
-            cut = 5 if case == "misbound" else 4
+            cut = 5 if case == "misbound" or instructed else 4
+            base_act = (
+                "correct"
+                if case == "correct"
+                else "remember"
+                if case in {"remember", "transferred"}
+                else "declare"
+            )
             edge = {"from": "temporary", "to": "general", "relation": "exception_to"}
             if case == "inverse":
                 edge.update({"from": "general", "to": "temporary"})
@@ -1234,13 +1257,13 @@ async def test_structured_delivery(
                     {
                         "local": "temporary",
                         "kind": "preference",
-                        "act": "declare",
+                        "act": "remember" if case == "transferred" else "declare",
                         "anchors": anchors[cut:],
                     },
                     {
                         "local": "general",
                         "kind": "preference",
-                        "act": "declare",
+                        "act": base_act,
                         "anchors": anchors[:cut],
                     },
                 ],
@@ -1290,6 +1313,8 @@ async def test_structured_delivery(
     else:
         monkeypatch.setattr(home, "credential", lambda: "unused")
     async with clients(scene) as (client, other):
+        if case in {"correct", "demoted"}:
+            await exchange_turn(other, message("Per Ceramica preferisco 20 minuti nel pomeriggio"))
         prior, _ = await exchange_turn(client, message("Ogni martedì pranzo alle 13"))
         before = await profile(other)
         assert not packets
@@ -1346,6 +1371,8 @@ async def test_structured_delivery(
                 "inverse": Signal.P2_INVALID,
                 "misbound": Signal.P2_INVALID,
                 "no-link": Signal.P2_INVALID,
+                "demoted": Signal.P2_INVALID,
+                "transferred": Signal.P2_INVALID,
                 "series": Signal.P2_INVALID,
                 "rollback": Signal.P2_CONFLICT,
             }
@@ -1417,7 +1444,7 @@ async def test_structured_delivery(
                 assert "11:30" in answer
                 assert row.timeline_action
                 assert after == before, answer
-            elif case == "exception":
+            elif linked_success:
                 (entry,) = after.entries
                 assert entry.target == target
                 assert len(entry.fields) == 3
@@ -1446,7 +1473,7 @@ async def test_structured_delivery(
                 assert not row.timeline_action
                 assert not row.availability_receipt
                 assert rolled_back == (case == "rollback")
-        if case == "exception":
+        if linked_success:
             native = (
                 "For Ceramica I prefer 45 minutes in the evening. This week I prefer mornings"
                 if en
@@ -1458,7 +1485,7 @@ async def test_structured_delivery(
             assert native_receipt.turn != receipt.turn
             assert (await profile(other)).entries == after.entries
             assert len(packets) == 1
-        if case in {"memory", "exception"} and not live:
+        if (case == "memory" or linked_success) and not live:
             # D1 applies to the validated source even after its transcript disappears.
             page = (await client.post("chat/window", json={"id": str(cmd.id)})).json()
             removed = await client.post(

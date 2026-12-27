@@ -120,9 +120,20 @@ class Verified:
                     raise ProposalError("semantic_coverage")
             elif a.scope != x.scope:
                 raise ProposalError("semantic_coverage")
+        # A directive binds only its own claim, never a linked exception.
+        acts = {
+            x.scope: "correct"
+            if x.literal.casefold() in {"correggi", "aggiorna", "update"}
+            else "remember"
+            for x in p.pieces
+            if x.role == "directive"
+        }
         if (
             len(c.claims) != len(labels)
-            or set(c.claims) != {(label, "preference", "declare") for label in labels.values()}
+            or set(c.claims)
+            != {
+                (label, "preference", acts.get(scope, "declare")) for scope, label in labels.items()
+            }
             or len(set(labels.values())) != len(labels)
         ):
             raise ProposalError("claim")
@@ -171,19 +182,22 @@ _MOVE = re.compile(
     rf"(?P<move>{_REQUEST}(?:sposta(?:re)?|move|reschedule|riprogramma(?:re)?)) (?P<one_occurrence>solo|soltanto|only|just) (?P<target>{_NAME} (?:del|il|on) (?:\d{{4}}-\d\d-\d\d|oggi|domani|today|tomorrow)) (?P<new_start>(?:alle|to|at) {_CLOCK})(?:,? (?P<only_if_free>se c[\u2019']è ancora spazio|if (?:still )?free))?",
     re.I,
 )
+_DIRECTIVE = (
+    r"(?:(?P<directive>ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[:,]? )?"
+)
 _ATTITUDE = r"(?P<attitude>preferisco|i (?:always )?prefer|la mia preferenza è|my preference is)"
 _AMOUNT = r"(?P<duration>(?:[0-9]{1,4} (?:minuti|minutes|min)|mezz['\u2019]ora|half an hour|un['\u2019]ora|an hour))"
 _PERIOD = r"(?P<period>al mattino|la mattina|di mattina|nel pomeriggio|al pomeriggio|la sera|di sera|in the (?:morning|afternoon|evening)|mornings|afternoons|evenings)"
 _WEEK = r"(?P<validity>questa settimana(?: però)?|this week(?: however)?)"
 _PREFERENCES = tuple(
-    re.compile(rf"{_ATTITUDE} {order} (?:per|for) (?P<target>{_NAME})", re.I)
+    re.compile(rf"{_DIRECTIVE}{_ATTITUDE} {order} (?:per|for) (?P<target>{_NAME})", re.I)
     for order in (
         rf"{_AMOUNT}(?: {_PERIOD})?",
         rf"{_PERIOD}(?: (?:per |for )?{_AMOUNT})?",
     )
 )
 _EXCEPTION = re.compile(rf"{_WEEK} (?P<attitude>preferisco|i prefer) {_PERIOD}", re.I)
-_PREFERENCE_START = re.compile(rf"{_ATTITUDE} (?:{_PERIOD}\b|{_AMOUNT}\b|[0-9])", re.I)
+_PREFERENCE_START = re.compile(rf"{_DIRECTIVE}{_ATTITUDE} (?:{_PERIOD}\b|{_AMOUNT}\b|[0-9])", re.I)
 _MASK = {
     "day": "[day]",
     "duration": "[amount] minutes",
@@ -227,6 +241,7 @@ def _preference(
     canonical = " ".join(
         x
         for x in (
+            match["directive"],
             "Per" if it else "For",
             match["target"],
             "preferisco" if it else "I prefer",

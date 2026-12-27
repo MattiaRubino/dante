@@ -13,6 +13,7 @@ from dante.modules.intelligence.application.conversation import (
     Source,
     quoted,
     select_context,
+    select_current_projection,
 )
 from dante.modules.intelligence.application.dialogue import Access, Scope, Turn
 from dante.modules.intelligence.application.dispatch import (
@@ -131,9 +132,10 @@ def prepare(
         raise problem("conflict")
     if excluded(q.question) or excluded(q.excerpt):
         raise problem("protected_content", 422)
-    native = coverage(q.question, q.language, quoted=bool(q.quote))
-    if not extracting and isinstance(native, Resolution):
-        return native
+    if not extracting:
+        native = coverage(q.question, q.language, quoted=bool(q.quote))
+        if isinstance(native, Resolution):
+            return native
     first = bool(records and FIRST.search(q.question) and records[-1].parent_ref is None)
     if first and (
         records[-1].model == "boundary"
@@ -207,17 +209,26 @@ def prepare(
             return resumed
     current = quoted(q.question, q.excerpt)
     try:
-        selected = select_context(
-            q.question,
-            sources,
-            current=current,
-            system=destination.instructions if destination else gateway.INSTRUCTIONS,
-            ceiling=min(gateway.projection_ceiling(), contract.resource_constraints.max_bytes),
-            encoded_size=gateway.encoded_size,
-            has_quote=bool(q.quote),
-            incomplete=bool(branch and branch.partial),
-            overflow=bool(branch and branch.overflow),
-        )
+        ceiling = min(gateway.projection_ceiling(), contract.resource_constraints.max_bytes)
+        if destination:
+            selected = select_current_projection(
+                current=current,
+                system=destination.instructions,
+                ceiling=ceiling,
+                encoded_size=gateway.encoded_size,
+            )
+        else:
+            selected = select_context(
+                q.question,
+                sources,
+                current=current,
+                system=gateway.INSTRUCTIONS,
+                ceiling=ceiling,
+                encoded_size=gateway.encoded_size,
+                has_quote=bool(q.quote),
+                incomplete=bool(branch and branch.partial),
+                overflow=bool(branch and branch.overflow),
+            )
     except ValueError as exc:
         raise problem("length", 422) from exc
     if selected.readiness == ContextReadinessState.NEEDS_CLARIFICATION:
