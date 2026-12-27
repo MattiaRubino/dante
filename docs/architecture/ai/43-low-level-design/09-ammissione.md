@@ -10,6 +10,8 @@ Specifica logica di progetto. I simboli C09 e i valori in maiuscolo introdotti q
 
 La prima valutazione parte dal turno ammesso in [C06-01](06-regia.md#c06-01) e dai limiti di [C08-13](08-continuita.md#c08-13). Una lettura tecnica della frase per riconoscere «non salvare» è distinta dalla sua trasformazione in dato personale. Elaborare prima le istruzioni di controllo nell’ambito pertinente. Fino alla risoluzione di un divieto potenzialmente trasversale, sospendere le nuove scritture interessate, inclusi messaggi in coda, inferenze e indicizzazioni.
 
+Nel [canale interno protetto](../../../workstreams/44-implementation-plan/registro.md#parti-e-fonti) distinguere una richiesta completa di lettura locale da un seguito che presuppone il turno precedente. Servono un ramo corrente, un giorno determinabile e un oggetto di lettura esplicito. La parte protetta non autorizza la consultazione delle preferenze. Per l’ammissione e la ripetizione del comando vale il [contratto di ingresso](../../personal-knowledge/46-personal-knowledge-lld/02-postgresql.md).
+
 | Decisione logica | Domanda | Esito minimo |
 |---|---|---|
 | process | Posso trattare questa parte per lo scopo attuale e presso quali destinatari? | Ammesso su quel percorso oppure escluso. |

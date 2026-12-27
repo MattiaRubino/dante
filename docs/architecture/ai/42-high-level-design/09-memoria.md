@@ -75,6 +75,8 @@ La persona può gestire ciò che è stato registrato anche se non ha più la con
 
 **Salute.** Il [percorso protetto D5](../../personal-knowledge/47-personal-knowledge-integration/03-consegna.md#d5) ammette dichiarazioni personali per gli scopi autorizzati. Restano separate dalle preferenze ordinarie. D1 ne tutela l’indipendenza dalla chat. Il dominio valuta il vincolo pertinente prima di proporre alternative, senza comunicarlo a un modello esterno. Le condizioni di attivazione e le prove restano nel 47 e nel 46.
 
+Una domanda autonoma sull’agenda conserva i propri permessi anche accanto a una dichiarazione protetta. Se il permesso sanitario manca, Dante non interpreta la dichiarazione come dato personale. Il [percorso di prova](../../../workstreams/44-implementation-plan/registro.md#parti-e-fonti) separa i due esiti senza trasferire il messaggio al modello.
+
 <a id="architettura"></a>
 
 ## Componenti e proprietà dei dati

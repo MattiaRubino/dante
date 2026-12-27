@@ -64,6 +64,8 @@ Per una posizione corrente servono un altro campo, il riferimento all’edizione
 
 Tutti i riferimenti devono essere verificati nel perimetro della persona. Una stessa sessione può avere distanza e tempo. Due misure dello stesso tipo nella stessa sessione possono essere legittime, quindi una chiave unica sul solo episodio distruggerebbe informazione. Se manca un’identità condivisa non inventarla tramite hash di titolo, data e valore.
 
+Nel [lettore di prova](../../../workstreams/44-implementation-plan/registro.md#parti-e-fonti) la radice della misura puntuale comprende produttore, campo, riga, incarnazione della riga, esecuzione e posizione della misura. Verificare anche la revisione attesa prima e dopo l’accesso. Una consegna della vecchia incarnazione non sostituisce la nuova.
+
 ## K15 · Ingresso strutturato dai Mondi
 
 Per [Programma e Percorso](../../../workstreams/44-implementation-plan/registro.md#fonti-identita) il produttore attesta la versione effettivamente assegnata e l’identità dell’esecuzione, oppure tappa, criterio e prova. La sessione si rilegge alla fonte anche dopo una correzione. L’aggiunta o lo spostamento di un appuntamento non modifica un traguardo già attestato senza data. Una misura puntuale sulla persona richiede il soggetto verificato, la versione corrente e lo scopo locale D5. Il solo punto non dimostra un vincolo valido per un intervallo.
@@ -142,6 +144,8 @@ Quantità e denaro richiedono precisione dichiarata. Usare aritmetica decimale o
 
 Per [ore ed episodi](../../../workstreams/44-implementation-plan/registro.md#campi-tempo) la finestra dichiarata resta distinta da quella registrata. Per misure finali sullo stesso significato e sulla stessa grana, il produttore fornisce l’inventario ammesso. La stessa revisione in più viste resta un solo contributo. Una misura riferita senza identità lascia incompleto il totale complessivo. Un collegamento verificato vale per la coppia esatta di revisioni. Al cambio della fonte riesaminare l’associazione anche a quantità invariata.
 
+Quando il proprietario attesta una [partizione completa](../../../workstreams/44-implementation-plan/registro.md#parti-e-fonti) usare la coppia episodio e posizione della misura. Convertire ogni componente con la sua scala esatta. Confrontare la somma con il totale soltanto dopo aver coperto tutte le posizioni distinte. Mantenere visibili internamente le lacune e sospendere il risultato definitivo in caso di disaccordo. Una dichiarazione collegata a un parziale non conferma il totale.
+
 1. Filtrare per scopo, persona, tempo e revisione. Risolvere lo stato presso il proprietario. Un ritiro più recente prevale su un messaggio tardivo.
 2. Separare le dimensioni, le modalità e la popolazione. Non sommare durata attiva a durata trascorsa, né allenamenti pianificati con quelli svolti.
 3. Collassare i percorsi che raggiungono la stessa versione della stessa fonte. Se dal grafo arrivano versioni diverse della stessa radice, rileggere prima di scegliere.
@@ -172,6 +176,8 @@ Per la richiesta di lettura, l’avanzamento di una serie e la trasformazione de
 ```
 
 Esempio risolto dal server, non risposta diretta al modello. Il periodo civile è semiaperto. Una settimana ancora in corso è coperta al massimo fino al momento della lettura. Un esito APPLICABLE può rispondere a una domanda dichiaratamente limitata ai risultati registrati. Se la persona ha chiesto un totale completo e manca una fonte necessaria, usare UNKNOWN o UNAVAILABLE, senza inventare uno zero. Non rivelare la presenza di materiale non autorizzato. La spiegazione mostra soltanto fonti ancora consultabili.
+
+Per la [lettura di una singola attività](../../../workstreams/44-implementation-plan/registro.md#parti-e-fonti) il risultato interno conserva le revisioni di Temporal, il periodo coperto, l’istante di osservazione, il tempo attivo delle sessioni concluse e i due conteggi. La chat mantiene separati titolo, fuso, turno e ammissione corrente. Il confronto con un tempo dichiarato riusa la stessa misura e conserva entrambe le finestre. Nessun intervallo grezzo deve raggiungere il testo della risposta.
 
 ## K21 · Ammissione progressiva e ritiro
 

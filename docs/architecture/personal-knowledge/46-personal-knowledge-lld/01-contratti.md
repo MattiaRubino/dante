@@ -8,6 +8,8 @@ Proposta di specifica. K01–K12 identificano obblighi per la revisione, non end
 
 Il server deriva dalla sessione principal, account, persona collegata, ambiente e autorizzazioni. Verifica proprietario, oggetto e compartimento nella stessa lettura. Il chiamante seleziona un caso d’uso previsto, mai uno scopo arbitrario capace di aumentare l’accesso. Una frase su un altro soggetto non entra nel profilo personale. Una risorsa altrui e una inesistente producono la stessa risposta pubblica priva di metadati.
 
+Le [letture interne collegate](../../../workstreams/44-implementation-plan/registro.md#parti-e-fonti) verificano sessione, account, persona e generazione prima della fonte. Durante il calcolo il titolare può ancora uscire. Controllare nuovamente la sessione prima della consegna e trattenere il blocco finale fino al termine della transazione. Una rettifica della fonte richiede anche il controllo della sua versione.
+
 L’ammissione considera in ordine funzione disponibile, autorizzazione al trattamento, famiglia consentita, modalità del turno, soggetto, ruolo linguistico, precisione, utilità, validità e controllo richiesto. Rifiutare prima del trattamento interessato quando manca un prerequisito. Se manca soltanto la facoltà di conservazione, un eventuale uso transitorio deve avere titolo autonomo. Nessun recupero retroattivo alla riattivazione.
 
 ## K02 · Busta della fonte
