@@ -14,6 +14,8 @@
 
 [Blocco A · interpretazione personale](registro.md#regia-significato). `memory/habit_language.py` individua i ruoli e le posizioni. `memory/habits.py` controlla dichiarazioni, interrogazioni, ricorrenza, compatibilità e duplicati del turno. La rilettura presso il proprietario usa la stessa classificazione sul testo originale. `statement_v1` resta riservata alla conversione dei riferimenti storici.
 
+`memory/narrative.py` separa l’intenzione temporanea e le circostanze. `chat/personal.py` collega una richiesta relativa al tipo e al luogo dichiarati, poi verifica l’orario quando prepara la risposta. Il riconoscimento di un fatto del giorno non percorre l’ammissione delle abitudini.
+
 `intelligence/application/preference_parts.py` individua componenti e rettifiche del turno P2. `interpretation_routes.py` oscura i valori e verifica la corrispondenza tra relazioni e fonte prima di ricomporre la richiesta. L’ammissione e l’adozione rimangono a carico del proprietario della conoscenza.
 
 G17–18. Gli [orari abituali](../../../apps/backend/src/dante/modules/memory/habits.py) distinguono i sette giorni ricorrenti nelle nuove dichiarazioni. [Proiezione](../../../apps/backend/src/dante/modules/chat/personal.py), [profilo](../../frontend/app-shell/memory.md) e [persistenza](../../database/dictionary/tables/memory_habit.json) condividono la stessa condizione. Conservare il lettore storico per i puntatori fino alla versione 4.

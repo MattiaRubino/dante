@@ -30,24 +30,24 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino a [interpr
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 6 | 0 | 160 | 14 | 0 |
+| [Contratti C](#profili) | 180 | 7 | 0 | 159 | 14 | 0 |
 | [Scenari AC](#profili) | 484 | 280 | 0 | 101 | 103 | 0 |
 | [Varianti V](#varianti) | 50 | 22 | 0 | 24 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **308** | **2** | **292** | **121** | **0** |
+| **Chat AI** | **723** | **309** | **2** | **291** | **121** | **0** |
 | [Contratti K](#contratti-k) | 48 | 41 | 0 | 7 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **174** | **0** | **8** | **1** | **0** |
-| **Totale** | **906** | **482** | **2** | **300** | **122** | **0** |
+| **Totale** | **906** | **483** | **2** | **299** | **122** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 183 | 0 | 62 | 2 | 0 | 64 |
+| 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 184 | 0 | 61 | 2 | 0 | 63 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 76 | 0 | 45 | 18 | 0 | 63 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 127 | 0 | 46 | 6 | 0 | 52 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 94 | 0 | 108 | 67 | 0 | 175 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 2 | 2 | 39 | 29 | 0 | 70 |
-| **Totale** | **723** | **183** | **906** | **482** | **2** | **300** | **122** | **0** | **424** |
+| **Totale** | **723** | **183** | **906** | **483** | **2** | **299** | **122** | **0** | **423** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -107,6 +107,84 @@ cd ../.. && pnpm --filter @dante/api-client typecheck && pnpm --filter @dante/ap
 | free-en | gpt-6-luna | 670 | 137 | 135500 |
 | combined | gpt-6-luna | 717 | 436 | 289700 |
 | combined-en | gpt-6-luna | 717 | 333 | 238200 |
+
+**Agenda, codice `820366bd245b60dcec5c23f15af1332644accee9`.** FAIL 8 su 11 in `redcal22.log`, PASS 11 in `cal22.log`, selezione `tests/unit/modules/intelligence/test_interpretation_contract.py -k "calendar_roles or unbound_calendar"`. PASS 525 in `focusedcal22.log` con la selezione di `pref22.log`, 13 PostgreSQL in `smcal22.log` con `tests/integration/database/test_chat_memory_delivery.py -k "structured_delivery and (guarded or early or lost-condition or move or availability or preview or series or capacity or wrong-scope)"`. Il primo controllo Ruff ha richiesto la separazione delle asserzioni e l’escape degli apostrofi Unicode. PASS con il controllo statico completo indicato sopra. Su Home la sonda reale `early` Move 5 IT ha fallito nonostante il simulato verde (`temp/realearly22.log`, 258000 nano USD). Su 7 parti, divergeva solo la portata del bersaglio. Esito `P2_INVALID`. Aggiungere una regressione permanente per la portata errata senza rendere meno restrittivo il validatore. Versionare il chiarimento nelle istruzioni. Riprovare dopo il simulato.
+
+**Sonde OpenAI, configurazione UAT esplicita.** PASS da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov -s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, una volta per caso sintetico con vista mascherata, log locale `temp/realCASO22.log`. Availability 3 con `anchors-v2`. Divieto anteposto e verifica della ricevuta senza modifica dell’agenda. Totale 321900 nano USD secondo il tariffario del candidato.
+
+| Caso | Modello | Token ingresso | Token uscita | Nano USD |
+| --- | --- | ---: | ---: | ---: |
+| guarded | gpt-6-luna | 438 | 235 | 161300 |
+| guarded-en | gpt-6-luna | 436 | 234 | 160600 |
+
+**Prima della classificazione degli episodi.** H09, AC09-01/03/04, K16, K39. Verificare che un’intenzione di oggi, l’orario del pasto e un racconto d’acquisto rimangano distinti in qualunque ordine. Variare attività, linguaggio, orario, attribuzione e divieti, senza inferire proprietà o abitudini. Estendere la richiesta di disponibilità relativa agli orari personali rispettando le condizioni esplicite e le risposte già approvate. Verificare aggiornamento e revoca delle fonti da Home e nessun effetto operativo.
+
+**Sonde OpenAI, configurazione UAT esplicita.** PASS da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov -s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, una volta per caso sintetico con vista mascherata, log locale `temp/realCASOfix22.log`. Dopo la correzione `9a952522b6cf07e7d97ad15599ff5c25b5b2ec9a`, PASS 4 PostgreSQL simulati in `fixcal22.log` con `tests/integration/database/test_chat_memory_delivery.py -k "structured_delivery and (wrong-target-scope or early or lost-condition)"` senza modifiche al validatore. Move 6 su anticipazione dell’ora con simulazione, vincolo di spazio e protezione serie, poi regressione del comando ordinario fino alla conferma. Totale 653000 nano USD secondo il tariffario del candidato.
+
+| Caso | Modello | Token ingresso | Token uscita | Nano USD |
+| --- | --- | ---: | ---: | ---: |
+| early | gpt-6-luna | 569 | 268 | 190900 |
+| early-en | gpt-6-luna | 561 | 254 | 183100 |
+| move | gpt-6-luna | 529 | 114 | 109900 |
+| move-en | gpt-6-luna | 526 | 233 | 169100 |
+
+**Prima dell’estensione H05/H07.** C06-05, C07-02/03. Il profilo H05 consente più divieti espliciti. La proiezione rifiuta ancora il secondo e non rappresenta un ritiro del solo avviso. Conservare separatamente richiesta completa, termine assente, condizione diversa e revoca. Verificare che un’approvazione mai data non venga sostituita da una lettura positiva, che una revoca alterata impedisca il seguito e che l’assenza di finestra non implichi alcuna scrittura.
+
+**Episodi e richieste relative, codice `a0c3a8f3e13f2737109749c3cfd386e3ef787fd9`.** FAIL 4 su 13 in `narred22.log` con `tests/unit/modules/intelligence/test_memory_rules.py -k "episode_roles or unresolved_episode or before_a_personal"`. Anche una frase su un terzo poteva essere inclusa nell’oggetto dell’acquisto. PASS 236 casi in `nar22.log` con `tests/unit/modules/intelligence/test_memory_rules.py` e 10 PostgreSQL in `narpg22.log` con `tests/integration/database/test_personal_memory.py -k "relative_request or daily_run or saved_habits or habit_reason or separate_live_sources or daily_episode"`. Dopo la separazione fra riconoscimento del perimetro e uso dell’acquisto, PASS 542 in `narfocus22.log` con la selezione di `pref22.log`, 26 PostgreSQL in 75,24 s in `narreg22.log` con `tests/integration/database/test_personal_memory.py -k "relative_request or daily_run or saved_habits or habit_reason or separate_live_sources or daily_episode or informal_dialogue or compound_habit or personal_time_correction"`. L’acquisto eventualmente riconosciuto è limitato al turno, senza oggetto nel Profilo. Le sei famiglie di orari sono state verificate in entrambi gli ordini e luoghi IT/EN. La lettura corrente attraversa anche Home, con sostituzione del dato, nuova domanda e controllo della risposta precedente. Nessun aggiornamento o accesso al calendario per la richiesta relativa.
+
+**Sonde OpenAI, configurazione UAT esplicita.** PASS da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov -s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, una volta per caso sintetico con vista mascherata, log locale `temp/realCASO22.log`. Availability 4, validatore `anchors-v3`. Lettura con divieto ripetuto e avviso condizionato, revocato o indeterminato. Nessuna attivazione. La prima serie verificava la riconciliazione e l’assenza di attivazione, senza distinguere WINDOW da UNKNOWN. Vedere la controprova con orologio PostgreSQL. Totale 1444800 nano USD secondo il tariffario del candidato.
+
+| Caso | Modello | Token ingresso | Token uscita | Nano USD |
+| --- | --- | ---: | ---: | ---: |
+| monitor | gpt-6-luna | 555 | 419 | 265000 |
+| monitor-en | gpt-6-luna | 544 | 397 | 252900 |
+| cancel-monitor | gpt-6-luna | 566 | 440 | 276600 |
+| cancel-monitor-en | gpt-6-luna | 555 | 433 | 272000 |
+| unclear-monitor | gpt-6-luna | 503 | 271 | 185800 |
+| unclear-monitor-en | gpt-6-luna | 500 | 285 | 192500 |
+
+**Chiusura della verifica dello schema.** Confrontare struttura del profilo di disponibilità e formato realmente consegnato con C07-02, esercitare campi obbligatori, valori, chiavi aggiunte, copertura e condizioni non risolte. Aggiungere calendario occupato e cadenza simulata di 15 minuti per distinguere offerta da iscrizione anche con revoca, termine assente o riferimento a domani. Separare esplicitamente le prove sulla forma del documento dalla generalità di C06-03 e dai controlli semantici di C07-03.
+
+**Profilo di disponibilità e avviso, codice `6abf083da33b945a6acd6ac50caa95646ef10e55`.** FAIL 10 su 17 in `condred22.log`, PASS 17 in `cond22.log` con `tests/unit/modules/intelligence/test_interpretation_contract.py -k "query_and_monitoring or watch_residue"`. PASS 12 su PostgreSQL in `condpg22.log` con `tests/integration/database/test_chat_memory_delivery.py -k "structured_delivery and (monitor or lost-veto or lost-ban or guarded or availability)"`, PASS 1.485 in `fullunit22.log` con la selezione di `unit22.log`. FAIL su tutti e cinque i casi occupati in `busy22.log` con `tests/integration/database/test_chat_memory_delivery.py -k "structured_delivery and busy"`. L’orologio fisso del worker di prova e l’orologio PostgreSQL delle osservazioni erano incoerenti. La risposta era UNKNOWN. Ripristinato l’orologio PostgreSQL nella prova interattiva senza modificare la politica di pubblicazione. PASS 18 in 64,50 s in `fixbusy22.log` con `tests/integration/database/test_chat_memory_delivery.py -k "structured_delivery and (monitor or busy or lost-veto or lost-ban or guarded or availability or wrong-scope)"`. Calendario occupato tramite evento creato e confermato da una seconda sessione, cadenza simulata di 15 minuti. Solo la richiesta completa genera l’offerta con termine alle 14. Nessuna iscrizione automatica. In presenza di revoca, termine mancante, condizione diversa o indeterminata, rimane la lettura verificata senza offerta. La perdita di una revoca o di un divieto impedisce la proposta. Le prove con avviso distinguono WINDOW e NO_WINDOW e rifiutano UNKNOWN.
+
+**C07-02, riscontro di forma e destinazione.** PASS `tests/unit/modules/intelligence/test_interpretation_contract.py -k availability_wire` in `schema22.log`. Tutte le 85 combinazioni di ruolo e portata sono ammesse come forma. Solo quella sorgente è ammessa per il primo elemento della domanda di controllo. Variazioni di ogni campo obbligatorio per mancanza o tipo e aggiunte ai due livelli falliscono. AC07-01/05/06 ripetuti. PASS 1.486 in 38,18 s in `finalunit22.log` con la selezione di `unit22.log`. PASS `python3 tooling/check-test-file-names.py && python3 tooling/testing/verify_test_integrity.py && cd apps/backend && .venv/bin/ruff check --output-format concise src/dante/modules/memory/{habits,habit_language}.py tests/unit/modules/intelligence/test_memory_rules.py tests/integration/database/test_personal_memory.py src/dante/modules/intelligence/{application/interpretation_routes,application/interpretation_profiles,application/preference_parts,adapters/outbound/model/home,home_gateway}.py src/dante/modules/chat/service.py tests/unit/modules/intelligence/test_{home_dialogue,interpretation_contract}.py tests/integration/database/{chat_delivery_support,test_chat_memory_delivery}.py src/dante/modules/chat/personal.py src/dante/modules/memory/narrative.py && .venv/bin/ruff format --check src/dante/modules/memory/{habits,habit_language}.py tests/unit/modules/intelligence/test_memory_rules.py tests/integration/database/test_personal_memory.py src/dante/modules/intelligence/{application/interpretation_routes,application/interpretation_profiles,application/preference_parts,adapters/outbound/model/home,home_gateway}.py src/dante/modules/chat/service.py tests/unit/modules/intelligence/test_{home_dialogue,interpretation_contract}.py tests/integration/database/{chat_delivery_support,test_chat_memory_delivery}.py src/dante/modules/chat/personal.py src/dante/modules/memory/narrative.py && MYPYPATH=src .venv/bin/mypy && cd ../.. && git diff --check`. Confronto diretto dello schema e dell’esempio del 43 con l’adattatore e il consumatore, dalla radice con `PYTHONPATH=apps/backend:apps/backend/src apps/backend/.venv/bin/python temp/compare_profile22.py`, PASS. Contenuto del controllo riproducibile anche senza il file locale
+
+```python
+from pathlib import Path
+import json
+from dante.modules.intelligence.application.interpretation_profiles import Profile, contract, response_format
+from dante.modules.intelligence.application.structured_output import validated_value
+from tests.unit.modules.intelligence.test_interpretation_contract import TEXT, SCOPE, intake, partition, propose
+base = Path("docs/architecture/ai/43-low-level-design/07-contratti.md").read_text()
+section = base.split('<a id="c07-02"></a>')[1].split('<a id="c07-03"></a>')[0]
+schema,example = [block.split('```')[0] for block in section.split('```json')[1:]]
+profile = Profile.AVAILABILITY
+spec = contract(profile)
+assert json.loads(schema) == json.loads(spec.schema_json) == response_format(profile)["schema"]
+assert validated_value(spec,example) == json.loads(example)
+turn = intake(TEXT)
+result = partition(turn, SCOPE, propose(turn,example))
+assert result.intent and result.intent.conditional_request
+assert all("explicit_no_move" in p.constraints for p in result.graph.parts)
+print("C07-02 exact schema, provider, example, native proposal and restrictions OK")
+```
+
+**Sonde OpenAI, configurazione UAT esplicita.** PASS da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov -s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, una volta per caso sintetico con vista mascherata, log locale `temp/realCASOclock22.log`. Ripetizione con l’orologio di PostgreSQL, calendario libero verificato e profilo Availability 4. Le otto prove richiedono WINDOW, senza mandato o modifica dell’agenda. Totale 1773900 nano USD secondo il tariffario del candidato.
+
+| Caso | Modello | Token ingresso | Token uscita | Nano USD |
+| --- | --- | ---: | ---: | ---: |
+| monitor | gpt-6-luna | 555 | 425 | 268000 |
+| monitor-en | gpt-6-luna | 544 | 393 | 250900 |
+| cancel-monitor | gpt-6-luna | 566 | 439 | 276100 |
+| cancel-monitor-en | gpt-6-luna | 555 | 406 | 258500 |
+| unclear-monitor | gpt-6-luna | 503 | 272 | 186300 |
+| unclear-monitor-en | gpt-6-luna | 500 | 278 | 189000 |
+| guarded | gpt-6-luna | 479 | 234 | 164900 |
+| guarded-en | gpt-6-luna | 477 | 265 | 180200 |
+
+**Bilancio dell’incremento.** 27 chiamate OpenAI sintetiche, 26 esiti attesi e una portata non conforme su Move 5, corretta e riprovata con Move 6. Costo aggregato stimato 5.705.400 nano USD. Nessun dato personale reale. La verifica del documento chiuso C07-02 riguarda il profilo H05 ammesso. La copertura linguistica resta aperta su C06-03, C07-03 e C07-04, compreso il trattamento di condizioni non riconosciute. Restano anche gli ingressi nativi con politica e dipendenze fino al consumo in K02, le altre famiglie e i riferimenti ad episodi in K16, storia e dipendenze consentite in K39. Nessuna qualifica globale, E2E o B14.
+
+**Conteggio locale prima e dopo.** C07-02 verificato. Nessun ID nuovo o riaperto. Chat AI da 308 a 309 su 723. Conoscenza personale invariata a 174/183, 174/181 senza PK112 e PK115 rinviati. Totale da 482 a 483 su 906. Tappa 1 da 183 a 184 su 247, di cui 147/205 Chat AI e 37/42 personali, 184/245 escludendo i due rinvii. Residuo attivo 61 nella prima tappa. Le esecuzioni si sovrappongono e non vanno sommate come casi indipendenti.
 
 <a id="regia-validita"></a>
 
@@ -2809,7 +2887,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C06-02 · Rappresentazione delle parti](../../architecture/ai/43-low-level-design/06-regia.md#c06-02) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Regia locale e confronto P1. Stato durevole e prove operative in B05–07 e B11. |
 | [C06-03 · Copertura e scelta del percorso](../../architecture/ai/43-low-level-design/06-regia.md#c06-03) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Regia locale e confronto P1. Stato durevole e prove operative in B05–07 e B11. [Vincolo invertito e revisione](#riesame-regia). [P2 su tre profili](#regia-profili). [Copertura aperta](#generalita). [Regia ed eccezioni](#regia-eccezioni) · Controllo delle parti dirette successive e della selezione del contesto riservata al solo turno. [Validità per dimensione](#regia-validita) · Direttiva di memoria composta ai due lati del comando autonomo di agenda. [Interpretazione personale](#regia-significato) · Priorità nativa e resti. |
 | [C06-04 · P3 e correzioni concorrenti](../../architecture/ai/43-low-level-design/06-regia.md#c06-04) | [G06](componenti.md#g06) | IN PROGRESS | [Durata](#durata-una-volta) e [mese](#rettifica-mese) · Conflitto e invalidazione locale. Resta la qualificazione delle proposte dipendenti. |
-| [C06-05 · Passaggio al dominio e al turno successivo](../../architecture/ai/43-low-level-design/06-regia.md#c06-05) | [G06](componenti.md#g06) | IN PROGRESS | [Durata](#durata-una-volta) e [mese](#rettifica-mese) · Continuazioni legate al turno e alla versione. Resta il passaggio a proposte dipendenti. |
+| [C06-05 · Passaggio al dominio e al turno successivo](../../architecture/ai/43-low-level-design/06-regia.md#c06-05) | [G06](componenti.md#g06) | IN PROGRESS | [Durata](#durata-una-volta) e [mese](#rettifica-mese) · Continuazioni legate al turno e alla versione. Resta il passaggio a proposte dipendenti. [Interpretazione personale](#regia-significato) · Proposta di monitoraggio separata dalla lettura. |
 | [AC06-01](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · A · Tre intervalli da 30, conferma ripetuta, un incarico, zero modifiche e zero avvisi immediati. |
 | [AC06-02](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-03, C06-05 | VERIFIED | [Chat e incarichi](#incarico-chat) · B · Finestra 15.30–16.15, condizione falsa, nessuna proposta né incarico. |
 | [AC06-03](../../architecture/ai/43-low-level-design/06-07-accettazione.md#ac06) | C06-01, C06-02 | VERIFIED | [Discussione Home](#dialogo-esempi) · Spiegazione del comando, condizioni e divieto, nessun accesso all’agenda o esito inventato. Trasporto reale su testo sintetico. |
@@ -2835,10 +2913,10 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C07-01 · Vista di interpretazione](../../architecture/ai/43-low-level-design/07-contratti.md#c07-01) | [G09](componenti.md#g09) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Restano le [destinazioni P2 qualificate](#riesame-regia). [Regia ed eccezioni](#regia-eccezioni) · Riscontro di segmenti, posizioni, revisione e contenuto prima dell’esposizione sui tre profili. |
-| [C07-02 · Schema proposto per una domanda e al massimo un avviso](../../architecture/ai/43-low-level-design/07-contratti.md#c07-02) | [G07](componenti.md#g07) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. [Delega Home](#regia-profili) su costituenti mascherati. Restano le formulazioni libere e le condizioni composte oltre la copertura provata. |
+| [C07-01 · Vista di interpretazione](../../architecture/ai/43-low-level-design/07-contratti.md#c07-01) | [G09](componenti.md#g09) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. Restano le [destinazioni P2 qualificate](#riesame-regia). [Regia ed eccezioni](#regia-eccezioni) · Riscontro di segmenti, posizioni, revisione e contenuto prima dell’esposizione sui tre profili. [Interpretazione personale](#regia-significato) · Vista mascherata dei vincoli distinti. |
+| [C07-02 · Schema proposto per una domanda e al massimo un avviso](../../architecture/ai/43-low-level-design/07-contratti.md#c07-02) | [G07](componenti.md#g07) | VERIFIED | [Schema H05](#regia-significato) · Corrispondenza integrale di schema, adattatore e proposta, AC07-01/05/06, domanda singola e al massimo un avviso. Il vincolo di lingua e le condizioni fuori profilo restano in C06-03, C07-03 e C07-04. |
 | [C07-03 · Vincoli semantici oltre lo schema](../../architecture/ai/43-low-level-design/07-contratti.md#c07-03) | [G07](componenti.md#g07) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. [Delega Home](#regia-profili) su costituenti mascherati. Restano le formulazioni libere e le condizioni composte oltre la copertura provata. [Regia ed eccezioni](#regia-eccezioni) · Verifica dei gruppi indipendente dalle etichette del modello e controllo dell’orientamento della relazione. [Validità per dimensione](#regia-validita) · Una validità nella stessa dichiarazione o due dichiarazioni con legame orientato. Verifica delle ancore per dimensione. [Interpretazione personale](#regia-significato) · Relazione di rettifica. |
-| [C07-04 · Costruzione della richiesta interna](../../architecture/ai/43-low-level-design/07-contratti.md#c07-04) | [G07](componenti.md#g07) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. [Delega Home](#regia-profili) su costituenti mascherati. Restano le formulazioni libere e le condizioni composte oltre la copertura provata. |
+| [C07-04 · Costruzione della richiesta interna](../../architecture/ai/43-low-level-design/07-contratti.md#c07-04) | [G07](componenti.md#g07) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. [Delega Home](#regia-profili) su costituenti mascherati. Restano le formulazioni libere e le condizioni composte oltre la copertura provata. [Interpretazione personale](#regia-significato) · Domanda autonoma e ritiro dell’avviso. |
 | [C07-05 · Adattatore e controlli in ordine](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-05) | [G08](componenti.md#g08) | IN PROGRESS | [B03](#esito-b03) · Proposte locali, contratto e semantica separati. Gateway Home in [B04](#esito-b04). [B11](#esito-b11) conferma l’istanza direttamente richiesta. [Delega Home](#regia-profili) su costituenti mascherati. Restano le formulazioni libere e le condizioni composte oltre la copertura provata. |
 | [C07-06 · Richieste di strumento e risultati fuori ordine](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-06) | [G27](componenti.md#g27) | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
 | [C07-07 · Comporre la risposta](../../architecture/ai/43-low-level-design/07-esecuzione.md#c07-07) | [G06](componenti.md#g06) | IN PROGRESS | [B03](#esito-b03) · Ricevute e calendario sintetici. Prove locali [B07](#centro-notifiche). Vedi [limiti del percorso C](verifiche.md#percorsi-b14). |
@@ -2930,7 +3008,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C09-01 · Separare le decisioni](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-01) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · Dichiarazione, conferma e riuso per turno distinti. Restano lavorazioni differite e altre modalità di conservazione. |
+| [C09-01 · Separare le decisioni](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-01) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · Dichiarazione, conferma e riuso per turno distinti. Restano lavorazioni differite e altre modalità di conservazione. [Interpretazione personale](#regia-significato) · Separazione delle circostanze temporanee. |
 | [C09-02 · Da testo libero a candidato verificabile](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-02) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [H09](#memoria-h09) · [memory_claim_v1](#regia-profili) in UAT per preferenze dirette, con riscontro della fonte e nuova verifica presso il titolare. Per gli orari il titolare rilegge l’intero turno di origine. Restano famiglie e forme linguistiche ulteriori. [Regia ed eccezioni](#regia-eccezioni) · Preferenza ed eccezione settimanale con controllo della direttiva per gruppo. [Validità per dimensione](#regia-validita) · Minuti e fascia nella settimana, decorrenza singola e validità del gruppo. [Interpretazione personale](#regia-significato) · Adozione unica dei valori corretti. |
 | [C09-03 · Ammissione per famiglia](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-03) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [H09](#memoria-h09) · Conoscenza della persona separata dalle sintesi. Orari personali per tipo e condizione, regole di attività e controlli sugli acquisti. Combinazioni non autorizzate escluse. Restano ammissione generale e trattamento specialistico. |
 | [C09-04 · Quando chiedere e come rispondere](../../architecture/ai/43-low-level-design/09-ammissione.md#c09-04) | [G17](componenti.md#g17) · [G18](componenti.md#g18) | IN PROGRESS | [H08 ↔ H09](#prove-ponte-memoria) · [Dichiarazioni dirette](#memoria-discreta), omonimi e riscontro dopo riinvio. Conferma per nuove deduzioni e rimozioni. Altri ambiti da qualificare. |
