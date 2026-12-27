@@ -636,3 +636,121 @@ def test_english_instructions_preserve_source_and_reject_locale_rebinding(profil
             )
     with pytest.raises(ProposalError, match="exposure"):
         prepare_view(replace(original, locale=""), profile, uuid4(), LIMITS, allowed=True)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_masked_exception_has_native_meaning_and_exact_claim_ownership(language: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.memory.admission import ActivityClaim
+
+    it = language == "it"
+    verb, prep = ("Preferisco", "per") if it else ("I prefer", "for")
+    periods = (
+        ("la mattina", "nel pomeriggio", "la sera")
+        if it
+        else ("in the morning", "in the afternoon", "in the evening")
+    )
+    validity = "Questa settimana però preferisco" if it else "This week however I prefer"
+    for i, period in enumerate(periods):
+        extra = periods[(i + 1) % 3]
+        title = ("Pittura 3D", "Caffè e tè", "Trail running")[i]
+        minutes = (1, 53, 1440)[i]
+        amount = f"{minutes} " + ("minuti" if it else "minutes")
+        for fields in (period, f"{amount} {period}", f"{period} {prep} {amount}"):
+            t = replace(
+                intake(f"  {verb} {fields} {prep} {title}. {validity} {extra}."), locale=language
+            )
+            p = build(t)
+            assert p
+            assert p.profile is Profile.MEMORY
+            wire = p.payload("selected")
+            parts = json.loads(wire)["segments"]
+            for secret in (title, period, extra, str(minutes)):
+                assert all(secret not in part["text"] for part in parts)
+            anchors = [
+                {"segment": s["segment"], "role": x.role, "quote": s["text"]}
+                for s, x in zip(parts, p.pieces, strict=True)
+            ]
+            assert [a["role"] for a in anchors[-3:]] == ["validity", "attitude", "period"]
+            main = {
+                "kind": "preference",
+                "act": "declare",
+                "local": "xyz",
+                "anchors": anchors[:-3][::-1],
+            }
+            ex = {"kind": "preference", "act": "declare", "local": "base", "anchors": anchors[-3:]}
+            edge = {"from": "base", "to": "xyz", "relation": "exception_to"}
+            body = {"profile": p.profile, "claims": [ex, main], "links": [edge]}
+            result = p.verify(uuid7(), "selected", json.dumps(body), 10)
+            delivered = result.for_owner(t.bind_new_turn(t.branch, 2))
+            native = (
+                ("Per " + title + " preferisco " if it else "For " + title + " I prefer ")
+                + fields
+                + ". "
+                + validity
+                + " "
+                + extra
+            )
+            expected = ActivityClaim.from_source(
+                replace(intake(native), locale=language, accepted=t.accepted)
+            )
+            assert expected
+            assert ActivityClaim.from_source(delivered) == expected
+            for bad in (
+                dict(body, links=[]),
+                dict(body, links=[{"from": "xyz", "to": "base", "relation": "exception_to"}]),
+                dict(body, links=[dict(edge, relation="corrects")]),
+                dict(body, claims=[dict(ex, act="remember"), main]),
+                dict(body, claims=[dict(ex, kind="episode"), main]),
+                dict(
+                    body, claims=[dict(ex, anchors=anchors[-2:]), dict(main, anchors=anchors[:-2])]
+                ),
+                dict(body, claims=[dict(main, anchors=anchors)], links=[]),
+            ):
+                with pytest.raises(ProposalError):
+                    p.verify(uuid7(), "selected", json.dumps(bad), 10)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Preferisco 25 minuti per Ukulele",
+        "Trova 45 minuti di fila domani dalle 15 alle 18",
+        "Puoi spostare soltanto Restauro del 2090-03-07 alle 14:30?",
+    ],
+)
+def test_projection_requires_original_direct_segmentation(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    t = intake(text)
+    p = build(t)
+    assert p
+    for invalid in (
+        replace(t, revision=3),
+        replace(t, segments=(replace(t.segments[0], ref="wrong"),)),
+        replace(t, segments=(replace(t.segments[0], start=3),)),
+    ):
+        assert build(invalid) is None
+    with pytest.raises(ProposalError):
+        replace(p, pieces=(replace(p.pieces[0], public="private"), *p.pieces[1:])).payload("route")
+    assert restricted(intake("Ho una richiesta. " + text + " Se possibile."))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Preferisco la sera per Nuoto. Questa settimana preferisco la mattina se non piove.",
+        "I prefer evenings for Running. This week I prefer mornings. Do not save this.",
+        "Preferisco la sera per Acquerello. Questa settimana non preferisco la mattina.",
+        "Preferisco la sera per Acquerello. Questa settimana preferisco la mattina?",
+        "Preferisco la sera per Acquerello. Questa settimana preferisco la mattina per Musica",
+        "I prefer 35 minutes for Design. This week I prefer mornings",
+        "I prefer mornings for Running. This week I prefer evenings unless late",
+        "Preferisco 35 minuti la mattina per Nuoto. Questa settimana preferisco 60 minuti",
+    ],
+)
+def test_linked_memory_never_invents_missing_scope(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    assert not build(intake(text))
+    assert restricted(intake(text))

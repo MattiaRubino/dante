@@ -43,6 +43,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
             "availability-en",
             "move-en",
             "memory-en",
+            "exception",
+            "exception-en",
         ),
         default="color",
         help="Select the single fixed probe for the optional paid run.",

@@ -56,6 +56,8 @@ class Projection:
         )
 
     def payload(self, digest: str) -> str:
+        if build(self.turn) != self:
+            raise ProposalError("stale")
         view = prepare_view(
             self.masked(),
             self.profile,
@@ -99,29 +101,34 @@ class Verified:
     def require_coverage(self) -> None:
         p = self.projection
         c = self.candidate
-        if build(p.turn) != p or c.intake != p.masked() or c.profile != p.profile or c.relations:
+        if build(p.turn) != p or c.intake != p.masked() or c.profile != p.profile:
             raise ProposalError("stale")
-        local = ""
-        if p.profile is Profile.MEMORY:
-            if len(c.claims) != 1 or c.claims[0][1:] != ("preference", "declare"):
-                raise ProposalError("claim")
-            local = c.claims[0][0]
         expected = tuple(zip(c.intake.segments, p.pieces, strict=True))
         # A missing, independently delimited preview can only narrow authority.
-        # Recover it from the original text, never from a conflicting anchor.
         if p.profile is Profile.MOVE and len(c.anchors) + 1 == len(expected):
             expected = tuple((s, x) for s, x in expected if x.role != "preview_only")
         if len(expected) != len(c.anchors):
             raise ProposalError("cardinality")
+        # Model-local labels are opaque. Resolve them by the exact original
+        # segment groups, independent of claim, anchor or link order.
+        labels: dict[str, str] = {}
         for a, (s, x) in zip(c.anchors, expected, strict=True):
-            if (a.segment, a.start, a.quote, a.role, a.scope) != (
-                s.ref,
-                x.start,
-                x.public,
-                x.role,
-                local or x.scope,
-            ):
+            if (a.segment, a.start, a.quote, a.role) != (s.ref, x.start, x.public, x.role):
                 raise ProposalError("semantic_coverage")
+            if p.profile is Profile.MEMORY:
+                if labels.setdefault(x.scope, a.scope) != a.scope:
+                    raise ProposalError("semantic_coverage")
+            elif a.scope != x.scope:
+                raise ProposalError("semantic_coverage")
+        if (
+            len(c.claims) != len(labels)
+            or set(c.claims) != {(label, "preference", "declare") for label in labels.values()}
+            or len(set(labels.values())) != len(labels)
+        ):
+            raise ProposalError("claim")
+        links = ((labels["weekly"], labels["base"], "exception_to"),) if "weekly" in labels else ()
+        if c.relations != links:
+            raise ProposalError("relation")
 
     def for_owner(self, source: Intake) -> Intake:
         self.require_coverage()
@@ -164,14 +171,24 @@ _MOVE = re.compile(
     rf"(?P<move>{_REQUEST}(?:sposta(?:re)?|move|reschedule|riprogramma(?:re)?)) (?P<one_occurrence>solo|soltanto|only|just) (?P<target>{_NAME} (?:del|il|on) (?:\d{{4}}-\d\d-\d\d|oggi|domani|today|tomorrow)) (?P<new_start>(?:alle|to|at) {_CLOCK})(?:,? (?P<only_if_free>se c[\u2019']è ancora spazio|if (?:still )?free))?",
     re.I,
 )
-_PREFERENCE = re.compile(
-    rf"(?P<attitude>preferisco|i (?:always )?prefer) (?:(?P<duration>\d{{1,4}} (?:minuti|minutes|min)) )?(?:(?P<period>al mattino|la mattina|di mattina|nel pomeriggio|al pomeriggio|la sera|di sera|in the (?:morning|afternoon|evening)|mornings|evenings) )?(?:per|for) (?P<target>{_NAME})",
-    re.I,
+_ATTITUDE = r"(?P<attitude>preferisco|i (?:always )?prefer|la mia preferenza è|my preference is)"
+_AMOUNT = r"(?P<duration>(?:[0-9]{1,4} (?:minuti|minutes|min)|mezz['\u2019]ora|half an hour|un['\u2019]ora|an hour))"
+_PERIOD = r"(?P<period>al mattino|la mattina|di mattina|nel pomeriggio|al pomeriggio|la sera|di sera|in the (?:morning|afternoon|evening)|mornings|afternoons|evenings)"
+_WEEK = r"(?P<validity>questa settimana(?: però)?|this week(?: however)?)"
+_PREFERENCES = tuple(
+    re.compile(rf"{_ATTITUDE} {order} (?:per|for) (?P<target>{_NAME})", re.I)
+    for order in (
+        rf"{_AMOUNT}(?: {_PERIOD})?",
+        rf"{_PERIOD}(?: (?:per |for )?{_AMOUNT})?",
+    )
 )
+_EXCEPTION = re.compile(rf"{_WEEK} (?P<attitude>preferisco|i prefer) {_PERIOD}", re.I)
+_PREFERENCE_START = re.compile(rf"{_ATTITUDE} (?:{_PERIOD}\b|{_AMOUNT}\b|[0-9])", re.I)
 _MASK = {
     "day": "[day]",
     "duration": "[amount] minutes",
     "period": "[time of day]",
+    "validity": "[temporary validity]",
     "window_start": "from [time]",
     "window_end": "until [time]",
     "new_start": "to [time]",
@@ -198,16 +215,50 @@ def _question(text: str, start: int) -> list[Piece]:
     ]
 
 
+def _preference(
+    text: str, start: int, tail: list[Segment], it: bool
+) -> tuple[list[Piece], str] | None:
+    if len(tail) > 1:
+        return None
+    match = next((m for pattern in _PREFERENCES if (m := pattern.fullmatch(text))), None)
+    if not match or qualified(match["target"]):
+        return None
+    pieces = _pieces(match, start, "base")
+    canonical = " ".join(
+        x
+        for x in (
+            "Per" if it else "For",
+            match["target"],
+            "preferisco" if it else "I prefer",
+            match["duration"],
+            match["period"],
+        )
+        if x
+    )
+    if tail:
+        # A weekly exception needs a base of the same dimension. A second
+        # target, unconsumed qualifier or change of act is never implicit.
+        s = tail[0]
+        clause = s.text.strip(" \t\r\n.!;")
+        extra = _EXCEPTION.fullmatch(clause)
+        if not extra or not match["period"]:
+            return None
+        pieces.extend(_pieces(extra, s.start + s.text.find(clause), "weekly"))
+        canonical += ". " + clause
+    return sorted(pieces, key=lambda p: p.start), canonical
+
+
 def restricted(t: Intake) -> bool:
     """An incomplete structured request must not fall through to a raw dialogue.
 
     These are negative routing hints only. They neither select an operation nor
     authorize the partial reading of a condition.
     """
-    if not t.segments or t.segments[0].mode is not Mode.DIRECT:
-        return False
-    text = t.segments[0].text.strip()
-    if _MOVE.match(text) or _PREFERENCE.match(text):
+    return any(s.mode is Mode.DIRECT and _restricted_clause(s.text.strip()) for s in t.segments)
+
+
+def _restricted_clause(text: str) -> bool:
+    if _MOVE.match(text) or _PREFERENCE_START.match(text):
         return True
     hints = {
         name for rule in _QUERY if rule.search(text.rstrip(".?!;")) for name in rule.groupindex
@@ -216,7 +267,19 @@ def restricted(t: Intake) -> bool:
 
 
 def build(t: Intake) -> Projection | None:
-    if not t.segments or any(s.mode is not Mode.DIRECT for s in t.segments):
+    if (
+        not t.segments
+        or type(t.revision) is not int
+        or any(
+            s.mode is not Mode.DIRECT or type(s.start) is not int or type(s.revision) is not int
+            for s in t.segments
+        )
+    ):
+        return None
+    try:
+        if _rebuild(t, t.text, t.revision) != t:
+            return None
+    except ValueError, KeyError:
         return None
     first, *tail = t.segments
     text = first.text.strip(" \t\r\n.?!;")
@@ -253,22 +316,10 @@ def build(t: Intake) -> Projection | None:
             (native._PREVIEW, "change"),
             (native._FOLLOW, "followup"),
         )
-    elif not tail and "?" not in t.text and (pref := _PREFERENCE.fullmatch(text)):
-        if qualified(pref["target"]) or not (pref["duration"] or pref["period"]):
-            return None
+    elif "?" not in t.text and (pref := _preference(text, start, tail, it)):
         profile = Profile.MEMORY
-        pieces = _pieces(pref, start, "")
-        canonical = " ".join(
-            x
-            for x in (
-                "Per" if it else "For",
-                pref["target"],
-                "preferisco" if it else "I prefer",
-                pref["duration"],
-                pref["period"],
-            )
-            if x
-        )
+        pieces, canonical = pref
+        tail = []
         guards = ()
     else:
         return None
@@ -283,7 +334,7 @@ def build(t: Intake) -> Projection | None:
             return None
     if any(t.text[x.start : x.start + len(x.literal)] != x.literal for x in pieces):
         return None
-    if len({x.role for x in pieces}) != len(pieces):
+    if len({(x.scope, x.role) for x in pieces}) != len(pieces):
         return None
     rebuilt = _rebuild(t, canonical, t.revision)
     if profile is Profile.MOVE and not native.instance_request(rebuilt):

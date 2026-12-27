@@ -27,6 +27,10 @@ MEMORY = StructuredOutputContract(
 )
 
 
+def profile_validator(profile: Profile) -> str:
+    return "linked-anchors-v2" if profile is Profile.MEMORY else "anchors-v1"
+
+
 def contract(profile: Profile) -> StructuredOutputContract:
     match profile:
         case Profile.AVAILABILITY:

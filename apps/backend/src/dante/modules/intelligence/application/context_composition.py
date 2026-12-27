@@ -14,7 +14,7 @@ from ..contracts.retrieval import RetrievalPlan
 from .conversation import Selection
 from .dialogue import Turn
 from .gateway import Manifest
-from .interpretation_profiles import Profile, response_format
+from .interpretation_profiles import Profile, profile_validator, response_format
 
 
 @dataclass(frozen=True, slots=True)
@@ -324,7 +324,7 @@ class Composition:
                 len(self.fragments) != 1
                 or self.selection.refs
                 or self.selection.pairs
-                or profile.validator != "anchors-v1"
+                or profile.validator != profile_validator(Profile(p.purpose))
             ):
                 return None
             output_mode = p.purpose

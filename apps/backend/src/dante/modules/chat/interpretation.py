@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence import home_gateway as gateway
 from dante.modules.intelligence.application.interpretation_profiles import Profile
-from dante.modules.intelligence.application.interpretation_routes import Projection, build
+from dante.modules.intelligence.application.interpretation_routes import Projection
 from dante.modules.intelligence.application.turn_graph import prepare
 from dante.modules.intelligence.application.turn_policy import instance_request
 from dante.modules.memory import declarations
@@ -79,9 +79,12 @@ class Pending:
             or row.quote_ref
             or row.quotation
             or t.zone != self.ctx.effective_zone_id
-            or build(t) != p
-            or p.payload(self.digest) != payload
         ):
+            return None
+        try:
+            if p.payload(self.digest) != payload:
+                return None
+        except ValueError:
             return None
         owner = await db.scalar(
             select(Owner)

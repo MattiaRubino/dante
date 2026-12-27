@@ -17,7 +17,11 @@ from dante.modules.intelligence.adapters.outbound.model.pricing import ENDPOINT,
 from dante.modules.intelligence.application.attempts import NANO as NANO
 from dante.modules.intelligence.application.attempts import Tariff
 from dante.modules.intelligence.application.interpretation import instructions
-from dante.modules.intelligence.application.interpretation_profiles import Profile, response_format
+from dante.modules.intelligence.application.interpretation_profiles import (
+    Profile,
+    profile_validator,
+    response_format,
+)
 from dante.modules.intelligence.contracts.bounded_json import decode
 from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
@@ -54,7 +58,7 @@ def profile_prompt(profile: Profile, language: str) -> str:
     rules = {
         Profile.AVAILABILITY: "Use query for ask, day, duration, continuous, window_start, window_end. Use both for forbid_move. Use watch for the monitoring condition, recheck, publish, at_most_one, private_panel and before.",
         Profile.MOVE: "In input order, give each whole segment its own part. Use role move for a rescheduling request including a modal verb. An isolated word expressing exclusivity before the dated target has role one_occurrence. The entire placeholder [activity] has role target. The destination including its preposition has role new_start. For all these roles and for preview_only, only_if_free and protect_series set applies_to to change. Only panel_after_success uses followup. Never infer a preview or confirmation.",
-        Profile.MEMORY: "Use one preference claim for an explicit preference, act declare unless explicitly told to remember. Use attitude for preference verbs, target for the activity, duration for an amount of minutes, period for a time of day. No links for a single claim.",
+        Profile.MEMORY: "Use kind preference and act declare for each direct preference. Use attitude for preference verbs, target for [activity], duration for [amount] minutes, period for [time of day]. If [temporary validity] occurs, it starts a separate temporary preference for the same target. Use role validity for that segment. Put it and all following segments in the second claim only. Link from the temporary claim to the original claim with exception_to. Otherwise return one claim and no links.",
     }
     return (
         instructions(profile, language)
@@ -67,7 +71,8 @@ def profile_prompt(profile: Profile, language: str) -> str:
 
 
 def profile_policy(profile: Profile, language: str) -> str:
-    return f"home-interpret-{profile.value}-{language}-{4 if profile is Profile.MOVE else 2}"
+    version = {Profile.MOVE: 4, Profile.AVAILABILITY: 2, Profile.MEMORY: 3}[profile]
+    return f"home-interpret-{profile.value}-{language}-{version}"
 
 
 @lru_cache(maxsize=12)
@@ -172,7 +177,7 @@ def snapshot(role: str, profile: Profile | None = None, language: str = "") -> R
             "policy": revision,
             "language": language,
             "invocations": "1",
-            "validator": "anchors-v1",
+            "validator": profile_validator(profile),
             "output": profile.value,
             "history": "current-only",
             "schema": sha256(schema).hexdigest(),

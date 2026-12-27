@@ -19,7 +19,7 @@ from .application.dialogue import Access, Dialogue, Limits
 from .application.dispatch import Check, Coverage, Option, Policy, Request, Task
 from .application.gateway import Mandate, Manifest
 from .application.intent import coverage, safe_answer
-from .application.interpretation_profiles import Profile
+from .application.interpretation_profiles import Profile, profile_validator
 from .application.model_access import ModelAccessRuntime
 from .application.strategy import dialogue_policy
 from .contracts.model_access import (
@@ -98,7 +98,7 @@ def interpretation(profile: Profile, language: str) -> Manifest:
         purpose=profile.value,
         data_class="masked-constituents-v1",
         instructions=home.profile_prompt(profile, language),
-        validator="anchors-v1",
+        validator=profile_validator(profile),
         output_profile=profile.value,
         history="current-only",
     )
@@ -374,6 +374,8 @@ _HISTORICAL = {
 
 
 _PREVIOUS_INTERPRETERS = {
+    "5f13b64f2dbe2a2326278989fce85262d53458a214bdab5851d0cfc9004c3e86": "home-interpret-memory_claim_v1-it-2",
+    "0ecc98275b584d049a8a22afc29bc41fd084723a0c0883dd96de8d53bc830756": "home-interpret-memory_claim_v1-en-2",
     "317507e4d9b9b9075f27e77973dae950f1f38817008c317500059d06c142f35f": "home-interpret-single_move_interpretation_v1-it-3",
     "665952d469590d37095d10ff5159b50c5bebe7e4b6b788784b88285d07c0fe3b": "home-interpret-single_move_interpretation_v1-en-3",
     "db4b2448560e95ba66bd1f387fcf635d2822480ab31181aa84a1dcbfefad28a4": "home-interpret-availability_watch_v1-it-1",
