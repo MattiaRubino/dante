@@ -317,7 +317,7 @@ async def admit(
     reason_for = None
     previous_detail = None
     deferred_agenda = False
-    declaration_revision = None
+    habit_basis = None
     daily_generation = None
     summary_key = None
     course = None
@@ -531,7 +531,11 @@ async def admit(
         and q.parent
         and q.parent == q.head
         and not (q.source or q.excerpt or q.quote or q.presentation_ref)
-        and (series_reason.requested(q.question) or preference_reason.requested(q.question))
+        and (
+            series_reason.requested(q.question)
+            or preference_reason.requested(q.question)
+            or personal.reason_requested(q.question)
+        )
     ):
         state = await db.scalar(
             select(Turn.presentation_state).where(
@@ -542,8 +546,10 @@ async def admit(
             )
         )
         previous_display = presentation.stored(state)
-        if previous_display.slot_proof or (
-            previous_display.preference_proof and preference_reason.requested(q.question)
+        if (
+            previous_display.slot_proof
+            or (previous_display.preference_proof and preference_reason.requested(q.question))
+            or (previous_display.habit_basis and personal.reason_requested(q.question))
         ):
             # Keep even a stale or withdrawn explanation out of dialogue and extraction.
             route = "slot_reason"
@@ -834,13 +840,14 @@ async def admit(
                 q.language == "it",
                 q.question,
                 parent,
+                view,
             )
             if stamp == "register":
                 save_declaration = True
             elif isinstance(stamp, int):
                 daily_generation = stamp
             else:
-                declaration_revision = stamp
+                habit_basis = stamp
             reply = Reply(answer)
         elif summary:
             async with private_read(db, view, idle, turn, ReadOperation.HISTORY):
@@ -1219,7 +1226,7 @@ async def admit(
         slot_proof=reply.slot_proof if reply else None,
         preference_proof=reply.preference_proof if reply else None,
         reason_for=reason_for,
-        declaration_revision=declaration_revision,
+        habit_basis=habit_basis,
         daily_generation=daily_generation,
         lists=plan.lists if isinstance(plan, ListQuestion) and view else None,
     )
@@ -1248,7 +1255,7 @@ async def admit(
             or display.preference_proof
             or display.reason_for
             or display.summary_excluded
-            or display.declaration_revision
+            or display.habit_basis
             or display.daily_generation
             else None
         ),

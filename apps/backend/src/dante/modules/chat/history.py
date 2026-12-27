@@ -1,6 +1,7 @@
 """PostgreSQL projections. Traverse only references before loading a bounded page of text."""
 
 from datetime import UTC, datetime
+from time import perf_counter
 from uuid import UUID
 
 from sqlalchemy import select, text, update
@@ -19,6 +20,11 @@ from dante.modules.watches.authority import Authority, WorkError
 from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+from dante.platform.observability.metrics import (
+    EXPLANATION_TELEMETRY,
+    ExplanationFamily,
+    ExplanationTelemetry,
+)
 
 from . import (
     activity_time,
@@ -493,6 +499,8 @@ async def window(
             binding = presentation.stored(head.presentation_state)
             scope, month = binding.activity_time, binding.recorded_month
             if binding.reason_for and binding.reason_for == head.parent_ref == head.expected_head:
+                family = None
+                started = perf_counter()
                 async with private_read(db, ctx, idle, head.turn_ref, ReadOperation.HISTORY):
                     state = await db.scalar(
                         select(Turn.presentation_state).where(
@@ -508,7 +516,18 @@ async def window(
                         )
                     )
                     previous = presentation.stored(state)
-                    if previous.slot_proof and series_reason.requested(head.question):
+                    if previous.habit_basis:
+                        family = ExplanationFamily.HABIT
+                        brief = await personal.explain(
+                            db,
+                            ctx,
+                            binding.reason_for,
+                            previous.habit_basis,
+                            head.question,
+                            head.request_language == "it",
+                        )
+                    elif previous.slot_proof and series_reason.requested(head.question):
+                        family = ExplanationFamily.SERIES_SLOT
                         brief = await previous.slot_proof.project(
                             db,
                             ctx,
@@ -517,6 +536,7 @@ async def window(
                             head.request_language == "it",
                         )
                     elif previous.preference_proof:
+                        family = ExplanationFamily.PREFERENCE
                         brief = await previous.preference_proof.project(
                             db,
                             ctx,
@@ -526,6 +546,11 @@ async def window(
                             head.question,
                             at=previous.slot_proof.start if previous.slot_proof else None,
                         )
+                telemetry = db.info.get(EXPLANATION_TELEMETRY)
+                if family and isinstance(telemetry, ExplanationTelemetry):
+                    telemetry.record(
+                        family, bool(brief and brief != head.answer), perf_counter() - started
+                    )
             elif bool(scope) != bool(month):
                 async with private_read(
                     db, ctx, idle, head.turn_ref, ReadOperation.SESSIONS

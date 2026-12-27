@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -94,6 +94,7 @@ async def handle(
     it: bool,
     question: str,
     parent: Turn | None,
+    ctx: DanteContext,
 ) -> tuple[str, UUID | int | Literal["register"] | None]:
     def say(italian: str, english: str) -> tuple[str, None]:
         return (italian if it else english), None
@@ -165,7 +166,8 @@ async def handle(
     enabled = not policy.excludes(request.habit)
     if request.kind == "recall":
         # Persist only a fallback. Resolve the permitted reference again at delivery.
-        return unknown(it, request.habit), owner.memory_revision if enabled else None
+        selection = await _select(db, ctx, owner, request, turn, policy) if enabled else None
+        return unknown(it, request.habit), selection.basis if selection else None
     if not enabled or not request.condition:
         return say(
             "L'informazione resta in questa chat. Puoi gestire il divieto in Profilo → Conoscenza personale.",
@@ -176,6 +178,103 @@ async def handle(
         "I'll use this time when relevant.",
     )
     return answer, "register"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _Selection:
+    times: dict[Situation, int]
+    basis: UUID
+
+
+async def _select(
+    db: AsyncSession,
+    ctx: DanteContext,
+    owner: Owner,
+    req: Request,
+    turn: UUID,
+    policy: declarations.Policy,
+) -> _Selection | None:
+    if policy.excludes(req.habit):
+        return None
+    selected: set[Situation] = set()
+    if req.condition:
+        selected.add(req.condition)
+    if req.weekday:
+        selected.add(req.weekday)
+    requested: set[Situation] = selected or (
+        {"usual", "office", "home"} if req.habit == "lunch" else {"usual"}
+    )
+    available = await habit_store.with_origin_state(db, owner, req.habit, requested)
+    # Do not silently drop a missing day or location from a joint question.
+    wanted = selected.copy()
+    if not selected and "usual" in available:
+        wanted.add("usual")
+    if not wanted and not selected and req.habit == "lunch":
+        wanted.update(("office", "home"))
+    if not wanted or not wanted.issubset(available):
+        return None
+    if len(wanted) > 1 and not policy.allows_joint_read(
+        tuple(available[k][0] for k in sorted(wanted))
+    ):
+        return None
+    times = {key: available[key][0].minute for key in wanted}
+    versions = tuple(
+        (key, row.entry_ref, row.revision, row.generation, row.semantic_version, linked)
+        for key in sorted(wanted)
+        for row, linked in (available[key],)
+    )
+    key_parts = (
+        "habit-read/v1",
+        ctx.principal.account_ref,
+        ctx.self_person_ref,
+        ctx.principal.auth_session_ref,
+        ctx.effective_zone_id,
+        req.habit,
+        req.condition,
+        req.weekday,
+        versions,
+    )
+    return _Selection(times, uuid5(turn, repr(key_parts)))
+
+
+_CLOCK_REASON = re.compile(
+    r"(?:perch[éeè]|come mai|per quale motivo|why)"
+    r"(?: (?:alle |at )?(?P<hour>[01]?[0-9]|2[0-3])[:.](?P<minute>[0-5][0-9]))?"
+)
+
+
+def reason_requested(text: str) -> bool:
+    return bool(_CLOCK_REASON.fullmatch(normalized(text)))
+
+
+async def explain(
+    db: AsyncSession, ctx: DanteContext, turn: UUID, basis: UUID, question: str, it: bool
+) -> str | None:
+    """Only for a direct, authorized parent in the current branch."""
+    match = _CLOCK_REASON.fullmatch(normalized(question))
+    if not match:
+        return None
+    parent = await db.get(Turn, turn)
+    if not parent:
+        return None
+    req = recognize(parent.question)
+    if (
+        not req
+        or req.kind != "recall"
+        or parent.answer != unknown(parent.request_language == "it", req.habit)
+    ):
+        return None
+    owner = await locked(db, ctx)
+    selected = await _select(db, ctx, owner, req, turn, await declarations.load(db, owner))
+    if not selected or selected.basis != basis or len(set(selected.times.values())) != 1:
+        return None
+    if match["hour"] and int(match["hour"]) * 60 + int(match["minute"]) != next(
+        iter(selected.times.values())
+    ):
+        return None
+    return _render(
+        Request("recall", req.condition, req.habit, weekday=req.weekday), selected.times, it
+    )
 
 
 async def project(
@@ -198,35 +297,19 @@ async def project(
     if not req or req.kind != "recall" or head.answer != unknown(it, req.habit):
         return None
     await db.refresh(head, ["presentation_state"])
-    stamp = presentation.stored(head.presentation_state).declaration_revision
-    if not stamp:
+    binding = presentation.stored(head.presentation_state)
+    if not (binding.habit_basis or binding.declaration_revision):
         return None
     owner = await locked(db, ctx)
-    if owner.memory_revision != stamp:
+    if not binding.habit_basis and owner.memory_revision != binding.declaration_revision:
         return None
-    policy = await declarations.load(db, owner)
-    if policy.excludes(req.habit):
+    selected = await _select(db, ctx, owner, req, head.turn_ref, await declarations.load(db, owner))
+    if not selected or (binding.habit_basis and selected.basis != binding.habit_basis):
         return None
-    selected: set[Situation] = set()
-    if req.condition:
-        selected.add(req.condition)
-    if req.weekday:
-        selected.add(req.weekday)
-    requested: set[Situation] = selected or (
-        {"usual", "office", "home"} if req.habit == "lunch" else {"usual"}
-    )
-    available = {p.condition: p for p in await habit_store.current(db, owner, req.habit, requested)}
-    # Do not silently drop a missing day or location from a joint question.
-    wanted = selected.copy()
-    if not selected and "usual" in available:
-        wanted.add("usual")
-    if not wanted and not selected and req.habit == "lunch":
-        wanted.update(("office", "home"))
-    if not wanted or not wanted.issubset(available):
-        return None
-    if len(wanted) > 1 and not policy.allows_joint_read(tuple(available[k] for k in wanted)):
-        return None
-    times = {key: available[key].minute for key in wanted}
+    return _render(req, selected.times, it)
+
+
+def _render(req: Request, times: dict[Situation, int], it: bool) -> str | None:
     if len(set(times.values())) != 1:
         if not req.weekday:
             return None

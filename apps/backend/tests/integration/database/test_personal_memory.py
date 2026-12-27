@@ -9943,3 +9943,207 @@ async def test_preference_reason_uses_only_the_decisive_version(
     )
     assert await last(period_chat) == fallback
     assert not (await view(s, at=datetime.now(UTC))).entries
+
+
+async def test_recovery_replays_only_confirmed_personal_preference_erasure(scene: Scenario) -> None:
+    from dante.modules.memory.recovery import Recovery, Withdrawal, reconcile
+
+    s = scene
+    now = datetime.now(UTC)
+    first = activity(s, "Legatoria")
+    other = activity(s, "Restauro")
+    routine = await _existing_series(s, event=False, title="Schizzi")
+    event = await _existing_series(s, event=True, title="Quartetto", start="2090-05-04")
+    for title in ("Legatoria", "Restauro", "la routine Schizzi", "l'evento ricorrente Quartetto"):
+        await _save_time(s, f"Per {title} preferisco 47 minuti la mattina", uuid7())
+
+    async def attestation() -> Checkpoint:
+        async with s.factory.begin() as db:
+            current = await locked(db, s.ctx)
+            return Checkpoint(
+                current.account_ref,
+                current.self_person_ref,
+                current.memory_generation,
+                current.memory_revision,
+                "COMMITTED",
+                await manifest(db, s.ctx),
+            )
+
+    base = await attestation()
+    assert {e.target for e in (await view(s, at=datetime.now(UTC))).entries} == {
+        first,
+        other,
+        routine,
+        event,
+    }
+    async with _physical_copy(s) as replica:
+        before = base
+        remaining = {first, other, routine, event}
+        for target, kind in ((routine, "routine"), (event, "event"), (first, None), (None, None)):
+            cmd = MemoryChange.model_validate(
+                {
+                    "action": "FORGET" if target else "FORGET_ALL",
+                    "target": target,
+                    "series": kind,
+                    "zone": ZONE,
+                    "request": uuid7(),
+                    "expected": before.revision,
+                    "confirm_erasure": True,
+                }
+            )
+            removed = await issue(s, cmd, now)
+            assert removed.applied
+            latest = await attestation()
+            assert latest.generation == before.generation + 1
+            if target:
+                remaining.remove(target)
+            else:
+                remaining.clear()
+            with pytest.raises(MemoryConflictError):
+                Withdrawal(cmd.model_copy(update={"confirm_erasure": False}), removed.applied, now)
+            with pytest.raises(MemoryConflictError):
+                Withdrawal(
+                    edit(other, before.revision, duration(20)).model_copy(
+                        update={"confirm_erasure": True}
+                    ),
+                    removed.applied,
+                    now,
+                )
+            withdrawal = Withdrawal(cmd, removed.applied, now)
+            proof = Recovery(before, latest, (withdrawal,))
+            async with replica.session_factory.begin() as db:
+                invalid = replace(proof, latest=replace(latest, manifest=before.manifest))
+                with pytest.raises(MemoryConflictError):
+                    await reconcile(
+                        db, s.ctx, authority=iter((invalid, invalid)).__next__, now=now, limit=1
+                    )
+                assert await manifest(db, s.ctx) == before.manifest
+            for _ in range(2):
+                async with replica.session_factory.begin() as db:
+                    await reconcile(
+                        db, s.ctx, authority=iter((proof, proof)).__next__, now=now, limit=1
+                    )
+                    assert await manifest(db, s.ctx) == latest.manifest
+                    current = await page(db, s.ctx, MemoryQuery(), datetime.now(UTC))
+                    assert {e.target for e in current.entries} == remaining
+            before = latest
+
+
+@pytest.mark.parametrize(
+    ("statement", "query", "why", "wrong", "replacement", "clock"),
+    [
+        (
+            "Ogni martedì alle 07:25 mi sveglio",
+            "Ogni martedì, quando mi sveglio?",
+            "Perché alle 7:25?",
+            "Perché alle 7:15?",
+            "Il martedì mi sveglio alle 7:15",
+            "07:25",
+        ),
+        (
+            "At 8:05 pm I have dinner every Sunday",
+            "Every Sunday, when do I have dinner?",
+            "Why 20:05?",
+            "Why 08:05?",
+            "I have dinner on Sundays at 7 pm",
+            "20:05",
+        ),
+        (
+            "In ufficio pranzo alle 13:05",
+            "Domani sarò in ufficio. Vorrei dipingere prima di pranzo",
+            "Perché?",
+            "Perché alle 13:30?",
+            "In ufficio pranzo alle 13:30",
+            "13:05",
+        ),
+    ],
+)
+async def test_habit_reason_is_bound_to_the_decisive_scope_and_version(
+    scene: Scenario, statement: str, query: str, why: str, wrong: str, replacement: str, clock: str
+) -> None:
+    from typing import override
+
+    from opentelemetry.metrics import NoOpMeter
+
+    from dante.platform.observability.metrics import (
+        EXPLANATION_TELEMETRY,
+        ExplanationFamily,
+        ExplanationTelemetry,
+    )
+
+    signals: list[tuple[ExplanationFamily, bool]] = []
+
+    class Recorded(ExplanationTelemetry):
+        @override
+        def record(self, family: ExplanationFamily, verified: bool, elapsed: float) -> None:
+            super().record(family, verified, elapsed)
+            signals.append((family, verified))
+
+    s = scene
+    other = await _second_session(s)
+    s.factory.configure(info={EXPLANATION_TELEMETRY: Recorded(NoOpMeter("test"))})
+    lang = "en" if why.startswith("Why") else "it"
+
+    async def send(key: UUID, text: str, parent: UUID | None = None) -> UUID:
+        q = ChatSend(
+            id=key,
+            request=uuid7(),
+            question=text,
+            parent=parent,
+            head=parent,
+            language="en" if lang == "en" else "it",
+        )
+        async with s.factory.begin() as db:
+            accepted, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert not accepted.timeline_changed
+            assert accepted.turn
+            return accepted.turn
+
+    async def shown(key: UUID, reader: Scenario = s) -> str:
+        async with reader.factory.begin() as db:
+            messages = await window(
+                db,
+                reader.ctx.principal.account_ref,
+                ChatWindow(id=key),
+                session=reader.ctx.principal.auth_session_ref,
+                ctx=reader.ctx,
+                idle=3600,
+            )
+            return messages.turns[-1].answer or ""
+
+    source, chat = uuid7(), uuid7()
+    await send(source, statement)
+    read = await send(chat, query)
+    assert clock in await shown(chat)
+    await send(uuid7(), "Di solito mi alzo alle 09:00")
+    assert clock in await shown(chat)
+    reason = await send(chat, why, read)
+    answer = await shown(chat)
+    assert clock in answer
+    assert "09:00" not in answer
+    assert "dipingere" not in answer
+    assert clock not in await shown(chat, other)
+    async with s.factory.begin() as db:
+        for turn in (read, reason):
+            row = await db.get(Turn, turn)
+            assert row
+            await db.refresh(row, ["presentation_state"])
+            assert clock not in (row.answer or "")
+            assert clock not in (row.presentation_state or "")
+    mismatched = uuid7()
+    basis = await send(mismatched, query)
+    await send(mismatched, wrong, basis)
+    assert "verif" in await shown(mismatched)
+    await _change_origin(s, source, "delete")
+    assert clock not in await shown(chat)
+    fresh = uuid7()
+    replay = await send(fresh, query)
+    assert clock in await shown(fresh)
+    await send(fresh, why, replay)
+    assert clock in await shown(fresh)
+    await send(uuid7(), replacement)
+    assert "verif" in await shown(fresh)
+    assert (ExplanationFamily.HABIT, True) in signals
+    assert (ExplanationFamily.HABIT, False) in signals
+    assert all(family is ExplanationFamily.HABIT for family, _ in signals)

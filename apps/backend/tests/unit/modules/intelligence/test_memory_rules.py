@@ -1680,3 +1680,43 @@ def test_inventory_uses_the_same_visible_revisions_as_the_decision(reverse: bool
         assert view.effective.values == values
         assert [f.generation for f in view.excluded.values()] == [7]
     assert not snapshot(history, START - DAY).fields
+
+
+@pytest.mark.parametrize(
+    ("verb", "english", "habit"),
+    [
+        ("mi alzo", "get up", "rise"),
+        ("mi sveglio", "wake up", "wake"),
+        ("faccio colazione", "have breakfast", "breakfast"),
+        ("pranzo", "have lunch", "lunch"),
+        ("ceno", "have dinner", "dinner"),
+        ("vado a letto", "go to bed", "bedtime"),
+    ],
+)
+def test_time_first_declarations_and_context_first_questions(
+    verb: str, english: str, habit: str
+) -> None:
+    for day, italian in habits.WEEKDAYS.items():
+        for text in (
+            f"Ogni {italian} alle 13:15 {verb}",
+            f"Every {day} at 1:15 pm I {english}",
+            f"Alle 13:15 {verb} ogni {italian}",
+            f"At 13:15 I {english} every {day}",
+        ):
+            parsed = habits.statement(text)
+            assert parsed
+            assert (parsed.habit, parsed.condition, parsed.minute) == (habit, day, 795)
+            assert not habits.statement_v1(text)
+            for extra in ("?", " se sono libero", " only if free", " e alle 17:00"):
+                assert not habits.statement(text + extra)
+        for query in (f"Ogni {italian}, a che ora {verb}?", f"Every {day}, when do I {english}?"):
+            found = habits.recall(query)
+            assert found
+            assert (found.habit, found.condition) == (habit, day)
+        for single in (
+            f"{italian} alle 13:15 {verb}",
+            f"On {day} at 13:15 I {english}",
+            f"Ogni {italian} alle 13:15 {verb} a casa",
+            f"Every {day} at 1 I {english}",
+        ):
+            assert habits.statement(single) is None

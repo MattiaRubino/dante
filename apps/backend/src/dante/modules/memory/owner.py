@@ -923,6 +923,26 @@ async def settings_receipt(
     return _verified_receipt(db, owner, prior, command, None, "SETTINGS", None)
 
 
+def restorable_erasure(command: MemoryChange) -> bool:
+    """Only complete settings withdrawals can be replayed against a quarantined copy."""
+    if not command.confirm_erasure:
+        return False
+    try:
+        # The recovery feed is an internal boundary too. Revalidate nested fields even
+        # for model_copy/model_construct inputs, before granting a historical revision.
+        checked = MemoryChange.model_validate(command.model_dump())
+    except ValueError:
+        return False
+    return checked == command and (
+        checked.action in {"FORGET", "FORGET_ALL"}
+        or (
+            checked.action == "DECLARATION"
+            and checked.control is not None
+            and checked.control.operation == "REMOVE"
+        )
+    )
+
+
 async def _apply(
     db: AsyncSession,
     ctx: DanteContext,
@@ -935,12 +955,7 @@ async def _apply(
     chat_control: bool = False,
 ) -> MemoryResult:
     if restored is not None and (
-        proposal is not None
-        or chat_control
-        or command.action != "DECLARATION"
-        or not command.confirm_erasure
-        or not command.control
-        or command.control.operation != "REMOVE"
+        proposal is not None or chat_control or not restorable_erasure(command)
     ):
         raise MemoryConflictError
     owner = await locked(db, ctx)

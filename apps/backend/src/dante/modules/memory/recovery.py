@@ -42,14 +42,7 @@ class Withdrawal:
             or self.revision.version != 7
             or self.recorded.utcoffset() is None
             or not change.confirm_erasure
-            or (
-                isinstance(change, MemoryChange)
-                and (
-                    change.action != "DECLARATION"
-                    or not change.control
-                    or change.control.operation != "REMOVE"
-                )
-            )
+            or (isinstance(change, MemoryChange) and not owner.restorable_erasure(change))
             or (
                 isinstance(change, health_permission.HealthPermissionChoice)
                 and change.decision != "revoke"

@@ -54,18 +54,29 @@ _VERBS: dict[str, Habit] = {
 _ACTION = "|".join(map(re.escape, _VERBS))
 
 
-def _statement_pattern(conditions: dict[str, Situation], *, live: bool) -> re.Pattern[str]:
+def _statement_pattern(
+    conditions: dict[str, Situation], *, live: bool, clock_first: bool = False
+) -> re.Pattern[str]:
     place = "|".join(map(re.escape, conditions))
     between = rf"(?:(?P<middle>{place}) )?" if live else ""
+    subject = (
+        r"(?P<subject>i )?(?P<before>always |usually |normally |di solito |normalmente )?"
+        rf"(?P<action>{_ACTION})"
+    )
+    clock = (
+        r"(?P<at>alle|all'|at) ?(?P<hour>[01]?[0-9]|2[0-3])(?:[:.](?P<minute>[0-5][0-9]))?"
+        r"(?P<period> am| pm)?"
+    )
+    body = (
+        clock + ",? " + subject + r"(?P<after> sempre| di solito| abitualmente)?"
+        if clock_first
+        else subject + r" (?P<after>sempre |di solito |abitualmente )?" + between + clock
+    )
     return re.compile(
         r"(?P<change>da questo mese |da oggi |from now on |starting this month )?"
         r"(?:(?P<leading>di solito|abitualmente|ogni giorno|ogni mattina|ogni sera|usually|every day),? )?"
         rf"(?:(?P<place>{place}),? )?"
-        r"(?P<subject>i )?(?P<before>always |usually |normally |di solito |normalmente )?"
-        rf"(?P<action>{_ACTION}) (?P<after>sempre |di solito |abitualmente )?"
-        rf"{between}(?P<at>alle|all'|at) ?(?P<hour>[01]?[0-9]|2[0-3])(?:[:.](?P<minute>[0-5][0-9]))?"
-        r"(?P<period> am| pm)?"
-        rf"(?: (?P<suffix>{place}|ogni giorno|every day))?"
+        rf"{body}(?: (?P<suffix>{place}|ogni giorno|every day))?"
         r"(?P<variable>, a casa dipende|, at home it depends)?"
     )
 
@@ -94,10 +105,12 @@ _RECURRING: dict[str, Weekday] = {
 _LOCATIONS = {key: scope for key, scope in _PLACES.items() if scope in ("office", "home")}
 _LIVE: dict[str, Situation] = {**_LOCATIONS, **_RECURRING}
 _LIVE_STATEMENT = _statement_pattern(_LIVE, live=True)
+_CLOCK_FIRST = _statement_pattern(_LIVE, live=True, clock_first=True)
 _DAY_NAMES = {name: day for day, name in WEEKDAYS.items()}
 _DAY = "|".join(map(re.escape, (*_RECURRING, *_DAY_NAMES)))
 _LOCATION = "|".join(map(re.escape, _LOCATIONS))
 _QUESTION = re.compile(
+    rf"(?:(?P<prefix>{_DAY}|{_LOCATION}),? )?"
     r"(?P<intro>a che ora|quando|when do i|what time do i) (?:di solito |usually )?"
     rf"(?P<action>{_ACTION})(?: (?:di solito|usually))?"
     rf"(?: (?P<first>{_DAY}|{_LOCATION}))?(?: (?P<second>{_DAY}|{_LOCATION}))?"
@@ -106,7 +119,7 @@ _QUESTION = re.compile(
 
 def statement(question: str) -> Statement | None:
     """Live intake may evolve independently of the pre-v5 pointer reader."""
-    return _statement(question, _LIVE_STATEMENT, _LIVE)
+    return _statement(question, _LIVE_STATEMENT, _LIVE) or _statement(question, _CLOCK_FIRST, _LIVE)
 
 
 def statement_v1(question: str) -> Statement | None:
@@ -139,7 +152,7 @@ def _statement(
     place = scopes[0] if scopes else None
     if (
         place in WEEKDAYS
-        and pattern is _LIVE_STATEMENT
+        and pattern is not _STATEMENT
         and (
             match["leading"] in {"ogni giorno", "ogni mattina", "ogni sera", "every day"}
             or match["suffix"] in {"every day", "ogni giorno"}
@@ -170,7 +183,7 @@ def _statement(
         habitual = any(match[key] for key in ("leading", "before", "after", "suffix"))
         # A bare first-person present can refer to today's plan. Require
         # explicit recurrence for meals and a precise clock for English.
-        if not habitual and habit not in {"rise", "wake", "bedtime"}:
+        if not habitual and (pattern is _CLOCK_FIRST or habit not in {"rise", "wake", "bedtime"}):
             return None
     if (match["leading"] == "ogni mattina" and not 6 <= hour < 12) or (
         match["leading"] == "ogni sera" and hour < 18
@@ -185,7 +198,7 @@ def recall(question: str) -> Question | None:
     match = _QUESTION.fullmatch(normalized(question))
     if not match:
         return None
-    scopes = [v for v in (match["first"], match["second"]) if v]
+    scopes = [v for v in (match["prefix"], match["first"], match["second"]) if v]
     places = [_LOCATIONS[v] for v in scopes if v in _LOCATIONS]
     days = [v for v in scopes if v not in _LOCATIONS]
     if len(places) > 1 or len(days) > 1:

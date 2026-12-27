@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
+from enum import Enum
 from time import perf_counter
 from typing import Literal
 
+from opentelemetry.context import Context, attach, detach
 from opentelemetry.metrics import Counter, Histogram, Meter, UpDownCounter
 from opentelemetry.trace import Span, SpanKind, Status, StatusCode, Tracer
 
@@ -225,3 +228,45 @@ class DatabaseTelemetry:
         attributes = {"dante.outcome": "success" if ready else "error"}
         self._readiness.add(1, attributes)
         self._readiness_duration.record(duration, attributes)
+
+
+EXPLANATION_TELEMETRY = "dante.personal.explanation"
+
+
+class ExplanationFamily(Enum):
+    HABIT = "habit"
+    PREFERENCE = "preference"
+    SERIES_SLOT = "series_slot"
+
+
+def _valid_observation(family: object, verified: object) -> bool:
+    return isinstance(family, ExplanationFamily) and type(verified) is bool
+
+
+class ExplanationTelemetry:
+    """One histogram supplies count and delay without individual generations or trace IDs."""
+
+    def __init__(self, meter: Meter) -> None:
+        self.duration = meter.create_histogram(
+            "dante.personal.explanation.duration",
+            unit="s",
+            description="Time to revalidate an authorized explanation, grouped by source family and version check.",
+        )
+
+    def record(self, family: ExplanationFamily, verified: bool, elapsed: float) -> None:
+        if not _valid_observation(family, verified):
+            return
+        # Empty explicit contexts can fall back to the ambient trace in the SDK.
+        # Detach only for this synchronous measurement, even when the exporter fails.
+        with suppress(Exception):
+            token = attach(Context())
+            try:
+                self.duration.record(
+                    elapsed,
+                    attributes={
+                        "family": family.value,
+                        "basis": "verified" if verified else "unavailable",
+                    },
+                )
+            finally:
+                detach(token)

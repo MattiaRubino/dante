@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid7
 
-from sqlalchemy import delete, insert, select, text, update
+from sqlalchemy import Select, and_, delete, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.platform.database.mappings.application_context import (
@@ -15,12 +15,11 @@ from dante.platform.database.mappings.chat import MemoryHabitRow as Value
 from .rules import Habit, Situation
 
 
-async def current(
-    db: AsyncSession,
+def _authorized(
     owner: Owner,
     habit: Habit | None = None,
     situations: set[Situation] | None = None,
-) -> list[Value]:
+) -> Select[tuple[Value]]:
     query = select(Value).where(
         Value.account_ref == owner.account_ref,
         Value.self_person_ref == owner.self_person_ref,
@@ -31,11 +30,36 @@ async def current(
         query = query.where(Value.habit == habit)
     if situations is not None:
         query = query.where(Value.condition.in_(situations))
-    return list(
-        await db.scalars(
-            query.order_by(Value.habit, Value.condition).execution_options(populate_existing=True)
+    return query.order_by(Value.habit, Value.condition).execution_options(populate_existing=True)
+
+
+async def current(
+    db: AsyncSession,
+    owner: Owner,
+    habit: Habit | None = None,
+    situations: set[Situation] | None = None,
+) -> list[Value]:
+    return list(await db.scalars(_authorized(owner, habit, situations)))
+
+
+async def with_origin_state(
+    db: AsyncSession, owner: Owner, habit: Habit, situations: set[Situation]
+) -> dict[str, tuple[Value, bool]]:
+    """One read. A withdrawn optional origin changes the proof, never the saved value."""
+    query = (
+        _authorized(owner, habit, situations)
+        .add_columns(Origin.entry_ref.is_not(None))
+        .outerjoin(
+            Origin,
+            and_(
+                Origin.account_ref == Value.account_ref,
+                Origin.self_person_ref == Value.self_person_ref,
+                Origin.entry_ref == Value.entry_ref,
+                Origin.revision == Value.revision,
+            ),
         )
     )
+    return {entry.condition: (entry, linked) for entry, linked in await db.execute(query)}
 
 
 async def origin(db: AsyncSession, value: Value) -> tuple[UUID, UUID] | None:

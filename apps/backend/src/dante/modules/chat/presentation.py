@@ -47,6 +47,7 @@ class Record(BaseModel):
     reason_for: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     period_review: UUID | None = None
     inference: UUID | None = None
+    habit_basis: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     declaration_revision: UUID | None = None
     activity_time: ActivityTimeScope | None = None
     # Only for a monthly read across the owner's sessions. Never the total.

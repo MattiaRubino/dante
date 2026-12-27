@@ -549,3 +549,82 @@ async def test_native_authority_covers_exact_operation_and_live_validity(
                 await apply(db, s.ctx, 3600, source, ab, limit=8)
     assert await source.snapshot(s) == (source.initial, None)
     assert await edit(s, source, ab)
+
+
+@pytest.mark.parametrize(
+    "case", ["missing_receipt", "changed_links", "incomplete_index", "stale_read"]
+)
+async def test_same_revision_cannot_hide_a_changed_population(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    from dante.modules.memory.identity_decisions import lookup
+    from dante.modules.memory.source_identity import Eligibility, Inquiry
+
+    source, ab, _ = await prepare(scene, veto=False)
+    initial = source.initial
+    cut = initial.cut
+    async with scene.factory.begin() as db:
+        with monkeypatch.context() as patch:
+            if case in {"missing_receipt", "changed_links"}:
+                commit = source.commit_change
+
+                async def incomplete(
+                    db: AsyncSession,
+                    change: Decision,
+                    updated: Population,
+                    *,
+                    mandate: Mandate,
+                    separation: Separation | None,
+                ) -> bool:
+                    assert await commit(db, change, updated, mandate=mandate, separation=separation)
+                    if case == "missing_receipt":
+                        await db.execute(text("UPDATE native.population SET receipts='{}'"))
+                    else:
+                        await db.execute(text("UPDATE native.population SET links='{}'"))
+                    return True
+
+                patch.setattr(source, "commit_change", incomplete)
+                with pytest.raises(MemoryConflictError):
+                    await apply(db, scene.ctx, 3600, source, ab, limit=8)
+            elif case == "incomplete_index":
+                publish = source.publish
+
+                async def stale(
+                    db: AsyncSession, expected: Cut, representatives: dict[Key, Key]
+                ) -> bool:
+                    assert await publish(db, expected, representatives)
+                    await db.execute(text("UPDATE native.population SET proofs='{}'"))
+                    return True
+
+                patch.setattr(source, "publish", stale)
+                with pytest.raises(MemoryConflictError):
+                    await rebuild(db, scene.ctx, 3600, source, cut, limit=8)
+            else:
+                now = datetime(2027, 1, 7, tzinfo=UTC)
+                inquiry = Inquiry(cut, uuid7(), uuid7(), now, frozenset({Kind.WORK}))
+
+                async def eligible(db: AsyncSession, query: Inquiry) -> tuple[Eligibility, ...]:
+                    return tuple(
+                        Eligibility(
+                            cut,
+                            c.key,
+                            c.revision,
+                            cut.scope.person,
+                            query.role,
+                            now,
+                            now + timedelta(days=1),
+                        )
+                        for c in initial.cards
+                    )
+
+                versions = iter([initial, replace(initial, cards=initial.cards[:-1])])
+
+                async def changing(db: AsyncSession, expected: Cut) -> Population:
+                    return next(versions)
+
+                patch.setattr(source, "read", changing)
+                with pytest.raises(MemoryConflictError):
+                    await lookup(
+                        db, scene.ctx, 3600, source, inquiry, eligible, label="same title", limit=8
+                    )
+    assert await source.snapshot(scene) == (initial, None)

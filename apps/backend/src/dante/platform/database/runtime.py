@@ -76,6 +76,7 @@ def create_database_runtime(
     settings: DatabaseSettings,
     *,
     telemetry: DatabaseTelemetry | None = None,
+    session_info: dict[str, object] | None = None,
 ) -> DatabaseRuntime:
     """Create the lazy process-scoped async PostgreSQL runtime."""
     engine = create_async_engine(
@@ -99,6 +100,7 @@ def create_database_runtime(
         expire_on_commit=False,
         autoflush=True,
         autobegin=False,
+        info=session_info,
     )
     detach_telemetry = (
         instrument_database_engine(engine, telemetry) if telemetry is not None else None

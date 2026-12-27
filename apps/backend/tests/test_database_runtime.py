@@ -62,3 +62,14 @@ def test_runtime_engine_never_enables_sql_parameter_echo() -> None:
         assert runtime.engine.sync_engine.hide_parameters is True
     finally:
         runtime.engine.sync_engine.dispose()
+
+
+def test_process_services_are_local_to_each_session() -> None:
+    service = object()
+    runtime = create_database_runtime(_settings(), session_info={"service": service})
+    try:
+        first = runtime.session_factory()
+        assert first.info.pop("service") is service
+        assert runtime.session_factory().info["service"] is service
+    finally:
+        runtime.engine.sync_engine.dispose()

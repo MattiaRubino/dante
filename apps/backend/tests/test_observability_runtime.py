@@ -175,3 +175,44 @@ def test_pool_metrics_are_zeroed_when_instrumentation_detaches(
     detach()
 
     assert telemetry.pool_changes == [(1, "idle"), (-1, "idle")]
+
+
+def test_explanation_metrics_have_no_free_labels_or_trace_exemplars() -> None:
+    from opentelemetry.sdk.metrics import MeterProvider
+    from opentelemetry.sdk.metrics.export import HistogramDataPoint, InMemoryMetricReader
+    from opentelemetry.sdk.trace import TracerProvider
+
+    from dante.platform.observability.metrics import ExplanationFamily, ExplanationTelemetry
+
+    reader = InMemoryMetricReader()
+    provider = MeterProvider(metric_readers=[reader])
+    traces = TracerProvider()
+    try:
+        telemetry = ExplanationTelemetry(provider.get_meter("local"))
+        with traces.get_tracer("test").start_as_current_span("private-turn"):
+            for family in ExplanationFamily:
+                for verified in (False, True):
+                    telemetry.record(family, verified, 0.25)
+            telemetry.record("private-title", True, 0.25)  # type: ignore[arg-type]
+        data = reader.get_metrics_data()
+        assert data
+        instruments = {
+            m.name: m
+            for r in data.resource_metrics
+            for scope in r.scope_metrics
+            for m in scope.metrics
+        }
+        assert set(instruments) == {"dante.personal.explanation.duration"}
+        points = instruments["dante.personal.explanation.duration"].data.data_points
+        assert len(points) == len(ExplanationFamily) * 2
+        for point in points:
+            assert isinstance(point, HistogramDataPoint)
+            assert point.attributes
+            assert set(point.attributes) == {"family", "basis"}
+            assert point.attributes["family"] in {"habit", "preference", "series_slot"}
+            assert point.attributes["basis"] in {"verified", "unavailable"}
+            assert not point.exemplars
+            assert point.count == 1
+    finally:
+        provider.shutdown()
+        traces.shutdown()

@@ -132,6 +132,10 @@ def _metric_views() -> tuple[View, ...]:
             aggregation=ExplicitBucketHistogramAggregation(_DEPENDENCY_BUCKETS),
         ),
         View(
+            instrument_name="dante.personal.explanation.duration",
+            aggregation=ExplicitBucketHistogramAggregation(_DEPENDENCY_BUCKETS),
+        ),
+        View(
             instrument_name="dante.auth.*.duration",
             aggregation=ExplicitBucketHistogramAggregation(_DEPENDENCY_BUCKETS),
         ),

@@ -181,6 +181,20 @@ def _projection(value: Population, limit: int) -> References:
     )
 
 
+async def _verify_population(db: AsyncSession, native: NativeOwner, expected: Population) -> None:
+    """Check the entire accepted slice through delivery, independently of native row order."""
+    current = await native.read(db, expected.cut)
+    if (
+        current.cut != expected.cut
+        or len(current.cards) != len(expected.cards)
+        or len(current.links) != len(expected.links)
+        or current.evidence != expected.evidence
+        or frozenset(current.cards) != frozenset(expected.cards)
+        or frozenset(current.links) != frozenset(expected.links)
+    ):
+        raise MemoryConflictError
+
+
 async def _now(db: AsyncSession) -> datetime:
     # Transaction time is frozen while a writer waits for a lock.
     now = await db.scalar(select(func.clock_timestamp()))
@@ -265,6 +279,10 @@ async def apply(
             db, change, updated, mandate=permission, separation=separation
         ):
             raise MemoryConflictError
+        if await native.receipt(db, expected, key) != change:
+            raise MemoryConflictError
+        await _verify_population(db, native, updated)
+        await _admit(db, ctx, idle, updated.cut)
         if not permission.permits(ctx, change, await _now(db)):
             raise MemoryConflictError
     return True
@@ -293,8 +311,11 @@ async def rebuild(
                 raise MemoryConflictError
             representatives.update(dict.fromkeys(group, min(group)))
     await require_interactive(db, ctx, idle, lock=True)
-    if not await native.publish(db, expected, representatives):
-        raise MemoryConflictError
+    async with db.begin_nested():
+        if not await native.publish(db, expected, representatives):
+            raise MemoryConflictError
+        await _verify_population(db, native, value)
+        await _admit(db, ctx, idle, expected)
 
 
 async def lookup(
@@ -325,11 +346,9 @@ async def lookup(
         request, grants, label=label, direct=direct, choice=choice, limit=limit
     )
     current = await eligible(db, request)
-    if (
-        len(current) > limit
-        or set(current) != set(grants)
-        or (await native.read(db, expected)).cut != expected
-    ):
+    if len(current) > limit or len(current) != len(grants) or set(current) != set(grants):
         raise MemoryConflictError
+    await _verify_population(db, native, value)
+    await _admit(db, ctx, idle, expected)
     await require_interactive(db, ctx, idle, lock=True)
     return answer

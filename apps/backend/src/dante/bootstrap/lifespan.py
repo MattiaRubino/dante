@@ -17,6 +17,7 @@ from dante.modules.memory import cleanup
 from dante.platform.config.receipts import RECEIPT_KEYS
 from dante.platform.config.settings import Environment, Settings
 from dante.platform.database.runtime import create_database_runtime
+from dante.platform.observability.metrics import EXPLANATION_TELEMETRY, ExplanationTelemetry
 from dante.platform.observability.runtime import ObservabilityRuntime
 
 
@@ -34,14 +35,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # or building OpenAPI. The router owns the cache.
         deque(routing.iter_route_contexts(app.routes), maxlen=0)
 
+        session_info: dict[str, object] = {
+            EXPLANATION_TELEMETRY: ExplanationTelemetry(observability_runtime.meter)
+        }
         database_runtime = create_database_runtime(
-            settings.database,
-            telemetry=observability_runtime.database,
+            settings.database, telemetry=observability_runtime.database, session_info=session_info
         )
         stack.push_async_callback(database_runtime.dispose)
         receipt_keys = settings.receipt_keys()
         if receipt_keys is not None:
-            database_runtime.session_factory.configure(info={RECEIPT_KEYS: receipt_keys})
+            database_runtime.session_factory.configure(
+                info={**session_info, RECEIPT_KEYS: receipt_keys}
+            )
         app.state.database_runtime = database_runtime
         if settings.env in {Environment.LOCAL, Environment.UAT}:
             await stack.enter_async_context(recovery_worker(database_runtime.session_factory))
