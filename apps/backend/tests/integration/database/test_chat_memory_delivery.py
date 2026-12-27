@@ -696,6 +696,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
             "revision",
             "revision-en",
             "free",
+            "guarded",
+            "guarded-en",
+            "early",
+            "early-en",
             "free-en",
             "exception-en",
             "remember",
@@ -711,6 +715,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 *profiles,
                 "inverse",
                 "misbound",
+                "lost-condition",
                 "wrong-revision",
                 "lost-revision",
                 "no-link",
@@ -1169,6 +1174,22 @@ async def test_structured_delivery(
                 else ", anzi, preferisco 30 minuti la mattina"
             )
             roles += " directive attitude duration period"
+    if case == "guarded":
+        query = (
+            "Do not move anything, tomorrow find 45 consecutive minutes from 3 pm to 6 pm."
+            if en
+            else "Non spostare niente, domani trova 45 minuti di fila dalle 15 alle 18."
+        )
+        kind = Profile.AVAILABILITY
+        roles = "forbid_move day ask duration continuous window_start window_end"
+    if case in {"early", "lost-condition"}:
+        query = (
+            f"Do not change the series, if still free, at 11:30, could you reschedule just Inglese on {NEXT}, just show me what would change?"
+            if en
+            else f"Non toccare la serie, se c\u2019è ancora spazio, alle 11:30, puoi spostare soltanto Inglese del {NEXT}, fammi solo vedere cosa cambierebbe?"
+        )
+        kind = Profile.MOVE
+        roles = "protect_series only_if_free new_start move one_occurrence target preview_only"
     if case == "wrong-scope":
         query, kind, roles = queries["availability"]
     if case in {"preview", "series", "capacity"}:
@@ -1306,6 +1327,8 @@ async def test_structured_delivery(
             anchors.pop()
         if case == "preview":
             assert anchors.pop()["role"] == "preview_only"
+        if case == "lost-condition":
+            assert anchors.pop(1)["role"] == "only_if_free"
         if case == "series":
             # Schema-valid proposal treats both scope restrictions as irrelevant.
             for anchor in anchors:
@@ -1458,6 +1481,7 @@ async def test_structured_delivery(
                 "no-link": Signal.P2_INVALID,
                 "demoted": Signal.P2_INVALID,
                 "transferred": Signal.P2_INVALID,
+                "lost-condition": Signal.P2_INVALID,
                 "series": Signal.P2_INVALID,
                 "rollback": Signal.P2_CONFLICT,
             }
@@ -1517,11 +1541,11 @@ async def test_structured_delivery(
             if case == "preview":
                 assert "Simulazione" in answer
                 assert "Notifiche" not in answer
-            if case == "availability":
+            if case in {"availability", "guarded"}:
                 assert row.availability_receipt, answer
                 assert not row.timeline_action
                 assert after == before
-            elif case == "preview":
+            elif case in {"preview", "early"}:
                 assert "11:30" in answer, answer
                 assert not row.timeline_action
                 assert after == before

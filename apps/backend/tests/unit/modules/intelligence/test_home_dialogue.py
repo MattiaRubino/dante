@@ -1166,7 +1166,7 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     assert projection
     dest = g.interpretation(Profile.MEMORY, "it")
     assert dest.validator == "linked-anchors-v4"
-    assert g.interpretation(Profile.MOVE, "it").validator == "anchors-v1"
+    assert g.interpretation(Profile.MOVE, "it").validator == "anchors-v2"
     monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
     assert g.qualified(Profile.MEMORY, "it") == dest
     assert not g.qualified(Profile.MEMORY, "en")
@@ -1255,6 +1255,34 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
 @pytest.mark.parametrize(
     ("policy", "digest", "tariff", "model", "revision"),
     [
+        (
+            "home-interpret-availability_watch_v1-it-2",
+            "463ace4341091a02f1506e78c7887cace4f5401fe10cd671b3dd21ae8eba4084",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-availability_watch_v1-it-2",
+        ),
+        (
+            "home-interpret-availability_watch_v1-en-2",
+            "12ccdd3004c9eebb5a21079e7c739f6a43a4f091971b4ad1504aa0a415546818",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-availability_watch_v1-en-2",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-it-4",
+            "7077fb4c894d099cc5aacf764ab5e6b6477cb5a0ca92cb4b928550be55090ed0",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-it-4",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-en-4",
+            "16e2067904f4d9580eb40bf0e2f2d6c38a190e8eaecc5c3fb16ea3428bb5911c",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-en-4",
+        ),
         (
             "home-interpret-availability_watch_v1-it-1",
             "db4b2448560e95ba66bd1f387fcf635d2822480ab31181aa84a1dcbfefad28a4",

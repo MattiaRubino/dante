@@ -1115,3 +1115,107 @@ def test_unresolved_preference_roles_do_not_delegate_or_authorize(text: str) -> 
     t = intake(text)
     assert not build(t)
     assert restricted(t)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_calendar_roles_are_independent_of_position_but_not_of_scope(language: str) -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.intelligence.application.turn_policy import instance_request
+
+    en = language == "en"
+    ban = "Do not move anything" if en else "Non spostare niente"
+    query = (
+        "Tomorrow, find 45 consecutive minutes from 3 pm to 6 pm"
+        if en
+        else "Domani, trova 45 minuti di fila dalle 15 alle 18"
+    )
+    watch = (
+        "If none now, recheck and publish one alert in notifications before 2 pm"
+        if en
+        else "Se ora non ci sono, ricontrolla e pubblica un solo avviso in notifiche prima delle 14"
+    )
+    change = (
+        "Could you reschedule just Ceramica on 2090-03-07"
+        if en
+        else "Potresti spostare soltanto Ceramica del 2090-03-07"
+    )
+    clock = "At 11:30" if en else "Alle 11:30"
+    protect = "Do not change the series" if en else "Non toccare la serie"
+    preview = "Just show me what would change" if en else "Fammi solo vedere cosa cambierebbe"
+    condition = "If still free" if en else "Se c\u2019è ancora spazio"
+    notify = "Then notify me in notifications" if en else "Poi avvisami in notifiche"
+
+    def resolve(text: str, kind: Profile) -> Intake:
+        t = replace(intake(text), locale=language)
+        p = build(t)
+        assert p
+        assert p.profile is kind, text
+        wire = p.payload("route")
+        assert not any(
+            token in wire for token in ("Ceramica", "2090", "11:30", "45", "domani", "Tomorrow")
+        )
+        parts = [
+            {
+                "role": piece.role,
+                "applies_to": piece.scope,
+                "segment": s["segment"],
+                "quote": s["text"],
+            }
+            for piece, s in zip(p.pieces, json.loads(wire)["segments"], strict=True)
+        ]
+        for x in p.pieces:
+            assert text[x.start : x.start + len(x.literal)] == x.literal
+        result = p.verify(uuid7(), "route", json.dumps({"profile": kind, "parts": parts[::-1]}), 10)
+        guarded = next(x for x in parts if x["role"] in {"protect_series", "forbid_move"})
+        guarded["applies_to"] = "followup" if kind is Profile.MOVE else "query"
+        with pytest.raises(ProposalError):
+            p.verify(uuid7(), "route", json.dumps({"profile": kind, "parts": parts}), 10)
+        return result.for_owner(t.bind_new_turn(t.branch, 2))
+
+    for sep in (". ", ", ", "; "):
+        for blocks in permutations((query, ban, watch)):
+            if blocks.index(query) > blocks.index(watch):
+                continue
+            canon = resolve(sep.join(blocks), Profile.AVAILABILITY)
+            assert ban in canon.text
+            assert watch in canon.text
+            assert partition(canon, Scope(own_calendar=True)).intent
+        for action in (f"{clock}, {change}", f"{change} {clock}"):
+            for blocks in permutations((action, protect, preview, condition)):
+                canon = resolve(sep.join((*blocks, notify)), Profile.MOVE)
+                request = instance_request(canon)
+                assert request
+                assert request.simulate
+                assert not request.notify
+                assert request.title == "Ceramica"
+                assert request.start.isoformat() == "2090-03-07T11:30:00"
+                assert condition in canon.text
+                assert protect in canon.text
+    request = instance_request(resolve(f"{protect}, {clock}, {change}, {notify}", Profile.MOVE))
+    assert request
+    assert not request.simulate
+    assert request.notify
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Alle 11:30, puoi spostare solo Ceramica del 2090-03-07 alle 12?",
+        "Only if I can, could you reschedule just Ceramica on 2090-03-07 to 11:30?",
+        "Non toccare la serie, puoi spostare solo Ceramica del 2090-03-07 alle 11, non toccare la serie",
+        "Then notify me in notifications, could you move just Ceramica on 2090-03-07 to 12?",
+        "Se c\u2019è ancora spazio, puoi spostare soltanto Ceramica del 2090-03-07 alle 11 se c\u2019è ancora spazio",
+        "Non spostare nulla, puoi spostare soltanto Ceramica del 2090-03-07 alle 11",
+        "Non toccare la serie, trova 45 minuti consecutivi domani dalle 14 alle 17",
+        "Find 45 consecutive minutes tomorrow from 3 pm to 6 pm, do not move anything, except work",
+        "If none now, recheck and publish one alert in notifications before 2 pm, find 45 consecutive minutes tomorrow from 3 pm to 6 pm",
+    ],
+)
+def test_unbound_calendar_conditions_cannot_be_dropped_or_sent_to_dialogue(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    t = intake(text)
+    assert build(t) is None
+    assert restricted(t)

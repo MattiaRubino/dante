@@ -182,10 +182,25 @@ _QUERY = tuple(
         native._EN_LENGTH,
     )
 )
-_MOVE = re.compile(
-    rf"(?P<move>{_REQUEST}(?:sposta(?:re)?|move|reschedule|riprogramma(?:re)?)) (?P<one_occurrence>solo|soltanto|only|just) (?P<target>{_NAME} (?:del|il|on) (?:\d{{4}}-\d\d-\d\d|oggi|domani|today|tomorrow)) (?P<new_start>(?:alle|to|at) {_CLOCK})(?:,? (?P<only_if_free>se c[\u2019']è ancora spazio|if (?:still )?free))?",
-    re.I,
+_ACTION = rf"(?P<move>{_REQUEST}(?:sposta(?:re)?|move|reschedule|riprogramma(?:re)?)) (?P<one_occurrence>solo|soltanto|only|just)"
+_TARGET = rf"(?P<target>{_NAME} (?:del|il|on) (?:\d{{4}}-\d\d-\d\d|oggi|domani|today|tomorrow))"
+_DESTINATION = rf"(?P<new_start>(?:alle|to|at) {_CLOCK})"
+_FREE = re.compile(r"(?P<only_if_free>se c[\u2019']è ancora spazio|if (?:still )?free)", re.I)
+_MOVE_HINT = re.compile(rf"(?<!\w){_ACTION}\b", re.I)
+_MOVE = re.compile(rf"{_ACTION} {_TARGET} {_DESTINATION}(?:,? {_FREE.pattern})?", re.I)
+_EARLY = re.compile(rf"{_DESTINATION},? {_ACTION} {_TARGET}(?:,? {_FREE.pattern})?", re.I)
+# Permission to publish or monitor requires its antecedent in source order.
+_GUARDS = (
+    (native._BAN, Profile.AVAILABILITY, "both"),
+    (native._WATCH, Profile.AVAILABILITY, "watch"),
+    (native._SERIES, Profile.MOVE, "change"),
+    (native._PREVIEW, Profile.MOVE, "change"),
+    (_FREE, Profile.MOVE, "change"),
+    (native._FOLLOW, Profile.MOVE, "followup"),
 )
+_GAP = re.compile(r", *")
+
+
 _MASK = {
     "day": "[day]",
     "duration": "[amount] minutes",
@@ -262,12 +277,105 @@ def restricted(t: Intake) -> bool:
 
 
 def _restricted_clause(text: str) -> bool:
-    if _MOVE.match(text) or preference_parts.restricted(text):
+    if _MOVE_HINT.search(text) or preference_parts.restricted(text):
         return True
     hints = {
         name for rule in _QUERY if rule.search(text.rstrip(".?!;")) for name in rule.groupindex
     }
     return {"ask", "window_start", "window_end"} <= hints
+
+
+def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
+    """Consume one request and independently delimited guards, without moving evidence."""
+    pieces: list[Piece] = []
+    profile = None
+    required = None
+    suffix = []
+    condition = ""
+    canonical = ""
+    for s in t.segments:
+        text = s.text.strip(" \t\r\n.?!;")
+        start = s.start + s.text.find(text)
+        if not text:
+            return None
+        pos = 0
+        while pos < len(text):
+            for pattern, kind, scope in _GUARDS:
+                guard = pattern.match(text, pos)
+                if not guard or (guard.end() != len(text) and text[guard.end()] != ","):
+                    continue
+                if (required or profile or kind) != kind:
+                    return None
+                if scope in {"watch", "followup"} and not profile:
+                    return None
+                required = kind
+                pieces.extend(_pieces(guard, start, scope))
+                if pattern is _FREE:
+                    condition = " " + guard[0]
+                else:
+                    suffix.append(guard[0])
+                end = guard.end()
+                break
+            else:
+                if profile:
+                    return None
+                # A comma inside a query is part of the query. Only a complete
+                # known guard may begin a separate clause at a comma.
+                end = next(
+                    (
+                        gap.start()
+                        for gap in _GAP.finditer(text, pos)
+                        if any(rule.match(text, gap.end()) for rule, _, _ in _GUARDS)
+                    ),
+                    len(text),
+                )
+                core = text[pos:end]
+                if query := _question(core, start + pos):
+                    profile = Profile.AVAILABILITY
+                    pieces.extend(query)
+                    canonical = _availability(query, t.locale == "it")
+                elif move := _MOVE.fullmatch(core) or _EARLY.fullmatch(core):
+                    if native.instance_request(t):
+                        return None
+                    profile = Profile.MOVE
+                    pieces.extend(_pieces(move, start + pos, "change"))
+                    canonical = (
+                        ("Sposta solo " if t.locale == "it" else "Move only ")
+                        + move["target"]
+                        + " "
+                        + move["new_start"]
+                    )
+                    if move["only_if_free"]:
+                        condition = " " + move["only_if_free"]
+                else:
+                    return None
+                if required and required != profile:
+                    return None
+            if end == len(text):
+                break
+            gap = _GAP.match(text, end)
+            if not gap or gap.end() == len(text):
+                return None
+            pos = gap.end()
+    if not profile:
+        return None
+    pieces.sort(key=lambda item: item.start)
+    return profile, pieces, ". ".join([canonical + condition, *suffix])
+
+
+def _availability(pieces: list[Piece], it: bool) -> str:
+    values = {x.role: x.literal for x in pieces}
+    day = values["day"]
+    begin, end = (
+        values[k].lower().split(" ", 1)[1].removeprefix("le ")
+        for k in ("window_start", "window_end")
+    )
+    length = values["duration"].split()[0]
+    return (
+        f"Controlla se {day} tra le {begin} e le {end} ho {length} minuti consecutivi"
+        if it
+        else f"Check if I have {length} consecutive minutes between {begin} and {end} {day}"
+    )
 
 
 def build(t: Intake) -> Projection | None:
@@ -289,53 +397,13 @@ def build(t: Intake) -> Projection | None:
     text = first.text.strip(" \t\r\n.?!;")
     start = first.start + first.text.find(text)
     it = t.locale == "it"
-    if pieces := _question(text, start):
-        profile = Profile.AVAILABILITY
-        values = {x.role: x.literal for x in pieces}
-        day = values["day"]
-        begin, end = (
-            values[k].lower().split(" ", 1)[1].removeprefix("le ")
-            for k in ("window_start", "window_end")
-        )
-        length = values["duration"].split()[0]
-        canonical = (
-            f"Controlla se {day} tra le {begin} e le {end} ho {length} minuti consecutivi"
-            if it
-            else f"Check if I have {length} consecutive minutes between {begin} and {end} {day}"
-        )
-        guards: tuple[tuple[re.Pattern[str], str], ...] = (
-            (native._BAN, "both"),
-            (native._WATCH, "watch"),
-        )
-    elif (move := _MOVE.fullmatch(text)) and not native.instance_request(t):
-        profile = Profile.MOVE
-        pieces = _pieces(move, start, "change")
-        canonical = (
-            ("Sposta solo " if it else "Move only ") + move["target"] + " " + move["new_start"]
-        )
-        if move["only_if_free"]:
-            canonical += " " + move["only_if_free"]
-        guards = (
-            (native._SERIES, "change"),
-            (native._PREVIEW, "change"),
-            (native._FOLLOW, "followup"),
-        )
+    if calendar := _calendar(t):
+        profile, pieces, canonical = calendar
     elif "?" not in t.text and (pref := _preference(text, start, tail, it)):
         profile = Profile.MEMORY
         pieces, canonical = pref
-        tail = []
-        guards = ()
     else:
         return None
-    for s in tail:
-        clause = s.text.strip(" \t\r\n.?!;")
-        for pattern, scope in guards:
-            if guard := pattern.fullmatch(clause):
-                pieces += _pieces(guard, s.start + s.text.find(clause), scope)
-                canonical += ". " + clause
-                break
-        else:
-            return None
     if any(t.text[x.start : x.start + len(x.literal)] != x.literal for x in pieces):
         return None
     if len({(x.scope, x.role) for x in pieces}) != len(pieces):
