@@ -596,3 +596,44 @@ def test_partial_authority_or_mutable_inventory_cannot_license_a_measurement() -
         reconcile(CUT, (sample,), unit, expected=refs, current=CUT.__eq__, limit=1)
     with pytest.raises(PermissionError):
         reconcile(CUT, (sample,), unit, expected=frozenset(refs), current=lambda _: truthy, limit=1)
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_one_native_observation_cannot_fill_distinct_positions(split: bool) -> None:
+    from dante.modules.memory.source_derivations import Observation
+
+    unit = Unit("units", uuid7(), uuid7())
+    episode = uuid7()
+    first = Reading(
+        CUT,
+        Ref(uuid7(), uuid7()),
+        Fraction(4),
+        unit,
+        episode,
+        part=uuid7() if split else None,
+        observation=uuid7(),
+    )
+    copied = replace(first, origin=Ref(uuid7(), uuid7()))
+    moved = replace(copied, episode=episode if split else uuid7(), part=uuid7() if split else None)
+    other = replace(moved, observation=uuid7())
+
+    def total(*rows: Reading, allowed: tuple[Reading, ...] | None = None) -> Summary:
+        active = allowed or rows
+        return reconcile(
+            CUT,
+            rows,
+            unit,
+            expected=frozenset(r.origin for r in active),
+            current=CUT.__eq__,
+            limit=len(rows),
+            partitions=frozenset(
+                Observation(r.episode, r.part) for r in active if r.part and r.episode
+            ),
+        )
+
+    for left, right in ((first, moved), (moved, first)):
+        with pytest.raises(ValueError, match="conflicting observation identity"):
+            total(left, right, left)
+        assert total(left, right, left, allowed=(left,)).confirmed == 4
+    assert total(first, copied, first).confirmed == 4
+    assert total(first, other, first).confirmed == 8

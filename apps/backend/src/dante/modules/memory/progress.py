@@ -295,8 +295,10 @@ async def read(
         raise PermissionError
     if await read_root(db, q.scope.person) != permit.temporal:
         raise PermissionError
-    if value:
-        await m.verify_activity_quantity(db, value)
+    if goal:
+        await m.verify_activity_quantity(
+            db, q.scope, goal.activity, goal.reference, goal.unit, value
+        )
     delivered: datetime | None = await db.scalar(select(func.clock_timestamp()))
     if (
         delivered is None

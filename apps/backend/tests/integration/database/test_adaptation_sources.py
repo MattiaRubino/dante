@@ -2334,6 +2334,139 @@ async def test_event_expectation_and_shared_realization_never_supply_personal_mi
         assert updated.attended is None
 
 
+async def test_joint_delivery_rechecks_missing_observations_without_losing_independent_time(
+    scene: Scenario,
+) -> None:
+    from sqlalchemy import event
+
+    from dante.modules.memory import measurements as m
+    from dante.modules.memory import progress as p
+    from dante.modules.memory.contributions import Scope
+    from dante.modules.memory.progress import Metric
+    from dante.modules.temporal.availability_guard import read_root
+
+    s = scene
+    actor = s.ctx.self_person_ref
+    ref = await create(s, "joint:activity", parts=())
+    await SessionApplication(s.factory).record_manual(
+        self_person_ref=actor,
+        operation_id="joint:practice",
+        activity_ref=ref,
+        started_at=START,
+        ended_at=END,
+    )
+    unit = m.Unit("km", uuid7(), uuid7())
+    objective, observation, evaluation = uuid7(), uuid7(), uuid7()
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        scope = Scope(owner.account_ref, actor, owner.memory_generation, uuid7())
+        await db.execute(
+            text("""SELECT * FROM dante.create_self_temporal_objective(
+                    :actor,'joint:define',repeat('a',64),:objective,'activity',:subject,
+                    'Distance','quantity','gte',3,NULL,NULL,'km',0)"""),
+            {"actor": actor, "objective": objective, "subject": ref},
+        )
+
+    dimensions = frozenset({Metric.ACTIVE, Metric.CLOSED, Metric.QUANTITY, Metric.ASSESSMENT})
+    q = p.Question(
+        scope,
+        s.ctx.principal.auth_session_ref,
+        actor,
+        p.Purpose.SUMMARY,
+        p.Kind.ACTIVITY,
+        ref,
+        dimensions,
+        START.date(),
+        (START + DAY).date(),
+        s.ctx.effective_zone_id,
+        32,
+        objective=p.Objective(ref, objective, unit),
+    )
+    revisions = {
+        Metric.ACTIVE: uuid7(),
+        Metric.CLOSED: uuid7(),
+        Metric.QUANTITY: observation,
+        Metric.ASSESSMENT: evaluation,
+    }
+    async with s.factory.begin() as db:
+        cut = await read_root(db, actor)
+        decision = p.Permit(
+            q, uuid7(), uuid7(), datetime.now(UTC) + DAY, frozenset(revisions.items()), cut
+        )
+        reads = 0
+
+        def trace(_conn: object, _cursor: object, sql: str, *_args: object) -> None:
+            nonlocal reads
+            if "list_self_temporal_objectives" in sql:
+                reads += 1
+
+        event.listen((await db.connection()).sync_connection, "before_cursor_execute", trace)
+
+        async def permit() -> p.Permit:
+            return decision
+
+        unavailable = await p.read(db, s.ctx, q, idle=3600, authorize=permit)
+        assert unavailable.facts[Metric.CLOSED].value == 1
+        assert unavailable.facts[Metric.ACTIVE].value == END - START
+        for key in (Metric.QUANTITY, Metric.ASSESSMENT):
+            assert unavailable.facts[key].value is None
+            assert unavailable.facts[key].partial
+        initial_reads = reads
+        checks = 0
+
+        async def arriving() -> p.Permit:
+            nonlocal checks
+            checks += 1
+            if checks == 2:
+                await db.execute(
+                    text("""SELECT * FROM dante.record_self_temporal_objective_result(
+                        :actor,'joint:record',repeat('b',64),:objective,:observation,:state,
+                        NULL,4,NULL,NULL)"""),
+                    {
+                        "actor": actor,
+                        "objective": objective,
+                        "observation": observation,
+                        "state": evaluation,
+                    },
+                )
+            return decision
+
+        with pytest.raises(PermissionError, match="objective changed"):
+            await p.read(db, s.ctx, q, idle=3600, authorize=arriving)
+        assert checks == 2
+        assert initial_reads == 2
+        assert reads == 4
+
+    # Start over from the current population. Losing either or both objective
+    # dimensions must not invalidate, duplicate or extend the recorded episode.
+    async with s.factory.begin() as db:
+        event.listen((await db.connection()).sync_connection, "before_cursor_execute", trace)
+        for hidden in (
+            (),
+            (Metric.QUANTITY,),
+            (Metric.ASSESSMENT,),
+            (Metric.QUANTITY, Metric.ASSESSMENT),
+        ):
+            question = replace(q, excluded=frozenset(hidden))
+            decision = replace(
+                decision,
+                question=question,
+                decision=uuid7(),
+                temporal=await read_root(db, actor),
+                revisions=frozenset((k, v) for k, v in revisions.items() if k not in hidden),
+            )
+            reads = 0
+            result = await p.read(db, s.ctx, question, idle=3600, authorize=permit)
+            assert result.facts.keys() == dimensions - set(hidden)
+            assert result.facts[Metric.CLOSED].value == 1
+            assert result.facts[Metric.ACTIVE].value == END - START
+            assert reads == (0 if len(hidden) == 2 else 2)
+            if Metric.QUANTITY not in hidden:
+                assert result.facts[Metric.QUANTITY].value == 4
+            if Metric.ASSESSMENT not in hidden:
+                assert result.facts[Metric.ASSESSMENT].value == "satisfied"
+
+
 @pytest.mark.parametrize(("distance", "count"), [("3", 3), ("3.2", 4)])
 async def test_objective_result_is_one_measurement_across_views_thresholds_and_corrections(
     scene: Scenario, distance: str, count: int
@@ -3489,6 +3622,7 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
     substituted = replace(second, observation=uuid7())
     for report, permitted, expected, complete in [
         (linked, (substituted,), 3200, False),
+        (linked, (revised,), 3200, False),
         (detachable, (revised, second), 6400, False),
         (claim, (revised, second), 6400, False),
         (linked, (revised, second), 6400, True),
@@ -3507,6 +3641,16 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
         assert result.complete is complete
         assert len(result.evidence) == len(permitted) + int(complete)
         assert counts() == baseline
+    misbound = replace(second, observation=revised.observation)
+    with pytest.raises(ValueError, match="conflicting observation identity"):
+        reconcile(
+            cut,
+            (revised, misbound),
+            metres,
+            expected=frozenset({revised.origin, second.origin}),
+            current=cut.__eq__,
+            limit=2,
+        )
     # Only the component producer is simulated. The total is the actual revised objective.
     from dante.modules.memory.source_derivations import Observation
 
@@ -3561,6 +3705,32 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
             assert await db.scalar(text("SELECT count(*) FROM dante.memory_receipt")) == baseline[1]
             await db.rollback()
         assert counts() == baseline
+
+    # A separate objective for the same episode supplies a fallback measurement.
+    # It cannot inherit the confirmation attached to the original observation.
+    targets.append(uuid7())
+    activities.append(activities[1])
+    alternate = await observe(2, "3.2")
+    assert alternate.observation != second.observation
+    assert alternate.episode == second.episode != revised.episode
+    after = counts()
+    assert after == (baseline[0] + 1, *baseline[1:])
+    native_rows = (revised, second, alternate)
+    for mask in range(8):
+        active = tuple(r for i, r in enumerate(native_rows) if mask & (1 << i))
+        inventory = frozenset(r.origin for r in (*active, linked))
+        rows = (linked, *native_rows, first, second, alternate)
+        for delivery in (rows, tuple(reversed(rows))):
+            summary = reconcile(
+                cut, delivery, metres, expected=inventory, current=cut.__eq__, limit=len(delivery)
+            )
+            assert summary.confirmed == (3200 * len({r.episode for r in active}) or None)
+            assert summary.pending == (set() if second in active else {linked.origin})
+            assert summary.complete is (second in active)
+            assert {ref for _, ref in summary.evidence} == inventory - summary.pending
+    assert await actual(1) == second
+    assert await actual(2) == alternate
+    assert counts() == after
 
 
 async def test_period_comparison_never_materializes_duration(scene: Scenario) -> None:

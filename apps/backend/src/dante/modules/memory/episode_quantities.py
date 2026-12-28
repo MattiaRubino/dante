@@ -320,6 +320,7 @@ def reconcile(
         by_origin[row.origin] = row
     if by_origin.keys() != expected:
         raise ValueError("incomplete inventory")
+    placements: dict[UUID, tuple[UUID, UUID | None]] = {}
     active_links: list[Confirmation] = []
     for row in by_origin.values():
         if (
@@ -373,6 +374,12 @@ def reconcile(
                 raise ValueError("conflicting episode")
         elif amounts.setdefault(row.episode, value) != value:
             raise ValueError("conflicting episode")
+        # Different projections may point to the same observation, but it
+        # can supply only one admitted position in this inventory.
+        if row.observation is not None:
+            position = (row.episode, row.part)
+            if placements.setdefault(row.observation, position) != position:
+                raise ValueError("conflicting observation identity")
         sources.add((row.episode, row.origin))
     totals: dict[UUID, Fraction] = {}
     for slot, value in details.items():

@@ -319,12 +319,17 @@ async def _native_quantity(
     )
 
 
-async def verify_activity_quantity(db: AsyncSession, value: ObjectiveQuantity) -> None:
-    """Compare native revisions under the same owner fence before joint use."""
-    current = await _native_quantity(
-        db, value.scope, "activity", value.subject, value.objective, value.unit
-    )
-    if current != replace(value, components=None):
+async def verify_activity_quantity(
+    db: AsyncSession,
+    scope: Scope,
+    subject: UUID,
+    objective: UUID,
+    unit: Unit,
+    expected: ObjectiveQuantity | None,
+) -> None:
+    """An absent observation is part of the read basis, too."""
+    current = await _native_quantity(db, scope, "activity", subject, objective, unit)
+    if current != (replace(expected, components=None) if expected is not None else None):
         raise PermissionError("objective changed during read")
 
 

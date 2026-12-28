@@ -22,6 +22,8 @@ Per ogni famiglia definire una chiave di significato tipizzata e una base di evi
 
 **Riepiloghi per il valutatore.** Risolvere in un solo attraversamento le origini delle alternative sostenute. Separare le revisioni di origine dalle osservazioni indipendenti attestate per episodio e dimensione. Una provenienza nota può avere zero osservazioni. Il riepilogo è un derivato locale, senza autorità di conferma o di iniziativa. Se tutte le alternative perdono la base, la causa resta sconosciuta. Per il ritorno delle pubblicazioni al pannello vale anche il [controllo per identità e revisione](../../ai/43-low-level-design/14-contatto.md#c14-02).
 
+**Osservazioni native.** Nell’inventario ammesso ogni identificativo di osservazione può occupare una sola posizione, data dall’episodio e dall’eventuale parte certificata. Una provenienza ulteriore per la stessa posizione non aumenta la misura. Una collocazione incompatibile invalida il calcolo. Applicare questo controllo dopo avere escluso elementi fuori inventario, parti non certificate e collegamenti privi del loro riscontro. Una conferma riguarda la coppia verificata, anche se rimane un’altra misura equivalente dello stesso episodio. [Prove con ritiro](../../../workstreams/44-implementation-plan/registro.md#rilettura-episodi).
+
 ### Regole di consolidamento
 
 1. Ricavare i dati dalle fonti permesse e distinguere affermazioni dirette, ipotesi e materiale riportato. Limitare la ricerca ai candidati compatibili per identità, periodo e scopo.
