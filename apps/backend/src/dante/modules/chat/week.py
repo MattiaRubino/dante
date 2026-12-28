@@ -38,7 +38,7 @@ from dante.platform.titles import title_key
 from . import changes, occurrence_move
 from .access import require_interactive
 from .change_basis import Bundle, Run, Step, require, unique
-from .origin import CommandBasis, Operation
+from .origin import CommandBasis, Operation, TurnAction
 from .preferences import literal
 from .timeline_checks import RefusalError, busy, validate_clock, window
 
@@ -76,7 +76,7 @@ class Choice(BaseModel):
     instance: occurrence_move.Offer | None = None
 
 
-class Proposal(BaseModel):
+class Proposal(TurnAction):
     model_config = ConfigDict(extra="forbid", frozen=True)
     state: Literal["pending"] = "pending"
     stamp: str
@@ -634,7 +634,7 @@ async def original_request(run: Run, parent: ChatTurnRow, proposal: Proposal) ->
     if not source.timeline_action or not source.question:
         raise personal_plan.ProtectedPlanError
     first = Proposal.model_validate_json(source.timeline_action)
-    require(first.original is None and bool(first.choices))
+    require(first.matches(source) and first.original is None and bool(first.choices))
     verify_owner(run, first.choices[0].bundle)
     zone = ZoneInfo(run.zone)
     residual = memory_exclusion(source.question)
@@ -717,7 +717,7 @@ async def preview(
             raise personal_plan.ProtectedPlanError
         original_plan = Proposal.model_validate_json(source.timeline_action)
         # Re-resolving a title must never substitute a different activity.
-        require(original_plan.origin_schedule == snap.release)
+        require(original_plan.matches(source) and original_plan.origin_schedule == snap.release)
     if reviewing:
         previous, index = reviewing
         if previous.stamp != snap.stamp:
@@ -873,7 +873,7 @@ async def confirm(
     display: DisplayedOption,
 ) -> tuple[str, Bundle | occurrence_move.Applied]:
     run.check_transaction()
-    require(basis.permits(Operation.ACCEPT, parent))
+    require(basis.permits(Operation.ACCEPT, parent) and proposal.matches(parent))
     if (
         not parent.timeline_action
         or Proposal.model_validate_json(parent.timeline_action) != proposal
@@ -963,7 +963,8 @@ async def confirm(
             choice_index=index,
         )
         tail = bundle.model_copy(update={"steps": bundle.steps[1:]})
-        await changes.commit(run, tail, turn)
+        creations = await changes.commit(run, tail, turn)
+        require(accepted.operation == f"chat:{turn}" and changes.complete_effects(creations, turn))
         await require_interactive(run.db, run.ctx, idle, lock=True)
         return (
             run.say(
@@ -971,7 +972,9 @@ async def confirm(
             )
             + "\n\n"
             + changes.details(bundle),
-            occurrence_move.Applied(placement=accepted.result, operation=accepted.operation),
+            occurrence_move.Applied(
+                placement=accepted.result, operation=accepted.operation, creations=creations
+            ),
         )
     require(choice.instance is None)
     result = await changes.commit(run, bundle, turn)

@@ -1887,3 +1887,157 @@ def test_turn_checkpoints_emit_only_finite_policy_and_usage_bands() -> None:
         assert all(type(value) is str for event in events for value in event.values())
     finally:
         traces.shutdown()
+
+
+def test_every_timeline_change_has_one_explicit_temporal_destination() -> None:
+    from typing import get_args
+
+    from dante.modules.chat.effect_catalog import Producer, contract
+    from dante.modules.intelligence.application.change_intent import Change, Kind
+    from dante.modules.temporal.personal_plan import ProtectedPlanError
+
+    families = {
+        Producer.RECORDING: "outcome start pause resume end record correct erase missed reopen",
+        Producer.DEPENDENCY: "link unlink",
+        Producer.SERIES: "routine skip delete_occurrence delete_series pause_series resume_series end_series",
+        Producer.CALENDAR: "intention schedule create move resize rename remind silence remove delete",
+    }
+    names = [name for group in families.values() for name in group.split()]
+    assert sorted(names) == sorted(get_args(Kind))
+    for producer, group in families.items():
+        for name in group.split():
+            for event in (True, False):
+                intent = Change.model_validate({"kind": name, "event": event, "title": "Δ"})
+                if event and not (
+                    name == "routine" or (producer is Producer.CALENDAR and name != "intention")
+                ):
+                    with pytest.raises(ProtectedPlanError):
+                        contract(intent)
+                    continue
+                route = contract(intent)
+                assert route.producer is producer
+                assert route.creates_subject == (name in {"intention", "create", "routine"})
+    for unsupported in ({"kind": "read"}, {"event": 1}, {"kind": None}):
+        with pytest.raises(ProtectedPlanError):
+            contract(Change(kind="move", title="Archive").model_copy(update=unsupported))
+
+
+def test_turn_projection_is_bound_to_source_branch_order_and_display() -> None:
+    from dante.modules.chat.actions import Ticket
+
+    row = ChatTurnRow(
+        chat_ref=uuid7(),
+        turn_ref=uuid7(),
+        request_ref=uuid7(),
+        parent_ref=uuid7(),
+        request_language="it",
+        question="A",
+        created_at=datetime(2091, 4, 9, tzinfo=UTC),
+        answer="B",
+        status="completed",
+        read_zone="Europe/Rome",
+    )
+    ticket = Ticket(
+        state="pending",
+        owner=uuid7(),
+        session=uuid7(),
+        actor=uuid7(),
+        revision=1,
+        zone="Europe/Rome",
+        operation="event",
+        title="Esposizione",
+        start=datetime(2091, 4, 10, 9, tzinfo=UTC).replace(tzinfo=None),
+        end=datetime(2091, 4, 10, 10, tzinfo=UTC).replace(tzinfo=None),
+        source=None,
+    )
+    bound = Ticket.model_validate_json(ticket.for_turn(row))
+    assert bound.matches(row)
+    for field, altered in (
+        ("chat_ref", uuid7()),
+        ("turn_ref", uuid7()),
+        ("request_ref", uuid7()),
+        ("parent_ref", uuid7()),
+        ("expected_head", uuid7()),
+        ("quote_ref", uuid7()),
+        ("source_ref", uuid7()),
+        ("question", "A + B"),
+        ("quotation", "different"),
+        ("created_at", row.created_at + timedelta(days=1)),
+        ("answer", "C"),
+        ("status", "stopped"),
+        ("read_zone", "Europe/London"),
+        ("view_zone_id", "UTC"),
+        ("request_language", "en"),
+    ):
+        before = getattr(row, field)
+        setattr(row, field, altered)
+        assert not bound.matches(row), field
+        setattr(row, field, before)
+    for change in (
+        {"owner": uuid7()},
+        {"actor": uuid7()},
+        {"session": uuid7()},
+        {"operation": "activity"},
+        {"revision": 2},
+        {"title": "Esposizione B"},
+    ):
+        assert not bound.model_copy(update=change).matches(row)
+    assert bound.matches(row)
+
+
+def test_committed_effects_require_complete_ordered_and_distinct_attempts() -> None:
+    from dante.modules.chat.change_basis import Bundle, Step
+    from dante.modules.chat.changes import complete_effects, key
+    from dante.modules.chat.effect_catalog import Attempt, Effect, Producer
+    from dante.modules.intelligence.application.change_intent import Change
+    from dante.modules.temporal.personal_plan import ProtectedPlanError
+
+    turn = uuid7()
+    steps = tuple(
+        Step(change=change, subject=uuid7(), stamp=str(uuid7()), summary="reviewed")
+        for change in (
+            Change(kind="move", title="Luce", event=True),
+            Change(kind="pause", title="Studio"),
+            Change(kind="resume_series", title="Riprese"),
+            Change(kind="link", title="Piano"),
+        )
+    )
+    effects = tuple(
+        Effect(attempt=Attempt.prepare(step.change, key(turn, i)), subject=step.subject)
+        for i, step in enumerate(steps)
+        if step.subject
+    )
+    bundle = Bundle(
+        state="applied",
+        owner=uuid7(),
+        actor=uuid7(),
+        session=uuid7(),
+        revision=2,
+        zone="Europe/Rome",
+        steps=steps,
+        effects=effects,
+        applied_turn=turn,
+    )
+    assert complete_effects(bundle, turn)
+    assert not complete_effects(bundle, uuid7())
+    for invalid in (effects[:-1], (*effects, effects[0]), effects[::-1]):
+        assert not complete_effects(bundle.model_copy(update={"effects": invalid}), turn)
+    for mutation in (
+        {"producer": Producer.SERIES},
+        {"kind": "resize"},
+        {"event": False},
+        {"inverse": True},
+        {"operation": key(turn, 1)},
+        {"dispatch": effects[1].attempt.dispatch},
+    ):
+        changed = effects[0].model_copy(
+            update={"attempt": effects[0].attempt.model_copy(update=mutation)}
+        )
+        assert not complete_effects(
+            bundle.model_copy(update={"effects": (changed, *effects[1:])}), turn
+        )
+    inverse = Attempt.prepare(steps[0].change, key(turn, 0), inverse=True)
+    assert inverse.matches(steps[0].change, key(turn, 0), inverse=True)
+    assert not inverse.matches(steps[0].change, key(turn, 0))
+    with pytest.raises(ProtectedPlanError):
+        Attempt.prepare(steps[1].change, key(turn, 1), inverse=True)

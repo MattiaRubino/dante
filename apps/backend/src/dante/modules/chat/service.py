@@ -171,7 +171,7 @@ def _replay(q: ChatSend, prior: Turn) -> ChatReceipt:
         id=q.id,
         turn=prior.turn_ref,
         state=prior.status,
-        timeline_changed=actions.changed(prior.timeline_action),
+        timeline_changed=actions.changed(actions.verified_action(prior)),
     )
 
 
@@ -1297,7 +1297,6 @@ async def admit(
         read_zone=view.effective_zone_id if view and reply else None,
         availability_receipt=historical.model_dump_json() if historical else None,
         timeline_day=resolved_day,
-        timeline_action=ticket.model_dump_json() if ticket else None,
         presentation_state=(
             display.model_dump_json()
             if display.reply_to
@@ -1367,10 +1366,14 @@ async def admit(
             and len(ticket.steps) == 1
             and ticket.steps[0].change.kind == "routine"
         ):
+            # The personal owner independently matches this provisional receipt
+            # inside the same transaction. Bind the final answer after settlement.
+            row.timeline_action = ticket.model_dump_json()
             reply = await series_preference.settle(
                 db, view, q, parent, now, basis, ticket, reply, idle
             )
             row.answer = reply.text
+        row.timeline_action = actions.serialize(row, ticket)
         if reply and reply.declaration is not None:
             if not view or not intake or q.quote or q.source or q.excerpt or q.parent != q.head:
                 raise problem("conflict")
@@ -1395,7 +1398,7 @@ async def admit(
             except MemoryConflictError as exc:
                 raise problem("conflict") from exc
     return ChatReceipt(
-        id=q.id, turn=turn, state=row.status, timeline_changed=actions.changed(row.timeline_action)
+        id=q.id, turn=turn, state=row.status, timeline_changed=actions.changed(ticket)
     ), job
 
 
@@ -1553,9 +1556,7 @@ async def complete(factory: Factory, job: Job) -> None:
                     )
                     if result:
                         row.answer = result.reply.text
-                        row.timeline_action = (
-                            result.ticket.model_dump_json() if result.ticket else None
-                        )
+                        row.timeline_action = actions.serialize(row, result.ticket)
         elif (
             job.interpretation
             and entries

@@ -3200,3 +3200,179 @@ async def test_series_concurrent_distinct_previews_recheck_inventory(
                 3 if results[0] and results[0].timeline_changed else 5,
                 1,
             )
+
+
+def _calendar_inventory(scene: Scenario) -> tuple[int, int]:
+    with scene.admin() as conn:
+        counts = conn.execute(
+            "SELECT (SELECT count(*) FROM dante.event), (SELECT count(*) FROM dante.activity_intention)"
+        ).fetchone()
+        assert counts
+        return counts[0], counts[1]
+
+
+def _batch(language: str) -> ChatSend:
+    parts = (
+        (
+            "Crea evento Ceramica il 2090-03-07 alle 11 per 25 minuti",
+            "Crea attività Rilievo il 2090-03-07 alle 15 per 35 minuti",
+            "Crea evento Rassegna il 2090-03-08 alle 16 per 55 minuti",
+        )
+        if language == "it"
+        else (
+            "Create activity Sampling 2090-03-08 at 11 for 25 minutes",
+            "Create event Survey 2090-03-09 at 14 for 35 minutes",
+            "Create event Transit 2090-03-08 at 16 for 55 minutes",
+        )
+    )
+    return message("; ".join(parts)).model_copy(update={"language": language})
+
+
+@pytest.mark.parametrize("fault", ["truncated", "reordered", "other_chat", "single", "legacy"])
+async def test_confirmation_requires_the_entire_preview_from_this_turn(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    import json
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    before = _calendar_inventory(scene)
+    async with clients(scene) as (client, _):
+        single = fault == "single"
+        q = (
+            message("Crea evento Forum il 2090-03-07 alle 11 per 25 minuti")
+            if single
+            else _batch("it")
+        )
+        shown, preview = await exchange_turn(client, q)
+        assert "Anteprima" in preview
+        other = shown
+        if fault == "other_chat":
+            other, _ = await exchange_turn(
+                client, message(q.question.replace("Ceramica", "Teatro"))
+            )
+        with scene.admin() as conn:
+            data = conn.execute(
+                "SELECT timeline_action FROM dante.chat_turn WHERE turn_ref=%s",
+                (other.turn if fault == "other_chat" else shown.turn,),
+            ).fetchone()
+            assert data
+            doc = json.loads(data[0])
+            if fault == "truncated":
+                doc["steps"].pop()
+            elif fault == "reordered":
+                doc["steps"].reverse()
+            elif single:
+                doc["title"] = "Secondo titolo"
+            elif fault == "legacy":
+                doc.pop("turn_basis", None)
+            conn.execute(
+                "UPDATE dante.chat_turn SET timeline_action=%s WHERE turn_ref=%s",
+                (json.dumps(doc), shown.turn),
+            )
+        command = message("Confermo" if single else "Confermo tutte le modifiche", shown)
+        refused = await client.post("chat/send", json=command.model_dump(mode="json"))
+        assert _calendar_inventory(scene) == before
+        assert refused.status_code == 409
+
+
+@pytest.mark.parametrize("fault", ["subject", "command", "stamp", "prior", "alien"])
+async def test_inconsistent_second_effect_rolls_back_all_native_writes(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    from dante.modules.chat import changes
+    from dante.modules.chat.change_basis import Run, Step
+    from dante.modules.intelligence.application.change_intent import Change
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    initial = _calendar_inventory(scene)
+    async with clients(scene) as (client, _):
+        proposal, preview = await exchange_turn(client, _batch("en"))
+        assert "All or none" in preview
+        native = changes.process
+        writes: list[Step] = []
+
+        async def inconsistent(run: Run, change: Change) -> Step:
+            result = await native(run, change)
+            if run.operation:
+                writes.append(result)
+                if len(writes) == 2:
+                    if fault == "prior":
+                        return writes[0]
+                    if fault == "command":
+                        return result.model_copy(update={"change": writes[0].change})
+                    if fault == "alien":
+                        return result.model_copy(update={"subject": uuid7()})
+                    if fault == "subject":
+                        return result.model_copy(update={"subject": None})
+                    return result.model_copy(update={"stamp": "0" * 64})
+            return result
+
+        monkeypatch.setattr(changes, "process", inconsistent)
+        command = message("Confirm all changes", proposal).model_copy(update={"language": "en"})
+        response = await client.post("chat/send", json=command.model_dump(mode="json"))
+        assert len(writes) == 2
+        assert _calendar_inventory(scene) == initial
+        failed = ChatReceipt.model_validate(response.json())
+        assert not failed.timeline_changed
+        async with scene.factory.begin() as db:
+            row = await db.get(ChatTurnRow, failed.turn)
+            assert row
+            assert row.answer
+            assert "No changes" in row.answer
+            assert row.timeline_action is None
+        repeated = await client.post("chat/send", json=command.model_dump(mode="json"))
+        assert ChatReceipt.model_validate(repeated.json()) == failed
+        assert len(writes) == 2
+
+
+@pytest.mark.parametrize("language", ["en", "it"])
+async def test_lost_batch_delivery_reconciles_every_part_without_redelivery(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, language: str
+) -> None:
+    import json
+
+    from dante.modules.chat.change_basis import Bundle
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    before = _calendar_inventory(scene)
+    async with clients(scene) as (client, second):
+        proposal, _ = await exchange_turn(client, _batch(language))
+        command = message(
+            "Confirm all changes" if language == "en" else "Confermo tutte le modifiche", proposal
+        ).model_copy(update={"language": language})
+        payload = command.model_dump(mode="json")
+        await lose_response(client, "chat/send", payload)
+        after = before[0] + 2, before[1] + 1
+        assert _calendar_inventory(scene) == after
+        query = {"id": str(command.id), "request": str(command.request)}
+        status = await second.post("chat/outcome", json=query)
+        assert status.status_code == 200
+        assert status.json()["sync"] == ["timeline", "plan"]
+        replay = await second.post("chat/send", json=payload)
+        receipt = ChatReceipt.model_validate(replay.json())
+        assert receipt.timeline_changed
+        async with scene.factory.begin() as db:
+            row = await db.get(ChatTurnRow, receipt.turn)
+            assert row
+            assert row.timeline_action
+            assert row.answer
+            result = Bundle.model_validate_json(row.timeline_action)
+            assert result.applied_turn == receipt.turn
+            assert len(result.steps) == 3
+            assert all(step.summary in row.answer for step in result.steps)
+            assert len(result.effects) == len(result.steps)
+            assert len({e.subject for e in result.effects}) == 3
+            assert len({e.attempt.dispatch for e in result.effects}) == 3
+            assert len({e.attempt.operation for e in result.effects}) == 3
+            partial = json.loads(row.timeline_action)
+            partial["steps"].pop()
+        with scene.admin() as conn:
+            conn.execute(
+                "UPDATE dante.chat_turn SET timeline_action=%s WHERE turn_ref=%s",
+                (json.dumps(partial), receipt.turn),
+            )
+        invalid = await second.post("chat/outcome", json=query)
+        assert invalid.status_code == 409
+        broken = await client.post("chat/send", json=payload)
+        assert broken.status_code == 409
+        assert _calendar_inventory(scene) == after

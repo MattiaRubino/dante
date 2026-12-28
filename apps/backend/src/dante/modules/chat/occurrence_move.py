@@ -28,8 +28,8 @@ from dante.platform.titles import title_key
 
 from . import move_receipt
 from .access import require_interactive
-from .change_basis import require, unique
-from .origin import CommandBasis, Operation
+from .change_basis import Bundle, require, unique
+from .origin import CommandBasis, Operation, TurnAction
 from .timeline_checks import validate_clock, window
 
 
@@ -37,11 +37,12 @@ class ActiveSessionError(personal_plan.ProtectedPlanError):
     """The owner has started recording this activity or its occurrence."""
 
 
-class Applied(BaseModel):
+class Applied(TurnAction):
     model_config = ConfigDict(frozen=True, extra="forbid")
     state: Literal["applied"] = "applied"
     placement: UUID
     operation: str
+    creations: Bundle | None = None
 
 
 class Offer(BaseModel):
@@ -267,7 +268,8 @@ async def apply_reviewed(
 
         proposal = Proposal.model_validate_json(parent.timeline_action)
         require(
-            type(choice_index) is int
+            proposal.matches(parent)
+            and type(choice_index) is int
             and 0 <= choice_index < len(proposal.choices)
             and proposal.choices[choice_index].instance == plan
             and not plan.notify

@@ -78,6 +78,7 @@ async def place(run: Run, c: Change) -> Step:
                     for a in await activity.list_unplaced(self_person_ref=actor)
                 )
             )
+            return run.created(step, result.item.subject_native_ref)
         return step
     if not c.day or c.minute is None or not c.minutes:
         raise personal_plan.ProtectedPlanError
@@ -144,7 +145,7 @@ async def place(run: Run, c: Change) -> Step:
                 run.db, run.ctx, c.title, slot, UUID(op.split(":")[1]), event=c.event
             )
             await verify(run, created, c.title, start, end)
-            return step
+            return run.created(step, created)
         if ref is None:
             raise personal_plan.ProtectedPlanError
         await verify(run, ref, correct_title, start, end)

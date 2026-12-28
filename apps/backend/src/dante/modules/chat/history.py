@@ -6,7 +6,7 @@ from uuid import UUID
 
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import undefer
+from sqlalchemy.orm import load_only, undefer
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.private_read import ReadOperation
@@ -40,7 +40,7 @@ from . import (
     week,
 )
 from .access import private_read
-from .actions import Ticket, instance_button, saved_action
+from .actions import Ticket, changed, instance_button, verified_action
 from .availability import Historical
 from .change_basis import Bundle
 from .contracts import (
@@ -280,9 +280,12 @@ async def outcome(
     authority: Authority | None = None,
 ) -> ChatOutcomeV1:
     """No recovery worker, dispatch, prompt reconstruction or read acknowledgement."""
-    row = (
-        await db.execute(
-            select(
+    # A single scoped read. The text is used only to compare a local action
+    # to the displayed turn, never sent through the outcome protocol.
+    row = await db.scalar(
+        select(Turn)
+        .options(
+            load_only(
                 Turn.turn_ref,
                 Turn.status,
                 Turn.timeline_action,
@@ -293,21 +296,35 @@ async def outcome(
                 Turn.proposal_activity_ref,
                 Turn.proposal_revision,
                 Turn.read_zone,
+                Turn.request_ref,
+                Turn.expected_head,
+                Turn.source_ref,
+                Turn.quote_ref,
+                Turn.quotation,
+                Turn.created_at,
+                Turn.request_language,
+                Turn.view_zone_id,
+                Turn.question,
+                Turn.answer,
             )
-            .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
-            .where(
-                Conversation.account_ref == owner,
-                Conversation.client_ref == q.id,
-                Conversation.deleted.is_(False),
-                Turn.request_ref == q.request,
-                Turn.status != "deleted",
-            )
-            .with_for_update(read=True, of=Conversation)
         )
-    ).one_or_none()
+        .execution_options(populate_existing=True)
+        .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+        .where(
+            Conversation.account_ref == owner,
+            Conversation.client_ref == q.id,
+            Conversation.deleted.is_(False),
+            Turn.request_ref == q.request,
+            Turn.status != "deleted",
+        )
+        .with_for_update(read=True, of=Conversation)
+    )
     if row is None:
         raise problem("missing", 404)
-    turn, state, ticket, raw, conversation, parent, finished, target, revision, zone = row
+    turn, state, raw = row.turn_ref, row.status, row.availability_receipt
+    conversation, parent, finished = row.chat_ref, row.parent_ref, row.finished_at
+    target, revision, zone = row.proposal_activity_ref, row.proposal_revision, row.read_zone
+    action = verified_action(row) if state == "completed" else None
     try:
         watches = await for_turn(db, authority, owner, turn)
     except WorkError as exc:
@@ -330,9 +347,8 @@ async def outcome(
         )
         for w in watches
     ]
-    action = saved_action(ticket) if state == "completed" else None
     sync: list[SyncHint] = []
-    if action is not None and action.state in {"applied", "restored"}:
+    if changed(action):
         sync.extend(("timeline", "plan"))
     if state == "completed" and person is not None and finished is not None:
         offers: tuple[occurrence_move.Offer, ...] = ()
@@ -425,14 +441,16 @@ async def outcome(
         parts.insert(0, receipt.reading)
         if receipt.conditional and not watches:
             parts.append(receipt.conditional)
-    return ChatOutcomeV1(
-        version=1,
-        id=q.id,
-        request=q.request,
-        turn=turn,
-        turn_state=state,
-        parts=parts,
-        sync=sync,
+    return ChatOutcomeV1.model_validate(
+        {
+            "version": 1,
+            "id": q.id,
+            "request": q.request,
+            "turn": turn,
+            "turn_state": state,
+            "parts": parts,
+            "sync": sync,
+        }
     )
 
 

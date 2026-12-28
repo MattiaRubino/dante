@@ -4,13 +4,58 @@ A turn can record a refusal. Only a verified step can consume a proposal.
 The owning adapter still verifies the exact command and live domain revision.
 """
 
+import json
 from dataclasses import dataclass
+from datetime import UTC
 from enum import StrEnum
+from hashlib import sha256
 from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from dante.platform.database.mappings.chat import ChatTurnRow
 
 from .contracts import ChatSend, problem
+
+
+class TurnAction(BaseModel):
+    """Server projection in the existing turn, never a client credential."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    turn_basis: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    def _basis(self, row: ChatTurnRow) -> str:
+        # Bind the complete typed projection and the exact displayed branch. The
+        # evolving list of display acknowledgements is deliberately independent.
+        data = (
+            "home-action/v1",
+            row.chat_ref,
+            row.turn_ref,
+            row.request_ref,
+            row.parent_ref,
+            row.expected_head,
+            row.source_ref,
+            row.quote_ref,
+            row.quotation,
+            row.created_at.astimezone(UTC).isoformat(),
+            row.request_language,
+            row.view_zone_id,
+            row.read_zone,
+            row.question,
+            row.answer,
+            self.model_dump_json(exclude={"turn_basis"}),
+        )
+        return sha256(json.dumps(data, default=str, ensure_ascii=False).encode()).hexdigest()
+
+    def for_turn(self, row: ChatTurnRow) -> str:
+        if row.status != "completed" or not row.answer:
+            raise problem("conflict")
+        return self.model_copy(update={"turn_basis": self._basis(row)}).model_dump_json()
+
+    def matches(self, row: ChatTurnRow) -> bool:
+        return bool(
+            row.status == "completed" and self.turn_basis and self.turn_basis == self._basis(row)
+        )
 
 
 class Operation(StrEnum):

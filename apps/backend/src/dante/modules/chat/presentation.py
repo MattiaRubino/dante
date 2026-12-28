@@ -126,7 +126,7 @@ def manifest(
         proposal = week.Proposal.model_validate_json(turn.timeline_action)
     except ValueError:
         return None
-    if not 1 <= len(proposal.choices) <= 2:
+    if not proposal.matches(turn) or not 1 <= len(proposal.choices) <= 2:
         return None
     session = ctx.principal.auth_session_ref
     for choice in proposal.choices:

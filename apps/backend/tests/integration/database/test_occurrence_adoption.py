@@ -1036,6 +1036,13 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
             assert row
             assert row.notice_state == "NONE"
             assert row.proposal_ref == offered.turn_ref
+            assert result.timeline_action
+            applied = move.Applied.model_validate_json(result.timeline_action)
+            assert applied.creations
+            assert applied.creations.applied_turn == result.turn_ref
+            assert len(applied.creations.effects) == len(applied.creations.steps) == 1
+            assert applied.creations.steps[0].change.kind == "create"
+            assert changes.complete_effects(applied.creations, result.turn_ref)
             assert len(current.occupied) == 2
             (moved,) = [p for p in current.occupied if p.schedule == plan.source.schedule]
             assert moved.occurrence == plan.source.occurrence

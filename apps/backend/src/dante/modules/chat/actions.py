@@ -7,12 +7,12 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, TypeAdapter
+from pydantic import ConfigDict, TypeAdapter
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.application.change_intent import changes
+from dante.modules.intelligence.application.change_intent import Change, changes
 from dante.modules.intelligence.application.timeline_intent import (
     Operation,
     Request,
@@ -33,6 +33,7 @@ from . import changes as group
 from . import course_types, move_receipt, occurrence_move, origin, series_windows, week
 from .change_basis import Bundle, Run, require
 from .contracts import ChatSend, problem
+from .effect_catalog import Attempt, Effect
 from .origin import CommandBasis
 from .origin import Operation as HomeOperation
 from .preferences import Reply, literal
@@ -101,7 +102,7 @@ async def confirm_instance(
     return await occurrence_move.accept(db, ctx, basis=basis, parent=parent, idle=idle, client=q.id)
 
 
-class Ticket(BaseModel):
+class Ticket(origin.TurnAction):
     model_config = ConfigDict(extra="forbid", frozen=True)
     state: Literal["pending", "applied", "restored"]
     owner: UUID
@@ -116,6 +117,17 @@ class Ticket(BaseModel):
     source: personal_plan.Source | None
     result: UUID | None = None
     after: personal_plan.Source | None = None
+    effect: Effect | None = None
+
+    def intent(self) -> Change:
+        return Change(
+            kind="move" if self.operation == "move" else "create",
+            event=self.operation == "event",
+            title=self.title,
+            day=self.start.date(),
+            minute=self.start.hour * 60 + self.start.minute,
+            minutes=int((self.end - self.start).total_seconds() // 60),
+        )
 
     def current_for(self, ctx: DanteContext, revision: int) -> bool:
         return (
@@ -167,9 +179,74 @@ def saved_action(data: str | None) -> Saved | None:
     return _saved.validate_json(data) if data else None
 
 
-def changed(data: str | None) -> bool:
-    action = saved_action(data)
-    return action is not None and action.state in {"applied", "restored"}
+def serialize(row: ChatTurnRow, ticket: Saved | None) -> str | None:
+    if isinstance(ticket, origin.TurnAction):
+        return ticket.for_turn(row)
+    return ticket.model_dump_json() if ticket else None
+
+
+def _consistent(ticket: origin.TurnAction, turn: UUID) -> bool:
+    # Old receipts are readable, but carry no dispatch evidence and cannot
+    # authorize another write. Mixed generations are not a recovered receipt.
+    if isinstance(ticket, Bundle):
+        if ticket.state == "pending":
+            return not (ticket.effects or ticket.applied_turn or ticket.restoration)
+        if ticket.state == "applied":
+            if ticket.applied_turn != turn or ticket.restoration:
+                return False
+            if ticket.turn_basis is None:
+                return not ticket.effects
+            return group.complete_effects(ticket, turn)
+        inverse = ticket.restoration
+        if ticket.turn_basis is None:
+            return not ticket.effects and not inverse
+        return bool(
+            inverse
+            and ticket.applied_turn
+            and len(ticket.steps) == 1
+            and group.complete_effects(ticket, ticket.applied_turn)
+            and inverse.subject == ticket.steps[0].subject
+            and inverse.attempt.matches(ticket.steps[0].change, group.key(turn, 0), inverse=True)
+            and inverse.attempt.dispatch != ticket.effects[0].attempt.dispatch
+        )
+    if isinstance(ticket, Ticket):
+        if ticket.turn_basis is None or ticket.state == "pending":
+            return ticket.effect is None
+        return bool(
+            ticket.effect
+            and ticket.effect.subject == ticket.result
+            and ticket.effect.attempt.matches(
+                ticket.intent(), f"chat:{turn}", inverse=ticket.state == "restored"
+            )
+        )
+    if isinstance(ticket, occurrence_move.Applied):
+        creations = ticket.creations
+        if ticket.operation != f"chat:{turn}":
+            return False
+        return creations is None or bool(
+            ticket.turn_basis
+            and creations.state == "applied"
+            and group.complete_effects(creations, turn)
+            and all(step.change.kind == "create" for step in creations.steps)
+        )
+    return isinstance(ticket, week.Proposal)
+
+
+def verified_action(row: ChatTurnRow) -> Saved | None:
+    try:
+        ticket = saved_action(row.timeline_action)
+        if isinstance(ticket, origin.TurnAction):
+            if ticket.turn_basis is not None and not ticket.matches(row):
+                raise problem("conflict")
+            if not _consistent(ticket, row.turn_ref):
+                raise problem("conflict")
+    except ValueError as exc:
+        raise problem("conflict") from exc
+    return ticket
+
+
+def changed(ticket: Saved | None) -> bool:
+    return ticket is not None and ticket.state in {"applied", "restored"}
 
 
 async def propose(
@@ -294,6 +371,8 @@ async def apply(
         plan.title,
     ):
         raise personal_plan.ProtectedPlanError
+    require((current.source is not None) == (current.operation == "move"))
+    attempt = Attempt.prepare(current.intent(), f"chat:{turn}", inverse=undo)
     await protect_slot(db, ctx, start, end, plan.source.schedule if plan.source else None)
     after = None
     if current.source:
@@ -332,6 +411,7 @@ async def apply(
         update={
             "state": "restored" if undo else "applied",
             "result": ref,
+            "effect": Effect(attempt=attempt, subject=ref),
             "after": after,
             "revision": plan.revision + 1,
         }
@@ -461,7 +541,20 @@ async def handle(
 
     req = interpreted or parse(q.question, today)
     saved = parent.timeline_action if parent else None
-    pending = _saved.validate_json(saved) if saved else None
+    try:
+        pending = saved_action(saved)
+    except ValueError as exc:
+        raise problem("conflict") from exc
+    if (
+        parent
+        and isinstance(pending, origin.TurnAction)
+        and (
+            basis.operation in {HomeOperation.ACCEPT, HomeOperation.REVISE, HomeOperation.INVERSE}
+            or (isinstance(pending, week.Proposal) and week.preference(answer) is not None)
+        )
+        and not pending.matches(parent)
+    ):
+        raise problem("conflict")
     # A rejected decision must not advance the head before its actual
     # recipient can respond. Exact committed retries have already returned.
     if basis.permits(HomeOperation.ACCEPT, parent):

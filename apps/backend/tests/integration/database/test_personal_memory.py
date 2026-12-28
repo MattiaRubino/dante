@@ -4523,8 +4523,13 @@ async def test_namesake_blocks_both_proposal_and_adoption_without_creating_an_ac
 async def test_equivalent_period_requires_a_witnessed_committed_choice(
     scene: Scenario, restore: bool
 ) -> None:
-    from dante.modules.chat import presentation
+    from unittest.mock import patch
+
+    from dante.modules.chat import presentation, service
     from dante.modules.memory import period_choices
+
+    now = datetime.now(UTC)
+    accepted_at = now - 19 * DAY
 
     s = scene
     chat, surface = uuid7(), uuid7()
@@ -4540,22 +4545,26 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
             question=message,
             presentation_ref=event,
         )
-        async with s.factory.begin() as db:
-            result, job = await admit(
-                db, s.ctx.principal, command, 3600, identity=s.ctx, surface=surface
-            )
-            assert job is None
-            assert result.turn
-            head = result.turn
-            row = await db.get(Turn, head)
-            assert row
-            return row.answer or ""
+        # Issue each witnessed turn at its actual synthetic time. Backdating a
+        # committed row afterwards would invalidate the identity being tested.
+        with patch.object(service, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = accepted_at
+            async with s.factory.begin() as db:
+                result, job = await admit(
+                    db, s.ctx.principal, command, 3600, identity=s.ctx, surface=surface
+                )
+                assert job is None
+                assert result.turn
+                head = result.turn
+                row = await db.get(Turn, head)
+                assert row
+                return row.answer or ""
 
     await send("Crea attività Inglese il 2090-03-07 alle 12 per 60 minuti")
     assert "Timeline aggiornata" in await send("Confermo")
     plan = "Organizza il {day} dalle 10 alle 15: Palestra 60 minuti solo 12-13, sposta Inglese del {day}"
-    now = datetime.now(UTC)
     for i in range(6):
+        accepted_at = now - (18 - 3 * i) * DAY
         day = f"2090-03-{7 + i:02d}"
         if i:
             await send(f"Sposta Inglese dal 2090-03-{6 + i:02d} al {day} alle 12")
@@ -4591,13 +4600,7 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
             proof = presentation.stored(committed.presentation_state)
             assert proof.period_review
             assert proof.reply_to == event.event_ref
-        # Six genuine plans. Move the decision timestamps in the disposable
-        # fixture only, so the three-week window does not require a live wait.
-        with s.admin() as admin:
-            admin.execute(
-                "UPDATE dante.chat_turn SET created_at=%s, finished_at=%s WHERE turn_ref IN (%s,%s)",
-                (now - (18 - 3 * i) * DAY, now - (18 - 3 * i) * DAY, event.turn, head),
-            )
+
     state = await view(s, at=datetime.now(UTC))
     (offer,) = state.deductions
     assert offer.period == "morning"
@@ -4614,6 +4617,7 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
         inference=offer.basis,
     )
     if restore:
+        accepted_at = datetime.now(UTC)
         assert "ripristinato" in await send("Annulla spostamento")
         restored = await view(s, at=datetime.now(UTC))
         assert not restored.deductions

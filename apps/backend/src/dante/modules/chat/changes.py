@@ -6,12 +6,14 @@ from uuid import UUID, uuid5
 from dante.modules.intelligence.application.change_intent import Change
 from dante.modules.memory import targets
 from dante.modules.temporal.availability_guard import lock_roots
+from dante.modules.temporal.personal_plan import ProtectedPlanError
 from dante.modules.temporal.schedule import undo_schedule_unschedule_in_session
 from dante.platform.database.references import ScopedRecordRef
 from dante.platform.titles import title_key
 
 from .calendar_changes import check_free, entry, interval, verify
-from .change_basis import Bundle, Run, Step, basis_stamp, require
+from .change_basis import Bundle, Dispatch, Run, Step, basis_stamp, require
+from .effect_catalog import Attempt, Effect, Producer, contract
 from .plan_changes import dependency
 from .preferences import literal
 from .recording_changes import recording
@@ -48,32 +50,15 @@ def details(bundle: Bundle) -> str:
 
 
 async def process(run: Run, c: Change) -> Step:
-    if c.kind in ("link", "unlink"):
-        return await dependency(run, c)
-    if c.kind in (
-        "outcome",
-        "start",
-        "pause",
-        "resume",
-        "end",
-        "record",
-        "correct",
-        "erase",
-        "missed",
-        "reopen",
-    ):
-        return await recording(run, c)
-    if c.kind in (
-        "routine",
-        "pause_series",
-        "resume_series",
-        "end_series",
-        "skip",
-        "delete_occurrence",
-        "delete_series",
-    ):
-        return await series(run, c)
-    return await entry(run, c)
+    match contract(c).producer:
+        case Producer.DEPENDENCY:
+            return await dependency(run, c)
+        case Producer.RECORDING:
+            return await recording(run, c)
+        case Producer.SERIES:
+            return await series(run, c)
+        case Producer.CALENDAR:
+            return await entry(run, c)
 
 
 async def _series_basis(run: Run, steps: tuple[Step, ...]) -> str | None:
@@ -146,12 +131,69 @@ def key(turn: UUID, index: int) -> str:
     return "chat:" + str(uuid5(turn, str(index)))
 
 
+def _reconcile(expected: Step, result: Step, call: Dispatch) -> Effect:
+    """Only creation may add a new target. All other fields belong to the preview."""
+    attempt = call.attempt
+    policy = contract(expected.change)
+    require(isinstance(result, Step) and attempt.producer is policy.producer)
+    subject = result.subject
+    if not isinstance(subject, UUID):
+        raise ProtectedPlanError
+    if policy.creates_subject:
+        require(call.created == result and expected.subject is None)
+        require((expected.change.kind == "routine") == isinstance(result.recurrence_state, UUID))
+    else:
+        require(call.created is None and result == expected)
+    return Effect(attempt=attempt, subject=subject)
+
+
+def complete_effects(bundle: Bundle, turn: UUID) -> bool:
+    """Pure read of a committed decision. No availability check or second write."""
+    if bundle.applied_turn != turn or not bundle.steps or len(bundle.effects) != len(bundle.steps):
+        return False
+    seen: set[UUID] = set()
+    for i, (step, effect) in enumerate(zip(bundle.steps, bundle.effects, strict=True)):
+        attempt = effect.attempt
+        policy = contract(step.change)
+        if (
+            not attempt.matches(step.change, key(turn, i))
+            or attempt.dispatch in seen
+            or (step.subject is not None and effect.subject != step.subject)
+            or (step.subject is None and not policy.creates_subject)
+            or (step.change.kind == "routine" and (not step.recurrence_state or not step.subject))
+        ):
+            return False
+        seen.add(attempt.dispatch)
+    return True
+
+
 async def commit(run: Run, bundle: Bundle, turn: UUID) -> Bundle:
     run.check_transaction()
+    require(
+        bundle.state == "pending"
+        and bundle.steps
+        and not bundle.effects
+        and not bundle.restoration
+        and not bundle.applied_turn
+        and not bundle.inverse
+        and bundle.owner == run.ctx.principal.account_ref
+        and bundle.actor == run.actor
+        and bundle.session == run.ctx.principal.auth_session_ref
+        and bundle.zone == run.zone
+    )
+    attempts = tuple(Attempt.prepare(s.change, key(turn, i)) for i, s in enumerate(bundle.steps))
     require(bundle.series_basis == await _series_basis(run, bundle.steps))
     applied = []
-    for index, step in enumerate(bundle.steps):
-        result = await process(replace(run, expected=step, operation=key(turn, index)), step.change)
+    effects = []
+    for step, attempt in zip(bundle.steps, attempts, strict=True):
+        call = Dispatch(attempt)
+        result = await process(
+            replace(run, expected=step, operation=attempt.operation, dispatch=call), step.change
+        )
+        run.check_transaction()
+        effects.append(_reconcile(step, result, call))
+        # The learning witness compares the exact steps that were displayed.
+        # New targets live in effects. Series also need the native recurrence for PK123.
         applied.append(result if step.change.kind == "routine" else step)
     inverse = None
     first = bundle.steps[0]
@@ -173,33 +215,51 @@ async def commit(run: Run, bundle: Bundle, turn: UUID) -> Bundle:
         except ValueError, RefusalError:
             # An existing overlap may prevent the inverse but not the requested move.
             inverse = None
-    return bundle.model_copy(
+    completed = bundle.model_copy(
         update={
             "state": "applied",
+            "turn_basis": None,
+            "effects": tuple(effects),
             "steps": tuple(applied),
             "inverse": inverse,
             "applied_turn": turn,
             "revision": bundle.revision + 1,
         }
     )
+    require(complete_effects(completed, turn))
+    return completed
 
 
 async def restore(run: Run, bundle: Bundle, turn: UUID, *, move: bool) -> tuple[str, Bundle]:
     run.check_transaction()
-    require(len(bundle.steps) == 1 and bundle.state == "applied")
+    require(
+        len(bundle.steps) == 1
+        and bundle.state == "applied"
+        and bundle.applied_turn
+        and complete_effects(bundle, bundle.applied_turn)
+    )
     step = bundle.steps[0]
     if move:
         if not bundle.inverse:
             raise RefusalError(
                 "Nessuna modifica di orario da annullare.", "No time change to undo."
             )
+        attempt = Attempt.prepare(bundle.inverse.change, key(turn, 0), inverse=True)
         result = await entry(
-            replace(run, expected=bundle.inverse, operation=key(turn, 0)), bundle.inverse.change
+            replace(run, expected=bundle.inverse, operation=attempt.operation),
+            bundle.inverse.change,
         )
+        restoration = _reconcile(bundle.inverse, result, Dispatch(attempt))
+        require(restoration.subject == step.subject)
         return run.say(
             "Orario ripristinato", "Time restored"
         ) + " · " + result.summary + " · " + run.zone, bundle.model_copy(
-            update={"state": "restored", "inverse": None, "revision": bundle.revision + 1}
+            update={
+                "state": "restored",
+                "restoration": restoration,
+                "inverse": None,
+                "revision": bundle.revision + 1,
+            }
         )
     if not (
         bundle.applied_turn
@@ -211,10 +271,11 @@ async def restore(run: Run, bundle: Bundle, turn: UUID, *, move: bool) -> tuple[
         raise RefusalError("Nessuna rimozione da annullare.", "No removal to undo.")
     start, end = step.slot
     await check_free(run, start, end)
+    attempt = Attempt.prepare(step.change, key(turn, 0), inverse=True)
     await undo_schedule_unschedule_in_session(
         run.db,
         self_person_ref=run.actor,
-        operation_id=key(turn, 0),
+        operation_id=attempt.operation,
         schedule_ref=ScopedRecordRef(step.schedule),
         unschedule_operation_id=key(bundle.applied_turn, 0),
     )
@@ -227,5 +288,11 @@ async def restore(run: Run, bundle: Bundle, turn: UUID, *, move: bool) -> tuple[
         + interval(start, end)
         + " · "
         + run.zone,
-        bundle.model_copy(update={"state": "restored", "revision": bundle.revision + 1}),
+        bundle.model_copy(
+            update={
+                "state": "restored",
+                "restoration": Effect(attempt=attempt, subject=step.subject),
+                "revision": bundle.revision + 1,
+            }
+        ),
     )

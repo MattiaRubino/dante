@@ -16,6 +16,8 @@ from dante.modules.intelligence.application.change_intent import Change
 from dante.modules.temporal.personal_plan import ProtectedPlanError
 from dante.platform.database.references import NativeRef
 
+from .effect_catalog import Attempt, Effect
+from .origin import TurnAction
 from .timeline_checks import RefusalError
 
 
@@ -35,7 +37,22 @@ class Step(BaseModel):
     previous: tuple[datetime, datetime] | None = None
 
 
-class Bundle(BaseModel):
+@dataclass(slots=True)
+class Dispatch:
+    """One local invocation. Only the producer can supply a newly allocated identity."""
+
+    attempt: Attempt
+    created: Step | None = None
+
+    def record(self, preview: Step, subject: UUID, recurrence: UUID | None) -> Step:
+        require(self.created is None and preview.subject is None)
+        self.created = preview.model_copy(
+            update={"subject": subject, "recurrence_state": recurrence}
+        )
+        return self.created
+
+
+class Bundle(TurnAction):
     model_config = ConfigDict(extra="forbid", frozen=True)
     state: Literal["pending", "applied", "restored"]
     owner: UUID
@@ -47,6 +64,8 @@ class Bundle(BaseModel):
     series_basis: str | None = None
     applied_turn: UUID | None = None
     inverse: Step | None = None
+    effects: tuple[Effect, ...] = ()
+    restoration: Effect | None = None
 
 
 class _HomeSessions(async_sessionmaker[AsyncSession]):
@@ -107,6 +126,13 @@ class Run:
     expected: Step | None = None
     operation: str | None = None
     releasing: UUID | None = None
+    dispatch: Dispatch | None = None
+
+    def created(self, preview: Step, subject: UUID, recurrence: UUID | None = None) -> Step:
+        if not self.dispatch or self.operation != self.dispatch.attempt.operation:
+            raise ProtectedPlanError
+        require(preview == self.expected)
+        return self.dispatch.record(preview, subject, recurrence)
 
     @classmethod
     async def bind(cls, db: AsyncSession, ctx: DanteContext, now: datetime, it: bool) -> Run:

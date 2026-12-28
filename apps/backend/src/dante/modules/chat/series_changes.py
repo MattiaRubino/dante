@@ -216,12 +216,7 @@ async def series(run: Run, c: Change) -> Step:
                 and stored.material_state_ref == result.recurrence_material_state_ref
             )
             await series_windows.materialize(run, op, result, windows)
-            return step.model_copy(
-                update={
-                    "subject": result.source_ref,
-                    "recurrence_state": result.recurrence_material_state_ref,
-                }
-            )
+            return run.created(step, result.source_ref, result.recurrence_material_state_ref)
         return step
     matches = [
         x
