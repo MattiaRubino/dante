@@ -15,7 +15,7 @@ from dante.modules.intelligence.application.turn_graph import prepare
 from dante.modules.intelligence.application.turn_policy import instance_request
 from dante.modules.memory import declarations
 from dante.modules.memory.admission import ActivityClaim, DirectPreference
-from dante.modules.memory.owner import apply
+from dante.modules.memory.owner import apply_chat as apply
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -144,7 +144,9 @@ class Pending:
                 message, historical = await availability.answer(
                     db, self.ctx, idle, row.turn_ref, intent, cadence=self.cadence
                 )
-                row.availability_receipt = historical.model_dump_json()
+                row.availability_receipt = historical.bind(
+                    c.chat_ref, row.turn_ref, row.request_ref
+                ).model_dump_json()
                 row.answer = message
             case Profile.MOVE:
                 instance = instance_request(intent)

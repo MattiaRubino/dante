@@ -6,7 +6,7 @@ from hashlib import sha256
 from typing import Literal, override
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import event
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
@@ -52,6 +52,17 @@ class Dispatch:
         return self.created
 
 
+class PersonalEffect(BaseModel):
+    """Separate logical write, even when both owners share a transaction."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    source: UUID
+    operation: UUID
+    attempts: tuple[UUID, ...] = Field(min_length=1, max_length=2)
+    result: Literal["adopted", "corrected", "conflict", "denied", "lock_timeout"]
+    revision: UUID | None
+
+
 class Bundle(TurnAction):
     model_config = ConfigDict(extra="forbid", frozen=True)
     state: Literal["pending", "applied", "restored"]
@@ -66,6 +77,8 @@ class Bundle(TurnAction):
     inverse: Step | None = None
     effects: tuple[Effect, ...] = ()
     restoration: Effect | None = None
+    preference_basis: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    personal: PersonalEffect | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class _HomeSessions(async_sessionmaker[AsyncSession]):

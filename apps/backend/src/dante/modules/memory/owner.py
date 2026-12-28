@@ -8,13 +8,14 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from hashlib import sha256
+from typing import Literal
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 from sqlalchemy import delete, insert, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, undefer
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.interpretation_profiles import Profile
@@ -653,7 +654,7 @@ async def adopt_series_preference(
     memory: str,
     stamp: str,
     now: datetime,
-) -> None:
+) -> tuple[MemoryChange, MemoryResult]:
     """Rebuild from the declaration and compare to the proposal before any personal write."""
     owner = await locked(db, ctx)
     source = proof.turn
@@ -711,7 +712,105 @@ async def adopt_series_preference(
         pair.binding(owner.memory_revision, source.zone) if pair.series else proof.binding(command)
     ) != stamp:
         raise MemoryConflictError
-    await apply(db, ctx, command, now, proposal=proof)
+    return command, await apply(db, ctx, command, now, proposal=proof)
+
+
+async def confirm_series_preference(
+    db: AsyncSession,
+    ctx: DanteContext,
+    proof: SeriesPreference,
+    response: tuple[MemoryChange, MemoryResult],
+    now: datetime,
+) -> tuple[UUID, Literal["adopted", "corrected"]]:
+    """Only acknowledge a result for the exact call in this savepoint."""
+    if not isinstance(response, tuple) or len(response) != 2:
+        raise MemoryConflictError
+    command, result = response
+    source = proof.turn
+    if (
+        not isinstance(command, MemoryChange)
+        or command.request != proof.work
+        or source.owner != ctx.principal.account_ref
+    ):
+        raise MemoryConflictError
+    if command.action != "EDIT":
+        raise MemoryConflictError
+    receipt = await _confirm_chat(db, ctx, command, result, proof, now)
+    return receipt.revision, "adopted" if receipt.chat_result == "adopted" else "corrected"
+
+
+async def apply_chat(
+    db: AsyncSession,
+    ctx: DanteContext,
+    command: MemoryChange,
+    now: datetime,
+    *,
+    proposal: ChatApproval | DirectPreference | None = None,
+    chat_control: bool = False,
+) -> None:
+    """One new Home gesture. A committed replay must have resolved at the turn boundary."""
+    if (proposal is None) != chat_control:
+        raise MemoryConflictError
+    result = await apply(db, ctx, command, now, proposal=proposal, chat_control=chat_control)
+    await _confirm_chat(db, ctx, command, result, proposal, now)
+
+
+async def _confirm_chat(
+    db: AsyncSession,
+    ctx: DanteContext,
+    command: MemoryChange,
+    result: MemoryResult,
+    proof: ChatApproval | DirectPreference | SeriesPreference | None,
+    now: datetime,
+) -> Receipt:
+    if proof and proof.work != command.request:
+        raise MemoryConflictError
+    source_ref = (
+        proof.work if isinstance(proof, DirectPreference) else proof.parent if proof else None
+    )
+    allowed = {
+        "EDIT": ("adopted", "corrected"),
+        "FORGET": ("withdrawn",),
+        "PAUSE": ("suspended",),
+        "RESUME": ("resumed",),
+    }.get(command.action, ())
+    # The gesture is new. Retries only follow a rolled-back savepoint, never
+    # a prior commit. Compare both revisions and the intent under the owner lock.
+    pair = (
+        await db.execute(
+            select(Receipt, Owner)
+            .options(undefer(Receipt.chat_result))
+            .join(
+                Owner,
+                (Owner.account_ref == Receipt.account_ref)
+                & (Owner.self_person_ref == Receipt.self_person_ref)
+                & (Owner.memory_revision == Receipt.revision)
+                & (Owner.memory_generation == Receipt.generation),
+            )
+            .where(
+                Receipt.account_ref == ctx.principal.account_ref,
+                Receipt.self_person_ref == ctx.self_person_ref,
+                Receipt.request_ref == command.request,
+            )
+            .execution_options(populate_existing=True)
+        )
+    ).one_or_none()
+    if not pair:
+        raise MemoryConflictError
+    receipt, owner = pair
+    if (
+        not isinstance(result, MemoryResult)
+        or result.replay is not False
+        or not isinstance(receipt, Receipt)
+        or receipt.action != command.action
+        or receipt.recorded_at != now
+        or receipt.chat_result not in allowed
+        or result.applied != receipt.revision
+        or result.current != receipt.revision
+    ):
+        raise MemoryConflictError
+    _verified_receipt(db, owner, receipt, command, proof, "CHAT", source_ref)
+    return receipt
 
 
 async def adopt_exclusion(
@@ -1407,12 +1506,19 @@ async def prepare_chat_transition(db: AsyncSession, account: UUID) -> Owner | No
 
 
 async def chat_result(
-    db: AsyncSession, account: UUID, person: UUID, turn: UUID
+    db: AsyncSession,
+    account: UUID,
+    person: UUID,
+    turn: UUID,
+    *,
+    expected: tuple[UUID | None, str] | None = None,
 ) -> tuple[str, datetime] | None:
     """Only explicit chat receipts. A settings request may reuse a public turn ID."""
     row = (
         await db.execute(
-            select(Receipt.chat_result, Receipt.recorded_at, Receipt.action).where(
+            select(
+                Receipt.chat_result, Receipt.recorded_at, Receipt.action, Receipt.revision
+            ).where(
                 Receipt.account_ref == account,
                 Receipt.self_person_ref == person,
                 Receipt.request_ref == turn,
@@ -1420,6 +1526,14 @@ async def chat_result(
             )
         )
     ).one_or_none()
+    if expected is not None:
+        revision, result = expected
+        if revision is None:
+            if row is not None:
+                raise MemoryConflictError
+            return None
+        if not row or (row.revision, row.chat_result, row.action) != (revision, result, "EDIT"):
+            raise MemoryConflictError
     if row is not None and row.action == "SOURCE":
         return "source", row.recorded_at
     if row is None or row.chat_result is None:

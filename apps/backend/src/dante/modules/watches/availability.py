@@ -45,15 +45,12 @@ class Admission:
             or max(mandate.units, mandate.nodes, mandate.exams) > profile.capacity
         ):
             return False
-        result = await assess(
-            db,
-            self.ctx,
-            question(mandate.starts, mandate.ends, mandate.seconds, mandate.zone),
-            until=min(fence.valid_until, mandate.deadline),
-        )
+        request = question(mandate.starts, mandate.ends, mandate.seconds, mandate.zone)
+        until = min(fence.valid_until, mandate.deadline)
+        result = await assess(db, self.ctx, request, until=until)
         return (
             result.status == Status.NO_WINDOW
-            and result.basis is not None
+            and result.supports(self.ctx, request, until=until)
             and self.policy.profile(fence, None) == profile
         )
 

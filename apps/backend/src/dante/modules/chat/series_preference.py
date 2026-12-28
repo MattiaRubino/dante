@@ -1,6 +1,8 @@
 """An explicit personal clause is independent of the series owner's receipt."""
 
 from datetime import datetime
+from typing import Literal
+from uuid import UUID, uuid7
 
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,7 +18,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from . import actions, origin, presentation
 from .access import require_interactive
-from .change_basis import Bundle
+from .change_basis import Bundle, PersonalEffect
 from .contracts import ChatSend, problem
 from .preferences import PERIOD_BLOCKED, Reply, literal, preference
 
@@ -135,11 +137,13 @@ async def settle(
     ticket: Bundle,
     reply: Reply,
     idle: int,
-) -> Reply:
+) -> tuple[Reply, Bundle]:
     await db.refresh(parent, ["presentation_state"])
     stamp = presentation.stored(parent.presentation_state).series_preference
-    if not stamp:
-        return reply
+    if not stamp and not ticket.preference_basis:
+        return reply, ticket
+    if not stamp or stamp != ticket.preference_basis:
+        raise problem("conflict")
     if (
         not basis.permits(origin.Operation.ACCEPT, parent)
         or ticket.applied_turn != basis.turn
@@ -181,13 +185,22 @@ async def settle(
         ticket.model_dump_json(),
         ctx.principal.auth_session_ref,
     )
+    failure: Literal["denied", "lock_timeout", "conflict"] = "lock_timeout"
+    attempts: list[UUID] = []
     for attempt in range(2):
+        attempts.append(uuid7())
         await require_interactive(db, ctx, idle, lock=True)
         try:
             async with db.begin_nested():
-                await owner.adopt_series_preference(db, ctx, proof, pair.memory, stamp, now)
+                response = await owner.adopt_series_preference(
+                    db, ctx, proof, pair.memory, stamp, now
+                )
                 await db.flush()
+                revision, disposition = await owner.confirm_series_preference(
+                    db, ctx, proof, response, now
+                )
         except owner.MemoryConflictError:
+            failure = "conflict"
             break
         except DBAPIError as exc:
             # Only a statement-local lock failure recovered by the savepoint.
@@ -196,12 +209,27 @@ async def settle(
             if exc.connection_invalidated or not db.is_active or state not in {"55P03", "42501"}:
                 raise
             if state == "42501" or attempt:
+                failure = "denied" if state == "42501" else "lock_timeout"
                 break
         else:
+            effect = PersonalEffect(
+                source=parent.turn_ref,
+                operation=basis.turn,
+                attempts=tuple(attempts),
+                result=disposition,
+                revision=revision,
+            )
             return Reply(
                 reply.text
                 + ("\n\nPreferenza salvata." if q.language == "it" else "\n\nPreference saved.")
-            )
+            ), ticket.model_copy(update={"personal": effect})
+    effect = PersonalEffect(
+        source=parent.turn_ref,
+        operation=basis.turn,
+        attempts=tuple(attempts),
+        result=failure,
+        revision=None,
+    )
     return Reply(
         reply.text
         + "\n\n"
@@ -210,4 +238,4 @@ async def settle(
             if q.language == "it"
             else "Series created. I did not save the preference. You can repeat just the preference."
         )
-    )
+    ), ticket.model_copy(update={"personal": effect})

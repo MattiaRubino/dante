@@ -52,7 +52,7 @@ from dante.modules.memory.owner import (
     series_source,
 )
 from dante.modules.memory.owner import (
-    apply as apply_memory,
+    apply_chat as apply_memory,
 )
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -165,6 +165,8 @@ def _replay(q: ChatSend, prior: Turn) -> ChatReceipt:
         q.presentation_ref,
     ):
         raise problem("conflict")
+    if prior.availability_receipt:
+        availability.Historical.load(prior.availability_receipt).check_history(prior)
     record(Signal.REPLAY)
     checkpoint(Checkpoint.REPLAY)
     return ChatReceipt(
@@ -855,6 +857,8 @@ async def admit(
             reply, ticket, series_stamp = await series_preference.preview(
                 db, view, q, parent, now, owner, basis, series, idle
             )
+            if ticket and series_stamp:
+                ticket = ticket.model_copy(update={"preference_basis": series_stamp})
         elif suggestion:
             summary_excluded = True
             async with private_read(db, view, idle, turn, ReadOperation.AVAILABILITY) as access:
@@ -1160,6 +1164,7 @@ async def admit(
         message, historical = await availability.answer(
             db, view, idle, turn, intake, cadence=watch_cadence, previous=availability_source
         )
+        historical = historical.bind(c.chat_ref, turn, q.request)
         reply = Reply(message)
     elif limited:
         reply = Reply(
@@ -1369,7 +1374,7 @@ async def admit(
             # The personal owner independently matches this provisional receipt
             # inside the same transaction. Bind the final answer after settlement.
             row.timeline_action = ticket.model_dump_json()
-            reply = await series_preference.settle(
+            reply, ticket = await series_preference.settle(
                 db, view, q, parent, now, basis, ticket, reply, idle
             )
             row.answer = reply.text

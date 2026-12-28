@@ -189,6 +189,23 @@ def _consistent(ticket: origin.TurnAction, turn: UUID) -> bool:
     # Old receipts are readable, but carry no dispatch evidence and cannot
     # authorize another write. Mixed generations are not a recovered receipt.
     if isinstance(ticket, Bundle):
+        part = ticket.personal
+        if ticket.preference_basis is not None or part is not None:
+            if (
+                not ticket.turn_basis
+                or not ticket.preference_basis
+                or len(ticket.steps) != 1
+                or ticket.steps[0].change.kind != "routine"
+                or (part is None) != (ticket.state == "pending")
+            ):
+                return False
+            if part and (
+                part.operation != ticket.applied_turn
+                or len(set(part.attempts)) != len(part.attempts)
+                or any(effect.attempt.dispatch in part.attempts for effect in ticket.effects)
+                or (part.revision is not None) != (part.result in {"adopted", "corrected"})
+            ):
+                return False
         if ticket.state == "pending":
             return not (ticket.effects or ticket.applied_turn or ticket.restoration)
         if ticket.state == "applied":
@@ -237,6 +254,13 @@ def verified_action(row: ChatTurnRow) -> Saved | None:
         ticket = saved_action(row.timeline_action)
         if isinstance(ticket, origin.TurnAction):
             if ticket.turn_basis is not None and not ticket.matches(row):
+                raise problem("conflict")
+            if (
+                isinstance(ticket, Bundle)
+                and ticket.personal
+                and ticket.state == "applied"
+                and ticket.personal.source != row.parent_ref
+            ):
                 raise problem("conflict")
             if not _consistent(ticket, row.turn_ref):
                 raise problem("conflict")

@@ -2235,3 +2235,139 @@ async def test_panel_never_reissues_an_old_offer_in_another_epoch(
     with pytest.raises(WorkError, match="unavailable"):
         await panel.confirm(q, clause)
     assert await counts(s) == (1, 0, 0)
+
+
+@pytest.mark.parametrize("accepted", [False, True])
+async def test_swapped_offer_cannot_change_the_turn_or_authorize_a_watch(
+    home: Scenario, accepted: bool
+) -> None:
+    s = home
+    await prepare(s)
+    panel = Access(s).panel
+    q, first = await offer(s)
+    other, second = await offer(s)
+    assert first != second
+    if accepted:
+        await panel.confirm(q, first)
+    with s.admin() as conn:
+        conn.execute(
+            """UPDATE dante.chat_turn SET availability_receipt=(
+            SELECT availability_receipt FROM dante.chat_turn WHERE request_ref=%s)
+            WHERE request_ref=%s""",
+            (other.request, q.request),
+        )
+    with pytest.raises(WorkError):
+        await panel.confirm(q, second)
+    assert await counts(s) == (int(accepted), 0, 0)
+    assert [item.id for item in (await panel.offers())[0]] == [other.id]
+    async with s.factory.begin() as db:
+        with pytest.raises(ProblemError):
+            await outcome(db, s.ctx.principal.account_ref, q, authority=Access(s))
+
+
+@pytest.mark.parametrize("stage", ["create", "revise", "stop"])
+async def test_panel_rejects_crossed_return_after_native_write(
+    home: Scenario, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    from dante.modules.watches import panel as surface
+    from dante.modules.watches.commands import Receipt
+    from dante.modules.watches.commands import apply as original
+
+    s = home
+    await prepare(s)
+    panel = Access(s).panel
+    q, clause = await offer(s)
+    created = await panel.confirm(q, clause) if stage != "create" else None
+    request = uuid7()
+
+    async def swapped(*args: Any, **kw: Any) -> Receipt:
+        result = await original(*args, **kw)
+        if stage == "revise":
+            return replace(result, revision=1)
+        if stage == "stop":
+            return replace(result, current="ACTIVE")
+        return replace(result, watch=uuid7())
+
+    monkeypatch.setattr(surface, "apply", swapped)
+    if created:
+        with pytest.raises(WorkError):
+            await panel.control(
+                request,
+                Control(created.watch, 1, SPEC.deadline - MIN if stage == "revise" else None),
+            )
+    else:
+        with pytest.raises(WorkError):
+            await panel.confirm(q, clause)
+    assert await counts(s) == (int(created is not None), 0, 0)
+    monkeypatch.setattr(surface, "apply", original)
+    admission = await panel.confirm(q, clause)
+    assert admission.current == "ACTIVE"
+    assert admission.revision == 1
+    if created:
+        assert admission == created
+        action = Control(created.watch, 1, SPEC.deadline - MIN if stage == "revise" else None)
+        committed = await panel.control(request, action)
+        assert committed.revision == 2
+        assert await panel.control(request, action) == committed
+        assert (await panel.confirm(q, clause)).current == committed.current
+        async with s.factory.begin() as db:
+            summary = await outcome(db, s.ctx.principal.account_ref, q, authority=Access(s))
+            read, watch = summary.parts
+            assert isinstance(read, ReadPart)
+            assert read.result == "NO_WINDOW"
+            assert isinstance(watch, WatchPart)
+            assert watch.current
+            assert watch.clause == clause
+            assert watch.current.ref == admission.watch
+            assert watch.current.revision == 2
+            assert watch.current.state == committed.current
+            assert watch.current.deadline == (action.deadline or SPEC.deadline)
+        if stage == "stop":
+            assert (
+                await panel.control(uuid7(), Control(created.watch, 2))
+            ).original == "ALREADY_TERMINAL"
+    assert await counts(s) == (1, 0, 0)
+
+
+@pytest.mark.parametrize("stage", ["confirmation", "refresh", "observation", "publication"])
+async def test_another_calendar_question_never_supports_a_watch(
+    home: Scenario, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    s = home
+    middle = await prepare(s)
+    access = Access(s)
+    panel = access.panel
+    q, clause = await offer(s)
+    read = availability._assess
+
+    async def crossed(*args: Any, **kwargs: Any) -> availability.AvailabilityEvidence:
+        evidence = await read(*args, **kwargs)
+        basis = evidence.basis
+        assert basis
+        return replace(evidence, basis=replace(basis, request=replace(basis.request, minutes=44)))
+
+    if stage == "confirmation":
+        monkeypatch.setattr(availability, "_assess", crossed)
+        with pytest.raises(WorkError, match="condition_unverified"):
+            await panel.confirm(q, clause)
+        assert await counts(s) == (0, 0, 0)
+        return
+    receipt = await panel.confirm(q, clause)
+    await open_slot(s, middle)
+    s.at += 15 * MIN
+    if stage == "refresh":
+        monkeypatch.setattr(availability, "_assess", crossed)
+        current = await panel.refresh(receipt.watch)
+        assert current.status == "UNKNOWN"
+        assert not current.first
+    else:
+        claim = await s.acquire()
+        assert claim
+        sample = await access.calendar.observe(claim)
+        assert sample.state == "WINDOW"
+        monkeypatch.setattr(availability, "_assess", crossed)
+        if stage == "observation":
+            assert (await access.calendar.observe(claim)).state == "UNKNOWN"
+        assert await finish(s.factory, access, claim, sample, access.calendar) == "ACTIVE"
+        assert (await panel.read(receipt.watch)).unknown == 1
+    assert await counts(s) == (1, 0, 0)

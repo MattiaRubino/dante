@@ -2,6 +2,7 @@
 
 from contextlib import nullcontext
 from datetime import datetime
+from hashlib import sha256
 from typing import Literal
 from uuid import UUID, uuid7
 
@@ -86,8 +87,44 @@ class Historical(BaseModel):
     offer: Terms | None
     ingress: OfferIngress | None = Field(default=None, exclude_if=lambda value: value is None)
 
+    origin: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    offer_basis: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    def stamp(self, chat: UUID, turn: UUID, request: UUID) -> str:
+        # The historical observation survives retirement of the ingress fence.
+        wire = self.model_dump_json(exclude={"origin", "ingress", "offer_basis"}).encode()
+        return sha256(
+            b"home-availability/v1" + chat.bytes + turn.bytes + request.bytes + wire
+        ).hexdigest()
+
+    def bind(self, chat: UUID, turn: UUID, request: UUID) -> Historical:
+        origin = self.stamp(chat, turn, request)
+        return self.model_copy(
+            update={"origin": origin, "offer_basis": self._ingress_stamp(origin)}
+        )
+
+    def _ingress_stamp(self, origin: str) -> str | None:
+        if not self.ingress:
+            return None
+        return sha256(origin.encode() + self.ingress.model_dump_json().encode()).hexdigest()
+
+    def matches(self, chat: UUID, turn: UUID, request: UUID) -> bool:
+        return bool(self.origin and self.origin == self.stamp(chat, turn, request))
+
+    def check_history(self, row: ChatTurnRow) -> None:
+        # Older observations remain readable. Losing the issuance fence retires
+        # an offer, without losing the historical calendar observation.
+        if self.origin and not self.matches(row.chat_ref, row.turn_ref, row.request_ref):
+            raise problem("unavailable", 503)
+
     def can_issue(self, fence: authority.Fence) -> bool:
-        return self.offer is not None and self.ingress is not None and self.ingress.matches(fence)
+        return bool(
+            self.offer
+            and self.origin
+            and self.ingress
+            and self.offer_basis == self._ingress_stamp(self.origin)
+            and self.ingress.matches(fence)
+        )
 
     @classmethod
     def load(cls, value: str) -> Historical:
@@ -116,21 +153,14 @@ def free_windows(evidence: AvailabilityEvidence) -> tuple[tuple[datetime, dateti
 
 
 def verified_basis(
-    ctx: DanteContext, request: Question, evidence: AvailabilityEvidence
+    ctx: DanteContext,
+    request: Question,
+    evidence: AvailabilityEvidence,
+    *,
+    until: datetime | None = None,
 ) -> Basis | None:
     """Only reuse evidence for this exact private calendar, session and query."""
-    basis = evidence.basis
-    if (
-        not evidence.complete
-        or not basis
-        or basis.account != ctx.principal.account_ref
-        or basis.session != ctx.principal.auth_session_ref
-        or basis.display_zone != ctx.effective_zone_id
-        or tuple(r.person for r in basis.roots) != (ctx.self_person_ref,)
-        or basis.request != request
-    ):
-        return None
-    return basis
+    return evidence.basis if evidence.supports(ctx, request, until=until) else None
 
 
 def _calendar_basis(
@@ -214,6 +244,7 @@ async def pending_input(
         ):
             return None
         record = Historical.load(parent.availability_receipt)
+        record.check_history(parent)
         if record.offer or (
             isinstance(record.reading, ReadPart)
             and (

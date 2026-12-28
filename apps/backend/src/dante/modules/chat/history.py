@@ -329,6 +329,8 @@ async def outcome(
         watches = await for_turn(db, authority, owner, turn)
     except WorkError as exc:
         raise problem("unavailable", 503) from exc
+    if any(w.request != q.request or w.turn != turn for w in watches):
+        raise problem("unavailable", 503)
     parts: list[OutcomePart] = [
         WatchPart(
             kind="watch",
@@ -418,26 +420,58 @@ async def outcome(
                         controlled_ref=None,
                     )
                 )
-            elif memory := await chat_result(db, owner, person, turn):
-                result, recorded = memory
-                sync.append("memory")
-                # V1 has no "resumed" result. Refresh without inventing an adoption.
-                if result not in {"resumed", "source"}:
-                    parts.append(
-                        MemoryPart.model_validate(
-                            {
-                                "kind": "memory",
-                                "clause": turn,
-                                "as_of": recorded,
-                                "result": result,
-                                "controlled_ref": None,
-                            }
-                        )
+            else:
+                personal = action.personal if isinstance(action, Bundle) else None
+                try:
+                    memory = await chat_result(
+                        db,
+                        owner,
+                        person,
+                        turn,
+                        expected=((personal.revision, personal.result) if personal else None),
                     )
+                except MemoryConflictError as exc:
+                    raise problem("unavailable", 503) from exc
+                if memory is not None:
+                    result, recorded = memory
+                    sync.append("memory")
+                    # V1 has no "resumed" result. Refresh without inventing an adoption.
+                    if result not in {"resumed", "source"}:
+                        parts.append(
+                            MemoryPart.model_validate(
+                                {
+                                    "kind": "memory",
+                                    "clause": turn,
+                                    "as_of": recorded,
+                                    "result": result,
+                                    "controlled_ref": None,
+                                }
+                            )
+                        )
     if watches:
         sync.append("watches")
     if raw is not None:
         receipt = Historical.load(raw)
+        receipt.check_history(row)
+        if watches:
+            terms = receipt.offer
+            if (
+                len(watches) != 1
+                or not terms
+                or not receipt.conditional
+                or not receipt.ingress
+                or watches[0].epoch != receipt.ingress.epoch
+                or not watches[0].matches_offer(
+                    receipt.conditional.clause,
+                    terms.span.start,
+                    terms.span.end,
+                    terms.minutes * 60,
+                    terms.span.zone,
+                    terms.deadline,
+                    terms.cadence * 60,
+                )
+            ):
+                raise problem("unavailable", 503)
         parts.insert(0, receipt.reading)
         if receipt.conditional and not watches:
             parts.append(receipt.conditional)

@@ -113,6 +113,74 @@ class AvailabilityEvidence:
     first: Window | None = None
     limit: str | None = None
 
+    def covers(
+        self,
+        account: UUID,
+        person: UUID,
+        session: UUID | None,
+        display_zone: str,
+        request: Question,
+        *,
+        until: datetime | None = None,
+    ) -> bool:
+        """A complete answer must be reproducible for the authorized request.
+
+        Compare the owner's policy versions, not just the presence of a basis.
+        The caller still owns the live lock and the authorization boundary.
+        """
+        basis = self.basis
+        if (
+            not isinstance(self.status, Status)
+            or not self.complete
+            or self.limit is not None
+            or not isinstance(basis, Basis)
+            or type(basis.roots) is not tuple
+            or len(basis.roots) != 1
+            or not isinstance(basis.roots[0], Root)
+            or self.observed.utcoffset() is None
+            or (until is not None and self.observed.astimezone(UTC) >= normalize_utc_instant(until))
+            or type(basis.access_revision) is not int
+            or basis.access_revision < 0
+            or basis
+            != Basis(
+                basis.roots,
+                account,
+                session,
+                basis.access_revision,
+                display_zone,
+                request,
+                basis.occupied,
+            )
+        ):
+            return False
+        root = basis.roots[0]
+        if (
+            root.person != person
+            or type(root.change) is not int
+            or root.change < 0
+            or any(type(n) is not int or n < 1 for n in (root.membership, root.basis, root.epoch))
+            or type(basis.occupied) is not tuple
+            or any(
+                not isinstance(item, Occupation) or not isinstance(item.interval, Window)
+                for item in basis.occupied
+            )
+        ):
+            return False
+        expected = first_window(request, tuple(item.interval for item in basis.occupied))
+        return self.first == expected and (self.status is Status.WINDOW) == (expected is not None)
+
+    def supports(
+        self, ctx: DanteContext, request: Question, *, until: datetime | None = None
+    ) -> bool:
+        return self.covers(
+            ctx.principal.account_ref,
+            ctx.self_person_ref,
+            ctx.principal.auth_session_ref,
+            ctx.effective_zone_id,
+            request,
+            until=until,
+        )
+
     @property
     def complete(self) -> bool:
         return self.status in (Status.WINDOW, Status.NO_WINDOW)
@@ -236,7 +304,10 @@ class ScheduledRead(Protocol):
 async def assess_scheduled(db: AsyncSession, grant: ScheduledRead) -> AvailabilityEvidence:
     """No client-supplied scope, browser identity or sideloaded calendar query."""
     account, actor, query, until = await grant.authorize(db)
-    return await _assess(db, account, actor, None, query.zone, query, until, scheduled=True)
+    result = await _assess(db, account, actor, None, query.zone, query, until, scheduled=True)
+    if result.complete and not result.covers(account, actor, None, query.zone, query, until=until):
+        return AvailabilityEvidence(Status.UNKNOWN, await _now(db), limit="basis")
+    return result
 
 
 async def assess(
@@ -346,8 +417,9 @@ async def personal_day(db: AsyncSession, ctx: DanteContext, day: date) -> Basis 
         return None
     zone = ctx.effective_zone_id
     start, stop = local_day_utc_bounds(day, zone)
-    result = await assess(db, ctx, Question(Window(start, stop), 1, zone), until=end)
-    return result.basis
+    request = Question(Window(start, stop), 1, zone)
+    result = await assess(db, ctx, request, until=end)
+    return result.basis if result.supports(ctx, request, until=end) else None
 
 
 async def _now(db: AsyncSession) -> datetime:
@@ -359,11 +431,12 @@ async def verify(
     db: AsyncSession, ctx: DanteContext, evidence: AvailabilityEvidence, *, until: datetime
 ) -> bool:
     """Revalidate the whole base, including *other* freed alternatives."""
-    if not evidence.complete or evidence.basis is None:
+    if not evidence.basis or not evidence.supports(ctx, evidence.basis.request, until=until):
         return False
     current = await assess(db, ctx, evidence.basis.request, until=until)
     return (
-        current.observed >= evidence.observed
+        current.supports(ctx, evidence.basis.request, until=until)
+        and current.observed >= evidence.observed
         and current.status == evidence.status
         and current.basis == evidence.basis
         and current.first == evidence.first

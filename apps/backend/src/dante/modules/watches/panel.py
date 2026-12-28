@@ -34,7 +34,7 @@ from . import authority
 from .authority import Fence, Owner, WorkError, authorized, guard, lock_owner
 from .availability import Admission, Policy, question
 from .commands import Control, Mandate, Origin, Receipt, apply, issue
-from .receipts import Proof, load_proofs, lookup
+from .receipts import Proof, confirm_result, load_proofs, lookup
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,6 +280,7 @@ class Panel:
             query = (
                 select(
                     Conversation.client_ref,
+                    Turn.chat_ref,
                     Turn.turn_ref,
                     Turn.request_ref,
                     Turn.availability_receipt,
@@ -299,7 +300,7 @@ class Panel:
                 query = query.where(Turn.turn_ref < before)
             rows = (await db.execute(query.order_by(Turn.turn_ref.desc()).limit(21))).all()
             result = []
-            for chat, _, request, raw in rows[:20]:
+            for chat, branch, turn, request, raw in rows[:20]:
                 if not raw:
                     continue
                 record = Historical.load(raw)
@@ -307,6 +308,7 @@ class Panel:
                 if (
                     terms
                     and part
+                    and record.matches(branch, turn, request)
                     and record.can_issue(f)
                     and terms.cadence == profile.cadence_minutes
                     and terms.span.zone == self.ctx.effective_zone_id
@@ -317,7 +319,7 @@ class Panel:
                 ):
                     result.append(Offer(chat, request, part.clause, terms))
             await authorized(db, self.policy, f, epoch)
-            return result, rows[19][1] if len(rows) > 20 else None
+            return result, rows[19][2] if len(rows) > 20 else None
 
     async def confirm(self, q: ChatOutcomeQuery, clause: UUID) -> Receipt:
         """Explicit confirmation of a server-issued offer. Never parse a replay."""
@@ -351,6 +353,8 @@ class Panel:
                 or history.reading.result != "NO_WINDOW"
             ):
                 raise WorkError("missing")
+            if history.origin and not history.matches(turn.chat_ref, turn.turn_ref, q.request):
+                raise WorkError("unavailable")
             old = await db.scalar(
                 select(Command.envelope_ref).where(
                     Command.account_ref == f.owner.account,
@@ -362,10 +366,27 @@ class Panel:
             )
             if old:
                 status = await lookup(db, self.policy, f.owner, old)
+                if (
+                    status.request != q.request
+                    or status.turn != turn.turn_ref
+                    or not history.ingress
+                    or history.ingress.epoch != status.epoch
+                    or not status.matches_offer(
+                        clause,
+                        terms.span.start,
+                        terms.span.end,
+                        terms.minutes * 60,
+                        terms.span.zone,
+                        terms.deadline,
+                        terms.cadence * 60,
+                    )
+                ):
+                    raise WorkError("unproven_watch")
                 return Receipt(status.watch, "ACCEPTED", 1, status.state)
             profile = self.policy.profile(f, None)
             if (
-                not history.can_issue(f)
+                not history.origin
+                or not history.can_issue(f)
                 or archived
                 or head != turn.turn_ref
                 or not profile.ready
@@ -390,7 +411,7 @@ class Panel:
             key = await issue(
                 db, self.ctx, self.idle, self.policy, f, origin, mandate, min(until, terms.deadline)
             )
-            return await apply(
+            result = await apply(
                 db,
                 self.ctx,
                 self.idle,
@@ -400,6 +421,8 @@ class Panel:
                 mandate,
                 protected=Admission(self.ctx, self.policy),
             )
+            await confirm_result(db, f, key, origin, mandate, result)
+            return result
 
     async def _watch(
         self, db: AsyncSession, ref: UUID, *, stop: bool = False
@@ -425,7 +448,9 @@ class Panel:
             # Bind a repeat to one intent even if the caller changes the target.
             origin = Origin(cmd.turn_ref, request, uuid5(f.owner.account, "panel:" + str(request)))
             key = await issue(db, self.ctx, self.idle, self.policy, f, origin, action, until)
-            return await apply(db, self.ctx, self.idle, self.policy, f, key, action)
+            result = await apply(db, self.ctx, self.idle, self.policy, f, key, action)
+            await confirm_result(db, f, key, origin, action, result)
+            return result
 
     async def refresh(self, ref: UUID) -> CheckResult:
         async with self.factory.begin() as db:
@@ -434,16 +459,18 @@ class Panel:
             if not profile.expose or profile.revoked or profile.source != "AVAILABLE":
                 raise WorkError("unavailable")
             session = await require_interactive(db, self.ctx, self.idle)
-            result = await assess(
-                db,
-                self.ctx,
-                question(w.starts_at, w.ends_at, w.duration_seconds, w.zone),
-                until=session.valid_until,
-            )
+            request = question(w.starts_at, w.ends_at, w.duration_seconds, w.zone)
+            result = await assess(db, self.ctx, request, until=session.valid_until)
             await lookup(db, self.policy, self.owner, w.envelope_ref)
             if self.policy.profile(f, ref) != profile:
                 raise WorkError("unavailable")
-            return CheckResult(result.status, result.observed, result.first)
+            if result.complete and not result.supports(
+                self.ctx, request, until=session.valid_until
+            ):
+                return CheckResult(Status.UNKNOWN, await authority.now(db), None)
+            return CheckResult(
+                result.status, result.observed, result.first if result.complete else None
+            )
 
     async def inventory(
         self,

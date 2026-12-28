@@ -32,7 +32,7 @@ from dante.modules.memory.admission import (
 from dante.modules.memory.owner import (
     MemoryConflictError,
     adopt_exclusion,
-    apply,
+    apply_chat,
     existing_series,
     inventory,
     period_subject,
@@ -250,7 +250,7 @@ async def preference(
     ):
         raise ValueError("Invalid control basis")
     if action in {"pause", "resume"}:
-        await apply(
+        await apply_chat(
             db,
             ctx,
             MemoryChange(
@@ -310,7 +310,7 @@ async def preference(
             )
             if not offer:
                 return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
-            await apply(
+            await apply_chat(
                 db,
                 ctx,
                 MemoryChange(
@@ -420,7 +420,7 @@ async def preference(
             return Reply(label + "\n\n" + prompt, ref, owner.memory_revision)
         if not parent or parent.proposal_activity_ref != ref:
             return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
-        await apply(
+        await apply_chat(
             db,
             ctx,
             MemoryChange(
@@ -480,7 +480,7 @@ async def preference(
             return Reply(summary + "\n\n" + prompt, ref, owner.memory_revision)
         if not parent or parent.proposal_activity_ref != ref:
             return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
-        await apply(
+        await apply_chat(
             db,
             ctx,
             MemoryChange(
@@ -651,7 +651,7 @@ async def preference(
                 "L'attività è cambiata. Non ho salvato nulla.",
                 "The activity changed. Nothing saved.",
             )
-        await apply(
+        await apply_chat(
             db,
             ctx,
             MemoryChange(
@@ -691,7 +691,7 @@ async def preference(
             )
         if not parent or parent.proposal_activity_ref != selected.activity_ref:
             return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
-        await apply(
+        await apply_chat(
             db,
             ctx,
             MemoryChange(

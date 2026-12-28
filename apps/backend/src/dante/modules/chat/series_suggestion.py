@@ -181,22 +181,26 @@ async def answer(
     # subject. A partial expansion cannot prove a free window.
     query = Question(Window(start, stop), 1, zone)
     evidence = await assess(db, ctx, query, until=until)
-    if not verified_basis(ctx, query, evidence):
+    if not verified_basis(ctx, query, evidence, until=until):
         return unknown
     matches = await targets.matching(db, owner.self_person_ref, request.subject, zone)
     if len(matches) != 1:
         return series_question(it, clarify=len(matches) > 1)
     (series,) = matches
-    rules = await targets.proposal_fields(
-        db,
-        owner,
-        series.kind,
-        series.ref,
-        series.state,
-        now,
-        open_duration=request.minutes is None,
-        open_start=True,
-    )
+    try:
+        rules = await targets.proposal_fields(
+            db,
+            owner,
+            series.kind,
+            series.ref,
+            series.state,
+            now,
+            open_duration=request.minutes is None,
+            open_start=True,
+            require_subject=True,
+        )
+    except targets.StaleSeriesError:
+        return unknown
     if request.minutes is None and not any(
         v.values[0] for _, _, v in segments(rules, start, stop, now)
     ):

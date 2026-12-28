@@ -744,6 +744,8 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 "revoked",
                 "disabled",
                 "rollback",
+                "other-receipt",
+                "other-receipt-en",
                 "wrong-scope",
                 "series",
                 "capacity",
@@ -1436,6 +1438,19 @@ async def test_structured_delivery(
         assert measured(query) > ceiling
         monkeypatch.setattr(routes, "_LIMITS", replace(routes._LIMITS, input_bytes=ceiling))
     rolled_back = False
+    if case == "other-receipt":
+        from typing import Any
+
+        from dante.modules.memory import owner
+        from dante.modules.memory.owner import MemoryResult
+
+        original_command = owner.apply
+
+        async def crossed(*args: Any, **kwargs: Any) -> MemoryResult:
+            response = await original_command(*args, **kwargs)
+            return response.model_copy(update={"applied": uuid7()})
+
+        monkeypatch.setattr(owner, "apply", crossed)
     if case == "rollback":
         from typing import Any
 
@@ -1826,6 +1841,7 @@ async def test_structured_delivery(
                 "lost-condition": Signal.P2_INVALID,
                 "series": Signal.P2_INVALID,
                 "rollback": Signal.P2_CONFLICT,
+                "other-receipt": Signal.P2_CONFLICT,
             }
             check_diagnostics(metered=bool(attempts))
             assert signals == [Signal.P2_STALE if blocked else expected.get(case, Signal.P2_MATCH)]
@@ -1919,6 +1935,8 @@ async def test_structured_delivery(
                 from dante.modules.chat.contracts import ReadPart
 
                 history = Historical.load(row.availability_receipt)
+                assert history.matches(row.chat_ref, row.turn_ref, cmd.request)
+                assert not history.matches(row.chat_ref, uuid7(), cmd.request)
                 assert isinstance(history.reading, ReadPart)
                 assert history.reading.result == ("NO_WINDOW" if busy else "WINDOW")
                 if case in {"compound-window", "spoken-window", "compact-window"}:
@@ -2454,6 +2472,8 @@ async def test_series_delivery_reconciles_exact_civil_coordinates(
             assert logged.timeline_action
             bundle = Bundle.model_validate_json(logged.timeline_action)
             assert bundle.state == "applied"
+            assert bundle.personal is None
+            assert bundle.preference_basis is None
             (created,) = bundle.steps
             assert created.subject
             assert created.recurrence_state
@@ -2821,6 +2841,22 @@ async def test_series_delivery_lost_after_personal_retry(
             ["timeline", "plan"] if permanent else ["timeline", "plan", "memory"]
         )
         current = await profile(reader)
+        from dante.modules.chat.change_basis import Bundle
+
+        async with scene.factory.begin() as db:
+            row = await db.get(ChatTurnRow, restored.turn)
+            assert row
+            assert row.timeline_action
+            logged = Bundle.model_validate_json(row.timeline_action)
+            effect = logged.personal
+            assert effect
+            assert logged.preference_basis
+            assert logged.matches(row)
+            assert (effect.source, effect.operation) == (offer.turn, restored.turn)
+            assert len(set(effect.attempts)) == 2
+            assert logged.effects[0].attempt.dispatch not in effect.attempts
+            assert effect.result == ("lock_timeout" if permanent else "adopted")
+            assert effect.revision == (None if permanent else current.revision)
         if permanent:
             assert current == initial
             assert not status.json()["parts"]
@@ -3376,3 +3412,71 @@ async def test_lost_batch_delivery_reconciles_every_part_without_redelivery(
         broken = await client.post("chat/send", json=payload)
         assert broken.status_code == 409
         assert _calendar_inventory(scene) == after
+
+
+@pytest.mark.parametrize(
+    "fault", ["absent", "revision", "current", "denied", "crossed_intent", "lost_return"]
+)
+async def test_series_survives_only_its_own_preference_failure(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    from typing import Any
+
+    from sqlalchemy import text
+
+    from dante.modules.memory import owner
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    original = owner.apply
+    attempts = []
+
+    async def crossed(db: Any, ctx: Any, command: MemoryChange, *args: Any, **kw: Any) -> Any:
+        attempts.append(command.request)
+        if fault == "absent":
+            return None
+        if fault == "denied":
+            await db.execute(text("DO $$ BEGIN RAISE SQLSTATE '42501'; END $$"))
+        result = await original(db, ctx, command, *args, **kw)
+        if fault in {"crossed_intent", "lost_return"}:
+            return result
+        if fault == "current":
+            return result.model_copy(update={"current": uuid7()})
+        return result.model_copy(update={"applied": uuid7()})
+
+    adopt = owner.adopt_series_preference
+
+    async def misdelivered(*args: Any, **kw: Any) -> Any:
+        command, receipt = await adopt(*args, **kw)
+        if fault == "lost_return":
+            return None
+        return command.model_copy(update={"target": uuid7()}), receipt
+
+    if fault in {"crossed_intent", "lost_return"}:
+        monkeypatch.setattr(owner, "adopt_series_preference", misdelivered)
+    monkeypatch.setattr(owner, "apply", crossed)
+    async with clients(scene) as (creator, reader):
+        initial = await profile(reader)
+        offer, _ = await exchange_turn(
+            creator,
+            message(
+                "Crea evento ricorrente Ceramica ogni giorno dal 2090-04-03 alle 10 per 4 volte; Per questa serie preferisco 35 minuti"
+            ),
+        )
+        decision = message("Confermo serie", offer)
+        result, text_result = await exchange_turn(creator, decision, changed=True)
+        assert "Non ho salvato la preferenza" in text_result
+        assert attempts == [result.turn]
+        assert await profile(reader) == initial
+        assert await exchange_turn(reader, decision, changed=True) == (result, text_result)
+        assert attempts == [result.turn]
+        response = await reader.post(
+            "chat/outcome", json={"id": str(decision.id), "request": str(decision.request)}
+        )
+        assert response.status_code == 200
+        assert response.json()["sync"] == ["timeline", "plan"]
+        assert response.json()["parts"] == []
+        with scene.admin() as conn:
+            assert conn.execute("SELECT count(*) FROM dante.event").fetchone() == (1,)
+            assert conn.execute(
+                "SELECT count(*) FROM dante.memory_receipt WHERE request_ref=%s", (result.turn,)
+            ).fetchone() == (0,)

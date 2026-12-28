@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import select
@@ -24,8 +25,11 @@ from dante.platform.database.mappings.watches import (
 )
 from dante.platform.time import InvalidTimeZoneError
 
-from .authority import Authority, Owner, Policy, WorkError, authorized, guard
+from .authority import Authority, Fence, Owner, Policy, WorkError, authorized, guard
 from .mandates import Control, Mandate, intent, kind
+
+if TYPE_CHECKING:
+    from .commands import Origin, Receipt
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +41,34 @@ class Status:
     deadline: datetime
     state: str
     card: UUID | None
+    turn: UUID
+    request: UUID
+    epoch: int
+    original: Mandate
+
+    def matches_offer(
+        self,
+        clause: UUID,
+        starts: datetime,
+        ends: datetime,
+        seconds: int,
+        zone: str,
+        deadline: datetime,
+        cadence: int,
+    ) -> bool:
+        original = self.original
+        candidate = Mandate(
+            starts,
+            ends,
+            seconds,
+            zone,
+            deadline,
+            cadence,
+            original.nodes,
+            original.units,
+            original.exams,
+        )
+        return self.clause == clause and intent(candidate) == intent(original)
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,22 +79,26 @@ class Proof:
     observation: Check | None
 
 
+def _original(w: Watch, revision: Revision) -> Mandate:
+    return Mandate(
+        w.starts_at,
+        w.ends_at,
+        w.duration_seconds,
+        w.zone,
+        revision.deadline,
+        w.cadence_seconds,
+        w.node_limit,
+        w.unit_limit,
+        w.exam_limit,
+    )
+
+
 def _matches_command(w: Watch, revision: Revision, command: Command) -> bool:
     """Rebuild the original instruction, including the deadline at that revision."""
     action: Mandate | Control
     try:
         if revision.revision == 1:
-            action = Mandate(
-                w.starts_at,
-                w.ends_at,
-                w.duration_seconds,
-                w.zone,
-                revision.deadline,
-                w.cadence_seconds,
-                w.node_limit,
-                w.unit_limit,
-                w.exam_limit,
-            )
+            action = _original(w, revision)
         else:
             action = Control(
                 w.watch_ref,
@@ -108,12 +144,15 @@ async def load_proofs(
         .order_by(Revision.watch_ref, Revision.revision)
         .execution_options(populate_existing=True)
     )
+    origins: dict[UUID, UUID] = {}
     for revision, command in rows:
         chain = history[revision.watch_ref]
         previous = chain[-1] if chain else None
         watch = watches[revision.watch_ref]
         if (
             command.epoch != epochs[revision.watch_ref]
+            or origins.setdefault(revision.watch_ref, command.turn_ref) != command.turn_ref
+            or (revision.revision == 1) != (revision.decision == "ACCEPTED")
             or revision.revision != len(chain) + 1
             or not command.issued_at <= revision.recorded_at < command.expires_at
             or revision.recorded_at > at
@@ -217,6 +256,10 @@ async def lookup(
         w.deadline,
         w.state,
         card.card_ref if card and visible else None,
+        cmd.turn_ref,
+        cmd.request_ref,
+        cmd.epoch,
+        _original(w, proof.revisions[0]),
     )
 
 
@@ -235,3 +278,81 @@ async def for_turn(
     return [
         await lookup(db, authority, Owner(account, person), envelope) for person, envelope in rows
     ]
+
+
+async def confirm_result(
+    db: AsyncSession,
+    fence: Fence,
+    key: UUID,
+    source: Origin,
+    action: Mandate | Control,
+    result: Receipt,
+) -> None:
+    """Compare the returned effect with its native revision before the panel commits.
+
+    The owner lock is still held. Read the one indexed command, not the
+    whole history again. A repeated revision may now have a later successor.
+    """
+    if not result or type(result.revision) is not int:
+        raise WorkError("unproven_watch")
+    await db.flush()
+    row = (
+        await db.execute(
+            select(Command, Revision, Watch)
+            .select_from(Command)
+            .outerjoin(Revision)
+            .join(
+                Watch,
+                (Watch.account_ref == Command.account_ref)
+                & (Watch.self_person_ref == Command.self_person_ref)
+                & (Watch.epoch == Command.epoch)
+                & (Watch.watch_ref == result.watch),
+            )
+            .where(
+                Command.account_ref == fence.owner.account,
+                Command.self_person_ref == fence.owner.person,
+                Command.epoch == fence.epoch,
+                Command.envelope_ref == key,
+                Command.turn_ref == source.turn,
+                Command.request_ref == source.request,
+                Command.clause_ref == source.clause,
+                Command.kind == kind(action),
+                Command.intent == intent(action),
+            )
+            .execution_options(populate_existing=True)
+        )
+    ).one_or_none()
+    if not row:
+        raise WorkError("unproven_watch")
+    command, receipt, watch = row
+    if watch.state != result.current or (
+        isinstance(action, Control) and action.watch != watch.watch_ref
+    ):
+        raise WorkError("unproven_watch")
+    if receipt is None:
+        # A fresh stop on an already terminal watch has no new revision.
+        if (
+            kind(action) != "STOP"
+            or watch.state == "ACTIVE"
+            or result.original != "ALREADY_TERMINAL"
+            or result.revision != watch.revision
+        ):
+            raise WorkError("unproven_watch")
+        return
+    if (
+        receipt.watch_ref != watch.watch_ref
+        or receipt.revision != result.revision
+        or receipt.decision != result.original
+        or receipt.revision > watch.revision
+        or not command.issued_at <= receipt.recorded_at < command.expires_at
+        or not _matches_command(watch, receipt, command)
+        or (
+            isinstance(action, Mandate)
+            and (watch.envelope_ref != key or result.original != "ACCEPTED")
+        )
+        or (
+            isinstance(action, Control)
+            and result.original != ("STOPPED" if action.deadline is None else "REVISED")
+        )
+    ):
+        raise WorkError("unproven_watch")

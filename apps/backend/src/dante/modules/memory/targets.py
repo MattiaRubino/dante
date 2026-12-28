@@ -366,6 +366,10 @@ async def activity_periods(
     )
 
 
+class StaleSeriesError(Exception):
+    """The proposed subject, independently of any optional preference, has changed."""
+
+
 async def proposal_fields(
     db: AsyncSession,
     owner: Owner,
@@ -376,11 +380,17 @@ async def proposal_fields(
     *,
     open_duration: bool,
     open_start: bool,
+    require_subject: bool = False,
 ) -> list[Rule]:
-    """Only free dimensions of a live series can inform a proposal."""
-    if owner.memory_paused or not (open_start or open_duration):
+    """A primary series must be current even if all optional fields are disabled."""
+    allowed = not owner.memory_paused and (open_start or open_duration)
+    if not allowed and not require_subject:
         return []
     if state != await current(db, owner.self_person_ref, kind, ref):
+        if require_subject:
+            raise StaleSeriesError
+        return []
+    if not allowed:
         return []
     query = _for_use(
         owner.account_ref,

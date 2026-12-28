@@ -7924,7 +7924,7 @@ async def test_series_detail_is_bound_to_the_live_branch_and_original_fields(
 
 @pytest.mark.parametrize("event", [False, True])
 async def test_additional_series_slot_is_private_read_only_and_respects_free_time(
-    scene: Scenario, event: bool
+    scene: Scenario, event: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from dante.modules.temporal.authoring import TemporalAuthoringApplication
     from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
@@ -7942,6 +7942,29 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
     ref = await _existing_series(s, event=event, title=title)
     await _save_time(s, f"Per la serie {title} preferisco 47 minuti la sera", uuid7())
     question = f"Quando potrei aggiungere una sessione della serie {title} il 2090-03-08?"
+
+    async def stale_subject() -> None:
+        from unittest.mock import AsyncMock
+
+        from dante.modules.memory import targets
+
+        explicit = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            language="en",
+            question=f"When can I schedule another session for the series {title} on 2090-03-08 for 25 minutes?",
+        )
+        with monkeypatch.context() as patch:
+            patch.setattr(targets, "current", AsyncMock(return_value=uuid7()))
+            async with s.factory.begin() as db:
+                response, job = await admit(db, s.ctx.principal, explicit, 3600, identity=s.ctx)
+                assert job is None
+                assert not response.timeline_changed
+                row = await db.get(Turn, response.turn)
+                assert row
+                assert row.answer == "I cannot verify the entire interval."
+                assert not row.timeline_action
+
     incomplete = await _save_time(s, question, uuid7())
     async with s.factory.begin() as db:
         initial = await db.get(Turn, incomplete)
@@ -7983,6 +8006,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
         placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(minutes=23), ZONE),
     )
     profile = await view(s, at=datetime.now(UTC))
+    await stale_subject()
     for language, phrase, end, expected_minutes in (
         (
             "it",
@@ -8153,6 +8177,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
             idle=3600,
         )
         assert unavailable.turns[-1].answer == fallback_reason
+    await stale_subject()
     chat = uuid7()
     if event:
         await _existing_series(s, event=False, title=title, start="2090-05-04")
@@ -8244,8 +8269,18 @@ async def test_series_free_time_requires_the_exact_calendar_and_question(scene: 
             replace(basis, roots=()),
             replace(basis, display_zone="Asia/Tokyo"),
             replace(basis, request=replace(query, minutes=2)),
+            replace(basis, access_revision=True),
+            replace(basis, policy="unknown"),
+            replace(basis, expansion="retired"),
+            replace(basis, roots=(replace(basis.roots[0], epoch=False),)),
         ):
             assert verified_basis(scene.ctx, query, replace(evidence, basis=other)) is None
+        for other_result in (
+            replace(evidence, first=None),
+            replace(evidence, first=Window(start, start + timedelta(minutes=2))),
+            replace(evidence, limit="incomplete"),
+        ):
+            assert verified_basis(scene.ctx, query, other_result) is None
 
 
 async def test_equivalent_activity_titles_block_writing_the_first_match(scene: Scenario) -> None:
