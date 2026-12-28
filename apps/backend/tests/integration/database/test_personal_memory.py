@@ -306,7 +306,8 @@ async def test_translating_a_mixed_example_never_consults_the_agenda_or_adopts_m
 
 
 @pytest.mark.parametrize(
-    "scenario", ["story", "review", "translation", "quote", "example", "daughter"]
+    "scenario",
+    ["story", "report", "report-en", "review", "translation", "quote", "example", "daughter"],
 )
 async def test_informal_dialogue_and_review_do_not_execute_or_adopt(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch, scenario: str
@@ -352,6 +353,8 @@ async def test_informal_dialogue_and_review_do_not_execute_or_adopt(
                 "Potresti chiedere di ricevere un avviso se si libera un orario.",
             )
         ],
+        "report": [("La mostra inizia alle 11. Ho comprato il biglietto.", "Ho capito.")],
+        "report-en": [("I arrived after 8. I bought a ticket.", "Understood.")],
         "story": [
             (
                 "Voglio correre, mangio alle 12, ho comprato una fotocamera",
@@ -384,6 +387,7 @@ async def test_informal_dialogue_and_review_do_not_execute_or_adopt(
                 id=chat,
                 request=uuid7(),
                 question=message,
+                language="en" if scenario == "report-en" else "it",
                 head=parent,
                 parent=parent,
                 quote=first if i == 2 else None,
@@ -10599,3 +10603,73 @@ async def test_compound_habit_unresolved_scope_cannot_enter_raw_dialogue(
     await complete(s.factory, job)
     assert len(seen) == 1
     assert await view(s) == before
+
+
+@pytest.mark.parametrize(
+    ("language", "original", "rule", "question", "sensitive"),
+    [
+        (
+            "it",
+            "Come si forma la rugiada?",
+            "Non usare metafore.",
+            "Come funziona il sonar?",
+            "Sono celiaco",
+        ),
+        (
+            "en",
+            "How does dew form?",
+            "Never use metaphors.",
+            "How does sonar work?",
+            "I have diabetes",
+        ),
+    ],
+)
+async def test_optional_private_turn_is_removed_before_rebuilding_history(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    language: Literal["it", "en"],
+    original: str,
+    rule: str,
+    question: str,
+    sensitive: str,
+) -> None:
+    seen = scripted_replies(monkeypatch, "ORIGINAL-DATA", "OK", "Result")
+    s = scene
+    key = uuid7()
+    prior = None
+    refs = []
+    for text in (original, rule):
+        packet = ChatSend(
+            id=key, request=uuid7(), head=prior, parent=prior, question=text, language=language
+        )
+        async with s.factory.begin() as db:
+            _, job = await admit(db, s.ctx.principal, packet, 3600, identity=s.ctx)
+            assert job
+        await complete(s.factory, job)
+        prior = job.turn
+        refs.append(prior)
+    async with s.factory.begin() as db:
+        row = await db.get(Turn, refs[0])
+        assert row
+        row.answer = sensitive
+    q = ChatSend(
+        id=key, request=uuid7(), parent=prior, head=prior, question=question, language=language
+    )
+    async with s.factory.begin() as db:
+        _, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert job
+        assert job.plan.selection.trimmed
+        assert job.plan.selection.refs == (refs[1],)
+        assert job.plan.selection.required == {refs[1]}
+        assert job.plan.selection.counters == {refs[1]}
+        assert job.plan.selection.routing == (rule,)
+        assert refs[0] not in dict(job.plan.stamps)
+        assert job.plan.verified()
+    await complete(s.factory, job)
+    assert len(seen) == 3
+    assert [m.content for m in seen[-1].messages if m.role == "user"] == [rule, question]
+    assert all(sensitive not in m.content and original not in m.content for m in seen[-1].messages)
+    async with s.factory.begin() as db:
+        saved = await db.get(Turn, job.turn)
+        assert saved
+        assert saved.answer == "Result"

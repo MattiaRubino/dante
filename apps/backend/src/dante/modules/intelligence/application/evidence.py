@@ -1,7 +1,7 @@
 """Request-local proof groups. Discovery, completeness and presentation are separate."""
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from graphlib import CycleError, TopologicalSorter
 from uuid import UUID, uuid7
@@ -35,8 +35,12 @@ class SourceSlice:
     def closed(self) -> bool:
         strong = {InformationGuarantee.EXACT, InformationGuarantee.BOUNDED_COMPLETE}
         return (
-            bool(self.revision)
-            and self.exhausted
+            isinstance(self.source, UUID)
+            and isinstance(self.revision, bytes)
+            and bool(self.revision)
+            and isinstance(self.achieved, InformationGuarantee)
+            and isinstance(self.advertised, InformationGuarantee)
+            and self.exhausted is True
             and not self.gaps
             and self.advertised in strong
             and self.achieved in strong
@@ -72,7 +76,7 @@ class EvidenceBundle:
         return True
 
     def count(self) -> int | None:
-        if not self.complete or not all(source.allow_count for source in self.sources):
+        if not self.complete or not all(source.allow_count is True for source in self.sources):
             return None
         return len(self.support)
 
@@ -139,11 +143,15 @@ class Need:
 
     def __post_init__(self) -> None:
         if (
-            not self.purpose.strip()
+            not isinstance(self.predicate, Predicate)
+            or not self.purpose.strip()
             or self.at.utcoffset() is None
             or self.known.utcoffset() is None
         ):
             raise ValueError("unscoped need")
+        # A civil clock may repeat. Equality, ordering and hashing must agree on instants.
+        object.__setattr__(self, "at", self.at.astimezone(UTC))
+        object.__setattr__(self, "known", self.known.astimezone(UTC))
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,8 +166,14 @@ class Fact:
     requires: frozenset[UUID] = frozenset()
 
     def __post_init__(self) -> None:
-        if self.effective.utcoffset() is None or self.recorded.utcoffset() is None:
+        if (
+            not isinstance(self.effect, Effect)
+            or self.effective.utcoffset() is None
+            or self.recorded.utcoffset() is None
+        ):
             raise ValueError("unversioned fact")
+        object.__setattr__(self, "effective", self.effective.astimezone(UTC))
+        object.__setattr__(self, "recorded", self.recorded.astimezone(UTC))
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,7 +214,7 @@ def evaluate(
                 gaps.add(Gap.CONFLICT)
     if not admitted or admitted.keys() != need.sources:
         gaps.add(Gap.INCOMPLETE)
-    if len(admitted) > 1 and not coherent:
+    if len(admitted) > 1 and coherent is not True:
         gaps.add(Gap.STALE)
     superseded: set[UUID] = set()
     for fact in facts.values():

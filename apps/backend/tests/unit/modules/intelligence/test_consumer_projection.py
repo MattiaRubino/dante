@@ -538,3 +538,119 @@ def test_month_unions_distinct_attempts_but_counts_each_completed_identity(rever
     assert aggregate(rows, middle, end).active == timedelta(minutes=45)
     with pytest.raises(ValueError, match="conflicting"):
         aggregate((a, a.model_copy(update={"started_at": middle})), start, end)
+
+
+def test_context_source_cannot_claim_unmeasured_or_conflicting_coverage() -> None:
+    plan = dialogue()
+    frozen = plan.composition
+    first, *tail = frozen.fragments
+    profile = plan.admission.profiles[0]
+    now = datetime.now(UTC)
+    for altered in (
+        replace(first, contradiction_group_ref="unresolved"),
+        replace(first, provenance_refs=("unverified",)),
+        replace(first, source_version_ref="different"),
+        replace(first, derived_sensitivity="private"),
+        replace(first, retrieved_at=first.retrieved_at - timedelta(seconds=1)),
+    ):
+        changed = replace(frozen, fragments=(altered, *tail))
+        assert changed.project(profile, dict(plan.wire_bytes)[profile.digest], now) is None
+
+
+def test_reduced_branch_cannot_upgrade_continuity_to_a_complete_count() -> None:
+    from dante.modules.intelligence.application.evidence import Gap
+
+    owner, key, work, ref = uuid7(), uuid4(), uuid7(), uuid7()
+    q = ChatSend(
+        id=key,
+        request=uuid4(),
+        question="Explain this further",
+        head=ref,
+        parent=ref,
+        language="en",
+    )
+    row = ChatTurnRow(
+        turn_ref=ref,
+        question="Talk about rocks",
+        answer="Basalt",
+        status="completed",
+        model="fixture",
+    )
+    cut = BranchCut(owner, key, uuid7(), ref, b"x" * 32)
+    for partial in (True, False):
+        branch = Branch([row], {ref: 0}, partial=partial, overflow=False, cut=cut)
+        plan = prepare(q, branch, owner, work, datetime.now(UTC) + timedelta(seconds=50))
+        assert isinstance(plan, Plan)
+        assert plan.verified()
+        assert plan.selection.trimmed is partial
+        (source,) = plan.bundle.sources
+        for wrong in (
+            replace(source, allow_count=True),
+            replace(source, exhausted=not source.exhausted),
+            replace(source, gaps=frozenset() if partial else frozenset({Gap.STALE})),
+            replace(source, achieved=c.InformationGuarantee.EXACT),
+        ):
+            assert not replace(plan, bundle=replace(plan.bundle, sources=(wrong,))).verified()
+        assert not replace(
+            plan, bundle=replace(plan.bundle, support=frozenset({uuid7()}))
+        ).verified()
+        assert not replace(
+            plan,
+            stamps=plan.stamps * 2,
+            composition=replace(plan.composition, stamps=plan.stamps * 2),
+        ).verified()
+
+
+def test_optional_history_rebuild_never_removes_required_evidence_or_a_quote() -> None:
+    from dante.platform.http.problem import ProblemError
+
+    owner, key = uuid7(), uuid4()
+    base = ChatTurnRow(
+        turn_ref=uuid7(),
+        question="Sono celiaco",
+        answer="Frase innocua",
+        status="completed",
+        model="fixture",
+    )
+    latest = ChatTurnRow(
+        turn_ref=uuid7(),
+        question="Illustra i cristalli",
+        answer="Quarzo",
+        status="completed",
+        model="fixture",
+        parent_ref=base.turn_ref,
+    )
+    q = ChatSend(
+        id=key,
+        request=uuid4(),
+        parent=latest.turn_ref,
+        head=latest.turn_ref,
+        question="Come funziona il sonar?",
+    )
+    deadline = datetime.now(UTC) + timedelta(seconds=45)
+    branch = Branch(
+        [latest, base],
+        {latest.turn_ref: 0, base.turn_ref: 1},
+        False,
+        False,
+        cut=BranchCut(owner, key, uuid7(), latest.turn_ref, b"x" * 32),
+    )
+    for mode in ("citation", "inherited", "restriction", "correction", "review"):
+        base.question = "Sono celiaco"
+        latest.question = "Illustra i cristalli"
+        latest.quote_ref = latest.quotation = None
+        packet = q
+        if mode == "citation":
+            packet = q.model_copy(update={"quote": base.turn_ref, "excerpt": base.answer})
+        if mode == "inherited":
+            latest.quote_ref = base.turn_ref
+            latest.quotation = base.answer
+        if mode == "restriction":
+            base.question += ". Non usare metafore."
+        if mode == "correction":
+            latest.question = "Anzi, rettifico."
+        if mode == "review":
+            packet = q.model_copy(update={"question": "Riassumi la conversazione"})
+        with pytest.raises(ProblemError) as err:
+            prepare(packet, branch, owner, uuid7(), deadline)
+        assert err.value.code == "chat.protected_context"

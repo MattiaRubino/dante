@@ -205,7 +205,10 @@ def test_interpreter_exposure_is_bound_to_three_segments_without_calendar_eviden
         exposure_state=ExposureState.NOT_SENT,
         outcome_state=EgressOutcomeState.NOT_DISPATCHED,
     )
-    assert not projection.receipt(ctx, blocked).exposed_fragment_ids
+    unsent = projection.receipt(ctx, blocked)
+    assert not unsent.exposed_fragment_ids
+    assert not unsent.source_bindings
+    assert not unsent.representation_transform_refs
     for changed in (
         replace(attempt, recipient_binding="shared"),
         replace(attempt, work_revision=2),
@@ -2522,3 +2525,49 @@ def test_clock_reply_cannot_select_two_endpoints_or_shift_a_missing_time() -> No
             accepted=prior.accepted + timedelta(minutes=1),
         ).bind_new_turn(prior.branch, 2)
         assert not resume_availability((prior,), reply, SCOPE).intent
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Ho letto un libro alle 17.",
+        "Alle 14:30 sono arrivato alla stazione.",
+        "La mostra inizia alle 11. Ho comprato il biglietto.",
+        "Ci sono dei musicisti dopo le 19. Che genere suonano?",
+        "Voglio correre, mangio alle 12, ho comprato una fotocamera",
+        "I arrived after 8. I bought a ticket.",
+    ],
+)
+def test_a_clock_and_an_assertion_do_not_make_an_availability_question(sentence: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    for locale in ("it", "en"):
+        turn = replace(intake(sentence), locale=locale)
+        assert not restricted(turn)
+        assert not build(turn)
+        assert not partition(turn, SCOPE).intent
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Ho tempo alle 17",
+        "Domani sono libero dopo le 12",
+        "Ho un impegno alle 11?",
+        "Ho 20 minuti liberi dopo le 10.",
+        "Domani sono disponibile dalle 9 alle 11.",
+        "Puoi verificare se ho tempo dopo le 12",
+        "Do I have time after 11",
+        "Am I free before 10",
+        "Are there any openings after 10?",
+        "Trova uno spazio. Dopo le 18.",
+    ],
+)
+def test_an_incomplete_availability_request_remains_local(sentence: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    for locale in ("it", "en"):
+        turn = replace(intake(sentence), locale=locale)
+        assert restricted(turn)
+        assert not build(turn)
+        assert not partition(turn, SCOPE).intent

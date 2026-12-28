@@ -163,7 +163,9 @@ class InterpreterProjection:
             representation_transform_refs=(
                 f"egress:{attempt.egress_attempt_id}",
                 self.view.binding.composition,
-            ),
+            )
+            if sent
+            else (),
             instruction_profile_ref=c.instruction_profile_ref,
             limitations=c.limitations,
         )

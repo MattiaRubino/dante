@@ -213,6 +213,7 @@ class RealityScope:
     def __post_init__(self) -> None:
         if self.as_of is not None:
             _require_aware(self.as_of, name="as_of")
+            object.__setattr__(self, "as_of", self.as_of.astimezone(UTC))
         if self.scenario_ref is not None:
             _require_text(self.scenario_ref, name="scenario_ref")
 
@@ -241,6 +242,7 @@ class RuntimeInterpretationFrame:
 
     def __post_init__(self) -> None:
         _require_aware(self.reference_instant, name="reference_instant")
+        object.__setattr__(self, "reference_instant", self.reference_instant.astimezone(UTC))
         _require_text(self.timezone, name="timezone")
         _require_text(self.locale, name="locale")
         for name, value in (
@@ -677,8 +679,12 @@ class ContextManifest:
             raise ValueError("source_bindings must not contain duplicates")
         if self.instruction_profile_ref is not None:
             _require_text(self.instruction_profile_ref, name="instruction_profile_ref")
-        if self.exposure_state is ExposureState.NOT_SENT and self.exposed_fragment_ids:
-            raise ValueError("NOT_SENT manifest must not claim exposed fragments")
+        if not isinstance(self.exposure_state, ExposureState):
+            raise ValueError("invalid exposure state")
+        if self.exposure_state is ExposureState.NOT_SENT and (
+            self.exposed_fragment_ids or self.source_bindings or self.representation_transform_refs
+        ):
+            raise ValueError("NOT_SENT manifest must not claim exposed material")
 
 
 @dataclass(frozen=True, slots=True)

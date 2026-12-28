@@ -4690,3 +4690,154 @@ async def test_daily_gateway_rejects_cross_operation_and_unregistered_requests_b
                     assert gateway.verified_payload(replace(result, source_bindings=())) is None
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_context_manifest_is_bound_to_attempt_and_release_after_settlement(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dataclasses import replace
+
+    from dante.modules.chat.ledger import Ledger
+    from dante.modules.intelligence.contracts.context import RealityScope, RealityScopeKind
+
+    actor = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    usage = ProviderUsageEvidence(
+        ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+    )
+
+    async def exchange(_: ChatRequest) -> ChatResponse:
+        return ChatResponse("Synthetic response", "stop", usage)
+
+    monkeypatch.setattr(home, "exchange", exchange)
+    settle = Ledger.settle
+    checked = []
+
+    async def check(worker: Ledger, receipt: Any, outcome: Any) -> None:
+        await settle(worker, receipt, outcome)
+        attempt = receipt.attempt
+        original = worker.manifests[attempt]
+        assert worker.publishable(attempt)
+        changed = (
+            replace(original, work_id=uuid7()),
+            replace(original, plan_id=uuid7()),
+            replace(original, plan_revision=2),
+            replace(original, work_revision=2),
+            replace(original, information_need_ids=original.information_need_ids[::-1]),
+            replace(original, source_bindings=()),
+            replace(original, instruction_profile_ref="wrong"),
+            replace(original, reality_scope=RealityScope(RealityScopeKind.CANONICAL_CURRENT)),
+            replace(original, representation_transform_refs=("other",)),
+            replace(original, limitations=()),
+            replace(original, created_at=original.created_at - timedelta(days=1)),
+            worker.projections[attempt].receipt(
+                uuid7(), original.exposure_state, original.created_at
+            ),
+        )
+        for wrong in changed:
+            worker.manifests[attempt] = wrong
+            assert not worker.publishable(attempt)
+        worker.manifests[attempt] = original
+        view = worker.projections[attempt]
+        for alternate in (
+            replace(view.context, fragment_ids=()),
+            replace(view.context, purpose="another_purpose"),
+            replace(view.context, privacy_compartment="another_compartment"),
+            replace(view.context, work_revision=2),
+            replace(view.context, plan_revision=2),
+            replace(view.context, continuity_state_refs=("unknown",)),
+        ):
+            worker.projections[attempt] = replace(view, context=alternate)
+            assert not worker.publishable(attempt)
+        worker.projections[attempt] = view
+        assert worker.publishable(attempt)
+        checked.append(attempt)
+        if len(checked) == 2:
+            worker.manifests[attempt] = changed[-1]
+
+    monkeypatch.setattr(Ledger, "settle", check)
+    try:
+        for i in range(2):
+            q = ChatSend(id=uuid4(), request=uuid4(), question="Come sono fatte le nuvole?")
+            async with runtime.session_factory.begin() as db:
+                _, job = await admit(db, actor, q, 3600)
+                assert job
+            await complete(runtime.session_factory, job)
+            async with runtime.session_factory.begin() as db:
+                saved = await db.get(Turn, job.turn)
+                assert saved
+                assert len(checked) == i + 1
+                assert saved.status == ("completed" if not i else "failed")
+                assert saved.answer == ("Synthetic response" if not i else None)
+                entries = await attempts(db, saved)
+                assert [entry.attempt_ref for entry in entries] == [checked[i]]
+                assert entries[0].outcome == "completed"
+                assert saved.charge > 0
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_current_turn_revision_fences_dispatch_and_publication(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actor = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    usage = ProviderUsageEvidence(
+        ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+    )
+    calls = 0
+
+    async def revise(job: Job, field: str) -> None:
+        # Simulate an independent maintenance correction. Runtime cannot change language.
+        credentials = migrated_database.connection_kwargs(
+            migrated_database.cluster.admin_user, migrated_database.cluster.admin_password
+        )
+        async with await psycopg.AsyncConnection.connect(**credentials) as conn:
+            statement = (
+                "UPDATE dante.chat_turn SET question = 'Una richiesta diversa' WHERE turn_ref = %s"
+                if field == "question"
+                else "UPDATE dante.chat_turn SET request_language = 'en' WHERE turn_ref = %s"
+            )
+            result = await conn.execute(statement, (job.turn,))
+            assert result.rowcount == 1
+
+    async def run(field: str, during: bool) -> None:
+        nonlocal calls
+        calls = 0
+        q = ChatSend(
+            id=uuid4(), request=uuid4(), question="Come sono fatte le nuvole?", language="it"
+        )
+        async with runtime.session_factory.begin() as db:
+            _, pending = await admit(db, actor, q, 3600)
+            assert pending
+            job = pending
+
+        async def exchange(_: ChatRequest) -> ChatResponse:
+            nonlocal calls
+            calls += 1
+            if during:
+                await revise(job, field)
+            return ChatResponse("Superseded", "stop", usage)
+
+        monkeypatch.setattr(home, "exchange", exchange)
+        if not during:
+            await revise(job, field)
+        await complete(runtime.session_factory, job)
+        async with runtime.session_factory.begin() as db:
+            saved = await db.get(Turn, job.turn)
+            assert saved
+            assert calls == int(during)
+            assert saved.status == "stopped"
+            assert saved.answer is None
+            assert saved.timeline_action is None
+            assert (saved.charge > 0) is during
+            assert len(await attempts(db, saved)) == calls
+
+    try:
+        for field in ("question", "language"):
+            for during in (False, True):
+                await run(field, during)
+    finally:
+        await runtime.dispose()

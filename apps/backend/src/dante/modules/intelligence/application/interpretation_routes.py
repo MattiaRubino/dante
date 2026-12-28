@@ -319,15 +319,24 @@ def restricted(t: Intake) -> bool:
     direct = [s.text.strip() for s in t.segments if s.mode is Mode.DIRECT]
     if any(_MOVE_HINT.search(text) or preference_parts.restricted(text) for text in direct):
         return True
-    # Short-circuit ordinary dialogue before scanning for time constituents.
-    # Only the refusal may combine evidence across direct segments.
-    asks = any(
-        _QUERY[0].search(body) or _INTERROGATIVE.search(body) or native._QUERY_HINT.search(body)
-        for text in direct
-        if (body := text.rstrip(".?!;"))
-    )
-    return asks and any(
-        availability_language.availability_hint(text)
+    # Only an actual request can combine a lone clock with another clause.
+    # An unpunctuated assertion still fences explicit availability and ranges.
+    request = False
+    auxiliary = False
+    for text in direct:
+        body = text.rstrip(".?!;")
+        if _QUERY[0].search(body) or native._QUERY_HINT.search(body):
+            request = True
+            break
+        if _INTERROGATIVE.search(body):
+            if text.endswith("?") or availability_language.INVERTED_HINT.search(body):
+                request = True
+                break
+            auxiliary = True
+    if not (request or auxiliary):
+        return False
+    return any(
+        availability_language.availability_hint(text, assertion=not request)
         or any(pattern.search(text) for pattern in native._WINDOW_HINTS)
         for text in direct
     )

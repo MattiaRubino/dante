@@ -399,3 +399,72 @@ def test_failed_three_page_rebuild_requires_a_fresh_authorized_cut(reason: str) 
     )
     assert not replay.reading.facts
     assert replay.reading.source.gaps == {Gap.STALE}
+
+
+@pytest.mark.parametrize("clock", ["effective", "recorded"])
+def test_fold_is_a_real_boundary_for_source_knowledge_and_material_time(clock: str) -> None:
+    from zoneinfo import ZoneInfo
+
+    early = datetime(2026, 10, 25, 2, 30, tzinfo=ZoneInfo("Europe/Rome"))
+    late = early.replace(fold=1)
+    s = scope()
+    source = SourceSlice(
+        s.collection, b"cut", Guarantee.EXACT, Guarantee.EXACT, True, allow_count=True
+    )
+    point = replace(fact(), effective=early, recorded=early)
+    later = (
+        replace(point, effective=late) if clock == "effective" else replace(point, recorded=late)
+    )
+    query = replace(s.need, at=early, known=early)
+    expanded = replace(query, at=late) if clock == "effective" else replace(query, known=late)
+    assert evaluate(query, (Reading(query, source, (later,)),)).count() == 0
+    assert evaluate(expanded, (Reading(expanded, source, (later,)),)).count() == 1
+    assert evaluate(query, (Reading(expanded, source, (point,)),)).count() is None
+    as_utc = replace(query, at=early.astimezone(UTC), known=early.astimezone(UTC))
+    assert evaluate(query, (Reading(as_utc, source, (point,)),)).count() == 1
+    assert (
+        Gap.CONFLICT in evaluate(expanded, (Reading(expanded, source, (point, later)),)).unresolved
+    )
+
+
+def test_source_scope_rejects_untyped_authority_at_each_page_boundary() -> None:
+    from typing import Any, cast
+    from unittest.mock import Mock
+
+    s = scope()
+
+    for invalid in (
+        replace(s, generation=True),
+        replace(s, policy=True),
+        replace(s, count=cast(Any, 0)),
+        replace(s, guarantee=cast(Any, s.guarantee.value)),
+    ):
+        for stage in ("request", "read", "page", "release"):
+            requested = invalid if stage == "request" else s
+            live = iter((invalid if stage == "read" else s, invalid if stage == "release" else s))
+            fetch = Mock(return_value=Page(invalid if stage == "page" else s, None, None, ()))
+            result = scan(requested, fetch, live.__next__, max_pages=1, max_changes=1)
+            assert not result.reading.source.closed
+            assert fetch.call_count == int(stage in ("page", "release"))
+
+
+def test_multisource_closure_requires_explicit_coherence_and_count_rights() -> None:
+    from typing import Any, cast
+
+    s = scope()
+    source = SourceSlice(
+        s.collection, b"cut", Guarantee.EXACT, Guarantee.EXACT, True, allow_count=True
+    )
+    extra = replace(source, source=uuid7())
+    need = replace(s.need, sources=frozenset((source.source, extra.source)))
+    first, second = Reading(need, source, (fact(),)), Reading(need, extra, ())
+    truthy: Any = 1
+    for pair in ((first, second), (second, first)):
+        assert evaluate(need, pair, coherent=True).count() == 1
+        assert evaluate(need, pair, coherent=truthy).count() is None
+    for bad in (
+        replace(source, allow_count=truthy),
+        replace(source, exhausted=truthy),
+        replace(source, achieved=cast(Any, source.achieved.value)),
+    ):
+        assert evaluate(need, (replace(first, source=bad), second), coherent=True).count() is None

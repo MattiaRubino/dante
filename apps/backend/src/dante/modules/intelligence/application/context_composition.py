@@ -251,8 +251,20 @@ class Composition:
                 or f.reference_binding is not c.ReferenceBindingState.EXACT
                 or f.purpose_restrictions != (self.plan.purpose,)
                 or f.sensitivity != "private"
+                or f.retrieved_at.astimezone(UTC) != self.readiness.evaluated_at.astimezone(UTC)
+                or f.derived_sensitivity is not None
+                or f.contradiction_group_ref is not None
+                or f.source_version_ref is not None
+                or f.interpretation_frame is not None
+                or f.provenance_refs
+                or f.estimated_tokens is not None
                 for f in self.fragments
             )
+            or type(selected.trimmed) is not bool
+            or self.turn.history_partial is not selected.trimmed
+            or selected.insufficient_coverage
+            or selected.ambiguous_lists
+            or len(selected.summaries) != len(set(selected.summaries))
             or selected.refs != self.turn.source_refs
             or selected.summaries != self.turn.summary_refs
             or len(self.plan.information_need_ids) != 2
@@ -411,21 +423,27 @@ class Composition:
             or self.turn.work.execution_deadline.astimezone(UTC) <= now
         ):
             return None
-        context = c.ConsumerContext(
-            uuid7(),
+        context = self._consumer_context(uuid7(), profile.digest, profile.policy)
+        return Projection(
+            self, context, replace(read, readiness_id=uuid7(), evaluated_at=now), volume
+        )
+
+    def _consumer_context(
+        self, identity: UUID, consumer: str, policy: str | None
+    ) -> c.ConsumerContext:
+        p = self.plan
+        return c.ConsumerContext(
+            identity,
             p.work_id,
             p.work_revision,
             p.plan_id,
             p.revision,
-            profile.digest,
+            consumer,
             p.purpose,
             p.privacy_compartment,
             tuple(f.fragment_id for f in self.fragments),
-            instruction_profile_ref=profile.policy,
-            limitations=read.limitations,
-        )
-        return Projection(
-            self, context, replace(read, readiness_id=uuid7(), evaluated_at=now), volume
+            instruction_profile_ref=policy,
+            limitations=self.readiness.limitations,
         )
 
 
@@ -437,12 +455,45 @@ class Projection:
     volume: Volume
 
     def receipt(self, attempt: UUID, state: c.ExposureState, now: datetime) -> c.ContextManifest:
+        return self._manifest(uuid7(), attempt, state, now)
+
+    def confirms(self, attempt: UUID, manifest: c.ContextManifest, now: datetime) -> bool:
+        """Check the exact attempt and disclosure. Do not mint a second receipt."""
+        created = manifest.created_at.astimezone(UTC)
+        return (
+            manifest.exposure_state is c.ExposureState.ESTABLISHED
+            and self.context
+            == self.composition._consumer_context(
+                self.context.context_id,
+                self.context.consumer_id,
+                self.context.instruction_profile_ref,
+            )
+            and self.readiness
+            == replace(
+                self.composition.readiness,
+                readiness_id=self.readiness.readiness_id,
+                evaluated_at=self.readiness.evaluated_at,
+            )
+            and self.composition.readiness.evaluated_at.astimezone(UTC)
+            <= self.readiness.evaluated_at.astimezone(UTC)
+            <= created
+            <= now.astimezone(UTC)
+            and self.composition.audience.admits(
+                self.composition.plan, self.composition.fragments, now
+            )
+            and manifest
+            == self._manifest(manifest.manifest_id, attempt, c.ExposureState.ESTABLISHED, created)
+        )
+
+    def _manifest(
+        self, identity: UUID, attempt: UUID, state: c.ExposureState, now: datetime
+    ) -> c.ContextManifest:
         view = self.context
         p = self.composition.plan
         sent = state is not c.ExposureState.NOT_SENT
         fragments = self.composition.fragments if sent else ()
         return c.ContextManifest(
-            uuid7(),
+            identity,
             view.context_id,
             p.work_id,
             p.work_revision,

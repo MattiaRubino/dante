@@ -4,7 +4,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -12,6 +12,7 @@ from uuid import UUID
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import undefer
 
 from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
@@ -36,7 +37,7 @@ from dante.platform.database.mappings.chat import ChatConversationRow as Convers
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from .access import current_access
-from .context import unchanged
+from .context import fingerprint, unchanged
 from .diagnostics import Checkpoint, Signal, checkpoint, record
 from .origin import CommandBasis, Operation
 
@@ -55,8 +56,19 @@ class Job:
     basis: CommandBasis
     dispatch: Access
     interactive: InteractiveAccess | None
+    request_version: bytes = field(repr=False)
     extraction: tuple[DanteContext, Frame] | None = None
     interpretation: Pending | None = None
+
+    def matches(self, row: Turn) -> bool:
+        # Keep the original request distinct from a masked or structured projection.
+        return (
+            row.chat_ref == self.basis.conversation
+            and row.turn_ref == self.turn
+            and row.request_ref == self.plan.turn.key
+            and row.request_language == self.plan.language
+            and self.request_version == fingerprint(row, current=True)
+        )
 
     @property
     def turn(self) -> UUID:
@@ -108,7 +120,8 @@ async def authorized(db: AsyncSession, job: Job) -> bool:
         and current.account == job.interactive.account
         and current.session == job.interactive.session
         and current.sources == job.interactive.sources
-        and datetime.now(UTC) < min(current.valid_until, job.interactive.valid_until)
+        and datetime.now(UTC)
+        < min(current.valid_until.astimezone(UTC), job.interactive.valid_until.astimezone(UTC))
     )
 
 
@@ -143,6 +156,8 @@ async def affordable(db: AsyncSession, extra: int) -> bool:
 async def locked_turn(db: AsyncSession, job: Job) -> tuple[Conversation, Turn]:
     result = await db.execute(
         select(Conversation, Turn)
+        .options(undefer(Turn.presentation_state))
+        .execution_options(populate_existing=True)
         .join(Turn, Turn.chat_ref == Conversation.chat_ref)
         .where(
             Conversation.account_ref == job.owner.account_ref,
@@ -187,16 +202,16 @@ class Ledger:
         self.manifests: dict[UUID, ContextManifest] = {}
 
     def publishable(self, attempt: UUID | None) -> bool:
-        if not attempt or attempt not in self.manifests:
+        if not attempt or not self.claimed or attempt != self.claimed[-1]:
             return False
-        view = self.projections[attempt]
-        receipt = self.manifests[attempt]
+        view = self.projections.get(attempt)
+        receipt = self.manifests.get(attempt)
         return (
-            view.composition == self.job.plan.composition
-            and view.context.context_id == receipt.consumer_context_id
-            and view.context.consumer_id == receipt.consumer_binding
-            and receipt.exposure_state is ExposureState.ESTABLISHED
-            and view.context.fragment_ids == receipt.exposed_fragment_ids
+            view is not None
+            and receipt is not None
+            and view.composition == self.job.plan.composition
+            and view.context.consumer_id in self.job.plan.access.allowed_routes
+            and view.confirms(attempt, receipt, datetime.now(UTC))
         )
 
     async def claim(self, request: ProviderInvocationRequest) -> bool:
@@ -204,7 +219,10 @@ class Ledger:
         # No unqualified latency guarantee: Home has an exclusive upper
         # deadline, not a reserved lower bound for provider service.
         timing = Schedule(
-            min(request.deadline, self.job.dispatch.expires), timedelta(), timedelta(), timedelta()
+            min(request.deadline.astimezone(UTC), self.job.dispatch.expires.astimezone(UTC)),
+            timedelta(),
+            timedelta(),
+            timedelta(),
         )
         remaining = timing.wait_seconds(datetime.now(UTC))
         if remaining <= 0:
@@ -225,8 +243,10 @@ class Ledger:
             or request.work_id != job.turn
             or request.rendered_input != job.plan.turn.text
             or request.history != job.plan.history
+            or type(request.work_revision) is not int
             or request.work_revision != job.plan.turn.work.revision
-            or job.plan.admission.scope.deadline != job.plan.access.expires
+            or job.plan.admission.scope.deadline.astimezone(UTC)
+            != job.plan.access.expires.astimezone(UTC)
             or job.plan.admission.task.value != job.plan.strategy
             or request.route_config_identity.content_sha256 not in job.plan.access.allowed_routes
         ):
@@ -251,7 +271,7 @@ class Ledger:
             await lock_budget(db)
             c, row = await locked_turn(db, job)
             if (
-                c.chat_ref != job.basis.conversation
+                not job.matches(row)
                 or row.status != "running"
                 or c.deleted
                 or c.head_ref != job.turn
@@ -368,6 +388,7 @@ class Ledger:
                 or entry.route != receipt.route.content_sha256
                 or entry.tariff != receipt.tariff.version
                 or receipt.work != self.job.turn
+                or type(receipt.revision) is not int
                 or receipt.revision != self.job.plan.turn.work.revision
                 or entry.model != receipt.model
                 or entry.reserved != nano_usd(receipt.reserved, reserve=True)

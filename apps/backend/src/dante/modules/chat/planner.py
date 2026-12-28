@@ -9,6 +9,8 @@ from dante.modules.intelligence.application.context_composition import Compositi
 from dante.modules.intelligence.application.conversation import (
     CHOICE,
     FIRST,
+    RECALL,
+    REVIEW,
     Selection,
     Source,
     quoted,
@@ -59,6 +61,35 @@ def _grant(turn: Turn, admission: gateway.Admission) -> Access:
     )
 
 
+def _branch_evidence(need: UUID, cut: BranchCut | None, selected: Selection) -> EvidenceBundle:
+    """A reduced branch supports bounded continuity, never an exhaustive count."""
+    slices: tuple[SourceSlice, ...] = ()
+    if cut:
+        guarantee = (
+            InformationGuarantee.BEST_EFFORT
+            if selected.trimmed
+            else InformationGuarantee.BOUNDED_COMPLETE
+        )
+        slices = (
+            SourceSlice(
+                cut.chat,
+                cut.version,
+                InformationGuarantee.BOUNDED_COMPLETE,
+                guarantee,
+                not selected.trimmed,
+                frozenset({Gap.INCOMPLETE}) if selected.trimmed else frozenset(),
+            ),
+        )
+    return EvidenceBundle(
+        need,
+        slices,
+        frozenset(selected.refs) - selected.counters,
+        selected.counters,
+        selected.required,
+        frozenset(),
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Plan:
     turn: Turn
@@ -103,9 +134,8 @@ class Plan:
         if self.cut and (
             self.cut.client != self.turn.scope.conversation
             or str(self.cut.owner) != self.context.principal_binding
-            or len(self.bundle.sources) != 1
-            or self.bundle.sources[0].source != self.cut.chat
-            or self.bundle.sources[0].revision != self.cut.version
+            or not self.cut.version
+            or not isinstance(self.cut.version, bytes)
         ):
             return False
         return (
@@ -123,14 +153,22 @@ class Plan:
             and self.retrieval.work_id == self.context.work_id
             and self.retrieval.work_revision == self.context.work_revision
             and self.retrieval.information_need_ids == self.context.information_need_ids
-            and self.bundle.need in self.context.protected_need_ids
-            and self.selection.counters == self.bundle.counter
-            and self.selection.required == self.bundle.required
+            and self.bundle
+            == _branch_evidence(self.context.information_need_ids[0], self.cut, self.selection)
+            and all(
+                s.allow_count is False
+                and s.exhausted is (not self.selection.trimmed)
+                and isinstance(s.advertised, InformationGuarantee)
+                and isinstance(s.achieved, InformationGuarantee)
+                for s in self.bundle.sources
+            )
             and self.bundle.covers(sources)
             and self.selection.refs == self.turn.source_refs
             and self.history == self.selection.pairs
             and (not sources or self.cut is not None)
+            and len(self.stamps) == len(dict(self.stamps))
             and sources <= {ref for ref, _ in self.stamps}
+            and (not self.quoted or bool(self.stamps))
             and bool(self.wire_bytes)
             and self.wire_bytes
             == tuple(
@@ -139,6 +177,49 @@ class Plan:
             )
             and all(size <= self.retrieval.budget_units for _, size in self.wire_bytes)
         )
+
+
+def _dependencies(refs: set[UUID], upstream: dict[UUID, UUID]) -> set[UUID]:
+    """Close over every quotation, including ancestors outside the recent window."""
+    found = set(refs)
+    pending = list(found)
+    while pending:
+        parent = upstream.get(pending.pop())
+        if parent is not None and parent not in found:
+            found.add(parent)
+            pending.append(parent)
+    return found
+
+
+def _restricted(
+    selected: Selection,
+    rows: tuple[ChatTurnRow, ...],
+    upstream: dict[UUID, UUID],
+    quote: UUID | None,
+) -> set[UUID]:
+    """Inspect original exchanges before any shortening, then exclude all derived quotations."""
+    refs = set(selected.refs)
+    if quote:
+        refs.add(quote)
+    dependencies = _dependencies(refs, upstream)
+    denied = {
+        row.turn_ref
+        for row in rows
+        if row.turn_ref in dependencies
+        and (excluded(row.question) or excluded(row.answer) or excluded(row.quotation))
+    }
+    if not denied:
+        return set()
+    children: dict[UUID, list[UUID]] = {}
+    for child, parent in upstream.items():
+        children.setdefault(parent, []).append(child)
+    pending = list(denied)
+    while pending:
+        for child in children.get(pending.pop(), ()):
+            if child not in denied:
+                denied.add(child)
+                pending.append(child)
+    return denied & refs
 
 
 def prepare(
@@ -235,6 +316,8 @@ def prepare(
         if resumed:
             return resumed
     current = quoted(q.question, q.excerpt)
+    source_rows = (*records, *(branch.dependencies if branch else ()))
+    upstream = {row.turn_ref: row.quote_ref for row in source_rows if row.quote_ref}
     try:
         ceiling = min(gateway.projection_ceiling(), contract.resource_constraints.max_bytes)
         if destination:
@@ -245,17 +328,46 @@ def prepare(
                 encoded_size=gateway.encoded_size,
             )
         else:
-            selected = select_context(
-                q.question,
-                sources,
-                current=current,
-                system=gateway.INSTRUCTIONS,
-                ceiling=ceiling,
-                encoded_size=gateway.encoded_size,
-                has_quote=bool(q.quote),
-                incomplete=bool(branch and branch.partial),
-                overflow=bool(branch and branch.overflow),
-            )
+
+            def select(available: tuple[Source, ...], *, partial: bool) -> Selection:
+                return select_context(
+                    q.question,
+                    available,
+                    current=current,
+                    system=gateway.INSTRUCTIONS,
+                    ceiling=ceiling,
+                    encoded_size=gateway.encoded_size,
+                    has_quote=bool(q.quote),
+                    incomplete=partial,
+                    overflow=bool(branch and branch.overflow),
+                )
+
+            selected = select(sources, partial=bool(branch and branch.partial))
+            denied = _restricted(selected, source_rows, upstream, q.quote)
+            if denied:
+                # The immediate parent may be the referent even for an elliptical reply.
+                # Never redirect a quotation, review, ordinal or explicit recall.
+                if (
+                    q.quote in denied
+                    or q.parent in denied
+                    or denied & (selected.required | selected.counters)
+                    or REVIEW.search(q.question)
+                    or RECALL.search(q.question)
+                    or CHOICE.search(q.question)
+                ):
+                    raise problem("protected_context", 422)
+                # Re-evaluate only the remaining admitted groups. Freeing space does
+                # not authorize bringing in other texts or changing the active rule.
+                retained = set(selected.refs) - denied
+                reduced = select(tuple(s for s in sources if s.ref in retained), partial=True)
+                if (
+                    reduced.required != selected.required
+                    or reduced.counters != selected.counters
+                    or reduced.readiness
+                    is not ContextReadinessState.PARTIAL_WITH_DECLARED_LIMITATION
+                ):
+                    raise problem("protected_context", 422)
+                selected = reduced
     except ValueError as exc:
         raise problem("length", 422) from exc
     if selected.readiness == ContextReadinessState.NEEDS_CLARIFICATION:
@@ -303,14 +415,7 @@ def prepare(
     dependencies = set(selected.refs)
     if q.quote:
         dependencies.add(q.quote)
-    source_rows = (*records, *(branch.dependencies if branch else ()))
-    upstream = {row.turn_ref: row.quote_ref for row in source_rows if row.quote_ref}
-    frontier = list(dependencies)
-    while frontier:
-        ref = upstream.get(frontier.pop())
-        if ref and ref not in dependencies:
-            dependencies.add(ref)
-            frontier.append(ref)
+    dependencies = _dependencies(dependencies, upstream)
     stamps = tuple(
         (row.turn_ref, fingerprint(row)) for row in source_rows if row.turn_ref in dependencies
     )
@@ -326,31 +431,7 @@ def prepare(
     access = _grant(turn, admission)
     primary = admission.profiles[0]
     cut = branch.cut if branch else None
-    slices: tuple[SourceSlice, ...] = ()
-    if cut:
-        guarantee = (
-            InformationGuarantee.BEST_EFFORT
-            if selected.trimmed
-            else InformationGuarantee.BOUNDED_COMPLETE
-        )
-        slices = (
-            SourceSlice(
-                cut.chat,
-                cut.version,
-                InformationGuarantee.BOUNDED_COMPLETE,
-                guarantee,
-                not selected.trimmed,
-                frozenset({Gap.INCOMPLETE}) if selected.trimmed else frozenset(),
-            ),
-        )
-    bundle = EvidenceBundle(
-        needs[0],
-        slices,
-        frozenset(selected.refs) - selected.counters,
-        selected.counters,
-        selected.required,
-        frozenset(),
-    )
+    bundle = _branch_evidence(needs[0], cut, selected)
     wire = tuple(
         (p.digest, gateway.route_size(p.model, current, history, destination=p))
         for p in admission.profiles

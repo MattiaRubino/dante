@@ -176,3 +176,43 @@ def test_context_manifest_does_not_confuse_not_sent_with_exposure() -> None:
             consumer_binding="deterministic:test",
             created_at=datetime.now(UTC),
         )
+
+
+def test_historical_and_interpretation_instants_do_not_alias_in_a_fold() -> None:
+    from dataclasses import replace
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.intelligence.contracts.context import RuntimeInterpretationFrame
+
+    early = datetime(2026, 10, 25, 2, 30, tzinfo=ZoneInfo("Europe/Rome"))
+    late = early.replace(fold=1)
+    scope = RealityScope(RealityScopeKind.MATERIAL_HISTORICAL, as_of=early)
+    assert scope != replace(scope, as_of=late)
+    assert scope == replace(scope, as_of=early.astimezone(UTC))
+    frame = RuntimeInterpretationFrame(early, "Europe/Rome", "it")
+    assert frame != replace(frame, reference_instant=late)
+    assert frame == replace(frame, reference_instant=early.astimezone(UTC))
+
+
+def test_unsent_receipt_cannot_claim_sources_or_transforms() -> None:
+    from dataclasses import replace
+
+    receipt = ContextManifest(
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        1,
+        uuid7(),
+        1,
+        (uuid7(),),
+        (),
+        (),
+        _current_scope(),
+        ExposureState.NOT_SENT,
+        "destination",
+        datetime.now(UTC),
+    )
+    with pytest.raises(ValueError, match="NOT_SENT"):
+        replace(receipt, source_bindings=(_source(),))
+    with pytest.raises(ValueError, match="NOT_SENT"):
+        replace(receipt, representation_transform_refs=("excerpt",))

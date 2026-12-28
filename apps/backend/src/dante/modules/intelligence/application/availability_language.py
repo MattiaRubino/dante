@@ -220,10 +220,19 @@ _OPEN_EDGE = re.compile(
 )
 
 
-def availability_hint(text: str) -> bool:
+# A single time in an assertion needs a further availability signal. In
+# particular, an auxiliary verb and a clock do not imply a calendar request.
+_SLOT_HINT = re.compile(
+    r"\b(?:temp[oi]|spazi[oi]|slot|buchi|buco|intervall[oi]|blocchi|blocco|"
+    r"liber[oaie]|disponibil[ei]|occupat[oaie]|impegn[oi]|disponibilità)\b",
+    re.I,
+)
+
+
+def availability_hint(text: str, *, assertion: bool = False) -> bool:
     return bool(
         _CAPACITY.search(text)
-        or _OPEN_EDGE.search(text)
+        or (_OPEN_EDGE.search(text) and (not assertion or _SLOT_HINT.search(text)))
         or any(pattern.search(text) for pattern in _LENGTH_HINTS)
     )
 
@@ -238,8 +247,10 @@ SPOKEN_REQUEST = (
 )
 # These forms can also be assertions. Only punctuation on this very segment
 # can make them questions. Do not treat a later question as authority.
+_INVERTED = r"am i|do i have|is there|are there"
+INVERTED_HINT = re.compile(rf"(?<!\w)(?:{_INVERTED})(?=$|[, ])", re.I)
 INTERROGATIVE = re.compile(
-    r"(?<!\w)(?P<ask>ho|sono|ci sono|c['\u2019]è|am i|do i have|is there|are there)(?=$|[, ])",
+    rf"(?<!\w)(?P<ask>ho|sono|ci sono|c['\u2019]è|{_INVERTED})(?=$|[, ])",
     re.I,
 )
 

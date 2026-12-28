@@ -89,7 +89,7 @@ from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
 from .change_basis import Bundle
 from .clarification import ListQuestion
-from .context import context, unchanged
+from .context import context, fingerprint, unchanged
 from .contracts import ChatReceipt, ChatSend, problem
 from .diagnostics import Checkpoint, Signal, checkpoint, record
 from .history import owned, path, tip_for
@@ -1347,6 +1347,7 @@ async def admit(
             basis,
             plan.access,
             dispatch_access,
+            fingerprint(row, current=True),
             (view, frame) if view and frame else None,
             pending,
         )
@@ -1459,7 +1460,8 @@ async def complete(factory: Factory, job: Job) -> None:
         row.finished_at = datetime.now(UTC)
         c.revision += 1
         if (
-            not await authorized(db, job)
+            not job.matches(row)
+            or not await authorized(db, job)
             or not job.plan.verified()
             or not await unchanged(db, c.chat_ref, job.plan.stamps, job.plan.cut)
             or answer.reason in {"cancelled", "access_changed"}

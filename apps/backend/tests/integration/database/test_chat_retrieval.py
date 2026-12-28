@@ -177,6 +177,23 @@ async def test_indexed_assistant_summary_revalidates_its_full_quotation_chain(
             assert result.verified()
             assert set(chain) <= {ref for ref, _ in result.stamps}
             assert not set(chain[:-1]).intersection(result.selection.refs)
+        # Repeated words in two different contexts no longer locate one passage.
+        for answer, allowed in (
+            (outputs[0] + " " + outputs[0], True),
+            (outputs[0] + " prima, " + outputs[0] + " dopo", False),
+        ):
+            with psycopg.connect(**creds) as admin:
+                admin.execute(
+                    "UPDATE dante.chat_turn SET answer=%s WHERE turn_ref=%s", (answer, chain[0])
+                )
+            async with runtime.session_factory.begin() as db:
+                assert not await unchanged(db, chat, result.stamps, result.cut)
+                if allowed:
+                    await context(db, chat, q, owner=owner, work_id=uuid7())
+                else:
+                    with pytest.raises(ProblemError) as error:
+                        await context(db, chat, q, owner=owner, work_id=uuid7())
+                    assert error.value.code == "chat.quote"
         with psycopg.connect(**creds) as admin:
             admin.execute(
                 "UPDATE dante.chat_turn SET answer='rettificato' WHERE turn_ref=%s", (chain[0],)
@@ -316,3 +333,51 @@ async def test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_deliver
             assert not await candidates(db, fresh, "fotocamera", 24)
     finally:
         await runtime.engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_distant_required_decisions_cannot_disappear_behind_the_retrieval_limit(
+    migrated_database: Any,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from dante.modules.chat.context import MAX_SIGNALS, RECENT, context
+    from dante.modules.chat.contracts import ChatSend
+    from dante.modules.chat.planner import Plan, prepare
+    from dante.platform.database.runtime import create_database_runtime
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    creds = migrated_database.connection_kwargs(
+        migrated_database.cluster.admin_user, migrated_database.cluster.admin_password
+    )
+    try:
+        for count in (MAX_SIGNALS, MAX_SIGNALS + 1):
+            owner = uuid7()
+            choices = [
+                ("Preferisco" if i % 2 else "I prefer") + f" option {i}" for i in range(count)
+            ]
+            with psycopg.connect(**creds) as admin:
+                chat, key, ids = seed(admin, owner, ["oggi"] * 10 + choices + ["altro"] * RECENT)
+            q = ChatSend(
+                id=key,
+                request=uuid4(),
+                parent=ids[-1],
+                head=ids[-1],
+                question="Descrivi le alternative",
+            )
+            work = uuid7()
+            async with runtime.session_factory.begin() as db:
+                branch = await context(db, chat, q, owner=owner, work_id=work)
+                plan = prepare(q, branch, owner, work, datetime.now(UTC) + timedelta(seconds=45))
+                if count == MAX_SIGNALS:
+                    assert not branch.overflow
+                    assert isinstance(plan, Plan)
+                    assert set(ids[10 : 10 + count]) <= plan.selection.required
+                    assert plan.verified()
+                else:
+                    assert branch.overflow
+                    assert not isinstance(plan, Plan)
+                    assert plan.text
+                    assert "verificare tutti i vincoli" in plan.text
+    finally:
+        await runtime.dispose()

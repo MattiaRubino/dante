@@ -44,6 +44,26 @@ class Scope:
     count: bool = False
     interpretation: Interpretation | None = None
 
+    def valid(self) -> bool:
+        return (
+            isinstance(self.connection, UUID)
+            and isinstance(self.collection, UUID)
+            and self.collection in self.need.sources
+            and type(self.generation) is int
+            and self.generation > 0
+            and type(self.policy) is int
+            and self.policy > 0
+            and isinstance(self.snapshot, bytes)
+            and bool(self.snapshot)
+            and type(self.count) is bool
+            and isinstance(self.guarantee, Guarantee)
+            and (self.interpretation is None or isinstance(self.interpretation, Interpretation))
+        )
+
+    def matches(self, other: Scope | None) -> bool:
+        # Dataclass equality alone aliases True to 1 and enum values to raw strings.
+        return isinstance(other, Scope) and other.valid() and other == self
+
 
 @dataclass(frozen=True, slots=True)
 class Change:
@@ -95,13 +115,15 @@ def scan(
         )
         return Snapshot(Reading(scope.need, source, ()), frozenset())
 
-    if (
-        scope.collection not in scope.need.sources
-        or scope.generation < 1
-        or scope.policy < 1
-        or not scope.snapshot
-    ):
+    if not scope.valid():
         return blocked(Gap.UNAVAILABLE)
+    if (
+        type(max_pages) is not int
+        or type(max_changes) is not int
+        or max_pages < 1
+        or max_changes < 0
+    ):
+        return blocked(Gap.BUDGET)
     visited: set[str | None] = set()
     cursor = None
     staged: dict[UUID, Change] = {}
@@ -110,7 +132,7 @@ def scan(
     seen: dict[tuple[UUID, int], Change] = {}
     remaining = max_changes
     for _ in range(max_pages):
-        if current() != scope:
+        if not scope.matches(current()):
             return blocked(Gap.STALE)
         if cursor in visited:
             return blocked(Gap.CYCLE)
@@ -132,9 +154,9 @@ def scan(
             return blocked(Gap.UNAVAILABLE)
         if budget and not budget.live(datetime.now(UTC)):
             return blocked(Gap.BUDGET)
-        if page is None or page.partial:
+        if page is None or page.partial is not False:
             return blocked(Gap.INCOMPLETE)
-        if page.scope != scope or page.cursor != cursor:
+        if not scope.matches(page.scope) or page.cursor != cursor:
             return blocked(Gap.STALE)
         remaining -= len(page.changes)
         if remaining < 0:
@@ -156,7 +178,7 @@ def scan(
                 staged[ref] = item
         cursor = page.more
         if cursor is None:
-            if current() != scope:
+            if not scope.matches(current()):
                 return blocked(Gap.STALE)
             live = [item for item in staged.values() if not item.withdrawn]
             source = SourceSlice(
@@ -174,6 +196,6 @@ def scan(
             if budget and not budget.live(datetime.now(UTC)):
                 return blocked(Gap.BUDGET)
             return Snapshot(reading, independent)
-        if not cursor.strip():
+        if not isinstance(cursor, str) or not cursor.strip():
             return blocked(Gap.INCOMPLETE)
     return blocked(Gap.BUDGET)

@@ -37,7 +37,7 @@ MAX_SIGNALS = 48
 # Route words are fixed application data. No user regular expression or SQL.
 _STATE = r"\m(?:" + "|".join(RULES.values()) + r")\M"
 # Do not let ordinary temporal expressions (e.g. "today") displace a
-# distant prohibition. More than the protected capacity requires refocusing.
+# distant prohibition or decision. Both are mandatory in the reducer.
 _PROTECTED = r"\m(?:" + CHALLENGE + r")\M"
 _OPTIONS = r"(\m([1-9][0-9]{0,4}|[A-Z])[.):]\s.*\m([1-9][0-9]{0,4}|[A-Z])[.):]\s|\m(option|opzione|proposta) ([1-9][0-9]{0,4}|[A-Z])\M)"
 
@@ -86,12 +86,20 @@ class Branch:
     lists: tuple[UUID, ...] | None = field(default=None, repr=False)
 
 
-def fingerprint(row: Turn) -> bytes:
+def fingerprint(row: Turn, *, current: bool = False) -> bytes:
     # Transient comparison only. No user text or stand-alone fingerprints in logs/receipts.
     return sha256(
         repr(
             (
+                row.chat_ref,
+                row.turn_ref,
+                row.request_ref,
                 row.parent_ref,
+                row.expected_head,
+                row.source_ref,
+                row.request_language,
+                row.view_zone_id,
+                row.presentation_state if current else None,
                 row.question,
                 row.answer,
                 row.quotation,
@@ -113,6 +121,8 @@ async def unchanged(
     if not stamps:
         return True
     expected = dict(stamps)
+    if len(expected) != len(stamps):
+        return False
     rows = await db.scalars(
         select(Turn)
         .where(Turn.chat_ref == chat, Turn.turn_ref.in_(expected.keys()))
@@ -160,13 +170,24 @@ WITH RECURSIVE chain AS (
     UNION SELECT depth FROM (SELECT min(depth) AS depth FROM scored
         WHERE :review GROUP BY depth/16 ORDER BY depth LIMIT 12) samples
 )
-SELECT c.turn_ref,c.depth,(SELECT count(*) FROM protected WHERE priority=3) AS markers,
+SELECT c.turn_ref,c.depth,(SELECT count(*) FROM protected WHERE priority>=2) AS markers,
        (SELECT count(*) FROM scored WHERE choices) AS list_count
 FROM chain c WHERE c.parent_ref IS NULL OR c.turn_ref=CAST(:quote AS uuid)
  OR c.turn_ref=ANY(CAST(:lists AS uuid[]))
  OR c.depth IN (SELECT depth FROM selected)
 ORDER BY c.depth
 """)
+
+
+def _exact_passage(answer: str, excerpt: str) -> bool:
+    # Pure repetition has no other context to attribute. Otherwise even
+    # overlapping matches cannot identify the original occurrence.
+    first = answer.find(excerpt)
+    return (
+        bool(excerpt.strip())
+        and first >= 0
+        and (first == answer.rfind(excerpt) or not answer.replace(excerpt, "").strip())
+    )
 
 
 async def context(
@@ -242,13 +263,7 @@ async def context(
             )
             or quoted.status != "completed"
             or not quoted.answer
-            or q.excerpt not in quoted.answer
-            # A pure repetition contains no other context to attribute.
-            # Otherwise a repeated fragment cannot identify the intended passage.
-            or (
-                quoted.answer.find(q.excerpt) != quoted.answer.rfind(q.excerpt)
-                and quoted.answer.replace(q.excerpt, "").strip()
-            )
+            or not _exact_passage(quoted.answer, q.excerpt)
         ):
             raise problem("quote")
     # A previous quotation may target a source outside the new retrieval set.
@@ -313,7 +328,7 @@ async def context(
             or origin.timeline_action
             or not origin.answer
             or not item.quotation
-            or item.quotation not in origin.answer
+            or not _exact_passage(origin.answer, item.quotation)
             or depths[origin.turn_ref] <= depths[item.turn_ref]
         ):
             raise problem("quote")
