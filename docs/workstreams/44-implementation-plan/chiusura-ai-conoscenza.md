@@ -89,7 +89,9 @@ Ogni riga ha una sola tappa principale per il conteggio. C e AC seguono il profi
 
 Per la tappa 1 seguire i [sei gruppi](registro.md#sei-incrementi) sulla base di 46 residui. Ciascun gruppo è una previsione di lavoro. Riportare ogni dipendenza irrisolta al riesame finale, senza promuovere l’intero gruppo per un solo caso verificato.
 
-Il [secondo gruppo](registro.md#regia-operazioni) separa l’aggiornamento del totale visibile in Home dalla prova interna di una proposta dipendente. Per verificare AC06-12 in Home occorre una proposta ammessa nella conversazione e la prova della sua consegna dopo la correzione. Nel gruppo 3 seguire ogni proiezione dalla scelta delle fonti fino alla pubblicazione, anche se il primo accesso era valido.
+Il [secondo gruppo](registro.md#regia-operazioni) separa l’aggiornamento del totale visibile in Home dalla prova interna di una proposta dipendente. Per verificare AC06-12 in Home occorre una proposta ammessa nella conversazione e la prova della sua consegna dopo la correzione.
+
+Il [terzo gruppo](registro.md#contesto-fonti) segue le fonti fino al rilascio in Home. Usare le prove di riuso e di esposizione anche nel gruppo 4. Per ogni famiglia verificare che una dichiarazione, un comando e un passaggio riportato abbiano effetti distinti su chat, conoscenza personale e agenda. Conservare le regole D1 e D5 e i rinvii già decisi.
 
 Applicare il [controllo delle regole oltre gli esempi](verifiche.md#generalita) anche alle righe già verificate e riportare i [limiti trasversali](registro.md#generalita).
 

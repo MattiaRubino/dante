@@ -66,6 +66,8 @@ La continuità proposta combina stato applicativo essenziale e passaggi recupera
 
 Per le sintesi tra chat di Home conservare soltanto il vincolo alla versione della fonte e la risposta di ripiego. Verificare nuovamente proprietario, permesso, isolamento, ramo e versione prima della proiezione. Durante il ricalcolo una risposta breve che dipende da quella sintesi perde il proprio sostegno insieme alla sintesi, anche se il turno resta leggibile. Una chat nuova con lo stesso titolo non sostituisce la fonte. La sintesi per argomenti non trasporta una proposta né permette di confermarla da un’altra chat. Vedi [V11](raccordi-casi.md) e [ritiro selettivo](09-controllo.md).
 
+Nella cronologia del ramo, verificare ogni citazione sull’originale anche quando è annidata, indicizzata o rappresentata da un estratto. Se il passaggio compare in più contesti, l’attribuzione è ambigua anche quando le occorrenze si sovrappongono. La pura ripetizione dello stesso passaggio senza altro contenuto non crea un secondo contesto. Una rettifica non autorizza a riattribuire l’estratto a un punto diverso.
+
 | Oggetto riusato | Condizioni minime | Invalidazione o ripiego |
 |---|---|---|
 | Prefisso del modello | Configurazione e regime di trattamento compatibili, stesso contenuto riusabile. Preferire parti statiche senza dati personali. | Se la politica di isolamento o conservazione è incompatibile, escludere quella configurazione. Il risparmio di calcolo non certifica attualità. |
@@ -108,6 +110,8 @@ I valori sono quelli di [EgressAttempt](https://github.com/MattiaRubino/dante/bl
 | Accettazione confermata, elaborazione poi interrotta | CONFIRMED_SENT | ESTABLISHED | ESTABLISHED | CANCELLED se accertato, altrimenti UNKNOWN |
 
 Un manifesto NOT_SENT ha elenco di frammenti esposti vuoto. Un tentativo inviato richiede decisione ALLOW e ammissione ADMITTED correnti. Un errore di trasporto successivo non cancella la precedente esposizione. Separare le disposizioni per ogni destinazione, compresi servizi di conteggio, selezione, ricerca, valutazione ed eventuale riassunto. Le trasformazioni opache non possono generare un elenco inventato dei contenuti effettivamente visti.
+
+In Home verificare la versione della richiesta ammessa prima dell’invio e del rilascio, inclusi lingua, fuso, collegamenti e presentazione del turno. Il confronto è transitorio. Per NOT_SENT lasciare vuoti anche fonti esposte e riferimenti alle trasformazioni del materiale. Per pubblicare, riscontrare la vista del consumatore e il manifesto dell’ultimo tentativo con esposizione accertata. Verificare revisioni del lavoro e del piano, valutazione, scopo, compartimento, destinatario, frammenti ordinati, fonti, trasformazioni, limitazioni e istanti. Se manca il riscontro trattenere la risposta e riconciliare il costo del tentativo già effettuato. Un invio incerto resta possibile anche in assenza di risposta.
 
 <a id="c08-12"></a>
 

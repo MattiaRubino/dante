@@ -25,6 +25,8 @@ Firma proposta `compose(work_revision, part_group, stage, consumer_profile, plan
 
 **Condizione di arresto.** Una ripetizione deve poter cambiare la conoscenza utile. Confrontare bisogno, perimetro, strategia, versione della fonte, regione o pagina già coperta e impedimento. Stessa lacuna, stessa fonte immutata e stessa copertura chiudono il tentativo. Una pagina nuova può estendere la copertura anche senza cambiare revisione. Un altro modello non crea la pagina mancante. Il limite complessivo vale anche quando ogni singolo passo sembra ragionevole.
 
+Nel recupero distante di Home contare insieme i vincoli prioritari e le decisioni o finalità da preservare. Un semplice riferimento temporale non consuma la quota obbligatoria. Leggere un elemento oltre il limite per distinguere il caso esatto dall’eccesso. Se la parte obbligatoria non è coperta, fermarsi prima del modello. Una riduzione per budget o autorizzazione deve mantenere la lacuna anche nella prova ricostruita dal consumatore.
+
 ### Chi riceve cosa
 
 | Destinatario | Proiezione utile | Esclusioni specifiche |

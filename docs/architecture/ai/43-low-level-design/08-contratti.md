@@ -97,6 +97,8 @@ Nel [confronto privato di più proposte](../../../workstreams/44-implementation-
 
 **Copertura.** Dichiarare predicato, intervallo, fonti attese e considerate, eventuali limiti di paginazione, filtri, versione della regola e prova di completamento. Se la visibilità è parziale limitare la conclusione al perimetro consentito senza rivelare risorse nascoste. Un esempio positivo basta soltanto quando il contratto lo ammette. [C05-02](05-contratti.md#c05-02) richiede copertura completa per entrambi gli esiti definitivi. Vietato generalizzare una lista dei primi risultati a prova di assenza o di ottimalità.
 
+Confrontare separatamente il tempo in cui il fatto vale e quello in cui Dante poteva conoscerlo. Usare istanti UTC anche per versioni nello stesso fuso durante l’ora ripetuta. Conservare il fuso civile per l’interpretazione. Verificare su ogni pagina che soggetto, perimetro, generazioni, versione della politica e fotografia corrispondano alla lettura ammessa. Controllare ancora prima di consegnare. Un numero non sostituisce un permesso esplicito di contare o la prova di coerenza tra più fonti.
+
 <a id="c08-04"></a>
 
 ## C08-04 · Quando si può procedere
@@ -119,6 +121,8 @@ Valutare ogni bisogno richiesto per quello specifico destinatario, poi il gruppo
 Se coesistono problemi mantenere i motivi per bisogno. Per scegliere l’azione immediata applicare prima revoca e diniego, poi invalidità della base, conflitto, necessità di una scelta umana, recupero utile e infine insufficienza residua. Un diniego su materiale facoltativo ne elimina il contenuto. Ricomporre e rivalutare i requisiti senza svelarne l’esistenza. Una clausola obbligatoria non può diventare facoltativa perché la fonte è inaccessibile.
 
 In [Home](../../../workstreams/44-implementation-plan/registro.md#regia-garanzie) una mancanza obbligatoria ormai irreparabile impedisce di avviare altre letture facoltative per tentare di risolverla. Mantenere separati tutti i motivi. Rivalutare bisogni e strategie dai requisiti del lavoro anche quando gli identificativi sono invariati. Verificare congiuntamente soggetto, permessi, lingua, scopo, destinazione, ordine dei profili, costo e scadenza. Confrontare gli istanti sulla linea temporale anche durante l’ora ripetuta.
+
+Per il dialogo privato Home, se un passaggio selezionato è escluso, considerare anche l’originale e le dipendenze indirette delle citazioni. Escludere l’intera coppia domanda e risposta e i passaggi dipendenti. Fermarsi se il riferimento è esplicito, se potrebbe cambiare l’oggetto della risposta breve o se occorre quel materiale per una revisione, una scelta o un richiamo. Negli altri casi ripetere la selezione fra i soli gruppi ammessi già scelti. Esigere gli stessi riferimenti obbligatori e le stesse controprove. Registrare copertura parziale, ricalcolare ordine, costo e vincoli di versione. Il ramo ridotto non autorizza conteggi esaustivi.
 
 **Quando cambia la vista.** Se cambiano contenuto, versione della fonte, destinatario, profilo, budget effettivo, scopo, autorizzazioni o istante rilevante, rivalutare prima dell’uso. Se cambia il perimetro necessario, rivedere il piano. Se cambia solo la rappresentazione a parità di requisiti, creare una nuova proiezione e rivalutazione. Una vista pronta per il modello A non certifica la vista per B.
 
