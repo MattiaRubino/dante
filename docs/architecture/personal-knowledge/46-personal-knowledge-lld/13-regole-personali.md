@@ -16,6 +16,8 @@ Distinguere chi possiede la regola, a chi si applica, quale oggetto descrive, qu
 
 Per una proposta nuova valutare separatamente durata e fascia d’inizio sulla serie corrente. Ignorare le dimensioni già decise. Uno spostamento conserva la durata dell’occorrenza. Se l’inizio è libero la fascia può orientare le alternative ammissibili. Rispettare i divieti, le scelte esplicite e la decisione più specifica sull’istanza, inclusa una maschera. Una rettifica personale non riscrive il calendario. Alla conferma rileggere il contesto applicabile. Una serie diversa, anche omonima, non eredita il valore.
 
+La disponibilità di una preferenza facoltativa è distinta dalla validità del soggetto. Per una nuova sessione della serie, ricontrollare la revisione della serie anche con conoscenza in pausa e durata indicata nel messaggio. Con soggetto valido e senza preferenze usare gli spazi disponibili e la durata esplicita. Se il soggetto è superato fermare la proposta. La lettura non modifica le occorrenze esistenti.
+
 | Dimensione | Valore e unità | Semantica del caso iniziale |
 |---|---|---|
 | Durata preferita | Minuti interi positivi. Il candidato accetta 1–1.440 per la propria grammatica. | Obiettivo morbido riferito alla durata del blocco. Temporal verifica i limiti reali dell’attività e la compatibilità con sessioni e offerta. |

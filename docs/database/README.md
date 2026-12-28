@@ -75,6 +75,8 @@ The [conversation mapping](../../apps/backend/src/dante/platform/database/mappin
 
 Home stores the server-only [action binding and per-part result](../architecture/ai/43-low-level-design/07-esecuzione.md#c07-06) in the existing `chat_turn.timeline_action` text. The application version is independent of the database revision. No DDL, grants or backfill. Historical receipts without the new binding are readable. Pending projections without it cannot authorize a new effect. Keep readers and writers compatible during rollout. Older readers reject new fields, so do not roll back one reader in isolation.
 
+For a series with a separate declaration, the same action binds the preview and records personal attempts, disposition and any adopted revision. Only the Memory owner receipt establishes persistence. The internal `availability_receipt` binds the historical reading and offer to the issuing chat, turn and request. A separate check binds the service epoch. Missing legacy evidence cannot authorize new work. Independent watch revisions and personal receipts retain their own lifecycle. Deploy compatible readers together before writing these projections.
+
 ## Memory outcomes on the candidate
 
 `20261223_220` adds a nullable disposition to the immutable [memory receipt](dictionary/tables/memory_receipt.json). Apply the forward revision before enabling the new reader and writer. No backfill. Existing receipts and settings commands never attest a chat mutation. Deletion of a conversation disables access through the chat reader. No preference value or title is retained in the receipt.
