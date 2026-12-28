@@ -77,3 +77,5 @@ La [matrice delle fonti e degli scopi](raccordi.md#fonti) precisa la differenza 
 ## C09-17 · Ricostruzione, migrazioni e recupero
 
 [Specifica comune nel 46](../../personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md#c09-17) · Durante il recupero sospendere le proiezioni non riconciliate. Riaprire l’uso in chat solo dopo verifica degli stessi controlli correnti applicati al profilo.
+
+La ricerca in chat e la ricostruzione delle origini nel Profilo richiedono lo stesso [controllo di continuità](../../personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md#c09-17). Un ramo leggibile sul database di origine può restare indisponibile durante il recupero se manca il riscontro corrente della copia.

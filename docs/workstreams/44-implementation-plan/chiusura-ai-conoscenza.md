@@ -87,11 +87,11 @@ Ogni riga ha una sola tappa principale per il conteggio. C e AC seguono il profi
 
 ### Controllo a ogni incremento
 
-Per la tappa 1 seguire i [sei gruppi](registro.md#sei-incrementi) sulla base di 46 residui. Ciascun gruppo è una previsione di lavoro. Riportare ogni dipendenza irrisolta al riesame finale, senza promuovere l’intero gruppo per un solo caso verificato.
+Per la tappa 1 conservare la base dei [sei gruppi](registro.md#sei-incrementi) e usare il [riesame dei residui](registro.md#riesame-tappa-uno) per le priorità. Aggiornare la tabella del riesame insieme alle righe di origine a ogni cambio di stato. La verifica di un caso non qualifica automaticamente il contratto complessivo.
 
 Il [secondo gruppo](registro.md#regia-operazioni) separa l’aggiornamento del totale visibile in Home dalla prova interna di una proposta dipendente. Per verificare AC06-12 in Home occorre una proposta ammessa nella conversazione e la prova della sua consegna dopo la correzione.
 
-Il [terzo gruppo](registro.md#contesto-fonti) segue le fonti fino al rilascio in Home. Il [quarto gruppo](registro.md#ammissione-turno) collega l’ammissione della chat alla verifica del proprietario. Il [quinto gruppo](registro.md#regole-civili) verifica scadenze, elenchi e ritiro dei collegamenti in Profilo e chat. Nel gruppo 6 verificare concorrenza e recupero, poi riesaminare le dipendenze residue e il conteggio della tappa. Conservare D1, D5 e i rinvii decisi. Per i residui usare le singole righe del registro.
+Il [terzo gruppo](registro.md#contesto-fonti) segue le fonti fino al rilascio in Home. Il [quarto gruppo](registro.md#ammissione-turno) collega l’ammissione della chat alla verifica del proprietario. Il [quinto gruppo](registro.md#regole-civili) verifica scadenze, elenchi e ritiro dei collegamenti in Profilo e chat. Il [sesto gruppo](registro.md#recupero-personale) verifica recupero locale, transizione dei dati ed epoche del canale. Il prossimo confronto riguarda il catalogo degli effetti e il bilancio delle singole parti del turno. Conservare D1, D5 e i rinvii decisi. Per i residui usare le singole righe del registro.
 
 Applicare il [controllo delle regole oltre gli esempi](verifiche.md#generalita) anche alle righe già verificate e riportare i [limiti trasversali](registro.md#generalita).
 
@@ -294,6 +294,13 @@ contracts = Counter(key for f in ai.glob("*.md") for key in
 assert contracts == Counter(q for q,(k,_,_) in by_id.items() if k in ("C","AC"))
 assert {q for q in by_id if q.startswith("V")} == {f"V{i:02}" for i in range(1,51)}
 assert set("ABCDEFGHI") <= by_id.keys()
+
+# Each remaining first-stage obligation has a single next verification.
+review = text.split('<a id="riesame-tappa-uno"></a>', 1)[1].split('\n<a id="', 1)[0]
+residual = [key for line in review.splitlines() if line.startswith("| ")
+            for key in line.split("|")[2].split() if re.fullmatch(r"(?:A?C\d{2}-\d{2}|V\d{2}|P?K\d{2,3})", key)]
+assert sorted(residual) == sorted(key for key, (_, n, state) in by_id.items()
+                                  if n == 1 and state != "VERIFIED")
 
 def totals(subset):
     counts = Counter(s for _, _, s in subset)
