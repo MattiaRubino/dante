@@ -43,6 +43,8 @@ Le [verifiche di provenienza](../../../workstreams/44-implementation-plan/regist
 
 Le combinazioni ammesse si calcolano soltanto alla lettura. Quando la domanda indica sia un giorno sia un luogo, richiedere entrambi i valori dello stesso tipo. In assenza di uno dei due chiedere l’orario. Se discordano chiedere quale usare. Se concordano rispondere senza creare una terza voce. Nessuna precedenza implicita del giorno sul luogo o viceversa. Per il pranzo si può ricavare l’orario comune casa e ufficio in assenza di rifiuto. Vietata ogni scrittura da una combinazione di fonti in questo percorso, compresa la deduzione di dati sensibili. Nessuna autorizzazione implicita ad altri trattamenti. Il divieto confermato sul gruppo «Orari abituali» rimuove tutte le condizioni dei sei tipi. Le esclusioni più ristrette già esistenti conservano la portata originale finché la persona non interviene. La riapertura riguarda soltanto nuove dichiarazioni.
 
+Applicare il rifiuto degli orari comuni prima di interrogare i valori contestuali, anche per spiegare una risposta precedente. Restano leggibili la dichiarazione abituale esplicita e quella richiesta per un contesto preciso. La verifica congiunta di giorno e luogo espressamente richiesti resta distinta dalla deduzione di un’abitudine generale.
+
 ### Ordine di decisione
 
 1. **Riconoscere il limite** su scrittura, utilizzo o fonte. Se il divieto e la richiesta di salvataggio si contraddicono sullo stesso oggetto, sospendere la scrittura e chiedere una precisazione solo se serve.

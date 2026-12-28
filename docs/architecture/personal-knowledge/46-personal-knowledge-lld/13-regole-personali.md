@@ -84,6 +84,8 @@ La chiave dell’operazione comprende anche titolare e tipo di comando derivati 
 
 ### Sequenza di riferimento
 
+Applicare la stessa sequenza a durata e fascia dei tre bersagli supportati, mantenendo l’identità nativa e l’origine della dimensione omessa. Alla rimozione dell’eccezione rileggere la base attuale. La ripetizione di un comando già accolto dopo il ritiro restituisce la ricevuta e lascia invariata la revisione corrente. I limiti espliciti di attività, le dichiarazioni personali e le informazioni protette mantengono i rispettivi comandi.
+
 | Passo | Base | Eccezione settimanale | Risultato nella settimana | Risultato dopo la settimana |
 |---|---|---|---|---|
 | 0 · Iniziale | 45, sera | Assente | 45, sera | 45, sera |
@@ -110,6 +112,8 @@ Firma proposta `resolve_effective_rules(subject, target, purpose, target_interva
 7. Fra ambiti diversi confrontare la reale inclusione. Se una regola vale in ufficio e una il venerdì, nessuna contiene necessariamente l’altra. Se portano a risultati incompatibili nel venerdì in ufficio, chiedere soltanto quando il conflitto incide sulla scelta. Non scegliere con il timestamp dell’ultima scrittura.
 8. Una stima ammessa da H11 può ordinare alternative ancora aperte. Non sovrascrive una dichiarazione attuale, un’eccezione, una sospensione o un vincolo. Se il risultato è una proposta, l’autorizzazione dell’effetto rimane distinta.
 9. Restituire per ciascun valore l’origine effettiva, la validità, l’eventuale condizione e le dipendenze da invalidare. Confrontare nuovamente la base prima di assumere una conseguenza rilevante.
+
+Nel confronto privato di orari verificare l’esistenza dell’attività e leggere solo le fasce e i limiti pertinenti nella stessa interrogazione. Una corrispondenza per titolo non basta. Risolvere gli inizi candidati alla stessa data di conoscenza. Se una preferenza o una sospensione si applica anche a un solo inizio, lasciare la precedenza al pianificatore. Per i divieti considerare l’intera occupazione anche oltre mezzanotte. Se il confronto temporale è incerto sospendere lo spareggio. Un riepilogo consuntivo rimane indipendente da questa scelta.
 
 ### Quando il valore ereditato cambia
 

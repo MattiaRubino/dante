@@ -147,7 +147,7 @@ def compare(
             row.comparison != frontier.comparison
             or row.decision in frontier.removed
             or row.root in frontier.removed
-            or not frontier.permitted
+            or not frontier.authorized
             or utc(row.selected_at) < utc(frontier.since)
             or not (observed := vote(row))
             or len(row.offered) != 2
@@ -403,6 +403,6 @@ def review_family(
         stops.append("duration")
     if not funnel.shown or funnel.after_veto or funnel.automatic:
         stops.append("proposal")
-    if not policy.qualified or _choice_stop(choices, plan):
+    if policy.qualified is not True or _choice_stop(choices, plan):
         stops.append("choice")
     return FamilyReport(paired, funnel, choices, tuple(stops))

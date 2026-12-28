@@ -85,6 +85,8 @@ For a series with a separate declaration, the same action binds the preview and 
 
 `20261223_219` adds [connector_record](dictionary/tables/connector_record.json). Each private mirror commits its staging position under the account lock. A separate command key retains possible exposure and correlated proof across stops or connection replacement. Only the payload, revision and change time can be updated. No provider credentials or continuation URLs.
 
+The local `EFFECT` format 1 payload can include `verification` with the original sync and status profiles. The patch profile remains in the attempt. Missing or cleared verification preserves historical replay and excludes technical reuse. No DDL change or backfill is required. Drain older strict payload readers before enabling writers of this extension. Rolling back to a reader that rejects the extension is unsafe once a new payload exists.
+
 ## Private attention on the candidate
 
 `20261223_218` adds [attention_entry](dictionary/tables/attention_entry.json). The account lock serializes topic switches, individual decisions and reservations. A suggestion carries opaque references only. Reconstruct content from authorized current sources at each visit. Watch and move receipts stay independent.

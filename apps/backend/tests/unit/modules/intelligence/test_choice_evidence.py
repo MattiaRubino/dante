@@ -557,3 +557,74 @@ def test_family_review_cannot_pool_roots_or_ignore_a_veto() -> None:
         ).stops
     )
     assert set(run((), (), ()).stops) == {"duration", "proposal", "choice"}
+
+
+def test_qualified_choices_require_typed_authority_before_read_and_at_release() -> None:
+    from typing import Any
+
+    flag: Any = 1
+    mutable: Any = set()
+    rows = history()
+    result = rank(rows)
+    assert result.support
+
+    def forbidden() -> tuple[Episode, ...]:
+        pytest.fail("untyped authority reached choice history")
+
+    for bad in (
+        replace(LIVE, permitted=flag),
+        replace(LIVE, revocation=True),
+        replace(LIVE, removed=mutable),
+        replace(LIVE, memory_generation=True),
+    ):
+        assert not rank_tie((A, B), Q, NOW, P, bad, forbidden).support
+        assert not independent(rows, bad, NOW, P.history)
+        assert not compare((), rows, NOW - DAY, P, bad).eligible
+        assert result.deliver(bad, NOW) == NEUTRAL
+    assert not rank_tie((A, B), Q, NOW, replace(P, qualified=flag), LIVE, forbidden).support
+
+
+def test_repeated_civil_hour_cannot_extend_a_permission_at_release() -> None:
+    from zoneinfo import ZoneInfo
+
+    early = datetime(2026, 10, 25, 2, 20, tzinfo=ZoneInfo("Europe/Rome"))
+    later = early.replace(fold=1)
+    first = replace(LIVE, since=early)
+    assert first == replace(first, since=early.astimezone(UTC))
+    updated = replace(first, since=later)
+    assert first != updated
+    after = later.astimezone(UTC) + DAY
+    ranking = Ranking(NEUTRAL, NEUTRAL[::-1], first, Span(early, after))
+    assert ranking.deliver(updated, later) == NEUTRAL
+    assert ranking.deliver(first, later) == NEUTRAL[::-1]
+
+
+def test_only_typed_manual_choices_count_as_independent_evidence() -> None:
+    from typing import Any
+
+    row = episode(uuid7(), False)
+    flag: Any = 1
+    raw: Any = Cause.MANUAL.value
+    mutable: Any = set(row.feasible)
+    for malformed in (
+        replace(row, independent=flag),
+        replace(row, cause=raw),
+        replace(row, revision=True),
+        replace(row, feasible=mutable),
+    ):
+        assert vote(malformed) is None
+        for pair in ((row, malformed), (malformed, row)):
+            assert not independent(pair, LIVE, NOW, P.history)
+    same_feature = replace(row, offered=(replace(A, feature=B.feature), B))
+    assert vote(same_feature) is None
+
+
+def test_withdrawal_invalidates_same_root_under_another_decision_only_when_known() -> None:
+    first, other = history()[:2]
+    withdrawal = replace(first, decision=uuid7(), cause=Cause.WITHDRAWN, received=NOW)
+    assert vote(other)
+    for rows in ((first, withdrawal, other), (withdrawal, other, first)):
+        assert independent(rows, LIVE, NOW, P.history) == (vote(other),)
+        assert independent(rows, LIVE, NOW - DAY, P.history) == independent(
+            tuple(r for r in rows if r != withdrawal), LIVE, NOW - DAY, P.history
+        )

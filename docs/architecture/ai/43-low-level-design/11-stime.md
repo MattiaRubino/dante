@@ -73,6 +73,10 @@ Per il conteggio delle occasioni, ogni unità obbligatoria deve appartenere all�
 
 ## C11-04 · E2 come spareggio reversibile
 
+Il produttore del confronto privato deve attestare l’insieme ordinato e la concessione vigente. Per un’attività associare a ciascuna alternativa il suo intervallo e dichiarare il fuso dell’agenda. Verificare l’identità attiva e le [regole applicabili](../../personal-knowledge/46-personal-knowledge-lld/13-regole-personali.md#c09-07) prima di aprire lo storico e prima di consegnare l’ordine. Il semplice diritto di consultare il gruppo rimane distinto dall’idoneità di una collocazione. Se manca un riscontro o cambia la generazione restituire l’ordine neutro del pianificatore. Questo controllo non autorizza alcuna modifica dell’agenda.
+
+Confrontare le revisioni e gli istanti in UTC. Contare solo decisioni manuali indipendenti con tipi verificati. Il ritiro di una radice già noto alla data di valutazione esclude anche le copie sotto un altro identificativo. Ricontrollare la popolazione e la concessione anche a parità di contenuto. La ripresa dopo una pausa richiede una nuova lettura delle autorizzazioni.
+
 Per la [consegna di un gruppo](../../personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md#spareggio-interno) il permesso vale per l’elenco esatto in quell’ordine. Il pianificatore resta responsabile della fattibilità. Vincoli, durata e contenuto delle alternative rimangono invariati. In assenza del permesso non leggere la storia delle scelte.
 
 Il chiamante consegna un gruppo di equivalenza definito esplicitamente da H12, l’ordine neutro deterministico e le dimensioni ammissibili. Se non esiste un gruppo valido, restituire l’ordine ricevuto senza consultare il profilo. Prima proposta limitata a **un confronto binario** entro gruppo. Per più opzioni raggruppare su una sola caratteristica autorizzata, preservare l'ordine interno e tornare a neutro in presenza di dipendenze o preferenze cicliche. Evitare confronti a coppie non transitivi passati direttamente a un algoritmo di ordinamento.

@@ -218,15 +218,16 @@ async def _select(
         selected.add(req.condition)
     if req.weekday:
         selected.add(req.weekday)
-    requested: set[Situation] = selected or (
-        {"usual", "office", "home"} if req.habit == "lunch" else {"usual"}
-    )
+    # A refused comparison must not affect retrieval, even for an old
+    # explanation. An independent usual time can still answer the question.
+    common = not selected and policy.allows_common_time(req.habit)
+    requested: set[Situation] = selected or ({"usual", "office", "home"} if common else {"usual"})
     available = await habit_store.with_origin_state(db, owner, req.habit, requested)
     # Do not silently drop a missing day or location from a joint question.
     wanted = selected.copy()
     if not selected and "usual" in available:
         wanted.add("usual")
-    if not wanted and not selected and req.habit == "lunch":
+    if not wanted and common:
         wanted.update(("office", "home"))
     if not wanted or not wanted.issubset(available):
         return None

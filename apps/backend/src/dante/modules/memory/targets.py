@@ -6,7 +6,7 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute
+from sqlalchemy.orm import InstrumentedAttribute, aliased
 
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
@@ -346,6 +346,37 @@ async def activity_fields(
         )
     )
     return list(await db.scalars(query))
+
+
+async def comparison_periods(
+    db: AsyncSession, owner: Owner, ref: UUID, known: datetime
+) -> list[Rule] | None:
+    """Distinguish a live activity with no rules from an unavailable subject in one read."""
+    fields = aliased(
+        Rule,
+        _for_use(
+            owner.account_ref,
+            owner.self_person_ref,
+            known,
+            open_duration=False,
+            open_start=True,
+            enforce_exclusions=False,
+        )
+        .where(Rule.target_ref == ref)
+        .subquery(),
+    )
+    query = (
+        select(Activity.activity_ref, fields)
+        .outerjoin(fields, fields.target_ref == Activity.activity_ref)
+        .where(
+            Activity.activity_ref == ref,
+            Activity.self_person_ref == owner.self_person_ref,
+            Activity.retired_at.is_(None),
+        )
+        .execution_options(populate_existing=True)
+    )
+    result = (await db.execute(query)).all()
+    return [field for _, field in result if field is not None] if result else None
 
 
 async def activity_periods(

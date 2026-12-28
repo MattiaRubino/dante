@@ -4656,7 +4656,7 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
     # An intact display receipt cannot repair a different or incomplete slot.
     import json
 
-    for tamper in ("end", "start", "steps", "page"):
+    for tamper in ("end", "start", "steps", "page", "flag", "state"):
         async with s.factory.begin() as db:
             prior = await db.get(Turn, event.turn)
             assert prior
@@ -4672,6 +4672,10 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
                 ).model_dump_json()
             elif tamper == "steps":
                 other["steps"].append(step)
+            elif tamper == "flag":
+                data["equivalent"] = "true"
+            elif tamper == "state":
+                step["change"]["kind"] = "resize"
             else:
                 index = int(tamper == "end")
                 instant = datetime.fromisoformat(step["slot"][index])
@@ -8851,6 +8855,33 @@ async def test_protected_screen_recomputes_chains_and_independent_support(scene:
     assert await read(pending) == unknown
     denied = True
     assert await read(pending) is None
+    from dante.modules.memory.source_derivations import LocalMeaning
+
+    local = LocalMeaning(uuid7(), uuid7(), uuid7())
+    bindings = {(cut, producer, local): semantic}
+
+    def projected() -> store.Comparison:
+        return replace(
+            original,
+            lineage=Lineage(
+                cut,
+                (a, b, other, replace(combined, inference=local), *chain[1:]),
+                current=lambda c: c == live,
+                limit=20,
+                refused=lambda c, k: denied and k == semantic,
+                resolve=lambda c, p, m: bindings.get((c, p, m)),
+            ),
+        )
+
+    # The same rejected inference under a producer-local revision cannot
+    # affect the alternative supported by the independent original.
+    assert await read(projected()) == store.Selection((work,), frozenset())
+    denied = False
+    prepared = projected()
+    assert await read(prepared) == unknown
+    bindings.clear()
+    assert await read(prepared) is None
+    assert await read(projected()) == store.Selection((work,), frozenset())
     # The source expires after the three findings but before publication.
     checks = iter((True, True, True, True, True, False))
     expiring = Lineage(cut, (a, b, other, *chain), current=lambda _: next(checks), limit=20)
@@ -11227,3 +11258,222 @@ async def test_rebuild_bounds_each_subject_batch_without_skipping_evidence(
         assert await rebuild(db, s.ctx, now=now, independent=trusted) == expected
         assert sum(sizes) == len(legacy) + 2
         assert max(sizes) <= 512
+
+
+@pytest.mark.parametrize(
+    ("question", "why", "specific"),
+    [
+        ("A che ora pranzo?", "Perché alle 13:15?", "A che ora pranzo a casa?"),
+        ("When do I have lunch?", "Why at 13:15?", "When do I have lunch at home?"),
+    ],
+)
+async def test_common_habit_refusal_precedes_lookup_and_withdraws_only_the_derived_reason(
+    scene: Scenario,
+    question: str,
+    why: str,
+    specific: str,
+) -> None:
+    from dante.modules.memory.rules import DeclarationControl
+    from dante.platform.database.mappings.chat import MemoryHabitRow
+
+    s = scene
+    source, dest = uuid7(), uuid7()
+    first = await _save_time(s, "A casa pranzo alle 13:15", source)
+    await _save_time(s, "In ufficio pranzo alle 13:15", source, first)
+    ask = await _save_time(s, question, dest)
+    loaded: list[str] = []
+
+    async def current(key: UUID) -> str:
+        async with s.factory.begin() as db:
+
+            @orm_event.listens_for(db.sync_session, "loaded_as_persistent")
+            def observe(_session: object, obj: object) -> None:
+                if isinstance(obj, MemoryHabitRow):
+                    loaded.append(obj.condition)
+
+            result = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=key),
+                session=s.ctx.principal.auth_session_ref,
+                ctx=s.ctx,
+                idle=3600,
+            )
+            return result.turns[-1].answer or ""
+
+    assert "13:15" in await current(dest)
+    reason = await _save_time(s, why, dest, ask)
+    assert "13:15" in await current(dest)
+    async with s.factory.begin() as db:
+        raw = await db.get(Turn, reason)
+        assert raw
+        assert "13:15" not in (raw.answer or "")
+    old = await view(s)
+    await issue(
+        s,
+        MemoryChange(
+            request=uuid7(),
+            expected=old.revision,
+            action="DECLARATION",
+            zone=ZONE,
+            control=DeclarationControl(operation="REJECT"),
+        ),
+        datetime.now(UTC),
+    )
+    loaded.clear()
+    assert "13:15" not in await current(dest)
+    assert not loaded
+    second = uuid7()
+    await _save_time(s, question, second)
+    assert "13:15" not in await current(second)
+    assert not loaded
+    third = uuid7()
+    await _save_time(s, specific, third)
+    assert "13:15" in await current(third)
+    assert loaded == ["home"]
+    updated = await view(s)
+    assert updated.declarations
+    assert updated.declarations.common_minute is None
+    assert {v.condition for v in updated.declarations.items} == {"home", "office"}
+
+
+async def test_activity_comparison_checks_actual_starts_and_whole_intervals(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.adaptation import current_frontier
+    from dante.modules.intelligence.application.choices import Comparison, Frontier
+    from dante.modules.intelligence.application.estimates import Span
+
+    target = activity(scene, "Legatoria")
+    await _save_time(scene, "Dal 2090-03-08 per Legatoria preferisco la mattina", uuid7())
+    await _save_time(scene, "Per Legatoria mai la sera", uuid7())
+    now = datetime.now(UTC)
+    saved = await view(scene, at=now)
+    (entry,) = saved.entries
+    (boundary,) = (f.since for f in entry.fields if f.pending and f.dimension == "period")
+    other = activity(scene, "Legatoria")
+    comparison = Comparison(
+        scene.ctx.self_person_ref,
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        ("first", "second"),
+        activity=target,
+    )
+    permit = Frontier(comparison, uuid7(), uuid7(), 1, True, now - DAY)
+    tick = timedelta(microseconds=1)
+    end = boundary - timedelta(hours=6)
+    allowed = Span(end - timedelta(hours=1), end)
+    conflict = Span(allowed.start, end + tick)
+    future = Span(boundary, boundary + timedelta(hours=1))
+    crosses = Span(end - tick, boundary + tick)
+
+    async def eligible(*slots: Span, ref: UUID = target) -> bool:
+        async with scene.factory.begin() as db:
+            grant = replace(permit, comparison=replace(comparison, activity=ref))
+            return await current_frontier(db, scene.ctx, grant, slots=slots) is not None
+
+    assert await eligible()  # The group right is distinct from a concrete placement.
+    assert await eligible(allowed)
+    assert not await eligible(conflict)
+    assert not await eligible(crosses)
+    assert not await eligible(future)
+    assert not await eligible(allowed, future)
+    assert not await eligible(future, allowed)
+    assert await eligible(allowed, conflict, future, ref=other)
+    # A weekly mask is a decision even without an underlying preference.
+    week = expiry(now, ZONE)
+    masked = edit(
+        other, saved.revision, FieldChange(weekly=True, dimension="period", operation="MASK")
+    )
+    await issue(scene, masked.model_copy(update={"week_end": week}), now)
+    assert not await eligible(Span(week - tick, week + tick), ref=other)
+    assert await eligible(Span(week, week + tick), ref=other)
+    assert not await eligible(allowed, ref=uuid7())
+    with scene.admin() as conn:
+        conn.execute(
+            "UPDATE dante.activity_intention SET retired_at=now(), retired_operation_id='retire-other', profile_revision=profile_revision+1 WHERE activity_ref=%s",
+            (other,),
+        )
+    assert not await eligible(allowed, ref=other)
+    assert await eligible(allowed)
+
+
+@pytest.mark.parametrize("kind", [None, "routine", "event"])
+async def test_partial_edits_and_masks_preserve_origins_across_native_subjects(
+    scene: Scenario,
+    kind: Literal["routine", "event"] | None,
+) -> None:
+    title = "Scultura"
+    if kind:
+        target = await _existing_series(scene, event=kind == "event", title=title)
+        query = f"Per la serie {title} preferisco 47 minuti la sera"
+    else:
+        target = activity(scene, title)
+        query = f"Per {title} preferisco 47 minuti la sera"
+    await _save_time(scene, query, uuid7())
+    other = activity(scene, title)
+    now = datetime(2090, 3, 23, 10, tzinfo=UTC)
+    until = expiry(now, ZONE)
+    page_before = await view(scene, at=now)
+    (base,) = page_before.entries
+    assert (base.target, base.series) == (target, kind)
+    assert all(f.source_available for f in base.fields)
+    untouched = await issue(scene, edit(other, page_before.revision, duration(71)), now)
+    revision = untouched.applied
+    commands = []
+    for offset, (field_edit, minutes, period, masked) in enumerate(
+        (
+            (
+                FieldChange(weekly=True, dimension="period", operation="SET", period="morning"),
+                47,
+                "morning",
+                False,
+            ),
+            (duration(28), 28, "morning", False),
+            (FieldChange(weekly=True, dimension="period", operation="MASK"), 28, None, True),
+            (
+                FieldChange(weekly=True, dimension="period", operation="REMOVE_OVERRIDE"),
+                28,
+                "evening",
+                False,
+            ),
+            (
+                FieldChange(weekly=False, dimension="period", operation="RETIRE_BASE"),
+                28,
+                None,
+                False,
+            ),
+        ),
+        1,
+    ):
+        instant = now + timedelta(minutes=offset)
+        command = edit(target, revision, field_edit).model_copy(
+            update={"series": kind, "week_end": until if field_edit.weekly else None}
+        )
+        revision = (await issue(scene, command, instant)).applied
+        commands.append(command)
+        for at in (instant, until):
+            current = await view(scene, at=at)
+            items = {(e.target, e.series): e for e in current.entries}
+            assert set(items) == {(target, kind), (other, None)}
+            assert [f.minutes for f in items[other, None].fields] == [71]
+            fields = items[target, kind].fields
+            values = {f.dimension: f for f in fields if f.effective}
+            assert values["minutes"].minutes == minutes
+            assert values["minutes"].source_available is (offset == 1)
+            if offset == 5:
+                assert set(values) == {"minutes"}
+                assert len(fields) == 1
+                continue
+            assert values["period"].period == (period if at == instant else "evening")
+            assert values["period"].masked is (masked and at == instant)
+            assert values["period"].source_available is (at == until or offset >= 4)
+    for replay in reversed(commands):
+        assert (await issue(scene, replay, until)).replay
+    assert (await view(scene, at=until)).revision == revision
+    with scene.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (
+            3 if kind else 0,
+        )

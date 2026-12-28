@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from itertools import combinations
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 from pydantic import ValidationError
@@ -24,12 +24,15 @@ from dante.modules.memory.evidence import Evidence, surviving
 from dante.modules.memory.rules import (
     BANDS,
     Application,
+    Band,
     FieldChange,
     MemoryChange,
     Period,
     SeriesKind,
     application,
     expiry,
+    overlaps_exclusion,
+    period_decided,
     resolve,
     segments,
 )
@@ -2232,3 +2235,118 @@ def test_weekly_exception_evidence_does_not_depend_on_validity_position(language
                 split = paired(pair, START, t.zone)
                 assert split
                 assert ActivityClaim.from_source(source(split.memory)) == expected
+
+
+def test_review_does_not_count_an_alias_as_an_independent_decision() -> None:
+    from dante.modules.memory.period_choices import Decision, review
+
+    key = uuid7()
+    facts = [
+        Decision(
+            uuid7(),
+            (START + n * DAY).date(),
+            START - (n * 7 + 1) * DAY,
+            "afternoon",
+            "evening",
+            n % 2,
+        )
+        for n in range(6)
+    ]
+    baseline = review(key, "Studio", facts, START, "Europe/Rome")
+    assert baseline
+    assert review(key, "Studio", [facts[0], *facts], START, "Europe/Rome") == baseline
+    for altered in (
+        replace(facts[-1], ref=facts[0].ref),
+        replace(facts[-1], position=True),
+    ):
+        for votes in ([*facts[:-1], altered], [altered, *reversed(facts[:-1])]):
+            assert review(key, "Studio", votes, START, "Europe/Rome") is None
+    # A simultaneous contradiction on a single date has no authoritative
+    # ordering. Neither the highest UUID nor arrival order decides it.
+    other = replace(facts[0], ref=uuid7(), period="evening", other="afternoon")
+    for left, right in ((facts[0], other), (other, facts[0])):
+        tied = [replace(left, ref=UUID(int=1)), replace(right, ref=UUID(int=2)), *facts[1:]]
+        assert review(key, "Studio", tied, START, "Europe/Rome") is None
+        corrected = replace(facts[0], ref=uuid7(), at=START)
+        assert review(key, "Studio", [*tied, corrected], START, "Europe/Rome")
+
+
+def test_period_decision_sweep_matches_each_knowledge_cut_and_every_subset_of_starts() -> None:
+    from dante.modules.memory.rules import layers
+
+    rows = [
+        Rule(
+            weekly=True,
+            dimension="period",
+            period="morning",
+            since_at=START,
+            ends_at=START + 6 * DAY,
+            confirmed_at=START,
+            generation=1,
+        ),
+        Rule(
+            weekly=True,
+            dimension="period",
+            disposition="MASK",
+            since_at=START + DAY,
+            ends_at=START + 3 * DAY,
+            confirmed_at=START + 2 * DAY,
+            generation=2,
+        ),
+        Rule(
+            weekly=False,
+            dimension="minutes",
+            minutes=57,
+            since_at=START,
+            confirmed_at=START,
+            generation=3,
+        ),
+        Rule(
+            weekly=False,
+            dimension="period",
+            period="evening",
+            since_at=START + 7 * DAY,
+            confirmed_at=START + 4 * DAY,
+            generation=4,
+        ),
+    ]
+    points = tuple(START + n * DAY for n in (-1, 0, 1, 2, 3, 6, 7))
+    for cutoff in points:
+        expected = {p for p in points if any(k == "period" for _, k in layers(rows, p, cutoff))}
+        for size in range(len(points) + 1):
+            for subset in combinations(points, size):
+                assert period_decided(reversed(rows), reversed(subset + subset), cutoff) == bool(
+                    expected.intersection(subset)
+                )
+
+
+@pytest.mark.parametrize(
+    ("zone", "month", "day"),
+    [
+        ("Europe/Rome", 3, 29),
+        ("Europe/Rome", 10, 25),
+        ("America/New_York", 3, 8),
+        ("America/New_York", 11, 1),
+        ("Australia/Lord_Howe", 4, 5),
+        ("Australia/Lord_Howe", 10, 4),
+        ("Asia/Kathmandu", 1, 2),
+    ],
+)
+@pytest.mark.parametrize("band", list(BANDS))
+def test_exclusion_uses_positive_civil_overlap_even_across_offset_changes(
+    zone: str, month: int, day: int, band: Band
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    local = datetime(2026, month, day, tzinfo=ZoneInfo(zone))
+    begin, end = ((local + timedelta(minutes=m)).astimezone(UTC) for m in BANDS[band])
+    tick = timedelta(microseconds=1)
+    denied = frozenset({band})
+    assert not overlaps_exclusion(begin - tick, begin, denied, zone)
+    assert overlaps_exclusion(begin - tick, begin + tick, denied, zone)
+    assert overlaps_exclusion(end - tick, end + tick, denied, zone)
+    assert not overlaps_exclusion(end, end + tick, denied, zone)
+    assert overlaps_exclusion(begin - DAY, end + DAY, denied, zone)
+    assert not overlaps_exclusion(begin, end, frozenset(BANDS) - denied, zone)
+    with pytest.raises(ValueError, match="empty_interval"):
+        overlaps_exclusion(end, begin, denied, zone)

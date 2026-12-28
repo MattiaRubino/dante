@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from itertools import pairwise
 from typing import Literal
 from uuid import UUID
@@ -11,7 +11,12 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
-from dante.platform.time import local_day_utc_bounds
+from dante.platform.time import (
+    AmbiguousLocalTimeError,
+    NonexistentLocalTimeError,
+    local_day_utc_bounds,
+    resolve_local_time,
+)
 
 type SeriesKind = Literal["routine", "event"]
 type Dimension = Literal["minutes", "period"]
@@ -302,6 +307,64 @@ def layers(rows: Iterable[Rule], at: datetime, known: datetime) -> dict[Level, R
     at = _instant(at)
     current, _ = _state(rows, at, known)
     return {k: v for k, v in current.items() if _active(v, at)}
+
+
+def overlaps_exclusion(
+    start: datetime, stop: datetime, forbidden: frozenset[Band], zone: str
+) -> bool:
+    """Check civil half-open bands, including the portion after midnight."""
+    start, stop = _instant(start), _instant(stop)
+    if start >= stop:
+        raise ValueError("empty_interval")
+    if not forbidden:
+        return False
+    tz = ZoneInfo(zone)
+    first = start.astimezone(tz).date()
+    last = (stop - timedelta(microseconds=1)).astimezone(tz).date()
+    if (last - first).days not in (0, 1):
+        # A complete intervening day contains every band. A reversed
+        # calendar or an unresolved boundary cannot qualify a tie-break.
+        return True
+    for day in {first, last}:
+        midnight = datetime.combine(day, time.min)
+        for key in forbidden:
+            try:
+                begin, end = (
+                    resolve_local_time(midnight + timedelta(minutes=m), zone) for m in BANDS[key]
+                )
+            except AmbiguousLocalTimeError, NonexistentLocalTimeError, OverflowError:
+                return True
+            if start < end and begin < stop:
+                return True
+    return False
+
+
+def period_decided(rows: Iterable[Rule], starts: Iterable[datetime], known: datetime) -> bool:
+    """One sweep of all proposed starts. A mask precludes an inferred tie-break."""
+    points = sorted({_instant(at) for at in starts})
+    if not points:
+        return False
+    if len(points) == 1:
+        return any(field == "period" for _, field in layers(rows, points[0], known))
+    cutoff = _instant(known)
+    pending = sorted(
+        (
+            r
+            for r in rows
+            if r.dimension == "period"
+            and _instant(r.confirmed_at) <= cutoff
+            and _instant(r.since_at) <= points[-1]
+        ),
+        key=lambda r: _instant(r.since_at),
+        reverse=True,
+    )
+    current: dict[Level, Rule] = {}
+    for at in points:
+        while pending and _instant(pending[-1].since_at) <= at:
+            _apply(pending.pop(), current, {})
+        if any(_active(row, at) for row in current.values()):
+            return True
+    return False
 
 
 def exclusions(rows: Iterable[Rule], at: datetime, known: datetime) -> dict[Band, Rule]:

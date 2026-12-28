@@ -43,6 +43,24 @@ class Observation:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class LocalMeaning:
+    """An opaque, versioned meaning in one producer's namespace."""
+
+    family: UUID
+    revision: UUID
+    native: UUID
+
+    def __post_init__(self) -> None:
+        if not all(isinstance(k, UUID) for k in (self.family, self.revision, self.native)):
+            raise ValueError("unverified local meaning")
+
+
+# The owner certifies exact equivalence in the current cut. An absent,
+# ambiguous or unqualified correspondence has no canonical ID.
+Resolver = Callable[[Cut, UUID, LocalMeaning], UUID | None]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class Entry:
     cut: Cut
     producer: UUID
@@ -50,14 +68,17 @@ class Entry:
     role: Role
     requires: frozenset[Ref] = frozenset()
     # Semantic IDs are resolved by the owner, never labels, index or model IDs.
-    inference: UUID | None = None
+    inference: UUID | LocalMeaning | None = None
     observation: Observation | None = None
 
     def __post_init__(self) -> None:
         if (
             (
                 self.inference is not None
-                and (not isinstance(self.inference, UUID) or self.role is not Role.DERIVED)
+                and (
+                    not isinstance(self.inference, (UUID, LocalMeaning))
+                    or self.role is not Role.DERIVED
+                )
             )
             or (
                 self.observation is not None
@@ -108,10 +129,13 @@ class Lineage:
         current: Callable[[Cut], bool],
         limit: int,
         refused: Callable[[Cut, UUID], bool] | None = None,
+        resolve: Resolver | None = None,
     ) -> None:
         self.cut = cut
         self._current = current
         self._refused = refused
+        self._resolve = resolve
+        self._bindings: dict[tuple[UUID, LocalMeaning], UUID] = {}
         self._permissions: frozenset[UUID] = frozenset()
         self.ensure_current()
         if type(limit) is not int or limit < 1:
@@ -132,16 +156,28 @@ class Lineage:
                 raise ValueError("conflicting source")
         live: set[Ref] = set()
         decisions: dict[UUID, bool] = {}
+        resolved: dict[tuple[UUID, LocalMeaning], UUID | None] = {}
         for ref in dependencies({k: r.requires for k, r in self._rows.items()}):
             row = self._rows[ref]
             if not row.requires <= live:
                 continue
             semantic = row.inference
+            if isinstance(semantic, LocalMeaning):
+                if resolve is None or refused is None:
+                    continue
+                key = (row.producer, semantic)
+                if key not in resolved:
+                    resolved[key] = resolve(cut, *key)
+                semantic = resolved[key]
+                if not isinstance(semantic, UUID):
+                    continue
             if semantic is not None:
                 if semantic not in decisions:
                     decisions[semantic] = refused is not None and refused(cut, semantic) is False
                 if not decisions[semantic]:
                     continue
+                if isinstance(row.inference, LocalMeaning):
+                    self._bindings[row.producer, row.inference] = semantic
             live.add(ref)
         self._live = frozenset(live)
         self._permissions = frozenset(key for key, allowed in decisions.items() if allowed)
@@ -152,6 +188,10 @@ class Lineage:
         # Rebuild a stale view rather than silently retaining any of its descendants.
         if not self.cut.complete or self._current(self.cut) is not True:
             raise PermissionError("stale lineage")
+        if self._resolve is not None and any(
+            self._resolve(self.cut, *key) != canonical for key, canonical in self._bindings.items()
+        ):
+            raise PermissionError("stale meaning")
         if self._refused is not None and any(
             self._refused(self.cut, key) is not False for key in self._permissions
         ):
@@ -265,6 +305,7 @@ def reject(
     reply: Candidate,
     *,
     current: Callable[[Cut, Ref, UUID, Intake], bool],
+    resolve: Resolver | None = None,
 ) -> Refusal:
     """The owner verifies the displayed proposal and explicit gesture, not a generic 'no'."""
     turn = reply.intake
@@ -282,7 +323,10 @@ def reject(
         or any(a.scope != reply.claims[0][0] for a in reply.anchors)
         or not any(a.role == "directive" for a in reply.anchors)
         or any(s.mode is not Mode.DIRECT or s.revision != turn.revision for s in turn.segments)
-        or not current(cut, proposal.ref, semantic, turn)
     ):
+        raise PermissionError("unverified refusal")
+    if isinstance(semantic, LocalMeaning):
+        semantic = resolve(cut, proposal.producer, semantic) if resolve is not None else None
+    if not isinstance(semantic, UUID) or current(cut, proposal.ref, semantic, turn) is not True:
         raise PermissionError("unverified refusal")
     return Refusal(turn.owner, cut.scope.person, semantic)

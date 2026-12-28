@@ -381,6 +381,8 @@ async def test_resume_cannot_revive_old_order_or_grant_an_unapproved_family(
         after = await current_frontier(db, s.ctx, controls)
         assert after is not None
         assert after != before
+        # A previously bound permission is not a request for a fresh one.
+        assert await current_frontier(db, s.ctx, before) is None
         assert await current_frontier(db, s.ctx, replace(controls, permitted=False)) is None
         assert (
             await current_frontier(
@@ -3494,6 +3496,9 @@ async def test_period_comparison_never_materializes_duration(scene: Scenario) ->
         s.ctx.self_person_ref, uuid7(), uuid7(), uuid7(), uuid7(), ("am", "pm"), activity=ref
     )
     controls = Frontier(query, uuid7(), uuid7(), 1, True, START)
+    async with s.factory.begin() as db:
+        missing = replace(controls, comparison=replace(query, activity=uuid7()))
+        assert await current_frontier(db, s.ctx, missing) is None
     for edit in (
         FieldChange(weekly=False, dimension="minutes", operation="SET", minutes=31),
         FieldChange(weekly=False, dimension="period", operation="SET", period="morning"),
@@ -3629,7 +3634,10 @@ async def test_final_outcomes_require_a_live_joint_grant_and_exact_recording_cut
         assert refreshed.result.interrupted == 0
 
 
-async def test_private_group_delivery_rechecks_order_and_permissions(scene: Scenario) -> None:
+@pytest.mark.parametrize("targeted", [False, True])
+async def test_private_group_delivery_rechecks_order_and_permissions(
+    scene: Scenario, targeted: bool
+) -> None:
     from fractions import Fraction
 
     from dante.modules.chat.adaptation import GroupGrant, deliver_group
@@ -3640,7 +3648,10 @@ async def test_private_group_delivery_rechecks_order_and_permissions(scene: Scen
     s = scene
     subject = s.ctx.self_person_ref
     now = datetime.now(UTC)
-    q = Comparison(subject, uuid7(), uuid7(), uuid7(), uuid7(), ("first", "second"))
+    target = await create(s, "group:activity") if targeted else None
+    q = Comparison(
+        subject, uuid7(), uuid7(), uuid7(), uuid7(), ("first", "second"), activity=target
+    )
     p = Policy(
         uuid7(), q, Span(now - 10 * DAY, now + DAY), 10 * DAY, 4, 2, Fraction(1, 4), qualified=True
     )
@@ -3661,6 +3672,13 @@ async def test_private_group_delivery_rechecks_order_and_permissions(scene: Scen
         p,
         controls,
         6,
+        tuple(
+            Span(now + DAY + i * 60 * MIN, now + DAY + (i + 1) * 60 * MIN)
+            for i in range(len(options))
+        )
+        if targeted
+        else (),
+        s.ctx.effective_zone_id if targeted else None,
     )
     rows = []
     for period in (uuid7(), uuid7(), uuid7()):
@@ -3714,6 +3732,17 @@ async def test_private_group_delivery_rechecks_order_and_permissions(scene: Scen
         async with s.factory.begin() as db:
             return await deliver_group(db, s.ctx, options, q, live, read)
 
+    if targeted:
+        for missing in (
+            replace(grant, placements=()),
+            replace(grant, zone="wrong"),
+            replace(grant, placements=grant.placements[1:]),
+        ):
+            assert await deliver(missing, grant) == neutral
+        assert not reads
+        assert await deliver(grant, replace(grant, placements=grant.placements[::-1])) == neutral
+        assert reads == [grant]
+        reads.clear()
     for invalid in (
         None,
         replace(grant, session=uuid7()),
@@ -3726,6 +3755,23 @@ async def test_private_group_delivery_rechecks_order_and_permissions(scene: Scen
     ):
         assert await deliver(invalid, grant) == neutral
     assert not reads
+    from typing import Any
+
+    flag: Any = 1
+    mutable: Any = set()
+    for bad in (
+        replace(grant, controls=replace(controls, permitted=flag)),
+        replace(grant, controls=replace(controls, removed=mutable)),
+        replace(grant, controls=replace(controls, revocation=True)),
+        replace(grant, policy=replace(p, qualified=flag)),
+        replace(grant, limit=True),
+    ):
+        reads.clear()
+        assert await deliver(bad, grant) == neutral
+        assert not reads
+        assert await deliver(grant, bad) == neutral
+        assert reads == [grant]
+    reads.clear()
     assert await deliver(grant, grant) == neutral[1::2] + neutral[::2]
     assert reads == [grant]
     for denied in (

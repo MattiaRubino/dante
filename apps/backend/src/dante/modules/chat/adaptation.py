@@ -30,7 +30,7 @@ from dante.modules.intelligence.application.estimates import (
 from dante.modules.intelligence.application.evidence import EvidenceBundle
 from dante.modules.memory import contributions, declarations, targets
 from dante.modules.memory.owner import locked
-from dante.modules.memory.rules import Resolution, resolve
+from dante.modules.memory.rules import Resolution, exclusions, overlaps_exclusion, period_decided
 from dante.modules.temporal.availability_guard import Root
 from dante.modules.temporal.recording_evidence import Recordings, recordings
 
@@ -350,7 +350,11 @@ async def recheck(
 
 
 async def current_frontier(
-    db: AsyncSession, ctx: DanteContext, controls: Frontier | None
+    db: AsyncSession,
+    ctx: DanteContext,
+    controls: Frontier | None,
+    *,
+    slots: tuple[Span, ...] = (),
 ) -> Frontier | None:
     """Intersect the separate family grant with current personal memory controls.
 
@@ -359,15 +363,18 @@ async def current_frontier(
     """
     if (
         controls is None
-        or not controls.permitted
+        or not controls.authorized
         or controls.comparison.subject != ctx.self_person_ref
     ):
         return None
     owner = await locked(db, ctx)
-    if owner.memory_paused:
+    if owner.memory_paused or (
+        controls.memory_generation is not None
+        and controls.memory_generation != owner.memory_generation
+    ):
         return None
     group = await declarations.load(db, owner)
-    if group.periods_blocked or group.periods_rejected:
+    if not group.allows_period_inference:
         return None
     # A configured activity's explicit period always has precedence over
     # a cached tie-break, independently of its language or model revision.
@@ -375,9 +382,25 @@ async def current_frontier(
     if now is None:
         return None
     if controls.comparison.activity is not None:
-        rows = await targets.activity_periods(db, owner, {controls.comparison.activity}, now)
-        if resolve(rows, now, now).period is not None:
+        rows = await targets.comparison_periods(db, owner, controls.comparison.activity, now)
+        if rows is None:
             return None
+        # A declaration or mask applies at the proposed start, not at
+        # ranking time. A hard exclusion applies to the whole placement.
+        if slots and any(s.start < now or s.start >= s.end for s in slots):
+            return None
+        if rows:
+            if period_decided(rows, (s.start for s in slots) if slots else (now,), now):
+                return None
+            # Explicit bans take effect immediately, independently of
+            # optional weekly or scheduled soft preferences.
+            bans = frozenset(exclusions(rows, now, now))
+            # A grant-only read has no placement to veto. Delivery of an
+            # activity requires the complete placement tuple in _admitted.
+            if bans and any(
+                overlaps_exclusion(s.start, s.end, bans, ctx.effective_zone_id) for s in slots
+            ):
+                return None
     since = max(controls.since, group.periods_since) if group.periods_since else controls.since
     return replace(controls, memory_generation=owner.memory_generation, since=since)
 
@@ -394,6 +417,40 @@ class GroupGrant:
     policy: Policy
     controls: Frontier
     limit: int
+    # Same order as the certified alternatives. Generic comparisons
+    # have no temporal target and cannot import placements.
+    placements: tuple[Span, ...] = field(default=(), repr=False)
+    zone: str | None = None
+
+
+def _admitted(
+    grant: GroupGrant, ctx: DanteContext, options: tuple[Alternative, ...], comparison: Comparison
+) -> bool:
+    return not (
+        grant.options != options
+        or not isinstance(grant.placements, tuple)
+        or (
+            (
+                grant.zone != ctx.effective_zone_id
+                or len(grant.placements) != len(options)
+                or any(not isinstance(s, Span) or s.start >= s.end for s in grant.placements)
+            )
+            if comparison.activity is not None
+            else (bool(grant.placements) or grant.zone is not None)
+        )
+        or grant.account != ctx.principal.account_ref
+        or grant.session != ctx.principal.auth_session_ref
+        or not isinstance(grant.decision, UUID)
+        or type(grant.idle_seconds) is not int
+        or grant.idle_seconds <= 0
+        or type(grant.limit) is not int
+        or grant.limit <= 0
+        or grant.policy.qualified is not True
+        or grant.policy.comparison != comparison
+        or grant.controls.comparison != comparison
+        or not grant.controls.authorized
+        or grant.controls.policy != grant.policy.revision
+    )
 
 
 async def deliver_group(
@@ -422,23 +479,7 @@ async def deliver_group(
     ):
         return neutral
     grant = await authorize()
-    if (
-        grant is None
-        or grant.options != options
-        or grant.account != ctx.principal.account_ref
-        or grant.session != ctx.principal.auth_session_ref
-        or not isinstance(grant.decision, UUID)
-        or type(grant.idle_seconds) is not int
-        or grant.idle_seconds <= 0
-        or type(grant.limit) is not int
-        or grant.limit <= 0
-        or not grant.policy.qualified
-        or grant.policy.comparison != comparison
-        or grant.controls.comparison != comparison
-        or not grant.controls.permitted
-        or grant.controls.policy != grant.policy.revision
-        or grant.controls.revocation < 0
-    ):
+    if grant is None or not _admitted(grant, ctx, options, comparison):
         return neutral
     access = await current_access(db, ctx.principal, grant.idle_seconds, publishing=False)
     now = await db.scalar(select(func.clock_timestamp()))
@@ -452,16 +493,19 @@ async def deliver_group(
         or utc(grant.controls.since) > now
     ):
         return neutral
-    before = await current_frontier(db, ctx, grant.controls)
+    before = await current_frontier(db, ctx, grant.controls, slots=grant.placements)
     if not before or utc(before.since) > now:
         return neutral
     rows = await history(grant)
     if len(rows) > grant.limit or any(r.comparison != comparison for r in rows):
         return neutral
     ranked = rank_tie(options, comparison, now, grant.policy, before, lambda: rows)
-    if not ranked.support or await authorize() != grant:
+    if not ranked.support:
         return neutral
-    current = await current_frontier(db, ctx, grant.controls)
+    latest = await authorize()
+    if latest is None or not _admitted(latest, ctx, options, comparison) or latest != grant:
+        return neutral
+    current = await current_frontier(db, ctx, grant.controls, slots=grant.placements)
     access = await current_access(db, ctx.principal, grant.idle_seconds, publishing=True)
     end = await db.scalar(select(func.clock_timestamp()))
     if (

@@ -150,6 +150,8 @@ Anche il controllo minimale può essere sensibile. Evitare il testo originale o 
 
 ### Equivalenza della base
 
+Un significato già risolto dal titolare ha una chiave canonica. Per una chiave locale il titolare deve risolvere produttore, famiglia, versione e identificatore entro lo stesso perimetro di lettura. In assenza di una corrispondenza univoca escludere l’ipotesi e le proiezioni che la richiedono. Conservare le alternative sostenute in modo indipendente. Controllare ancora la corrispondenza e il rifiuto prima di riusare i risultati. Se cambiano, ricostruire la selezione. Una conferma di rifiuto richiede un riscontro booleano positivo riferito alla proposta esatta. La corrispondenza è un contratto del produttore, senza abilitazione implicita di nuove fonti.
+
 Ricontrollare le deduzioni ammesse prima del riuso e alla consegna anche quando la revisione delle fonti non è cambiata. Verificare una volta per significato distinto a ogni controllo del gruppo. Se una decisione non è più verificabile, sospendere l’uso della vista preparata. Ricostruire dalla base attuale per mantenere utilizzabili le dichiarazioni dirette e le alternative indipendenti.
 
 1. Ricondurre il candidato alla famiglia tipizzata. Per una preferenza di orario, «ama studiare tardi», «serale» ed «evening preference» possono designare lo stesso valore entro un vocabolario supportato. Non estendere automaticamente il rifiuto a un’attività diversa.

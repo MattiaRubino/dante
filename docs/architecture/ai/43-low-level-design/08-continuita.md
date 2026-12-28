@@ -160,6 +160,8 @@ sequenceDiagram
 
 ## C08-13 · Osservabilità e passaggio a H09
 
+Per la domanda sul motivo ripetere la selezione con i permessi correnti prima di recuperare i valori. Unire solo le premesse che hanno determinato la risposta e verificare le loro revisioni nella stessa diramazione. Dopo una revoca omettere il motivo non più dimostrabile anche alla riapertura. La misura di verifica della spiegazione distingue famiglia ed esito. Escludere testo, ora, riferimenti personali e identità della fonte dalle etichette.
+
 | Scopo | Conservare nel perimetro ammesso | Da evitare |
 |---|---|---|
 | Prestazioni | Fase, classe di fonte, profilo, intervalli di quantità, durata, riduzioni, stima e uso osservato. | Testi, dettagli del calendario e identificativi personali come etichette delle metriche. |

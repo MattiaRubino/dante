@@ -13,6 +13,7 @@ from dante.modules.intelligence.contracts.connector import (
     Attempt,
     Change,
     Command,
+    Profile,
     Proof,
     Record,
     Window,
@@ -23,9 +24,25 @@ from .journal import Hub, Transaction, decode
 from .mirror import load_mirror, save_mirror
 
 
+class VerificationBasis(Record):
+    """Local only. The adapter receives the attempt, never this snapshot."""
+
+    sync: Profile
+    status: Profile
+
+    @classmethod
+    def capture(cls, tx: Transaction, hub: Hub) -> VerificationBasis:
+        return cls(
+            sync=hub.resolve("sync", tx.at, "checkpoint", "predecessor", "correlation"),
+            status=hub.resolve("status", tx.at, "operation_proof"),
+        )
+
+
 class Effect(Record):
     format: Literal[1] = 1
     attempt: Attempt
+    # Earlier receipts remain readable, but cannot prove today's route.
+    verification: VerificationBasis | None = None
     state: Literal["possible", "accepted", "applied", "conflict", "rejected"] = "possible"
     operation: UUID | None = None
     revision: UUID | None = None
@@ -103,10 +120,14 @@ def _verified(tx: Transaction, hub: Hub, effect: Effect, key: UUID) -> Technical
         return None
     try:
         profile = hub.resolve("patch", tx.at, "if_match", "single_object")
-        hub.resolve("status", tx.at, "operation_proof")
+        verification = VerificationBasis.capture(tx, hub)
     except NotPermittedError, MissingCapabilityError, NeedsReconnectError:
         return None
-    if profile != attempt.profile:
+    if (
+        profile != attempt.profile
+        or effect.verification != verification
+        or tx.at >= attempt.started + timedelta(seconds=verification.status.lifetime_seconds)
+    ):
         return None
     return TechnicalEvidence(
         command=key,
@@ -176,12 +197,24 @@ async def stop(hub: Hub, key: UUID) -> None:
 
 
 async def receive(hub: Hub, proof: Proof, *, expected: UUID | None = None) -> Effect:
-    if not hub.adapter.authentic(proof) or (expected is not None and expected != proof.command):
+    proof = Proof.model_validate(proof)
+    if hub.adapter.authentic(proof) is not True or (
+        expected is not None and expected != proof.command
+    ):
         raise WorkError("invalid_proof")
     async with hub.transaction("status") as tx:
         hub.resolve("status", tx.at, "operation_proof")
         prior = await _load(tx, hub, proof.command)
         result = prior.merge(proof)
+        # Historical success survives a profile change. A later rollback
+        # must not turn it into evidence for a different verification route.
+        if (
+            not prior.resolved
+            and result.resolved
+            and result.state == "applied"
+            and _verified(tx, hub, result, proof.command) is None
+        ):
+            result = result.model_copy(update={"verification": None})
         if result != prior:
             if result.state in {"applied", "conflict"} or result.quarantined:
                 mirror = await load_mirror(hub, tx)
@@ -265,8 +298,7 @@ async def dispatch(hub: Hub, command: Command) -> Effect:
         raise NotPermittedError("wrong_scope")
     async with hub.transaction("patch") as tx:
         p = hub.resolve("patch", tx.at, "if_match", "single_object")
-        hub.resolve("sync", tx.at, "checkpoint", "predecessor", "correlation")
-        hub.resolve("status", tx.at, "operation_proof")
+        verification = VerificationBasis.capture(tx, hub)
         if await tx.get("EFFECT", command.ref):
             raise WorkError("already_admitted")
         admission = hub.policy.approved(hub.fence, hub.grant, command)
@@ -282,7 +314,7 @@ async def dispatch(hub: Hub, command: Command) -> Effect:
             admission=admission,
             deduplicate_until=tx.at + timedelta(seconds=p.lifetime_seconds),
         )
-        tx.save(None, "EFFECT", command.ref, Effect(attempt=attempt))
+        tx.save(None, "EFFECT", command.ref, Effect(attempt=attempt, verification=verification))
     # Check the stop and independent authority again after durable admission.
     async with hub.transaction("patch") as tx:
         if (

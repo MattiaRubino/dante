@@ -98,6 +98,15 @@ class Policy(BaseModel):
     def excludes(self, habit: Habit) -> bool:
         return habit in self.restrictions
 
+    @property
+    def allows_period_inference(self) -> bool:
+        return self.periods_rejected is False and self.periods_blocked is False
+
+    def allows_common_time(self, habit: str) -> bool:
+        # The only qualified across-location derivation. Direct declarations
+        # and a requested day/place intersection are separate operations.
+        return habit == "lunch" and habit not in self.restrictions and self.rejected is False
+
     def allows_joint_read(self, sources: tuple[HabitValue, ...]) -> bool:
         """Only compare one habit within its governed, transient purpose."""
         if len(sources) != 2:
@@ -112,7 +121,7 @@ class Policy(BaseModel):
             return False
         conditions = {first.condition, second.condition}
         if conditions == {"office", "home"}:
-            return first.habit == "lunch" and not self.rejected
+            return self.allows_common_time(first.habit)
         return bool(conditions & {"office", "home"}) and bool(
             conditions.intersection(habits.WEEKDAYS)
         )

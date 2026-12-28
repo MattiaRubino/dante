@@ -24,7 +24,12 @@ class Comparison:
     activity: UUID | None = None
 
     def __post_init__(self) -> None:
-        if len(set(self.features)) != 2 or not all(k.strip() for k in self.features):
+        if (
+            not isinstance(self.features, tuple)
+            or len(self.features) != 2
+            or len(set(self.features)) != 2
+            or not all(k.strip() for k in self.features)
+        ):
             raise ValueError("binary comparison required")
 
 
@@ -61,6 +66,26 @@ class Frontier:
     since: datetime
     removed: frozenset[UUID] = frozenset()
     memory_generation: int | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "since", utc(self.since))
+
+    @property
+    def authorized(self) -> bool:
+        # Validate before comparing snapshots. True == 1, set == frozenset
+        # and a repeated local time are not authorization equivalences.
+        return (
+            self.permitted is True
+            and isinstance(self.population, UUID)
+            and isinstance(self.policy, UUID)
+            and type(self.revocation) is int
+            and self.revocation >= 0
+            and isinstance(self.removed, frozenset)
+            and (
+                self.memory_generation is None
+                or (type(self.memory_generation) is int and self.memory_generation >= 0)
+            )
+        )
 
 
 class Cause(StrEnum):
@@ -101,6 +126,20 @@ class Episode:
     def __post_init__(self) -> None:
         if self.revision < 1 or utc(self.received) < utc(self.selected_at):
             raise ValueError("invalid episode")
+        object.__setattr__(self, "received", utc(self.received))
+        object.__setattr__(self, "selected_at", utc(self.selected_at))
+
+    @property
+    def typed(self) -> bool:
+        return (
+            type(self.revision) is int
+            and isinstance(self.cause, Cause)
+            and type(self.changed) is bool
+            and type(self.independent) is bool
+            and isinstance(self.feasible, frozenset)
+            and isinstance(self.offered, tuple)
+            and isinstance(self.acknowledgements, tuple)
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,7 +156,8 @@ def vote(row: Episode) -> Vote | None:
     view = row.view
     q = row.comparison
     if (
-        row.actor != q.subject
+        not row.typed
+        or row.actor != q.subject
         or view.audience != q.subject
         or view.expires.utcoffset() is None
         or view.work != row.decision
@@ -174,22 +214,27 @@ def independent(
     rows: tuple[Episode, ...], frontier: Frontier, at: datetime, history: timedelta
 ) -> tuple[Vote, ...]:
     """Resolve newest revisions before eligibility. An exclusion cannot revive an earlier vote."""
-    if not frontier.permitted:
+    if not frontier.authorized:
         return ()
     now = utc(at)
     latest: dict[UUID, Episode] = {}
     ambiguous: set[UUID] = set()
     retired = set(frontier.removed)
+    withdrawn_roots: set[UUID] = set()
     for row in rows:
         if utc(row.received) > now:
             continue
         key = row.decision
         if row.root in frontier.removed or row.cause == Cause.WITHDRAWN:
             retired.add(key)
+            if row.cause == Cause.WITHDRAWN:
+                withdrawn_roots.add(row.root)
         old = latest.get(key)
         if old is None or old.revision < row.revision:
             latest[key] = row
             ambiguous.discard(key)
+        elif old.revision == row.revision and (not row.typed or not old.typed):
+            ambiguous.add(key)
         elif old.revision == row.revision and old != row:
             # Distinct device receipts of the same choice are one decision.
             if (
@@ -211,6 +256,7 @@ def independent(
         for k, r in latest.items()
         if k not in retired
         and k not in ambiguous
+        and r.root not in withdrawn_roots
         and r.comparison == frontier.comparison
         and expired < utc(r.selected_at) <= now
         and utc(r.selected_at) >= since
@@ -258,7 +304,7 @@ class Ranking:
     def deliver(self, current: Frontier | None, at: datetime) -> tuple[UUID, ...]:
         if (
             current is None
-            or not current.permitted
+            or not current.authorized
             or current != self.frontier
             or not self.valid
             or not self.valid.start <= utc(at) < self.valid.end
@@ -287,14 +333,13 @@ def rank_tie(
             for x in options
         )
         or not policy
-        or not policy.qualified
+        or policy.qualified is not True
         or policy.comparison != comparison
         or not policy.valid.start <= now < policy.valid.end
         or not frontier
-        or not frontier.permitted
+        or not frontier.authorized
         or frontier.policy != policy.revision
         or frontier.comparison != comparison
-        or frontier.revocation < 0
         or now < utc(frontier.since)
     ):
         return fallback

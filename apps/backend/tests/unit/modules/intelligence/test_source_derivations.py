@@ -20,7 +20,15 @@ from dante.modules.intelligence.application.interpretation_profiles import Profi
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
 from dante.modules.intelligence.contracts.bounded_json import Bounds
 from dante.modules.memory.contributions import Scope
-from dante.modules.memory.source_derivations import Entry, Lineage, Observation, Ref, Role, reject
+from dante.modules.memory.source_derivations import (
+    Entry,
+    Lineage,
+    LocalMeaning,
+    Observation,
+    Ref,
+    Role,
+    reject,
+)
 from dante.modules.memory.source_identity import Cut
 
 CUT = Cut(Scope(uuid7(), uuid7(), 7, uuid7()), uuid7(), uuid7(), True)
@@ -175,11 +183,27 @@ def test_semantic_refusal_survives_language_and_model_changes_without_losing_dec
     )
     with pytest.raises(PermissionError):
         reject(CUT, item, bound, current=lambda *_: False)
+    with pytest.raises(PermissionError):
+        reject(CUT, item, bound, current=lambda *_: 1)  # type: ignore[arg-type]
     decision = reject(
         CUT,
         item,
         bound,
         current=lambda c, r, s, t: (c, r, s, t) == (CUT, item.ref, specialization, reply),
+    )
+    local = LocalMeaning(uuid7(), uuid7(), uuid7())
+    proposal = replace(item, inference=local)
+    with pytest.raises(PermissionError):
+        reject(CUT, proposal, bound, current=lambda *_: True)
+    assert (
+        reject(
+            CUT,
+            proposal,
+            bound,
+            current=lambda c, r, k, t: (c, r, k, t) == (CUT, item.ref, specialization, reply),
+            resolve=lambda c, p, m: specialization if (c, p, m) == (CUT, TOOL, local) else None,
+        )
+        == decision
     )
     assert not decision.applies(
         replace(CUT, scope=replace(CUT.scope, person=uuid7())), specialization
@@ -380,3 +404,43 @@ def test_many_aliases_check_one_semantic_permission_per_boundary() -> None:
     assert calls == 2
     assert indexed.admitted(r.ref for r in aliases) == {r.ref for r in aliases}
     assert calls == 4
+
+
+def test_only_current_owner_equivalence_may_reuse_local_meanings_across_families() -> None:
+    root = entry()
+    local = LocalMeaning(uuid7(), uuid7(), uuid7())
+    foreign = uuid7()
+    blocked, allowed = uuid7(), uuid7()
+    known = replace(entry(Role.DERIVED, root), inference=blocked)
+    alias = replace(entry(Role.DERIVED, root), inference=local)
+    sibling = replace(entry(Role.DERIVED, root), producer=foreign, inference=local)
+    newer = replace(entry(Role.DERIVED, root), inference=replace(local, revision=uuid7()))
+    index = entry(Role.LINK, alias)
+    mixed = entry(Role.DERIVED, index, sibling)
+    rows = (root, known, alias, sibling, newer, index, mixed)
+    refs = tuple(r.ref for r in rows)
+    mapping = {(TOOL, local): blocked, (foreign, local): allowed}
+
+    def resolve(c: Cut, p: UUID, m: LocalMeaning) -> UUID | None:
+        assert c == CUT
+        return mapping.get((p, m))
+
+    def refused(c: Cut, k: UUID) -> bool:
+        assert c == CUT
+        assert k in (allowed, blocked)
+        return k == blocked
+
+    for order in (rows, rows[::-1]):
+        assert Lineage(CUT, order, current=CUT.__eq__, limit=20, refused=refused).admitted(
+            refs
+        ) == {root.ref}
+        view = Lineage(CUT, order, current=CUT.__eq__, limit=20, refused=refused, resolve=resolve)
+        assert view.admitted(refs) == {root.ref, sibling.ref}
+        assert not view.supports(((sibling.ref, frozenset({index.ref})),))
+        mapping[foreign, local] = blocked
+        with pytest.raises(PermissionError, match="stale meaning"):
+            view.admitted(refs)
+        assert Lineage(
+            CUT, order, current=CUT.__eq__, limit=20, refused=refused, resolve=resolve
+        ).admitted(refs) == {root.ref}
+        mapping[foreign, local] = allowed

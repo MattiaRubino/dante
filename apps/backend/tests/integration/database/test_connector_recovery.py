@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import timedelta
 from uuid import UUID, uuid7
 
 import pytest
@@ -925,3 +926,106 @@ async def test_channel_gap_allows_only_a_fresh_bounded_observation(provider: Off
     assert not p.sent
     await retire(p.hub)
     assert (await observe_slot(plan, (p.hub,), lambda: plan)).free is None
+
+
+async def test_technical_reread_requires_all_original_profiles_and_a_current_receipt(
+    provider: Offline,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    key = p.command.ref
+    await dispatch(p.hub, p.command)
+    result = await poll(p.hub, key)
+    assert result.state == "applied"
+    original = await verified_path(p.hub, key)
+    assert original
+    for verb in ("status", "sync", "patch", "busy"):
+        profiles = Inventory(
+            tuple(
+                r.model_copy(update={"max_checks": r.max_checks + 1}) if r.verb == verb else r
+                for r in reversed(p.hub.inventory.profiles)
+            )
+        )
+        changed = replace(p.hub, inventory=profiles)
+        assert await verified_path(changed, key) == (original if verb == "busy" else None)
+        assert await inspect_effect(changed, key) == result
+    assert await verified_path(p.hub, key) == original  # unrelated profile change is neutral
+    await receive(p.hub, p.proof().model_copy(update={"revision": uuid7()}))
+    assert await verified_path(p.hub, key) is None
+    assert (await inspect_effect(p.hub, key)).quarantined
+    assert len(p.sent) == 1
+    assert p.polls == 1
+
+
+async def test_proof_arriving_after_profile_change_cannot_train_the_previous_route(
+    provider: Offline,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    await dispatch(p.hub, p.command)
+    key = p.command.ref
+    changed = replace(
+        p.hub,
+        inventory=Inventory(
+            tuple(
+                r.model_copy(update={"max_pages": r.max_pages + 1}) if r.verb == "status" else r
+                for r in p.hub.inventory.profiles
+            )
+        ),
+    )
+    result = await receive(changed, p.proof())
+    assert result.state == "applied"
+    for hub in (changed, p.hub):
+        assert await verified_path(hub, key) is None
+        assert await receive(hub, p.proof()) == result
+        assert await verified_path(hub, key) is None
+    assert len(p.sent) == 1
+    assert not p.polls
+
+
+async def test_technical_evidence_expires_at_the_first_verification_deadline(
+    provider: Offline,
+) -> None:
+    p = provider
+    p.hub = replace(
+        p.hub,
+        inventory=Inventory(
+            tuple(
+                r.model_copy(update={"lifetime_seconds": 15}) if r.verb == "status" else r
+                for r in p.hub.inventory.profiles
+            )
+        ),
+    )
+    await synchronize(p.hub)
+    key = p.command.ref
+    await dispatch(p.hub, p.command)
+    result = await poll(p.hub, key)
+    p.s.at = BASE + timedelta(seconds=15) - timedelta(microseconds=1)
+    assert await verified_path(p.hub, key)
+    p.s.at += timedelta(microseconds=1)
+    assert await verified_path(p.hub, key) is None
+    assert (await inspect_effect(p.hub, key)) == result
+    assert len(p.sent) == 1
+
+
+async def test_old_receipt_remains_historical_without_reconstructing_missing_authority(
+    provider: Offline,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    key = p.command.ref
+    await dispatch(p.hub, p.command)
+    result = await poll(p.hub, key)
+    assert await verified_path(p.hub, key)
+    async with p.hub.transaction("status") as tx:
+        row = await tx.get("EFFECT", key)
+        assert row
+        row.payload = {k: v for k, v in row.payload.items() if k != "verification"}
+        row.version_ref = uuid7()
+    assert await verified_path(p.hub, key) is None
+    prior = await inspect_effect(p.hub, key)
+    assert prior.state == "applied"
+    assert prior.revision == result.revision
+    assert await receive(p.hub, p.proof()) == prior
+    assert await verified_path(p.hub, key) is None
+    assert len(p.sent) == 1

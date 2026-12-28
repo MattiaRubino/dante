@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
@@ -44,8 +44,11 @@ class Decision:
     position: int
 
 
+_PERIODS: tuple[Period, ...] = ("morning", "afternoon", "evening")
+
+
 def band(minute: int) -> Period | None:
-    for key in ("morning", "afternoon", "evening"):
+    for key in _PERIODS:
         if BANDS[key][0] <= minute < BANDS[key][1]:
             return key
     return None
@@ -60,11 +63,38 @@ def review(
 ) -> PeriodSuggestion | None:
     # Each placement date is at most one opportunity. A later choice for that
     # same date replaces the earlier selection rather than corroborating it.
+    if now.utcoffset() is None:
+        return None
+    now = now.astimezone(UTC)
+    seen: dict[UUID, Decision] = {}
     days: dict[date, Decision] = {}
-    for d in sorted(decisions, key=lambda x: (x.at, x.ref)):
-        if now - WINDOW < d.at <= now:
+    ambiguous: set[date] = set()
+    for d in decisions:
+        if d.at.utcoffset() is None:
+            return None
+        instant = d.at.astimezone(UTC)
+        if not now - WINDOW < instant <= now:
+            continue
+        if (
+            type(d.position) is not int
+            or d.position not in (0, 1)
+            or d.period not in _PERIODS
+            or d.other not in _PERIODS
+            or d.period == d.other
+        ):
+            return None
+        d = Decision(d.ref, d.day, instant, d.period, d.other, d.position)
+        if seen.setdefault(d.ref, d) != d:
+            return None
+        prior = days.get(d.day)
+        if prior is None or d.at > prior.at:
             days[d.day] = d
-    votes = list(days.values())
+            ambiguous.discard(d.day)
+        elif d.at == prior.at and d != prior:
+            ambiguous.add(d.day)
+    if ambiguous:
+        return None
+    votes = sorted(days.values(), key=lambda x: (x.at, x.ref))
     if len(votes) < 6 or len({v.period for v in votes}) != 1:
         return None
     local = ZoneInfo(zone)
@@ -73,7 +103,7 @@ def review(
         return None
     # At least one pair has to be witnessed in both orders. Seeing an
     # unrelated alternative only in the second position cannot prove this.
-    if any(v.period == v.other for v in votes) or not any(
+    if not any(
         {x.position for x in votes if x.other == other} == {0, 1}
         for other in {v.other for v in votes}
     ):
@@ -88,7 +118,7 @@ async def enabled(db: AsyncSession, owner: Owner) -> bool:
     if owner.memory_paused:
         return False
     controls = await declarations.load(db, owner)
-    return not (controls.periods_rejected or controls.periods_blocked)
+    return controls.allows_period_inference
 
 
 class _DisplayProof(BaseModel):
@@ -190,7 +220,7 @@ CROSS JOIN LATERAL (SELECT offered->'choices'->(1-pos.i)->'bundle' AS bundle,
 WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p.model='boundary'
   AND t.created_at>:since AND t.created_at<=:now
   AND t.source_ref IS NULL AND t.quote_ref IS NULL AND p.source_ref IS NULL AND p.quote_ref IS NULL
-  AND proof->>'period_review' IS NOT NULL AND offered->>'equivalent'='true'
+  AND proof->>'period_review' IS NOT NULL AND offered->'equivalent'='true'::jsonb
   AND result->>'state'='applied' AND result->>'zone'=:zone
   AND result->>'actor'=:actor AND result->>'owner'=:account_text
   AND result->>'applied_turn'=CAST(t.turn_ref AS text)
@@ -226,7 +256,7 @@ async def suggestions(
     if owner.memory_paused:
         return []
     controls = await declarations.load(db, owner)
-    if controls.periods_blocked or controls.periods_rejected:
+    if not controls.allows_period_inference:
         return []
     since = max(now - WINDOW, controls.periods_since or now - WINDOW)
     records = await db.stream(
