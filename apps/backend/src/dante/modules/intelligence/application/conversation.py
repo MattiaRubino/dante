@@ -537,11 +537,19 @@ def select_context(
                 exact.add(note.antecedent)
     if ranker and sources:
         allowed = {s.ref for s in sources}
-        for ref in ranker.rank(question, sources)[:3]:
-            if ref in allowed and (not codes or ref in scores):
-                scores[ref] = scores.get(ref, 0) + 1
+        # A rank is per original passage, not per rewrite. Ignore unknown
+        # and repeated references *before* taking the three admitted hits.
+        admitted = 0
+        for ref in ranker.rank(question, sources):
+            if ref not in allowed or (codes and ref not in scores):
+                continue
+            allowed.remove(ref)
+            scores[ref] = scores.get(ref, 0) + 1
+            admitted += 1
+            if admitted == 3:
+                break
     ranked = sorted(
-        (s for s in sources if s.ref in scores), key=lambda s: (-scores[s.ref], s.depth)
+        (s for s in sources if s.ref in scores), key=lambda s: (-scores[s.ref], s.depth, s.ref)
     )
     if recall and not has_quote and not first and not ordinal:
         if codes and not ranked:

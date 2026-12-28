@@ -83,6 +83,8 @@ Trattare token e collegamenti come dati riservati dell’adattatore. Verificare 
 
 ## C17-04 · Ingresso, rinnovo e assenza di segnali
 
+Il lettore locale `observe_slot` verifica tutte le concessioni e i ritiri persistiti sotto la stessa autorità prima e dopo le chiamate. Il trasporto avviene fuori dalla transazione. Ogni richiesta ricontrolla la decisione prima e dopo l’attesa. Se manca un calendario necessario, applicare i [criteri di chiusura](10-prove.md#c10-02). Dopo un’interruzione della sottoscrizione una nuova lettura completa può attestare lo stato a quell’istante. Non ricostruisce le transizioni intermedie e non autorizza una prenotazione. Il profilo di verifica usa un adattatore locale senza rete.
+
 Classificare il singolo cambiamento dopo la lettura. Per [eco, origine incerta e pagina mista](cicli-automazioni.md#rientro) mantenere distinti il bisogno di sincronizzazione, l’attribuzione dell’effetto e il permesso di aprire un nuovo lavoro.
 
 Identificare il produttore secondo il contratto effettivo, verificare la sottoscrizione prevista, il suo stato e la risorsa. Conservare il minimo elemento che permette di riesaminare l’oggetto. Prima di confermare la presa in carico nei limiti del protocollo, registrare in modo durevole l’indicazione di nuova lettura. Una notifica ripetuta può essere accorpata se interessa solo lo stato finale. Per un contratto di ogni transizione, l'accorpamento è ammesso solo dove una storia interrogabile preserva tutte le transizioni richieste.

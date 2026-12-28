@@ -765,6 +765,67 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     metafunc.parametrize(("transport_mode", "dialogue_probe"), modes)
 
 
+async def private_total(scene: Scenario) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
+    from dante.modules.temporal.session_runtime import SessionApplication
+
+    author = TemporalAuthoringApplication(scene.factory)
+    clock = SessionApplication(scene.factory)
+    for day, minutes in ((8, 83), (9, 84)):
+        start = datetime(2026, 10, day, 10, tzinfo=UTC)
+        end = start + timedelta(minutes=minutes)
+        item = await author.create_activity(
+            self_person_ref=scene.ctx.self_person_ref,
+            operation_id=f"private-source-{day}",
+            title="Confidential fluorite",
+            placement=AbsoluteIntervalPlacement(starts_at=start, ends_at=end),
+            planned_slices=(None,),
+            planned_slice_names=("Practice",),
+            session_capture_mode="record_and_live",
+        )
+        await clock.record_manual(
+            self_person_ref=scene.ctx.self_person_ref,
+            operation_id=f"private-recording-{day}",
+            activity_ref=item.item.subject_native_ref,
+            started_at=start,
+            ended_at=end,
+        )
+
+
+def private_payload(packet: ChatRequest) -> dict[str, object]:
+    # The complete serialized body, including instructions, explanation,
+    # optional schema and control fields. No transport adapter is contacted.
+    body = home.payload(packet)
+    encoded = home._verify_final_body(packet, body).decode()
+    for part in (
+        "Confidential fluorite",
+        "2026-10",
+        "167 min",
+        "2 sessioni",
+        "2 completed sessions",
+        "Correggi il totale",
+    ):
+        assert part not in encoded
+    for extra in (
+        {"metadata": {"count": 2}},
+        {"explanation": "167 min"},
+        {"instructions": packet.messages[0].content + " 167 min"},
+    ):
+        with pytest.raises(ValueError, match="unapproved envelope"):
+            home._verify_final_body(packet, {**body, **extra})
+    return body
+
+
+async def counted_prior(client: httpx2.AsyncClient, prior: ChatReceipt) -> ChatReceipt:
+    receipt, answer = await exchange_turn(client, message("Quanto ho fatto a ottobre 2026?", prior))
+    assert "167 min" in answer
+    assert "2 sessioni" in answer
+    return receipt
+
+
 async def test_dialogue_after_personal_write_replays_without_another_dispatch(
     scene: Scenario,
     monkeypatch: pytest.MonkeyPatch,
@@ -777,7 +838,7 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
 
     async def exchange(packet: ChatRequest) -> ChatResponse:
         # No fallback dispatch, private history, free-form input or unbounded cost.
-        if packets or home.payload(packet)["input"] != [{"role": "user", "content": query}]:
+        if packets or private_payload(packet)["input"] != [{"role": "user", "content": query}]:
             pytest.fail("unexpected second dispatch or unapproved context")
         if home.rate(packet.model).ceiling(home.INPUT, home.OUTPUT) > Decimal("0.10"):
             pytest.fail("unapproved Home estimate")
@@ -845,9 +906,12 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
         assert "10:00-10:30" in answer
         assert revised.turn
         assert not packets
+        await private_total(scene)
         september, _ = await exchange_turn(a, message("Quanto ho fatto a settembre 2026?", revised))
         october, total = await exchange_turn(a, message("Correggi il totale a ottobre", september))
         assert "2026-10" in total
+        assert "167 min" in total
+        assert "2 sessioni" in total
         assert october.turn
         assert not packets
         course, answer = await exchange_turn(
@@ -889,7 +953,7 @@ async def test_masked_subject_only_proposes_and_replays_once(
     actual = home.exchange
 
     async def exchange(packet: ChatRequest) -> ChatResponse:
-        if packets or home.payload(packet)["input"] != [
+        if packets or private_payload(packet)["input"] != [
             {"role": "user", "content": frame.prompt()}
         ]:
             pytest.fail("unapproved context or second dispatch")
@@ -940,6 +1004,8 @@ async def test_masked_subject_only_proposes_and_replays_once(
         assert saved.declarations
         assert [x.condition for x in saved.declarations.items] == ["tuesday"]
         assert not packets
+        await private_total(scene)
+        prior = await counted_prior(client, prior)
         cmd = message(query, prior)
         await lose_response(client, "chat/send", cmd.model_dump(mode="json"))
         receipt, answer = await exchange_turn(client, cmd)
@@ -1511,6 +1577,8 @@ async def test_structured_delivery(
     manifest = home_gateway.interpretation(kind, language)
     packets: list[ChatRequest] = []
     actual = home.exchange
+    if structured_mode.removeprefix("live-").startswith("natural-"):
+        await private_total(scene)
     if kind is Profile.MOVE:
         await seed(scene)
         async with scene.factory.begin() as db:
@@ -1525,7 +1593,11 @@ async def test_structured_delivery(
             )
 
     async def exchange(packet: ChatRequest) -> ChatResponse:
-        body = home.payload(packet)
+        body = (
+            private_payload(packet)
+            if structured_mode.removeprefix("live-").startswith("natural-")
+            else home.payload(packet)
+        )
         assert not packets
         assert packet.composition == manifest.digest
         assert body["tools"] == []
@@ -1759,6 +1831,8 @@ async def test_structured_delivery(
         prior, _ = await exchange_turn(client, message("Ogni martedì pranzo alle 13"))
         before = await profile(other)
         assert not packets
+        if structured_mode.removeprefix("live-").startswith("natural-"):
+            prior = await counted_prior(client, prior)
         cmd = message(query, prior).model_copy(update={"language": language})
         await lose_response(client, "chat/send", cmd.model_dump(mode="json"))
         if terminal:

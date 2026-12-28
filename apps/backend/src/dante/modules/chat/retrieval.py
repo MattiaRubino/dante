@@ -82,8 +82,8 @@ WITH RECURSIVE chain AS (
  FROM chain HAVING bool_or(parent_ref IS NULL)
 )
 """
-# Compare in the ranking statement's own snapshot. No second ancestry walk
-# or stale prefix from a prior attempt can supply the top candidates.
+# Derive ranks and ancestry from the same statement snapshot. The final
+# comparison may veto this batch but can never supply replacement hits.
 _SNAPSHOT = text(_CHAIN + " SELECT value FROM stamp")  # noqa: S608 - static SQL only
 _CODES = text(
     _CHAIN  # noqa: S608 - static SQL only, values are bound
@@ -175,6 +175,7 @@ class _PrivateReader:
     db: AsyncSession
     cut: BranchCut
     recent: int
+    original: str = field(repr=False)
 
     async def resolve_navigation(self, request: SearchNavigationExecution) -> NavigationResult:
         return NavigationResult.unavailable()
@@ -184,17 +185,41 @@ class _PrivateReader:
             raise problem("conflict")
         scope = request.families[0]
         if (
-            scope.family_id != _FAMILY
+            # R1 admits no rewrite. Keep the whole original, including
+            # exclusions and quoted terms that do not participate in rank.
+            request.query != self.original
+            or request.filters
+            or request.interpretation_frame is not None
+            or request.temporal_intent is not SearchTemporalIntent.CURRENT
+            or request.requested_guarantee is not SearchGuarantee.BEST_EFFORT
+            or request.maximum_guarantee is not SearchGuarantee.BEST_EFFORT
+            or type(request.page.limit) is not int
+            or request.page.limit != _LIMIT
+            or request.access.authz_basis_refs != (str(self.cut.chat),)
+            or request.access.authority_basis_refs != ("owner",)
+            or request.access.visibility_basis_refs != (str(self.cut.tip),)
+            or request.access.represented_party_binding is not None
+            or request.access.consent_basis_refs
+            or scope.family_id != _FAMILY
+            or scope.query_implementation_id != "chat.simple.v1"
+            or scope.source_semantics != "private_ancestry"
+            or scope.owning_capability != "chat"
+            or scope.source_lifecycle_exclusions != {"deleted", "archived"}
+            or scope.excluded_scopes
+            or scope.sensitivity_ceiling != "private"
+            or scope.projection_fields != {"turn_ref", "title"}
+            or scope.maximum_guarantee is not SearchGuarantee.BEST_EFFORT
+            or scope.include_navigation is not False
             or scope.owner_scopes != {str(self.cut.owner)}
             or scope.source_scopes != {str(self.cut.tip)}
             or request.access.principal_binding != str(self.cut.owner)
             or request.purpose != "dialogue"
             or request.surface != "home-chat"
             or request.access.recipient != "context"
-            or request.include_count
-            or scope.include_snippets
-            or scope.include_facets
-            or request.page.cursor
+            or request.include_count is not False
+            or scope.include_snippets is not False
+            or scope.include_facets is not False
+            or request.page.cursor is not None
         ):
             raise problem("conflict")
         codes = identifiers(request.query)
@@ -258,7 +283,9 @@ async def candidates(db: AsyncSession, cut: BranchCut, question: str, recent: in
         families=(family,),
     )
     service = SearchApplication(
-        registry=_REGISTRY, query_port=_PrivateReader(db, cut, recent), max_page_size=_LIMIT
+        registry=_REGISTRY,
+        query_port=_PrivateReader(db, cut, recent, question),
+        max_page_size=_LIMIT,
     )
     result = await service.search(
         SearchExecutionRequest(
@@ -274,7 +301,13 @@ async def candidates(db: AsyncSession, cut: BranchCut, question: str, recent: in
             surface=eligibility.surface,
         )
     )
-    if result.achieved_guarantee is not SearchGuarantee.BEST_EFFORT or result.limitations:
+    # Ranking and release can straddle a withdrawal. Fence the entire
+    # nonempty batch once, before exposing even opaque references.
+    if (
+        result.achieved_guarantee is not SearchGuarantee.BEST_EFFORT
+        or result.limitations
+        or (result.hits and not await cut.current(db, cut.chat))
+    ):
         raise problem("conflict")
     return [
         hit.target.native_ref

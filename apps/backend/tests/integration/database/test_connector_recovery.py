@@ -9,6 +9,7 @@ import pytest
 from tests.integration.database.watch_support import BASE, MIN, Scenario
 from tests.integration.database.watch_support import scene as scene
 
+from dante.modules.integrations.availability import SlotPlan, observe_slot
 from dante.modules.integrations.effects import (
     compare_conflict,
     dispatch,
@@ -50,6 +51,7 @@ from dante.modules.intelligence.contracts.connector import (
     Signal,
     Window,
 )
+from dante.modules.intelligence.contracts.context import ContextReadinessState
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
 from dante.modules.temporal.session_runtime import SessionApplication
@@ -767,3 +769,159 @@ async def test_cross_link_echo_and_inconsistent_origin_block_publication(provide
     with pytest.raises(WorkError, match="contradictory_change"):
         await synchronize(p.hub)
     assert await current(p.hub) is None
+
+
+def calendars(p: Offline, *others: Offline) -> SlotPlan:
+    # Each remote account has its own connection and destination. The local
+    # authority binds the complete set and one purpose to the current work.
+    for q in others:
+        q.grant = q.grant.model_copy(update={"purpose": p.grant.purpose})
+        q.hub = replace(
+            q.hub,
+            grant=q.grant,
+            inventory=Inventory(
+                tuple(
+                    r.model_copy(update={"purpose": p.grant.purpose})
+                    for r in q.hub.inventory.profiles
+                )
+            ),
+        )
+    return SlotPlan(
+        work=uuid7(),
+        need=uuid7(),
+        revision=1,
+        slot=NEXT,
+        owner=p.s.fence.owner.key,
+        purpose=p.grant.purpose,
+        grants=frozenset(q.grant for q in (p, *others)),
+        deadline=BASE + 5 * MIN,
+        max_calls=1 + len(others),
+        max_intervals=12,
+        max_bytes=8192,
+    )
+
+
+def issued(plan: SlotPlan) -> Callable[[], SlotPlan]:
+    return lambda: plan
+
+
+async def test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources(
+    provider: Offline,
+) -> None:
+    a, b = provider, Offline(provider.s)
+    plan = calendars(a, b)
+    hubs = (a.hub, b.hub)
+    calls: list[Scope] = []
+
+    def seen() -> None:
+        calls.append(a.hub.scope)
+
+    a.before_return = seen
+    unknown = await observe_slot(plan, (), lambda: plan)
+    assert unknown.free is None
+    assert unknown.observed is None
+    assert unknown.state is ContextReadinessState.INSUFFICIENT
+    b.revoke()
+    assert await observe_slot(plan, hubs, lambda: plan) == unknown
+    assert not calls
+    b.active = True
+    assert await observe_slot(plan, hubs, lambda: None) == unknown
+    assert await observe_slot(plan, (a.hub,), lambda: plan) == unknown
+    assert await observe_slot(plan, (a.hub, a.hub), lambda: plan) == unknown
+    assert (
+        await observe_slot(plan, (a.hub, replace(b.hub, inventory=Inventory())), lambda: plan)
+        == unknown
+    )
+    assert not calls
+    assert str(b.grant.scope.collection) not in repr(unknown)
+    assert (await observe_slot(plan, hubs, lambda: plan)).free is True
+    assert len(calls) == 1
+    b.before_return = a.revoke
+    assert await observe_slot(plan, hubs, lambda: plan) == unknown
+    assert len(calls) == 2
+    a.active = True
+    b.before_return = lambda: None
+    current = plan
+
+    def revise() -> None:
+        nonlocal current
+        current = plan.model_copy(update={"revision": 2})
+
+    b.before_return = revise
+    assert await observe_slot(plan, hubs, lambda: current) == unknown
+    b.before_return = lambda: None
+    current = plan
+    for changes in ({"max_calls": 1}, {"deadline": BASE}, {"max_intervals": 1}, {"max_bytes": 1}):
+        reduced = plan.model_copy(update=changes)
+        assert await observe_slot(reduced, hubs, issued(reduced)) == unknown
+    second_calls = []
+    b.before_return = lambda: second_calls.append(BASE)
+
+    def expire() -> None:
+        a.s.at = plan.deadline
+
+    a.before_return = expire
+    assert await observe_slot(plan, hubs, lambda: plan) == unknown
+    assert not second_calls
+    assert not a.sent
+    assert not b.sent
+
+
+async def test_calendar_conflict_needs_an_independent_owner_witness(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a, b = provider, Offline(provider.s)
+    plan = calendars(a, b)
+
+    async def partial(scope: Scope) -> Busy:
+        return Busy(scope=scope, observed=a.s.at, intervals=(NEXT,), complete=False)
+
+    async def lost(scope: Scope) -> Busy:
+        raise TimeoutError
+
+    for fetch in (partial, lost):
+        monkeypatch.setattr(b, "busy", fetch)
+        for hubs in ((a.hub, b.hub), (b.hub, a.hub)):
+            for decisive in (frozenset(), frozenset({a.hub.scope}), frozenset({b.hub.scope})):
+                for slot in (
+                    SLOT,
+                    NEXT,
+                    Window(start=SLOT.end - MIN, end=SLOT.end + MIN),
+                    Window(start=SLOT.end, end=SLOT.end + MIN),
+                ):
+                    request = plan.model_copy(update={"slot": slot, "decisive": decisive})
+                    result = await observe_slot(request, hubs, issued(request))
+                    if a.hub.scope in decisive and slot.start < SLOT.end:
+                        assert result.free is False
+                        assert result.observed == BASE
+                        assert result.state is ContextReadinessState.READY
+                    else:
+                        assert result.free is None
+                        assert result.observed is None
+    assert not a.sent
+    assert not b.sent
+
+
+async def test_channel_gap_allows_only_a_fresh_bounded_observation(provider: Offline) -> None:
+    p = provider
+    plan = calendars(p)
+    channel = Channel(
+        scope=p.hub.scope, ref=uuid7(), producer=p.grant.recipient, expires=BASE + MIN
+    )
+    await subscribe(p.hub, channel)
+    await subscribe(p.hub, channel, confirm=True)
+    p.stage(p.event)
+    await synchronize(p.hub)
+    assert await current(p.hub)
+    p.s.at += MIN
+    assert await current(p.hub) is None
+    assert not await signal(p.hub, Signal(channel=channel, event=uuid7()))
+    result = await observe_slot(plan, (p.hub,), lambda: plan)
+    assert result.free is True
+    assert result.observed == p.s.at
+    assert result.state is ContextReadinessState.READY
+    assert await current(p.hub) is None
+    assert len(p.requests) == 1
+    assert not p.sent
+    await retire(p.hub)
+    assert (await observe_slot(plan, (p.hub,), lambda: plan)).free is None

@@ -93,6 +93,19 @@ class Hub:
             g, self.scope, verb, g.recipient, g.purpose, at, frozenset(claims)
         )
 
+    async def ensure_open(self, tx: Transaction) -> None:
+        """Check the persisted retirement barrier while holding the owner lock."""
+        if tx.fence != self.fence or tx.connection != self.scope.link.connection:
+            raise WorkError("foreign_record")
+        row = await tx.get("MIRROR", tx.connection)
+        if row:
+            previous = Scope.model_validate_json(json.dumps(row.payload["scope"]))
+            if previous.link.generation > self.scope.link.generation or (
+                previous.link.generation == self.scope.link.generation
+                and (previous.link != self.scope.link or row.payload["retired"])
+            ):
+                raise WorkError("retired_connection")
+
     @asynccontextmanager
     async def transaction(self, verb: Verb | None) -> AsyncIterator[Transaction]:
         """None only allows local retirement. It never allows an adapter call."""
@@ -104,14 +117,7 @@ class Hub:
                 self.resolve(verb, at)
             tx = Transaction(db, self.fence, at, self.scope.link.connection)
             if verb:
-                row = await tx.get("MIRROR", tx.connection)
-                if row:
-                    previous = Scope.model_validate_json(json.dumps(row.payload["scope"]))
-                    if previous.link.generation > self.scope.link.generation or (
-                        previous.link.generation == self.scope.link.generation
-                        and (previous.link != self.scope.link or row.payload["retired"])
-                    ):
-                        raise WorkError("retired_connection")
+                await self.ensure_open(tx)
             yield tx
             await db.flush()
             end = await authority.authorized(db, self.policy, self.fence, root)

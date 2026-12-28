@@ -1,6 +1,7 @@
 """Private per-link bounded loading generation and independent recovery clock."""
 
-from datetime import timedelta
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID, uuid7
 
@@ -122,13 +123,24 @@ async def signal(hub: Hub, message: Signal) -> bool:
     return True
 
 
-async def read_busy(hub: Hub) -> Busy:
+async def read_busy(hub: Hub, *, check: Callable[[datetime], None] | None = None) -> Busy:
     async with hub.transaction("busy") as tx:
         hub.resolve("busy", tx.at, "observed_busy", "bounded_free_if_complete")
         start = tx.at
-    answer = await hub.adapter.busy(hub.scope)
+        if check:
+            check(start)
+    answer = Busy.model_validate(await hub.adapter.busy(hub.scope))
     async with hub.transaction("busy") as tx:
-        if answer.scope != hub.scope or not start <= answer.observed <= tx.at:
+        if check:
+            check(tx.at)
+        if (
+            answer.scope != hub.scope
+            or not start <= answer.observed <= tx.at
+            or any(
+                slot.start < hub.scope.window.start or slot.end > hub.scope.window.end
+                for slot in answer.intervals
+            )
+        ):
             raise WorkError("invalid_coverage")
         return answer
 

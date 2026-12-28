@@ -1,13 +1,33 @@
 """Normalized references for the offline connector profile. Never wire tokens or credentials."""
 
+from datetime import UTC, datetime
 from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, PositiveInt, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    PositiveInt,
+    field_validator,
+    model_validator,
+)
 
 
 class Record(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid", strict=True, hide_input_in_errors=True)
+    model_config = ConfigDict(
+        frozen=True,
+        extra="forbid",
+        strict=True,
+        hide_input_in_errors=True,
+        revalidate_instances="always",
+    )
+
+    @field_validator("start", "end", "observed", "expires", "deadline", check_fields=False)
+    @classmethod
+    def absolute(cls, value: object) -> object:
+        # Never compare the two folds of a local hour as equal.
+        return value.astimezone(UTC) if isinstance(value, datetime) else value
 
 
 class Window(Record):

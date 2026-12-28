@@ -32,15 +32,36 @@ class SourceSlice:
     allow_count: bool = False
 
     @property
-    def closed(self) -> bool:
-        strong = {InformationGuarantee.EXACT, InformationGuarantee.BOUNDED_COMPLETE}
+    def valid(self) -> bool:
+        # Validate before comparing duplicate slices. Ints and strings can
+        # otherwise compare equal to an authorization flag or enum.
         return (
             isinstance(self.source, UUID)
             and isinstance(self.revision, bytes)
             and bool(self.revision)
             and isinstance(self.achieved, InformationGuarantee)
             and isinstance(self.advertised, InformationGuarantee)
-            and self.exhausted is True
+            and type(self.exhausted) is bool
+            and type(self.allow_count) is bool
+            and isinstance(self.gaps, frozenset)
+            and all(isinstance(g, Gap) for g in self.gaps)
+            and (
+                self.achieved is not InformationGuarantee.EXACT
+                or self.advertised is InformationGuarantee.EXACT
+            )
+            and (
+                self.achieved is not InformationGuarantee.BOUNDED_COMPLETE
+                or self.advertised
+                in (InformationGuarantee.EXACT, InformationGuarantee.BOUNDED_COMPLETE)
+            )
+        )
+
+    @property
+    def closed(self) -> bool:
+        strong = {InformationGuarantee.EXACT, InformationGuarantee.BOUNDED_COMPLETE}
+        return (
+            self.valid
+            and self.exhausted
             and not self.gaps
             and self.advertised in strong
             and self.achieved in strong
@@ -56,6 +77,24 @@ class EvidenceBundle:
     required: frozenset[UUID]
     unresolved: frozenset[Gap]
 
+    @property
+    def valid(self) -> bool:
+        """Check representation before comparing two authority snapshots.
+
+        A typed but partial inventory can still support individual examples.
+        """
+        return (
+            isinstance(self.need, UUID)
+            and isinstance(self.sources, tuple)
+            and all(isinstance(s, SourceSlice) and s.valid for s in self.sources)
+            and all(
+                isinstance(group, frozenset) and all(isinstance(ref, UUID) for ref in group)
+                for group in (self.support, self.counter, self.required)
+            )
+            and isinstance(self.unresolved, frozenset)
+            and all(isinstance(gap, Gap) for gap in self.unresolved)
+        )
+
     def covers(self, refs: frozenset[UUID]) -> bool:
         return (
             not self.unresolved
@@ -65,7 +104,7 @@ class EvidenceBundle:
 
     @property
     def complete(self) -> bool:
-        if not self.sources or self.unresolved:
+        if not self.sources or self.unresolved or not self.valid:
             return False
         # A repeated identical slice is harmless. Distinct cuts or grants
         # for one source cannot form a single authoritative inventory.
@@ -197,6 +236,9 @@ def evaluate(
     for reading in readings:
         scope = reading.source
         if reading.need != need or scope.source not in need.sources:
+            continue
+        if not scope.valid:
+            gaps.add(Gap.CONFLICT)
             continue
         if scope.source in admitted:
             if reading != admitted[scope.source]:

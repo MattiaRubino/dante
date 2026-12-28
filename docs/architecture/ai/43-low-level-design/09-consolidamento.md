@@ -26,6 +26,8 @@ Il ciclo di vita della memoria comprende operazioni immediate e lavoro differibi
 
 ## C09-12 · Riuso con H08, H10, H11 e H14
 
+Per E1 confrontare la concessione vigente con la richiesta originaria prima di rileggere le registrazioni. La revisione della popolazione e la facoltà di contare fanno parte del confronto anche quando gli identificativi delle occasioni coincidono. Una concessione cambiata richiede una nuova lettura autorizzata. Se la nuova base consente solo osservazioni singole, omettere il totale atteso, il numero degli assenti e la copertura.
+
 Il percorso di recupero parte dal bisogno attuale. Il sistema controlla scopo, soggetto, modalità e visibilità. Costruisce l’universo ammissibile prima della ricerca. Interroga riferimenti diretti e fonti appropriate. Rivalida candidati e controlli alla fonte, risolve la regola applicabile, poi consegna a H08 il frammento minimo, con limiti. Una riscrittura linguistica della query non cambia il soggetto, la data o il perimetro. Il testo generato per cercare non costituisce prova.
 
 | Percorso | Ciò che H09 consegna | Ciò che il destinatario deve ancora decidere |

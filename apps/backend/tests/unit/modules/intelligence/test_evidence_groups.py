@@ -468,3 +468,78 @@ def test_multisource_closure_requires_explicit_coherence_and_count_rights() -> N
         replace(source, achieved=cast(Any, source.achieved.value)),
     ):
         assert evaluate(need, (replace(first, source=bad), second), coherent=True).count() is None
+
+
+def test_duplicate_readings_cannot_upgrade_authority_by_arrival_order() -> None:
+    from typing import Any
+
+    s = scope()
+    source = SourceSlice(
+        s.collection,
+        b"cut",
+        Guarantee.BOUNDED_COMPLETE,
+        Guarantee.BOUNDED_COMPLETE,
+        True,
+        allow_count=True,
+    )
+    valid = Reading(s.need, source, (fact(),))
+    alias: Any = 1
+    for invalid in (
+        replace(source, allow_count=alias),
+        replace(source, exhausted=alias),
+        replace(source, advertised=alias),
+        replace(source, achieved=Guarantee.EXACT),
+        replace(source, allow_count=False),
+    ):
+        altered = replace(valid, source=invalid)
+        for pair in ((valid, altered), (altered, valid)):
+            result = evaluate(s.need, pair)
+            assert not result.complete
+            assert result.count() is None
+            assert not result.support
+    assert evaluate(s.need, (valid, valid)).count() == 1
+    upgraded = replace(valid, source=replace(source, achieved=Guarantee.EXACT))
+    assert not evaluate(s.need, (upgraded,)).complete
+
+
+def test_scope_loss_during_page_checks_and_malformed_batches_release_nothing() -> None:
+    from typing import Any
+    from unittest.mock import Mock
+
+    s = scope()
+    item = Change(fact(), Origin.INDEPENDENT, 1)
+    first = Page(s, None, "next", (item,))
+    last = Page(s, "next", None, ())
+    for fail in (TimeoutError(), ConnectionError()):
+        for stage in range(3):
+            fetch = Mock(side_effect=[first, last])
+            current = Mock(side_effect=[s] * stage + [fail])
+            result = scan(s, fetch, current, max_pages=2, max_changes=2)
+            assert fetch.call_count == stage
+            assert not result.reading.facts
+            assert not result.independent
+            assert result.reading.source.gaps == {Gap.UNAVAILABLE}
+
+    null: Any = None
+    mutable: Any = [item]
+    malformed: tuple[Any, ...] = (
+        object(),
+        replace(last, changes=mutable),
+        replace(last, changes=(null,)),
+        replace(last, changes=(replace(item, fact=null),)),
+    )
+    for bad in malformed:
+        result = scan(s, Mock(side_effect=[first, bad]), lambda: s, max_pages=2, max_changes=2)
+        assert not result.reading.source.closed
+        assert not result.reading.facts
+        assert not result.independent
+    bad_fields: Any = ["scope"]
+    for invalid in (
+        replace(s, filters=bad_fields),
+        replace(s, filters=("",)),
+        replace(s, order=" "),
+    ):
+        fetch = Mock()
+        result = scan(invalid, fetch, Mock(return_value=invalid), max_pages=2, max_changes=2)
+        assert not result.reading.source.closed
+        fetch.assert_not_called()

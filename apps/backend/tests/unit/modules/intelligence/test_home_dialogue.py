@@ -1270,6 +1270,8 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     assert projection
     dest = g.interpretation(Profile.MEMORY, "it")
     old_policies = {
+        "home-interpret-single_move_interpretation_v1-en-8": "a922a4b57823001689ea3a7d843a7b8fb2ffb896f805200c6a4ab43f63720c3a",
+        "home-interpret-single_move_interpretation_v1-it-8": "86c0dd3eff389a3ece4d0bef22ca8e9103e799bdd2e8bf63e99ca6b4ecfad37b",
         "home-interpret-availability_watch_v1-it-8": "410e3d79c1896647f55c84189e84b5bf20b24cadab17e5019b9731223b94eb83",
         "home-interpret-availability_watch_v1-en-8": "1108505421d7d63172cf2ca618a9b05298119bf6f93d0efd6e3c55216b6bcf7a",
         "home-interpret-single_move_interpretation_v1-it-7": "55a86eb213a8b2c81a43099e0249983139f1d2b13b52d28fac00d496d7de9cf5",
@@ -1288,7 +1290,15 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
             monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", prior)
             assert not g.qualified(kind, locale)
     assert dest.validator == "linked-anchors-v7"
-    assert g.interpretation(Profile.MOVE, "it").validator == "anchors-v4"
+    for locale in ("it", "en"):
+        move = g.interpretation(Profile.MOVE, locale)
+        assert move.validator == "anchors-v4"
+        assert move.policy == f"home-interpret-single_move_interpretation_v1-{locale}-9"
+        assert "object pronoun" in move.instructions
+        legacy = f"home-interpret-single_move_interpretation_v1-{locale}-7"
+        assert g.historical_profile(legacy, old_policies[legacy], move.model, move.tariff.version)
+        monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", old_policies[legacy])
+        assert not g.qualified(Profile.MOVE, locale)
     for locale in ("it", "en"):
         current = g.interpretation(Profile.AVAILABILITY, locale)
         assert current.validator == "anchors-v8"
@@ -2059,3 +2069,55 @@ def test_committed_effects_require_complete_ordered_and_distinct_attempts() -> N
     assert not inverse.matches(steps[0].change, key(turn, 0))
     with pytest.raises(ProtectedPlanError):
         Attempt.prepare(steps[1].change, key(turn, 1), inverse=True)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_ranking_deduplicates_before_cutoff_and_keeps_corrections(language: str) -> None:
+    from dante.modules.intelligence.application.conversation import (
+        Selection,
+        Source,
+        select_context,
+    )
+
+    ask = "Ricordi la scultura?" if language == "it" else "Do you remember the sculpture?"
+    first, second, third, excluded = (uuid7() for _ in range(4))
+    sources: tuple[Source, ...] = (
+        Source(first, 15, "Gesso", "Plaster"),
+        Source(second, 14, "Argilla", "Clay"),
+        Source(third, 13, "Pietra", "Stone"),
+    )
+
+    class Rank:
+        def __init__(self, results: tuple[UUID, ...]) -> None:
+            self.results = results
+
+        def rank(self, query: str, candidates: tuple[Source, ...]) -> tuple[UUID, ...]:
+            assert query == ask
+            assert candidates == sources
+            return self.results
+
+    def select(refs: tuple[UUID, ...]) -> Selection:
+        return select_context(
+            ask, sources, current=ask, system=home.SYSTEM, ceiling=home.INPUT, ranker=Rank(refs)
+        )
+
+    baseline = select((first, second, third))
+    assert set(baseline.refs) == {first, second, third}
+    assert third in baseline.required
+    for times in (2, 4, 11):
+        assert select((first,) * times + (second, third)) == baseline
+        assert select((excluded,) * times + (first, second, third)) == baseline
+    correction = Source(uuid7(), 12, "Rettifico: è argilla", "Updated")
+    sources += (correction,)
+    resolved = select((first,) * 4 + (second, third))
+    assert correction.ref in resolved.required
+    assert third in resolved.required
+    short = select_context(
+        ask,
+        sources,
+        current=ask,
+        system=home.SYSTEM,
+        ceiling=len(home.SYSTEM.encode()) + len(ask.encode()) + 64,
+        ranker=Rank((first,) * 4 + (second, third)),
+    )
+    assert not short.pairs

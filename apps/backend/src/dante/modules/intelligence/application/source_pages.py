@@ -46,7 +46,12 @@ class Scope:
 
     def valid(self) -> bool:
         return (
-            isinstance(self.connection, UUID)
+            isinstance(self.need, Need)
+            and isinstance(self.connection, UUID)
+            and isinstance(self.filters, tuple)
+            and all(isinstance(value, str) and value.strip() for value in self.filters)
+            and isinstance(self.order, str)
+            and bool(self.order.strip())
             and isinstance(self.collection, UUID)
             and self.collection in self.need.sources
             and type(self.generation) is int
@@ -89,6 +94,10 @@ class Snapshot:
     independent: frozenset[UUID]
 
 
+def _valid_change(value: object) -> bool:
+    return isinstance(value, Change) and isinstance(value.fact, Fact)
+
+
 def scan(
     scope: Scope,
     fetch: Callable[[str | None], Page | None],
@@ -115,6 +124,12 @@ def scan(
         )
         return Snapshot(Reading(scope.need, source, ()), frozenset())
 
+    def recheck() -> Gap | None:
+        try:
+            return None if scope.matches(current()) else Gap.STALE
+        except TimeoutError, ConnectionError:
+            return Gap.UNAVAILABLE
+
     if not scope.valid():
         return blocked(Gap.UNAVAILABLE)
     if (
@@ -132,8 +147,8 @@ def scan(
     seen: dict[tuple[UUID, int], Change] = {}
     remaining = max_changes
     for _ in range(max_pages):
-        if not scope.matches(current()):
-            return blocked(Gap.STALE)
+        if reason := recheck():
+            return blocked(reason)
         if cursor in visited:
             return blocked(Gap.CYCLE)
         # Reserve the full bounded result once and a page on each read.
@@ -154,7 +169,11 @@ def scan(
             return blocked(Gap.UNAVAILABLE)
         if budget and not budget.live(datetime.now(UTC)):
             return blocked(Gap.BUDGET)
-        if page is None or page.partial is not False:
+        if (
+            not isinstance(page, Page)
+            or page.partial is not False
+            or not isinstance(page.changes, tuple)
+        ):
             return blocked(Gap.INCOMPLETE)
         if not scope.matches(page.scope) or page.cursor != cursor:
             return blocked(Gap.STALE)
@@ -162,6 +181,8 @@ def scan(
         if remaining < 0:
             return blocked(Gap.BUDGET)
         for item in page.changes:
+            if not _valid_change(item):
+                return blocked(Gap.INCOMPLETE)
             ref = item.fact.ref
             previous = staged.get(ref)
             if item.interpretation != scope.interpretation:
@@ -178,8 +199,8 @@ def scan(
                 staged[ref] = item
         cursor = page.more
         if cursor is None:
-            if not scope.matches(current()):
-                return blocked(Gap.STALE)
+            if reason := recheck():
+                return blocked(reason)
             live = [item for item in staged.values() if not item.withdrawn]
             source = SourceSlice(
                 scope.collection,

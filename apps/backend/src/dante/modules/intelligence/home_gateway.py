@@ -413,6 +413,8 @@ _HISTORICAL = {
 
 
 _PREVIOUS_INTERPRETERS = {
+    "a922a4b57823001689ea3a7d843a7b8fb2ffb896f805200c6a4ab43f63720c3a": "home-interpret-single_move_interpretation_v1-en-8",
+    "86c0dd3eff389a3ece4d0bef22ca8e9103e799bdd2e8bf63e99ca6b4ecfad37b": "home-interpret-single_move_interpretation_v1-it-8",
     "410e3d79c1896647f55c84189e84b5bf20b24cadab17e5019b9731223b94eb83": "home-interpret-availability_watch_v1-it-8",
     "1108505421d7d63172cf2ca618a9b05298119bf6f93d0efd6e3c55216b6bcf7a": "home-interpret-availability_watch_v1-en-8",
     "55a86eb213a8b2c81a43099e0249983139f1d2b13b52d28fac00d496d7de9cf5": "home-interpret-single_move_interpretation_v1-it-7",

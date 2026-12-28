@@ -121,3 +121,128 @@ def test_pinned_inventory_rejects_missing_scope_version_and_tool_instructions() 
     with pytest.raises(MissingCapabilityError):
         Inventory((busy.model_copy(update={"guarantees": frozenset({"free_slot_lock"})}),))
     assert inventory.profiles == profiles
+
+
+def test_partial_or_misaligned_observations_cannot_certify_a_joint_gap() -> None:
+    a, b = source(), source()
+    full = Busy(scope=a, observed=AT, intervals=(), complete=True)
+    other = Busy(scope=b, observed=AT + MIN, intervals=(), complete=True)
+    for pair in ((full, other), (other, full)):
+        proof = availability(frozenset({a, b}), WINDOW, pair, AT, AT + MIN)
+        assert proof.free(LATER) is None
+    for invalid in (
+        full.model_copy(update={"complete": 1}),
+        full.model_copy(
+            update={
+                "scope": a.model_copy(
+                    update={"link": a.link.model_copy(update={"generation": True})}
+                )
+            }
+        ),
+        full.model_copy(update={"intervals": (SLOT.model_copy(update={"end": AT}),)}),
+    ):
+        with pytest.raises(ValidationError):
+            availability(frozenset({a}), WINDOW, (invalid,), AT, AT)
+
+
+def test_busy_intervals_compare_real_instants_during_repeated_civil_hour() -> None:
+    from zoneinfo import ZoneInfo
+
+    early = datetime(2026, 10, 25, 2, 10, tzinfo=ZoneInfo("Europe/Rome"))
+    late = early.replace(fold=1)
+    window = Window(start=early, end=late)
+    assert window.end - window.start == 60 * MIN
+    a = source().model_copy(update={"window": window})
+    answer = Busy(scope=a, observed=early, intervals=(), complete=True)
+    assert availability(frozenset({a}), window, (answer,), late, late).free(window) is None
+    assert availability(frozenset({a}), window, (answer,), early, early).free(window) is True
+    with pytest.raises(ValueError, match="invalid_scope"):
+        availability(frozenset({a}), window, (answer,), late, early)
+
+
+def test_calendar_context_rebuilds_every_requirement_for_the_private_consumer() -> None:
+    from dataclasses import replace
+
+    from dante.modules.integrations.availability import SlotContext, SlotPlan
+    from dante.modules.intelligence.contracts import context as c
+    from dante.modules.watches.authority import WorkError
+
+    s = source()
+    private = (uuid7(), uuid7())
+    grant = Grant(
+        owner=private,
+        ref=uuid7(),
+        scope=s,
+        recipient=uuid7(),
+        purpose=uuid7(),
+        fields=frozenset({"busy_intervals", "per_calendar_status", "observed_at"}),
+        expires=AT + MIN,
+        operations=frozenset({"busy"}),
+    )
+    decision = SlotPlan(
+        work=uuid7(),
+        need=uuid7(),
+        revision=3,
+        slot=LATER,
+        owner=private,
+        purpose=grant.purpose,
+        grants=frozenset({grant}),
+        deadline=AT + MIN,
+        max_calls=1,
+        max_intervals=10,
+        max_bytes=8192,
+    )
+    ctx = SlotContext.prepare(decision)
+    assert ctx.plan.work_id == decision.work
+    assert ctx.plan.work_revision == decision.revision
+    assert ctx.need.subject_bindings == (str(private[1]),)
+    assert ctx.plan.protected_need_ids == (ctx.need.need_id,)
+    assert ctx.need.need_id == ctx.strategy.need_id
+    assert ctx.plan.reality_scope.kind is c.RealityScopeKind.OPEN_WORLD_ASSERTION
+    answer = Busy(scope=s, observed=AT, intervals=(SLOT,), complete=True)
+    assert ctx.release((answer,), AT, AT, decision).free is True
+    assert ctx.release((answer,), AT, AT + MIN, decision).free is None
+    assert ctx.release((), AT, AT, decision).free is None
+    for invalid in (
+        decision.model_copy(update={"grants": frozenset()}),
+        decision.model_copy(update={"owner": (uuid7(), uuid7())}),
+        decision.model_copy(update={"purpose": uuid7()}),
+        decision.model_copy(update={"decisive": frozenset({source()})}),
+        decision.model_copy(update={"slot": Window(start=AT - MIN, end=AT + MIN)}),
+    ):
+        with pytest.raises(WorkError, match="stale_plan"):
+            SlotContext.prepare(invalid)
+    with pytest.raises(ValueError, match="max_refinements"):
+        replace(ctx.strategy, max_refinements=False)
+    expired = decision.model_copy(update={"deadline": AT + 2 * MIN})
+    assert SlotContext.prepare(expired).release((answer,), AT, AT + MIN, expired).free is None
+    for tampered in (
+        replace(ctx, plan=replace(ctx.plan, privacy_compartment="shared")),
+        replace(ctx, plan=replace(ctx.plan, principal_binding=str(uuid7()))),
+        replace(ctx, plan=replace(ctx.plan, protected_need_ids=())),
+        replace(ctx, plan=replace(ctx.plan, work_revision=4)),
+        replace(
+            ctx, need=replace(ctx.need, coverage_requirement=c.CoverageRequirement.BEST_EFFORT)
+        ),
+        replace(ctx, need=replace(ctx.need, criticality=c.NeedCriticality.OPTIONAL)),
+        replace(ctx, need=replace(ctx.need, coherence_requirement="independent")),
+        replace(ctx, need=replace(ctx.need, subject_bindings=(str(uuid7()),))),
+        replace(
+            ctx, strategy=replace(ctx.strategy, required_guarantee=c.InformationGuarantee.SAMPLED)
+        ),
+        replace(ctx, strategy=replace(ctx.strategy, permitted_transformations=("count",))),
+    ):
+        with pytest.raises(WorkError, match="stale_plan"):
+            tampered.release((answer,), AT, AT, decision)
+    variants: tuple[dict[str, object], ...] = (
+        {"purpose": uuid7()},
+        {"work": uuid7()},
+        {"need": uuid7()},
+        {"slot": SLOT},
+        {"decisive": frozenset({s})},
+        {"max_intervals": 9},
+        {"grants": frozenset()},
+    )
+    for update in variants:
+        with pytest.raises(WorkError, match="stale_plan"):
+            ctx.release((answer,), AT, AT, decision.model_copy(update=update))

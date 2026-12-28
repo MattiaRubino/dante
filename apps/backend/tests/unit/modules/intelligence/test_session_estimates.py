@@ -621,3 +621,45 @@ def test_cumulative_readings_require_explicit_restarts_and_same_unit() -> None:
     ):
         with pytest.raises(ValueError, match="counter"):
             criteria.cumulative(start, (a, b, c, invalid), NOW)
+
+
+def test_observation_identity_compares_event_and_receipt_as_instants() -> None:
+    from typing import Any
+
+    repeated = datetime(2026, 10, 25, 2, 30, tzinfo=ZoneInfo("Europe/Rome"))
+    later = repeated.replace(fold=1)
+    group = replace(GROUP, window=Span(repeated - DAY, repeated + DAY))
+    original = replace(row(None, State.UNVERIFIED), cohort=group, event=repeated, received=repeated)
+    equivalent = replace(
+        original, event=repeated.astimezone(UTC), received=repeated.astimezone(UTC)
+    )
+    assert original == equivalent
+    for changed in (
+        replace(original, received=later),
+        replace(original, event=later, received=later),
+    ):
+        for pair in ((original, changed), (changed, original)):
+            with pytest.raises(ValueError, match="ambiguous revision"):
+                estimate(group, later, pair)
+            assert estimate(group, repeated, pair).unverified == 1
+    raw: Any = State.COMPLETE.value
+    with pytest.raises(ValueError, match="missing state, origin or revision"):
+        replace(row(15), revision=True)
+    with pytest.raises(ValueError, match="missing state, origin or revision"):
+        replace(row(15), state=raw)
+
+
+@pytest.mark.parametrize("size", [0, 1, 4])
+def test_withdrawn_inventory_never_establishes_a_denominator(size: int) -> None:
+    rows = tuple(row(15 + i) for i in range(size))
+    inventory = proof(*(item.ref for item in rows), uuid7())
+    sources = (*inventory.sources, replace(inventory.sources[0], source=uuid7()))
+    inventory = replace(inventory, sources=sources)
+    assert estimate(GROUP, NOW, rows, population=inventory).expected == size + 1
+    for source in sources:
+        actual = estimate(
+            GROUP, NOW, rows, population=inventory, withdrawn=frozenset({source.source})
+        )
+        assert actual == estimate(GROUP, NOW, rows)
+        assert actual.completions == (size, None)
+        assert actual.coverage is None

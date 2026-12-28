@@ -1,7 +1,7 @@
 """Closed application inventory. The empty deployment cannot inherit model or login access."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
 from dante.modules.intelligence.contracts.connector import (
@@ -146,12 +146,22 @@ def availability(
     since: datetime,
     at: datetime,
 ) -> Coverage:
-    if not required or since > at or any(scope.window != window for scope in required):
+    if since.utcoffset() is None or at.utcoffset() is None:
+        raise ValueError("invalid_scope")
+    since, at = since.astimezone(UTC), at.astimezone(UTC)
+    window = Window.model_validate(window)
+    if (
+        not required
+        or since > at
+        or any(Scope.model_validate(scope).window != window for scope in required)
+    ):
         raise ValueError("invalid_scope")
     spans: list[Window] = []
     seen: set[Scope] = set()
     complete: set[Scope] = set()
-    for a in answers:
+    instants: set[datetime] = set()
+    for answer in answers:
+        a = Busy.model_validate(answer)
         if a.scope not in required or a.scope in seen or a.scope.window != window:
             raise ValueError("wrong_calendar")
         seen.add(a.scope)
@@ -159,6 +169,7 @@ def availability(
             continue
         if a.complete:
             complete.add(a.scope)
+            instants.add(a.observed)
         for slot in a.intervals:
             if slot.start < window.start or slot.end > window.end:
                 raise ValueError("outside_window")
@@ -169,4 +180,5 @@ def availability(
             last = merged.pop()
             slot = Window(start=last.start, end=max(last.end, slot.end))
         merged.append(slot)
-    return Coverage(tuple(merged), required - complete, window)
+    # Separate observations are not proof that the free intervals coexisted.
+    return Coverage(tuple(merged), required - complete if len(instants) == 1 else required, window)

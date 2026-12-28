@@ -95,10 +95,17 @@ class Observation:
     occupied: tuple[Span, ...] = field(default=(), repr=False)
 
     def __post_init__(self) -> None:
-        if self.revision < 1 or not self.origin.strip():
-            raise ValueError("missing origin or revision")
-        utc(self.received)
-        utc(self.event)
+        if (
+            type(self.revision) is not int
+            or self.revision < 1
+            or not isinstance(self.state, State)
+            or not self.origin.strip()
+        ):
+            raise ValueError("missing state, origin or revision")
+        # A repeated civil hour may represent two different event or receipt
+        # instants. Normalize before comparing deliveries of the same version.
+        object.__setattr__(self, "received", utc(self.received))
+        object.__setattr__(self, "event", utc(self.event))
         if self.state == State.INTERRUPTED:
             if not self.basis:
                 raise ValueError("interruption needs a final outcome")
@@ -220,6 +227,7 @@ def estimate(
     if (
         population
         and population.need == cohort.revision
+        and not any(source.source in withdrawn for source in population.sources)
         and not population.counter
         and population.covers(population.support)
     ):

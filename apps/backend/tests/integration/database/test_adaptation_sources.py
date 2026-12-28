@@ -4279,3 +4279,48 @@ async def test_monthly_goal_calendar_boundaries_and_stale_agreement() -> None:
     ):
         with pytest.raises(error):
             _ranges(bands("today 02:15-04:00", at.date()), at, zone)
+
+
+async def test_live_inventory_rights_checked_before_rereading_recordings(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from typing import Any
+
+    from dante.modules.chat import adaptation
+
+    s = scene
+    ref = await create(s, "inventory:release")
+    request = _closed_window(review(s, ref), ref)
+    grant = await permit(s, request)
+    async with s.factory.begin() as db:
+        initial = await describe_recordings(db, s.ctx, request, grant=grant)
+        assert initial.result.expected == 1
+
+    def forbidden(*args: object) -> None:
+        pytest.fail("invalid inventory authorized a recording read")
+
+    proof = request.population
+    assert proof
+    (source,) = proof.sources
+    raw: Any = 1
+    exported: Any = source.achieved.value
+    mutable: Any = set(proof.support)
+    with monkeypatch.context() as blocked:
+        blocked.setattr(adaptation, "recordings", forbidden)
+        for changed in (
+            replace(proof, sources=(replace(source, allow_count=raw),)),
+            replace(proof, sources=(replace(source, exhausted=raw),)),
+            replace(proof, sources=(replace(source, achieved=exported),)),
+            replace(proof, support=mutable),
+            replace(proof, sources=(replace(source, revision=b"updated"),)),
+            replace(proof, sources=(replace(source, allow_count=False),)),
+        ):
+            other = replace(request, population=changed)
+            current = replace(grant, request=other)
+            async with s.factory.begin() as db:
+                assert await recheck(db, s.ctx, initial, current) is None
+                with pytest.raises(PermissionError, match="recording basis unavailable"):
+                    await describe_recordings(db, s.ctx, other, grant=grant)
+    async with s.factory.begin() as db:
+        assert await recheck(db, s.ctx, initial, grant) is not None

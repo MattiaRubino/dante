@@ -199,7 +199,9 @@ def _admit_outcomes(grant: RecordingGrant, now: datetime) -> None:
         data.subject != grant.request.cohort.subject
         or data.session != grant.session
         or data.account != grant.account
+        or type(data.generation) is not int
         or data.generation != grant.generation
+        or (data.request.population is not None and not data.request.population.valid)
         or data.decision != grant.decision
         or data.request != grant.request
         or not isinstance(data.policy, UUID)
@@ -263,6 +265,14 @@ async def describe_recordings(
         or grant.session != ctx.principal.auth_session_ref
         or type(grant.idle_seconds) is not int
         or grant.idle_seconds <= 0
+        # Compare only typed immutable inventories. In particular 1 == True
+        # must not preserve a count right across reauthorization.
+        or (request.population is not None and not request.population.valid)
+        or (
+            grant.request is not request
+            and grant.request.population is not None
+            and not grant.request.population.valid
+        )
         or grant.request != request
         or type(grant.generation) is not int
         or not isinstance(grant.decision, UUID)

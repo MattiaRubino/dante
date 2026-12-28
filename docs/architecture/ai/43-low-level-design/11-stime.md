@@ -8,6 +8,8 @@
 
 ## C11-01 · Osservazioni ammissibili
 
+Confrontare istante del fatto e istante di ricezione in UTC prima della deduplicazione. Due rappresentazioni dello stesso istante devono coincidere. Due occorrenze diverse della stessa ora civile restano distinte. Una fonte ritirata invalida il denominatore che contribuiva a dimostrare, anche se non forniva direttamente alcuna registrazione. Valutare a parte le misure che hanno ancora una base indipendente.
+
 Per il [tempo attivo personale](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) risolvere prima revisioni e pause della singola sessione, poi unire i segmenti in istanti assoluti entro il periodo civile. Per il numero di sessioni contare invece le identità distinte. La stima di una singola attività mantiene la sua popolazione. Non sommare stime o durate per attività per ricostruire il tempo personale.
 
 `Observation(ref, rev, subject, kind, event_time, received_at, origin, occurrence_ref, measure, capture_state, lineage, applicability, controls)`. Chi esegue un comando può essere diverso dal soggetto. La provenienza distingue inserimento manuale, timer, importazione, ricostruzione e azione automatica. Risolvere revisioni e sostituzioni prima delle aggregazioni. Se mancano collegamenti certi, evitare l’unione automatica di record simili.

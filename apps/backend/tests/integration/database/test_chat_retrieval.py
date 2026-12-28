@@ -381,3 +381,144 @@ async def test_distant_required_decisions_cannot_disappear_behind_the_retrieval_
                     assert "verificare tutti i vincoli" in plan.text
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_search_rejects_changed_terms_constraints_or_authority_before_ranking(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.chat import retrieval
+    from dante.modules.search.contracts import SearchPageRequest, SearchResult
+    from dante.modules.search.ports.query import SearchQueryExecution
+    from dante.platform.database.runtime import create_database_runtime
+    from dante.platform.http.problem import ProblemError
+
+    owner = uuid7()
+    instance = migrated_database
+    creds = instance.connection_kwargs(instance.cluster.admin_user, instance.cluster.admin_password)
+    with psycopg.connect(**creds) as admin:
+        chat, key, ids = seed(
+            admin, owner, ["Mosaico LAB4-73", "Mosaico LAB4-37", *(["neutral"] * 32)]
+        )
+    runtime = create_database_runtime(instance.runtime_settings())
+    original = retrieval._PrivateReader.search
+
+    async def verify(
+        reader: retrieval._PrivateReader, request: SearchQueryExecution
+    ) -> SearchResult:
+        (family,) = request.families
+        changes = (
+            replace(request, query=request.query.split(",")[0]),
+            replace(request, query=request.query.replace("LAB4-73", "LAB4-37")),
+            replace(request, query=request.query.replace("45", "54")),
+            replace(request, page=SearchPageRequest(13)),
+            replace(request, access=replace(request.access, authz_basis_refs=(str(uuid7()),))),
+            replace(
+                request, access=replace(request.access, represented_party_binding=str(uuid7()))
+            ),
+            replace(request, families=(replace(family, excluded_scopes=family.source_scopes),)),
+            replace(request, families=(replace(family, include_navigation=True),)),
+            replace(request, families=(replace(family, source_lifecycle_exclusions=frozenset()),)),
+            replace(request, include_count=True),
+        )
+        for changed in changes:
+            with pytest.raises(ProblemError):
+                await original(reader, changed)
+        return await original(reader, request)
+
+    monkeypatch.setattr(retrieval._PrivateReader, "search", verify)
+    try:
+        async with runtime.session_factory.begin() as db:
+            cut = await retrieval.capture(db, owner, key, chat, ids[-1])
+            for query in (
+                "Mosaico LAB4-73 per 45 minuti, tranne il sabato",
+                "Mosaic LAB4-73 for 45 minutes, except on Saturdays",
+            ):
+                assert await retrieval.candidates(db, cut, query, 24) == [ids[0]]
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy import text
+
+    from dante.modules.chat import retrieval
+    from dante.modules.search.contracts import SearchResult
+    from dante.modules.search.ports.query import SearchQueryExecution
+    from dante.platform.database.runtime import create_database_runtime
+    from dante.platform.http.problem import ProblemError
+
+    owner = uuid7()
+    instance = migrated_database
+    creds = instance.connection_kwargs(instance.cluster.admin_user, instance.cluster.admin_password)
+    runtime = create_database_runtime(instance.runtime_settings())
+    original = retrieval._PrivateReader.search
+    try:
+        with psycopg.connect(**creds, autocommit=True) as admin:
+            admin.execute("SET statement_timeout='15s'")
+            chat, key, ids = seed(admin, owner, ["oldedition", *(["neutral"] * 32)])
+
+            def inventory() -> dict[UUID, str]:
+                return dict(
+                    admin.execute(
+                        "SELECT turn_ref,xmin::text FROM dante.chat_turn WHERE chat_ref=%s AND status='completed'",
+                        (chat,),
+                    ).fetchall()
+                )
+
+            before = inventory()
+            async with runtime.session_factory.begin() as db:
+                old = await retrieval.capture(db, owner, key, chat, ids[-1])
+                assert await retrieval.candidates(db, old, "oldedition", 24) == [ids[0]]
+            admin.execute(
+                "UPDATE dante.chat_turn SET question='newedition' WHERE turn_ref=%s", (ids[0],)
+            )
+            changed = inventory()
+            assert changed.keys() == before.keys()
+            assert {k for k in changed if changed[k] != before[k]} == {ids[0]}
+            async with runtime.session_factory.begin() as db:
+                current = await retrieval.capture(db, owner, key, chat, ids[-1])
+                assert not await old.current(db, chat)
+                assert not await retrieval.candidates(db, old, "newedition", 24)
+            admin.execute("REINDEX INDEX dante.ix_chat_dialogue_lexical")
+            assert inventory() == changed
+            for mode in ("SET LOCAL enable_seqscan=off", "SET LOCAL enable_bitmapscan=off"):
+                async with runtime.session_factory.begin() as db:
+                    await db.execute(text(mode))
+                    assert await current.current(db, chat)
+                    assert not await retrieval.candidates(db, old, "newedition", 24)
+                    assert not await retrieval.candidates(db, current, "oldedition", 24)
+                    assert await retrieval.candidates(db, current, "newedition", 24) == [ids[0]]
+
+            async def withdraw(
+                reader: retrieval._PrivateReader, request: SearchQueryExecution
+            ) -> SearchResult:
+                result = await original(reader, request)
+                assert len(result.hits) == 1
+                with admin.transaction():
+                    admin.execute(
+                        "UPDATE dante.chat_turn SET question='',answer=NULL,status='deleted' WHERE turn_ref=%s",
+                        (ids[0],),
+                    )
+                    admin.execute(
+                        "UPDATE dante.chat_turn SET parent_ref=NULL WHERE turn_ref=%s", (ids[1],)
+                    )
+                return result
+
+            async with runtime.session_factory.begin() as db:
+                with monkeypatch.context() as patch:
+                    patch.setattr(retrieval._PrivateReader, "search", withdraw)
+                    with pytest.raises(ProblemError):
+                        await retrieval.candidates(db, current, "newedition", 24)
+                assert not await current.current(db, chat)
+                await db.execute(text("SET LOCAL enable_bitmapscan=off"))
+                fresh = await retrieval.capture(db, owner, key, chat, ids[-1])
+                assert not await retrieval.candidates(db, fresh, "newedition", 24)
+                assert await retrieval.candidates(db, fresh, "neutral", 24)
+    finally:
+        await runtime.dispose()

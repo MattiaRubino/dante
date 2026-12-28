@@ -43,6 +43,10 @@ Il piano completo aggiunge autorizzazione, termine e budget del server. Se la ve
 
 ## C10-02 · Traduzione verso le fonti e chiusura
 
+Nella lettura privata con più calendari, ciascuna risposta deve riguardare la finestra autorizzata. La libertà della fascia richiede risposte complete e compatibili allo stesso istante. Per dimostrare un conflitto basta un’occupazione sovrapposta da una fonte completa dichiarata vincolante dal titolare, anche se manca una seconda lettura. Questo vale solo se nessun altro calendario può annullare il blocco e le autorizzazioni restano valide. Una revoca invalida l’intera lettura. Gli estremi contigui non si sovrappongono.
+
+Confrontare le autorizzazioni e le garanzie tipizzate prima di accorpare consegne duplicate. Un errore nel controllo del perimetro di una pagina scarta anche le precedenti. Solo una fonte autorizzata a contare può fornire un totale a un destinatario ammesso. Applicare il limite a testo, spiegazione, istruzioni e metadati.
+
 1. Stabilire classi consentite, finalità e precedenza. Se una fonte necessaria è inaccessibile, evitare di rivelare la sua esistenza a un destinatario privo di diritto. L'assenza di fonti abilitate non chiude l’insieme.
 2. Adattare le letture puntuali o aggregate ai contratti del dominio. Un esito `UNSUPPORTED` richiede una capacità alternativa equivalente. `NOT_INTEGRATION_READY` non equivale a zero. `POLICY_BLOCKED` vieta un aggiramento tramite indice o altro provider. `SOURCE_UNAVAILABLE` consente ritentativo solo entro termine e politica.
 3. Per pagine, vincolare cursore opaco a query, ordine totale con ID stabile, identità, istante logico, versione di politica e proiezione. Scartare cursori di altri ambiti. Rilevare cicli, salti di generazione e pagine vuote con continuazione. Ripartire su nuova revisione solo con budget. Una deduplica ripara doppioni osservati ma non elementi saltati.
@@ -60,6 +64,8 @@ Il piano completo aggiunge autorizzazione, termine e budget del server. Se la ve
 <a id="c10-03"></a>
 
 ## C10-03 · Ricerca libera riproducibile
+
+Il lettore R1 della chat conserva la domanda originale e rifiuta varianti anche quando producono gli stessi termini per il recupero. Vincola il ramo, il titolare e le facoltà prima dell’accesso. Alla selezione, un riferimento ripetuto occupa un solo posto prima del limite e conserva le rettifiche obbligatorie. In questo profilo non sono attivi sinonimi generati o ricerca vettoriale.
 
 Conservare nel lavoro il testo ammesso e un oggetto separato per i vincoli. Una riscrittura può aggiungere sinonimi linguistici. Confrontare prima dell’uso la rappresentazione canonica di soggetto, esclusioni, data, unità, citazioni letterali, fonti e scopo. Se muta, scartare la variante. Se la riscrittura è usata come testo libero, applicare comunque i predicati originali fuori dal modello. La variante eredita il budget e il perimetro di invio.
 
@@ -90,6 +96,8 @@ L’esito alimenta C08-04. READY richiede tutti i bisogni pertinenti. PARTIAL_WI
 <a id="c10-05"></a>
 
 ## C10-05 · Ciclo di vita dell’indice
+
+In PostgreSQL l’indice GIN della chat è una via di accesso alla tabella proprietaria. Confrontare identità e versioni delle righe, anche a cardinalità invariata. Il confronto MVCC è transitorio. Prima di restituire riferimenti rileggere una volta la versione del ramo per il gruppo non vuoto. Se cambia, scartare tutto il gruppo. Dopo una ricostruzione verificare la stessa interrogazione anche senza l’indice GIN sulla fonte corrente. Nessun ritorno a una copia storica delle autorizzazioni.
 
 | Fase | Invariante e recupero |
 |---|---|
