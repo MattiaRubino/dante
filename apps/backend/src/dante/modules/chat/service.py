@@ -531,11 +531,10 @@ async def admit(
     elif (
         route == "dialogue"
         and intake
-        and not (q.source or q.quote or q.excerpt)
         and (restricted(intake) or personal.requires_local_handling(intake))
-        # A local declaration, correction or recall owns the whole message.
-        # A negative signal on one of its clauses must not suppress P1.
-        and preferences.requested_operation(q, None) is None
+        # Edits and replies still protect the current question. Their source
+        # can neither complete a request nor authorize a local write.
+        and (q.source or q.quote or q.excerpt or preferences.requested_operation(q, None) is None)
     ):
         route = "clarify"
     if (

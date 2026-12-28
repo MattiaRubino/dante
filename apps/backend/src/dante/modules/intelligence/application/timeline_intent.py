@@ -41,14 +41,22 @@ _CLOCK_PART = re.compile(
 _LENGTH = re.compile(rf"(?:per |di |da |for )?({_DURATION})$", re.I)
 _DATE = re.compile(rf"(?<!\S)(?:(?:di|il|per|on) )?({_DAY})(?!\S)", re.I)
 _QUALIFIER = re.compile(
-    r"\b(?:se|if|unless|purch[eé]|a meno che|a condizione che|provided(?: that)?|as long as|salvo|eccetto|except|tranne|oppure|instead|otherwise|altrimenti|soltanto|solo|only|non|not|senza|without|invece|a patto che|in caso di|in case of)\b",
+    r"\b(?:se|if|unless|purch[eé]|a meno che|a condizione che|provided(?: that)?|as long as|salvo|eccetto|except|tranne|o|oppure|or|instead|otherwise|altrimenti|soltanto|solo|only|non|not|senza|without|invece|a patto che|in caso di|in case of"
+    # An unquoted target is not a container for an unresolved predicate,
+    # an alternative or a command. Keep time conditions attached to their
+    # clause even when they precede the explicit date, value or clock.
+    r"|quando|ogni volta che|mentre|finch[eé]|fino a(?:l|lla|lle|i|gli)?|a partire da(?:l|lla|lle|i|gli)?"
+    r"|appena|nel caso(?: in cui)?|in caso che|nel momento in cui|a seconda (?:di|del|della)|in base (?:a|al|alla)"
+    r"|when(?:ever)?|while|until|as soon as|in case|depending on|subject to|on condition that|assuming|once i"
+    r"|ma|per[oò]|anzi|magari|forse|eventualmente|a meno di|but|however|actually|maybe|perhaps|rather than"
+    r"|(?:e|poi|and|then|also) (?:anche |poi |also |then )?(?:invia|manda|crea|sposta|cancella|elimina|inserisci|aggiungi|modifica|dimentica|avvisami|ricordami|controlla|send|create|move|reschedule|delete|add|forget|notify|check|remind|schedule))\b",
     re.I,
 )
 
 
 def qualified(text: str) -> bool:
     """An unconsumed clause or scope restriction cannot form a subject."""
-    return bool(_QUALIFIER.search(text))
+    return bool(_QUALIFIER.search(" ".join(text.split())))
 
 
 _AMBIGUOUS = re.compile(

@@ -221,11 +221,23 @@ _QUERY = tuple(
     )
 )
 _QUESTIONS = (_INTERROGATIVE, *_QUERY)
-_ACTION = rf"(?P<move>{_REQUEST}(?:sposta(?:re)?|move|reschedule|riprogramma(?:re)?)) (?P<one_occurrence>solo|soltanto|only|just)"
+_MOVE_VERB = r"(?:(?:mi )?(?:sposti|riprogrammi)|sposta(?:re|rmi|mi)?|move|reschedule|riprogramma(?:re|rmi|mi)?)"
+_ACTION = rf"(?P<move>{_REQUEST}{_MOVE_VERB}) (?P<one_occurrence>solo|soltanto|only|just)"
 _TARGET = rf"(?P<target>{_NAME} (?:del|il|on) (?:\d{{4}}-\d\d-\d\d|oggi|domani|today|tomorrow))"
 _DESTINATION = rf"(?P<new_start>(?:alle|to|at) {_CLOCK})"
 _FREE = re.compile(r"(?P<only_if_free>se c[\u2019']è ancora spazio|if (?:still )?free)", re.I)
 _MOVE_HINT = re.compile(rf"(?<!\w){_ACTION}\b", re.I)
+# Outside the single-occurrence profile a rescheduling request can still
+# contain private material. A bare verb or noun is insufficient.
+_RESCHEDULE = re.compile(
+    rf"(?:^|,\s*|\b(?:please|can you|would you|could you|puoi|potresti|riesci a|need to|want to|devo|vorrei|then|poi|today|tomorrow|oggi|domani) ){_REQUEST}{_MOVE_VERB}\b",
+    re.I,
+)
+_PLACEMENT = re.compile(
+    r"\b(?:oggi|domani|today|tomorrow|[0-9]{4}-[0-9]{2}-[0-9]{2}|"
+    r"(?:alle|dalle|at|from|to) [0-9]{1,2}|occorrenza|occurrence|routine|ricorrenza|series|serie|appuntamento|appointment)\b",
+    re.I,
+)
 _MOVE = re.compile(rf"{_ACTION} {_TARGET} {_DESTINATION}(?:,? {_FREE.pattern})?", re.I)
 _EARLY = re.compile(rf"{_DESTINATION},? {_ACTION} {_TARGET}(?:,? {_FREE.pattern})?", re.I)
 # Permission to publish or monitor requires its antecedent in source order.
@@ -337,6 +349,14 @@ def restricted(t: Intake) -> bool:
     direct = [s.text.strip() for s in t.segments if s.mode is Mode.DIRECT]
     if any(_MOVE_HINT.search(text) or preference_parts.restricted(text) for text in direct):
         return True
+    if preference_parts.fragmented(direct):
+        return True
+    if any(_RESCHEDULE.search(text) for text in direct) and any(
+        _PLACEMENT.search(text) for text in direct
+    ):
+        return True
+    if availability_language.indirect_request(direct):
+        return True
     # Only an actual request can combine a lone clock with another clause.
     # An unpunctuated assertion still fences explicit availability and ranges.
     request = False
@@ -355,7 +375,7 @@ def restricted(t: Intake) -> bool:
         return False
     return any(
         availability_language.availability_hint(text, assertion=not request)
-        or any(pattern.search(text) for pattern in native._WINDOW_HINTS)
+        or availability_language.has_window(text)
         for text in direct
     )
 

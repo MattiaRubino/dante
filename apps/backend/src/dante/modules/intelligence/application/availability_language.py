@@ -182,6 +182,13 @@ WINDOWS = (
 _ENDPOINT = re.compile(rf"(?<!\S)({_HH}(?:{_MM})?)(?: ?([ap]m))?$", re.I)
 
 
+_WINDOW_HINTS = tuple(re.compile(rf"\b{pattern}\b", re.I) for pattern in WINDOWS)
+
+
+def has_window(text: str) -> bool:
+    return any(pattern.search(text) for pattern in _WINDOW_HINTS)
+
+
 def window_clocks(start: str, end: str) -> tuple[str, str]:
     """Preserve both civil readings. Never infer the missing half of a 12h pair."""
     left, right = _ENDPOINT.search(start), _ENDPOINT.search(end)
@@ -237,14 +244,44 @@ def availability_hint(text: str, *, assertion: bool = False) -> bool:
     )
 
 
-REQUEST_PREFIX = r"(?:(?:puoi|potresti|mi puoi|can you|could you|please) )?"
+REQUEST_PREFIX = (
+    r"(?:(?:(?:(?:mi )?(?:puoi|potresti)|riesci a|riusciresti a)(?: per favore)?"
+    r"|(?:can|could|would) you(?: please)?|please|per favore) )?"
+)
 SPOKEN_REQUEST = (
     rf"(?<!\w)(?P<ask>{REQUEST_PREFIX}(?:trova(?:mi)?|cerca(?:mi)?|(?:find|look for)(?: me)?)"
     r"|mi (?:trovi|cerchi)"
-    r"|(?:puoi|potresti|mi puoi|mi potresti|riesci a) (?:trovare|cercare|trovarmi|cercarmi)"
-    r"|(?:can|could|would) you (?:please )?check (?:if|whether)"
+    r"|(?:(?:mi )?(?:puoi|potresti)|riesci a|riusciresti a)(?: per favore)? (?:trovare|cercare|trovarmi|cercarmi)"
+    r"|(?:can|could|would) you (?:please )?(?:check|see) (?:if|whether)"
     r"|(?:puoi|potresti|riesci a) (?:verificare|controllare) se)"
 )
+# Broad signals belong only to the non-disclosure decision. A complete
+# inventory of day, window, request and duration is still required for P2.
+_INDIRECT = re.compile(
+    r"\b(?:avrei|avremmo|quando (?:posso|potrei|potremmo)|c['\u2019]è (?:modo|tempo|spazio)|"
+    r"any chance|would i have|could i|could we|is it possible)\b",
+    re.I,
+)
+_FIT = re.compile(
+    r"\b(?:ritaglia(?:re|rmi|mi)|mi (?:cercheresti|troveresti)|fit me in|can i fit)\b",
+    re.I,
+)
+_TIME_AMOUNT = re.compile(rf"(?<!\w)(?:{_AMOUNT})(?!\w)", re.I)
+
+
+def indirect_request(direct: list[str]) -> bool:
+    # A generic modal and an amount (e.g. cooking time) are not a request
+    # for availability. Only explicit scheduling verbs can bind a bare amount.
+    fit = any(_FIT.search(text) for text in direct)
+    if not fit and not any(_INDIRECT.search(text) for text in direct):
+        return False
+    if any(availability_hint(text, assertion=True) for text in direct):
+        return True
+    return any(_TIME_AMOUNT.search(text) for text in direct) and (
+        fit or any(has_window(text) for text in direct)
+    )
+
+
 # These forms can also be assertions. Only punctuation on this very segment
 # can make them questions. Do not treat a later question as authority.
 _INVERTED = r"am i|do i have|is there|are there"

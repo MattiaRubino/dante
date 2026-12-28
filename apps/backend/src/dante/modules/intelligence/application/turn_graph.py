@@ -76,11 +76,22 @@ _REPORTED = re.compile(
 )
 
 
+_CITATION = r'(?:«[^»]+»|“[^”]+”|"[^"]+")'
+_MEANING = re.compile(
+    rf"(?:(?:che )?cosa significa (?:la frase )?{_CITATION}|what does (?:the phrase )?{_CITATION} mean)[?.!]?",
+    re.I,
+)
+
+
+def _example(clean: str) -> bool:
+    return bool(_DISCUSS.search(clean) or _MEANING.fullmatch(clean))
+
+
 def discussion(text: str) -> bool:
     """Only explicit discussion can bypass the operational recognizers."""
     clean = text.strip()
     return bool(
-        _DISCUSS.search(clean)
+        _example(clean)
         or _REPORTED.search(clean)
         or re.match(
             r"^(?:non controllare (?:il calendario|l.agenda)|do not check (?:my |the )?calendar)[.!]\s*(?:mostrami come|show me how)\b",
@@ -138,7 +149,7 @@ def prepare(
             mode = Mode.EXTERNAL
         elif end_quote:
             mode = Mode.UNCERTAIN
-        elif _DISCUSS.search(clean):
+        elif _example(clean):
             mode = Mode.EXAMPLE
         elif _REPORTED.search(clean):
             mode = Mode.REPORTED

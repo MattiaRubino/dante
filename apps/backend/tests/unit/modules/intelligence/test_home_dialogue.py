@@ -1269,12 +1269,30 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     projection = build(t)
     assert projection
     dest = g.interpretation(Profile.MEMORY, "it")
-    assert dest.validator == "linked-anchors-v6"
-    assert g.interpretation(Profile.MOVE, "it").validator == "anchors-v3"
+    old_policies = {
+        "home-interpret-availability_watch_v1-it-8": "410e3d79c1896647f55c84189e84b5bf20b24cadab17e5019b9731223b94eb83",
+        "home-interpret-availability_watch_v1-en-8": "1108505421d7d63172cf2ca618a9b05298119bf6f93d0efd6e3c55216b6bcf7a",
+        "home-interpret-single_move_interpretation_v1-it-7": "55a86eb213a8b2c81a43099e0249983139f1d2b13b52d28fac00d496d7de9cf5",
+        "home-interpret-single_move_interpretation_v1-en-7": "43210adade16e618b4d549fced6c0eb8afb6c0a38639cc666a69d20c6bc8daa1",
+        "home-interpret-memory_claim_v1-it-8": "9c522644a06ef123c62425ecb71ccf9bbc4ecb8340d3b3f47a145533cfd6d3cb",
+        "home-interpret-memory_claim_v1-en-8": "6631debb16c438f9a0b86dfea90717aa42ca32e5c45e9d2de69a785b0ccbe71f",
+    }
+    for kind in Profile:
+        for locale in ("it", "en"):
+            current = g.interpretation(kind, locale)
+            prefix, _, number = current.policy.rpartition("-")
+            policy = f"{prefix}-{int(number) - 1}"
+            prior = old_policies[policy]
+            assert current.digest != prior
+            assert g.historical_profile(policy, prior, current.model, current.tariff.version)
+            monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", prior)
+            assert not g.qualified(kind, locale)
+    assert dest.validator == "linked-anchors-v7"
+    assert g.interpretation(Profile.MOVE, "it").validator == "anchors-v4"
     for locale in ("it", "en"):
         current = g.interpretation(Profile.AVAILABILITY, locale)
-        assert current.validator == "anchors-v7"
-        assert current.policy == f"home-interpret-availability_watch_v1-{locale}-8"
+        assert current.validator == "anchors-v8"
+        assert current.policy == f"home-interpret-availability_watch_v1-{locale}-9"
         assert "single slot phrase" in current.instructions
     monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
     assert g.qualified(Profile.MEMORY, "it") == dest

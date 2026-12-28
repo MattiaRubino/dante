@@ -24,14 +24,13 @@ _PREFERENCE = re.compile(rf"\b(?:{_ATTITUDE}|i would prefer|i['\u2019]d prefer)\
 _VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD}|[0-9]+)\b", re.I)
 _RESIDUE = re.compile(
     rf"\b(?:{forms.VALIDITY}|{_AMOUNT}|{_PERIOD}|{_ATTITUDE}|{_ORDER}|{_REVISION}|"
-    r"oppure|or|forse|maybe|except|unless|ogni|every|"
-    r"(?:e|and|poi|then|also) (?:poi |anche )?(?:invia|manda|send|crea|sposta|cancella|elimina|inserisci|aggiungi|modifica|add|move|schedule|delete|create|forget|dimentica))\b",
+    r"ogni|every)\b",
     re.I,
 )
 _TOKEN = re.compile(
     rf"(?:(?P<directive>{_ORDER})|(?P<attitude>{_ATTITUDE})|"
     rf"(?P<duration>{_AMOUNT})|(?P<period>{_PERIOD})|(?P<validity>{forms.VALIDITY})|"
-    r"(?:as for|regarding|per quanto riguarda|riguardo a|per|for) (?P<target>[\w][\w '\u2019-]{0,159}?)"
+    r"(?:as for|as regards|with regard to|regarding|per quanto riguarda|riguardo a|in merito a|quanto a|per|for) (?P<target>[\w][\w '\u2019-]{0,159}?)"
     rf"(?=,|$| (?:{_ATTITUDE})\b))"
     r"(?=$|[, :])",
     re.I,
@@ -70,6 +69,16 @@ def list_reference(text: str) -> bool:
 def restricted(text: str) -> bool:
     # Negative signal only. Home verifies native ownership before using this fence.
     return bool(_PREFERENCE.search(text) and _VALUE.search(text))
+
+
+_DIMENSION_VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD})\b", re.I)
+
+
+def fragmented(direct: list[str]) -> bool:
+    """A cross-sentence hint with a typed value never joins two claims."""
+    return any(_PREFERENCE.search(s) for s in direct) and any(
+        _DIMENSION_VALUE.search(s) for s in direct
+    )
 
 
 def _valid_duration(literal: str) -> bool:

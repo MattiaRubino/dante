@@ -157,9 +157,6 @@ _MISSING = tuple(
 _MISSING_QUESTION = (availability_language.INTERROGATIVE, *_MISSING)
 _DELIMITER = re.compile(r"(?:, *| +)")
 _QUERY_HINT = re.compile(rf"\b{_ASK}\b", re.I)
-_WINDOW_HINTS = tuple(
-    re.compile(rf"\b{pattern}\b", re.I) for pattern in availability_language.WINDOWS
-)
 
 
 def _query(
@@ -634,6 +631,8 @@ def _move(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
         expected.update(_anchors(m, s.ref, start, "change"))
     if not move:
         return _single(t, "move", State.NEEDS_INPUT, "target")
+    if timeline_intent.qualified(move["target"].partition(" ")[2]):
+        return _single(t, "move", State.NEEDS_INPUT, "residual_scope")
     _check(candidate, expected, recoverable=frozenset({"preview_only", "protect_series"}))
     selected = [item for item in scope.occurrences if item.label == move["target"]]
     result = None
@@ -851,7 +850,7 @@ def home_plan[T](
     if batch:
         return result("simulate" if batch[0] else "propose")
     if (
-        (_QUERY_HINT.search(text) and any(p.search(text) for p in _WINDOW_HINTS))
+        (_QUERY_HINT.search(text) and availability_language.has_window(text))
         or _MOVE.match(text)
         or re.match(
             r"^(?:non controllare|do not check|controlla (?:soltanto |solo )?se|check only if)\b",
@@ -862,7 +861,7 @@ def home_plan[T](
         # This routing hint carries no authority. The owner resolves the read
         # again with its authenticated scope, never an execution grant.
         return NativePlan(partition(turn, Scope()).graph)
-    if any(p.search(text) for p in _WINDOW_HINTS) and any(
+    if availability_language.has_window(text) and any(
         _MISSING[-1].search(segment.text.rstrip(".?!; ")) for segment in turn.segments
     ):
         decision = partition(turn, Scope())

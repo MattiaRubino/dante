@@ -1000,6 +1000,23 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
                 assert detail.reading.reason == "needs_input"
                 assert not detail.offer
         for unsupported in (
+            "Quando avrei del tempo libero domani se il turno finisce presto?",
+            "Any chance of a free slot tomorrow before 11 am?",
+            "Can you fit me in for 42 minutes tomorrow after 3 pm?",
+            "C'è modo di ritagliarmi mezz'ora domani in mattinata?",
+            "Per Fotografia preferisco. 50 minuti ma solo in ferie.",
+            "Avrei 43 minuti domani dalle 12 alle 16 se non piove?",
+            "Would I have half an hour tomorrow? 12:15\u201314:00.",
+            'What does "move" mean? Any chance of 27 minutes tomorrow from 3 pm to 5 pm?',
+            "I prefer this for cycling. In the morning when it's dry.",
+            "In merito a Scultura quando piove, preferisco 27 minuti",
+            "Per Ceramica o Scultura preferisco 27 minuti",
+            "Would you move just Pottery or Sculpture on 2090-03-07 to 12?",
+            "As regards Practice while the museum is open, I prefer 37 minutes",
+            "Mi sposti solo Restauro quando riapre del 2090-03-07 alle 12?",
+            "Would you move just Pottery when it rains on 2090-03-07 to 12?",
+            "Would you find me 33 free minutes tomorrow from 3 pm to 5 pm unless it rains?",
+            "Mi puoi trovare domani 33 minuti liberi dalle 14 alle 17 a patto che non piova?",
             "Mi trovi 23 minuti liberi domani dopo le 11?",
             "Find me a free slot tomorrow before 11 am.",
             "Domani ho mezz\u2019ora libera? Tra le 10 e le 13 solo se in sede.",
@@ -1294,7 +1311,34 @@ async def test_structured_delivery(
                 else ", anzi, preferisco 30 minuti la mattina"
             )
             roles += " directive attitude duration period"
-    if case == "compact-window":
+    if case == "natural-window":
+        case = "spoken-window"
+        query = (
+            "Tomorrow would you find me 45 free minutes from 3 pm to 6 pm?"
+            if en
+            else "Domani mi puoi trovare 45 minuti liberi dalle 15 alle 18?"
+        )
+        kind = Profile.AVAILABILITY
+        roles = "day ask duration continuous window_start window_end"
+    elif case == "natural-move":
+        case = "move"
+        query = (
+            f"Would you move just Inglese on {NEXT} to 11:30?"
+            if en
+            else f"Mi sposti solo Inglese del {NEXT} alle 11:30?"
+        )
+        kind = Profile.MOVE
+        roles = "move one_occurrence target new_start"
+    elif case == "natural-preference":
+        case = "memory"
+        query = (
+            "With regard to Ceramica, I prefer 45 minutes in the evening"
+            if en
+            else "In merito a Ceramica, preferisco 45 minuti la sera"
+        )
+        kind = Profile.MEMORY
+        roles = "target attitude duration period"
+    elif case == "compact-window":
         query = (
             "Tomorrow, 3:15pm\u20135:40pm, could you find me 53 free minutes? Do not move anything."
             if en
@@ -1302,7 +1346,7 @@ async def test_structured_delivery(
         )
         kind = Profile.AVAILABILITY
         roles = "day window_start window_end ask duration continuous forbid_move"
-    if case == "spoken-window":
+    elif case == "spoken-window":
         query = (
             "Am I free for forty-five minutes tomorrow between 3 pm and 6 pm?"
             if en
@@ -3480,3 +3524,82 @@ async def test_series_survives_only_its_own_preference_failure(
             assert conn.execute(
                 "SELECT count(*) FROM dante.memory_receipt WHERE request_ref=%s", (result.turn,)
             ).fetchone() == (0,)
+
+
+@pytest.mark.parametrize("entry", ["edit", "quote"])
+async def test_unresolved_request_in_edited_or_quoted_turn_stays_private(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    entry: str,
+) -> None:
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.application.interpretation_profiles import Profile
+
+    packets: list[ChatRequest] = []
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        packets.append(packet)
+        return home.parse_response(
+            {
+                "model": packet.model,
+                "service_tier": "default",
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": "Una risposta sintetica"}],
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 60,
+                    "output_tokens": 30,
+                    "total_tokens": 90,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens_details": {"reasoning_tokens": 2},
+                },
+            },
+            packet.model,
+        )
+
+    monkeypatch.setattr(home, "exchange", exchange)
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv(
+        "DANTE_UAT_INTERPRETATION_ROUTES", home_gateway.interpretation(Profile.MEMORY, "it").digest
+    )
+    async with clients(scene) as (client, other):
+        baseline = await profile(other)
+        for question in (
+            "Preferisco 47 minuti per Modellismo quando piove",
+            "Tomorrow would you find me 53 free minutes from 3 pm to 6 pm unless the bus is late?",
+            "Mi sposti solo Lettura del 2090-03-07 alle 11 se esco presto?",
+        ):
+            packets.clear()
+            initial = message("Qual è il colore del cielo?")
+            sent = await client.post("chat/send", json=initial.model_dump(mode="json"))
+            assert sent.status_code == 200
+            first, answer = await exchange_turn(client, initial)
+            assert "sintetica" in answer
+            assert len(packets) == 1
+            q = message(question, first)
+            if entry == "edit":
+                q = q.model_copy(update={"source": first.turn, "parent": None})
+            else:
+                q = q.model_copy(update={"quote": first.turn, "excerpt": "sintetica"})
+            receipt, response = await exchange_turn(client, q)
+            assert len(packets) == 1
+            assert receipt.turn
+            assert await exchange_turn(client, q) == (receipt, response)
+            assert len(packets) == 1
+            assert await profile(other) == baseline
+            async with scene.factory.begin() as db:
+                row = await db.get(ChatTurnRow, receipt.turn)
+                assert row
+                assert not row.timeline_action
+                assert not row.availability_receipt
+                assert not row.proposal_revision
+                assert row.charge == 0
+                assert not await db.scalar(
+                    select(ChatAttemptRow).where(ChatAttemptRow.turn_ref == receipt.turn)
+                )

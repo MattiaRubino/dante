@@ -2322,6 +2322,15 @@ def test_partial_availability_never_grants_a_read_or_raw_fallback(text: str) -> 
     "text",
     [
         "Find free software for video editing",
+        "Could I learn calligraphy in 10 minutes?",
+        "Could I bake a cake in 30 minutes at 180 degrees?",
+        "Avrei una domanda su un film di 95 minuti del 1997.",
+        "Is it possible to bake bread in two hours?",
+        "Avrei una domanda su un film di 95 minuti.",
+        "I move tomorrow. How do I pack fragile glasses?",
+        "Cosa significa la frase «mi sposti solo il corso di domani»?",
+        "Che cosa significa «I prefer 15 minutes for practice»?",
+        'What does "I prefer 15 minutes for practice" mean?',
         "Ho letto un libro per 30 minuti.",
         "Sono libero di scegliere?",
         "Can you find an article on free speech tomorrow?",
@@ -2663,3 +2672,219 @@ def test_masked_proof_checks_exact_metadata_at_delivery_and_adoption(
         with pytest.raises(ProposalError):
             proof.for_owner(altered_owner)
     assert proof.for_owner(replace(owner, accepted=first.astimezone(UTC))).text == p.canonical
+
+
+@pytest.mark.parametrize(
+    ("locale", "condition"),
+    [
+        ("it", "quando smette di piovere"),
+        ("it", "o Lettura"),
+        ("it", "a   patto che sia aperto"),
+        ("it", "finché rimane aperto"),
+        ("it", "a meno che cambi il turno"),
+        ("it", "nel caso in cui ci sia posto"),
+        ("it", "ma prima controlla il meteo"),
+        ("it", "a partire da lunedì"),
+        ("en", "when the doors open"),
+        ("en", "or Reading"),
+        ("en", "depending   on the weather"),
+        ("en", "while the studio is open"),
+        ("en", "until the season ends"),
+        ("en", "as soon as the venue opens"),
+        ("en", "but check the weather first"),
+        ("en", "depending on the weather"),
+    ],
+)
+def test_conditions_are_not_subjects_across_native_and_masked_paths(
+    locale: str, condition: str
+) -> None:
+    from dante.modules.intelligence.application import timeline_intent
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.intelligence.application.turn_policy import instance_request
+    from dante.modules.memory.admission import declaration
+
+    for subject in ("Radio 24", "Officina mobile", "Raku"):
+
+        def commands(title: str) -> tuple[str, ...]:
+            if locale == "it":
+                return (
+                    f"Per {title} preferisco 47 minuti",
+                    f"Preferisco 47 minuti per {title}",
+                    f"Sposta solo {title} del 2090-03-07 alle 12",
+                    f"Puoi spostare soltanto {title} del 2090-03-07 alle 12?",
+                    f"Crea evento {title} domani alle 12 per 47 minuti",
+                )
+            return (
+                f"For {title} I prefer 47 minutes",
+                f"I prefer 47 minutes for {title}",
+                f"Move only {title} on 2090-03-07 to 12",
+                f"Could you move just {title} on 2090-03-07 to 12?",
+                f"Create event {title} tomorrow at 12 for 47 minutes",
+            )
+
+        native, preference, move, masked, create = commands(subject)
+        assert declaration(native)
+        assert build(intake(preference))
+        assert instance_request(intake(move))
+        assert build(intake(masked))
+        assert timeline_intent.parse(create, NOW.date())
+        native, preference, move, masked, create = commands(f"{subject} {condition}")
+        assert not declaration(native)
+        assert not timeline_intent.parse(create, NOW.date())
+        assert not timeline_intent.extraction(create, NOW.date())
+        assert not instance_request(intake(move))
+        for source in (preference, masked, native, move):
+            turn = replace(intake(source), locale=locale)
+            assert not build(turn)
+            assert restricted(turn)
+
+
+@pytest.mark.parametrize(
+    ("locale", "request_word", "watch", "move", "claim"),
+    [
+        ("it", "Mi puoi trovare", "Non spostare niente", "Mi sposti solo", "In merito a"),
+        (
+            "it",
+            "Riusciresti a cercarmi",
+            "Non spostare nulla",
+            "Potresti spostarmi soltanto",
+            "Quanto a",
+        ),
+        (
+            "en",
+            "Would you find me",
+            "Do not move anything",
+            "Would you move just",
+            "With regard to",
+        ),
+        (
+            "en",
+            "Could you please find",
+            "Don't move anything",
+            "Can you please reschedule only",
+            "As regards",
+        ),
+    ],
+)
+def test_direct_requests_keep_scope_across_unseen_word_orders(
+    locale: str, request_word: str, watch: str, move: str, claim: str
+) -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.intelligence.application.turn_policy import instance_request
+    from dante.modules.memory.admission import declaration
+
+    it = locale == "it"
+    day, window, length = (
+        ("domani", "dalle 10 alle 12", "57 minuti liberi")
+        if it
+        else ("tomorrow", "between 10 am and 12 pm", "57 free minutes")
+    )
+    for parts in permutations((request_word, day, window, length)):
+        source = " ".join(parts) + ". " + watch
+        turn = replace(intake(source), locale=locale)
+        projection = build(turn)
+        assert projection, source
+        assert projection.profile is Profile.AVAILABILITY
+        assert restricted(turn)
+        assert "57" not in projection.payload("route")
+        decision = partition(projection.native_intake(), SCOPE)
+        assert decision.intent
+        assert decision.intent.duration_minutes == 57
+        assert not decision.intent.conditional_request
+        for extra in (
+            " salvo imprevisti",
+            " unless I call",
+            ". Even in separate slots",
+            ". Solo se piove",
+        ):
+            unknown = replace(intake(source + extra), locale=locale)
+            assert not build(unknown)
+            assert restricted(unknown)
+    date_time = "del 2090-03-07 alle 11:30" if it else "on 2090-03-07 to 11:30"
+    value = "preferisco 53 minuti" if it else "I prefer 53 minutes"
+    for subject in ("Laboratorio 42", "Pratica serale"):
+        for source, profile in (
+            (f"{move} {subject} {date_time}?", Profile.MOVE),
+            (f"{claim} {subject}, {value}", Profile.MEMORY),
+        ):
+            turn = replace(intake(source), locale=locale)
+            projection = build(turn)
+            assert projection, source
+            assert projection.profile is profile
+            assert restricted(turn)
+            assert subject not in projection.payload("route")
+            canonical = projection.native_intake()
+            if profile is Profile.MOVE:
+                resolved = instance_request(canonical)
+                assert resolved
+                assert resolved.title == subject
+                assert not resolved.notify
+            else:
+                saved = declaration(canonical.text)
+                assert saved
+                assert saved.minutes == 53
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "Quando avrei del tempo libero domani se il turno finisce presto?",
+        "Any chance of a free slot tomorrow before 11 am?",
+        "Avrei 43 minuti domani dalle 12 alle 16 se non piove?",
+        "Any chance of 27 minutes tomorrow from 3 pm to 5 pm?",
+        "Would I have half an hour tomorrow? 12:15\u201314:00.",
+        "Tra le 9 e le 11. Quando potrei fare 25 minuti di pratica?",
+        "Can you fit me in for 42 minutes tomorrow after 3 pm?",
+        "C'è modo di ritagliarmi mezz'ora domani in mattinata?",
+        "Per Fotografia preferisco. 50 minuti ma solo in ferie.",
+        "I prefer this for cycling. In the morning when it's dry.",
+        "Se cambia il turno. Potresti spostarmi la lezione di domani alle 9?",
+        "After school. Would you reschedule the rehearsal tomorrow unless I call?",
+    ],
+)
+def test_fragmented_or_out_of_profile_requests_are_local_only(source: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    for language in ("it", "en"):
+        turn = replace(intake(source), locale=language)
+        assert restricted(turn)
+        assert not build(turn)
+        assert not partition(turn, SCOPE).intent
+        for example in ("Explain " + source.replace(". ", " "), "«" + source + "»"):
+            quoted = replace(intake(example), locale=language)
+            assert not build(quoted)
+            assert not restricted(quoted)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'What does "move" mean? Any chance of 27 minutes tomorrow from 3 pm to 5 pm?',
+        "Cosa significa «sposta»? Per Lettura preferisco 47 minuti.",
+    ],
+)
+def test_discussion_cannot_swallow_a_direct_request(source: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.intelligence.application.turn_policy import home_plan
+
+    turn = intake(source)
+    assert restricted(turn)
+    assert not build(turn)
+    assert home_plan(turn, lambda *_: None, quoted=False).route == "clarify"
+
+
+@pytest.mark.parametrize(
+    ("command", "title"),
+    [
+        ("Crea evento «Teatro o cinema» domani alle 12 per 47 minuti", "Teatro o cinema"),
+        ('Create event "Theatre or cinema" tomorrow at 12 for 47 minutes', "Theatre or cinema"),
+    ],
+)
+def test_explicit_title_preserves_a_literal_alternative(command: str, title: str) -> None:
+    from dante.modules.intelligence.application import timeline_intent
+
+    intent = timeline_intent.parse(command, NOW.date())
+    assert intent
+    assert intent.title == title

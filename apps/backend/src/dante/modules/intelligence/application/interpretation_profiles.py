@@ -29,9 +29,9 @@ MEMORY = StructuredOutputContract(
 
 def profile_validator(profile: Profile) -> str:
     return {
-        Profile.MEMORY: "linked-anchors-v6",
-        Profile.AVAILABILITY: "anchors-v7",
-        Profile.MOVE: "anchors-v3",
+        Profile.MEMORY: "linked-anchors-v7",
+        Profile.AVAILABILITY: "anchors-v8",
+        Profile.MOVE: "anchors-v4",
     }[profile]
 
 

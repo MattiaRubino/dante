@@ -413,6 +413,12 @@ _HISTORICAL = {
 
 
 _PREVIOUS_INTERPRETERS = {
+    "410e3d79c1896647f55c84189e84b5bf20b24cadab17e5019b9731223b94eb83": "home-interpret-availability_watch_v1-it-8",
+    "1108505421d7d63172cf2ca618a9b05298119bf6f93d0efd6e3c55216b6bcf7a": "home-interpret-availability_watch_v1-en-8",
+    "55a86eb213a8b2c81a43099e0249983139f1d2b13b52d28fac00d496d7de9cf5": "home-interpret-single_move_interpretation_v1-it-7",
+    "43210adade16e618b4d549fced6c0eb8afb6c0a38639cc666a69d20c6bc8daa1": "home-interpret-single_move_interpretation_v1-en-7",
+    "9c522644a06ef123c62425ecb71ccf9bbc4ecb8340d3b3f47a145533cfd6d3cb": "home-interpret-memory_claim_v1-it-8",
+    "6631debb16c438f9a0b86dfea90717aa42ca32e5c45e9d2de69a785b0ccbe71f": "home-interpret-memory_claim_v1-en-8",
     "ff696683fa04cd3e1b8cc666b063fff011c707577f00026f94fc5fc2ab981400": "home-interpret-availability_watch_v1-it-7",
     "3c86984d9009a100dc26189360d93dd2a2ab7d1114e984e1ffcb298007f85707": "home-interpret-availability_watch_v1-en-7",
     "ca2d2fa9f94750c29602e0752ea60e46b5e20f3075d0025ba93762d43fdc29a7": "home-interpret-availability_watch_v1-en-6",

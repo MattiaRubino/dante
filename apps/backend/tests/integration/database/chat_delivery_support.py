@@ -30,6 +30,12 @@ from dante.platform.config.settings import Environment, Settings
 from dante.platform.database.mappings.chat import ChatAttemptRow, ChatTurnRow
 
 STRUCTURED_PROBES = (
+    "natural-window",
+    "natural-window-en",
+    "natural-move",
+    "natural-move-en",
+    "natural-preference",
+    "natural-preference-en",
     "availability",
     "move",
     "memory",
