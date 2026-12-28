@@ -534,6 +534,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 ## 18 · Memoria B+C e ritiro · NEW
 
+[Durate dichiarate](registro.md#durate-dichiarate) · Per l’unità e la quantità seguire `intelligence.application.duration_language`. Per limiti, ordine e prove seguire `preference_language`, `preference_parts` e `interpretation_routes`. `memory.admission` valida e associa la dichiarazione. `chat.series_suggestion` usa il valore solo per proporre uno spazio.
+
 [Fonti e ammissione](registro.md#fonti-ammissione) · G17 confronta la proiezione con la fonte diretta, G18 rilegge l’identità locale e governa l’effetto. Per la preferenza interpretata seguire `chat.interpretation.binding`, `memory.targets.activities`, `chat.ledger` e `chat.service.complete`. Per quantità e durate seguire `memory.episode_quantities` e `memory.contributions`. Il recupero dei turni non riapre una decisione personale.
 
 [Riuso e motivi](registro.md#riuso-motivi) collega il controllo delle famiglie in `memory/declarations.py`, il confronto privato in `chat/adaptation.py`, la verifica dei campi in `memory/targets.py` e `memory/rules.py` e il ritiro delle proiezioni in `memory/source_derivations.py`. Il calendario verifica separatamente l’esperienza tecnica in `integrations/effects.py`. La proposta di fascia in `memory/period_choices.py` richiede sempre l’adozione esplicita.
