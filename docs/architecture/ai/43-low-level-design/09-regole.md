@@ -18,6 +18,8 @@ Il caso principale riprende [R01](https://github.com/MattiaRubino/dante/blob/f60
 
 [Specifica comune nel 46](../../personal-knowledge/46-personal-knowledge-lld/13-regole-personali.md#c09-06) · Trasmettere solo le operazioni richieste sulla versione mostrata. Mantenere distinti omissione, sospensione e ritorno alla base. Ripetere l’anteprima se cambia il significato.
 
+Per la modifica e la rimozione di un’eccezione esistente usare il termine mostrato per quella dimensione. Una nuova sospensione segue il termine offerto per la settimana corrente. Dopo un cambio di fuso possono differire. Il [contratto temporale](../../personal-knowledge/46-personal-knowledge-lld/13-regole-personali.md#c09-05) identifica gli istanti da confrontare.
+
 <a id="c09-07"></a>
 
 ## C09-07 · Applicabilità e precedenza

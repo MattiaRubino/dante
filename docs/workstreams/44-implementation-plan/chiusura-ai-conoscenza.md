@@ -91,7 +91,7 @@ Per la tappa 1 seguire i [sei gruppi](registro.md#sei-incrementi) sulla base di 
 
 Il [secondo gruppo](registro.md#regia-operazioni) separa l’aggiornamento del totale visibile in Home dalla prova interna di una proposta dipendente. Per verificare AC06-12 in Home occorre una proposta ammessa nella conversazione e la prova della sua consegna dopo la correzione.
 
-Il [terzo gruppo](registro.md#contesto-fonti) segue le fonti fino al rilascio in Home. Il [quarto gruppo](registro.md#ammissione-turno) collega l’ammissione della chat alla verifica del proprietario. Nel gruppo 5 verificare ambiti temporali, ritiro selettivo e prove ancora valide sia nel Profilo sia in chat. Conservare D1, D5 e i rinvii decisi. Per i residui usare le singole righe del registro.
+Il [terzo gruppo](registro.md#contesto-fonti) segue le fonti fino al rilascio in Home. Il [quarto gruppo](registro.md#ammissione-turno) collega l’ammissione della chat alla verifica del proprietario. Il [quinto gruppo](registro.md#regole-civili) verifica scadenze, elenchi e ritiro dei collegamenti in Profilo e chat. Nel gruppo 6 verificare concorrenza e recupero, poi riesaminare le dipendenze residue e il conteggio della tappa. Conservare D1, D5 e i rinvii decisi. Per i residui usare le singole righe del registro.
 
 Applicare il [controllo delle regole oltre gli esempi](verifiche.md#generalita) anche alle righe già verificate e riportare i [limiti trasversali](registro.md#generalita).
 

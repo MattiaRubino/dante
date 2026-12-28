@@ -176,6 +176,8 @@ Usare la struttura di [R01](https://github.com/MattiaRubino/dante/blob/f602a8008
 
 Distinguere supporti alternativi, requisiti congiunti e dipendenze di popolazione. Per conteggi, negazioni e graduatorie conservare anche il perimetro da cui dipendono omissioni e assenze. Non usare una formula di provenienza per query positive come se risolvesse da sola giudizi, negazioni, permessi o conoscenza generata.
 
+**Origine di una preferenza adottata direttamente.** La dichiarazione dell’utente conta una volta. Se il turno è stato interpretato da un modello, verificare sul tentativo completato l’identità registrata per la lingua e lo scopo memoria, inclusi percorso, modello e tariffa. La consultazione dello storico non abilita nuove chiamate. Continuano a servire la ricevuta del proprietario, la corrispondenza del campo e l’accesso attuale al ramo. Un tentativo incoerente rende indisponibile quel collegamento. Se la chat viene eliminata, D1 conserva la preferenza adottata e gli eventuali altri supporti indipendenti.
+
 **Perimetro Timeline.** La lettura autorizzata del singolo orario usa la collocazione corrente, risolvendo gli intervalli locali mobili nel fuso dell’agenda. Per valutare una sovrapposizione serve anche la copertura della giornata della stessa persona, sessione e zona. Identità della pianificazione, versione e intervallo devono coincidere in una sola registrazione. Se manca questa seconda prova, sospendere il confronto. Le due letture della stessa pianificazione hanno una radice comune. L’importazione del programma e la conferma autonoma del docente restano rinviate.
 
 ### Eliminare una correzione non equivale a ripristinare il vecchio valore

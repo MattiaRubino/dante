@@ -33,6 +33,8 @@ Conservare separati istante di adozione e inizio di validità. Tra le disposizio
 
 **Cambio di fuso.** Un’eccezione già adottata mantiene il confine nel fuso originario. Una preferenza che segue l’ora locale della persona richiede una modalità esplicita e un riferimento alla zona applicabile. Una data risolta in un turno precedente non scorre con il dispositivo. Se prima della conferma cambiano zona, settimana o bersaglio, riesaminare la proposta e non riusare il vecchio «sì» per un significato diverso.
 
+**Modifica di un campo esistente.** Per attività, routine ed evento ricorrente verificare revisione, bersaglio tipizzato, livello, dimensione e inizio del campo corrente (`current_since`). Per una disposizione settimanale verificare anche la fine esclusa del campo (`week_end`). La correzione conserva quel termine e il fuso originario. Alla scadenza respingere una nuova modifica. Una ripetizione già registrata restituisce la ricevuta senza applicare di nuovo il comando. Una nuova sospensione usa invece la settimana indicata nella pagina al momento della scelta. Confrontare gli istanti in UTC anche nelle ore locali ripetute.
+
 <a id="c09-06"></a>
 
 ## C09-06 · Modifica parziale e sospensione

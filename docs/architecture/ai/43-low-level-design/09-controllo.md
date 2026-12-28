@@ -31,6 +31,8 @@ Ogni voce riusabile presenta valore comprensibile, tipo, soggetto, scopo, proven
 
 **Inventario e paginazione.** Una domanda esaustiva usa un elenco completo nel perimetro dichiarato, con cursore opaco legato a titolare, filtri, ordinamento e versione. Una pagina parziale dichiara che esistono altre voci. Una revoca invalida il permesso di mostrare le relative voci anche a metà navigazione. Riesaminare il cursore su una vista nuova se il vecchio perimetro non è più valido. Una pagina vuota a causa di un guasto non equivale a «non ricordo niente». L’esportazione, se disponibile, deve rispettare lo stesso controllo sui contenuti e sulle eventuali copie presso altri sistemi.
 
+Il riepilogo delle attività e il Profilo selezionano le versioni settimanali con il [criterio di appartenenza del 46](../../personal-knowledge/46-personal-knowledge-lld/11-gestione.md). Un campo superato non occupa un posto nella pagina. Il controllo della provenienza di una dichiarazione interpretata riguarda il collegamento al turno. Per il ritiro di una fonte seguire il [contratto di consolidamento](../../personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md).
+
 **Durante la pausa** restano accessibili l’ispezione e la rimozione delle preferenze. Mostrare lo stato sospeso e impedire che un intervento amministrativo riattivi la personalizzazione. Le dichiarazioni personali dirette restano soggette ai propri controlli di pertinenza, origine e ritiro. I divieti orari già adottati continuano a vincolare le proposte settimanali.
 
 <a id="c09-14"></a>

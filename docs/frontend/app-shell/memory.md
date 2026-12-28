@@ -88,6 +88,8 @@ Se scrivi «Ricordati che per Inglese preferisco 45 minuti la sera. Questa setti
 
 Un’eccezione «Questa settimana per Inglese preferisco al mattino» cambia solo la fascia fino al lunedì successivo escluso nel fuso dell’eccezione. Nel frattempo modificare la durata di base cambia anche quella ereditata. **Sospendi questa settimana** esclude il singolo campo fino al termine mostrato. Un campo sospeso resta privo di valore applicabile anche se esiste una base. Togliere l’eccezione riattiva l’eventuale base.
 
+Se cambi fuso, la modifica di un’eccezione mantiene la data, l’ora di fine e il fuso che leggi sulla voce. Una nuova sospensione usa la scadenza indicata sul comando. Quando cambia la settimana o entra in vigore una modifica, il Profilo aperto richiede i dati aggiornati anche se nessuno ha salvato altre modifiche. I valori vengono riletti dal server.
+
 Per escludere le preferenze da una singola lettura dell’agenda o da un confronto tra corsi, aggiungi alla domanda [«Ignora le mie preferenze per questa risposta»](../home/chat.md#preferenze-singola-risposta). Le regole salvate restano invariate.
 
 Il comando in chat «Sospendi la memoria» sospende le sintesi e l’uso delle preferenze. Durante la pausa puoi consultare e rimuovere le preferenze, mentre il salvataggio di nuovi valori di preferenza è sospeso. I piani settimanali rispettano i divieti orari già registrati. Le dichiarazioni personali dirette restano disponibili, correggibili e soggette alle proprie esclusioni. «Riattiva memoria» rende nuovamente applicabili le preferenze rimaste valide.
