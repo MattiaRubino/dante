@@ -510,6 +510,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 ## 17 · Preferenze esplicite · REFACTOR
 
+**[Ingresso personale](registro.md#ammissione-turno).** La [regia](../../../apps/backend/src/dante/modules/intelligence/application/turn_graph.py) verifica la partizione diretta e l’istante. La [proiezione](../../../apps/backend/src/dante/modules/intelligence/application/interpretation_routes.py) confronta la vista ricevuta e il turno destinato al proprietario. Il [proprietario](../../../apps/backend/src/dante/modules/memory/owner.py) verifica la fonte ammessa e quella registrata prima di accettare preferenze e orari. La [misura riferita](../../../apps/backend/src/dante/modules/memory/episode_quantities.py) resta un contratto interno.
+
 **[H08 → H09](registro.md#ponte-memoria).** [Ammissione](../../../apps/backend/src/dante/modules/memory/admission.py) ed [esecuzione](../../../apps/backend/src/dante/modules/memory/owner.py) verificano la dichiarazione e la risposta della persona per una sola attività. [Percorso corrente](produttori.md#memoria-b08). La descrizione iniziale sotto rimane la base di confronto.
 
 [H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B08](blocchi.md#b08)

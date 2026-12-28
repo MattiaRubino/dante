@@ -117,6 +117,8 @@ Separare un’identità fisica di versione, un’identità logica dell’oggetto
 
 Per le [dichiarazioni verificate](../../../workstreams/44-implementation-plan/registro.md#fonti-e-usi), il proprietario rilegge la parte ammessa, anche quando il turno contiene un comando. Mantiene distinti il riferimento al turno, la richiesta e il lavoro di adozione. La verifica della fascia e dell’eccezione settimanale richiede la stessa origine della durata. Una modifica riferita a una serie resta legata al tipo e al riferimento nativo risolti. La conferma della sola agenda non autorizza un altro campo personale.
 
+Nella [verifica di ingresso](../../../workstreams/44-implementation-plan/registro.md#ammissione-turno) controllare il turno ammesso prima di isolarne una direttiva. Ricostruire il testo da solo perderebbe la distinzione fra discorso riportato e dichiarazione diretta. La lingua della dichiarazione deve coincidere con quella registrata per quel turno. Una conferma successiva può avere la propria lingua. Vincolarla alla proposta ancora valida. Per una serie verificare anche la sessione dell’adozione. Se due proposte hanno identici atto, tipo e riferimenti letterali, cambiare un’etichetta locale o l’ordine dei riferimenti non le rende distinte. Rifiutare i duplicati, inclusa la ripetizione della stessa ancora nella stessa proposta.
+
 <a id="c09-04"></a>
 
 ## C09-04 · Quando chiedere e come rispondere
