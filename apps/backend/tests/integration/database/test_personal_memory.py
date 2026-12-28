@@ -5039,6 +5039,55 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
             proof = presentation.stored(committed.presentation_state)
             assert bool(proof.period_review) == (not exclude_first or i != 0)
             assert proof.reply_to == event.event_ref
+            saved = await db.scalar(
+                select(Turn.presentation_state).where(Turn.turn_ref == event.turn)
+            )
+            previous = presentation.stored(saved)
+            assert not previous.events
+            assert str(surface) not in (saved or "")
+            assert bool(previous.period_witness) == bool(proof.period_review)
+            if previous.period_witness:
+                assert previous.period_witness.event_ref == event.event_ref
+        if i == 5:
+            from dante.modules.chat import presentation_retention
+
+            # Reopen the last confirmed pair as it was stored by older writers.
+            async with s.factory.begin() as db:
+                original = await db.get(Turn, event.turn)
+                assert original
+                original.presentation_state = previous.model_copy(
+                    update={"period_witness": None, "events": (event,)}
+                ).model_dump_json()
+            async with s.factory.begin() as db:
+                await presentation_retention.sweep(db, 3600)
+                await db.flush()
+                display_state = await db.scalar(
+                    select(Turn.presentation_state).where(Turn.turn_ref == event.turn)
+                )
+                assert presentation.stored(display_state) == previous
+            async with s.factory.begin() as db:
+                await period_choices.clear(db, await locked(db, s.ctx), None)
+                await presentation_retention.sweep(db, 3600)
+                await db.flush()
+                display_state = await db.scalar(
+                    select(Turn.presentation_state).where(Turn.turn_ref == event.turn)
+                )
+                assert presentation.stored(display_state) == previous.model_copy(
+                    update={"period_witness": None}
+                )
+                await db.rollback()
+            async with s.factory.begin() as db:
+                with patch.object(presentation_retention, "datetime", wraps=datetime) as clock:
+                    clock.now.return_value = now + 91 * DAY
+                    await presentation_retention.sweep(db, 3600)
+                await db.flush()
+                display_state = await db.scalar(
+                    select(Turn.presentation_state).where(Turn.turn_ref == event.turn)
+                )
+                assert presentation.stored(display_state) == previous.model_copy(
+                    update={"period_witness": None}
+                )
+                await db.rollback()
 
     from dante.platform.database.mappings.chat import MemoryPeriodWorkRow as Work
 
@@ -5165,7 +5214,16 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
     # An intact display receipt cannot repair a different or incomplete slot.
     import json
 
-    for tamper in ("end", "start", "steps", "page", "flag", "state"):
+    for tamper in (
+        "end",
+        "start",
+        "steps",
+        "page",
+        "flag",
+        "state",
+        "retired_page",
+        "lost_witness",
+    ):
         async with s.factory.begin() as db:
             prior = await db.get(Turn, event.turn)
             assert prior
@@ -5178,6 +5236,17 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
                 witness = presentation.stored(prior.presentation_state)
                 prior.presentation_state = witness.model_copy(
                     update={"events": (event.model_copy(update={"page_ref": uuid7()}),)}
+                ).model_dump_json()
+            elif tamper in {"retired_page", "lost_witness"}:
+                stored = presentation.stored(prior.presentation_state)
+                assert stored.period_witness
+                changed = (
+                    stored.period_witness.model_copy(update={"page_ref": uuid7()})
+                    if tamper == "retired_page"
+                    else None
+                )
+                prior.presentation_state = stored.model_copy(
+                    update={"period_witness": changed}
                 ).model_dump_json()
             elif tamper == "steps":
                 other["steps"].append(step)
@@ -5214,7 +5283,7 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
             await db.refresh(prior, ["presentation_state"])
             record = presentation.stored(prior.presentation_state)
             prior.presentation_state = record.model_copy(
-                update={"events": events}
+                update={"events": events, "period_witness": None}
             ).model_dump_json()
             await db.flush()
             assert not await period_choices.suggestions(

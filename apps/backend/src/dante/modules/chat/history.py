@@ -35,6 +35,7 @@ from . import (
     personal,
     preferences,
     presentation,
+    presentation_retention,
     protected_content,
     series_reason,
     summaries,
@@ -701,6 +702,8 @@ async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
         raise problem("conflict")
     if m.action == "rename" and protected_content.excluded(m.title):
         raise problem("protected_content", 422)
+    if m.action != "delete":
+        await presentation_retention.supersede(db, c, archive=m.action == "archive")
     c.revision += 1
     if m.action == "rename":
         if not m.title:

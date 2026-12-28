@@ -248,6 +248,10 @@ CROSS JOIN LATERAL (SELECT CAST(t.timeline_action AS jsonb) AS result,
 CROSS JOIN LATERAL (
     SELECT jsonb_agg(e)->0 AS item
     FROM jsonb_array_elements(CASE
+        WHEN CAST(p.presentation_state AS jsonb)->>'period_witness' IS NOT NULL
+        THEN CASE WHEN COALESCE(CAST(p.presentation_state AS jsonb)->'events','[]'::jsonb)='[]'::jsonb
+                  THEN jsonb_build_array(CAST(p.presentation_state AS jsonb)->'period_witness')
+                  ELSE '[]'::jsonb END
         WHEN jsonb_typeof(CAST(p.presentation_state AS jsonb)->'events')='array'
         THEN CAST(p.presentation_state AS jsonb)->'events' ELSE '[]' END) e
     WHERE e->>'event_ref'=proof->>'reply_to'
@@ -472,7 +476,8 @@ async def retire_checks(
 async def clear(db: AsyncSession, owner: Owner, target: UUID | None) -> None:
     await retire_checks(db, owner.account_ref, target=target)
     # Release the review link only. The original conversation, calendar,
-    # presentation proof and the other groups keep their own lifecycles.
+    # and other groups remain. Removing this link immediately prevents
+    # reuse. The next presentation sweep also drops the detached witness.
     await db.execute(
         text("""
         UPDATE dante.chat_turn t

@@ -30,6 +30,19 @@ from .preference_reason import Proof as PreferenceProof
 from .series_reason import Proof as SlotProof
 
 
+class PeriodWitness(BaseModel):
+    """Independent T2 evidence. No surface or interactive presentation authority."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    id: UUID
+    turn: UUID
+    view: UUID
+    revision: int = Field(strict=True, gt=0)
+    page_ref: UUID
+    ordered_options: tuple[UUID, UUID]
+    event_ref: UUID
+
+
 class Record(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     version: Literal[1] = 1
@@ -62,28 +75,32 @@ class Record(BaseModel):
     # Branch-local evidence only, never raw text or instructions.
     lists: tuple[UUID, ...] | None = None
     events: tuple[PresentationV1, ...] = ()
+    period_witness: PeriodWitness | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 def stored(value: str | None) -> Record:
     return Record.model_validate_json(value) if value is not None else Record()
 
 
+def course_view(
+    chat: UUID, turn: UUID, surface: UUID, session: UUID, page: str, answer: str | None
+) -> UUID:
+    return uuid5(chat, repr(("course/v1", turn, surface, session, page, answer)))
+
+
 def course_manifest(
     conversation: Conversation, turn: Turn, ctx: DanteContext, surface: UUID, page: CoursePage
 ) -> PresentationV1:
     options = [uuid5(turn.turn_ref, str(option.subject)) for option in page.options]
-    view = uuid5(
+    view = course_view(
         conversation.chat_ref,
-        repr(
-            (
-                "course/v1",
-                turn.turn_ref,
-                surface,
-                ctx.principal.auth_session_ref,
-                page.model_dump_json(),
-                turn.answer,
-            )
-        ),
+        turn.turn_ref,
+        surface,
+        ctx.principal.auth_session_ref,
+        page.model_dump_json(),
+        turn.answer,
     )
     ref = uuid5(view, "whole-page/v1")
     return PresentationV1(

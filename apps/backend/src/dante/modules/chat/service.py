@@ -85,6 +85,7 @@ from . import (
     preference_reason,
     preferences,
     presentation,
+    presentation_retention,
     protected_content,
     protected_intake,
     series_preference,
@@ -1575,6 +1576,10 @@ async def admit(
         charge=cost,
     )
     if c.head_ref is not None:
+        if view and (not parent or parent.turn_ref != c.head_ref or parent.timeline_action):
+            await presentation_retention.supersede(
+                db, c, selected=q.presentation_ref if period_review else None
+            )
         c.revision += 1
     c.head_ref = row.turn_ref
     c.updated_at = now

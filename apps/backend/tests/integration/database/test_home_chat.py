@@ -11,6 +11,7 @@ from uuid import UUID, uuid4, uuid7
 import psycopg
 import pytest
 from sqlalchemy import select
+from tests.integration.database.watch_support import Scenario
 from tooling.ai_lab.dispatch import strategy
 from tooling.ai_lab.routes import candidate, tariff
 
@@ -3037,6 +3038,8 @@ async def test_display_receipt_rechecks_the_locked_revision(
             assert conversation
             event = presentation.manifest(conversation, turn, s.ctx, surface)
             assert event
+            async with s.factory.begin() as witnessed:
+                await presentation.acknowledge(witnessed, s.ctx, 3600, event)
             async with s.factory.begin() as writer:
                 await change(
                     writer,
@@ -3057,6 +3060,67 @@ async def test_display_receipt_rechecks_the_locked_revision(
                 select(Turn.presentation_state).where(Turn.turn_ref == response.turn)
             )
             assert not presentation.stored(state).events
+
+
+async def _retire_second_session(
+    s: Scenario, head: UUID, monkeypatch: pytest.MonkeyPatch, *, expired: bool
+) -> None:
+    from dataclasses import replace
+
+    from dante.modules.chat import presentation, presentation_retention
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    # A session sharing the same page and owner expires independently.
+    second = replace(s.ctx, principal=replace(s.ctx.principal, auth_session_ref=uuid7()))
+    sid = second.principal.auth_session_ref
+    with s.admin() as conn:
+        conn.execute(
+            """INSERT INTO dante.auth_session(
+            auth_session_ref,account_ref,secret_verifier,created_at,authenticated_at,
+            recent_auth_at,last_user_activity_at,expires_at)
+            SELECT %s,account_ref,%s,created_at,authenticated_at,recent_auth_at,
+            last_user_activity_at,expires_at FROM dante.auth_session
+            WHERE auth_session_ref=%s""",
+            (sid, secrets.token_bytes(32), s.ctx.principal.auth_session_ref),
+        )
+    async with s.factory.begin() as db:
+        turn = await db.get(Turn, head)
+        assert turn
+        conversation = await db.get(ChatConversationRow, turn.chat_ref)
+        assert conversation
+        other = presentation.manifest(conversation, turn, second, uuid7())
+        assert other
+        await presentation.acknowledge(db, second, 3600, other)
+    async with s.factory.begin() as db:
+        await presentation_retention.sweep(db, 3600)
+        await db.flush()
+        receipts = presentation.stored(
+            await db.scalar(select(Turn.presentation_state).where(Turn.turn_ref == head))
+        )
+        assert len(receipts.events) == 2
+        assert receipts.events[-1] == other
+    with s.admin() as conn:
+        conn.execute(
+            """UPDATE dante.auth_session SET created_at=now()-interval '3 hours',
+        authenticated_at=now()-interval '3 hours',recent_auth_at=now()-interval '3 hours',
+        last_user_activity_at=now()-interval '2 hours',
+        expires_at=CASE WHEN %s THEN now()-interval '1 hour' ELSE expires_at END
+        WHERE auth_session_ref=%s""",
+            (expired, sid),
+        )
+    async with s.factory.begin() as db:
+        with monkeypatch.context() as mp:
+            mp.setattr(presentation_retention, "_PAGE", 1)
+            cursor = None
+            while True:
+                cursor = await presentation_retention.sweep(db, 86400 if expired else 3600, cursor)
+                if cursor is None:
+                    break
+        await db.flush()
+        remaining = presentation.stored(
+            await db.scalar(select(Turn.presentation_state).where(Turn.turn_ref == head))
+        )
+        assert remaining.events == receipts.events[:1]
 
 
 @pytest.mark.asyncio
@@ -3115,6 +3179,8 @@ async def test_reordered_views_repeat_only_a_verified_common_scope(
             assert (message.index("acustica") < message.index("saldatura")) is (index == 0)
             event = page["presentation"]
             assert (await device.post("chat/presented", json=event)).status_code == 204
+            if index == 0 and not separate_days:
+                await _retire_second_session(s, head, monkeypatch, expired=it)
             if index == 0:
                 device.headers["X-Dante-Time-Zone"] = "Europe/London"
                 shifted = (await device.post("chat/window", json={"id": str(key)})).json()
@@ -3153,6 +3219,25 @@ async def test_reordered_views_repeat_only_a_verified_common_scope(
             )
             assert presentation.stored(state).period_review is None
             assert not await db.scalar(select(ChatAttemptRow))
+            current = await db.get(Turn, UUID(response.json()["turn"]))
+            assert current
+            from dante.platform.database.mappings.chat import ChatConversationRow
+
+            chat = await db.get(ChatConversationRow, current.chat_ref)
+            assert chat
+            await change(
+                db,
+                s.ctx.principal.account_ref,
+                ChatChange(id=key, action="archive", revision=chat.revision, turn=current.turn_ref),
+            )
+        async with s.factory.begin() as db:
+            pages = (
+                await db.scalars(
+                    select(Turn.presentation_state).where(Turn.chat_ref == current.chat_ref)
+                )
+            ).all()
+            assert len(pages) == 3
+            assert not any(presentation.stored(page).events for page in pages)
 
 
 @pytest.mark.asyncio
@@ -3789,6 +3874,12 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             assert result.json()["timeline_changed"]
             replay = await client.post("send", json=choice, headers=phone)
             assert replay.json() == result.json()
+            async with runtime.session_factory.begin() as db:
+                saved = await db.scalar(
+                    select(Turn.presentation_state).where(Turn.turn_ref == UUID(turn))
+                )
+                assert not presentation.stored(saved).events
+                assert str(event["surface_ref"]) not in (saved or "")
             changed = {**choice, "presentation_ref": alternative["event_ref"]}
             assert (await client.post("send", json=changed, headers=browser)).status_code == 409
             assert (await client.post("presented", json=event, headers=phone)).status_code == 409
@@ -5063,3 +5154,111 @@ async def test_current_turn_revision_fences_dispatch_and_publication(
                 await run(field, during)
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_display_retirement_respects_sessions_locks_and_rollback(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.chat import presentation, presentation_retention
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    async with owner_scene(migrated_database, monkeypatch) as s:
+        request = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question="Organizza dal 2090-03-07 per 2 giorni dalle 9 alle 12: Ceramica 45 minuti, Lettura 60 minuti",
+        )
+        async with s.factory.begin() as db:
+            response, job = await admit(
+                db, s.ctx.principal, request, 3600, identity=s.ctx, surface=uuid7()
+            )
+            assert not job
+            assert response.turn
+            row = await db.get(Turn, response.turn)
+            assert row
+            convo = await db.get(ChatConversationRow, row.chat_ref)
+            assert convo
+            event = presentation.manifest(convo, row, s.ctx, uuid7())
+            assert event
+            await presentation.acknowledge(db, s.ctx, 3600, event)
+            before = (
+                row.question,
+                row.answer,
+                row.timeline_action,
+                convo.revision,
+                convo.updated_at,
+            )
+            ref = row.turn_ref
+            cid = row.chat_ref
+
+        async def verify(*, present: bool) -> None:
+            async with s.factory.begin() as db:
+                turn = await db.get(Turn, ref)
+                chat = await db.get(ChatConversationRow, cid)
+                assert chat
+                assert turn
+                assert (
+                    turn.question,
+                    turn.answer,
+                    turn.timeline_action,
+                    chat.revision,
+                    chat.updated_at,
+                ) == before
+                await db.refresh(turn, ["presentation_state"])
+                state = presentation.stored(turn.presentation_state)
+                assert state.events == ((event,) if present else ())
+                assert state.period_witness is None
+
+        async with s.factory.begin() as db:
+            await presentation_retention.sweep(db, 3600)
+        await verify(present=True)
+        async with s.factory.begin() as db:
+            await change(
+                db,
+                s.ctx.principal.account_ref,
+                ChatChange(id=request.id, action="pin", turn=ref, revision=before[3]),
+            )
+            await db.rollback()
+        await verify(present=True)
+        # One malformed legacy payload or newer unknown record must not
+        # prevent another conversation's expiry on the same scan.
+        async with s.factory.begin() as db:
+            for broken in ("{", '{"events":[{}]}'):
+                extra, _ = await admit(
+                    db,
+                    s.ctx.principal,
+                    request.model_copy(update={"id": uuid7(), "request": uuid7()}),
+                    3600,
+                    identity=s.ctx,
+                    surface=uuid7(),
+                )
+                assert extra.turn
+                old = await db.get(Turn, extra.turn)
+                assert old
+                old.presentation_state = broken
+        with s.admin() as conn:
+            conn.execute(
+                "UPDATE dante.auth_session SET revoked_at=now(),revocation_reason_code='logout' WHERE auth_session_ref=%s",
+                (s.ctx.principal.auth_session_ref,),
+            )
+        async with s.factory.begin() as locked:
+            assert await locked.get(ChatConversationRow, cid, with_for_update=True)
+            async with asyncio.timeout(5), s.factory.begin() as worker:
+                await presentation_retention.sweep(worker, 3600)
+        await verify(present=True)
+        async with asyncio.timeout(10), presentation_retention.running(s.factory, 3600):
+            while True:
+                async with s.factory.begin() as db:
+                    if not presentation.stored(
+                        await db.scalar(select(Turn.presentation_state).where(Turn.turn_ref == ref))
+                    ).events:
+                        break
+                await asyncio.sleep(0.02)
+        await verify(present=False)
+        for _ in range(2):
+            async with s.factory.begin() as db:
+                await presentation_retention.sweep(db, 3600)
+            await verify(present=False)
