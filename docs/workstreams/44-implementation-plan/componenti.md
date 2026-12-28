@@ -534,6 +534,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 ## 18 · Memoria B+C e ritiro · NEW
 
+[Riuso e motivi](registro.md#riuso-motivi) collega il controllo delle famiglie in `memory/declarations.py`, il confronto privato in `chat/adaptation.py`, la verifica dei campi in `memory/targets.py` e `memory/rules.py` e il ritiro delle proiezioni in `memory/source_derivations.py`. Il calendario verifica separatamente l’esperienza tecnica in `integrations/effects.py`. La proposta di fascia in `memory/period_choices.py` richiede sempre l’adozione esplicita.
+
 **[Continuità del recupero](registro.md#recupero-personale).** `memory/evidence.py` ricontrolla la sequenza durante la lettura del manifesto e ricostruisce le origini per gruppi di bersagli. `memory/owner.py` riconosce i formati storici. Il controllo comune è richiesto anche da `memory/recovery.py` e `chat/retrieval.py`. Per V02 `chat/availability.py` conserva la provenienza dell’offerta. `watches/panel.py` la verifica sia in elenco sia alla conferma. La decisione sull’incarico e il recupero della ricevuta restano ai rispettivi proprietari.
 
 **[Regole civili e provenienza](registro.md#regole-civili).** `memory/targets.py` seleziona le disposizioni visibili prima di paginare. `memory/owner.py` verifica il campo e il termine originale. `access/ui/memory-settings.tsx` distingue la scadenza della voce dal termine di una nuova sospensione. `access/application/memory.ts` rilegge alla transizione. `memory/evidence.py` confronta il tentativo registrato con le identità storiche di `intelligence/home_gateway.py` e la prova di adozione. Nessun recupero dal fornitore durante la lettura.
