@@ -33,7 +33,7 @@ _PERIOD: dict[str, Period] = {
     "afternoons": "afternoon",
     "evenings": "evening",
 }
-_NAME = r"[^\n,;!?]{1,160}?"
+_NAME = forms.NAME
 _TITLE = f"({_NAME})"
 _CANCEL = re.compile(
     r"(?:annulla (?:il )?cambio (?:di )?(durata|fascia(?: oraria)?) per |cancel (?:the )?(duration|time of day) change for )"
@@ -66,23 +66,11 @@ def starts_on(token: str, accepted: datetime, zone: str) -> datetime | None:
         return None
 
 
-_HEADER = (
-    r"(?:(?:ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
-    rf"(?:(?P<week>{forms.VALIDITY})[, ]+)?(?:per |for )"
-    rf"(?P<title>{_NAME})[, ]+"
-    r"(?P<attitude>preferisco|i prefer|i always prefer|vorrei|la mia preferenza è|my preference is) (?:sempre )?"
-)
-_AMOUNT = rf"{forms.BLOCK}(?P<amount>{forms.AMOUNT})"
-_TIME = "(?P<period>" + "|".join(_PERIOD) + ")"
-_END = rf"(?:,? (?P<last>{forms.VALIDITY}))?"
-# Consume a complete statement. Both orders produce the same named evidence.
-_ORDERS = forms.preference_orders(_AMOUNT, _TIME)
-_DECLARATIONS = tuple(re.compile(_HEADER + order + _END) for order in _ORDERS)
-_EXCEPTIONS = forms.weekly_exceptions(_AMOUNT, _TIME)
+_EXCEPTIONS = forms.weekly_exceptions(forms.NATIVE_AMOUNT, forms.NATIVE_TIME)
 _ACTIVITY_DURATION = re.compile(
     rf"(?P<week>{forms.DATE})[, ]+(?P<attitude>preferisco(?= (?:studiare|fare) )|i prefer(?= (?:studying|doing) )) "
     rf"(?:studiare|fare|studying|doing) (?P<title>{_NAME}) "
-    rf"(?:per|for) {_AMOUNT}"
+    rf"(?:per|for) {forms.NATIVE_AMOUNT}"
 )
 YES = {
     "sì",
@@ -178,11 +166,8 @@ def _minutes(match: re.Match[str]) -> int | None:
     amount = match["amount"]
     if not amount:
         return None
-    if amount[0].isdigit():
-        return int(amount.split()[0])
-    if amount in {"un minuto", "one minute"}:
-        return 1
-    return 30 if amount.startswith(("mezz", "half")) else 60
+    # Zero is rejected by every caller. It must not be treated as an omitted field.
+    return forms.duration(amount) or 0
 
 
 def _parse(text: str) -> tuple[Choice, re.Match[str], re.Match[str] | None] | None:
@@ -205,10 +190,15 @@ def _parse(text: str) -> tuple[Choice, re.Match[str], re.Match[str] | None] | No
     if not rest and (timed := _ACTIVITY_DURATION.fullmatch(first)):
         title = timed["title"]
         minutes = _minutes(timed)
-        if qualified(title) or minutes is None or not 1 <= minutes <= 1440:
+        if (
+            qualified(title)
+            or forms.scope_in_name(title)
+            or minutes is None
+            or not 1 <= minutes <= 1440
+        ):
             return None
         return Choice(title.strip(), minutes, None, False, date_phrase=timed["week"]), timed, None
-    m = next((match for rule in _DECLARATIONS if (match := rule.fullmatch(first))), None)
+    m = forms.native_match(first)
     if not m:
         return None
     week, title, period, last = m.group("week", "title", "period", "last")
@@ -287,17 +277,17 @@ class SeriesName:
     pointing: bool = False
 
 
-_SERIES = re.compile(
-    r"(?:(?:questa|questo|la|this|the) |l')?(serie|series|routine|evento ricorrente|recurring event)(?: (.+))?"
-)
-_START = re.compile(
-    r"(?:(.+) )?(?:(?:iniziat[ao]|partit[ao]) (?:il |dal )?|dal |del |starting (?:on )?|started (?:on )?|from )(\d{4}-\d\d-\d\d)"
-)
+_SERIES_HINT = re.compile(rf"\b(?:{forms.SERIES_KIND})\b")
+
+
+def mentions_series(value: str) -> bool:
+    """A hint for non-disclosure only. Never resolves a personal subject."""
+    return bool(_SERIES_HINT.search(normalized(value)))
 
 
 def series_name(value: str) -> SeriesName | None:
     """A reserved series marker cannot fall back to an Activity, even with no title."""
-    matched = _SERIES.fullmatch(normalized(value))
+    matched = forms.SERIES.fullmatch(normalized(value))
     if not matched:
         return None
     noun, title = matched.groups()
@@ -309,7 +299,7 @@ def series_name(value: str) -> SeriesName | None:
         else None
     )
     start = None
-    if title and (dated := _START.fullmatch(title)):
+    if title and (dated := forms.SERIES_START.fullmatch(title)):
         title = dated[1]
         try:
             start = date.fromisoformat(dated[2])
@@ -329,8 +319,10 @@ def activity_name(title: str) -> str | None:
 
 
 def detail_minutes(value: str) -> int | None:
-    match = re.fullmatch(r"([0-9]{1,4})(?: *(?:minuti|min|minutes))?\.?", value.strip(), re.I)
-    return int(match[1]) if match and 1 <= int(match[1]) <= 1440 else None
+    value = value.strip().removesuffix(".").rstrip()
+    if re.fullmatch(r"[0-9]{1,4}", value):
+        return int(value) if 1 <= int(value) <= 1440 else None
+    return forms.duration(value)
 
 
 _ONLY_DATE = re.compile(r"(?:(?:il|dal|del|on|from) )?([0-9]{4}-[0-9]{2}-[0-9]{2})")

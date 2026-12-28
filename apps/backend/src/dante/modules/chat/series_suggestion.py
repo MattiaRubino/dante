@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application import preference_language as forms
 from dante.modules.intelligence.application.change_intent import as_day
 from dante.modules.intelligence.application.timeline_intent import qualified
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
@@ -16,6 +17,7 @@ from dante.modules.memory import targets
 from dante.modules.memory.admission import (
     SeriesName,
     detail_minutes,
+    mentions_series,
     narrow_series,
     normalized,
     series_name,
@@ -35,12 +37,15 @@ from .preferences import Reply, literal, series_question
 from .projection import interval_text
 from .series_reason import Proof
 
-_DURATION = r"(\d{1,4}) (?:minuti|minutes|min)"
-_PREFIX = (
+_DURATION = rf"({forms.AMOUNT})"
+_HEADER = (
     r"(?:quando (?:posso|potrei|potremmo)|when (?:can|could) (?:i|we)) "
     r"(?:aggiungere|inserire|pianificare|programmare|add|schedule|plan) "
     r"(?:(?:una|un'altra|a|another|an extra) )?(?:sessione|occorrenza|session|occurrence)"
-    rf"(?: (?:da|di|for) {_DURATION})? "
+    r"\b"
+)
+_PREFIX = (
+    _HEADER + rf"(?: (?:da|di|for) {_DURATION})? "
     r"(?:della |dell'|del |per |of |for |to )?"
 )
 _REQUEST = re.compile(
@@ -56,8 +61,8 @@ _REQUEST = re.compile(
 def addressed(source: Intake) -> bool:
     """Keep incomplete or inconsistent requests for a private series local."""
     text = normalized(source.text)
-    start = re.match(_PREFIX, text)
-    return bool(start and series_name(text[start.end() :]))
+    start = re.match(_HEADER, text)
+    return bool(start and mentions_series(text[start.end() :]))
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,9 +84,15 @@ def recognize(
     subject = series_name(title)
     if not subject or not subject.title or subject.invalid or qualified(title):
         return None
-    lengths = [int(x) for x in (before, middle, last) if x]
-    if len(lengths) > 1 or (lengths and not 1 <= lengths[0] <= 1440):
+    if forms.unresolved_length(subject.title):
         return None
+    lengths: list[int] = []
+    for token in (before, middle, last):
+        if token is not None:
+            duration = forms.duration(token)
+            if lengths or duration is None:
+                return None
+            lengths.append(duration)
     if prior and (amount := detail_minutes(source.text)):
         if lengths:
             return None

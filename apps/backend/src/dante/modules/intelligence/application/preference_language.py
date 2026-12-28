@@ -2,6 +2,8 @@
 
 import re
 
+from . import duration_language as lengths
+
 DAYS = (
     "lunedì",
     "martedì",
@@ -25,7 +27,45 @@ DATE = (
 )
 
 BLOCK = r"(?:blocchi da |blocks of |sessioni da |sessions of )?"
-AMOUNT = r"(?:\d{1,4} (?:minuti|min|minutes)|1 (?:minuto|minute)|un minuto|one minute|mezz['\u2019]ora|half an hour|un['\u2019]ora|an hour)"
+AMOUNT = lengths.AMOUNT
+_DURATION = re.compile(rf"{BLOCK}(?P<value>{AMOUNT})", re.I)
+# A single m outside an explicitly timed context can also mean metres.
+_METRES = re.compile(r"[0-9]+ *m", re.I)
+
+
+def duration(literal: str) -> int | None:
+    match = _DURATION.fullmatch(literal)
+    if not match or _METRES.fullmatch(match["value"]):
+        return None
+    try:
+        result = lengths.minutes(match["value"])
+    except ValueError:
+        return None
+    return result if 1 <= result <= 1440 else None
+
+
+# A failed duration parse between two connectors cannot become a title.
+# A final bare number can be a genuine title only when its role is explicit.
+_UNRESOLVED = re.compile(
+    r"\b(?:minut[io]|minutes?|hours?|ore|ora|min) +(?:per|for)\b|"
+    r"\b(?:per|for|da|di) +(?:\w+ +){0,4}(?:minut[io]|minutes?|hours?|ore|ora|min)$|"
+    r"\b[0-9]+ *(?:minut[io]|minutes?|hours?|ore|ora|min|h|m)\b|"
+    r"^[0-9]+(?: *[mh])? +(?:per|for)\b|"
+    r"\b(?:per|for|da|di) +[0-9]+(?: *[mh])?$",
+    re.I,
+)
+
+
+_IN_TITLE = re.compile(rf"\b{AMOUNT}\b", re.I)
+
+
+def unresolved_length(text: str) -> bool:
+    # The lexical shape alone also matches titles such as "Happy Hours".
+    return bool(_UNRESOLVED.search(text)) or any(
+        duration(match[0]) is not None for match in _IN_TITLE.finditer(text)
+    )
+
+
 VALIDITY = r"(?:questa settimana|this week|" + DATE + ")"
 ATTITUDE = r"preferisco|i (?:always )?prefer|la mia preferenza è|my preference is"
 _WEEK = r"(?P<validity>questa settimana(?: però| invece)?|this week(?: however| instead)?)"
@@ -51,3 +91,47 @@ def weekly_exceptions(amount: str, period: str) -> tuple[re.Pattern[str], ...]:
             rf"{_ATTITUDE} +{values},? +{_WEEK}",
         )
     )
+
+
+NAME = r"[^\n,;!?]{1,160}?"
+PERIOD = r"al mattino|la mattina|di mattina|nel pomeriggio|il pomeriggio|al pomeriggio|la sera|di sera|in the (?:morning|afternoon|evening)|mornings|afternoons|evenings"
+SERIES_KIND = r"serie|series|routine|evento ricorrente|recurring event"
+SERIES = re.compile(rf"(?:(?:questa|questo|la|this|the) |l')?({SERIES_KIND})(?: (.+))?")
+SERIES_START = re.compile(
+    r"(?:(.+) )?(?:(?:iniziat[ao]|partit[ao]) (?:il |dal )?|dal |del |starting (?:on )?|started (?:on )?|from )(\d{4}-\d\d-\d\d)"
+)
+
+
+_SCOPE = re.compile(rf"\b{VALIDITY}\b", re.I)
+
+
+def scope_in_name(name: str) -> re.Match[str] | None:
+    """A dated series selector identifies an object, not the rule's validity."""
+    scope = _SCOPE.search(name)
+    if scope and scope.end() == len(name):
+        series = SERIES.fullmatch(name.lower().replace("\u2019", "'"))
+        if series and series[2] and SERIES_START.fullmatch(series[2]):
+            return None
+    return scope
+
+
+_HEADER = (
+    r"(?:(?:ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
+    rf"(?:(?P<week>{VALIDITY})[, ]+)?(?:per (?!quanto riguarda )|for )"
+    rf"(?P<title>{NAME})[, ]+"
+    r"(?P<attitude>preferisco|i prefer|i always prefer|vorrei|la mia preferenza è|my preference is) (?:sempre )?"
+)
+NATIVE_AMOUNT = rf"{BLOCK}(?P<amount>{AMOUNT})"
+NATIVE_TIME = "(?P<period>" + PERIOD + ")"
+_END = rf"(?:,? (?P<last>{VALIDITY}))?"
+# Consume a complete statement. Both orders produce the same named evidence.
+_ORDERS = preference_orders(NATIVE_AMOUNT, NATIVE_TIME)
+DECLARATIONS = tuple(re.compile(_HEADER + order + _END) for order in _ORDERS)
+
+
+def native_match(text: str) -> re.Match[str] | None:
+    """Match the entire normalized base. The owner still verifies its meaning."""
+    match = next((match for rule in DECLARATIONS if (match := rule.fullmatch(text))), None)
+    if match and not scope_in_name(match["title"]):
+        return match
+    return None

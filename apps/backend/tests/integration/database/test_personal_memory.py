@@ -8011,6 +8011,45 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
     )
     profile = await view(s, at=datetime.now(UTC))
     await stale_subject()
+    # An explicit length replaces only the proposed slot's default duration.
+    for locale, request_text in (
+        (
+            "it",
+            f"Quando potrei aggiungere una sessione da un\u2019ora e un quarto della serie {title} il 2090-03-08?",
+        ),
+        (
+            "en",
+            f"When can I schedule another session for the series {title} for one hour and fifteen minutes on 2090-03-08?",
+        ),
+        (
+            "it",
+            f"Quando potrei aggiungere una sessione della serie {title} il 2090-03-08 per 1h15min?",
+        ),
+    ):
+        command = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question=request_text,
+            language="en" if locale == "en" else "it",
+        )
+        async with s.factory.begin() as db:
+            slot_receipt, pending_job = await admit(
+                db, s.ctx.principal, command, 3600, identity=s.ctx
+            )
+            assert not pending_job
+            assert not slot_receipt.timeline_changed
+            assert slot_receipt.turn
+            proposed = await db.get(Turn, slot_receipt.turn)
+            assert proposed
+            assert "18:23\u201319:38" in (proposed.answer or "")
+            assert "75 min" in (proposed.answer or "")
+            assert not proposed.timeline_action
+        async with s.factory.begin() as db:
+            assert await admit(db, s.ctx.principal, command, 3600, identity=s.ctx) == (
+                slot_receipt,
+                None,
+            )
+        assert await view(s, at=datetime.now(UTC)) == profile
     for language, phrase, end, expected_minutes in (
         (
             "it",
@@ -8196,7 +8235,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
         prompt = await db.get(Turn, ask)
         assert prompt
         assert prompt.answer == "Quanti minuti consecutivi ti servono?"
-    result = await _save_time(s, "28 minuti", chat, ask)
+    result = await _save_time(s, "ventotto minuti" if event else "28 minuti", chat, ask)
     async with s.factory.begin() as db:
         slot = await db.get(Turn, result)
         assert slot

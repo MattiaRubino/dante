@@ -1342,6 +1342,9 @@ async def test_structured_delivery(
         ),
     }
     query, kind, roles = queries.get(case, queries["memory"])
+    adjacent_scope = case == "natural-scope"
+    if adjacent_scope:
+        case = "weekly"
     scoped = case in {"weekly", "future"}
     scope = ""
     if scoped:
@@ -1460,6 +1463,31 @@ async def test_structured_delivery(
         )
         kind = Profile.MOVE
         roles = "move one_occurrence target new_start"
+    elif adjacent_scope:
+        query = (
+            f"For Ceramica {scope} I  prefer three quarters of an hour in the evening"
+            if en
+            else f"Per Ceramica {scope} preferisco tre quarti d'ora la sera"
+        )
+        roles = "target validity attitude duration period"
+    elif case == "natural-order":
+        case = "memory"
+        query = (
+            "For Design (UX/UI), in the evening I prefer three quarters of an hour"
+            if en
+            else "Per Progetto (UX/UI), la sera preferisco tre quarti d\u2019ora"
+        )
+        kind = Profile.MEMORY
+        roles = "target period attitude duration"
+    elif case == "natural-length":
+        case = "memory"
+        query = (
+            "Regarding Ceramica, I prefer one hour and twenty-seven minutes in the evening"
+            if en
+            else "Quanto a Ceramica, preferisco un\u2019ora e ventisette minuti la sera"
+        )
+        kind = Profile.MEMORY
+        roles = "target attitude duration period"
     elif case == "natural-preference":
         case = "memory"
         query = (
@@ -1672,8 +1700,25 @@ async def test_structured_delivery(
             conn.execute("INSERT INTO dante.activity VALUES (%s)", (target,))
             conn.execute(
                 "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,%s,now())",
-                (target, scene.ctx.self_person_ref, "Ceramica"),
+                (
+                    target,
+                    scene.ctx.self_person_ref,
+                    ("Design (UX/UI)" if en else "Progetto (UX/UI)")
+                    if "natural-order" in structured_mode
+                    else "Ceramica",
+                ),
             )
+            if adjacent_scope:
+                other_target = uuid7()
+                conn.execute("INSERT INTO dante.activity VALUES (%s)", (other_target,))
+                conn.execute(
+                    "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,%s,now())",
+                    (
+                        other_target,
+                        scene.ctx.self_person_ref,
+                        f"Ceramica {scope}",
+                    ),
+                )
 
     async def exchange(packet: ChatRequest) -> ChatResponse:
         body = (
@@ -1683,6 +1728,14 @@ async def test_structured_delivery(
         )
         assert not packets
         assert packet.composition == manifest.digest
+        if adjacent_scope:
+            assert scope.casefold() not in packet.messages[-1].content.casefold()
+        if (
+            adjacent_scope
+            or "natural-length" in structured_mode
+            or "natural-order" in structured_mode
+        ):
+            assert "hour" not in packet.messages[-1].content
         assert body["tools"] == []
         assert body["store"] is False
         assert "text" in body
@@ -1697,6 +1750,12 @@ async def test_structured_delivery(
                 "45",
                 "30 minuti",
                 "30 minutes",
+                "ventisette",
+                "twenty-seven",
+                "UX/UI",
+                "quarter",
+                "quarti",
+                "un\u2019ora",
                 "pranzo",
                 "martedì",
                 "lunch",
@@ -2250,7 +2309,11 @@ async def test_structured_delivery(
                 assert entry.target == target
                 assert after.generation == before.generation + 1
                 assert {f.dimension: f.minutes or f.period for f in entry.fields} == {
-                    "minutes": 30 if revising else 45,
+                    "minutes": 30
+                    if revising
+                    else 87
+                    if "natural-length" in structured_mode
+                    else 45,
                     "period": "morning" if revising else "evening",
                 }
                 if revising:
@@ -2260,6 +2323,16 @@ async def test_structured_delivery(
                 assert len(entry.fields) == 2
                 for field in entry.fields:
                     assert field.weekly == (case == "weekly")
+                    if field.weekly:
+                        from datetime import timedelta
+                        from zoneinfo import ZoneInfo
+
+                        from dante.platform.time import local_day_utc_bounds
+
+                        zone_id = scene.ctx.effective_zone_id
+                        accepted_day = row.created_at.astimezone(ZoneInfo(zone_id)).date()
+                        monday = accepted_day + timedelta(days=7 - accepted_day.weekday())
+                        assert field.until == local_day_utc_bounds(monday, zone_id)[0]
                     assert field.pending == (case == "future")
                     assert field.effective == (case != "future")
                     if case == "future":

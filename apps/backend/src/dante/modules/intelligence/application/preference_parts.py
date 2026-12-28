@@ -15,7 +15,7 @@ from .timeline_intent import qualified
 _ORDER = r"ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update"
 _ATTITUDE = forms.ATTITUDE
 _AMOUNT = forms.BLOCK + forms.AMOUNT
-_PERIOD = r"al mattino|la mattina|di mattina|nel pomeriggio|il pomeriggio|al pomeriggio|la sera|di sera|in the (?:morning|afternoon|evening)|mornings|afternoons|evenings"
+_PERIOD = forms.PERIOD
 _REVISION = r"anzi|mi correggo|rettifica|actually|correction|i mean"
 _NATIVE = re.compile(
     rf"^(?:(?:{_ORDER})[: ,]+)?(?:{forms.VALIDITY}[, ]+)?(?:per(?! quanto riguarda )|for) ", re.I
@@ -23,15 +23,15 @@ _NATIVE = re.compile(
 _PREFERENCE = re.compile(rf"\b(?:{_ATTITUDE}|i would prefer|i['\u2019]d prefer)\b", re.I)
 _VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD}|[0-9]+)\b", re.I)
 _RESIDUE = re.compile(
-    rf"\b(?:{forms.VALIDITY}|{_AMOUNT}|{_PERIOD}|{_ATTITUDE}|{_ORDER}|{_REVISION}|"
+    rf"\b(?:{_PERIOD}|{_ATTITUDE}|{_ORDER}|{_REVISION}|"
     r"ogni|every)\b",
     re.I,
 )
 _TOKEN = re.compile(
     rf"(?:(?P<directive>{_ORDER})|(?P<attitude>{_ATTITUDE})|"
-    rf"(?P<duration>{_AMOUNT})|(?P<period>{_PERIOD})|(?P<validity>{forms.VALIDITY})|"
-    r"(?:as for|as regards|with regard to|regarding|per quanto riguarda|riguardo a|in merito a|quanto a|per|for) (?P<target>[\w][\w '\u2019-]{0,159}?)"
-    rf"(?=,|$| (?:{_ATTITUDE})\b))"
+    r"(?:as for|as regards|with regard to|regarding|per quanto riguarda|riguardo a|in merito a|quanto a|per|for) (?P<target>[\w][\w '\u2019+&/()-]{0,159}?)"
+    rf"(?=,|$| (?:{_ATTITUDE})\b)|"
+    rf"(?P<duration>{_AMOUNT})|(?P<period>{_PERIOD})|(?P<validity>{forms.VALIDITY}))"
     r"(?=$|[, :])",
     re.I,
 )
@@ -66,8 +66,16 @@ def list_reference(text: str) -> bool:
     )
 
 
+_GAP = re.compile(r"[^\S\r\n]+")
+
+
+def _compact(text: str) -> str:
+    return _GAP.sub(" ", text)
+
+
 def restricted(text: str) -> bool:
     # Negative signal only. Home verifies native ownership before using this fence.
+    text = _compact(text)
     return bool(_PREFERENCE.search(text) and _VALUE.search(text))
 
 
@@ -76,14 +84,14 @@ _DIMENSION_VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD})\b", re.I)
 
 def fragmented(direct: list[str]) -> bool:
     """A cross-sentence hint with a typed value never joins two claims."""
+    direct = [_compact(s) for s in direct]
     return any(_PREFERENCE.search(s) for s in direct) and any(
         _DIMENSION_VALUE.search(s) for s in direct
     )
 
 
 def _valid_duration(literal: str) -> bool:
-    digits = re.search(r"\d+", literal)
-    return digits is None or 1 <= int(digits[0]) <= 1440
+    return forms.duration(literal) is not None
 
 
 def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
@@ -112,6 +120,9 @@ def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
     while pos < len(text):
         connector = _CONNECTOR.match(text, pos) if previous in _DIMENSIONS else None
         m = _TOKEN.match(text, connector.end()) if connector else None
+        if connector and m and m.lastgroup == "duration" and not _valid_duration(m[0]):
+            # A connector can introduce a real title with the lexical shape of a length.
+            m = None
         if connector and m and m.lastgroup in _DIMENSIONS:
             if connector[0].strip().lower() in {"per", "for"} and m.lastgroup != "duration":
                 return None
@@ -126,9 +137,25 @@ def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
             return None
         if role == "duration" and not _valid_duration(m[role]):
             return None
-        if role == "target" and (qualified(m[role]) or _RESIDUE.search(m[role])):
-            return None
-        fields[role] = Field(role, scope, offset + m.start(role), m[role])
+        literal = m[role]
+        location = offset + m.start(role)
+        if role == "target":
+            if when := forms.scope_in_name(literal):
+                if (
+                    # Only separate a qualifier before the declaration. After a
+                    # final target the grammar requires an explicit delimiter.
+                    "attitude" in fields
+                    or "validity" in fields
+                    or qualified(literal)
+                    or when.end() != len(literal)
+                    or not literal[: when.start()].endswith(" ")
+                ):
+                    return None
+                fields["validity"] = Field("validity", scope, location + when.start(), when[0])
+                literal = literal[: when.start()].rstrip()
+            if qualified(literal) or _RESIDUE.search(literal) or forms.unresolved_length(literal):
+                return None
+        fields[role] = Field(role, scope, location, literal)
         previous = role
         pos = m.end()
         if pos == len(text):
@@ -149,17 +176,51 @@ def preference(
 ) -> tuple[list[Field], str] | None:
     if len(text) > 350:
         return None
+    compact = _compact(text)
+    secondary = (_compact(tail[0]), tail[1]) if tail else None
+    parsed = _parse(compact, start, secondary, it)
+    if not parsed or (compact == text and secondary == tail):
+        return parsed
+    # Keep offsets in the original statement, including any correction after a
+    # comma. Only the local canonical form may lose repeated spaces.
+    fields, canonical = parsed
+    first = _boundaries(text, start)
+    second = _boundaries(*tail) if tail else []
+    restored = []
+    for field in fields:
+        offset, edges = (tail[1], second) if tail and field.start >= tail[1] else (start, first)
+        pos = field.start - offset
+        left, right = edges[pos], edges[pos + len(field.literal)]
+        raw = tail[0] if tail and edges is second else text
+        restored.append(Field(field.role, field.scope, left, raw[left - offset : right - offset]))
+    return restored, canonical
+
+
+def _boundaries(raw: str, offset: int) -> list[int]:
+    """Original character boundary for each compacted character, plus the end."""
+    return [offset + m.start() for m in re.finditer(r"[^\S\r\n]+|[\s\S]", raw)] + [
+        offset + len(raw)
+    ]
+
+
+def _parse(
+    text: str, start: int, tail: tuple[str, int] | None, it: bool
+) -> tuple[list[Field], str] | None:
     if inline := _INLINE.search(text):
         if tail:
             return None
         tail = text[inline.end() :], start + inline.end()
         text = text[: inline.start()]
-    if _NATIVE.match(text) and not (tail and _CORRECTION.match(tail[0])):
+    if (
+        _NATIVE.match(text)
+        and not (tail and _CORRECTION.match(tail[0]))
+        and forms.native_match(" ".join(text.casefold().replace("\u2019", "'").split()))
+    ):
         return None
     base = _scan(text, start, "base")
     if not base or "target" not in base:
         return None
-    fields = list(base.values())
+    fields = sorted(base.values(), key=lambda field: field.start)
     weekly = ""
     if tail:
         clause, position = tail

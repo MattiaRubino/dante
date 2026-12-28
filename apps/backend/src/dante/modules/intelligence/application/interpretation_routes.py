@@ -331,7 +331,7 @@ def _preference(
         elif role == "validity" and field.scope == "base":
             public = "[validity]"
         elif role in {"directive", "attitude"}:
-            public = field.literal
+            public = " ".join(field.literal.split())
         else:
             public = _MASK[role]
         pieces.append(Piece(role, field.scope, field.start, field.literal, public))
