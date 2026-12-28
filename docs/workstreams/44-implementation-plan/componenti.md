@@ -272,6 +272,8 @@ Quattro POST, busta confrontata in admit, percorso a rami, limite pagina e stato
 
 **[Versioni presentate](registro.md#versioni-presentate).** `C/presentation.py` ricostruisce la vista del turno, rilegge l’autorizzazione e risolve l’ordine mostrato. `C/courses.py` distingue la citazione da una nuova lettura. `C/timeline_titles.py` collega le attività delle routine alla serie con una sola interrogazione aggiuntiva per giorno quando servono le sorgenti. `C/week.py` conserva la coppia verificabile senza generare un voto.
 
+[Durata delle viste](registro.md#durata-viste) · Per l’acquisizione seguire `presentation.acknowledge` e `access.require_interactive`. La proiezione include la base di `origin.TurnAction`. La revoca fisica sul turno appartiene a `history.change`.
+
 **H08 · presentazione orale futura.** [Il motore](../../../apps/backend/src/dante/modules/intelligence/application/turn_graph.py) ricava le opzioni interamente riprodotte prima dell’interruzione e usa lo stesso controllo dei riferimenti della vista. Se manca la posizione, la ripresa del piano restituisce solo le alternative autorizzate da riproporre. [Prova interna](registro.md#prove-h08-14). L’adattatore vocale resta futuro e le ricevute Web rimangono separate.
 
 **[B15.2 · stato](registro.md#presentazione-home).** [Home](../../frontend/home/chat.md#presentazione-piani) distingue consegna, documento reso disponibile e conferma esplicita. [Il proprietario del riscontro](../../../apps/backend/src/dante/modules/chat/presentation.py) ricava gli stessi riferimenti del calcolo, lega ordine e revisione al turno e alla superficie e rilegge l’autorizzazione. [La rotta](../../../apps/backend/src/dante/modules/chat/api.py) risponde 204 alla presentazione valida. Ripetere lo stesso evento conserva una ricevuta. La cancellazione rimuove i collegamenti. [Dizionario](../../database/dictionary/tables/chat_turn.json) alla 221. Perdita della risposta al riscontro non autorizza il reinvio del comando. Stato di lettura separato.
@@ -297,6 +299,8 @@ Due viste, bozza, lettura paginata, caching circoscritto, BroadcastChannel e pol
 ## 06 · Regia del turno · REPLACE
 
 [Copertura delle richieste](registro.md#copertura-richieste) · `turn_graph.py` separa la domanda sul significato da una richiesta diretta. `timeline_intent.qualified` controlla la portata del soggetto anche per preferenze e spostamenti. `interpretation_routes.restricted` può trattenere una richiesta incompleta su più frasi. In `C/service.py` il controllo precede il dialogo anche in modifica e citazione. Solo una proiezione completa può passare a uno dei [tre interpreti qualificati](../../architecture/ai/43-low-level-design/regia-modelli.md).
+
+[Chiarimento locale](registro.md#chiarimento-locale) · In `chat.service.admit` il limite di `interpretation_routes.restricted` conserva la richiesta dei parametri di `timeline_intent.incomplete` per il comando diretto. La risposta locale non apre una delega.
 
 [Vincoli e rettifiche](registro.md#regia-operazioni) · Il grafo propaga l’indisponibilità dei limiti oltre i gruppi. `C/facts.py` espone l’intervallo civile comune a lettura e simulazione. `C/recording_plan.py` riesamina una proposta interna su obiettivo esplicito con il totale K46. L’attivazione in chat resta distinta.
 
@@ -536,7 +540,11 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 [Consolidamento delle scelte](registro.md#lavoro-fasce) · `chat.service.admit` registra il lavoro nella transazione di una scelta ammissibile. `bootstrap.lifespan` governa `memory.period_work`. Per acquisizione, esame e pubblicazione seguire `claim`, `prepare`, `evaluate` e `publish`. `memory.period_choices` ricontrolla la fonte nelle viste. `memory.owner` verifica nuovamente l’adozione e applica i controlli. `memory.evidence.rebuild` scarta questa proiezione ricostruibile. Schema e accessi in [237](../../database/README.md#deferred-period-review).
 
+[Verifica puntuale](registro.md#presa-fasce) · `period_choices._ASSIGNED_DECISION` richiede la presa corrente e arresta la risalita al turno richiesto. `_DECISIONS` resta il percorso di insieme. Entrambi usano la stessa verifica di generazione e la stessa proiezione della prova.
+
 [Durate dichiarate](registro.md#durate-dichiarate) · Per l’unità e la quantità seguire `intelligence.application.duration_language`. Per limiti, ordine e prove seguire `preference_language`, `preference_parts` e `interpretation_routes`. `memory.admission` valida e associa la dichiarazione. `chat.series_suggestion` usa il valore solo per proporre uno spazio.
+
+[Eccezioni coordinate](registro.md#eccezioni-collegate) · `preference_language.weekly_exceptions` descrive l’ordine dei campi. `preference_parts` individua il confine interno e ricostruisce le posizioni. `interpretation_routes` verifica il legame. Per le dichiarazioni native indipendenti seguire `memory.admission`.
 
 [Fonti e ammissione](registro.md#fonti-ammissione) · G17 confronta la proiezione con la fonte diretta, G18 rilegge l’identità locale e governa l’effetto. Per la preferenza interpretata seguire `chat.interpretation.binding`, `memory.targets.activities`, `chat.ledger` e `chat.service.complete`. Per quantità e durate seguire `memory.episode_quantities` e `memory.contributions`. Il recupero dei turni non riapre una decisione personale.
 
