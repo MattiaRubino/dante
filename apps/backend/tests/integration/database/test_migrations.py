@@ -588,7 +588,68 @@ def test_confirmed_preferences_split_without_new_consent(
             FROM dante.activity_preference WHERE account_ref=%s ORDER BY temporary""",
             (account,),
         ).fetchall()
-    command.upgrade(alembic_config, "20261226_232")
+    # A connection pool can retain prepared plans after its last transaction.
+    from psycopg import sql
+
+    with psycopg.connect(**credentials, autocommit=True) as pool:
+        pool.execute("SET ROLE dante_runtime")
+        pool.execute(
+            sql.SQL("""
+            PREPARE old_read AS SELECT temporary,minutes,period,zone_id,since_at,until_at,confirmed_at,revision
+            FROM dante.activity_preference WHERE account_ref={} AND activity_ref={} ORDER BY temporary
+            """).format(account, target)
+        )
+        pool.execute(
+            sql.SQL("""
+            PREPARE old_expire AS DELETE FROM dante.activity_preference
+            WHERE account_ref={} AND activity_ref={} AND temporary AND until_at<='2027-03-28 22:00Z'
+            """).format(account, target)
+        )
+        pool.execute(
+            sql.SQL("""
+            PREPARE old_write AS INSERT INTO dante.activity_preference
+            (account_ref,self_person_ref,activity_ref,temporary,minutes,period,zone_id,since_at,until_at,confirmed_at,revision)
+            VALUES ({},{},{},true,60,NULL,'Europe/Rome','2027-03-26 11:00Z','2027-03-28 22:00Z','2027-03-26 11:00Z',{})
+            """).format(account, person, target, uuid7())
+        )
+
+        def check_drained() -> None:
+            with psycopg.connect(**credentials) as gate:
+                gate.execute("LOCK TABLE dante.activity_preference IN ACCESS EXCLUSIVE MODE NOWAIT")
+
+        with pool.transaction(force_rollback=True):
+            assert pool.execute("EXECUTE old_read").fetchall() == before
+            with pytest.raises(psycopg.errors.LockNotAvailable):
+                check_drained()
+            assert pool.execute("EXECUTE old_expire").rowcount == 1
+            assert pool.execute("EXECUTE old_write").rowcount == 1
+            assert pool.execute("EXECUTE old_read").fetchall()[1][1] == 60
+        assert pool.execute("EXECUTE old_read").fetchall() == before
+        check_drained()
+        command.upgrade(alembic_config, "20261226_232")
+
+        def resume_legacy(statement: str) -> None:
+            with pool.transaction():
+                assert (
+                    pool.execute(
+                        "UPDATE dante.account_application_context SET memory_paused=true WHERE account_ref=%s",
+                        (account,),
+                    ).rowcount
+                    == 1
+                )
+                pool.execute(statement)
+
+        for statement in ("EXECUTE old_read", "EXECUTE old_write", "EXECUTE old_expire"):
+            with pytest.raises(psycopg.errors.UndefinedColumn):
+                resume_legacy(statement)
+            assert pool.execute(
+                "SELECT memory_paused,memory_revision FROM dante.account_application_context WHERE account_ref=%s",
+                (account,),
+            ).fetchone() == (None, None)
+        assert pool.execute(
+            "SELECT weekly,dimension FROM dante.activity_preference WHERE account_ref=%s AND target_ref=%s ORDER BY weekly,dimension",
+            (account, target),
+        ).fetchall() == [(False, "minutes"), (False, "period"), (True, "period")]
     with psycopg.connect(**credentials) as conn:
         fields = conn.execute(
             "SELECT to_jsonb(p) FROM dante.activity_preference p ORDER BY field_ref"
