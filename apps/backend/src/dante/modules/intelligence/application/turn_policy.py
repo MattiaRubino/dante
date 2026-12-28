@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from dante.platform.time import (
     AmbiguousLocalTimeError,
     NonexistentLocalTimeError,
+    classify_local_time,
     resolve_local_time,
 )
 
@@ -298,6 +299,43 @@ def _civil(value: str, base: datetime, zone: str) -> datetime:
     return resolve_local_time(local, zone).astimezone(ZoneInfo(zone))
 
 
+def _corrected_clock(value: str, day: datetime, zone: str, answer: str) -> datetime:
+    """An ordinal selects an instant. A replacement changes only a skipped wall time."""
+    local = datetime.combine(day.date(), _clock_time(value))
+    classification = classify_local_time(local, zone)
+    choice = availability_language.clock_choice(answer)
+    if classification.kind == "ambiguous" and choice is not None:
+        return classification.candidate_instants[choice].astimezone(ZoneInfo(zone))
+    if classification.kind == "nonexistent" and (
+        replacement := availability_language.replacement_clock(answer)
+    ):
+        try:
+            return _civil(replacement, day, zone)
+        except (NonexistentLocalTimeError, AmbiguousLocalTimeError) as exc:
+            raise ValueError("unresolved replacement") from exc
+    raise ValueError("unresolved clock")
+
+
+def _window_times(
+    left: str, right: str, day: datetime, zone: str, responses: list[str]
+) -> tuple[datetime, datetime]:
+    if not responses:
+        return _civil(left, day, zone), _civil(right, day, zone)
+    # A single ordinal cannot choose both endpoints. A reply still unused
+    # here can only belong to the independently requested alert deadline.
+    issues = [
+        classify_local_time(datetime.combine(day.date(), _clock_time(bound)), zone).kind != "unique"
+        for bound in (left, right)
+    ]
+    if all(issues):
+        raise ValueError("multiple clocks")
+    if issues[0]:
+        return _corrected_clock(left, day, zone, responses.pop(0)), _civil(right, day, zone)
+    if issues[1]:
+        return _civil(left, day, zone), _corrected_clock(right, day, zone, responses.pop(0))
+    return _civil(left, day, zone), _civil(right, day, zone)
+
+
 def _check(
     proposal: Candidate | None, expected: set[Anchor], *, recoverable: frozenset[str] = frozenset()
 ) -> None:
@@ -381,7 +419,7 @@ def calendar_clauses(
 
 
 def _availability(
-    t: Intake, scope: Scope, candidate: Candidate | None, *, reply: Intake | None = None
+    t: Intake, scope: Scope, candidate: Candidate | None, *, replies: tuple[Intake, ...] = ()
 ) -> Decision:
     if _requires_alert(t):
         if scope.panel is not True:
@@ -433,31 +471,30 @@ def _availability(
     day = t.accepted.astimezone(ZoneInfo(t.zone))
     if query["day"].lower() in {"domani", "tomorrow"}:
         day += timedelta(days=1)
-    # Do not stop at an empty duration before verifying the remaining clauses.
-    # Anchor today/tomorrow to the original request, but measure access and
-    # deadlines at the time of the reply. Each segment keeps its own revision.
-    if reply is not None:
-        if "duration" in query:
-            return _single(reply, "availability", State.NEEDS_INPUT, "scope")
-        amount = availability_language.reply_minutes(reply.text)
-        if not amount:
-            return _single(reply, "availability", State.NEEDS_INPUT, "scope")
-        delta = replace(reply.segments[0], ref="reply", start=len(t.text))
-        t = replace(reply, segments=(*t.segments, delta))
+    # Resolve relative dates on the original turn. Carry independent revisions
+    # into the new graph, whose clock and access are those of the final reply.
+    responses: list[str] = []
+    for answer in replies:
+        delta = replace(answer.segments[0], ref=f"reply{len(responses)}", start=len(t.text))
+        t = replace(answer, segments=(*t.segments, delta))
         qrefs.append(delta.ref)
-        duration = amount
-    elif "duration" not in query:
+        responses.append(answer.text)
+    if "duration" in query:
+        duration = availability_language.minutes(query["duration"], query["continuous"])
+    elif not responses:
         return _single(t, "availability", State.NEEDS_INPUT, "duration")
     else:
-        duration = availability_language.minutes(query["duration"], query["continuous"])
+        amount = availability_language.reply_minutes(responses.pop(0))
+        if not amount:
+            return _single(t, "availability", State.NEEDS_INPUT, "scope")
+        duration = amount
     try:
         left, right = availability_language.window_clocks(
             query["window_start"], query["window_end"]
         )
-        begin = _civil(left, day, t.zone)
-        end = _civil(right, day, t.zone)
+        begin, end = _window_times(left, right, day, t.zone, responses)
         elapsed = end.astimezone(UTC) - begin.astimezone(UTC)
-        if reply is not None and begin.astimezone(UTC) < reply.accepted.astimezone(UTC):
+        if replies and begin.astimezone(UTC) < t.accepted.astimezone(UTC):
             return _single(t, "availability", State.NEEDS_INPUT, "interval")
         if duration <= 0 or elapsed <= timedelta(0):
             return _single(t, "availability", State.NEEDS_INPUT, "interval")
@@ -469,6 +506,12 @@ def _availability(
         return _single(t, "availability", State.NEEDS_INPUT, "repeated_time")
     except ValueError:
         return _single(t, "availability", State.NEEDS_INPUT, "interval")
+    if responses:
+        # Only the deadline may still need an answer. Preserve its own source
+        # on the watch node, not on the independent availability observation.
+        if len(responses) != 1 or not wrefs:
+            return _single(t, "availability", State.NEEDS_INPUT, "scope")
+        wrefs.append(qrefs.pop())
     constraints = ["no_calendar_mutation", "no_external_delivery"]
     if bans:
         constraints.append("explicit_no_move")
@@ -502,7 +545,15 @@ def _availability(
                 reason = "observation"
             else:
                 try:
-                    deadline = _civil(watch["before"], day, t.zone)
+                    if responses:
+                        try:
+                            deadline = _corrected_clock(
+                                watch["before"], day, t.zone, responses.pop(0)
+                            )
+                        except ValueError:
+                            return _single(t, "availability", State.NEEDS_INPUT, "scope")
+                    else:
+                        deadline = _civil(watch["before"], day, t.zone)
                     if deadline.astimezone(UTC) > begin.astimezone(UTC):
                         raise ValueError("deadline")
                     if t.accepted.astimezone(UTC) + timedelta(
@@ -528,6 +579,8 @@ def _availability(
                 "verified_no_window_now" if watch and not unknown else "unresolved",
             )
         )
+    if responses:
+        return _single(t, "availability", State.NEEDS_INPUT, "scope")
     intent = ResolvedIntent(t.zone, begin, end, duration, monitor) if scope.own_calendar else None
     return Decision(
         ClauseGraph(t, tuple(parts), tuple(links)),
@@ -615,21 +668,29 @@ def _move(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
     )
 
 
-def resume_duration(previous: Intake, reply: Intake, scope: Scope) -> Decision:
-    """The owner must first establish the completed parent and its limit receipt."""
+def resume_availability(history: tuple[Intake, ...], reply: Intake, scope: Scope) -> Decision:
+    """The owner checks adjacency and receipts. No answer can grant a new scope."""
+    previous = (*history, reply)
     if (
-        previous.owner != reply.owner
-        or previous.branch != reply.branch
-        or previous.zone != reply.zone
-        or previous.request == reply.request
-        or previous.revision >= reply.revision
-        or previous.accepted.astimezone(UTC) > reply.accepted.astimezone(UTC)
-        or len(reply.segments) != 1
-        or any(s.mode is not Mode.DIRECT for s in (*previous.segments, *reply.segments))
-        or partition(previous, Scope()).graph.parts[0].reason != "duration"
+        not history
+        or len(history) > 3
+        or len({turn.request for turn in previous}) != len(previous)
+        or any(
+            turn.owner != reply.owner
+            or turn.branch != reply.branch
+            or turn.zone != reply.zone
+            or any(s.mode is not Mode.DIRECT for s in turn.segments)
+            for turn in previous
+        )
+        or any(
+            len(new.segments) != 1
+            or old.revision >= new.revision
+            or old.accepted.astimezone(UTC) > new.accepted.astimezone(UTC)
+            for old, new in zip(history, previous[1:], strict=True)
+        )
     ):
         return _single(reply, "availability", State.NEEDS_INPUT, "scope")
-    return _availability(previous, scope, None, reply=reply)
+    return _availability(history[0], scope, None, replies=previous[1:])
 
 
 def partition(turn: Intake, scope: Scope, proposal: Candidate | None = None) -> Decision:

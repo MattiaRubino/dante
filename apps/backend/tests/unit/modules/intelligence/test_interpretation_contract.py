@@ -2339,7 +2339,7 @@ def test_availability_hints_do_not_claim_unrelated_or_reported_text(text: str) -
 
 @pytest.mark.parametrize("locale", ["it", "en"])
 def test_duration_reply_requires_single_value_and_same_live_context(locale: str) -> None:
-    from dante.modules.intelligence.application.turn_policy import resume_duration
+    from dante.modules.intelligence.application.turn_policy import resume_availability
 
     en = locale == "en"
     day = "tomorrow" if en else "domani"
@@ -2361,7 +2361,7 @@ def test_duration_reply_requires_single_value_and_same_live_context(locale: str)
         ).bind_new_turn(prior.branch, 2)
 
     reply = response("an hour and a quarter" if en else "un'ora e un quarto")
-    decision = resume_duration(prior, reply, SCOPE)
+    decision = resume_availability((prior,), reply, SCOPE)
     assert decision.intent
     assert decision.intent.duration_minutes == 75
     assert decision.intent.window_start.isoformat() == "2027-01-15T15:00:00+01:00"
@@ -2369,14 +2369,14 @@ def test_duration_reply_requires_single_value_and_same_live_context(locale: str)
     assert "explicit_no_move" in decision.graph.parts[0].constraints
     assert decision.graph.intake.request == reply.request
     assert [s.revision for s in decision.graph.intake.segments] == [1, 1, 2]
-    assert not resume_duration(prior, reply, Scope()).intent
-    assert resume_duration(prior, response("180"), SCOPE).intent
+    assert not resume_availability((prior,), reply, Scope()).intent
+    assert resume_availability((prior,), response("180"), SCOPE).intent
     for explicit in ("180 minuti di fila", "three consecutive hours"):
-        result = resume_duration(prior, response(explicit), SCOPE)
+        result = resume_availability((prior,), response(explicit), SCOPE)
         assert result.intent
         assert result.intent.duration_minutes == 180
     assert (
-        resume_duration(prior, response("181"), SCOPE).graph.parts[0].reason
+        resume_availability((prior,), response("181"), SCOPE).graph.parts[0].reason
         == "duration_exceeds_window"
     )
     for altered in (
@@ -2402,14 +2402,14 @@ def test_duration_reply_requires_single_value_and_same_live_context(locale: str)
             )
         ),
     ):
-        assert not resume_duration(prior, altered, SCOPE).intent
+        assert not resume_availability((prior,), altered, SCOPE).intent
     for extra in (" Se non piove.", " Except for lunch.", " In total.", " 30 minutes."):
         altered = replace(intake(request + extra), owner=prior.owner, branch=prior.branch)
-        assert not resume_duration(altered, reply, SCOPE).intent
+        assert not resume_availability((altered,), reply, SCOPE).intent
 
 
 def test_duration_reply_rechecks_watch_deadline_on_original_date() -> None:
-    from dante.modules.intelligence.application.turn_policy import resume_duration
+    from dante.modules.intelligence.application.turn_policy import resume_availability
 
     prior = intake(
         TEXT.replace("oggi", "domani").replace("45 minuti consecutivi", "uno spazio libero")
@@ -2421,15 +2421,104 @@ def test_duration_reply_rechecks_watch_deadline_on_original_date() -> None:
         accepted=NOW + timedelta(days=1),
     )
     reply = reply.bind_new_turn(prior.branch, 2)
-    timely = resume_duration(prior, reply, SCOPE)
+    timely = resume_availability((prior,), reply, SCOPE)
     assert timely.intent
     assert timely.intent.conditional_request
     assert (
         timely.intent.conditional_request.publish_before.isoformat() == "2027-01-15T14:00:00+01:00"
     )
-    late = resume_duration(
-        prior, replace(reply, accepted=reply.accepted + timedelta(hours=2)), SCOPE
+    late = resume_availability(
+        (prior,), replace(reply, accepted=reply.accepted + timedelta(hours=2)), SCOPE
     )
     assert late.intent
     assert late.intent.conditional_request is None
     assert late.graph.parts[1].reason == "no_future_check"
+
+
+@pytest.mark.parametrize(
+    ("zone", "transition", "local", "first", "second"),
+    [
+        ("Europe/Rome", "2027-10-31", "02:15", "00:15", "01:15"),
+        ("America/New_York", "2027-11-07", "01:30", "05:30", "06:30"),
+        ("Australia/Lord_Howe", "2027-04-04", "01:45", "14:45", "15:15"),
+    ],
+)
+def test_clock_reply_selects_an_instant_only_on_the_original_branch(
+    zone: str, transition: str, local: str, first: str, second: str
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.intelligence.application.turn_policy import resume_availability
+
+    now = datetime.fromisoformat(transition).replace(tzinfo=ZoneInfo(zone)) - timedelta(hours=4)
+    for start, end in ((local, "05:00"), ("00:05", local)):
+        prior = replace(
+            intake(
+                f"Check tomorrow from {start} to {end} for 15 free minutes. Do not move anything."
+            ),
+            zone=zone,
+            accepted=now,
+        )
+        assert partition(prior, SCOPE).graph.parts[0].reason == "repeated_time"
+
+        def turn(answer: str, prior: Intake = prior) -> Intake:
+            return replace(
+                intake(answer),
+                owner=prior.owner,
+                branch=prior.branch,
+                zone=zone,
+                accepted=now + timedelta(minutes=15),
+            ).bind_new_turn(prior.branch, 2)
+
+        for choice, expected in (
+            ("la prima", first),
+            ("second", second),
+            ("the first one", first),
+            ("la seconda volta", second),
+        ):
+            reply = turn(choice)
+            result = resume_availability((prior,), reply, SCOPE)
+            assert result.intent
+            instant = result.intent.window_start if start == local else result.intent.window_end
+            assert instant.astimezone(UTC).strftime("%H:%M") == expected
+            assert instant.date().isoformat() == transition
+            assert result.intent.conditional_request is None
+            assert "explicit_no_move" in result.graph.parts[0].constraints
+            assert not resume_availability((prior,), reply, Scope()).intent
+        for rejected in (
+            turn("yes"),
+            turn("prima o seconda"),
+            turn("second if possible"),
+            turn("«la prima»"),
+            turn("03:45"),
+            turn("la prima. Sposta tutto."),
+            replace(turn("second"), owner=uuid4()),
+            replace(turn("second"), branch=uuid4()),
+            replace(turn("second"), zone="UTC"),
+            replace(turn("first"), accepted=now + timedelta(days=2)),
+        ):
+            assert not resume_availability((prior,), rejected, SCOPE).intent
+
+
+def test_clock_reply_cannot_select_two_endpoints_or_shift_a_missing_time() -> None:
+    from dante.modules.intelligence.application.turn_policy import resume_availability
+
+    for month, day, left, right, choice in (
+        (10, 30, "02:05", "02:55", "la seconda"),
+        (3, 27, "02:15", "05:30", "la prima"),
+        (3, 27, "02:15", "05:30", "02:45"),
+        (3, 27, "02:15", "05:30", "03:45 se non piove"),
+        (3, 27, "02:15", "05:30", "06:00"),
+        (3, 27, "02:15", "05:30", "03:15 oppure 03:30"),
+    ):
+        prior = replace(
+            intake(f"Verifica se domani dalle {left} alle {right} ho 10 minuti liberi."),
+            accepted=datetime(2027, month, day, 19, tzinfo=UTC),
+        )
+        reply = replace(
+            intake(choice),
+            owner=prior.owner,
+            branch=prior.branch,
+            accepted=prior.accepted + timedelta(minutes=1),
+        ).bind_new_turn(prior.branch, 2)
+        assert not resume_availability((prior,), reply, SCOPE).intent

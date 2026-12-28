@@ -246,13 +246,29 @@ INTERROGATIVE = re.compile(
 _ANSWER = re.compile(rf"(?:{_AMOUNT}|[0-9]{{1,4}})", re.I)
 
 
+_FIRST = re.compile(
+    r"(?:(?:la )?prima(?: volta| occorrenza)?|(?:the )?first(?: one| occurrence)?)", re.I
+)
+_SECOND = re.compile(
+    r"(?:(?:la )?seconda(?: volta| occorrenza)?|(?:the )?second(?: one| occurrence)?)", re.I
+)
+_NEW_CLOCK = re.compile(rf"(?:(?:alle|ore|at) )?({_TIME})", re.I)
+
+
 _ANSWER_PREFIX = re.compile(rf"(?:{_AMOUNT}|[0-9]{{1,4}})(?!\w)", re.I)
+
+
+_REPLY_HINTS = (
+    _ANSWER_PREFIX,
+    re.compile(rf"(?:{_FIRST.pattern}|{_SECOND.pattern}|{_NEW_CLOCK.pattern})(?!\w)", re.I),
+    *_LENGTH_HINTS,
+)
 
 
 def reply_hint(text: str) -> bool:
     """Reserve possible answers for the parent check. A prefix never grants a read."""
     value = text.strip()
-    return bool(_ANSWER_PREFIX.match(value) or any(p.match(value) for p in _LENGTH_HINTS))
+    return any(p.match(value) for p in _REPLY_HINTS)
 
 
 def reply_minutes(text: str) -> int | None:
@@ -265,5 +281,24 @@ def reply_minutes(text: str) -> int | None:
             if matched := pattern.fullmatch(value):
                 return minutes(matched["duration"], matched["continuous"])
         return None
+    except ValueError:
+        return None
+
+
+def clock_choice(text: str) -> int | None:
+    value = text.strip().removesuffix(".")
+    if _FIRST.fullmatch(value):
+        return 0
+    if _SECOND.fullmatch(value):
+        return 1
+    return None
+
+
+def replacement_clock(text: str) -> str | None:
+    match = _NEW_CLOCK.fullmatch(text.strip().removesuffix("."))
+    if not match:
+        return None
+    try:
+        return window_clocks(match[1], match[1])[0]
     except ValueError:
         return None

@@ -1919,3 +1919,272 @@ async def test_duration_reply_qualified_or_overlong_never_reads_or_delegates(
                 assert row.answer == "La durata richiesta supera la fascia indicata."
     calls.assert_not_awaited()
     assert await counts(home) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("month", "question", "answers", "start"),
+    [
+        (
+            10,
+            "Controlla se domani dalle 02:15 alle 04:00 ho 30 minuti liberi.",
+            ("La prima.",),
+            "00:15",
+        ),
+        (
+            10,
+            "Check if tomorrow from 02:15 to 04:00 I have 30 free minutes.",
+            ("The second",),
+            "01:15",
+        ),
+        (
+            3,
+            "Controlla se domani dalle 02:15 alle 04:00 ho 30 minuti liberi.",
+            ("Alle 03:10",),
+            "01:10",
+        ),
+        (3, "Check if tomorrow from 01:00 to 02:15 I have 30 free minutes.", ("3:15 am",), "00:00"),
+        (10, "Domani 02:15-04:00 mi trovi uno spazio libero?", ("30", "la seconda"), "01:15"),
+    ],
+)
+async def test_clock_reply_completes_only_the_current_question(
+    home: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    month: int,
+    question: str,
+    answers: tuple[str, ...],
+    start: str,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from dante.modules.chat import availability as reads
+
+    calls = AsyncMock(wraps=availability.assess)
+    monkeypatch.setattr(reads, "assess", calls)
+    transition = datetime(2027, month, 31 if month == 10 else 28, tzinfo=UTC)
+    home.at = transition - 240 * MIN
+    chat = uuid4()
+    head = None
+    for value in (question, *answers):
+        cmd = ChatSend(
+            id=chat,
+            request=uuid4(),
+            head=head,
+            parent=head,
+            question=value,
+            language="en" if question.startswith("Check") else "it",
+        )
+        for _ in range(2):
+            async with home.factory.begin() as db:
+                result, job = await service.admit(
+                    db, home.ctx.principal, cmd, IDLE, identity=home.ctx, watch_cadence=15
+                )
+                assert not job
+                assert not result.timeline_changed
+                assert result.state == "completed"
+                row = await db.get(Turn, result.turn)
+                assert row
+                assert row.availability_receipt
+                assert row.charge == 0
+                detail = reads.Historical.load(row.availability_receipt)
+                assert not detail.offer
+                if value != answers[-1]:
+                    assert isinstance(detail.reading, LimitPart)
+                    calls.assert_not_awaited()
+                else:
+                    assert isinstance(detail.reading, ReadPart)
+                    assert detail.reading.window
+                    hour, minute = map(int, start.split(":"))
+                    instant = transition + timedelta(hours=hour, minutes=minute)
+                    assert detail.reading.window.start.astimezone(UTC) == instant
+                    assert detail.reading.window.end.astimezone(UTC) == instant + 30 * MIN
+        head = result.turn
+        home.at += MIN
+    calls.assert_awaited_once()
+    assert await counts(home) == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("month", "answer", "delta"), [(10, "la prima", 30), (10, "la seconda", 90), (3, "03:10", 70)]
+)
+async def test_clock_reply_rechecks_watch_without_activating_it(
+    home: Scenario, month: int, answer: str, delta: int
+) -> None:
+    from dante.modules.chat import availability as reads
+
+    transition = datetime(2027, month, 31 if month == 10 else 28, tzinfo=UTC)
+    home.at = transition - 240 * MIN
+    await TemporalActivityApplication(home.factory).create_activity_with_schedule(
+        self_person_ref=home.ctx.self_person_ref,
+        life_area_ref=ensure_test_life_area(home.db, home.ctx.self_person_ref),
+        operation_id=f"panel:{uuid7()}",
+        title="Private activity",
+        placement=AbsoluteIntervalPlacement(
+            transition + 14 * 60 * MIN, transition + (14 * 60 + 30) * MIN
+        ),
+    )
+    question = (
+        ASK.replace("oggi", "domani")
+        .replace("45 minuti", "180 minuti")
+        .replace("prima delle 14", "prima delle 02:30")
+    )
+    first = ChatSend(id=uuid4(), request=uuid4(), question=question)
+    async with home.factory.begin() as db:
+        initial, job = await service.admit(
+            db, home.ctx.principal, first, IDLE, identity=home.ctx, watch_cadence=15
+        )
+        assert not job
+        row = await db.get(Turn, initial.turn)
+        assert row
+        assert row.availability_receipt
+        detail = reads.Historical.load(row.availability_receipt)
+        assert not detail.offer
+        assert detail.conditional
+        assert detail.conditional.admission == "UNRESOLVED"
+    home.at += 5 * MIN
+    cmd = ChatSend(
+        id=first.id, request=uuid4(), parent=initial.turn, head=initial.turn, question=answer
+    )
+    async with home.factory.begin() as db:
+        result, job = await service.admit(
+            db, home.ctx.principal, cmd, IDLE, identity=home.ctx, watch_cadence=15
+        )
+        assert not job
+        row = await db.get(Turn, result.turn)
+        assert row
+        assert row.availability_receipt
+        detail = reads.Historical.load(row.availability_receipt)
+        assert detail.offer
+        assert detail.offer.deadline.astimezone(UTC) == transition + delta * MIN
+        assert detail.offer.cadence == 15
+    assert await counts(home) == (0, 0, 0)
+
+
+async def test_clock_reply_chain_keeps_deadline_separate_from_window(home: Scenario) -> None:
+    from dante.modules.chat import availability as reads
+
+    transition = datetime(2027, 10, 31, tzinfo=UTC)
+    home.at = transition - 240 * MIN
+    await TemporalActivityApplication(home.factory).create_activity_with_schedule(
+        self_person_ref=home.ctx.self_person_ref,
+        life_area_ref=ensure_test_life_area(home.db, home.ctx.self_person_ref),
+        operation_id=f"panel:{uuid7()}",
+        title="Private activity",
+        placement=AbsoluteIntervalPlacement(transition + 100 * MIN, transition + 190 * MIN),
+    )
+    root = ASK.replace(
+        "oggi tra le 15 e le 18 ho 45 minuti consecutivi",
+        "domani dalle 02:30 alle 04:00 ho uno spazio libero",
+    ).replace("prima delle 14", "prima delle 02:15")
+    chat = uuid4()
+    head = None
+    for index, value in enumerate((root, "45 minuti", "la seconda", "la prima")):
+        cmd = ChatSend(id=chat, request=uuid4(), parent=head, head=head, question=value)
+        async with home.factory.begin() as db:
+            result, job = await service.admit(
+                db, home.ctx.principal, cmd, IDLE, identity=home.ctx, watch_cadence=15
+            )
+            assert not job
+            row = await db.get(Turn, result.turn)
+            assert row
+            assert row.availability_receipt
+            detail = reads.Historical.load(row.availability_receipt)
+            if index < 3:
+                assert not detail.offer
+            if index < 2:
+                assert isinstance(detail.reading, LimitPart)
+            else:
+                assert isinstance(detail.reading, ReadPart)
+                assert detail.reading.result == "NO_WINDOW"
+                assert detail.conditional
+                assert detail.conditional.admission == "UNRESOLVED"
+            if index == 3:
+                assert detail.offer
+                assert detail.offer.span.start.astimezone(UTC) == transition + 90 * MIN
+                assert detail.offer.deadline.astimezone(UTC) == transition + 15 * MIN
+        head = result.turn
+        home.at += MIN
+    assert await counts(home) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_clock_reply_requires_a_matching_adopted_masked_receipt(
+    home: Scenario, language: str
+) -> None:
+    """Synthetic interpreter, real local validation, receipt and Temporal read."""
+    import json
+
+    from dante.modules.chat import availability as reads
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.intelligence.application.turn_graph import prepare
+
+    transition = datetime(2027, 10, 31, tzinfo=UTC)
+    home.at = transition - 240 * MIN
+    actor = home.ctx.principal.account_ref
+    original = prepare(
+        "Domani 02:15-04:00 mi trovi 30 minuti liberi?"
+        if language == "it"
+        else "Tomorrow find 30 free minutes from 02:15 to 04:00.",
+        owner=actor,
+        branch=home.chat,
+        request=uuid7(),
+        revision=1,
+        locale=language,
+        zone=home.ctx.effective_zone_id,
+        accepted=home.at,
+    )
+    projection = build(original)
+    assert projection
+    payload = json.loads(projection.payload("simulated"))
+    expected = (
+        "day window_start window_end ask duration continuous"
+        if language == "it"
+        else "day ask duration continuous window_start window_end"
+    ).split()
+    parts = [
+        {"segment": s["segment"], "quote": s["text"], "role": role, "applies_to": "query"}
+        for s, role in zip(payload["segments"], expected, strict=True)
+    ]
+    proof = projection.verify(
+        uuid7(), "simulated", json.dumps({"profile": projection.profile, "parts": parts}), 10
+    )
+    intent = proof.for_owner(original.bind_new_turn(original.branch, 2))
+    async with home.factory.begin() as db:
+        _, previous = await reads.answer(db, home.ctx, IDLE, uuid7(), intent, cadence=15)
+        assert isinstance(previous.reading, LimitPart)
+        # Detached fixture for the provider's completed turn. The receipt is
+        # generated by the same domain owner, never parsed from answer text.
+        row = Turn(
+            chat_ref=original.branch,
+            request_ref=original.request,
+            created_at=home.at,
+            question=original.text,
+            request_language=language,
+            read_zone=original.zone,
+            model="simulated",
+            status="completed",
+            availability_receipt=previous.model_dump_json(),
+        )
+        home.at += MIN
+        reply = prepare(
+            "la seconda" if language == "it" else "the second",
+            owner=actor,
+            branch=original.branch,
+            request=uuid7(),
+            revision=3,
+            locale=language,
+            zone=original.zone,
+            accepted=home.at,
+        )
+        source = await reads.pending_input(db, row, reply, 2, 15)
+        assert source
+        _, completed = await reads.answer(
+            db, home.ctx, IDLE, uuid7(), reply, cadence=15, previous=source
+        )
+        assert isinstance(completed.reading, ReadPart)
+        assert completed.reading.window
+        assert completed.reading.window.start.astimezone(UTC) == transition + 75 * MIN
+        row.request_ref = uuid7()
+        assert not await reads.pending_input(db, row, reply, 2, 15)
+        row.request_ref = original.request
+        row.status = "deleted"
+        assert not await reads.pending_input(db, row, reply, 2, 15)

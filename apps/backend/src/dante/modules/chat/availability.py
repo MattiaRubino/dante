@@ -6,12 +6,25 @@ from typing import Literal
 from uuid import UUID, uuid7
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.availability_language import (
+    clock_choice,
+    replacement_clock,
+    reply_minutes,
+)
+from dante.modules.intelligence.application.interpretation_profiles import Profile
+from dante.modules.intelligence.application.interpretation_routes import build
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.turn_graph import Intake, prepare
-from dante.modules.intelligence.application.turn_policy import Scope, partition, resume_duration
+from dante.modules.intelligence.application.turn_policy import (
+    Decision,
+    Scope,
+    partition,
+    resume_availability,
+)
 from dante.modules.intelligence.application.turn_results import (
     Access,
     Call,
@@ -129,43 +142,116 @@ def _calendar_basis(
     )
 
 
-def pending_duration(parent: ChatTurnRow, reply: Intake, revision: int) -> Intake | None:
-    """Reconstruct only a native clarification, never from assistant prose."""
-    if (
-        parent.chat_ref != reply.branch
-        or parent.model != "boundary"
-        or parent.status != "completed"
-        or not parent.availability_receipt
-        or not parent.read_zone
-        or parent.request_language not in ("it", "en")
-        or parent.source_ref
-        or parent.quote_ref
-        or parent.timeline_action
-    ):
-        return None
-    receipt = Historical.load(parent.availability_receipt)
-    limit = receipt.reading
-    if (
-        not isinstance(limit, LimitPart)
-        or limit.reason != "needs_input"
-        or receipt.conditional
-        or receipt.offer
-    ):
-        return None
-    original = prepare(
-        parent.question,
-        request=parent.request_ref,
-        owner=reply.owner,
-        branch=parent.chat_ref,
-        revision=revision,
-        accepted=parent.created_at,
-        zone=parent.read_zone,
-        locale=parent.request_language,
+def _prompted(record: Historical, decision: Decision) -> bool:
+    """Match the question actually presented, including a conditional deadline."""
+    reading = record.reading
+    query = decision.part("availability")
+    if query is None or query.ref != reading.clause or record.offer:
+        return False
+    if isinstance(reading, LimitPart):
+        return (
+            reading.reason == "needs_input"
+            and record.conditional is None
+            and query.reason in {"duration", "missing_time", "repeated_time"}
+        )
+    watch = decision.part("watch")
+    return bool(
+        reading.result == "NO_WINDOW"
+        and decision.condition_known
+        and record.conditional
+        and record.conditional.admission == "UNRESOLVED"
+        and record.conditional.current is None
+        and watch
+        and record.conditional.clause == watch.ref
+        and watch.reason in {"missing_time", "repeated_time"}
     )
-    query = partition(original, Scope()).part("availability")
-    if query is None or query.reason != "duration" or query.ref != limit.clause:
-        return None
-    return original
+
+
+async def pending_input(
+    db: AsyncSession, parent: ChatTurnRow, reply: Intake, revision: int, cadence: int | None
+) -> tuple[Intake, ...] | None:
+    """Follow only parent edges with a matching clarification receipt.
+
+    One request may lack a duration, an endpoint and an alert deadline.
+    Each intermediate answer must resolve its own field, in order.
+    """
+    scope = Scope(cadence, own_calendar=True, panel=True if cadence is not None else None)
+    chain: list[tuple[Intake, Historical]] = []
+    for depth in range(3):
+        if (
+            parent.chat_ref != reply.branch
+            or parent.status != "completed"
+            or not parent.availability_receipt
+            or not parent.read_zone
+            or revision <= depth
+            or parent.request_language not in ("it", "en")
+            or parent.source_ref
+            or parent.quote_ref
+            or parent.timeline_action
+        ):
+            return None
+        record = Historical.load(parent.availability_receipt)
+        if record.offer or (
+            isinstance(record.reading, ReadPart)
+            and (
+                record.reading.result != "NO_WINDOW"
+                or not record.conditional
+                or record.conditional.admission != "UNRESOLVED"
+            )
+        ):
+            return None
+        source = prepare(
+            parent.question,
+            request=parent.request_ref,
+            owner=reply.owner,
+            branch=parent.chat_ref,
+            revision=revision - depth,
+            accepted=parent.created_at,
+            zone=parent.read_zone,
+            locale=parent.request_language,
+        )
+        if parent.model != "boundary":
+            # Only a successfully adopted masked read has a receipt. Rebuild
+            # its original local projection, without asking the provider again.
+            projected = build(source)
+            if not projected or projected.profile is not Profile.AVAILABILITY:
+                return None
+            source = projected.native_intake()
+        initial = partition(source, scope)
+        if _prompted(record, initial):
+            history: tuple[Intake, ...] = (source,)
+            for answer, receipt in reversed(chain):
+                if not _prompted(receipt, resume_availability(history, answer, scope)):
+                    return None
+                history = (*history, answer)
+            return history
+        if (
+            depth == 2
+            or not parent.parent_ref
+            or parent.parent_ref != parent.expected_head
+            or parent.model != "boundary"
+            or (
+                reply_minutes(source.text) is None
+                and clock_choice(source.text) is None
+                and not replacement_clock(source.text)
+            )
+        ):
+            return None
+        chain.append((source, record))
+        prior = await db.scalar(
+            select(ChatTurnRow)
+            .execution_options(populate_existing=True)
+            .where(
+                ChatTurnRow.chat_ref == reply.branch,
+                ChatTurnRow.turn_ref == parent.parent_ref,
+                ChatTurnRow.status == "completed",
+                ChatTurnRow.availability_receipt.is_not(None),
+            )
+        )
+        if not prior:
+            return None
+        parent = prior
+    return None
 
 
 async def answer(
@@ -176,13 +262,15 @@ async def answer(
     intake: Intake,
     *,
     cadence: int | None = None,
-    previous: Intake | None = None,
+    previous: tuple[Intake, ...] | None = None,
 ) -> tuple[str, Historical]:
     """A read cannot issue work. Even a complete offer requires a separate command."""
     # Absence of a published cadence may also mean transient unavailability.
     # It cannot establish an access decision for an otherwise independent read.
     scope = Scope(cadence, own_calendar=True, panel=True if cadence is not None else None)
-    decision = resume_duration(previous, intake, scope) if previous else partition(intake, scope)
+    decision = (
+        resume_availability(previous, intake, scope) if previous else partition(intake, scope)
+    )
     # A rejected prerequisite has no private read to authorize or count.
     access_scope = (
         nullcontext()

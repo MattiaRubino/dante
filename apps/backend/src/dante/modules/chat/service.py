@@ -559,9 +559,12 @@ async def admit(
             # Keep even a stale or withdrawn explanation out of dialogue and extraction.
             route = "slot_reason"
             reason_for = q.parent
-    duration_source = None
+    availability_source = None
     if (
-        route == "dialogue"
+        (
+            route in {"dialogue", "clarify"}
+            or (route == "read" and reading and reading.kind == "follow")
+        )
         and intake
         and existing
         and not existing.replay
@@ -571,7 +574,7 @@ async def admit(
         and reply_hint(intake.text)
     ):
         # Classify before dialogue/extraction. Revalidate under the conversation
-        # lock below. No scan of earlier turns and no text-based answer matching.
+        # lock below. Only consecutive clarification receipts on this branch qualify.
         pending_parent = await db.scalar(
             select(Turn).where(
                 Turn.chat_ref == existing.chat_ref,
@@ -581,10 +584,11 @@ async def admit(
             )
         )
         if pending_parent:
-            duration_source = availability.pending_duration(
-                pending_parent, intake, existing.revision
+            availability_source = await availability.pending_input(
+                db, pending_parent, intake, existing.revision, watch_cadence
             )
-            if duration_source:
+            if availability_source:
+                reading = None
                 route = "availability"
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify"}
@@ -682,7 +686,7 @@ async def admit(
     parent = (
         await db.scalar(
             select(Turn)
-            .execution_options(populate_existing=duration_source is not None)
+            .execution_options(populate_existing=availability_source is not None)
             .where(
                 Turn.chat_ref == c.chat_ref,
                 Turn.turn_ref == q.parent,
@@ -1146,14 +1150,15 @@ async def admit(
     )
     historical = None
     if route == "availability" and view and intake and not q.source and not q.quote:
-        if duration_source and (
+        if availability_source and (
             not parent
             or parent.turn_ref != c.head_ref
-            or availability.pending_duration(parent, intake, c.revision) != duration_source
+            or await availability.pending_input(db, parent, intake, c.revision, watch_cadence)
+            != availability_source
         ):
             raise problem("conflict")
         message, historical = await availability.answer(
-            db, view, idle, turn, intake, cadence=watch_cadence, previous=duration_source
+            db, view, idle, turn, intake, cadence=watch_cadence, previous=availability_source
         )
         reply = Reply(message)
     elif limited:
