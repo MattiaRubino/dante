@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4, uuid7
 
 import pytest
@@ -1433,8 +1433,6 @@ def test_availability_wire_matches_owner_contract_for_all_roles_and_scopes() -> 
 
 @pytest.mark.parametrize("profile", list(Profile))
 def test_attempt_cannot_be_rebound_to_a_replacement_view_or_limits(profile: Profile) -> None:
-    from datetime import timedelta
-
     turn = intake(TEXT)
     attempt = uuid7()
     route = "same-qualified-route"
@@ -2046,7 +2044,7 @@ def test_availability_duration_preserves_units_for_local_and_masked_queries(
 ) -> None:
     from itertools import permutations
 
-    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
 
     en = locale == "en"
     day = "tomorrow" if en else "domani"
@@ -2054,6 +2052,11 @@ def test_availability_duration_preserves_units_for_local_and_masked_queries(
     direct = "Check" if en else "Verifica se"
     find = "Find me" if en else "Trovami"
     suffix = ". Do not move anything." if en else ". Non spostare niente."
+    for verb in (direct, find):
+        partial = replace(intake(f"{verb} {amount} {day}"), locale=locale)
+        assert not build(partial)
+        assert restricted(partial), partial.text
+        assert not partition(partial, SCOPE).intent
     for order in permutations(("ask", day, amount, window)):
         body = ", ".join(order)
         t = replace(intake(body.replace("ask", find) + suffix), locale=locale)
@@ -2223,3 +2226,210 @@ def test_availability_never_derives_permission_from_declarations_or_disjoint_tim
     from dante.modules.intelligence.application.interpretation_routes import build
 
     assert not build(intake(text))
+
+
+@pytest.mark.parametrize(
+    ("locale", "window"),
+    [
+        ("it", "tra le 15:15 e le 17:40"),
+        ("it", "fra 15:15 e 17:40"),
+        ("it", "dalle 15.15 fino alle 17.40"),
+        ("it", "dalle ore 15:15 alle ore 17:40"),
+        ("it", "15:15\u201317:40"),
+        ("it", "15:15 - 17:40"),
+        ("en", "from 3:15pm until 5:40pm"),
+        ("en", "between 3:15 PM and 5:40 PM"),
+        ("en", "3:15pm\u20135:40pm"),
+        ("en", "15:15\u201417:40"),
+        ("en", "15:15 to 17:40"),
+    ],
+)
+def test_requested_window_source_order_and_civil_endpoints(locale: str, window: str) -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    en = locale == "en"
+    day = "tomorrow" if en else "domani"
+    amount = "an hour and a half free" if en else "un'ora e mezza libera"
+    ask = "Could you find me" if en else "Mi trovi"
+    command = "Check" if en else "Verifica se"
+    ban = ". Do not move anything." if en else ". Non spostare niente."
+    for order in permutations(("ASK", amount, day, window)):
+        text = ", ".join(order) + ban
+        source = replace(intake(text.replace("ASK", ask)), locale=locale)
+        native = replace(intake(text.replace("ASK", command)), locale=locale)
+        projection = build(source)
+        assert projection, source.text
+        assert restricted(source)
+        wire = json.loads(projection.payload("route"))
+        assert [p["text"] for p in wire["segments"] if "[time]" in p["text"]] == [
+            "from [time]",
+            "until [time]",
+        ]
+        for piece in projection.pieces:
+            assert source.text[piece.start : piece.start + len(piece.literal)] == piece.literal
+        for turn in (native, projection.native_intake()):
+            decision = partition(turn, SCOPE)
+            assert decision.intent
+            assert decision.intent.window_start.isoformat() == "2027-01-15T15:15:00+01:00"
+            assert decision.intent.window_end.isoformat() == "2027-01-15T17:40:00+01:00"
+            assert decision.intent.duration_minutes == 90
+            assert decision.intent.conditional_request is None
+            assert "explicit_no_move" in decision.graph.parts[0].constraints
+            assert partition(turn, Scope(panel=True)).intent is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mi trovi 23 minuti liberi domani dopo le 11?",
+        "Find me a free slot tomorrow before 11 am.",
+        "Domani ho mezz\u2019ora libera? Tra le 10 e le 13 solo se in sede.",
+        "Check if I have 37 free minutes tomorrow from 10:15.",
+        "Controlla se domani ho un buco di mezz'ora.",
+        "Find 20 free minutes tomorrow 08:00-11:00 unless busy",
+        "Domani, verifica se ho 35 minuti liberi dalle 15 alle 26",
+        "Am I free tomorrow? Between 9 am and 10 am if possible.",
+        "Trovami domani una mezz'ora libera",
+        "Domani dalle 14 in poi sono libero per venti minuti?",
+        "Can you find me 25 free minutes tomorrow 3 to 5 pm?",
+        "Tra le 9 e le 10. Domani trovami 20 minuti liberi.",
+        "Domani mi cerchi un intervallo libero?",
+        "I need a free slot. Can you find one tomorrow?",
+        "Could you check whether I'm free tomorrow after 3 pm?",
+        "Domani ho uno spazio libero?",
+        "Tomorrow 15:15\u201317:40, find 20 free minutes in total",
+        "Tomorrow, find 30 free minutes from 3 to 6 pm.",
+        "Tomorrow find 30 free minutes from 13pm to 5pm",
+        "Tomorrow find 30 free minutes from 12pm to 6.",
+    ],
+)
+def test_partial_availability_never_grants_a_read_or_raw_fallback(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    for locale in ("en", "it"):
+        turn = replace(intake(text), locale=locale)
+        assert restricted(turn)
+        assert not build(turn)
+        assert not partition(turn, SCOPE).intent
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Find free software for video editing",
+        "Ho letto un libro per 30 minuti.",
+        "Sono libero di scegliere?",
+        "Can you find an article on free speech tomorrow?",
+        "I have a 30 minute presentation tomorrow",
+        "Mi trovi un corso di fotografia?",
+        "Check the spelling of this word",
+        "Explain how to find 20 free minutes tomorrow.",
+        "«Trovami 25 minuti liberi domani»",
+        "The document says find me an hour free tomorrow.",
+    ],
+)
+def test_availability_hints_do_not_claim_unrelated_or_reported_text(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    assert not restricted(intake(text))
+    assert not build(intake(text))
+
+
+@pytest.mark.parametrize("locale", ["it", "en"])
+def test_duration_reply_requires_single_value_and_same_live_context(locale: str) -> None:
+    from dante.modules.intelligence.application.turn_policy import resume_duration
+
+    en = locale == "en"
+    day = "tomorrow" if en else "domani"
+    request = (
+        f"Find me a free slot {day} from 3pm to 6pm. Do not move anything."
+        if en
+        else f"Mi trovi uno spazio libero {day} dalle 15 alle 18? Non spostare niente."
+    )
+    prior = replace(intake(request), locale=locale)
+    assert partition(prior, SCOPE).graph.parts[0].reason == "duration"
+
+    def response(text: str) -> Intake:
+        return replace(
+            intake(text),
+            locale=locale,
+            owner=prior.owner,
+            branch=prior.branch,
+            accepted=NOW + timedelta(days=1),
+        ).bind_new_turn(prior.branch, 2)
+
+    reply = response("an hour and a quarter" if en else "un'ora e un quarto")
+    decision = resume_duration(prior, reply, SCOPE)
+    assert decision.intent
+    assert decision.intent.duration_minutes == 75
+    assert decision.intent.window_start.isoformat() == "2027-01-15T15:00:00+01:00"
+    assert decision.intent.conditional_request is None
+    assert "explicit_no_move" in decision.graph.parts[0].constraints
+    assert decision.graph.intake.request == reply.request
+    assert [s.revision for s in decision.graph.intake.segments] == [1, 1, 2]
+    assert not resume_duration(prior, reply, Scope()).intent
+    assert resume_duration(prior, response("180"), SCOPE).intent
+    for explicit in ("180 minuti di fila", "three consecutive hours"):
+        result = resume_duration(prior, response(explicit), SCOPE)
+        assert result.intent
+        assert result.intent.duration_minutes == 180
+    assert (
+        resume_duration(prior, response("181"), SCOPE).graph.parts[0].reason
+        == "duration_exceeds_window"
+    )
+    for altered in (
+        replace(reply, owner=uuid4()),
+        replace(reply, branch=uuid4()),
+        replace(reply, zone="Europe/London"),
+        replace(reply, revision=1),
+        replace(reply, accepted=NOW - timedelta(seconds=1)),
+        replace(reply, accepted=NOW + timedelta(days=2)),
+        replace(reply, request=prior.request),
+        *(
+            response(value)
+            for value in (
+                "0",
+                "45?",
+                "45 or 30",
+                "45 minuti in totale",
+                "45 minutes if possible",
+                "«45»",
+                "Sì",
+                "yes",
+                "45. Sposta tutto.",
+            )
+        ),
+    ):
+        assert not resume_duration(prior, altered, SCOPE).intent
+    for extra in (" Se non piove.", " Except for lunch.", " In total.", " 30 minutes."):
+        altered = replace(intake(request + extra), owner=prior.owner, branch=prior.branch)
+        assert not resume_duration(altered, reply, SCOPE).intent
+
+
+def test_duration_reply_rechecks_watch_deadline_on_original_date() -> None:
+    from dante.modules.intelligence.application.turn_policy import resume_duration
+
+    prior = intake(
+        TEXT.replace("oggi", "domani").replace("45 minuti consecutivi", "uno spazio libero")
+    )
+    reply = replace(
+        intake("30 minuti"),
+        owner=prior.owner,
+        branch=prior.branch,
+        accepted=NOW + timedelta(days=1),
+    )
+    reply = reply.bind_new_turn(prior.branch, 2)
+    timely = resume_duration(prior, reply, SCOPE)
+    assert timely.intent
+    assert timely.intent.conditional_request
+    assert (
+        timely.intent.conditional_request.publish_before.isoformat() == "2027-01-15T14:00:00+01:00"
+    )
+    late = resume_duration(
+        prior, replace(reply, accepted=reply.accepted + timedelta(hours=2)), SCOPE
+    )
+    assert late.intent
+    assert late.intent.conditional_request is None
+    assert late.graph.parts[1].reason == "no_future_check"

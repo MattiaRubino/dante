@@ -999,6 +999,12 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
                 assert detail.reading.reason == "needs_input"
                 assert not detail.offer
         for unsupported in (
+            "Mi trovi 23 minuti liberi domani dopo le 11?",
+            "Find me a free slot tomorrow before 11 am.",
+            "Domani ho mezz\u2019ora libera? Tra le 10 e le 13 solo se in sede.",
+            "Check if I have 37 free minutes tomorrow from 10:15.",
+            "Potresti cercarmi uno spazio di 25 minuti domani 12:05\u201315:35, solo se non piove?",
+            "Can you find me 25 free minutes tomorrow 12:05\u201315:35 unless it rains?",
             "Domani trovami 90 minuti liberi tra le 15 e le 16 in totale.",
             "Find me two free hours tomorrow from 3 pm to 6 pm in separate slots.",
             "Domani ho 47 minuti liberi tra le 14 e le 16? Solo se non piove.",
@@ -1023,6 +1029,29 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
             async with scene.factory.begin() as db:
                 row = await db.get(ChatTurnRow, receipt.turn)
                 assert row
+                assert not row.timeline_action
+                assert row.charge == 0
+        # A previously qualified destination cannot be reused with the new validator.
+        for locale, retired, source in (
+            (
+                "it",
+                "ff696683fa04cd3e1b8cc666b063fff011c707577f00026f94fc5fc2ab981400",
+                "Domani 15:10-18:10 mi trovi 32 minuti liberi?",
+            ),
+            (
+                "en",
+                "3c86984d9009a100dc26189360d93dd2a2ab7d1114e984e1ffcb298007f85707",
+                "Tomorrow 3:10pm-6:10pm find 32 free minutes",
+            ),
+        ):
+            monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", retired)
+            cmd = message(source).model_copy(update={"language": locale})
+            receipt, answer = await exchange_turn(client, cmd)
+            assert await exchange_turn(client, cmd) == (receipt, answer)
+            async with scene.factory.begin() as db:
+                row = await db.get(ChatTurnRow, receipt.turn)
+                assert row
+                assert not row.availability_receipt
                 assert not row.timeline_action
                 assert row.charge == 0
         assess.assert_not_awaited()
@@ -1264,6 +1293,14 @@ async def test_structured_delivery(
                 else ", anzi, preferisco 30 minuti la mattina"
             )
             roles += " directive attitude duration period"
+    if case == "compact-window":
+        query = (
+            "Tomorrow, 3:15pm\u20135:40pm, could you find me 53 free minutes? Do not move anything."
+            if en
+            else "Domani, 15:15\u201317:40, mi trovi 53 minuti liberi? Non spostare niente."
+        )
+        kind = Profile.AVAILABILITY
+        roles = "day window_start window_end ask duration continuous forbid_move"
     if case == "spoken-window":
         query = (
             "Am I free for forty-five minutes tomorrow between 3 pm and 6 pm?"
@@ -1460,7 +1497,7 @@ async def test_structured_delivery(
         assert body["input"] == [{"role": "user", "content": text}]
         wire = json.loads(text)
         assert wire["profile"] == kind
-        if case in {"free-window", "compound-window", "spoken-window"}:
+        if case in {"free-window", "compound-window", "spoken-window", "compact-window"}:
             assert "forty" not in text
             assert "quarantacinque" not in text
             assert all(not any(c.isdigit() for c in part["text"]) for part in wire["segments"])
@@ -1867,7 +1904,7 @@ async def test_structured_delivery(
                 )
             elif (
                 busy
-                or case in {"compound-window", "spoken-window"}
+                or case in {"compound-window", "spoken-window", "compact-window"}
                 or (choice and case != "lost-choice")
                 or case
                 in {
@@ -1885,10 +1922,19 @@ async def test_structured_delivery(
                 history = Historical.load(row.availability_receipt)
                 assert isinstance(history.reading, ReadPart)
                 assert history.reading.result == ("NO_WINDOW" if busy else "WINDOW")
-                if case in {"compound-window", "spoken-window"}:
+                if case in {"compound-window", "spoken-window", "compact-window"}:
                     window = history.reading.window
                     assert window
-                    required_minutes = 77 if case == "compound-window" else 45
+                    required_minutes = {
+                        "compound-window": 77,
+                        "spoken-window": 45,
+                        "compact-window": 53,
+                    }[case]
+                    if case == "compact-window":
+                        from zoneinfo import ZoneInfo
+
+                        local = window.start.astimezone(ZoneInfo(scene.ctx.effective_zone_id))
+                        assert (local.hour, local.minute) == (15, 15)
                     assert (window.end - window.start).total_seconds() == required_minutes * 60
                     assert not history.conditional
                 if choice:

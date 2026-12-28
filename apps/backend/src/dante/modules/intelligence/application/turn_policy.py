@@ -3,7 +3,7 @@
 import re
 from collections.abc import Callable, Iterator
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -127,24 +127,38 @@ def _single(turn: Intake, goal: str, state: State, reason: str) -> Decision:
 _CLOCK = r"(?:[01]?[0-9]|2[0-3])(?:[:.][0-5][0-9])?(?: [ap]m)?"
 _ASK = r"(?P<ask>controlla se|verifica se|check(?: if)?)"
 _DAY = r"(?P<day>oggi|today|domani|tomorrow)"
-_WINDOW = (
-    rf"(?P<window_start>(?:tra le|fra le|between) {_CLOCK}) (?P<window_end>(?:e le|and) {_CLOCK})"
-)
-_FROM_WINDOW = (
-    rf"(?P<window_start>(?:dalle|from) {_CLOCK}) (?P<window_end>(?:alle|to|until) {_CLOCK})"
-)
 _NO_LENGTH = (
     r"(?:(?:ho |i have |for )?(?:minuti|minutes)(?: consecutivi| consecutive)?"
-    r"|(?:ho |c[\u2019']è )(?:uno spazio|uno slot|un intervallo|tempo) libero"
-    r"|(?:i have |there is |for )(?:a free slot|a free window|free time))"
+    r"|(?:ho |c[\u2019']è )?(?:uno spazio|uno slot|un intervallo|un buco|un blocco|tempo) libero"
+    r"|(?:i have |there is |for )?(?:a free slot|a free window|a free block|free time))"
 )
 _BLOCKS = tuple(
     re.compile(rf"(?:{pattern})(?=$|[, ])", re.I)
-    for pattern in (_ASK, _DAY, _WINDOW, _FROM_WINDOW, *availability_language.LENGTHS, _NO_LENGTH)
+    for pattern in (
+        _ASK,
+        _DAY,
+        *availability_language.WINDOWS,
+        *availability_language.LENGTHS,
+        _NO_LENGTH,
+    )
 )
+# A missing amount may be clarified locally. This grammar cannot authorize
+# a read of a complete question that belongs to the masked interpreter.
+_MISSING = tuple(
+    re.compile(rf"(?:{pattern})(?=$|[, ])", re.I)
+    for pattern in (
+        availability_language.SPOKEN_REQUEST,
+        _DAY,
+        *availability_language.WINDOWS,
+        _NO_LENGTH,
+    )
+)
+_MISSING_QUESTION = (availability_language.INTERROGATIVE, *_MISSING)
 _DELIMITER = re.compile(r"(?:, *| +)")
 _QUERY_HINT = re.compile(rf"\b{_ASK}\b", re.I)
-_WINDOW_HINTS = tuple(re.compile(rf"\b{pattern}\b", re.I) for pattern in (_WINDOW, _FROM_WINDOW))
+_WINDOW_HINTS = tuple(
+    re.compile(rf"\b{pattern}\b", re.I) for pattern in availability_language.WINDOWS
+)
 
 
 def _query(
@@ -366,7 +380,9 @@ def calendar_clauses(
                 pos += 1
 
 
-def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
+def _availability(
+    t: Intake, scope: Scope, candidate: Candidate | None, *, reply: Intake | None = None
+) -> Decision:
     if _requires_alert(t):
         if scope.panel is not True:
             return _single(t, "availability", State.BLOCKED, "alert_required")
@@ -382,12 +398,15 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
     for ref, start, text, guard in calendar_clauses(t, _AVAILABILITY_GUARDS):
         if not guard:
             parts_here = _query(text, ref, start)
+            if not parts_here and candidate is None:
+                question = any(s.ref == ref and s.text.rstrip().endswith("?") for s in t.segments)
+                parts_here = _query(
+                    text, ref, start, blocks=_MISSING_QUESTION if question else _MISSING
+                )
             if not parts_here:
                 return _single(t, "availability", State.NEEDS_INPUT, "residual_scope")
             if query or wrefs:
                 return _single(t, "availability", State.NEEDS_INPUT, "scope")
-            if "duration" not in parts_here:
-                return _single(t, "availability", State.NEEDS_INPUT, "duration")
             query = {key: a.quote for key, a in parts_here.items()}
             qrefs.append(ref)
             expected.update(parts_here.values())
@@ -414,11 +433,32 @@ def _availability(t: Intake, scope: Scope, candidate: Candidate | None) -> Decis
     day = t.accepted.astimezone(ZoneInfo(t.zone))
     if query["day"].lower() in {"domani", "tomorrow"}:
         day += timedelta(days=1)
-    try:
+    # Do not stop at an empty duration before verifying the remaining clauses.
+    # Anchor today/tomorrow to the original request, but measure access and
+    # deadlines at the time of the reply. Each segment keeps its own revision.
+    if reply is not None:
+        if "duration" in query:
+            return _single(reply, "availability", State.NEEDS_INPUT, "scope")
+        amount = availability_language.reply_minutes(reply.text)
+        if not amount:
+            return _single(reply, "availability", State.NEEDS_INPUT, "scope")
+        delta = replace(reply.segments[0], ref="reply", start=len(t.text))
+        t = replace(reply, segments=(*t.segments, delta))
+        qrefs.append(delta.ref)
+        duration = amount
+    elif "duration" not in query:
+        return _single(t, "availability", State.NEEDS_INPUT, "duration")
+    else:
         duration = availability_language.minutes(query["duration"], query["continuous"])
-        begin = _civil(query["window_start"], day, t.zone)
-        end = _civil(query["window_end"], day, t.zone)
+    try:
+        left, right = availability_language.window_clocks(
+            query["window_start"], query["window_end"]
+        )
+        begin = _civil(left, day, t.zone)
+        end = _civil(right, day, t.zone)
         elapsed = end.astimezone(UTC) - begin.astimezone(UTC)
+        if reply is not None and begin.astimezone(UTC) < reply.accepted.astimezone(UTC):
+            return _single(t, "availability", State.NEEDS_INPUT, "interval")
         if duration <= 0 or elapsed <= timedelta(0):
             return _single(t, "availability", State.NEEDS_INPUT, "interval")
         if elapsed < timedelta(minutes=duration):
@@ -573,6 +613,23 @@ def _move(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
         ClauseGraph(t, (change, panel), (Link(change.ref, panel.ref, Relation.WHEN, "committed"),)),
         preview=result,
     )
+
+
+def resume_duration(previous: Intake, reply: Intake, scope: Scope) -> Decision:
+    """The owner must first establish the completed parent and its limit receipt."""
+    if (
+        previous.owner != reply.owner
+        or previous.branch != reply.branch
+        or previous.zone != reply.zone
+        or previous.request == reply.request
+        or previous.revision >= reply.revision
+        or previous.accepted.astimezone(UTC) > reply.accepted.astimezone(UTC)
+        or len(reply.segments) != 1
+        or any(s.mode is not Mode.DIRECT for s in (*previous.segments, *reply.segments))
+        or partition(previous, Scope()).graph.parts[0].reason != "duration"
+    ):
+        return _single(reply, "availability", State.NEEDS_INPUT, "scope")
+    return _availability(previous, scope, None, reply=reply)
 
 
 def partition(turn: Intake, scope: Scope, proposal: Candidate | None = None) -> Decision:
@@ -744,4 +801,10 @@ def home_plan[T](
         # This routing hint carries no authority. The owner resolves the read
         # again with its authenticated scope, never an execution grant.
         return NativePlan(partition(turn, Scope()).graph)
+    if any(p.search(text) for p in _WINDOW_HINTS) and any(
+        _MISSING[-1].search(segment.text.rstrip(".?!; ")) for segment in turn.segments
+    ):
+        decision = partition(turn, Scope())
+        if decision.graph.parts[0].reason == "duration":
+            return NativePlan(decision.graph)
     return result("dialogue", State.INFORMATION_ONLY)

@@ -164,3 +164,106 @@ def minutes(duration: str, continuous: str) -> int:
     if continuous.lower().endswith((" hour", " hours")):
         return _quantity(value) * 60
     return _quantity(value)
+
+
+# Endpoints are a pair. Keep the introducers in the source anchors. Compact
+# ranges require minutes or an explicit meridiem at both ends so a bare
+# difference, date or identifier cannot be interpreted as a pair of clocks.
+_HH = r"(?:[01]?[0-9]|2[0-3])"
+_MM = r"[:.][0-5][0-9]"
+_HALF = r" ?[ap]m"
+_TIME = rf"{_HH}(?:{_MM})?(?:{_HALF})?"
+_EXPLICIT = rf"{_HH}(?:{_MM}(?:{_HALF})?|{_HALF})"
+WINDOWS = (
+    rf"(?P<window_start>(?:[tf]ra (?:le (?:ore )?)?|between ){_TIME}) (?P<window_end>(?:e (?:le (?:ore )?)?|and ){_TIME})",
+    rf"(?P<window_start>(?:dalle (?:ore )?|from ){_TIME}) (?P<window_end>(?:(?:fino )?alle (?:ore )?|to |until ){_TIME})",
+    rf"(?P<window_start>{_EXPLICIT})(?: *[-\u2013\u2014] *| to )(?P<window_end>{_EXPLICIT})",
+)
+_ENDPOINT = re.compile(rf"(?<!\S)({_HH}(?:{_MM})?)(?: ?([ap]m))?$", re.I)
+
+
+def window_clocks(start: str, end: str) -> tuple[str, str]:
+    """Preserve both civil readings. Never infer the missing half of a 12h pair."""
+    left, right = _ENDPOINT.search(start), _ENDPOINT.search(end)
+    if not left or not right or bool(left[2]) != bool(right[2]):
+        raise ValueError("clock pair")
+
+    def clock(part: re.Match[str]) -> str:
+        value = part[1].replace(".", ":")
+        if not part[2]:
+            return value
+        if not 1 <= int(value.partition(":")[0]) <= 12:
+            raise ValueError("meridiem")
+        return f"{value} {part[2].lower()}"
+
+    return clock(left), clock(right)
+
+
+# Evidence for refusing an unsafe fallback, not an input grammar. A signal
+# may be incomplete, unparseable or in a different direct clause. Never
+# concatenate clauses into a request to read the calendar.
+_LENGTH_HINTS = tuple(re.compile(rf"(?<!\w){pattern}(?!\w)", re.I) for pattern in LENGTHS)
+_CAPACITY = re.compile(
+    r"\b(?:(?:tempo|spazio|slot|blocco|buco|intervallo|minut[oi]|or[ae]) (?:liber[oaie]|disponibil[ei]|consecutiv[oiae])"
+    r"|(?:free|available|consecutive) (?:time|slots?|windows?|blocks?|hours?|minutes?)"
+    r"|(?:hours?|minutes?) (?:free|available|straight|in a row)"
+    r"|(?:spazio|buco|slot|intervallo|blocco) (?:di|da) (?:\d+|un[oa]?|mezz)"
+    r"|(?:slot|window|block) of (?:\d+|an?|one)"
+    r"|liber[oa] per|free for|am i (?:free|available)|i(?:['\u2019]m| am) (?:free|available)"
+    r"|disponibilità|availability)\b",
+    re.I,
+)
+_OPEN_EDGE = re.compile(
+    r"\b(?:(?:dalle|alle|prima delle|(?:tra|fra|dopo|entro) le|from|between|after|before|until) (?:ore )?\d"
+    r"|\d{1,2}[:.]\d{2} *[-\u2013\u2014])",
+    re.I,
+)
+
+
+def availability_hint(text: str) -> bool:
+    return bool(
+        _CAPACITY.search(text)
+        or _OPEN_EDGE.search(text)
+        or any(pattern.search(text) for pattern in _LENGTH_HINTS)
+    )
+
+
+REQUEST_PREFIX = r"(?:(?:puoi|potresti|mi puoi|can you|could you|please) )?"
+SPOKEN_REQUEST = (
+    rf"(?<!\w)(?P<ask>{REQUEST_PREFIX}(?:trova(?:mi)?|cerca(?:mi)?|(?:find|look for)(?: me)?)"
+    r"|mi (?:trovi|cerchi)"
+    r"|(?:puoi|potresti|mi puoi|mi potresti|riesci a) (?:trovare|cercare|trovarmi|cercarmi)"
+    r"|(?:can|could|would) you (?:please )?check (?:if|whether)"
+    r"|(?:puoi|potresti|riesci a) (?:verificare|controllare) se)"
+)
+# These forms can also be assertions. Only punctuation on this very segment
+# can make them questions. Do not treat a later question as authority.
+INTERROGATIVE = re.compile(
+    r"(?<!\w)(?P<ask>ho|sono|ci sono|c['\u2019]è|am i|do i have|is there|are there)(?=$|[, ])",
+    re.I,
+)
+
+_ANSWER = re.compile(rf"(?:{_AMOUNT}|[0-9]{{1,4}})", re.I)
+
+
+_ANSWER_PREFIX = re.compile(rf"(?:{_AMOUNT}|[0-9]{{1,4}})(?!\w)", re.I)
+
+
+def reply_hint(text: str) -> bool:
+    """Reserve possible answers for the parent check. A prefix never grants a read."""
+    value = text.strip()
+    return bool(_ANSWER_PREFIX.match(value) or any(p.match(value) for p in _LENGTH_HINTS))
+
+
+def reply_minutes(text: str) -> int | None:
+    """Only for an immediate answer to a question explicitly asking for minutes."""
+    value = text.strip().removesuffix(".")
+    try:
+        if _ANSWER.fullmatch(value):
+            return minutes(value, "")
+        for pattern in _LENGTH_HINTS:
+            if matched := pattern.fullmatch(value):
+                return minutes(matched["duration"], matched["continuous"])
+        return None
+    except ValueError:
+        return None

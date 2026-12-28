@@ -191,26 +191,14 @@ def _rebuild(t: Intake, text: str, revision: int) -> Intake:
 # may be retained verbatim. Values, titles, dates and clocks stay local.
 _NAME = r"[\w][\w '\u2019-]{0,159}?"
 _CLOCK = native._CLOCK
-_REQUEST = r"(?:(?:puoi|potresti|mi puoi|can you|could you|please) )?"
-_SPOKEN_REQUEST = (
-    rf"(?<!\w)(?P<ask>{_REQUEST}(?:trova(?:mi)?|cerca(?:mi)?|(?:find|look for)(?: me)?)"
-    r"|(?:puoi|potresti|mi puoi|mi potresti|riesci a) (?:trovare|cercare|trovarmi|cercarmi)"
-    r"|(?:can|could|would) you (?:please )?check (?:if|whether)"
-    r"|(?:puoi|potresti|riesci a) (?:verificare|controllare) se)"
-)
-# These forms can also be assertions. Only punctuation on this very segment
-# can make them questions. Do not treat a later question as authority.
-_INTERROGATIVE = re.compile(
-    r"(?<!\w)(?P<ask>ho|sono|ci sono|c['\u2019]è|am i|do i have|is there|are there)(?=$|[, ])",
-    re.I,
-)
+_REQUEST = availability_language.REQUEST_PREFIX
+_INTERROGATIVE = availability_language.INTERROGATIVE
 _QUERY = tuple(
     re.compile(rf"(?:{block})(?=$|[, ])", re.I)
     for block in (
-        _SPOKEN_REQUEST,
+        availability_language.SPOKEN_REQUEST,
         native._DAY,
-        native._FROM_WINDOW,
-        native._WINDOW,
+        *availability_language.WINDOWS,
         *availability_language.LENGTHS,
     )
 )
@@ -273,6 +261,10 @@ def _question(text: str, start: int, *, interrogative: bool) -> list[Piece]:
         return []
     if availability_language.minutes(roles["duration"].quote, roles["continuous"].quote) <= 0:
         return []
+    try:
+        availability_language.window_clocks(roles["window_start"].quote, roles["window_end"].quote)
+    except ValueError:
+        return []
     pieces = []
     for x in sorted(roles.values(), key=lambda x: x.start):
         public = _MASK.get(x.role, x.quote)
@@ -324,17 +316,20 @@ def restricted(t: Intake) -> bool:
     """
     if preference_parts.list_reference(t.text.strip()):
         return False
-    return any(s.mode is Mode.DIRECT and _restricted_clause(s.text.strip()) for s in t.segments)
-
-
-def _restricted_clause(text: str) -> bool:
-    if _MOVE_HINT.search(text) or preference_parts.restricted(text):
+    direct = [s.text.strip() for s in t.segments if s.mode is Mode.DIRECT]
+    if any(_MOVE_HINT.search(text) or preference_parts.restricted(text) for text in direct):
         return True
-    body = text.rstrip(".?!;")
-    # Routing alone needs no matching of quantities, and grants no read.
-    return bool(
-        (_QUERY[0].search(body) or _INTERROGATIVE.search(body))
-        and any(pattern.search(body) for pattern in native._WINDOW_HINTS)
+    # Short-circuit ordinary dialogue before scanning for time constituents.
+    # Only the refusal may combine evidence across direct segments.
+    asks = any(
+        _QUERY[0].search(body) or _INTERROGATIVE.search(body) or native._QUERY_HINT.search(body)
+        for text in direct
+        if (body := text.rstrip(".?!;"))
+    )
+    return asks and any(
+        availability_language.availability_hint(text)
+        or any(pattern.search(text) for pattern in native._WINDOW_HINTS)
+        for text in direct
     )
 
 
@@ -404,10 +399,7 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
 def _availability(pieces: list[Piece], it: bool) -> str:
     values = {x.role: x.literal for x in pieces}
     day = values["day"]
-    begin, end = (
-        values[k].lower().split(" ", 1)[1].removeprefix("le ")
-        for k in ("window_start", "window_end")
-    )
+    begin, end = availability_language.window_clocks(values["window_start"], values["window_end"])
     length = availability_language.minutes(values["duration"], values["continuous"])
     return (
         f"Controlla se {day} tra le {begin} e le {end} ho {length} minuti consecutivi"

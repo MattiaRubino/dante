@@ -33,6 +33,8 @@ STRUCTURED_PROBES = (
     "availability",
     "move",
     "memory",
+    "compact-window",
+    "compact-window-en",
     "spoken-window",
     "spoken-window-en",
     "free-window",

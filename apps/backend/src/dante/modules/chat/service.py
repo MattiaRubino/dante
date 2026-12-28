@@ -16,6 +16,7 @@ from sqlalchemy.orm import undefer
 from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence import home_gateway as gateway
+from dante.modules.intelligence.application.availability_language import reply_hint
 from dante.modules.intelligence.application.cancellation import ModelCancellationSignal
 from dante.modules.intelligence.application.change_intent import incomplete_change
 from dante.modules.intelligence.application.dialogue import Answer
@@ -558,6 +559,33 @@ async def admit(
             # Keep even a stale or withdrawn explanation out of dialogue and extraction.
             route = "slot_reason"
             reason_for = q.parent
+    duration_source = None
+    if (
+        route == "dialogue"
+        and intake
+        and existing
+        and not existing.replay
+        and q.parent
+        and q.parent == q.head
+        and not (q.source or q.quote or q.excerpt or q.presentation_ref)
+        and reply_hint(intake.text)
+    ):
+        # Classify before dialogue/extraction. Revalidate under the conversation
+        # lock below. No scan of earlier turns and no text-based answer matching.
+        pending_parent = await db.scalar(
+            select(Turn).where(
+                Turn.chat_ref == existing.chat_ref,
+                Turn.turn_ref == q.parent,
+                Turn.status == "completed",
+                Turn.availability_receipt.is_not(None),
+            )
+        )
+        if pending_parent:
+            duration_source = availability.pending_duration(
+                pending_parent, intake, existing.revision
+            )
+            if duration_source:
+                route = "availability"
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify"}
     conversational = route in {"discussion", "dialogue", "interpret"}
@@ -653,7 +681,9 @@ async def admit(
     turn = candidate_work or new_native_ref()
     parent = (
         await db.scalar(
-            select(Turn).where(
+            select(Turn)
+            .execution_options(populate_existing=duration_source is not None)
+            .where(
                 Turn.chat_ref == c.chat_ref,
                 Turn.turn_ref == q.parent,
                 Turn.status == "completed",
@@ -707,7 +737,7 @@ async def admit(
             shown = displayed_choice.position
 
     requested = Operation.DIALOGUE
-    if reason_for:
+    if reason_for or route == "availability":
         requested = Operation.READ
     elif pair or series or detail:
         requested = Operation.PREFERENCE
@@ -1116,8 +1146,14 @@ async def admit(
     )
     historical = None
     if route == "availability" and view and intake and not q.source and not q.quote:
+        if duration_source and (
+            not parent
+            or parent.turn_ref != c.head_ref
+            or availability.pending_duration(parent, intake, c.revision) != duration_source
+        ):
+            raise problem("conflict")
         message, historical = await availability.answer(
-            db, view, idle, turn, intake, cadence=watch_cadence
+            db, view, idle, turn, intake, cadence=watch_cadence, previous=duration_source
         )
         reply = Reply(message)
     elif limited:

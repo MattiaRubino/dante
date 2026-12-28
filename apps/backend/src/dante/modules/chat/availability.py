@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.private_read import ReadOperation
-from dante.modules.intelligence.application.turn_graph import Intake
-from dante.modules.intelligence.application.turn_policy import Scope, partition
+from dante.modules.intelligence.application.turn_graph import Intake, prepare
+from dante.modules.intelligence.application.turn_policy import Scope, partition, resume_duration
 from dante.modules.intelligence.application.turn_results import (
     Access,
     Call,
@@ -31,6 +31,7 @@ from dante.modules.temporal.availability import (
     assess,
 )
 from dante.modules.watches import authority
+from dante.platform.database.mappings.chat import ChatTurnRow
 
 from .access import private_read, require_interactive
 from .contracts import Interval, LimitPart, ReadPart, WatchPart, problem
@@ -128,6 +129,45 @@ def _calendar_basis(
     )
 
 
+def pending_duration(parent: ChatTurnRow, reply: Intake, revision: int) -> Intake | None:
+    """Reconstruct only a native clarification, never from assistant prose."""
+    if (
+        parent.chat_ref != reply.branch
+        or parent.model != "boundary"
+        or parent.status != "completed"
+        or not parent.availability_receipt
+        or not parent.read_zone
+        or parent.request_language not in ("it", "en")
+        or parent.source_ref
+        or parent.quote_ref
+        or parent.timeline_action
+    ):
+        return None
+    receipt = Historical.load(parent.availability_receipt)
+    limit = receipt.reading
+    if (
+        not isinstance(limit, LimitPart)
+        or limit.reason != "needs_input"
+        or receipt.conditional
+        or receipt.offer
+    ):
+        return None
+    original = prepare(
+        parent.question,
+        request=parent.request_ref,
+        owner=reply.owner,
+        branch=parent.chat_ref,
+        revision=revision,
+        accepted=parent.created_at,
+        zone=parent.read_zone,
+        locale=parent.request_language,
+    )
+    query = partition(original, Scope()).part("availability")
+    if query is None or query.reason != "duration" or query.ref != limit.clause:
+        return None
+    return original
+
+
 async def answer(
     db: AsyncSession,
     ctx: DanteContext,
@@ -136,13 +176,13 @@ async def answer(
     intake: Intake,
     *,
     cadence: int | None = None,
+    previous: Intake | None = None,
 ) -> tuple[str, Historical]:
     """A read cannot issue work. Even a complete offer requires a separate command."""
     # Absence of a published cadence may also mean transient unavailability.
     # It cannot establish an access decision for an otherwise independent read.
-    decision = partition(
-        intake, Scope(cadence, own_calendar=True, panel=True if cadence is not None else None)
-    )
+    scope = Scope(cadence, own_calendar=True, panel=True if cadence is not None else None)
+    decision = resume_duration(previous, intake, scope) if previous else partition(intake, scope)
     # A rejected prerequisite has no private read to authorize or count.
     access_scope = (
         nullcontext()

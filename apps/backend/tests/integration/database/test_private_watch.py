@@ -1793,3 +1793,129 @@ async def test_recovery_checks_the_final_partial_batch_and_inventory(home: Scena
             await preflight(db, home, home.fence)
     with pytest.raises(WorkError, match="unproven_watch"):
         await panel.inventory(limit=100)
+
+
+@pytest.mark.parametrize(
+    ("locale", "question", "amount", "minutes"),
+    [
+        ("it", "Controlla se domani dalle 15 alle 18 ho uno spazio libero.", "53", 53),
+        (
+            "en",
+            "Check if tomorrow from 3pm to 6pm I have a free slot.",
+            "one hour and 7 minutes",
+            67,
+        ),
+        ("it", "Mi trovi un intervallo libero domani 15:00-18:00?", "un'ora e mezza", 90),
+        ("en", "Tomorrow find me a free window between 3 pm and 6 pm.", "42 minutes.", 42),
+    ],
+)
+async def test_duration_reply_uses_current_calendar_on_original_day(
+    home: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    locale: Literal["it", "en"],
+    question: str,
+    amount: str,
+    minutes: int,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from dante.modules.chat import availability as reads
+
+    calls = AsyncMock(wraps=availability.assess)
+    monkeypatch.setattr(reads, "assess", calls)
+    home.at = BASE - timedelta(days=1)
+    first = ChatSend(id=uuid4(), request=uuid4(), question=question, language=locale)
+    async with home.factory.begin() as db:
+        initial, job = await service.admit(
+            db, home.ctx.principal, first, IDLE, identity=home.ctx, watch_cadence=15
+        )
+        assert not job
+        row = await db.get(Turn, initial.turn)
+        assert row
+        assert row.answer == (
+            "Quanti minuti consecutivi ti servono?"
+            if locale == "it"
+            else "How many consecutive minutes do you need?"
+        )
+    calls.assert_not_awaited()
+    home.at = BASE
+    await block(home, 0, 27)
+    reply = ChatSend(
+        id=first.id,
+        request=uuid4(),
+        head=initial.turn,
+        parent=initial.turn,
+        question=amount,
+        language=locale,
+    )
+    turns = set()
+    for _ in range(2):
+        async with home.factory.begin() as db:
+            result, job = await service.admit(
+                db, home.ctx.principal, reply, IDLE, identity=home.ctx, watch_cadence=15
+            )
+            assert not job
+            assert not result.timeline_changed
+            assert result.state == "completed"
+            turns.add(result.turn)
+        async with home.factory.begin() as db:
+            saved = await outcome(
+                db,
+                home.ctx.principal.account_ref,
+                ChatOutcomeQuery(id=reply.id, request=reply.request),
+            )
+            (part,) = saved.parts
+            assert isinstance(part, ReadPart)
+            assert part.window
+            assert part.window.start == SPEC.starts + 27 * MIN
+            assert part.window.end == part.window.start + minutes * MIN
+            stored = await db.get(Turn, result.turn)
+            assert stored
+            assert stored.question == amount
+            assert stored.charge == 0
+    assert len(turns) == 1
+    calls.assert_awaited_once()
+    assert await counts(home) == (0, 0, 0)
+
+
+async def test_duration_reply_qualified_or_overlong_never_reads_or_delegates(
+    home: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from dante.modules.chat import availability as reads
+
+    calls = AsyncMock(wraps=availability.assess)
+    monkeypatch.setattr(reads, "assess", calls)
+    for value in ("61 minuti", "30 minuti in totale", "20 or 40 minutes", "25 minutes if possible"):
+        first = ChatSend(
+            id=uuid4(),
+            request=uuid4(),
+            question="Domani trovami uno spazio libero dalle 15 alle 16.",
+        )
+        async with home.factory.begin() as db:
+            initial, job = await service.admit(
+                db, home.ctx.principal, first, IDLE, identity=home.ctx, watch_cadence=15
+            )
+            assert not job
+        reply = ChatSend(
+            id=first.id, request=uuid4(), head=initial.turn, parent=initial.turn, question=value
+        )
+        async with home.factory.begin() as db:
+            result, job = await service.admit(
+                db, home.ctx.principal, reply, IDLE, identity=home.ctx, watch_cadence=15
+            )
+            assert not job
+            assert not result.timeline_changed
+            row = await db.get(Turn, result.turn)
+            assert row
+            assert not row.charge
+            assert row.availability_receipt
+            detail = reads.Historical.load(row.availability_receipt)
+            assert not detail.offer
+            assert isinstance(detail.reading, LimitPart)
+            if value.startswith("61"):
+                assert row.answer == "La durata richiesta supera la fascia indicata."
+    calls.assert_not_awaited()
+    assert await counts(home) == (0, 0, 0)
