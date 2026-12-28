@@ -351,6 +351,15 @@ def test_external_content_cannot_be_a_claim_or_a_confirmation() -> None:
     )
     approval = ChatApproval(turn, command.request, uuid7(), person)
     assert approval.matches(turn.owner, person, command, START)
+    from zoneinfo import ZoneInfo
+
+    repeated = datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo(turn.zone))
+    for fold in (0, 1):
+        instant = repeated.replace(fold=fold)
+        scoped = replace(approval, turn=replace(turn, accepted=instant))
+        assert scoped.matches(turn.owner, person, command, instant.astimezone(UTC))
+        assert not scoped.matches(turn.owner, person, command, instant.replace(fold=1 - fold))
+        assert not scoped.matches(turn.owner, person, command, instant.replace(tzinfo=None))
     assert not approval.matches(uuid7(), person, command, START)
     assert not approval.matches(turn.owner, uuid7(), command, START)
     assert not approval.matches(turn.owner, person, command, START + DAY)
@@ -594,6 +603,22 @@ def test_linguistic_profile_rejects_rewritten_authority_and_ambiguous_evidence()
     assert profile.grounded(turn)
     encoded = profile.model_dump_json(by_alias=True)
     assert Profile.model_validate_json(encoded) == profile
+    first, weekly = profile.claims
+    for extra in (
+        first.model_copy(update={"local": "z", "anchors": first.anchors[::-1]}),
+        weekly.model_copy(update={"local": "z"}),
+    ):
+        with pytest.raises(ValidationError):
+            Profile(profile=profile.profile, claims=(*profile.claims, extra), links=profile.links)
+    with pytest.raises(ValidationError):
+        Profile(
+            profile=profile.profile,
+            claims=(
+                first.model_copy(update={"anchors": (*first.anchors, first.anchors[0])}),
+                weekly,
+            ),
+            links=profile.links,
+        )
     assert not Profile.model_validate_json(encoded.replace("45 minuti", "60 minuti")).grounded(turn)
     assert not profile.grounded(replace(turn, revision=9))
     assert not anchored(source(turn.text, external=True))

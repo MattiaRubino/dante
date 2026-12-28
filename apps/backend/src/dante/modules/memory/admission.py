@@ -11,7 +11,7 @@ from dante.modules.intelligence.application import preference_language as forms
 from dante.modules.intelligence.application.change_intent import Change, changes
 from dante.modules.intelligence.application.interpretation_routes import Verified
 from dante.modules.intelligence.application.timeline_intent import Request, parse, qualified
-from dante.modules.intelligence.application.turn_graph import Intake
+from dante.modules.intelligence.application.turn_graph import Intake, accepted_at
 from dante.platform.time import local_day_utc_bounds
 
 from .claims import Profile, direct_source, preference_profile
@@ -601,7 +601,7 @@ class ChatApproval:
             and self.subject == person
             and self.work == command.request
             and self.turn.zone == command.zone
-            and self.turn.accepted == now
+            and accepted_at(self.turn, now)
             and direct(self.turn)
             and normalized(self.turn.text) in YES
         )

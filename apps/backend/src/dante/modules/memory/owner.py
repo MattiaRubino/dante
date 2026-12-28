@@ -19,7 +19,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.interpretation_profiles import Profile
-from dante.modules.intelligence.application.turn_graph import Intake, prepare
+from dante.modules.intelligence.application.turn_graph import Intake, accepted_at, prepare
 from dante.modules.temporal.availability_guard import lock_roots, read_root
 from dante.platform.config.receipts import RECEIPT_KEYS, ReceiptKeys
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
@@ -66,6 +66,7 @@ from .admission import (
     series_name,
     series_pair,
 )
+from .claims import direct_source
 from .rules import Band, MemoryChange, SeriesKind, exclusions, expiry, layers, upcoming
 
 
@@ -338,6 +339,10 @@ async def _verify_proposal(
     if command.scheduled_for and command.scheduled_for <= now:
         raise MemoryConflictError
     turn = approval.turn
+    # Validate the admitted partition before extracting any independent directive.
+    # A clean reparse of its text cannot restore authority lost at ingress.
+    if not direct_source(turn):
+        raise MemoryConflictError
     proof = approval.proof if isinstance(approval, DirectPreference) else None
     if proof and proof.projection.profile is not Profile.MEMORY:
         raise MemoryConflictError
@@ -354,7 +359,7 @@ async def _verify_proposal(
             or command.current_since
             or turn.owner != account
             or turn.zone != command.zone
-            or turn.accepted != now
+            or not accepted_at(turn, now)
         ):
             raise MemoryConflictError
         source_ref = approval.work
@@ -379,7 +384,9 @@ async def _verify_proposal(
             or command.current_since
             or turn.owner != account
             or turn.zone != command.zone
-            or turn.accepted > now
+            or approval.session != session
+            or now.utcoffset() is None
+            or turn.accepted.astimezone(UTC) > now.astimezone(UTC)
         ):
             raise MemoryConflictError
         source_ref = approval.parent
@@ -465,6 +472,10 @@ async def _verify_proposal(
         )
     ).one_or_none()
     if not original or original.request_language not in {"it", "en"}:
+        raise MemoryConflictError
+    # A reply may be in a different language from the proposal it confirms.
+    # A direct statement or series declaration is the original itself.
+    if not isinstance(approval, ChatApproval) and original.request_language != turn.locale:
         raise MemoryConflictError
     inferred = json.loads(original.presentation_state or "{}").get("inference")
     if command.inference is not None or inferred is not None:
@@ -721,7 +732,7 @@ async def adopt_exclusion(
         not direct(source)
         or source.owner != account
         or source.zone != zone
-        or source.accepted != now
+        or not accepted_at(source, now)
     ):
         raise MemoryConflictError
     live = await db.scalar(
@@ -1237,26 +1248,46 @@ async def _apply(
 
 
 async def register_declaration(
-    db: AsyncSession, ctx: DanteContext, pending: Turn, now: datetime
+    db: AsyncSession, ctx: DanteContext, pending: Turn, now: datetime, admitted: contributions.Chat
 ) -> None:
     """Only one newly completed, original user turn may supply a durable pointer.
 
     No caller-supplied policy, inferred value, or composed evidence can cross
     this boundary. Home already owns both locks and has resolved request replay.
     """
-    if pending not in db.new:
+    message = admitted.source
+    if (
+        pending not in db.new
+        or pending.turn_ref != admitted.turn
+        or pending.chat_ref != message.branch
+        or message.owner != ctx.principal.account_ref
+        or message.zone != ctx.effective_zone_id
+        or not accepted_at(message, now)
+    ):
         raise MemoryConflictError
-    chat, turn = pending.chat_ref, pending.turn_ref
+    chat, turn = message.branch, admitted.turn
     await db.flush()
     owner = await locked(db, ctx)
+    scope = contributions.Scope(
+        owner.account_ref, owner.self_person_ref, owner.memory_generation, turn
+    )
+    proposal = contributions.habit(scope, admitted)
+    if not proposal:
+        raise MemoryConflictError
+    # Compare against the stored values, not the identity-map instance.
     source = (
         await db.execute(
-            select(Turn.question, Turn.request_ref, Turn.request_language, Conversation.revision)
+            select(Turn.turn_ref)
             .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
             .where(
                 Conversation.account_ref == owner.account_ref,
                 Conversation.chat_ref == chat,
                 Conversation.head_ref == turn,
+                Conversation.revision == message.revision,
+                Turn.question == message.text,
+                Turn.request_ref == message.request,
+                Turn.request_language == message.locale,
+                Turn.read_zone == message.zone,
                 ~Conversation.archived,
                 ~Conversation.deleted,
                 Turn.turn_ref == turn,
@@ -1268,29 +1299,15 @@ async def register_declaration(
                 Turn.quote_ref.is_(None),
                 Turn.quotation.is_(None),
                 Turn.timeline_action.is_(None),
+                Turn.availability_receipt.is_(None),
+                Turn.timeline_day.is_(None),
                 Turn.proposal_revision.is_(None),
                 Turn.proposal_activity_ref.is_(None),
             )
             .with_for_update(skip_locked=True)
         )
     ).one_or_none()
-    if not source or source.request_language not in {"it", "en"}:
-        raise MemoryConflictError
-    scope = contributions.Scope(
-        owner.account_ref, owner.self_person_ref, owner.memory_generation, turn
-    )
-    message = prepare(
-        source.question,
-        request=source.request_ref,
-        owner=owner.account_ref,
-        branch=chat,
-        revision=source.revision,
-        accepted=now,
-        zone=ctx.effective_zone_id,
-        locale=source.request_language,
-    )
-    proposal = contributions.habit(scope, contributions.Chat(turn, message))
-    if not proposal:
+    if not source:
         raise MemoryConflictError
     claims = proposal.declarations.values
     policy = await declarations.load(db, owner)

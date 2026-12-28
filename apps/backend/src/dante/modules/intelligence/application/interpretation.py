@@ -13,7 +13,7 @@ from uuid import UUID
 from ..contracts.bounded_json import Bounds
 from .interpretation_profiles import Profile, contract
 from .structured_output import StructuredOutputValidationError, validated_value
-from .turn_graph import Intake, Mode, Segment, prepare
+from .turn_graph import Intake, Segment, direct_metadata, direct_source, matches_direct
 
 
 class Terminal(StrEnum):
@@ -65,6 +65,20 @@ class Limits:
 class MaskedIntake(Intake):
     # Local only. Masked words may be longer than the original spans.
     source_digest: bytes = field(repr=False)
+
+    def valid_coordinates(self) -> bool:
+        return (
+            direct_metadata(self)
+            and type(self.source_digest) is bytes
+            and len({s.ref for s in self.segments}) == len(self.segments)
+            and all(
+                s.ref.strip()
+                and s.text
+                and s.start >= 0
+                and (not i or s.start > self.segments[i - 1].start)
+                for i, s in enumerate(self.segments)
+            )
+        )
 
     @classmethod
     def from_source(cls, source: Intake, segments: tuple[Segment, ...]) -> MaskedIntake:
@@ -163,39 +177,13 @@ def prepare_view(
         or not isinstance(profile, Profile)
         or not isinstance(attempt, UUID)
         or (composition is not None and not composition.strip())
-        or type(intake.revision) is not int
-        or intake.revision < 1
-        or not intake.segments
-        or len({s.ref for s in intake.segments}) != len(intake.segments)
-        or any(
-            s.mode is not Mode.DIRECT
-            or type(s.revision) is not int
-            or s.revision != intake.revision
-            or not s.ref.strip()
-            or not s.text
-            or type(s.start) is not int
-            or s.start < 0
-            or (i and s.start <= intake.segments[i - 1].start)
-            for i, s in enumerate(intake.segments)
+        or not (
+            intake.valid_coordinates()
+            if isinstance(intake, MaskedIntake)
+            else direct_source(intake)
         )
     ):
         raise ProposalError("exposure")
-    if not isinstance(intake, MaskedIntake):
-        try:
-            original = prepare(
-                intake.text,
-                request=intake.request,
-                owner=intake.owner,
-                branch=intake.branch,
-                revision=intake.revision,
-                accepted=intake.accepted,
-                zone=intake.zone,
-                locale=intake.locale,
-            )
-        except (ValueError, KeyError) as exc:
-            raise ProposalError("exposure") from exc
-        if original != intake:
-            raise ProposalError("exposure")
     schema = contract(profile)
     # This offline composition counts exact serialized bytes as a conservative
     # input bound. A real destination needs separate adapter qualification.
@@ -257,7 +245,8 @@ def interpret(
 ) -> Candidate:
     if (
         allowed is not True
-        or current != view.intake
+        or not matches_direct(view.intake, current)
+        or (isinstance(view.intake, MaskedIntake) and type(view.intake.source_digest) is not bytes)
         or answer.binding != view.binding
         or type(answer.binding.revision) is not int
         or not isinstance(answer.binding.profile, Profile)

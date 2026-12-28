@@ -151,6 +151,67 @@ def prepare(
     return Intake(request, owner, branch, revision, accepted, zone, locale, tuple(segments))
 
 
+def accepted_at(turn: Intake, now: datetime) -> bool:
+    """Compare instants, including both occurrences of an ambiguous local hour."""
+    return (
+        turn.accepted.utcoffset() is not None
+        and now.utcoffset() is not None
+        and turn.accepted.astimezone(UTC) == now.astimezone(UTC)
+    )
+
+
+def direct_metadata(turn: Intake) -> bool:
+    """Check original or masked coordinates before comparing dataclasses.
+
+    Python equality alone accepts strings for string enums and booleans for offsets.
+    """
+    return (
+        all(isinstance(v, UUID) for v in (turn.request, turn.owner, turn.branch))
+        and type(turn.revision) is int
+        and turn.revision > 0
+        and turn.accepted.utcoffset() is not None
+        and bool(turn.segments)
+        and all(
+            s.mode is Mode.DIRECT
+            and type(s.start) is int
+            and type(s.revision) is int
+            and s.revision == turn.revision
+            for s in turn.segments
+        )
+    )
+
+
+def matches_direct(actual: Intake, expected: Intake) -> bool:
+    """Compare with a freshly reconstructed source, allowing UTC storage."""
+    if not direct_metadata(actual) or not accepted_at(actual, expected.accepted):
+        return False
+    if actual.accepted is not expected.accepted:
+        actual = replace(actual, accepted=expected.accepted)
+    return actual == expected
+
+
+def direct_source(turn: Intake) -> bool:
+    """Rebuild the original split before trusting positions, modes or identities."""
+    if not direct_metadata(turn):
+        return False
+    try:
+        return (
+            prepare(
+                turn.text,
+                request=turn.request,
+                owner=turn.owner,
+                branch=turn.branch,
+                revision=turn.revision,
+                accepted=turn.accepted,
+                zone=turn.zone,
+                locale=turn.locale,
+            )
+            == turn
+        )
+    except ValueError, KeyError:
+        return False
+
+
 class State(StrEnum):
     READY = "READY"
     NEEDS_INPUT = "NEEDS_INPUT"

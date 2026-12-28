@@ -36,7 +36,13 @@ LIMITS = Limits(Bounds(16384, 10, 1024, 64), 12, 100, 16384, 32000, 4096, 1024, 
 
 
 def proposal(
-    language: str, message: str, value: str, position: int, act: str = "report"
+    language: str,
+    message: str,
+    value: str,
+    position: int,
+    act: str = "report",
+    *,
+    segment_offset: int = 0,
 ) -> Candidate:
     padding = ["Unrelated. " if language == "en" else "Altro. "] * 100
     padding.insert(position, message + ". ")
@@ -58,7 +64,13 @@ def proposal(
                 "local": "x",
                 "kind": "episode",
                 "act": act,
-                "anchors": [{"segment": f"s{position + 1}", "quote": value, "role": "value"}],
+                "anchors": [
+                    {
+                        "segment": f"s{position + 1 + segment_offset}",
+                        "quote": value,
+                        "role": "value",
+                    }
+                ],
             }
         ],
         "links": [],
@@ -348,6 +360,8 @@ def test_quantity_revalidates_every_anchor_and_the_source_partition() -> None:
     for anchors in (
         (replace(subject, start=subject.start + 1), target, value),
         (subject, replace(target, quote="walked"), value),
+        (subject, replace(target, quote="print"), value),
+        (replace(target, quote="I", start=subject.start), value),
         (subject, subject, value),
         (replace(target, role="subject"), value),
         (replace(value, role="subject"), value),
@@ -388,3 +402,70 @@ def test_declared_unit_is_opaque_and_independent_of_report_position(
         assert pending.amount == Fraction(17, 4)
         assert pending.episode is None
         assert pending.unit == unit
+
+
+@pytest.mark.parametrize(
+    ("language", "statement", "limit"),
+    [
+        ("it", "Ho percorso 19 km", "Anzi erano miglia"),
+        ("it", "Ho percorso 19 km", "Non registrare questo"),
+        ("it", "Ho percorso 19 km", "Era mia sorella"),
+        ("it", "Ho percorso 19 km", "Correzione: 12 km"),
+        ("it", "Ho percorso 19 km", "Era solo un esempio"),
+        ("en", "I walked 19 km", "Actually it was miles"),
+        ("en", "I walked 19 km", "Do not save this"),
+        ("en", "I walked 19 km", "It was my brother"),
+        ("en", "I walked 19 km", "Correction: 21 km"),
+        ("en", "I walked 19 km", "Only if the tracker is correct"),
+    ],
+)
+def test_a_quantity_cannot_drop_a_limit_outside_the_selected_segment(
+    language: str, statement: str, limit: str
+) -> None:
+    unit = Unit("km", uuid7(), uuid7())
+    for position in (0, 51, 100):
+        direct = proposal(language, statement, "19 km", position)
+        assert reported(CUT, direct.intake, direct, unit)
+        for offset, text in enumerate((statement + ". " + limit, limit + ". " + statement)):
+            partial = proposal(language, text, "19 km", position, segment_offset=offset)
+            assert reported(CUT, partial.intake, partial, unit) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I saw Sam run 19 km",
+        "I heard she walked 19 km",
+        "I might have done 19 km",
+        "Ho visto Luca correre 19 km",
+        "Ho chiesto a Lea di fare 19 km",
+        "Ho sentito che ha percorso 19 km",
+        "I want to run 19 km",
+    ],
+)
+def test_first_person_reporting_someone_else_does_not_establish_a_quantity(text: str) -> None:
+    claim = proposal("it" if text.startswith("Ho") else "en", text, "19 km", 0)
+    assert reported(CUT, claim.intake, claim, Unit("km", uuid7(), uuid7())) is None
+
+
+def test_report_cannot_substitute_equal_looking_source_metadata() -> None:
+    from typing import Any
+    from zoneinfo import ZoneInfo
+
+    claim = proposal("it", "Ho percorso 19 km", "19 km", 0)
+    unit = Unit("km", uuid7(), uuid7())
+    first, *rest = claim.intake.segments
+    raw_mode: Any = first.mode.value
+    raw_profile: Any = claim.profile.value
+    turn = replace(
+        claim.intake, accepted=datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo("Europe/Rome"))
+    )
+    claim = replace(claim, intake=turn)
+    assert reported(CUT, turn, claim, unit)
+    for altered in (
+        replace(turn, accepted=turn.accepted.replace(fold=1)),
+        replace(turn, segments=(replace(first, start=False), *rest)),
+        replace(turn, segments=(replace(first, mode=raw_mode), *rest)),
+    ):
+        assert reported(CUT, turn, replace(claim, intake=altered), unit) is None
+    assert reported(CUT, turn, replace(claim, profile=raw_profile), unit) is None

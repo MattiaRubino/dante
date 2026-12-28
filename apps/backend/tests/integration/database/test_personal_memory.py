@@ -945,8 +945,23 @@ async def test_immediate_retraction_only_removes_the_live_direct_declaration(
 async def test_owner_refuses_combined_sleep_inference_and_historical_readmission(
     scene: Scenario,
 ) -> None:
-    from dante.modules.memory import declarations, habit_store
+    from dante.modules.memory import contributions, declarations, habit_store
     from dante.platform.database.mappings.chat import ChatConversationRow
+
+    def admitted(row: Turn, revision: int) -> contributions.Chat:
+        return contributions.Chat(
+            row.turn_ref,
+            prepare(
+                row.question,
+                request=row.request_ref,
+                owner=scene.ctx.principal.account_ref,
+                branch=row.chat_ref,
+                revision=revision,
+                accepted=row.created_at,
+                zone=scene.ctx.effective_zone_id,
+                locale="it",
+            ),
+        )
 
     branch = uuid7()
     wake = "Di solito mi sveglio alle 5"
@@ -982,7 +997,9 @@ async def test_owner_refuses_combined_sleep_inference_and_historical_readmission
         current = await db.get(Turn, turn_ref)
         assert current
         with pytest.raises(MemoryConflictError):
-            await register_declaration(db, scene.ctx, current, current.created_at)
+            await register_declaration(
+                db, scene.ctx, current, current.created_at, admitted(current, 2)
+            )
 
     # A producer tries to pass off a combined inference as a direct statement.
     # Even well-formed personal time text with a second origin is ineligible.
@@ -997,6 +1014,7 @@ async def test_owner_refuses_combined_sleep_inference_and_historical_readmission
                 expected_head=turn_ref,
                 quote_ref=first[1],
                 quotation=wake,
+                read_zone=scene.ctx.effective_zone_id,
                 request_ref=uuid7(),
                 question=text,
                 answer="Sintesi",
@@ -1011,7 +1029,9 @@ async def test_owner_refuses_combined_sleep_inference_and_historical_readmission
             conversation.head_ref = attempt
             conversation.revision += 1
             db.add(candidate)
-            await register_declaration(db, scene.ctx, candidate, BASE)
+            await register_declaration(
+                db, scene.ctx, candidate, BASE, admitted(candidate, conversation.revision)
+            )
 
     for text in ("Dormo sei ore ogni notte", "Mi alzo alle 5"):
         attempt = uuid7()
@@ -4145,8 +4165,12 @@ async def test_legacy_weekly_preference_cannot_cross_zone_or_expiry(
         row = await db.get(Turn, receipt.turn)
         assert row
         assert "periodo o il fuso" in (row.answer or "")
-        assert not await db.scalar(select(Rule))
-        assert not await db.scalar(select(Receipt))
+        assert not await db.scalar(
+            select(Rule).where(Rule.account_ref == s.ctx.principal.account_ref)
+        )
+        assert not await db.scalar(
+            select(Receipt).where(Receipt.account_ref == s.ctx.principal.account_ref)
+        )
 
 
 async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
@@ -4324,12 +4348,18 @@ async def test_direct_declaration_rejects_substituted_fields_before_commit(
     assert await view(s, at=datetime.now(UTC)) == baseline
     async with s.factory.begin() as db:
         assert not await db.scalar(select(Turn).where(Turn.request_ref == q.request))
-        assert not await db.scalar(select(Receipt))
-        assert not await db.scalar(select(Support))
+        assert not await db.scalar(
+            select(Receipt).where(Receipt.account_ref == s.ctx.principal.account_ref)
+        )
+        assert not await db.scalar(
+            select(Support).where(Support.account_ref == s.ctx.principal.account_ref)
+        )
 
 
+@pytest.mark.parametrize("language", ["it", "en"])
 async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
     scene: Scenario,
+    language: Literal["it", "en"],
 ) -> None:
     target = activity(scene)
     chat = uuid7()
@@ -4363,6 +4393,23 @@ async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
             )
             with pytest.raises(MemoryConflictError):
                 await adopt_exclusion(db, scene.ctx, source, head, target, "evening", uuid7(), now)
+        from zoneinfo import ZoneInfo
+
+        first = datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo(ZONE))
+        correct = prepare(
+            "Per Inglese mai la sera",
+            request=uuid7(),
+            owner=scene.ctx.principal.account_ref,
+            branch=original_turn.chat_ref,
+            revision=1,
+            accepted=first,
+            zone=ZONE,
+            locale="it",
+        )
+        with pytest.raises(MemoryConflictError):
+            await adopt_exclusion(
+                db, scene.ctx, correct, proposed, target, "evening", uuid7(), first.replace(fold=1)
+            )
     assert await view(scene, at=now) == pending
     evening = FieldChange(weekly=False, dimension="period", operation="SET", period="evening")
     for command in (
@@ -4402,7 +4449,14 @@ async def test_chat_adoption_requires_the_exact_fields_of_the_live_proposal(
     assert after.revision == pending.revision
     assert after.generation == pending.generation
     assert not after.entries
-    answer = ChatSend(id=chat, request=uuid7(), question="Confermo", head=proposed, parent=proposed)
+    answer = ChatSend(
+        id=chat,
+        request=uuid7(),
+        language=language,
+        question="Confermo" if language == "it" else "Yes",
+        head=proposed,
+        parent=proposed,
+    )
     for _ in range(2):
         async with scene.factory.begin() as db:
             accepted, job = await admit(db, scene.ctx.principal, answer, 3600, identity=scene.ctx)
@@ -10673,3 +10727,149 @@ async def test_optional_private_turn_is_removed_before_rebuilding_history(
         saved = await db.get(Turn, job.turn)
         assert saved
         assert saved.answer == "Result"
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_habit_write_rechecks_admitted_turn_before_any_personal_effect(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, language: Literal["it", "en"]
+) -> None:
+    from typing import Any
+
+    from dante.modules.chat import service
+
+    s = scene
+    message = (
+        "A casa mi sveglio alle 7 e in ufficio pranzo alle 13"
+        if language == "it"
+        else "At home I wake up at 7 am and at the office I have lunch at 1 pm"
+    )
+    q = ChatSend(id=uuid7(), request=uuid7(), question=message, language=language)
+    baseline = await view(s)
+    original = register_declaration
+    altered = ""
+    called = []
+
+    async def substitute(db: Any, ctx: Any, row: Turn, *args: Any, **kwargs: Any) -> None:
+        called.append(altered)
+        if altered == "value":
+            row.question = message.replace("7", "8")
+        elif altered == "language":
+            row.request_language = "en" if language == "it" else "it"
+        elif altered == "request":
+            row.request_ref = uuid7()
+        elif altered == "same_value":
+            row.question = message.replace(" ", "  ", 1)
+        elif altered == "condition":
+            row.question = message.replace("A casa", "In ufficio").replace(
+                "At home", "At the office"
+            )
+        await original(db, ctx, row, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "register_declaration", substitute)
+        for altered in ("value", "request", "language", "condition", "same_value"):
+            with pytest.raises(ProblemError, match="conflict"):
+                async with s.factory.begin() as db:
+                    await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert called.pop() == altered
+            assert await view(s) == baseline
+            async with s.factory.begin() as db:
+                assert not await db.scalar(select(Turn).where(Turn.request_ref == q.request))
+                assert not await db.scalar(
+                    select(Receipt).where(Receipt.account_ref == scene.ctx.principal.account_ref)
+                )
+    for _ in range(2):
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert not job
+            assert result.turn
+    saved = await view(s)
+    assert saved.generation == baseline.generation + 1
+    assert saved.declarations
+    assert {(item.habit, item.condition, item.minute) for item in saved.declarations.items} == {
+        ("wake", "home", 420),
+        ("lunch", "office", 780),
+    }
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_preference_owner_rejects_relabelled_direct_source_even_with_matching_text(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, language: Literal["it", "en"]
+) -> None:
+    from typing import Any
+
+    from dante.modules.chat import service
+    from dante.modules.intelligence.application.turn_graph import Mode
+    from dante.modules.memory.admission import DirectPreference
+
+    target = activity(scene, "Restauro")
+    message = (
+        "Per Restauro preferisco 47 minuti la sera. Questa settimana preferisco la mattina."
+        if language == "it"
+        else "For Restauro I prefer 47 minutes in the evening. This week I prefer mornings."
+    )
+    q = ChatSend(id=uuid7(), request=uuid7(), question=message, language=language)
+    before = await view(scene, at=datetime.now(UTC))
+    change = ""
+    called = []
+    original = apply
+    raw_mode: Any = Mode.DIRECT.value
+
+    async def substitute(*args: Any, proposal: DirectPreference, **kwargs: Any) -> MemoryResult:
+        called.append(change)
+        turn = proposal.turn
+        first, second = turn.segments
+        if change == "locale":
+            altered = replace(turn, locale="it" if language == "en" else "en")
+        else:
+            changed = {
+                "position": replace(second, start=0),
+                "revision": replace(second, revision=second.revision + 1),
+                "identity": replace(second, ref=first.ref),
+                "type": replace(second, mode=raw_mode),
+                **{
+                    mode.value: replace(second, mode=mode)
+                    for mode in Mode
+                    if mode is not Mode.DIRECT
+                },
+            }
+            altered = replace(turn, segments=(first, changed[change]))
+        return await original(*args, proposal=replace(proposal, turn=altered), **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "apply_memory", substitute)
+        for change in (
+            "position",
+            "identity",
+            "revision",
+            "locale",
+            "type",
+            *(m.value for m in Mode if m is not Mode.DIRECT),
+        ):
+            with pytest.raises(ProblemError, match="conflict"):
+                async with scene.factory.begin() as db:
+                    await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+            assert called.pop() == change
+            assert await view(scene, at=datetime.now(UTC)) == before
+            async with scene.factory.begin() as db:
+                assert not await db.scalar(select(Turn).where(Turn.request_ref == q.request))
+                assert not await db.scalar(
+                    select(Receipt).where(Receipt.account_ref == scene.ctx.principal.account_ref)
+                )
+                assert not await db.scalar(
+                    select(Support).where(Support.account_ref == scene.ctx.principal.account_ref)
+                )
+    for _ in range(2):
+        async with scene.factory.begin() as db:
+            result, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+            assert not job
+            assert result.turn
+    current = await view(scene, at=datetime.now(UTC))
+    assert current.generation == before.generation + 1
+    (entry,) = current.entries
+    assert entry.target == target
+    assert {(item.weekly, item.minutes, item.period) for item in entry.fields} == {
+        (False, 47, None),
+        (False, None, "evening"),
+        (True, None, "morning"),
+    }

@@ -6,7 +6,8 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from dante.modules.intelligence.application.turn_graph import Intake, Mode, Segment, prepare
+from dante.modules.intelligence.application.turn_graph import Intake, Mode, Segment
+from dante.modules.intelligence.application.turn_graph import direct_source as direct_source
 
 type Role = Literal[
     "directive",
@@ -58,35 +59,6 @@ class Link(Closed):
     relation: Literal["exception_to", "corrects", "refers_to", "restricts", "unresolved"]
 
 
-def direct_source(turn: Intake) -> bool:
-    """Rebuild the original split before trusting segment positions, modes or identities."""
-    if (
-        type(turn.revision) is not int
-        or not turn.segments
-        or any(
-            s.mode is not Mode.DIRECT or type(s.start) is not int or type(s.revision) is not int
-            for s in turn.segments
-        )
-    ):
-        return False
-    try:
-        return (
-            prepare(
-                turn.text,
-                request=turn.request,
-                owner=turn.owner,
-                branch=turn.branch,
-                revision=turn.revision,
-                accepted=turn.accepted,
-                zone=turn.zone,
-                locale=turn.locale,
-            )
-            == turn
-        )
-    except ValueError, KeyError:
-        return False
-
-
 class Profile(Closed):
     profile: Literal["memory_claim_v1"]
     claims: tuple[Claim, ...] = Field(max_length=16)
@@ -97,6 +69,14 @@ class Profile(Closed):
         ids = {c.local for c in self.claims}
         if len(ids) != len(self.claims) or not all(i.strip() for i in ids):
             raise ValueError("duplicate_or_blank_claim")
+        # Local labels and anchor order do not create independent evidence.
+        seen = set()
+        for claim in self.claims:
+            spans = frozenset(claim.anchors)
+            key = (claim.kind, claim.act, spans)
+            if len(spans) != len(claim.anchors) or key in seen:
+                raise ValueError("duplicate_evidence")
+            seen.add(key)
         graph: dict[str, set[str]] = {i: set() for i in ids}
         for link in self.links:
             if link.origin not in ids or link.to not in ids or link.to in graph[link.origin]:

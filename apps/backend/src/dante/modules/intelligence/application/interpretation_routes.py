@@ -24,7 +24,7 @@ from .interpretation import (
     prepare_view,
 )
 from .interpretation_profiles import Profile
-from .turn_graph import Intake, Mode, Segment, prepare
+from .turn_graph import Intake, Mode, Segment, direct_source, matches_direct, prepare
 
 _LIMITS = Limits(Bounds(8192, 6, 400, 5), 40, 180, 12000, 19968, 1536, 100, 45000, 100_000_000)
 
@@ -44,6 +44,13 @@ class Projection:
     profile: Profile
     pieces: tuple[Piece, ...]
     canonical: str
+
+    def current(self) -> bool:
+        return (
+            isinstance(self.profile, Profile)
+            and all(type(piece.start) is int for piece in self.pieces)
+            and build(self.turn) == self
+        )
 
     def native_intake(self) -> Intake:
         return _rebuild(self.turn, self.canonical, self.turn.revision)
@@ -67,7 +74,7 @@ class Projection:
         return self.expose(self.turn.request, digest)[0]
 
     def expose(self, attempt: UUID, digest: str) -> tuple[str, View]:
-        if build(self.turn) != self:
+        if not self.current():
             raise ProposalError("stale")
         view = prepare_view(
             self.masked(),
@@ -122,7 +129,13 @@ class Verified:
     def require_coverage(self) -> None:
         p = self.projection
         c = self.candidate
-        if build(p.turn) != p or c.intake != p.masked() or c.profile != p.profile:
+        if (
+            not p.current()
+            or c.profile is not p.profile
+            or not isinstance(c.intake, MaskedIntake)
+            or type(c.intake.source_digest) is not bytes
+            or not matches_direct(c.intake, p.masked())
+        ):
             raise ProposalError("stale")
         expected = tuple(zip(c.intake.segments, p.pieces, strict=True))
         # A missing, independently delimited preview can only narrow authority.
@@ -134,7 +147,12 @@ class Verified:
         # segment groups, independent of claim, anchor or link order.
         labels: dict[str, str] = {}
         for a, (s, x) in zip(c.anchors, expected, strict=True):
-            if (a.segment, a.start, a.quote, a.role) != (s.ref, x.start, x.public, x.role):
+            if type(a.start) is not int or (a.segment, a.start, a.quote, a.role) != (
+                s.ref,
+                x.start,
+                x.public,
+                x.role,
+            ):
                 raise ProposalError("semantic_coverage")
             if p.profile is Profile.MEMORY:
                 if labels.setdefault(x.scope, a.scope) != a.scope:
@@ -169,7 +187,7 @@ class Verified:
     def for_owner(self, source: Intake) -> Intake:
         self.require_coverage()
         p = self.projection
-        if source != _rebuild(p.turn, p.turn.text, p.turn.revision + 1):
+        if not matches_direct(source, _rebuild(p.turn, p.turn.text, p.turn.revision + 1)):
             raise ProposalError("stale")
         return _rebuild(source, p.canonical, source.revision)
 
@@ -418,19 +436,7 @@ def _availability(pieces: list[Piece], it: bool) -> str:
 
 
 def build(t: Intake) -> Projection | None:
-    if (
-        not t.segments
-        or type(t.revision) is not int
-        or any(
-            s.mode is not Mode.DIRECT or type(s.start) is not int or type(s.revision) is not int
-            for s in t.segments
-        )
-    ):
-        return None
-    try:
-        if _rebuild(t, t.text, t.revision) != t:
-            return None
-    except ValueError, KeyError:
+    if not direct_source(t):
         return None
     first, *tail = t.segments
     text = first.text.strip(" \t\r\n.?!;")

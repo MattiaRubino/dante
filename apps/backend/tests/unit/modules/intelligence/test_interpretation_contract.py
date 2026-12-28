@@ -2571,3 +2571,95 @@ def test_an_incomplete_availability_request_remains_local(sentence: str) -> None
         assert restricted(turn)
         assert not build(turn)
         assert not partition(turn, SCOPE).intent
+
+
+@pytest.mark.parametrize(
+    ("profile", "text"),
+    [
+        (Profile.MEMORY, "Preferisco 35 minuti per Restauro"),
+        (Profile.AVAILABILITY, "Cercami domani dalle 15 alle 18 37 minuti consecutivi"),
+        (
+            Profile.MOVE,
+            "Potresti spostare soltanto Ceramica del 2090-03-07 alle 11:30. Non toccare la serie",
+        ),
+    ],
+)
+def test_masked_proof_checks_exact_metadata_at_delivery_and_adoption(
+    profile: Profile, text: str
+) -> None:
+    from typing import Any
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.intelligence.application.interpretation_routes import build
+
+    first = datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo("Europe/Rome"))
+    t = replace(intake(text), accepted=first)
+    p = build(t)
+    assert p
+    assert p.profile is profile
+    payload, view = p.expose(uuid7(), "test")
+    entries = [
+        {
+            "role": x.role,
+            "segment": s["segment"],
+            "quote": s["text"],
+            **({} if profile is Profile.MEMORY else {"applies_to": x.scope}),
+        }
+        for x, s in zip(p.pieces, json.loads(payload)["segments"], strict=True)
+    ]
+    doc = (
+        {
+            "claims": [{"local": "x", "kind": "preference", "act": "declare", "anchors": entries}],
+            "links": [],
+        }
+        if profile is Profile.MEMORY
+        else {"parts": entries}
+    )
+    body = json.dumps({"profile": profile, **doc})
+    proof = p.received(view, view.binding.attempt, "test", body, 1)
+    owner = t.bind_new_turn(t.branch, 2)
+    assert proof.for_owner(owner).text == p.canonical
+    second = first.replace(fold=1)
+    raw: Any = profile.value
+    from dante.modules.intelligence.application.interpretation import MaskedIntake
+
+    masked = proof.candidate.intake
+    assert isinstance(masked, MaskedIntake)
+    raw_digest: Any = bytearray(masked.source_digest)
+    head, *tail = masked.segments
+    raw_mode: Any = head.mode.value
+    for changed in (
+        replace(masked, accepted=second),
+        replace(masked, source_digest=raw_digest),
+        replace(masked, revision=True),
+        replace(masked, segments=(replace(head, mode=raw_mode), *tail)),
+        replace(masked, segments=(replace(head, revision=True), *tail)),
+    ):
+        with pytest.raises(ProposalError):
+            replace(proof, candidate=replace(proof.candidate, intake=changed)).for_owner(owner)
+        with pytest.raises(ProposalError):
+            p.received(replace(view, intake=changed), view.binding.attempt, "test", body, 1)
+    with pytest.raises(ProposalError):
+        replace(proof, candidate=replace(proof.candidate, profile=raw)).for_owner(owner)
+    with pytest.raises(ProposalError):
+        replace(p, profile=raw).expose(uuid7(), "test")
+    anchor, *others = proof.candidate.anchors
+    if anchor.start == 0:
+        with pytest.raises(ProposalError):
+            replace(
+                proof,
+                candidate=replace(proof.candidate, anchors=(replace(anchor, start=False), *others)),
+            ).for_owner(owner)
+        with pytest.raises(ProposalError):
+            replace(p, pieces=(replace(p.pieces[0], start=False), *p.pieces[1:])).expose(
+                uuid7(), "test"
+            )
+    seg, *rest = owner.segments
+    for altered_owner in (
+        replace(owner, accepted=second),
+        replace(owner, segments=(replace(seg, start=False), *rest)),
+        replace(owner, segments=(replace(seg, mode=raw_mode), *rest)),
+    ):
+        with pytest.raises(ProposalError):
+            proof.for_owner(altered_owner)
+    assert proof.for_owner(replace(owner, accepted=first.astimezone(UTC))).text == p.canonical

@@ -33,7 +33,7 @@ from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan, memory_exclusion
-from dante.modules.memory import period_choices
+from dante.modules.memory import contributions, period_choices
 from dante.modules.memory.admission import (
     DirectPreference,
     Pair,
@@ -1387,9 +1387,11 @@ async def admit(
                 )
             except MemoryConflictError as exc:
                 raise problem("conflict") from exc
-        if save_declaration and view:
+        if save_declaration:
+            if not view or not intake:
+                raise problem("conflict")
             try:
-                await register_declaration(db, view, row, now)
+                await register_declaration(db, view, row, now, contributions.Chat(turn, intake))
             except MemoryConflictError as exc:
                 raise problem("conflict") from exc
     return ChatReceipt(

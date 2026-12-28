@@ -12,7 +12,12 @@ from uuid import UUID
 
 from dante.modules.intelligence.application.interpretation import Candidate
 from dante.modules.intelligence.application.interpretation_profiles import Profile
-from dante.modules.intelligence.application.turn_graph import Intake, Mode, prepare
+from dante.modules.intelligence.application.turn_graph import (
+    Intake,
+    Mode,
+    direct_source,
+    matches_direct,
+)
 
 from .measurements import ObjectiveQuantity, Unit
 from .source_derivations import Observation, Ref
@@ -58,33 +63,27 @@ _NOT_ASSERTED = re.compile(
 _DAY = r"(?:ieri|oggi|yesterday|today)"
 _TRAILING = re.compile(rf"(?:[ \t]+{_DAY})?[ \t]*[.!;]?[ \t\n]*", re.I)
 _LEADING = re.compile(rf"^{_DAY},?[ \t]+", re.I)
-_SELF = re.compile(r"(?:(?:io )?(?:ho|sono)|i(?:['\u2019]ve| have)?|altr[aeio]|another)\b", re.I)
+# A single-measure claim has no relations that could resolve another
+# quantity, a correction, a change of speaker or a restriction elsewhere.
+_UNRESOLVED = re.compile(
+    r"\d|[?]|\b(?:anzi|rettific\w*|correzion\w*|mi correggo|invece|era(?:no)?|intendevo|"
+    r"ma|no|annull\w*|ignora\w*|dimentica\w*|actually|instead|correction|i meant|i mean|"
+    r"was|were|but|rather|cancel|ignore|forget|disregard|scratch|wrong|mistake|errore)\b",
+    re.I,
+)
+# Bind optional subject and target spans to the actual subject and
+# predicate. A first-person introduction alone can report another actor.
+_PREDICATE = r"(?P<target>[^\W\d_]+)"
+_SELF = re.compile(
+    rf"(?:(?:(?:(?P<it>io)\s+)?(?:ho|sono)|(?P<en>i)(?:['\u2019]ve| have)?)\s+"
+    rf"{_PREDICATE}(?:\s+(?:altr[aeio]|ancora|another|more))?|altr[aeio]|another)",
+    re.I,
+)
 
 
 def _literal_source(turn: Intake, candidate: Candidate, label: str) -> tuple[str, str] | None:
     """Check all spans against a fresh partition, including non-numeric roles."""
-    if (
-        not label.strip()
-        or type(turn.revision) is not int
-        or any(type(s.start) is not int or type(s.revision) is not int for s in turn.segments)
-    ):
-        return None
-    try:
-        if (
-            prepare(
-                turn.text,
-                owner=turn.owner,
-                branch=turn.branch,
-                request=turn.request,
-                revision=turn.revision,
-                accepted=turn.accepted,
-                zone=turn.zone,
-                locale=turn.locale,
-            )
-            != turn
-        ):
-            return None
-    except ValueError, KeyError:
+    if not label.strip():
         return None
     roles = {a.role: a for a in candidate.anchors}
     if len(roles) != len(candidate.anchors) or not roles.keys() <= {"value", "target", "subject"}:
@@ -94,6 +93,12 @@ def _literal_source(turn: Intake, candidate: Candidate, label: str) -> tuple[str
         return None
     source = next((s for s in turn.segments if s.ref == value.segment), None)
     if not source or source.mode is not Mode.DIRECT:
+        return None
+    if any(
+        _NOT_ASSERTED.search(other.text) or _UNRESOLVED.search(other.text)
+        for other in turn.segments
+        if other is not source
+    ):
         return None
     spans: list[tuple[int, int]] = []
     for a in candidate.anchors:
@@ -119,16 +124,25 @@ def _literal_source(turn: Intake, candidate: Candidate, label: str) -> tuple[str
         return None
     # Reject numeric suffixes, other measurements and compound units before
     # conversion. The code itself is opaque and can contain digits or '/'.
+    prefix = before.strip()
+    predicate = _SELF.fullmatch(prefix, pos=day.end() if (day := _LEADING.match(prefix)) else 0)
     if (
         not re.fullmatch(r"[\w \t'\u2019,-]+", before)
         or not before.rstrip()[-1:].isalpha()
         or not _TRAILING.fullmatch(after)
         or re.search(r"\d", before)
-        or not _SELF.match(_LEADING.sub("", before.strip()))
+        or not predicate
         or len(re.findall(rf"\b{_DAY}\b", before + " " + after, re.I)) > 1
         or _NOT_ASSERTED.search(before)
     ):
         return None
+    offset = source.start + len(before) - len(before.lstrip())
+    for name, group in (("subject", "it" if predicate["it"] else "en"), ("target", "target")):
+        anchor = roles.get(name)
+        if anchor and (
+            anchor.quote != predicate[group] or anchor.start != offset + predicate.start(group)
+        ):
+            return None
     return value.quote, source.ref
 
 
@@ -136,8 +150,9 @@ def reported(cut: Cut, turn: Intake, candidate: Candidate, unit: Unit) -> Readin
     """Recheck a single anchored literal. No inferred subject, episode or recording."""
     if (
         turn.owner != cut.scope.account
-        or candidate.intake != turn
-        or candidate.profile != Profile.MEMORY
+        or not direct_source(turn)
+        or (candidate.intake is not turn and not matches_direct(candidate.intake, turn))
+        or candidate.profile is not Profile.MEMORY
         or not cut.complete
         or candidate.relations
         or len(candidate.claims) != 1
