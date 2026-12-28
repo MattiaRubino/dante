@@ -36,6 +36,86 @@ async def profile(client: httpx2.AsyncClient) -> MemoryPage:
     return MemoryPage.model_validate(response.json())
 
 
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_personal_predicate_routing_with_qualified_destination(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, language: str
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.application.interpretation_profiles import Profile
+
+    transport = AsyncMock(side_effect=AssertionError("unexpected personal dispatch"))
+    monkeypatch.setattr(home, "exchange", transport)
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    route = home_gateway.interpretation(Profile.MEMORY, language)
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", route.digest)
+    it = language == "it"
+    title = "Incisione" if it else "Etching"
+    competitor = title + (" io" if it else " my sister says")
+    target = uuid7()
+    with scene.admin() as conn:
+        for ref, name in ((target, title), (uuid7(), competitor)):
+            conn.execute("INSERT INTO dante.activity VALUES (%s)", (ref,))
+            conn.execute(
+                "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,%s,now())",
+                (ref, scene.ctx.self_person_ref, name),
+            )
+
+    async with clients(scene) as (client, other):
+        before = await profile(other)
+        for text in (
+            "Per Incisione mia sorella dice che io preferisco la sera"
+            if it
+            else "For Etching my sister says I prefer mornings",
+            "Preferirei dedicare 35 minuti a Incisione se possibile"
+            if it
+            else "I might prefer to spend 35 minutes on Etching if possible",
+            "Per Incisione la sera io preferisco la mattina"
+            if it
+            else "For Etching in the evening I prefer mornings",
+        ):
+            q = message(text).model_copy(update={"language": language})
+            result = await exchange_turn(client, q)
+            assert result == await exchange_turn(client, q)
+            assert await profile(other) == before
+
+        limit = (
+            "Non memorizzare quello che sto per dirti" if it else "Don't remember my next message"
+        )
+        first, answer = await exchange_turn(
+            client, message(limit).model_copy(update={"language": language})
+        )
+        assert not answer
+        protected = (
+            "Preferisco dedicare 35 minuti a Incisione"
+            if it
+            else "I prefer to spend 35 minutes on Etching"
+        )
+        hidden = message(protected, first).model_copy(update={"language": language})
+        receipt, answer = await exchange_turn(client, hidden)
+        assert not answer
+        assert (receipt, answer) == await exchange_turn(client, hidden)
+        assert await profile(other) == before
+
+        direct = (
+            "Per Incisione io preferisco 47 minuti"
+            if it
+            else "For Etching I usually prefer 47 minutes"
+        )
+        q = message(direct, receipt).model_copy(update={"language": language})
+        result = await exchange_turn(client, q)
+        assert result == await exchange_turn(client, q)
+        after = await profile(other)
+        assert after.generation == before.generation + 1
+        (entry,) = after.entries
+        assert entry.target == target
+        (field,) = entry.fields
+        assert field.minutes == 47
+    transport.assert_not_awaited()
+
+
 async def test_lost_confirmation_and_profile_correction_preserve_only_current_preference(
     scene: Scenario,
     monkeypatch: pytest.MonkeyPatch,
@@ -1116,6 +1196,10 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
             "Riguardo a Ceramica, preferisco la mattina ma soltanto in estate",
             "As for Ceramica, I prefer mornings. Actually, I prefer evenings if free",
             "Forse preferisco 25 minuti per Ceramica",
+            "Preferirei dedicare venti minuti a Ceramica se ho tempo",
+            "I might prefer to spend twenty minutes on Ceramica unless busy",
+            "For Ceramica I don't prefer mornings",
+            "Per Ceramica qualcuno dice che io preferisco la sera",
             "Preferisco 35 minuti per Ceramica e cancella Canto",
             "Preferisco 45 minuti per Ceramica se non piove.",
             "Preferisco la sera per Ceramica, da domani se possibile.",
@@ -1499,6 +1583,24 @@ async def test_structured_delivery(
         )
         kind = Profile.MEMORY
         roles = "target attitude duration period"
+    elif case == "natural-fronted":
+        case = "memory"
+        query = (
+            "For Ceramica in the evening I usually prefer 45 minutes"
+            if en
+            else "Per Ceramica la sera io preferisco 45 minuti"
+        )
+        kind = Profile.MEMORY
+        roles = "target period attitude duration"
+    elif case == "natural-allocation":
+        case = "memory"
+        query = (
+            "I usually prefer to spend three quarters of an hour on Ceramica in the evening"
+            if en
+            else "Di solito preferisco dedicare tre quarti d'ora a Ceramica la sera"
+        )
+        kind = Profile.MEMORY
+        roles = "attitude duration target period"
     elif case == "natural-preference":
         case = "memory"
         query = (
@@ -1719,15 +1821,22 @@ async def test_structured_delivery(
                     else "Ceramica",
                 ),
             )
-            if adjacent_scope:
+            if adjacent_scope or "natural-fronted" in structured_mode:
                 other_target = uuid7()
+                competing_title = (
+                    f"Ceramica {scope}"
+                    if adjacent_scope
+                    else "Ceramica in the evening"
+                    if en
+                    else "Ceramica la sera"
+                )
                 conn.execute("INSERT INTO dante.activity VALUES (%s)", (other_target,))
                 conn.execute(
                     "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,%s,now())",
                     (
                         other_target,
                         scene.ctx.self_person_ref,
-                        f"Ceramica {scope}",
+                        competing_title,
                     ),
                 )
 

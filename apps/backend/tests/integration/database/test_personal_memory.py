@@ -3368,8 +3368,17 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
     assert "corsi e lezioni" not in await show()
 
 
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "Da lunedì preferisco studiare Inglese per 30 minuti",
+        "Da lunedì io di solito preferisco fare Inglese per mezz'ora",
+        "From Monday I usually prefer to do Inglese for half an hour",
+    ],
+)
 async def test_future_activity_preference_preserves_the_existing_schedule_and_current_rule(
     scene: Scenario,
+    statement: str,
 ) -> None:
     from dante.modules.chat.timeline_checks import window as timeline_window
 
@@ -3400,7 +3409,7 @@ async def test_future_activity_preference_preserves_the_existing_schedule_and_cu
     assert "?" not in await send("Per Inglese preferisco 45 minuti")
     now = datetime.now(UTC)
     monday = expiry(now, ZONE)
-    preview = await send("Da lunedì preferisco studiare Inglese per 30 minuti")
+    preview = await send(statement)
     assert "30 min" in preview
     assert "45 min" in preview
     assert "Europe/Rome" in preview

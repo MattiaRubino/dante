@@ -67,11 +67,6 @@ def starts_on(token: str, accepted: datetime, zone: str) -> datetime | None:
 
 
 _EXCEPTIONS = forms.weekly_exceptions(forms.NATIVE_AMOUNT, forms.NATIVE_TIME)
-_ACTIVITY_DURATION = re.compile(
-    rf"(?P<week>{forms.DATE})[, ]+(?P<attitude>preferisco(?= (?:studiare|fare) )|i prefer(?= (?:studying|doing) )) "
-    rf"(?:studiare|fare|studying|doing) (?P<title>{_NAME}) "
-    rf"(?:per|for) {forms.NATIVE_AMOUNT}"
-)
 YES = {
     "sì",
     "si",
@@ -187,17 +182,6 @@ def _parse(text: str) -> tuple[Choice, re.Match[str], re.Match[str] | None] | No
         override = _minutes(extra)
         if override is not None and not 1 <= override <= 1440:
             return None
-    if not rest and (timed := _ACTIVITY_DURATION.fullmatch(first)):
-        title = timed["title"]
-        minutes = _minutes(timed)
-        if (
-            qualified(title)
-            or forms.scope_in_name(title)
-            or minutes is None
-            or not 1 <= minutes <= 1440
-        ):
-            return None
-        return Choice(title.strip(), minutes, None, False, date_phrase=timed["week"]), timed, None
     m = forms.native_match(first)
     if not m:
         return None

@@ -21,15 +21,30 @@ _NATIVE = re.compile(
     rf"^(?:(?:{_ORDER})[: ,]+)?(?:{forms.VALIDITY}[, ]+)?(?:per(?! quanto riguarda )|for) ", re.I
 )
 _PREFERENCE = re.compile(rf"\b(?:{_ATTITUDE}|i would prefer|i['\u2019]d prefer)\b", re.I)
+_TITLE = r"[\w][\w '\u2019+&/()-]{0,159}?"
+# Predicate and complement must agree. Neither a bare amount nor a
+# preposition in an arbitrary title can open a personal claim.
+_ALLOCATION = tuple(
+    re.compile(
+        rf"(?P<attitude>{predicate}) (?P<duration>{_AMOUNT}) {link} "
+        rf"(?P<target>{_TITLE})(?=,|$| (?:{_PERIOD})(?:,| |$))",
+        re.I,
+    )
+    for predicate, link in (
+        (rf"{forms.PREFER_IT} (?:dedicare|riservare|destinare)", "a"),
+        (rf"{forms.PREFER_EN} (?:to spend|spending)", "on"),
+        (rf"{forms.PREFER_EN} (?:to (?:devote|allocate)|devoting|allocating)", "to"),
+    )
+)
 _VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD}|[0-9]+)\b", re.I)
 _RESIDUE = re.compile(
-    rf"\b(?:{_PERIOD}|{_ATTITUDE}|{_ORDER}|{_REVISION}|"
+    rf"\b(?:{_ORDER}|{_REVISION}|"
     r"ogni|every)\b",
     re.I,
 )
 _TOKEN = re.compile(
     rf"(?:(?P<directive>{_ORDER})|(?P<attitude>{_ATTITUDE})|"
-    r"(?:as for|as regards|with regard to|regarding|per quanto riguarda|riguardo a|in merito a|quanto a|per|for) (?P<target>[\w][\w '\u2019+&/()-]{0,159}?)"
+    rf"(?:as for|as regards|with regard to|regarding|per quanto riguarda|riguardo a|in merito a|quanto a|per|for) (?P<target>{_TITLE})"
     rf"(?=,|$| (?:{_ATTITUDE})\b)|"
     rf"(?P<duration>{_AMOUNT})|(?P<period>{_PERIOD})|(?P<validity>{forms.VALIDITY}))"
     r"(?=$|[, :])",
@@ -80,7 +95,7 @@ def _compact(text: str) -> str:
 def restricted(text: str) -> bool:
     # Negative signal only. Home verifies native ownership before using this fence.
     text = _compact(text)
-    return bool(_PREFERENCE.search(text) and _VALUE.search(text))
+    return bool(forms.PREFERENCE_HINT.search(text) and _VALUE.search(text))
 
 
 _DIMENSION_VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD})\b", re.I)
@@ -89,13 +104,75 @@ _DIMENSION_VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD})\b", re.I)
 def fragmented(direct: list[str]) -> bool:
     """A cross-sentence hint with a typed value never joins two claims."""
     direct = [_compact(s) for s in direct]
-    return any(_PREFERENCE.search(s) for s in direct) and any(
+    return any(forms.PREFERENCE_HINT.search(s) for s in direct) and any(
         _DIMENSION_VALUE.search(s) for s in direct
     )
 
 
 def _valid_duration(literal: str) -> bool:
     return forms.duration(literal) is not None
+
+
+def _unsafe_target(literal: str) -> bool:
+    return bool(qualified(literal) or forms.unresolved_subject(literal) or _RESIDUE.search(literal))
+
+
+# Unpunctuated values immediately before the predicate are separate
+# constituents. Never cut a final target or a compound/invalid quantity.
+_FRONTED = re.compile(rf" (?:(?P<period>{_PERIOD})|(?P<duration>{_AMOUNT}))$", re.I)
+
+
+def _target(match: re.Match[str], offset: int, fields: dict[str, Field]) -> Field | None:
+    """Bind preceding modifiers only on a target that introduces a declaration."""
+    text, literal = match.string, match["target"]
+    location = offset + match.start("target")
+    if (
+        "attitude" not in fields
+        and text.startswith(" ", match.end())
+        and _PREFERENCE.match(text, match.end() + 1)
+        and (fronted := _FRONTED.search(literal))
+    ):
+        part = fronted.lastgroup
+        if (
+            not part
+            or part in fields
+            or (part == "duration" and not _valid_duration(fronted[part]))
+        ):
+            return None
+        fields[part] = Field(part, "base", location + fronted.start(part), fronted[part])
+        literal = literal[: fronted.start()]
+    if when := forms.scope_in_name(literal):
+        if (
+            # Only separate a qualifier before the declaration. After a
+            # final target the grammar requires an explicit delimiter.
+            "attitude" in fields
+            or "validity" in fields
+            or qualified(literal)
+            or when.end() != len(literal)
+            or not literal[: when.start()].endswith(" ")
+        ):
+            return None
+        fields["validity"] = Field("validity", "base", location + when.start(), when[0])
+        literal = literal[: when.start()].rstrip()
+    if _unsafe_target(literal):
+        return None
+    return Field("target", "base", location, literal)
+
+
+def _constituent(text: str, pos: int, previous: str) -> re.Match[str] | None:
+    if allocation := next((m for rule in _ALLOCATION if (m := rule.match(text, pos))), None):
+        return allocation
+    connector = _CONNECTOR.match(text, pos) if previous in _DIMENSIONS else None
+    m = _TOKEN.match(text, connector.end()) if connector else None
+    if connector and m and m.lastgroup == "duration" and not _valid_duration(m[0]):
+        # A connector can introduce a real title with the lexical shape of a length.
+        m = None
+    if connector and m and m.lastgroup in _DIMENSIONS:
+        if connector[0].strip().lower() in {"per", "for"} and m.lastgroup != "duration":
+            return None
+    else:
+        m = _TOKEN.match(text, pos)
+    return m
 
 
 def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
@@ -122,49 +199,32 @@ def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
         pos = intro.end()
     previous = ""
     while pos < len(text):
-        connector = _CONNECTOR.match(text, pos) if previous in _DIMENSIONS else None
-        m = _TOKEN.match(text, connector.end()) if connector else None
-        if connector and m and m.lastgroup == "duration" and not _valid_duration(m[0]):
-            # A connector can introduce a real title with the lexical shape of a length.
-            m = None
-        if connector and m and m.lastgroup in _DIMENSIONS:
-            if connector[0].strip().lower() in {"per", "for"} and m.lastgroup != "duration":
-                return None
-        else:
-            m = _TOKEN.match(text, pos)
+        m = _constituent(text, pos, previous)
         if not m or not m.lastgroup:
             return None
-        role = m.lastgroup
-        if role in fields or (role == "directive" and fields):
-            return None
-        if scope != "base" and role not in _DIMENSIONS | {"attitude"}:
-            return None
-        if role == "duration" and not _valid_duration(m[role]):
-            return None
-        literal = m[role]
-        location = offset + m.start(role)
-        if role == "target":
-            if when := forms.scope_in_name(literal):
-                if (
-                    # Only separate a qualifier before the declaration. After a
-                    # final target the grammar requires an explicit delimiter.
-                    "attitude" in fields
-                    or "validity" in fields
-                    or qualified(literal)
-                    or when.end() != len(literal)
-                    or not literal[: when.start()].endswith(" ")
-                ):
-                    return None
-                fields["validity"] = Field("validity", scope, location + when.start(), when[0])
-                literal = literal[: when.start()].rstrip()
-            if qualified(literal) or _RESIDUE.search(literal) or forms.unresolved_length(literal):
+        # A construction may have several roles. Apply the same cardinality
+        # and scope rules as for separate tokens, in source order.
+        for role, value in m.groupdict().items():
+            if value is None:
+                continue
+            if role in fields or (role == "directive" and fields):
                 return None
-        fields[role] = Field(role, scope, location, literal)
-        previous = role
+            if scope != "base" and role not in _DIMENSIONS | {"attitude"}:
+                return None
+            if role == "duration" and not _valid_duration(value):
+                return None
+            if role == "target":
+                target = _target(m, offset, fields)
+                if not target:
+                    return None
+                fields[role] = target
+            else:
+                fields[role] = Field(role, scope, offset + m.start(role), value)
+        previous = m.lastgroup
         pos = m.end()
         if pos == len(text):
             break
-        if role == "directive" and text[pos] == ":":
+        if previous == "directive" and text[pos] == ":":
             pos += 1
         gap = _DELIMITER.match(text, pos)
         if not gap or gap.end() == len(text):

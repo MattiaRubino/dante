@@ -3340,3 +3340,316 @@ def test_weekly_dimension_requires_a_base_only_for_masked_links(language: str) -
                 assert not ActivityClaim.from_source(t)
             assert restricted(t)
             assert not build(t)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_first_person_preference_does_not_change_the_target(language: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim, anchored
+
+    it = language == "it"
+    attitudes = (
+        (
+            "io preferisco",
+            "di solito preferisco",
+            "io in genere preferisco",
+            "normalmente preferisco",
+        )
+        if it
+        else ("I usually prefer", "I generally prefer", "I normally prefer", "usually I prefer")
+    )
+    subject = "Per Vetro 3D" if it else "For Glass 3D"
+    value = "venti minuti la sera" if it else "twenty minutes in the evening"
+    simple = "preferisco" if it else "I prefer"
+
+    def source(text: str) -> Intake:
+        return replace(intake(text), locale=language)
+
+    expected = ActivityClaim.from_source(source(f"{subject} {simple} {value}"))
+    assert expected
+    for attitude in attitudes:
+        raw = f"{subject} {attitude} {value}".replace(" ", "  ")
+        direct = source(raw)
+        assert not build(direct)
+        assert ActivityClaim.from_source(direct) == expected
+        profile = anchored(direct)
+        assert profile
+        assert profile.grounded(direct)
+        proof = {a.role: a.quote for a in profile.claims[0].anchors}
+        assert proof["target"] == subject.split(" ", 1)[1].replace(" ", "  ")
+        assert proof["attitude"] == attitude.replace(" ", "  ")
+        reversed_order = source(f"{attitude} {value} {subject}")
+        assert restricted(reversed_order)
+        p = build(reversed_order)
+        assert p
+        assert ActivityClaim.from_source(p.native_intake()) == expected
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("target_kind", ["activity", "routine", "event"])
+def test_time_allocation_keeps_source_roles_and_scope(language: str, target_kind: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim, declaration
+
+    it = language == "it"
+    title = {
+        "activity": "Legno e metallo" if it else "Wood & Metal",
+        "routine": "routine Stampa 3D" if it else "routine 3D Printing",
+        "event": "evento ricorrente Lab (A)" if it else "recurring event Lab (A)",
+    }[target_kind]
+    predicates = (
+        (("Di solito preferisco dedicare", "a"), ("Io preferisco riservare", "a"))
+        if it
+        else (
+            ("I usually prefer to spend", "on"),
+            ("I prefer devoting", "to"),
+            ("I generally prefer to allocate", "to"),
+        )
+    )
+    value = "tre quarti d\u2019ora" if it else "three quarters of an hour"
+    period = "la sera" if it else "in the evening"
+    override = "questa settimana preferisco la mattina" if it else "this week I prefer mornings"
+    revise = "anzi, venti minuti" if it else "actually, twenty minutes"
+    native = f"Per {title} preferisco" if it else f"For {title} I prefer"
+    shorter = "venti minuti" if it else "twenty minutes"
+    future = "da domani" if it else "from tomorrow"
+
+    def source(text: str) -> Intake:
+        return replace(intake(text), locale=language)
+
+    for predicate, connector in predicates:
+        core = f"{predicate} {value} {connector} {title}"
+        for base in (f"{core} {period}", f"{period}, {core}", f"{core}, {period}"):
+            for prefix, suffix, current, extra in (
+                ("", "", value, ""),
+                ("", ", " + revise, shorter, ""),
+                ("", ", " + override, value, ". " + override),
+                (future + ", ", "", value, ""),
+            ):
+                text = f"  {prefix}{base}{suffix}.".replace(" ", " \t")
+                t = source(text)
+                assert not declaration(text)
+                assert restricted(t)
+                p = build(t)
+                assert p
+                assert p.profile is Profile.MEMORY
+                expected = ActivityClaim.from_source(
+                    source(f"{prefix}{native} {current} {period}{extra}")
+                )
+                assert expected
+                assert ActivityClaim.from_source(p.native_intake()) == expected
+                wire = p.payload("opaque")
+                assert not any(x in wire for x in (title, value, period, future, shorter))
+                assert [x.start for x in p.pieces] == sorted(x.start for x in p.pieces)
+                for x in p.pieces:
+                    assert text[x.start : x.start + len(x.literal)] == x.literal
+                roles = {x.role: " ".join(x.literal.split()) for x in p.pieces if x.scope == "base"}
+                assert roles["target"] == title
+                assert roles["duration"] == value
+                assert roles["attitude"] == predicate
+                assert roles["period"] == period
+        for suffix in (
+            "?",
+            " se possibile",
+            " unless free",
+            " o altro",
+            ". Non salvarlo.",
+            " 12 min",
+            " la sera la mattina",
+        ):
+            assert not build(source(core + suffix))
+        for intro in ("Traduci: ", "Suppose ", "Lei dice: ", "They said: "):
+            assert not build(source(intro + core))
+        assert not build(source(f"«{core}»"))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Preferirei dedicare venti minuti a Vetro, se possibile",
+        "Per Vetro di solito non preferisco la sera",
+        "For Wood I don't prefer mornings",
+        "For Wood I might prefer mornings",
+        "For Wood I no longer prefer mornings",
+        "For Wood I would usually prefer twenty minutes",
+        "I might prefer to spend time on Wood. Twenty minutes, if possible.",
+        "Per Vetro mia sorella dice che io preferisco la sera",
+        "For Wood my sister says I prefer mornings",
+        "Per Vetro ogni tanto preferisco la sera",
+        "For Wood I sometimes prefer mornings",
+        "I prefer to spend 3 m on Wood",
+        "I prefer to spend 33 minutes on Wood if I can",
+        "Preferisco dedicare 30 minuti a Vetro e cancella Musica",
+        "I prefer to spend 35 minutes on Wood, but only on Fridays",
+        "I usually prefer to spend 33 minutes on Wood, actually 40 minutes unless busy",
+    ],
+)
+def test_unresolved_personal_predicate_stays_local(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim, declaration
+
+    t = intake(text)
+    assert restricted(t)
+    assert not build(t)
+    assert not declaration(text)
+    assert not ActivityClaim.from_source(t)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("title", ["Archivio 3D", "C++", "1984", "Happy Hours", "Lab (A)"])
+def test_temporal_value_before_predicate_keeps_independent_anchors(
+    language: str, title: str
+) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim, declaration
+
+    it = language == "it"
+    subject = ("Per " if it else "For ") + title
+    attitude = "io preferisco" if it else "I usually prefer"
+    period = "la sera" if it else "in the evening"
+    duration = "tre quarti d\u2019ora" if it else "three quarters of an hour"
+
+    def source(text: str) -> Intake:
+        return replace(intake(text), locale=language)
+
+    expected = ActivityClaim.from_source(source(f"{subject} {attitude} {duration} {period}"))
+    assert expected
+    for role, first, last in (("duration", duration, period), ("period", period, duration)):
+        t = source(f"{subject} {first} {attitude} {last}".replace(" ", "   "))
+        assert restricted(t)
+        assert not declaration(t.text)
+        p = build(t)
+        assert p
+        assert ActivityClaim.from_source(p.native_intake()) == expected
+        assert [(x.role, " ".join(x.literal.split())) for x in p.pieces[:2]] == [
+            ("target", title),
+            (role, first),
+        ]
+        for piece in p.pieces:
+            assert t.text[piece.start : piece.start + len(piece.literal)] == piece.literal
+        for invalid in (
+            f"{subject} {first} {attitude} {first}",
+            f"{subject} {first} {attitude} {last} {first}",
+            f"{subject} {first} {attitude} {last}?",
+            f"{subject} {first} {attitude} {last} unless free",
+            f"{subject} {first} {attitude} {last}. Non memorizzare.",
+        ):
+            assert not declaration(invalid)
+            assert not build(source(invalid))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Per Studio 1500 minuti io preferisco la mattina",
+        "Per Studio 30 m preferisco la mattina",
+        "For Wood 0 minutes I prefer mornings",
+        "For Wood in the evening during winter I prefer 45 minutes",
+        "Per Studio la sera solo in ferie preferisco 45 minuti",
+        "For Wood I sometimes prefer to spend 45 minutes on Reading",
+        "Per Studio 15 minuti o 30 minuti preferisco la sera",
+    ],
+)
+def test_title_residue_cannot_hide_a_limit_or_conflict(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import declaration
+
+    assert not declaration(text)
+    assert not build(intake(text))
+    assert restricted(intake(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vorrei 3 idee per la cena",
+        "Vorrei leggere 4 libri",
+        "I would rather see 2 examples",
+    ],
+)
+def test_ordinary_numeric_dialogue_does_not_signal_a_preference(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    assert not build(intake(text))
+    assert not restricted(intake(text))
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("validity", ["future", "weekly", "ordinary", "exception"])
+def test_named_action_uses_the_same_preference_scope(language: str, validity: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.memory.admission import (
+        ActivityClaim,
+        anchored,
+        clarified_declaration,
+        declaration,
+    )
+
+    it = language == "it"
+    title = "Impaginazione" if it else "Book design"
+    plain = f"Per {title} preferisco" if it else f"For {title} I prefer"
+    verbs = ("fare", "studiare") if it else ("doing", "studying", "to do", "to study")
+    attitude = "io di solito preferisco" if it else "I usually prefer"
+    week = "questa settimana" if it else "this week"
+    future = "da domani" if it else "from tomorrow"
+    exception = (
+        ". Questa settimana preferisco venti minuti."
+        if it
+        else ". This week I prefer twenty minutes."
+    )
+    prefix = {"future": future + " ", "weekly": week + " "}.get(validity, "")
+    suffix = exception if validity == "exception" else ""
+    length = "tre quarti d'ora" if it else "three quarters of an hour"
+    period = "la sera" if it else "in the evening"
+    link = "per" if it else "for"
+
+    def source(text: str) -> Intake:
+        return replace(intake(text), locale=language)
+
+    for verb in verbs:
+        predicate = f"{attitude} {verb}"
+        for current, standard in (
+            (f"{link} {length}", length),
+            (f"{link} {length} {period}", f"{length} {period}"),
+            (f"{period} {link} {length}", f"{period} {length}"),
+            (period, period),
+        ):
+            original = f"{prefix}{predicate} {title} {current}{suffix}"
+            t = source(original)
+            base = source(f"{prefix}{plain} {standard}{suffix}")
+            claim = ActivityClaim.from_source(base)
+            assert claim
+            assert ActivityClaim.from_source(t) == claim
+            assert not build(t)
+            evidence = anchored(t)
+            assert evidence
+            assert {a.role: a.quote for a in evidence.claims[0].anchors}["target"] == title
+            resolved = clarified_declaration(original, "la routine" if it else "the routine")
+            assert resolved
+            updated = declaration(resolved)
+            assert updated
+            assert updated.fields() == claim.fields
+            assert updated.title == "routine " + title.lower()
+            assert not declaration(original + "?")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Da domani preferisco fare Disegno per 20 minuti per 45 minuti",
+        "From tomorrow I prefer doing Design for 20 minutes for 45 minutes",
+        "Da domani preferisco studiare Disegno se possibile per 30 minuti",
+        "I prefer doing Design only if free for 25 minutes",
+        "Preferisco fare Fotografia la sera la mattina",
+        "I prefer doing Design for 3 m",
+        "I prefer doing Design for 5 minutes unless away",
+    ],
+)
+def test_named_action_cannot_absorb_extra_values_or_guards(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim, declaration
+
+    assert not declaration(text)
+    assert not build(intake(text))
+    assert restricted(intake(text))
+    assert not ActivityClaim.from_source(intake(text))

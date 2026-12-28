@@ -56,13 +56,15 @@ _UNRESOLVED = re.compile(
 )
 
 
-_IN_TITLE = re.compile(rf"\b{AMOUNT}\b", re.I)
+# Probe each word boundary independently. A duration-shaped title can
+# otherwise consume the start of the actual value in a failed match.
+_IN_TITLE = re.compile(rf"(?=\b({AMOUNT})\b)", re.I)
 
 
 def unresolved_length(text: str) -> bool:
     # The lexical shape alone also matches titles such as "Happy Hours".
     return bool(_UNRESOLVED.search(text)) or any(
-        duration(match[0]) is not None for match in _IN_TITLE.finditer(text)
+        duration(match[1]) is not None for match in _IN_TITLE.finditer(text)
     )
 
 
@@ -70,7 +72,38 @@ CONTRAST = r"(?:ma|però|invece|but|however|instead)"
 WEEK = r"(?:questa settimana|this week)"
 WEEK_MARKER = re.compile(rf"\b{WEEK}\b", re.I)
 VALIDITY = rf"(?:{WEEK}|{DATE})"
-ATTITUDE = r"preferisco|i (?:always )?prefer|la mia preferenza è|my preference is"
+# Keep the entire first-person predicate together. Otherwise the lazy title
+# can capture a subject or an adverb before the shortest matching verb.
+_USUAL_IT = r"(?:di solito|in genere|normalmente|generalmente|solitamente)"
+_USUAL_EN = r"(?:usually|generally|normally|typically)"
+PREFER_IT = rf"(?:(?:io )?(?:{_USUAL_IT} )?|{_USUAL_IT} io )preferisco"
+PREFER_EN = rf"(?:i (?:(?:always|{_USUAL_EN}) )?|{_USUAL_EN} i )prefer"
+ATTITUDE = rf"{PREFER_IT}|{PREFER_EN}|la mia preferenza è|my preference is"
+
+# A negative routing signal is deliberately broader than a declaration.
+# It never supplies an attitude, resolves a subject or authorizes storage.
+PREFERENCE_HINT = re.compile(
+    r"\b(?:prefer(?:s|red|ring|ences?)?|preferi(?:sco|sc[ei]|scono|rei|remmo|rebbe|re|vo)|preferenz[ae])\b",
+    re.I,
+)
+_REPORTED_OR_LIMITED = re.compile(
+    r"\b(?:dice|dicono|detto|sostiene|scrive|riferisce|secondo|esempio|ipotizziamo|"
+    r"said|says?|told|writes?|claims?|according to|example|suppose|"
+    r"ogni tanto|a volte|talvolta|raramente|mai|sometimes|occasionally|rarely|never|vorrei|would rather)\b",
+    re.I,
+)
+
+
+def unresolved_subject(title: str) -> bool:
+    """A second predicate or a qualifier in the target has no personal authority."""
+    return bool(
+        PREFERENCE_HINT.search(title)
+        or _REPORTED_OR_LIMITED.search(title)
+        or _IN_TITLE_PERIOD.search(title)
+        or unresolved_length(title)
+    )
+
+
 _WEEK = r"(?P<validity>questa settimana(?: però| invece)?|this week(?: however| instead)?)"
 _ATTITUDE = rf"(?P<attitude>{ATTITUDE})"
 
@@ -98,6 +131,7 @@ def weekly_exceptions(amount: str, period: str) -> tuple[re.Pattern[str], ...]:
 
 NAME = r"[^\n,;!?]{1,160}?"
 PERIOD = r"al mattino|la mattina|di mattina|nel pomeriggio|il pomeriggio|al pomeriggio|la sera|di sera|in the (?:morning|afternoon|evening)|mornings|afternoons|evenings"
+_IN_TITLE_PERIOD = re.compile(rf"\b(?:{PERIOD})\b", re.I)
 SERIES_KIND = r"serie|series|routine|evento ricorrente|recurring event"
 SERIES = re.compile(rf"(?:(?:questa|questo|la|this|the) |l')?({SERIES_KIND})(?: (.+))?")
 SERIES_START = re.compile(
@@ -119,10 +153,12 @@ def scope_in_name(name: str) -> re.Match[str] | None:
 
 
 _NATIVE_ATTITUDE = rf"(?:{ATTITUDE}|vorrei)"
-_NESTED_ATTITUDE = re.compile(rf"\b{_NATIVE_ATTITUDE}\b", re.I)
-_HEADER = (
+_PREFIX = (
     r"(?:(?:ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
-    rf"(?:(?P<week>{VALIDITY})[, ]+)?(?:per (?!quanto riguarda )|for )"
+    rf"(?:(?P<week>{VALIDITY})[, ]+)?"
+)
+_HEADER = (
+    rf"{_PREFIX}(?:per (?!quanto riguarda )|for )"
     rf"(?P<title>{NAME})[, ]+"
     rf"(?P<attitude>{_NATIVE_ATTITUDE}) (?:sempre )?"
 )
@@ -131,14 +167,28 @@ NATIVE_TIME = "(?P<period>" + PERIOD + ")"
 _END = rf"(?:,? (?P<last>{VALIDITY}))?"
 # Consume a complete statement. Both orders produce the same named evidence.
 _ORDERS = preference_orders(NATIVE_AMOUNT, NATIVE_TIME)
-DECLARATIONS = tuple(re.compile(_HEADER + order + _END) for order in _ORDERS)
+# The verb identifies a preference construction, never the object's type.
+# Both orders use the same evidence, validity and independent owner checks.
+_ACTION = (
+    rf"{_PREFIX}(?P<attitude>{PREFER_IT} (?:studiare|fare)|"
+    rf"{PREFER_EN} (?:studying|doing|to study|to do)) (?P<title>{NAME})[, ]+"
+)
+DECLARATIONS = tuple(
+    re.compile(header + order + _END)
+    for header, orders in (
+        (_HEADER, _ORDERS),
+        (_ACTION, (rf"(?:per|for) {_ORDERS[0]}", _ORDERS[1])),
+    )
+    for order in orders
+)
 
 
 def native_match(text: str) -> re.Match[str] | None:
     """Match the entire normalized base. The owner still verifies its meaning."""
-    match = next((match for rule in DECLARATIONS if (match := rule.fullmatch(text))), None)
-    # The final verb can also fit the header after backtracking over an
-    # entire first declaration. Never resolve that declaration as a title.
-    if match and not scope_in_name(match["title"]) and not _NESTED_ATTITUDE.search(match["title"]):
-        return match
+    # A trailing value can also fit an earlier header after backtracking.
+    # Check every candidate split before accepting its target.
+    for rule in DECLARATIONS:
+        match = rule.fullmatch(text)
+        if match and not scope_in_name(match["title"]) and not unresolved_subject(match["title"]):
+            return match
     return None
