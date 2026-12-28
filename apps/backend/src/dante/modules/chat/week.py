@@ -19,6 +19,7 @@ from dante.modules.intelligence.application.criteria import Alternative, exact, 
 from dante.modules.intelligence.application.turn_policy import memory_exclusion
 from dante.modules.intelligence.application.week_intent import Request, option_ref, parse
 from dante.modules.memory import targets
+from dante.modules.memory.owner import turn_memory_boundary
 from dante.modules.memory.rules import BANDS, exclusions, segments
 from dante.modules.temporal import application as cal
 from dante.modules.temporal import availability, personal_plan
@@ -615,6 +616,15 @@ async def permits_learning(db: AsyncSession, parent: ChatTurnRow, proposal: Prop
         and source.status == "completed"
         and source.question
         and memory_exclusion(source.question) is None
+        and not await db.scalar(
+            select(ChatTurnRow.turn_ref)
+            .where(
+                ChatTurnRow.chat_ref == parent.chat_ref,
+                ChatTurnRow.turn_ref.in_({parent.turn_ref, source.turn_ref}),
+                turn_memory_boundary().is_not(None),
+            )
+            .limit(1)
+        )
     )
 
 

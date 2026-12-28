@@ -11,6 +11,7 @@ La [guida per Codex](04-guida-codex.md) dettaglia i punti di intervento e le evi
 - Account → Profilo → Conoscenza personale e Account → Impostazioni → Memoria restano separati. Conservare accesso alla gestione senza chat originale e senza modello disponibile.
 - La persona è collegata all’account. Una chat isolata limita lo scambio di sintesi. La pertinenza e l’ammissione delle informazioni personali sono valutate separatamente.
 - L’analisi delle nuove informazioni ordinarie pertinenti segue i controlli in vigore. Niente acquisizione indiscriminata o retroattiva. L’attivazione di categorie sensibili richiede un percorso distinto.
+- Verificare il [limite preventivo](../../ai/43-low-level-design/09-controllo.md#c09-14) fino al produttore della voce, alle sintesi e al lavoro differito. Un messaggio indipendente in un’altra conversazione continua a seguire i propri permessi.
 - Distinguere candidato temporaneo, dichiarazione registrata, stima, adozione di una regola, conferma di un effetto e stato di un oggetto Temporal.
 - L’autorità del dato resta al dominio. Nessun archivio generale di fatti, comando nativo ricostruito dal testo generato o riuso di dati personali per addestramento.
 - Documenti importati, chat temporanea, integrazioni esterne e destinazioni aggiuntive rimangono fuori dalla presente attivazione. Nessuna dipendenza da funzioni future.

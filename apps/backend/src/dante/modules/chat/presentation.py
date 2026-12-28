@@ -37,6 +37,10 @@ class Record(BaseModel):
     reply_to: UUID | None = None
     summary_key: str | None = None
     summary_excluded: bool = False
+    # A boundary is a technical restriction, never a source of authority.
+    memory_boundary: Literal["next", "excluded"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     deferred_agenda: bool = False
     series_question: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     series_detail: str | None = Field(default=None, exclude_if=lambda value: value is None)

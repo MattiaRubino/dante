@@ -90,4 +90,6 @@ Usare il minimo esito necessario nel contesto autorizzato. Anche un filtro, una 
 
 ## Uscita e oblio
 
+**Limite preventivo.** La persona può escludere un singolo messaggio futuro prima di scriverlo. La prima ammissione successiva nella stessa conversazione esaurisce il comando. Conservare il limite con il messaggio, anche se in seguito cambiano le autorizzazioni. Non ricavarne dichiarazioni, preferenze, deduzioni o sintesi. La cronologia e gli eventuali impegni richiesti separatamente seguono le proprie regole. [Ingresso dalla chat](../46-personal-knowledge-lld/04-acquisizione.md).
+
 «Non usarlo qui» limita il compito prima di ricerca e ordinamento. «Non dedurlo più» conserva le fonti lecite ed esclude il risultato semantico, incluse parafrasi e traduzioni. «Non salvare questo tipo» agisce sul perimetro dichiarato e richiede un riepilogo delle rimozioni. «Dimentica» va disambiguato fra fonte, regola adottata e famiglia quando produce esiti diversi. Una riattivazione non rilegge il passato escluso. L’utente deve poter vedere quali dati indipendenti sopravvivono e il motivo, senza rivelare una fonte rimossa.

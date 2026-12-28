@@ -754,6 +754,29 @@ def instance_request(turn: Intake) -> InstanceRequest | None:
     )
 
 
+_NEXT_MESSAGE = re.compile(
+    r"(?:(?:per favore|per piacere|please),? )?"
+    r"(?:non (?:salvare|memorizzare|ricordare|registrare|conservare|tenere a mente)"
+    r"(?: in memoria)? (?:il (?:mio )?(?:prossimo messaggio|messaggio successivo)"
+    r"|(?:tutto )?(?:quello|ciò|quel) che (?:sto per (?:dirti|dire|scrivere|scriverti|raccontarti)"
+    r"|ti (?:dirò|scriverò|racconterò)))"
+    r"|(?:do not|don't) (?:save|store|remember|record|keep) (?:"
+    r"(?:my|the) next message|what (?:i(?: am|'m) (?:about|going) to |i(?: will|'ll) )"
+    r"(?:tell you|say|write|send)(?: next)?)(?: in memory)?)"
+    r"(?:,? (?:per favore|per piacere|please))?[.!]?"
+)
+
+
+def excludes_next_message(text: str) -> bool:
+    """A direct instruction only. Never arm on a quotation, condition or substring."""
+    if len(text) > 8000 or len(text.strip().splitlines()) != 1:
+        return False
+    return (
+        _NEXT_MESSAGE.fullmatch(" ".join(text.casefold().replace("\u2019", "'").split()))
+        is not None
+    )
+
+
 # A turn-local exclusion never grants an operation and never changes account
 # settings. It is removable only as a complete, independent clause at an edge.
 _MEMORY_VETO = re.compile(

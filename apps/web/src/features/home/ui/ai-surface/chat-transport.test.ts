@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { createElement } from 'react';
+import { createElement, type ComponentProps } from 'react';
 import {
   cleanup,
   fireEvent,
@@ -190,42 +190,66 @@ describe('authenticated chat windows', () => {
     expect(nextRead({ ...page, head: turn }, null, now)).toBe(1100);
     expect(nextRead(page, Error('offline'), now)).toBe(false);
   });
+  const display = (
+    page: NonNullable<ComponentProps<typeof Thread>['page']>,
+    locked: boolean,
+    decide = vi.fn(),
+  ) =>
+    createElement(Thread, {
+      page,
+      locked,
+      active: false,
+      position: id,
+      positions: new Map(),
+      scroll: { current: null },
+      hit: undefined,
+      older: vi.fn(),
+      newer: vi.fn(),
+      local: undefined,
+      loading: false,
+      read: vi.fn(),
+      setAway: vi.fn(),
+      ops: {
+        presented: vi.fn(),
+        edit: vi.fn(),
+        quote: vi.fn(),
+        again: vi.fn(),
+        branch: vi.fn(),
+        decide,
+      },
+    });
+
+  it('keeps the question of a silent completed turn without a failed answer or retry', async () => {
+    const body = fixture();
+    Object.assign(body.turns[1]!, {
+      question: 'Do not remember my next message',
+      answer: '',
+    });
+    const page = await transport(body).read();
+    const view = render(display(page, false));
+    const turn = view
+      .getByText('Do not remember my next message')
+      .closest('article');
+    expect(turn).toBeTruthy();
+    expect(turn?.querySelector('.answer')).toBeNull();
+    expect(view.container.querySelectorAll('.answer')).toHaveLength(1);
+    view.unmount();
+    Object.assign(body.turns[1]!, { status: 'failed', answer: null });
+    const failed = render(display(await transport(body).read(), false));
+    expect(failed.container.querySelectorAll('.answer')).toHaveLength(2);
+  });
   it('offers the two verified times only on the current reply and sends the selected label', async () => {
     const body = fixture();
     const labels = ['2026-01-07 · 10:00', '2026-01-08 · 10:00'];
     Object.assign(body.turns[1]!, { activity_options: labels });
     const page = await transport(body).read();
     const decide = vi.fn();
-    const display = (locked: boolean) =>
-      createElement(Thread, {
-        page,
-        locked,
-        active: false,
-        position: id,
-        positions: new Map(),
-        scroll: { current: null },
-        hit: undefined,
-        older: vi.fn(),
-        newer: vi.fn(),
-        local: undefined,
-        loading: false,
-        read: vi.fn(),
-        setAway: vi.fn(),
-        ops: {
-          presented: vi.fn(),
-          edit: vi.fn(),
-          quote: vi.fn(),
-          again: vi.fn(),
-          branch: vi.fn(),
-          decide,
-        },
-      });
-    const view = render(display(false));
+    const view = render(display(page, false, decide));
     for (const name of labels) {
       fireEvent.click(view.getByRole('button', { name }));
       expect(decide).toHaveBeenLastCalledWith(head, name);
     }
-    view.rerender(display(true));
+    view.rerender(display(page, true, decide));
     fireEvent.click(view.getByRole('button', { name: labels[0]! }));
     expect(decide).toHaveBeenCalledTimes(2);
     for (const options of [

@@ -248,6 +248,8 @@ WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p
   AND t.created_at>:since AND t.created_at<=:now
   AND t.source_ref IS NULL AND t.quote_ref IS NULL AND p.source_ref IS NULL AND p.quote_ref IS NULL
   AND proof->>'period_review' IS NOT NULL AND offered->'equivalent'='true'::jsonb
+  AND proof->>'memory_boundary' IS NULL
+  AND CAST(p.presentation_state AS jsonb)->>'memory_boundary' IS NULL
   AND result->>'state'='applied' AND (CAST(:zone AS text) IS NULL OR result->>'zone'=:zone)
   AND result->>'actor'=:actor AND result->>'owner'=:account_text
   AND result->>'applied_turn'=CAST(t.turn_ref AS text)

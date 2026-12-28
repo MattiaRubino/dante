@@ -4945,9 +4945,11 @@ async def _exercise_deferred_choices(
         await db.rollback()
 
 
-@pytest.mark.parametrize("restore", [False, True])
+@pytest.mark.parametrize(
+    ("restore", "exclude_first"), [(False, False), (True, False), (False, True)]
+)
 async def test_equivalent_period_requires_a_witnessed_committed_choice(
-    scene: Scenario, restore: bool
+    scene: Scenario, restore: bool, exclude_first: bool
 ) -> None:
     from unittest.mock import patch
 
@@ -5001,6 +5003,8 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
             plan = (
                 "Organizza il {day} dalle 10 alle 15: sposta Inglese del {day}, riposo 180 minuti"
             )
+        if exclude_first and i == 0:
+            assert await send("Non memorizzare il prossimo messaggio") == ""
         preview = await send(plan.format(day=day))
         assert "Confermo piano 2" in preview, preview
         async with s.factory.begin() as db:
@@ -5024,7 +5028,7 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
             assert committed
             await db.refresh(committed, ["presentation_state"])
             proof = presentation.stored(committed.presentation_state)
-            assert proof.period_review
+            assert bool(proof.period_review) == (not exclude_first or i != 0)
             assert proof.reply_to == event.event_ref
 
     from dante.platform.database.mappings.chat import MemoryPeriodWorkRow as Work
@@ -5037,6 +5041,10 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
                 .order_by(Work.created_at)
             )
         )
+        if exclude_first:
+            assert len(work) == 5
+            assert not (await view(s, at=datetime.now(UTC))).deductions
+            return
         assert len(work) == 6
         assert all(w.attempts == 0 and w.proof is None and w.lease_ref is None for w in work)
         assert work[-1].turn_ref == head
@@ -12024,3 +12032,256 @@ async def test_partial_edits_and_masks_preserve_origins_across_native_subjects(
         assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (
             3 if kind else 0,
         )
+
+
+@pytest.mark.parametrize(
+    ("language", "command", "private", "public"),
+    [
+        (
+            "it",
+            "Non memorizzare quello che sto per dirti",
+            "A casa mi alzo alle 8 e in ufficio pranzo alle 14",
+            "In ufficio pranzo alle 12",
+        ),
+        (
+            "en",
+            "Don't remember my next message",
+            "At home I have lunch at 1 pm",
+            "At home I have lunch at 2 pm",
+        ),
+    ],
+)
+async def test_prospective_memory_limit_is_silent_scoped_and_replay_safe(
+    scene: Scenario,
+    language: Literal["it", "en"],
+    command: str,
+    private: str,
+    public: str,
+) -> None:
+    from dante.modules.chat import presentation
+
+    s = scene
+    chat = uuid7()
+    first = ChatSend(id=chat, request=uuid7(), question=command, language=language)
+
+    async def send(q: ChatSend) -> UUID:
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert result.turn
+            return result.turn
+
+    baseline = await view(s)
+    tip = await send(first)
+    assert await send(first) == tip
+    assert await view(s) == baseline
+    await _save_time(s, "A casa ceno alle 20", uuid7())
+    other = await view(s)
+    assert other != baseline
+    msg = first.model_copy(
+        update={"request": uuid7(), "head": tip, "parent": tip, "question": private}
+    )
+    async with s.factory.begin() as db:
+        _, job = await admit(db, s.ctx.principal, msg, 3600, identity=s.ctx)
+        assert not job
+        await db.rollback()
+    hidden = await send(msg)
+    assert await send(msg) == hidden
+    assert await send(first) == tip
+    assert await view(s) == other
+    async with s.factory.begin() as db:
+        history = await window(db, s.ctx.principal.account_ref, ChatWindow(id=chat))
+        assert [(r.question, r.answer, r.status) for r in history.turns] == [
+            (command, "", "completed"),
+            (private, "", "completed"),
+        ]
+        for ref in (tip, hidden):
+            turn = await db.get(Turn, ref)
+            assert turn
+            assert turn.model == "boundary"
+            assert turn.charge == 0
+            await db.refresh(turn, ["presentation_state"])
+            state = presentation.stored(turn.presentation_state)
+            assert state.summary_excluded
+            assert not state.period_review
+            assert state.memory_boundary == ("next" if ref == tip else "excluded")
+    edited = await send(
+        msg.model_copy(update={"head": hidden, "source": hidden, "request": uuid7()})
+    )
+    assert await view(s) == other
+    await send(
+        msg.model_copy(
+            update={"request": uuid7(), "head": edited, "parent": edited, "question": public}
+        )
+    )
+    assert await view(s) != other
+
+
+async def test_prospective_memory_limit_preserves_reads_and_rejects_protected_capture(
+    scene: Scenario,
+) -> None:
+    s = scene
+    grant = await _health_choice(s, "grant", None)
+    chat = uuid7()
+    command = "Non salvare il prossimo messaggio"
+    tip = await _save_time(s, command, chat)
+    tip = await _save_time(s, command, chat, tip)
+    async with s.factory.begin() as db:
+        page_before = await window(db, s.ctx.principal.account_ref, ChatWindow(id=chat))
+    channel = replace(_channel(s, grant), conversation_revision=page_before.item.revision)
+    restricted = ChatSend(id=chat, request=uuid7(), question="Sono celiaco", head=tip, parent=tip)
+    assert (await _submit_private(s, restricted, channel)).outcome == "excluded"
+    assert not (await _retained(s, grant, channel.keys)).entries
+    # Rejected input is not a new message in the transcript.
+    end = await _save_time(s, "Agenda 2027-03-07?", chat, tip)
+    async with s.factory.begin() as db:
+        from dante.modules.chat import presentation
+
+        row = await db.get(Turn, end)
+        assert row
+        assert row.answer
+        assert row.timeline_day
+        await db.refresh(row, ["presentation_state"])
+        assert presentation.stored(row.presentation_state).memory_boundary == "excluded"
+    baseline = await view(s)
+    await _save_time(s, "In ufficio pranzo alle 13", chat, end)
+    assert await view(s) != baseline
+
+
+async def test_prospective_memory_limit_excludes_a_topic_from_later_summaries(
+    scene: Scenario,
+) -> None:
+    s = scene
+    source, dest = uuid7(), uuid7()
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
+
+    start = datetime(2090, 3, 10, 9, tzinfo=UTC).replace(tzinfo=None)
+    await TemporalAuthoringApplication(s.factory).create_event(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="prospective-course",
+        title="Laboratorio privato",
+        placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(hours=1), ZONE),
+    )
+    title = "Non ricordare il prossimo messaggio"
+    tip = await _save_time(s, title, source)
+    topic = "Quali corsi ho il 2090-03-10?"
+    ignored = await _save_time(s, topic, source, tip)
+    async with s.factory.begin() as db:
+        item = await db.get(Turn, ignored)
+        assert item
+        assert item.timeline_action
+        assert "course_list" in item.timeline_action
+    await issue(
+        s,
+        MemoryChange(
+            action="SUMMARIES_ON", request=uuid7(), expected=(await view(s)).revision, zone=ZONE
+        ),
+    )
+
+    async def summary(parent: UUID | None) -> tuple[UUID, str]:
+        turn = await _save_time(s, f'Riassumi la chat "{title}", poi ti dico io', dest, parent)
+        async with s.factory.begin() as db:
+            page = await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=dest),
+                session=s.ctx.principal.auth_session_ref,
+                ctx=s.ctx,
+            )
+            return turn, page.turns[-1].answer or ""
+
+    prior, text = await summary(None)
+    assert "corsi e lezioni" not in text
+    await _save_time(s, topic, source, ignored)
+    _, text = await summary(prior)
+    assert "corsi e lezioni" in text
+
+
+@pytest.mark.parametrize("english", [True, False])
+async def test_prospective_memory_limit_preserves_only_the_independent_series_request(
+    scene: Scenario, english: bool
+) -> None:
+    s = scene
+    activity(s, "Ceramica")
+    chat = uuid7()
+    tip = await _save_time(s, "Don't save my next message", chat)
+    message = (
+        "For Ceramica I prefer 35 minutes in the morning. Create event series Workshop weekly from 2090-03-07 at 10 for 3 times"
+        if english
+        else "Crea routine Tornio ogni giorno dal 2090-03-07 alle 10 per 3 volte. Per Ceramica preferisco 35 minuti la mattina"
+    )
+    offer = ChatSend(
+        id=chat,
+        head=tip,
+        parent=tip,
+        request=uuid7(),
+        language="en" if english else "it",
+        question=message,
+    )
+    async with s.factory.begin() as db:
+        initial, job = await admit(db, s.ctx.principal, offer, 3600, identity=s.ctx)
+        assert not job
+        assert not initial.timeline_changed
+        assert initial.turn
+        row = await db.get(Turn, initial.turn)
+        assert row
+        assert row.timeline_action
+        assert row.answer
+        assert "35 min" not in row.answer
+    confirmation = offer.model_copy(
+        update={
+            "head": initial.turn,
+            "parent": initial.turn,
+            "request": uuid7(),
+            "question": "Confirm series" if english else "Confermo serie",
+        }
+    )
+    async with s.factory.begin() as db:
+        result, job = await admit(db, s.ctx.principal, confirmation, 3600, identity=s.ctx)
+        assert not job
+        assert result.timeline_changed
+    assert not (await view(s)).entries
+
+
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        (
+            "it",
+            "Per Restauro preferisco 47 minuti la sera. Questa settimana preferisco la mattina.",
+        ),
+        ("en", "For Restauro I prefer 47 minutes in the evening. This week I prefer mornings."),
+    ],
+)
+async def test_prospective_memory_limit_protects_both_preference_levels_once(
+    scene: Scenario, language: Literal["it", "en"], message: str
+) -> None:
+    s = scene
+    target = activity(s, "Restauro")
+    chat = uuid7()
+    head = await _save_time(s, "Non memorizzare ciò che sto per dirti.", chat)
+    before = await view(s)
+    for skip in (True, False):
+        q = ChatSend(
+            id=chat, request=uuid7(), head=head, parent=head, question=message, language=language
+        )
+        async with s.factory.begin() as db:
+            receipt, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert receipt.turn
+            head = receipt.turn
+        after = await view(s, at=datetime.now(UTC))
+        if skip:
+            assert after.revision == before.revision
+            assert after.generation == before.generation
+            assert not after.entries
+        else:
+            assert after.generation == before.generation + 1
+            (entry,) = after.entries
+            assert entry.target == target
+            assert {(f.weekly, f.minutes, f.period) for f in entry.fields} == {
+                (False, 47, None),
+                (False, None, "evening"),
+                (True, None, "morning"),
+            }

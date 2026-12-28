@@ -13,7 +13,7 @@ from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import delete, insert, or_, select, text
+from sqlalchemy import ColumnElement, delete, func, insert, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, undefer
 
@@ -68,6 +68,11 @@ from .admission import (
 )
 from .claims import direct_source
 from .rules import Band, MemoryChange, SeriesKind, exclusions, expiry, layers, upcoming
+
+
+def turn_memory_boundary() -> ColumnElement[str | None]:
+    """Server-only limit on the source turn, independent of chat visibility."""
+    return func.jsonb_extract_path_text(func.jsonb(Turn.presentation_state), "memory_boundary")
 
 
 class MemoryConflictError(Exception):
@@ -467,6 +472,7 @@ async def _verify_proposal(
                 Turn.quote_ref.is_(None),
                 Turn.quotation.is_(None),
                 *required,
+                turn_memory_boundary().is_(None),
                 Turn.read_zone == command.zone,
             )
         )
@@ -1401,6 +1407,7 @@ async def register_declaration(
                 Conversation.head_ref == turn,
                 Conversation.revision == message.revision,
                 Turn.question == message.text,
+                turn_memory_boundary().is_(None),
                 Turn.request_ref == message.request,
                 Turn.request_language == message.locale,
                 Turn.read_zone == message.zone,

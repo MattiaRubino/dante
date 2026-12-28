@@ -2392,3 +2392,36 @@ def test_duration_rechecks_the_producer_at_consumption_and_after_iteration(stage
         _ = value.amount
     with pytest.raises(PermissionError):
         c.practice(scope, (value,))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "Non memorizzare quello che sto per dirti",
+        "Per favore, non salvare ciò che sto per scrivere.",
+        "NON RICORDARE il mio prossimo messaggio!",
+        "Non registrare quello che ti dirò.",
+        "Non tenere a mente ciò che ti scriverò",
+        "Don't remember what I'm about to tell you",
+        "Please do not store my next message.",
+        "Don\u2019t save what I\u2019m going to say next!",
+        "Do not record what I will write next",
+    ],
+)
+def test_prospective_memory_limit_requires_a_standalone_direct_instruction(command: str) -> None:
+    from dante.modules.intelligence.application.turn_policy import excludes_next_message
+
+    assert excludes_next_message(command)
+    assert excludes_next_message("  " + command.replace(" ", "   ") + "  ")
+    for text in (
+        f"«{command}»",
+        f"If needed, {command}",
+        f"{command}?",
+        f"Traduci: {command}",
+        f"{command} ma solo se serve",
+        f"{command}\nAgenda domani",
+        "Non salvare questo",
+        "Non memorizzare i messaggi",
+        "Do not save my preferences",
+    ):
+        assert not excludes_next_message(text)

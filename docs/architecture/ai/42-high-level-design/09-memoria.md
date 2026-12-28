@@ -20,6 +20,8 @@ Una persona deve poter riprendere un lavoro senza raccontare di nuovo tutto, cap
 
 La scelta B+C consente di individuare autonomamente informazioni utili e costruire una conoscenza personale ampia nelle fonti ammesse. La prima proposta è farlo in larga parte **rileggendo in modo intelligente la storia che Dante possiede già**, integrandola con regole esplicite, ricordi circoscritti e ipotesi controllabili. La ricchezza della conoscenza dipende anche dalla capacità di ricostruire relazioni valide fra dati. Copiare tutte le chat in un altro archivio aumenterebbe i punti da correggere e cancellare.
 
+Un comando autonomo come «Non memorizzare quello che sto per dirti» limita l’acquisizione del prossimo messaggio nella stessa chat. Il comando è silenzioso. La cronologia resta consultabile. La persona può continuare a fare domande o chiedere operazioni con le normali verifiche. Vedi [C09-14](../43-low-level-design/09-controllo.md#c09-14).
+
 <a id="caso"></a>
 
 ## Il caso della corsa, del pranzo e della fotocamera

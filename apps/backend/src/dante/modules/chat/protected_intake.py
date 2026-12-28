@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.memory import health_permission, health_store
-from dante.modules.memory.owner import MemoryConflictError
+from dante.modules.memory.owner import MemoryConflictError, turn_memory_boundary
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
@@ -67,7 +67,7 @@ async def serialize(db: AsyncSession, account: UUID) -> None:
 
 async def _branch(
     db: AsyncSession, account: UUID, q: ChatSend, expected: int | None
-) -> Literal["current", "busy", "stale"]:
+) -> Literal["current", "busy", "stale", "excluded"]:
     await serialize(db, account)
     # Lock the header before the tip. Never fetch a prior message as a declaration.
     row = (
@@ -108,17 +108,24 @@ async def _branch(
     ):
         return "stale"
     if q.head is not None:
-        # Only the tip's status is needed. No medical information is ever
+        # Only status and the source restriction are needed. No medical information is
         # reconstructed from an earlier message, even on a retry.
-        state = await db.scalar(
-            select(Turn.status)
-            .where(Turn.chat_ref == row.chat_ref, Turn.turn_ref == q.head)
-            .with_for_update(skip_locked=True)
-        )
+        state = (
+            await db.execute(
+                select(
+                    Turn.status,
+                    turn_memory_boundary().label("memory_boundary"),
+                )
+                .where(Turn.chat_ref == row.chat_ref, Turn.turn_ref == q.head)
+                .with_for_update(skip_locked=True)
+            )
+        ).one_or_none()
         if state is None:
             return "busy"
-        if state != "completed":
+        if state.status != "completed":
             return "stale"
+        if state.memory_boundary == "next":
+            return "excluded"
     return "current"
 
 
@@ -211,6 +218,8 @@ async def submit(
     if not protected_content.excluded(q.question):
         return Result("excluded")
     branch = await _branch(db, channel.account, q, channel.conversation_revision)
+    if branch == "excluded":
+        return Result("excluded")
     current = await health_permission.state(db, ctx)
     if not current.granted or current.revision != channel.permission:
         # No positive interpretation, source tag, receipt lookup or protected read.

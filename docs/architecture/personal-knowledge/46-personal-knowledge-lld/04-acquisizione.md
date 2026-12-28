@@ -102,6 +102,8 @@ Per un futuro strumento, il contratto minimo del proprietario espone cinque capa
 
 ## K16 · Ingresso dalla chat
 
+**Esclusione preventiva.** Per [C09-01](../../ai/43-low-level-design/09-ammissione.md#c09-01) la proiezione tecnica del turno conserva `memory_boundary`. Il valore `next` appartiene al comando silenzioso, `excluded` al messaggio coperto. Entrambi escludono la sintesi. Conservare il divieto sulla variante modificata e sulle citazioni della fonte. Verificare anche presso il proprietario prima di registrare orari e preferenze. Per l’apprendimento controllare la proposta e la scelta prima di accodare il lavoro e alla rilettura. Il canale protetto che rifiuta l’acquisizione non crea un messaggio e non consuma il limite. Nessun aggiornamento retroattivo della cronologia.
+
 Usare i [contratti linguistici della regia](../../ai/43-low-level-design/regia-modelli.md#lingua-interpreti). Verificare posizione e citazione sul testo effettivamente esposto, poi risalire al segmento locale della stessa revisione. Mantenere invariati soggetto, condizioni e negazioni. Una traduzione del modello non è evidenza letterale. Il cambio di lingua non modifica permessi, priorità o identità della conoscenza.
 
 Nel percorso locale per le preferenze, verificare la dichiarazione intera sia con durata prima della fascia sia nell’ordine inverso. Allineare ruolo, posizione, citazione originale e revisione. Conservare il legame fra regola ed eventuale eccezione. Una domanda, una citazione esterna o una condizione rimasta senza interpretazione non autorizzano il salvataggio. La [prova IT/EN](../../../workstreams/44-implementation-plan/registro.md#preferenze-verificabili) riguarda questa grammatica e non qualifica un interprete di testo libero.

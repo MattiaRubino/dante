@@ -33,7 +33,11 @@ from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.turn_graph import direct_metadata
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
-from dante.modules.intelligence.application.turn_policy import home_plan, memory_exclusion
+from dante.modules.intelligence.application.turn_policy import (
+    excludes_next_message,
+    home_plan,
+    memory_exclusion,
+)
 from dante.modules.memory import contributions, period_choices, period_work
 from dante.modules.memory.admission import (
     DirectPreference,
@@ -43,6 +47,7 @@ from dante.modules.memory.admission import (
     direct,
     paired,
     series_name,
+    series_pair,
 )
 from dante.modules.memory.owner import (
     MemoryConflictError,
@@ -51,6 +56,7 @@ from dante.modules.memory.owner import (
     prepare_chat_transition,
     register_declaration,
     series_source,
+    turn_memory_boundary,
 )
 from dante.modules.memory.owner import (
     apply_chat as apply_memory,
@@ -299,6 +305,16 @@ async def admit(
                 Conversation.revision,
                 Conversation.deleted,
                 Conversation.head_ref,
+                # The sender supplies no policy. Read only the technical flag at
+                # the locked owner's actual tip, never the preceding text.
+                select(turn_memory_boundary())
+                .where(
+                    Turn.chat_ref == Conversation.chat_ref,
+                    Turn.turn_ref == Conversation.head_ref,
+                    Turn.status == "completed",
+                )
+                .scalar_subquery()
+                .label("memory_boundary"),
                 select(Turn.turn_ref)
                 .where(Turn.chat_ref == Conversation.chat_ref, Turn.request_ref == q.request)
                 .exists()
@@ -342,8 +358,36 @@ async def admit(
     reading = None
     intake = None
     agenda_only = None
+    protect_next = exclude_from_memory = False
     if view and not (existing and existing.replay):
-        agenda_only = memory_exclusion(q.question)
+        protect_next = (
+            not (q.quote or q.source or q.excerpt or q.presentation_ref)
+            and q.head == q.parent
+            and excludes_next_message(q.question)
+        )
+        if existing:
+            exclude_from_memory = existing.memory_boundary == "next"
+            if not exclude_from_memory and (q.source or q.quote):
+                # Editing or quoting a protected exchange cannot launder its source.
+                exclude_from_memory = bool(
+                    await db.scalar(
+                        select(Turn.turn_ref)
+                        .where(
+                            Turn.chat_ref == existing.chat_ref,
+                            Turn.turn_ref.in_([ref for ref in (q.source, q.quote) if ref]),
+                            turn_memory_boundary().is_not(None),
+                        )
+                        .limit(1)
+                    )
+                )
+        agenda_only = "" if protect_next else memory_exclusion(q.question)
+        if exclude_from_memory and agenda_only is None and not (q.source or q.quote or q.excerpt):
+            # Preserve a separately verified agenda clause, without its preference.
+            mixed = paired(q.question, now, view.effective_zone_id) or series_pair(
+                q.question, now, view.effective_zone_id
+            )
+            if mixed:
+                agenda_only = mixed.agenda
         intake = prepare_intake(
             agenda_only or q.question,
             request=q.request,
@@ -375,6 +419,8 @@ async def admit(
                 or q.presentation_ref
             ):
                 route = "clarify"
+    if protect_next:
+        route = "silent"
     if view and intake and agenda_only is None:
         # A fresh dated list can start a variant. A continuation must
         # resolve against its own leaf, verified under the chat lock below.
@@ -528,7 +574,11 @@ async def admit(
         and (candidate_view := project_interpretation(intake))
         and (route != "propose" or candidate_view.profile is Profile.MOVE)
     ):
-        route = "interpret"
+        route = (
+            "silent"
+            if exclude_from_memory and candidate_view.profile is Profile.MEMORY
+            else "interpret"
+        )
     elif (
         route == "dialogue"
         and intake
@@ -670,6 +720,17 @@ async def admit(
             if availability_source:
                 reading = None
                 route = "availability"
+    if (
+        exclude_from_memory
+        and not protect_next
+        and (
+            (personal_request and personal_request.kind in {"declare", "exclude"})
+            or (not reading and preferences.requested_operation(q, None) is Operation.PREFERENCE)
+            or series
+        )
+    ):
+        route = "silent"
+        personal_request = series = pair = None
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify", "monthly_clarify"}
     conversational = route in {"discussion", "dialogue", "interpret"}
@@ -878,8 +939,8 @@ async def admit(
     resolved_day = None
     ticket: actions.Saved | None = None
     owner = None
-    summary_excluded = agenda_only is not None
-    if view and identity and not limited:
+    summary_excluded = agenda_only is not None or exclude_from_memory
+    if view and identity and not limited and route != "silent":
         owner = await db.scalar(
             select(Owner)
             .where(Owner.account_ref == account, Owner.self_person_ref == view.self_person_ref)
@@ -891,7 +952,9 @@ async def admit(
     pending = None
     masked_payload = None
     destination = None
-    if route == "interpret":
+    if route == "silent":
+        reply = Reply("")
+    elif route == "interpret":
         reply = Reply(interpretation.fallback(q.language))
         if (
             view
@@ -976,7 +1039,7 @@ async def admit(
             if stamp == "register":
                 save_declaration = True
             elif isinstance(stamp, int):
-                daily_generation = stamp
+                daily_generation = None if exclude_from_memory else stamp
             else:
                 habit_basis = stamp
             reply = Reply(answer)
@@ -1183,6 +1246,15 @@ async def admit(
                 ticket = action.ticket
                 if ticket and requested is Operation.SIMULATE:
                     raise problem("conflict")
+            elif (
+                exclude_from_memory
+                and agenda_only is None
+                and requested not in {Operation.CONTROL, Operation.READ}
+            ):
+                # No preference handler or secondary extraction from this source.
+                if requested in {Operation.PREFERENCE, Operation.CORRECT, Operation.SAVE}:
+                    reply = Reply("")
+                    route = "silent"
             elif agenda_only is not None:
                 # A local veto cannot fall through to a personal write or a model.
                 raise problem("conflict")
@@ -1328,8 +1400,12 @@ async def admit(
             if q.language == "it"
             else "I can't execute that request as written."
         )
-    if reply:
-        plan: Plan | Resolution = Resolution("native", reply.text)
+    plan: Plan | Resolution | None
+    if route == "silent":
+        # A local control is complete without publishing an assistant response.
+        plan = None
+    elif reply:
+        plan = Resolution("native", reply.text)
     elif pending and destination and masked_payload:
         plan = prepare(
             q.model_copy(update={"question": masked_payload}),
@@ -1395,6 +1471,7 @@ async def admit(
     period_review = None
     if (
         owner
+        and not exclude_from_memory
         and position is not None
         and q.presentation_ref
         and parent
@@ -1424,6 +1501,7 @@ async def admit(
         reply_to=q.presentation_ref,
         summary_key=summary_key,
         summary_excluded=summary_excluded,
+        memory_boundary="next" if protect_next else "excluded" if exclude_from_memory else None,
         deferred_agenda=deferred_agenda,
         series_question=principal.auth_session_ref if series and series.ambiguous else None,
         series_detail=await detail_stamp(
@@ -1507,9 +1585,9 @@ async def admit(
             pending,
         )
     else:
-        if not plan.text:
+        if plan is not None and not plan.text:
             raise problem("disabled", 503)
-        row.answer = plan.text
+        row.answer = plan.text if plan is not None else ""
         row.status = "completed"
         row.finished_at = now
         if (
@@ -1531,6 +1609,8 @@ async def admit(
             row.answer = reply.text
         row.timeline_action = actions.serialize(row, ticket)
         if reply and reply.declaration is not None:
+            if exclude_from_memory:
+                raise problem("conflict")
             if not view or not intake or q.quote or q.source or q.excerpt or q.parent != q.head:
                 raise problem("conflict")
             # Bind provenance to the completed user turn in this same transaction.

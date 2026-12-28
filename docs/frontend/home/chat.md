@@ -16,6 +16,8 @@ Per un’intenzione di oggi e un orario di pranzo esplicito, Dante può chiedert
 
 Puoi indicare più orari abituali nello stesso messaggio. Per esempio, «A casa mi sveglio alle 7 e in ufficio pranzo alle 13» salva due voci distinte. Dante risponde una volta con «Terrò conto di questi orari quando sono pertinenti». Se indichi due orari diversi per la stessa abitudine nello stesso contesto, Dante chiede «Quale orario devo usare? Non ho salvato questi orari». Le voci precedenti restano invariate. Un «non salvare questo» nello stesso messaggio vale per tutto il gruppo. Se Dante riconosce un orario abituale ma non sa a quali condizioni applicarlo, può fermarsi senza inoltrare il testo al modello. Puoi [ritirare la dichiarazione appena fatta](../app-shell/memory.md#cambiare-idea).
 
+Puoi scrivere «Non memorizzare quello che sto per dirti» come messaggio a sé. Dante esegue il comando in silenzio. Il messaggio successivo nella stessa chat resta nella cronologia, escluso dalla conoscenza personale, dalle deduzioni e dalle sintesi. Se contiene anche una domanda o una richiesta indipendente per il calendario, Dante può comunque risponderti o mostrarti l’anteprima. Dal messaggio seguente valgono di nuovo le regole ordinarie. Un turno completato in silenzio mostra soltanto il messaggio della persona. Un errore o un’interruzione mantiene la segnalazione prevista.
+
 <a id="presentazione-piani"></a>
 
 ## Riferimento alla lista dei piani

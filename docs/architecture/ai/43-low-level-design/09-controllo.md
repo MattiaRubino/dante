@@ -45,7 +45,7 @@ Il riepilogo delle attività e il Profilo selezionano le versioni settimanali co
 
 | Espressione | Perimetro da risolvere | Conseguenza |
 |---|---|---|
-| «Non memorizzare quello che sto per dirti» | Nuova acquisizione, eventuale limite alla conversazione o alla categoria. | Escludere dal profilo e dai lavori futuri di estrazione, anche se la chat resta disponibile per altri usi ammessi. |
+| «Non memorizzare quello che sto per dirti» | Solo il prossimo messaggio ammesso nella stessa chat. | Eseguire il comando in silenzio. Conservare la cronologia ed escludere quel messaggio da profilo, sintesi, apprendimento ed estrazioni successive. [Ammissione](09-ammissione.md#c09-01). |
 | «Per questa risposta non tenerne conto» | Singolo uso, inclusi ricerca e ordinamento. | Ricomporre senza il dato. La regola rimane per le richieste successive ammesse. |
 | «Isola chat» | Sintesi in entrata e in uscita per la sola chat. | Tenere il dialogo separato. Le informazioni personali ammesse restano disponibili anche fra due chat isolate. |
 | «Sospendi la memoria» | Sintesi, uso e salvataggio di preferenze, apprendimento e lavorazioni differite interessate dalla pausa. | Bloccare le nuove dipendenze in questo perimetro. Riesaminare il lavoro in corso prima della pubblicazione. Conservare i controlli, le dichiarazioni personali ammesse e i divieti espliciti. Gli incarichi autonomi mantengono il proprio ciclo di vita. |

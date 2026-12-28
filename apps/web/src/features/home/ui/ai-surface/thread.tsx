@@ -115,103 +115,105 @@ const Exchange = memo(function Exchange({
           </Icon>
         )}
       </div>
-      <div className="answer">
-        <div className="by">
-          <img className="brandimg" src={symbol} alt="" />
-          DANTE
-          <time dateTime={stamp}>
-            {new Date(stamp).toLocaleTimeString(t('it', 'en'), {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </time>
-        </div>
-        {turn.answer ? (
-          <div ref={article}>
-            <Suspense fallback={<p>{turn.answer}</p>}>
-              <Markdown
-                text={turn.answer}
-                presentation={presentation}
-                presented={ops.presented}
-              />
-            </Suspense>
+      {!(turn.status === 'completed' && turn.answer === '') && (
+        <div className="answer">
+          <div className="by">
+            <img className="brandimg" src={symbol} alt="" />
+            DANTE
+            <time dateTime={stamp}>
+              {new Date(stamp).toLocaleTimeString(t('it', 'en'), {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </time>
           </div>
-        ) : (
-          <p className="typing">
-            {turn.status === 'running'
-              ? t('Sto preparando la risposta…', 'Preparing a reply…')
-              : turn.status === 'stopped'
-                ? t('Risposta interrotta', 'Reply stopped')
-                : turn.status === 'unknown'
-                  ? t(
-                      'Esito incerto. Un nuovo invio può comportare un altro costo.',
-                      'Outcome uncertain. Another attempt may cost extra.',
-                    )
-                  : turn.status === 'refused'
+          {turn.answer ? (
+            <div ref={article}>
+              <Suspense fallback={<p>{turn.answer}</p>}>
+                <Markdown
+                  text={turn.answer}
+                  presentation={presentation}
+                  presented={ops.presented}
+                />
+              </Suspense>
+            </div>
+          ) : (
+            <p className="typing">
+              {turn.status === 'running'
+                ? t('Sto preparando la risposta…', 'Preparing a reply…')
+                : turn.status === 'stopped'
+                  ? t('Risposta interrotta', 'Reply stopped')
+                  : turn.status === 'unknown'
                     ? t(
-                        'Non ho potuto verificare la risposta.',
-                        'I could not verify the reply.',
+                        'Esito incerto. Un nuovo invio può comportare un altro costo.',
+                        'Outcome uncertain. Another attempt may cost extra.',
                       )
-                    : t('Risposta incompleta.', 'Incomplete reply.')}
-          </p>
-        )}
-        {turn.activity_options && turn.answer && (
-          <div
-            className="instance-decision"
-            role="group"
-            aria-label={t('Scegli attività', 'Choose activity')}
-          >
-            {turn.activity_options.map((option) => (
+                    : turn.status === 'refused'
+                      ? t(
+                          'Non ho potuto verificare la risposta.',
+                          'I could not verify the reply.',
+                        )
+                      : t('Risposta incompleta.', 'Incomplete reply.')}
+            </p>
+          )}
+          {turn.activity_options && turn.answer && (
+            <div
+              className="instance-decision"
+              role="group"
+              aria-label={t('Scegli attività', 'Choose activity')}
+            >
+              {turn.activity_options.map((option) => (
+                <button
+                  type="button"
+                  disabled={locked}
+                  key={option}
+                  onClick={() => ops.decide(turn.id, option)}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          )}
+          {turn.instance_decision && turn.answer && (
+            <div
+              className="instance-decision"
+              role="group"
+              aria-label={t('Spostamento', 'Move')}
+            >
               <button
                 type="button"
                 disabled={locked}
-                key={option}
-                onClick={() => ops.decide(turn.id, option)}
+                onClick={() => ops.decide(turn.id, t('Confermo', 'Confirm'))}
               >
-                {option}
+                {t('Confermo', 'Confirm')}
               </button>
-            ))}
-          </div>
-        )}
-        {turn.instance_decision && turn.answer && (
-          <div
-            className="instance-decision"
-            role="group"
-            aria-label={t('Spostamento', 'Move')}
-          >
-            <button
-              type="button"
-              disabled={locked}
-              onClick={() => ops.decide(turn.id, t('Confermo', 'Confirm'))}
-            >
-              {t('Confermo', 'Confirm')}
-            </button>
-            <button
-              type="button"
-              disabled={locked}
-              onClick={() => ops.decide(turn.id, 'No')}
-            >
-              No
-            </button>
-          </div>
-        )}
-        <div className="lastline">
-          {turn.answer && <Copy text={turn.answer} />}
-          {turn.answer && !locked && (
-            <Icon label={t('Cita risposta', 'Quote reply')} run={cite}>
-              <IconQuote />
-            </Icon>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => ops.decide(turn.id, 'No')}
+              >
+                No
+              </button>
+            </div>
           )}
-          {!locked && (
-            <Icon
-              label={t('Rigenera risposta', 'Regenerate reply')}
-              run={() => ops.again(turn)}
-            >
-              <IconRefresh />
-            </Icon>
-          )}
+          <div className="lastline">
+            {turn.answer && <Copy text={turn.answer} />}
+            {turn.answer && !locked && (
+              <Icon label={t('Cita risposta', 'Quote reply')} run={cite}>
+                <IconQuote />
+              </Icon>
+            )}
+            {!locked && (
+              <Icon
+                label={t('Rigenera risposta', 'Regenerate reply')}
+                run={() => ops.again(turn)}
+              >
+                <IconRefresh />
+              </Icon>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </article>
   );
 });
