@@ -534,6 +534,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 ## 18 · Memoria B+C e ritiro · NEW
 
+[Fonti e ammissione](registro.md#fonti-ammissione) · G17 confronta la proiezione con la fonte diretta, G18 rilegge l’identità locale e governa l’effetto. Per la preferenza interpretata seguire `chat.interpretation.binding`, `memory.targets.activities`, `chat.ledger` e `chat.service.complete`. Per quantità e durate seguire `memory.episode_quantities` e `memory.contributions`. Il recupero dei turni non riapre una decisione personale.
+
 [Riuso e motivi](registro.md#riuso-motivi) collega il controllo delle famiglie in `memory/declarations.py`, il confronto privato in `chat/adaptation.py`, la verifica dei campi in `memory/targets.py` e `memory/rules.py` e il ritiro delle proiezioni in `memory/source_derivations.py`. Il calendario verifica separatamente l’esperienza tecnica in `integrations/effects.py`. La proposta di fascia in `memory/period_choices.py` richiede sempre l’adozione esplicita.
 
 **[Continuità del recupero](registro.md#recupero-personale).** `memory/evidence.py` ricontrolla la sequenza durante la lettura del manifesto e ricostruisce le origini per gruppi di bersagli. `memory/owner.py` riconosce i formati storici. Il controllo comune è richiesto anche da `memory/recovery.py` e `chat/retrieval.py`. Per V02 `chat/availability.py` conserva la provenienza dell’offerta. `watches/panel.py` la verifica sia in elenco sia alla conferma. La decisione sull’incarico e il recupero della ricevuta restano ai rispettivi proprietari.
