@@ -155,6 +155,8 @@ Un ruolo mancante non equivale a una negazione. La presenza di un qualunque indi
 
 Nel [percorso Home](../../../workstreams/44-implementation-plan/registro.md#regia-durate) verificare la portata interrogativa prima di separare i costituenti. Per una forma che potrebbe essere dichiarativa, come «ho tempo libero», il punto interrogativo deve appartenere allo stesso segmento. Conservare questo segnale nella vista mascherata. Un esempio, una citazione o una seconda frase interrogativa non autorizzano la lettura. La richiesta di una durata libera o di un singolo spazio soddisfa il ruolo `continuous` secondo [C05-01](05-contratti.md#c05-01). Il controllo esclude richieste di totale, alternative non risolte, condizioni residue e indicazioni di altri titolari.
 
+Per [fasce e chiarimenti](../../../workstreams/44-implementation-plan/registro.md#regia-finestre) confrontare entrambi gli estremi con la fonte. La vista contiene `from [time]` e `until [time]` anche quando il testo utilizza un trattino. La ricostruzione delle ore resta locale. Una coppia incompleta o con indicazioni AM/PM incompatibili non autorizza la lettura e non abilita il passaggio al dialogo esterno.
+
 <a id="c07-04"></a>
 
 ## C07-04 · Costruzione della richiesta interna

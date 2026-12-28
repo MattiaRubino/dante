@@ -172,7 +172,11 @@ Per una lezione di routine già presente in agenda, indica esplicitamente la sin
 
 Per una ricerca di tempo libero puoi indicare in ordine diverso la richiesta di controllo, oggi o domani, la fascia completa e la durata consecutiva. «Domani, verifica se ho 37 minuti di fila fra le 9:15 e le 12» mantiene insieme i due estremi. Due durate diverse nella stessa richiesta lasciano il controllo irrisolto.
 
+Puoi scrivere la fascia anche in forma compatta, per esempio «15:15–17:40». Se usi AM e PM, specificali per entrambi gli orari. Dante non completa un orario ambiguo di sua iniziativa.
+
 **Chiarimenti sulla disponibilità.** Se chiedi minuti o ore libere, Dante cerca un unico spazio della durata richiesta. Due intervalli separati non bastano. Una richiesta esplicita di tempo complessivo resta distinta. La domanda non prenota lo spazio e non attiva da sola un monitoraggio.
+
+Quando Dante ti chiede quanti minuti ti servono, puoi rispondere subito nella stessa chat con il numero di minuti oppure con una durata, come «un’ora e un quarto». Dante mantiene il giorno della domanda iniziale e verifica gli impegni aggiornati. Se hai cambiato fuso o la fascia è già iniziata, indica di nuovo giorno e orari. Una risposta che contiene due durate alternative non avvia la ricerca.
 
 Se la richiesta diretta non specifica la durata indispensabile, Dante chiede «Quanti minuti consecutivi ti servono?» («How many consecutive minutes do you need?»). Una durata citata in un esempio precedente non vale come istruzione. Se la durata richiesta supera il tempo effettivo della fascia, la chat risponde «La durata richiesta supera la fascia indicata.» («The requested duration exceeds the specified time window.»). Non viene offerto alcun monitoraggio. Una durata pari all’intera fascia è ammessa. Il giorno è quello dell’agenda. Quando il cambio dell’ora rende incerto un estremo della fascia, la chat conserva il turno senza selezionare un istante.
 

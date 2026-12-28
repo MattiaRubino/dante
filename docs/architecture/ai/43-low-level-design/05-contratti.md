@@ -55,6 +55,8 @@ Nel [percorso IT/EN](../../../workstreams/44-implementation-plan/registro.md#reg
 
 **Durata libera e continuità.** [Decisione del titolare](../../../workstreams/44-implementation-plan/registro.md#regia-durate) per entrambe le lingue. Se si chiede di trovare una durata libera, cercare un unico spazio che la contenga interamente, salvo indicazione diversa. Anche la richiesta di un singolo intervallo attesta la continuità. La somma di intervalli separati è un’altra domanda. La sua presenza impedisce di trasformare il turno in questa lettura. Non avviare un monitoraggio per deduzione.
 
+**Estremi della stessa fascia.** Interpretare insieme gli orari locali espressi con preposizioni o separatore di intervallo. Una forma compatta come `15:15–17:40` richiede due orari espliciti, con minuti oppure indicazione AM/PM. Se si usa AM/PM, richiederlo a entrambi gli estremi e verificare le ore da 1 a 12. Non propagare un suffisso isolato né aggiungere un giorno a un estremo invertito. Restano applicabili i controlli di fuso e durata effettiva. Per completare una durata mancante seguire [C06-05](06-regia.md#c06-05).
+
 <a id="c05-02"></a>
 
 ## C05-02 · Lettura di disponibilità
