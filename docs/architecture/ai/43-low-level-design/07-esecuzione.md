@@ -47,6 +47,10 @@ Per [V06](raccordi-casi.md) verificare separatamente il documento di movimento s
 
 H05 usa chiamate applicative note. Questa interfaccia adiacente disciplina l’eventuale passaggio da una proposta di strumento a una lettura ammessa. Il catalogo è filtrato per capacità, scopo e trasferimento. Per ogni capacità il registro deve dichiarare tipo di input e output, proprietario, lettura o effetto, condizioni di accesso, blocchi di concorrenza, limiti e modalità di riconciliazione. Uno strumento sconosciuto o senza classificazione è indisponibile.
 
+**Letture private giornaliere di Home.** Il catalogo applicativo in `intelligence/application/private_read.py` vincola operazione, revisione del contratto, finalità, destinazione e proiezione. Ricevuta, cronologia, estratto della libreria e chiarimento non aprono la Timeline. Per la consultazione giornaliera il proprietario Temporal riceve una richiesta immutabile composta dal server su un solo giorno civile. Il canale locale accetta soltanto la richiesta registrata per quel lavoro. Nessun affinamento, scrittura o ritentativo nel gateway. Rileggere richiede una nuova ammissione.
+
+La giornata comprende attività, routine ed eventi. La consultazione delle attività conserva le routine. Quella degli eventi esclude entrambe. Per le sessioni usare i dati di esecuzione. Per gli spazi liberi servono solo intervalli di occupazione o l’indicazione del cambio d’ora, senza riferimenti o titoli. Prima della proiezione controllare identità della query, copertura, fonte attuale, assenza di effetti, campi ammessi e corrispondenza dei riferimenti. Verificare l’accesso prima della lettura e al consumo, poi sotto i blocchi di pubblicazione. Confrontare gli istanti assoluti usando la prima scadenza esclusiva. Un risultato incompleto o incoerente non dimostra l’assenza di impegni.
+
 | Identità | Durata | Uso ammesso |
 |---|---|---|
 | work_ref, revision, part_ref | Lavoro e clausola risolti | Verificare che un risultato serva ancora allo scopo. |

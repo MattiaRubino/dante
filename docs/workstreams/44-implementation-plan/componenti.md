@@ -296,6 +296,8 @@ Due viste, bozza, lettura paginata, caching circoscritto, BroadcastChannel e pol
 
 ## 06 · Regia del turno · REPLACE
 
+[Vincoli e rettifiche](registro.md#regia-operazioni) · Il grafo propaga l’indisponibilità dei limiti oltre i gruppi. `C/facts.py` espone l’intervallo civile comune a lettura e simulazione. `C/recording_plan.py` riesamina una proposta interna su obiettivo esplicito con il totale K46. L’attivazione in chat resta distinta.
+
 [H01](../../architecture/ai/43-low-level-design/profili-operativi.md#h01) · [H04](../../architecture/ai/43-low-level-design/profili-operativi.md#h04) · [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H06](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [B03](blocchi.md#b03)
 
 **Perimetro** — `C/service.py admit/execute/complete, C/planner.py prepare, I/application/dialogue.py, dispatch.py, strategy.py`
@@ -759,6 +761,8 @@ Tracce e protezioni di piattaforma, limiti locali, lock e riserve. Nessun invent
 <a id="g27"></a>
 
 ## 27 · Registro operazioni e controllo dei cicli · NEW
+
+[Letture private](registro.md#regia-operazioni) · `I/application/private_read.py` classifica nove letture. `C/temporal_gateway.py` ammette cinque operazioni giornaliere. `C/ask.py` consuma soltanto il risultato verificato. Mantenere aperta la qualificazione delle operazioni con effetti e dei relativi tentativi.
 
 [H06](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H17](../../architecture/ai/43-low-level-design/profili-operativi.md#h17) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B01](blocchi.md#b01) · [B03](blocchi.md#b03) · [B04](blocchi.md#b04) · [B05](blocchi.md#b05) · [B11](blocchi.md#b11)
 
