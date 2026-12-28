@@ -15,11 +15,9 @@ from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.estimates import Span, minutes
 from dante.modules.intelligence.application.private_read import (
     PrivateRead,
-    Projection,
     ReadDecision,
     ReadOperation,
 )
-from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDecisionOutcome
 from dante.modules.temporal import series_progress
 from dante.modules.temporal.availability_guard import lock_roots
 from dante.modules.temporal.occurrence import (
@@ -268,19 +266,8 @@ async def project(
         ctx.self_person_ref,
         ctx.self_person_ref,
     )
-    if (
-        access.request != expected
-        or access.request.operation is not ReadOperation.SESSIONS
-        or type(access.request.policy_revision) is not int
-        or access.boundary is not PolicyBoundary.CONTEXT_EXPOSURE
-        or access.outcome is not PolicyDecisionOutcome.ALLOW
-        or not access.sources
-        or not all(s.permits(Projection.DETAIL) for s in access.sources)
-        or access.valid_until is None
-        # Temporal as-of may be historical or simulated. Only the server
-        # clock determines whether this interactive authorization is live.
-        or not access.evaluated_at <= datetime.now(UTC) < access.valid_until
-    ):
+    # Historical or simulated query clocks do not grant current access.
+    if not access.permits_use(expected, datetime.now(UTC)):
         return unavailable(it), None
     (root,) = await lock_roots(db, ctx.self_person_ref)
     zone = ctx.effective_zone_id

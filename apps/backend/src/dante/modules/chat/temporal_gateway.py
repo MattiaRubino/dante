@@ -1,6 +1,6 @@
 """One request, one authenticated person and one bounded Temporal query."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
@@ -9,7 +9,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.application.private_read import ReadOperation
+from dante.modules.intelligence.application.private_read import (
+    PrivateRead,
+    Projection,
+    ReadDecision,
+    ReadOperation,
+    contract,
+)
 from dante.modules.intelligence.contracts.context import (
     ContextStrategy,
     ContextStrategyKind,
@@ -45,13 +51,17 @@ from dante.platform.time import local_day_utc_bounds
 
 
 def request_for(work: UUID, day: date, zone: str, operation: ReadOperation) -> SemanticQueryRequest:
-    source = "temporal.sessions" if operation is ReadOperation.SESSIONS else "temporal.window"
+    profile = contract(operation)
+    if profile is None or profile.day_source is None:
+        raise ValueError("unsupported day read")
+    source = profile.day_source
     need = InformationNeed(
         need_id=uuid7(),
         revision=1,
         requirement=f"{day.isoformat()} {zone}",
         origin=InformationNeedOrigin.USER_EXPLICIT,
-        purpose="ask_dante",
+        purpose=profile.purpose,
+        temporal_scope_ref=operation.value,
         reality_scope=RealityScope(kind=RealityScopeKind.CANONICAL_CURRENT),
         reference_requirement=ReferenceBindingRequirement.UNIQUE_IN_SCOPE,
         criticality=NeedCriticality.REQUIRED,
@@ -70,11 +80,15 @@ def request_for(work: UUID, day: date, zone: str, operation: ReadOperation) -> S
         reality_scope=need.reality_scope,
         required_guarantee=InformationGuarantee.BOUNDED_COMPLETE,
         source_classes=(source,),
-        permitted_transformations=("occupancy",) if operation is ReadOperation.AVAILABILITY else (),
+        permitted_transformations=("occupancy",)
+        if profile.projection is Projection.OCCUPANCY
+        else (),
         exclusions=(),
         max_refinements=0,
     )
-    return SemanticQueryRequest(uuid7(), work, 1, need, strategy, source + ":v1", need.purpose)
+    return SemanticQueryRequest(
+        uuid7(), work, 1, need, strategy, f"{source}:v{profile.revision}", need.purpose
+    )
 
 
 def record(**values: SemanticScalar) -> SemanticRecord:
@@ -166,26 +180,116 @@ class TemporalGateway:
     db: AsyncSession
     ctx: DanteContext
     day: date
-    request: SemanticQueryRequest
     now: datetime
     operation: ReadOperation
+    access: ReadDecision
+    request: SemanticQueryRequest = field(init=False)
+
+    def __post_init__(self) -> None:
+        # Construct the capability request once on the server. No user or
+        # model-provided strategy is adopted as its own comparison baseline.
+        object.__setattr__(
+            self,
+            "request",
+            request_for(
+                self.access.request.work, self.day, self.ctx.effective_zone_id, self.operation
+            ),
+        )
+
+    def _permitted(self) -> bool:
+        expected = PrivateRead(
+            self.request.work_id,
+            self.operation,
+            self.ctx.principal.account_ref,
+            self.ctx.principal.auth_session_ref,
+            self.ctx.self_person_ref,
+            self.ctx.self_person_ref,
+        )
+        return self.access.permits_use(expected, datetime.now(UTC))
+
+    def verified_payload(self, outcome: SemanticQueryOutcome) -> SemanticRecordSet | None:
+        """Only release the matching complete owner result while its grant is live."""
+        q = self.request
+        profile = contract(self.operation)
+        if (
+            profile is None
+            or profile.day_source is None
+            or outcome.query_id != q.query_id
+            or outcome.status is not SemanticQueryStatus.SUCCEEDED
+            or not isinstance(outcome.payload, SemanticRecordSet)
+            or outcome.achieved_guarantee is not q.strategy.required_guarantee
+            or outcome.currentness is not SourceCurrentness.CURRENT
+            or outcome.basis_refs != (q.capability_contract_id, q.information_need.requirement)
+            or outcome.coherence_evidence != (EffectDisposition.NO_EFFECT.value,)
+            or outcome.source_standing != "canonical_owner_query"
+            or outcome.limitations
+            or not self._permitted()
+        ):
+            return None
+        bindings: dict[NativeRefBinding, None] = {}
+        for row in outcome.payload.records:
+            fields = {f.name: f.value for f in row.fields}
+            if profile.projection is Projection.OCCUPANCY:
+                if fields == {"form": "fold"}:
+                    continue
+                start, end = fields.get("start"), fields.get("end")
+                if (
+                    fields.keys() != {"form", "start", "end"}
+                    or fields["form"] != "clock"
+                    or type(start) is not int
+                    or type(end) is not int
+                    or not 0 <= start < end <= 1440
+                ):
+                    return None
+                continue
+            if fields.get("kind") not in profile.day_kinds or not isinstance(
+                fields.get("title"), str
+            ):
+                return None
+            if fields.get("kind") == "session":
+                begin, stop = fields.get("start"), fields.get("end")
+                if (
+                    fields.keys() != {"kind", "title", "ref", "state", "start", "end", "minutes"}
+                    or not isinstance(begin, datetime)
+                    or not isinstance(stop, datetime)
+                    or begin.astimezone(UTC) >= stop.astimezone(UTC)
+                    or fields["state"] not in ("running", "paused", "finished")
+                    or type(fields["minutes"]) is not int
+                    or fields["minutes"] < 0
+                ):
+                    return None
+            else:
+                form = fields.get("form")
+                keys = {"kind", "title", "ref", "form"}
+                if form == "clock":
+                    keys.update(("start", "end"))
+                    start, end = fields.get("start"), fields.get("end")
+                    if (
+                        type(start) is not int
+                        or type(end) is not int
+                        or not 0 <= start < end <= 1440
+                    ):
+                        return None
+                elif form == "fold":
+                    keys.add("label")
+                    if not isinstance(fields.get("label"), str):
+                        return None
+                elif form not in ("expected", "day", "morning", "afternoon", "evening"):
+                    return None
+                if fields.keys() != keys:
+                    return None
+            ref = fields.get("ref")
+            if not isinstance(ref, UUID):
+                return None
+            bindings[NativeRefBinding(ref)] = None
+        return outcome.payload if tuple(bindings) == outcome.source_bindings else None
 
     async def execute(self, request: SemanticQueryRequest) -> SemanticQueryOutcome:
-        if request != self.request:
+        # Local port only. A copy, even with matching IDs, cannot replace the
+        # registered immutable request or relax its coverage or transformations.
+        if request is not self.request or not self._permitted():
             return SemanticQueryOutcome(request.query_id, SemanticQueryStatus.POLICY_BLOCKED)
-        sessions = request.capability_contract_id == "temporal.sessions:v1"
-        expected = request_for(
-            request.work_id, self.day, self.ctx.effective_zone_id, self.operation
-        )
-        if (
-            request.capability_contract_id != expected.capability_contract_id
-            or request.strategy.kind != expected.strategy.kind
-            or request.strategy.permitted_transformations
-            != expected.strategy.permitted_transformations
-            or request.purpose != expected.purpose
-            or request.information_need.requirement != expected.information_need.requirement
-        ):
-            return SemanticQueryOutcome(request.query_id, SemanticQueryStatus.UNSUPPORTED)
+        sessions = self.operation is ReadOperation.SESSIONS
         try:
             async with self.db.begin_nested():
                 rows = await self._read(sessions)
@@ -249,7 +353,15 @@ class TemporalGateway:
                 result.end_date_exclusive,
             ) != (self.ctx.self_person_ref, zone.key, self.day, self.day + timedelta(days=1)):
                 raise ValueError("Incoherent projection")
-            return [placement(x, self.day, zone, occupancy=False) for x in result.items]
+            profile = contract(self.operation)
+            if profile is None or not profile.day_kinds:
+                raise ValueError("Missing Timeline projection contract")
+            projected = []
+            for item in result.items:
+                source, row = placement(item, self.day, zone, occupancy=False)
+                if any(f.name == "kind" and f.value in profile.day_kinds for f in row.fields):
+                    projected.append((source, row))
+            return projected
         start, end = local_day_utc_bounds(self.day, zone.key)
         rows = []
         for title, s in await recorded_sessions(self.db, self.ctx, start, end):
@@ -277,6 +389,7 @@ class TemporalGateway:
                     record(
                         title=title,
                         kind="session",
+                        ref=s.session_ref,
                         start=left.astimezone(zone),
                         end=right.astimezone(zone),
                         state=state,

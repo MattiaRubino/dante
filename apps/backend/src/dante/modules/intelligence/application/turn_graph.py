@@ -42,7 +42,13 @@ class Intake:
 
     def bind_new_turn(self, branch: UUID, revision: int) -> Intake:
         """Bind the uncommitted input once the owner has locked the conversation."""
-        if revision < 1 or self.revision != 1 or any(s.revision != 1 for s in self.segments):
+        if (
+            type(revision) is not int
+            or revision < 1
+            or type(self.revision) is not int
+            or self.revision != 1
+            or any(type(s.revision) is not int or s.revision != 1 for s in self.segments)
+        ):
             raise ValueError("not_fresh_intake")
         return replace(
             self,
@@ -98,7 +104,8 @@ def prepare(
     external: bool = False,
 ) -> Intake:
     if (
-        revision < 1
+        type(revision) is not int
+        or revision < 1
         or accepted.utcoffset() is None
         or locale not in {"it", "en"}
         or not text.strip()
@@ -189,18 +196,35 @@ class ClauseGraph:
 
     def __post_init__(self) -> None:
         ids = {p.ref for p in self.parts}
-        refs = {s.ref for s in self.intake.segments}
+        refs = {s.ref: s.revision for s in self.intake.segments}
         if (
-            len(ids) != len(self.parts)
+            type(self.intake.revision) is not int
+            or len(refs) != len(self.intake.segments)
+            or any(
+                not s.ref
+                or type(s.revision) is not int
+                or s.revision < 1
+                or not isinstance(s.mode, Mode)
+                for s in self.intake.segments
+            )
+            or len(ids) != len(self.parts)
             or not ids
             or any(
                 not p.sources
-                or not set(p.sources) <= refs
+                or len(set(p.sources)) != len(p.sources)
+                or type(p.revision) is not int
+                or not set(p.sources) <= refs.keys()
+                # A stale reply can still be accounted for as unresolved.
+                # It cannot establish the basis for earlier executable work.
+                or (
+                    p.state is not State.NEEDS_INPUT
+                    and any(refs[s] > p.revision for s in p.sources)
+                )
                 or not 1 <= p.revision <= self.intake.revision
                 or not isinstance(p.state, State)
                 for p in self.parts
             )
-            or {s for p in self.parts for s in p.sources} != refs
+            or {s for p in self.parts for s in p.sources} != refs.keys()
         ):
             raise ValueError("invalid_coverage")
         if len(set(self.links)) != len(self.links) or any(
@@ -273,7 +297,7 @@ class ClauseGraph:
             outer.add(group[part.ref])
             if part.state not in (State.READY, State.INFORMATION_ONLY):
                 blocked.add(group[part.ref])
-        prerequisites: dict[UUID, set[UUID]] = {}
+        dependents: dict[UUID, set[UUID]] = {}
         for edge in self.links:
             a, b = group[edge.source], group[edge.target]
             if edge.kind is Relation.EXCLUDES:
@@ -282,24 +306,25 @@ class ClauseGraph:
                 inner.add(edge.target, edge.source)
                 if a != b:
                     outer.add(b, a)
-                    prerequisites.setdefault(b, set()).add(a)
+            if a != b and edge.kind in (Relation.REQUIRES, Relation.WHEN, Relation.LIMITS):
+                dependents.setdefault(a, set()).add(b)
         # A cycle inside a group is invisible after contraction. Conversely,
         # contracting distant nodes can create a new outer cycle.
         ordered: dict[UUID, list[UUID]] = {}
         for ref in _acyclic(inner):
             ordered.setdefault(group[ref], []).append(ref)
-        result = []
-        for key in _acyclic(outer):
-            refs = ordered.get(key, [])
-            if (
-                key in blocked
-                or len(refs) != len(members[key])
-                or not blocked.isdisjoint(prerequisites.get(key, ()))
-            ):
-                blocked.add(key)
-            else:
-                result.append(tuple(refs))
-        return tuple(result)
+        sequence = _acyclic(outer)
+        blocked.update(members.keys() - set(sequence))
+        blocked.update(k for k in sequence if len(ordered.get(k, ())) != len(members[k]))
+        # A constraint is not an executable prerequisite. Its loss can still
+        # disable an earlier group, so propagate after detecting both cycles.
+        pending = list(blocked)
+        while pending:
+            for target in dependents.get(pending.pop(), ()):
+                if target not in blocked:
+                    blocked.add(target)
+                    pending.append(target)
+        return tuple(tuple(ordered[key]) for key in sequence if key not in blocked)
 
 
 def _acyclic[T](graph: TopologicalSorter[T]) -> list[T]:
@@ -340,7 +365,7 @@ def revise(
     uncertain: frozenset[UUID] = frozenset(),
     terminal: frozenset[UUID] = frozenset(),
 ) -> Revision:
-    if expected_revision != previous.intake.revision:
+    if type(expected_revision) is not int or expected_revision != previous.intake.revision:
         return Revision(RevisionState.CONFLICT, previous)
     if not changed:
         return Revision(RevisionState.NEEDS_INPUT, previous)
@@ -499,6 +524,7 @@ def resolve_reference(
     if (
         type(position) is not int
         or position < 1
+        or type(current.revision) is not int
         or current.revision < 1
         or now.utcoffset() is None
         or current.expires.utcoffset() is None
@@ -507,12 +533,18 @@ def resolve_reference(
     ):
         return unknown
     if explicit:
+        if any(type(view.revision) is not int for view in explicit):
+            return unknown
         if len(set(explicit)) != 1:
             return Reference(ReferenceState.AMBIGUOUS)
         if explicit[0] != current:
             return unknown
     if isinstance(acks, SpokenReply):
-        if acks.plan.view != current or acks.final_transcript is not True:
+        if (
+            type(acks.plan.view.revision) is not int
+            or acks.plan.view != current
+            or acks.final_transcript is not True
+        ):
             return unknown
         played = acks.played_options()
         if position > len(played):
@@ -526,6 +558,7 @@ def resolve_reference(
         a
         for a in acks
         if (a.view.session, a.view.branch, a.view.audience) == context
+        and type(a.view.revision) is int
         and a.view.expires.utcoffset() is not None
         and now < a.view.expires
     }
@@ -591,7 +624,7 @@ def revisit(
 ) -> tuple[Revision, Selection | None]:
     """Resolve a displayed option on the authorized work, then invalidate its closure."""
     turn = previous.intake
-    if expected_revision != turn.revision:
+    if type(expected_revision) is not int or expected_revision != turn.revision:
         return Revision(RevisionState.CONFLICT, previous), None
     part = next((p for p in previous.parts if p.ref == target), None)
     if (

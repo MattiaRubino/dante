@@ -4536,3 +4536,157 @@ async def test_project_budget_serializes_the_last_admission_across_owners(
             assert calls == []
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_daily_gateway_rejects_cross_operation_and_unregistered_requests_before_sql(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dataclasses import replace
+    from unittest.mock import AsyncMock
+
+    from dante.context.service import DanteContextService
+    from dante.modules.chat.access import private_read
+    from dante.modules.chat.temporal_gateway import TemporalGateway
+    from dante.modules.intelligence.application.private_read import ReadOperation, SourcePolicy
+    from dante.modules.intelligence.contracts.context import InformationGuarantee
+    from dante.modules.intelligence.contracts.semantic_query import (
+        SemanticField,
+        SemanticQueryStatus,
+    )
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.schedule import FloatingLocalIntervalPlacement
+    from dante.modules.temporal.session_runtime import SessionApplication
+
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    actor = _principal(migrated_database, monkeypatch)
+    day = date(2025, 9, 14)
+    try:
+        ctx = await DanteContextService(runtime.session_factory).resolve(
+            principal=actor, device_zone_id="Europe/Rome"
+        )
+        author = TemporalAuthoringApplication(runtime.session_factory)
+        at = datetime(day.year, day.month, day.day, 8, tzinfo=None)  # noqa: DTZ001 - civil
+        activity = await author.create_activity(
+            self_person_ref=ctx.self_person_ref,
+            operation_id="scope:activity",
+            title="North",
+            placement=FloatingLocalIntervalPlacement(at, at + timedelta(hours=1)),
+            session_capture_mode="record_and_live",
+        )
+        await author.create_event(
+            self_person_ref=ctx.self_person_ref,
+            operation_id="scope:event",
+            title="South",
+            placement=FloatingLocalIntervalPlacement(
+                at + timedelta(hours=3), at + timedelta(hours=4)
+            ),
+        )
+        start = at.replace(tzinfo=UTC)
+        await SessionApplication(runtime.session_factory).write_editor(
+            self_person_ref=ctx.self_person_ref,
+            operation_id="scope:session",
+            activity_ref=activity.item.subject_native_ref,
+            planned_schedule_ref=None,
+            session_ref=None,
+            expected_material_state_ref=None,
+            started_at=start,
+            ended_at=start + timedelta(minutes=30),
+            pause_ranges=[],
+        )
+        expected = {
+            ReadOperation.DAY: {"North", "South"},
+            ReadOperation.ACTIVITIES: {"North"},
+            ReadOperation.EVENTS: {"South"},
+            ReadOperation.SESSIONS: {"North"},
+            ReadOperation.AVAILABILITY: set(),
+        }
+        operations = (
+            ReadOperation.DAY,
+            ReadOperation.ACTIVITIES,
+            ReadOperation.EVENTS,
+            ReadOperation.SESSIONS,
+            ReadOperation.AVAILABILITY,
+        )
+        for operation in operations:
+            async with (
+                runtime.session_factory.begin() as db,
+                private_read(db, ctx, 3600, uuid7(), operation) as access,
+            ):
+                now = datetime.now(UTC)
+                gateway = TemporalGateway(db, ctx, day, now, operation, access)
+                q = gateway.request
+                assert q.information_need.temporal_scope_ref == operation.value
+                with monkeypatch.context() as patch:
+                    read = AsyncMock(side_effect=AssertionError("unexpected source read"))
+                    patch.setattr(TemporalGateway, "_read", read)
+                    for other in operations:
+                        if other != operation:
+                            wrong = replace(gateway, operation=other)
+                            assert (
+                                await wrong.execute(wrong.request)
+                            ).status is SemanticQueryStatus.POLICY_BLOCKED
+                    for changed in (
+                        replace(q, work_revision=True),
+                        replace(q, query_id=uuid7()),
+                        replace(q, strategy=replace(q.strategy, max_refinements=1)),
+                        replace(
+                            q,
+                            information_need=replace(
+                                q.information_need, subject_bindings=("other",)
+                            ),
+                        ),
+                        replace(gateway, day=day + timedelta(days=1)).request,
+                    ):
+                        assert (
+                            await gateway.execute(changed)
+                        ).status is SemanticQueryStatus.POLICY_BLOCKED
+                    for prior in (
+                        replace(access, request=replace(access.request, recipient=uuid7())),
+                        replace(access, request=replace(access.request, destination="external")),
+                        replace(access, request=replace(access.request, purpose="train")),
+                        replace(access, sources=(SourcePolicy(1, frozenset()),)),
+                        replace(access, valid_until=now),
+                    ):
+                        denied = replace(gateway, access=prior)
+                        assert (
+                            await denied.execute(denied.request)
+                        ).status is SemanticQueryStatus.POLICY_BLOCKED
+                    read.assert_not_awaited()
+                result = await gateway.execute(q)
+                assert result.query_id == q.query_id
+                assert result.status is SemanticQueryStatus.SUCCEEDED
+
+                payload = gateway.verified_payload(result)
+                assert payload is not None
+                assert {
+                    f.value for r in payload.records for f in r.fields if f.name == "title"
+                } == expected[operation]
+                assert len(result.source_bindings) == len(expected[operation])
+                if operation is ReadOperation.AVAILABILITY:
+                    assert len(payload.records) == 2
+                    assert all(
+                        {f.name for f in r.fields} == {"form", "start", "end"}
+                        for r in payload.records
+                    )
+                first = payload.records[0]
+                contaminated = replace(
+                    first, fields=(*first.fields, SemanticField("other", "unrequested"))
+                )
+                for bad in (
+                    replace(
+                        result,
+                        payload=replace(payload, records=(contaminated, *payload.records[1:])),
+                    ),
+                    replace(result, query_id=uuid7()),
+                    replace(result, basis_refs=()),
+                    replace(result, source_standing="other"),
+                    replace(result, coherence_evidence=()),
+                    replace(result, limitations=("partial",)),
+                    replace(result, achieved_guarantee=InformationGuarantee.SAMPLED),
+                ):
+                    assert gateway.verified_payload(bad) is None
+                if result.source_bindings:
+                    assert gateway.verified_payload(replace(result, source_bindings=())) is None
+    finally:
+        await runtime.dispose()

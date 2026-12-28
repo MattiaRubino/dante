@@ -1,8 +1,9 @@
 """Private, interactive reads only. An allowed read never authorizes an effect."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
+from types import MappingProxyType
 from uuid import UUID
 
 from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDecisionOutcome
@@ -29,18 +30,46 @@ class Projection(StrEnum):
     CLARIFICATION = "clarification"
 
 
+@dataclass(frozen=True, slots=True)
+class ReadContract:
+    """Private, one-shot reads. Only a declared day source has a Temporal route."""
+
+    projection: Projection
+    day_source: str | None = None
+    day_kinds: tuple[str, ...] = ()
+    purpose: str = "ask_dante"
+    destination: str = "home.private"
+    revision: int = 1
+
+
+_READS = MappingProxyType(
+    {
+        ReadOperation.DAY: ReadContract(
+            Projection.DETAIL, "temporal.window", ("activity", "routine", "event")
+        ),
+        ReadOperation.EVENTS: ReadContract(Projection.DETAIL, "temporal.window", ("event",)),
+        ReadOperation.ACTIVITIES: ReadContract(
+            Projection.DETAIL, "temporal.window", ("activity", "routine")
+        ),
+        ReadOperation.SESSIONS: ReadContract(Projection.DETAIL, "temporal.sessions", ("session",)),
+        ReadOperation.AVAILABILITY: ReadContract(Projection.OCCUPANCY, "temporal.window"),
+        ReadOperation.RECEIPT: ReadContract(Projection.RECEIPT),
+        ReadOperation.HISTORY: ReadContract(Projection.HISTORY),
+        ReadOperation.LIBRARY: ReadContract(Projection.EXCERPT),
+        ReadOperation.CLARIFICATION: ReadContract(Projection.CLARIFICATION),
+    }
+)
+
+
+def contract(operation: ReadOperation) -> ReadContract | None:
+    return _READS.get(operation) if isinstance(operation, ReadOperation) else None
+
+
 def projection(operation: ReadOperation) -> Projection:
-    return {
-        ReadOperation.DAY: Projection.DETAIL,
-        ReadOperation.EVENTS: Projection.DETAIL,
-        ReadOperation.ACTIVITIES: Projection.DETAIL,
-        ReadOperation.SESSIONS: Projection.DETAIL,
-        ReadOperation.AVAILABILITY: Projection.OCCUPANCY,
-        ReadOperation.RECEIPT: Projection.RECEIPT,
-        ReadOperation.HISTORY: Projection.HISTORY,
-        ReadOperation.LIBRARY: Projection.EXCERPT,
-        ReadOperation.CLARIFICATION: Projection.CLARIFICATION,
-    }[operation]
+    profile = contract(operation)
+    if profile is None:
+        raise ValueError("unclassified operation")
+    return profile.projection
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -57,6 +86,13 @@ class SourcePolicy:
         return (
             type(self.revision) is int
             and self.revision == 1
+            and isinstance(self.allowed, frozenset)
+            and isinstance(self.denied, frozenset)
+            and (self.memory_revision is None or isinstance(self.memory_revision, UUID))
+            and (
+                self.preferences_revision is None
+                or (type(self.preferences_revision) is int and self.preferences_revision > 0)
+            )
             and all(isinstance(item, Projection) for item in self.allowed | self.denied)
             and view in self.allowed
             and view not in self.denied
@@ -97,6 +133,20 @@ class PrivateRead:
     destination: str = "home.private"
     policy_revision: int = 1
 
+    def classified(self) -> bool:
+        profile = contract(self.operation)
+        return (
+            profile is not None
+            and type(self.policy_revision) is int
+            and self.policy_revision == profile.revision
+            and self.purpose == profile.purpose
+            and self.destination == profile.destination
+            and all(
+                isinstance(value, UUID)
+                for value in (self.work, self.account, self.session, self.subject, self.recipient)
+            )
+        )
+
 
 @dataclass(frozen=True, slots=True, repr=False)
 class ReadDecision:
@@ -113,6 +163,26 @@ class ReadDecision:
             return PolicyDecisionOutcome.ALLOW
         return PolicyDecisionOutcome.DENY
 
+    def permits_use(self, expected: PrivateRead, now: datetime) -> bool:
+        """Check the original grant at use time, independently of the query's as-of date."""
+        return (
+            self.boundary is PolicyBoundary.CONTEXT_EXPOSURE
+            and self.outcome is PolicyDecisionOutcome.ALLOW
+            and self.request == expected
+            and self.request.classified()
+            and expected.classified()
+            and expected.subject == expected.recipient
+            and bool(self.sources)
+            and all(s.permits(projection(expected.operation)) for s in self.sources)
+            and self.valid_until is not None
+            and self.evaluated_at.utcoffset() is not None
+            and self.valid_until.utcoffset() is not None
+            and now.utcoffset() is not None
+            and self.evaluated_at.astimezone(UTC)
+            <= now.astimezone(UTC)
+            < self.valid_until.astimezone(UTC)
+        )
+
 
 def decide_read(
     request: PrivateRead,
@@ -124,16 +194,9 @@ def decide_read(
 ) -> ReadDecision:
     """Intersect the current session with the original scope at each material use."""
     limit = current.valid_until if current else None
-    if (
-        not isinstance(request.operation, ReadOperation)
-        or type(request.policy_revision) is not int
-        or request.policy_revision != 1
-        or request.purpose != "ask_dante"
-        or request.destination != "home.private"
-        or (
-            boundary is not PolicyBoundary.CONTEXT_EXPOSURE
-            and boundary is not PolicyBoundary.PUBLICATION
-        )
+    if not request.classified() or (
+        boundary is not PolicyBoundary.CONTEXT_EXPOSURE
+        and boundary is not PolicyBoundary.PUBLICATION
     ):
         reason = ReadReason.UNSUPPORTED
     elif current is None or not current.sources:
@@ -149,25 +212,21 @@ def decide_read(
     elif (
         now.utcoffset() is None
         or current.valid_until.utcoffset() is None
-        or now >= current.valid_until
+        or now.astimezone(UTC) >= current.valid_until.astimezone(UTC)
     ):
         reason = ReadReason.EXPIRED
     elif boundary is PolicyBoundary.PUBLICATION:
         if (
             admission is None
-            or admission.boundary is not PolicyBoundary.CONTEXT_EXPOSURE
-            or admission.outcome is not PolicyDecisionOutcome.ALLOW
-            or admission.request != request
-            or admission.sources != current.sources
             or admission.valid_until is None
-            or admission.evaluated_at.utcoffset() is None
-            or admission.valid_until.utcoffset() is None
-            or now < admission.evaluated_at
-            or now >= admission.valid_until
+            or not admission.permits_use(request, now)
+            or admission.sources != current.sources
         ):
             reason = ReadReason.STALE
         else:
-            limit = min(admission.valid_until, current.valid_until)
+            limit = min(
+                admission.valid_until, current.valid_until, key=lambda dt: dt.astimezone(UTC)
+            )
             reason = ReadReason.ELIGIBLE
     elif admission is not None:
         reason = ReadReason.UNSUPPORTED

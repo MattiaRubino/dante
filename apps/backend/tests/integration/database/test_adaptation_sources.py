@@ -3749,3 +3749,211 @@ async def test_private_group_delivery_rechecks_order_and_permissions(scene: Scen
     reads.clear()
     assert await deliver(grant, grant) == neutral
     assert not reads
+
+
+async def test_month_revision_recomputes_only_declared_personal_residual(scene: Scenario) -> None:
+    from collections.abc import Awaitable, Callable
+
+    from dante.modules.chat.facts import month_change
+    from dante.modules.chat.recording_plan import MonthlyGoal, Simulation, recompute_month
+    from dante.modules.intelligence.application.turn_graph import (
+        ClauseGraph,
+        Link,
+        Part,
+        Relation,
+        Revision,
+        State,
+        prepare,
+        revise,
+    )
+
+    s = scene
+    sessions = SessionApplication(s.factory)
+    key = uuid7()
+    first = START.date().replace(day=1)
+    correction = "Correggi il totale a febbraio"
+    delta = month_change(correction)
+    assert delta
+    month = delta.apply(first)
+    feb = START + 31 * DAY
+    for op, at, duration in (("jan", START, 60), ("feb", feb, 35)):
+        ref = await create(s, "period:" + op, at)
+        saved = await sessions.write_editor(
+            self_person_ref=s.ctx.self_person_ref,
+            operation_id="minutes:" + op,
+            activity_ref=ref,
+            planned_schedule_ref=None,
+            session_ref=None,
+            expected_material_state_ref=None,
+            started_at=at,
+            ended_at=at + duration * MIN,
+            pause_ranges=[],
+        )
+    await ask_time(s, key, "Quanto tempo ho registrato a gennaio 2026?")
+    page = await time_window(s, key)
+    assert "60 min 0 s" in (page.turns[-1].answer or "")
+    assert page.head
+    intake = prepare(
+        "Monthly total. Remaining minutes. Other proposal.",
+        request=page.head,
+        owner=s.ctx.principal.account_ref,
+        branch=key,
+        revision=1,
+        accepted=datetime.now(UTC),
+        zone=s.ctx.effective_zone_id,
+        locale="en",
+    )
+    total, offer, other = parts = tuple(
+        Part(intake.key(token.ref, "work"), (token.ref,), "work", State.READY, "covered", 1)
+        for token in intake.segments
+    )
+    graph = ClauseGraph(intake, parts, (Link(total.ref, offer.ref, Relation.REQUIRES),))
+    updated = revise(graph, frozenset({total.ref}), 1)
+    assert updated.graph.parts[-1] == other
+    await ask_time(s, key, correction, page.head)
+    page = await time_window(s, key)
+    assert "35 min 0 s" in (page.turns[-1].answer or "")
+    from dante.modules.temporal.availability import Window
+    from dante.modules.temporal.course_plan import Problem
+
+    target = Problem(
+        uuid7(),
+        s.ctx.self_person_ref,
+        uuid7(),
+        uuid7(),
+        s.ctx.effective_zone_id,
+        (Window(feb + DAY, feb + DAY + 150 * MIN),),
+        120,
+        5,
+        120,
+        10,
+        complete=True,
+    )
+    grant = MonthlyGoal(
+        uuid7(),
+        uuid7(),
+        s.ctx.principal.auth_session_ref,
+        key,
+        intake.request,
+        2,
+        total.ref,
+        offer.ref,
+        month,
+        target,
+    )
+    calls = 0
+
+    async def authorize(_db: object) -> MonthlyGoal | None:
+        nonlocal calls
+        calls += 1
+        return grant
+
+    async def run(
+        change: Revision = updated,
+        decision: Callable[[object], Awaitable[MonthlyGoal | None]] = authorize,
+    ) -> Simulation | None:
+        return await recompute_month(
+            s.factory, s.ctx, change, month, total.ref, offer.ref, decision, idle=3600, seconds=3
+        )
+
+    for kind in (Relation.EXCLUDES, Relation.TOGETHER, Relation.LIMITS, Relation.WHEN):
+        edge = Link(total.ref, offer.ref, kind, "threshold" if kind is Relation.WHEN else None)
+        assert not grant.covers(
+            s.ctx, revise(replace(graph, links=(edge,)), frozenset({total.ref}), 1)
+        )
+    assert await run(revise(replace(graph, links=()), frozenset({total.ref}), 1)) is None
+    assert await run(revise(graph, frozenset({total.ref}), 2)) is None
+    assert (
+        await run(revise(graph, frozenset({total.ref}), 1, uncertain=frozenset({offer.ref})))
+        is None
+    )
+    assert calls == 0
+    preview = await run()
+    assert preview
+    assert preview.proposal.witness
+    assert preview.proposal.witness.active == 85
+    assert calls == 2
+    for altered in (
+        replace(grant, month=first),
+        replace(grant, branch=uuid7()),
+        replace(grant, revision=1),
+        replace(grant, session=uuid7()),
+        replace(grant, work=uuid7()),
+        replace(grant, aggregate=other.ref),
+        replace(grant, proposal=other.ref),
+        replace(grant, target=replace(target, owner=uuid7())),
+        replace(grant, target=replace(target, zone="Asia/Tokyo")),
+        replace(grant, target=replace(target, total=35)),
+    ):
+
+        async def changed(_db: object, value: MonthlyGoal = altered) -> MonthlyGoal:
+            return value
+
+        assert await run(decision=changed) is None
+    decisions = iter((grant, None))
+
+    async def revoked(_db: object) -> MonthlyGoal | None:
+        return next(decisions)
+
+    assert await run(decision=revoked) is None
+
+    calls = 0
+
+    async def concurrent(db: object) -> MonthlyGoal | None:
+        if calls == 1:
+            await sessions.write_editor(
+                self_person_ref=s.ctx.self_person_ref,
+                operation_id="minutes:revision",
+                activity_ref=ref,
+                planned_schedule_ref=None,
+                session_ref=saved.session_ref,
+                expected_material_state_ref=saved.timing_material_state_ref,
+                started_at=feb,
+                ended_at=feb + 35 * MIN,
+                pause_ranges=[(feb + 5 * MIN, feb + 15 * MIN)],
+            )
+        return await authorize(db)
+
+    corrected = await run(decision=concurrent)
+    assert corrected
+    assert corrected.reopened
+    assert corrected.proposal.witness
+    assert corrected.proposal.witness.active == 95
+    assert corrected.proposal.witness.problem.revision != preview.proposal.witness.problem.revision
+    assert calls == 3
+    page = await time_window(s, key)
+    assert "25 min 0 s" in (page.turns[-1].answer or "")
+
+    # A new correction is a new revision. Replay of February cannot authorize January.
+    await ask_time(s, key, "Il totale però era di gennaio", page.head)
+    page = await time_window(s, key)
+    assert "60 min 0 s" in (page.turns[-1].answer or "")
+    next_revision = revise(updated.graph, frozenset({total.ref}), 2)
+    january = replace(grant, decision=uuid7(), revision=3, month=first)
+
+    async def same_goal(_db: object) -> MonthlyGoal:
+        return january
+
+    for decision in (authorize, same_goal):
+        result = await recompute_month(
+            s.factory,
+            s.ctx,
+            next_revision,
+            first,
+            total.ref,
+            offer.ref,
+            decision,
+            idle=3600,
+            seconds=3,
+        )
+        if decision is authorize:
+            assert result is None
+        else:
+            assert result
+            assert result.proposal.witness
+            assert result.proposal.witness.active == 60
+            assert (
+                result.proposal.witness.problem.revision
+                != corrected.proposal.witness.problem.revision
+            )
+    assert next_revision.graph.parts[-1] == other

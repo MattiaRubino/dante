@@ -7,6 +7,7 @@ to book, or assertion about why an earlier planner made a particular decision.
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
 from time import monotonic
 from typing import Literal
@@ -16,9 +17,20 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.criteria import Bounds
+from dante.modules.intelligence.application.private_read import ReadOperation
+from dante.modules.intelligence.application.turn_graph import (
+    Link,
+    Relation,
+    Revision,
+    RevisionState,
+    State,
+)
 from dante.modules.temporal.course_plan import Neighborhood, Problem, Result, repair, solve, verify
+from dante.modules.temporal.recorded_total import recorded_total
 
+from .access import private_read
 from .adaptation import Description, RecordingGrant, describe_recordings
+from .facts import month_bounds
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -103,6 +115,136 @@ def _solve_remaining(
     return solve(problem, seconds=remaining)
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class MonthlyGoal:
+    """Trusted, read-only host decision for one corrected personal total."""
+
+    decision: UUID
+    algorithm: UUID
+    session: UUID
+    branch: UUID
+    work: UUID
+    revision: int
+    aggregate: UUID
+    proposal: UUID
+    month: date
+    target: Problem
+
+    def covers(self, ctx: DanteContext, change: Revision) -> bool:
+        graph = change.graph
+        turn = graph.intake
+        refs = {self.aggregate, self.proposal}
+        # Only a declared use of this total can subtract personal time. Invalidation
+        # through an exclusion or a group is not evidence for that calculation.
+        return (
+            change.state is RevisionState.UPDATED
+            and isinstance(self.decision, UUID)
+            and isinstance(self.algorithm, UUID)
+            and self.session == ctx.principal.auth_session_ref
+            and turn.owner == ctx.principal.account_ref
+            and self.target.owner == ctx.self_person_ref
+            and self.target.zone == turn.zone == ctx.effective_zone_id
+            and self.branch == turn.branch
+            and self.work == turn.request
+            and type(self.revision) is int
+            and self.revision == turn.revision
+            and type(self.month) is date
+            and self.month.day == 1
+            and 1 < self.month.year < 9999
+            and refs <= change.invalidated
+            and refs <= {part.ref for part in graph.parts}
+            and graph.affected(frozenset({self.aggregate})) == change.invalidated
+            and all(
+                p.revision == self.revision
+                and p.state is State.NEEDS_INPUT
+                and p.reason == "basis_changed"
+                for p in graph.parts
+                if p.ref in refs
+            )
+            and {
+                e
+                for e in graph.links
+                if e.kind is not Relation.REVISES
+                and (
+                    e.target in refs
+                    or (e.source in refs and e.kind in (Relation.EXCLUDES, Relation.TOGETHER))
+                )
+            }
+            == {Link(self.aggregate, self.proposal, Relation.REQUIRES)}
+        )
+
+
+async def recompute_month(
+    factory: async_sessionmaker[AsyncSession],
+    ctx: DanteContext,
+    change: Revision,
+    month: date,
+    aggregate: UUID,
+    proposal: UUID,
+    authorize: Callable[[AsyncSession], Awaitable[MonthlyGoal | None]],
+    *,
+    idle: int,
+    seconds: float,
+) -> Simulation | None:
+    """Internal simulation only. The host checks the current branch and goal in each transaction."""
+    if (
+        change.state is not RevisionState.UPDATED
+        or proposal not in change.invalidated
+        or aggregate not in change.invalidated
+        or type(idle) is not int
+        or idle <= 0
+    ):
+        return None
+
+    async def current(
+        db: AsyncSession, original: MonthlyGoal | None, deadline: float
+    ) -> tuple[MonthlyGoal, datetime, Problem] | None:
+        grant = await authorize(db)
+        if (
+            not isinstance(grant, MonthlyGoal)
+            or monotonic() >= deadline
+            or (original is not None and grant != original)
+            or (grant.month, grant.aggregate, grant.proposal) != (month, aggregate, proposal)
+            or not grant.covers(ctx, change)
+        ):
+            return None
+        left, right = month_bounds(month, grant.target.zone)
+        async with private_read(db, ctx, idle, grant.work, ReadOperation.SESSIONS):
+            now = datetime.now(UTC)
+            if left >= now:
+                return None
+            total = await recorded_total(db, ctx, left, min(now, right))
+            if total is None or total.open_count:
+                return None
+            active, fraction = divmod(total.active, timedelta(minutes=1))
+            if fraction or active >= grant.target.total:
+                return None
+            revision = uuid5(
+                grant.decision,
+                repr(
+                    (
+                        "personal-month/v1",
+                        grant.work,
+                        grant.branch,
+                        grant.revision,
+                        aggregate,
+                        proposal,
+                        month,
+                        grant.algorithm,
+                        grant.target,
+                        total,
+                    )
+                ),
+            )
+            return (
+                grant,
+                now,
+                replace(grant.target, revision=revision, total=grant.target.total - active),
+            )
+
+    return await _run(factory, current, seconds)
+
+
 async def simulate(
     factory: async_sessionmaker[AsyncSession],
     ctx: DanteContext,
@@ -115,6 +257,31 @@ async def simulate(
     Owner reads end before CP-SAT starts. A changed grant terminates the work.
     No unverified witness is returned, even after an apparent cache hit.
     """
+
+    async def current(
+        db: AsyncSession, original: SimulationGrant | None, deadline: float
+    ) -> tuple[SimulationGrant, datetime, Problem] | None:
+        grant = await authorize()
+        if (
+            not isinstance(grant, SimulationGrant)
+            or monotonic() >= deadline
+            or (original is not None and grant != original)
+        ):
+            return None
+        description = await describe_recordings(
+            db, ctx, grant.recordings.request, grant=grant.recordings
+        )
+        problem = _problem(grant, description)
+        return (grant, description.result.as_of, problem) if problem is not None else None
+
+    return await _run(factory, current, seconds)
+
+
+async def _run[G: (MonthlyGoal, SimulationGrant)](
+    factory: async_sessionmaker[AsyncSession],
+    read: Callable[[AsyncSession, G | None, float], Awaitable[tuple[G, datetime, Problem] | None]],
+    seconds: float,
+) -> Simulation | None:
     if isinstance(seconds, bool) or not 0 < seconds <= 3:
         raise ValueError("invalid simulation budget")
     deadline = monotonic() + seconds
@@ -124,33 +291,31 @@ async def simulate(
     candidate: Result | None = None
     reopened = False
     while monotonic() < deadline:
-        grant = await authorize()
-        if not isinstance(grant, SimulationGrant) or (original is not None and grant != original):
-            return None
-        original = grant
-        if monotonic() >= deadline:
-            return None
         try:
             async with factory.begin() as db:
-                description = await describe_recordings(
-                    db, ctx, grant.recordings.request, grant=grant.recordings
-                )
-                if previous_read is not None and description.result.as_of < previous_read:
+                snapshot = await read(db, original, deadline)
+                if snapshot is None or monotonic() >= deadline:
                     return None
-                previous_read = description.result.as_of
-                current = _problem(grant, description)
-                if current is None or monotonic() >= deadline:
+                grant, as_of, current = snapshot
+                if previous_read is not None and as_of < previous_read:
                     return None
+                original = grant
+                previous_read = as_of
                 if current == pending and candidate is not None:
                     witness = candidate.witness
-                    if witness is None or verify(current, witness.sittings) != witness:
+                    if (
+                        witness is None
+                        or verify(current, witness.sittings) != witness
+                        or monotonic() >= deadline
+                    ):
                         return None
                     return Simulation(candidate, grant.algorithm, reopened)
         except PermissionError:
             return None
         reopened = pending is not None
         pending = current
-        candidate = await asyncio.to_thread(_solve_remaining, current, deadline, grant.neighborhood)
+        neighborhood = grant.neighborhood if isinstance(grant, SimulationGrant) else None
+        candidate = await asyncio.to_thread(_solve_remaining, current, deadline, neighborhood)
         if candidate.witness is None:
             return None
     return None

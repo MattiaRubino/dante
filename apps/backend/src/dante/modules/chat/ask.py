@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.private_read import ReadDecision, ReadOperation
-from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDecisionOutcome
 from dante.modules.intelligence.contracts.semantic_query import (
     SemanticQueryStatus,
     SemanticRecordSet,
@@ -19,7 +18,7 @@ from dante.platform.time import local_day_utc_bounds
 
 from .contracts import problem
 from .preferences import applicable, literal
-from .temporal_gateway import TemporalGateway, request_for
+from .temporal_gateway import TemporalGateway
 
 
 @dataclass(frozen=True)
@@ -299,24 +298,14 @@ async def ask_day(
             if it
             else "Which day and time range do you mean?"
         ), None
-    scope = access.request
-    if (
-        access.outcome is not PolicyDecisionOutcome.ALLOW
-        or access.boundary is not PolicyBoundary.CONTEXT_EXPOSURE
-        or scope.operation is not ask.operation
-        or scope.account != ctx.principal.account_ref
-        or scope.session != ctx.principal.auth_session_ref
-        or scope.subject != ctx.self_person_ref
-        or (
-            ask.preferences and scope.operation not in {ReadOperation.DAY, ReadOperation.ACTIVITIES}
-        )
-    ):
+    if ask.preferences and ask.operation not in {ReadOperation.DAY, ReadOperation.ACTIVITIES}:
         raise problem("session", 403)
-    req = request_for(scope.work, ask.day, ctx.effective_zone_id, ask.operation)
-    outcome = await TemporalGateway(db, ctx, ask.day, req, now, ask.operation).execute(req)
-    if outcome.status != SemanticQueryStatus.SUCCEEDED or not isinstance(
-        outcome.payload, SemanticRecordSet
-    ):
+    gateway = TemporalGateway(db, ctx, ask.day, now, ask.operation, access)
+    outcome = await gateway.execute(gateway.request)
+    if outcome.status is SemanticQueryStatus.POLICY_BLOCKED:
+        raise problem("session", 403)
+    payload = gateway.verified_payload(outcome)
+    if payload is None:
         return (
             "Non riesco a leggere la Timeline adesso. Riprova."
             if it
@@ -325,12 +314,10 @@ async def ask_day(
     preferences = None
     if ask.preferences:
         refs = set()
-        for row in outcome.payload.records:
+        for row in payload.records:
             fields = {f.name: f.value for f in row.fields}
             ref = fields.get("ref")
             if fields.get("kind") == "activity" and isinstance(ref, UUID):
                 refs.add(ref)
         preferences = await applicable(db, ctx, refs, ask.day, now, it)
-    return render(
-        outcome.payload, ask, ctx.effective_zone_id, it, account_zone, preferences
-    ), ask.day
+    return render(payload, ask, ctx.effective_zone_id, it, account_zone, preferences), ask.day

@@ -153,6 +153,14 @@ def complete_date(previous: str, reply: str, today: date) -> Question | None:
     return joined
 
 
+def month_bounds(month: date, zone: str) -> tuple[datetime, datetime]:
+    """The same civil interval for the displayed total and any authorized dependent."""
+    if type(month) is not date or month.day != 1 or not 1 < month.year < 9999:
+        raise ValueError("invalid recording month")
+    following = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return local_day_utc_bounds(month, zone)[0], local_day_utc_bounds(following, zone)[0]
+
+
 async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now: datetime) -> str:
     zone = ctx.effective_zone_id
     if q.historical:
@@ -166,9 +174,7 @@ async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now
             return "Di quale anno?" if it else "Which year?"
         if q.title:
             raise ValueError("activity scope cannot fall back to the full calendar")
-        following = (q.day.replace(day=28) + timedelta(days=4)).replace(day=1)
-        left, _ = local_day_utc_bounds(q.day, zone)
-        right, _ = local_day_utc_bounds(following, zone)
+        left, right = month_bounds(q.day, zone)
         if left >= now:
             return "Il periodo non è ancora iniziato." if it else "That period has not started."
         total = await recorded_total(db, ctx, left, min(right, now))

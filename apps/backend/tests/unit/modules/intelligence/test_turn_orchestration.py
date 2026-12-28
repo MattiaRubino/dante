@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise, permutations, product
+from typing import cast
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -727,6 +728,18 @@ def test_followup_delta_is_instance_local_and_never_approves() -> None:
     )
     ack = DisplayAck(view, choices)
     allowed = frozenset(choices)
+    for alias in (True, 1.0):
+        wrong = replace(view, revision=cast(int, alias))
+        assert (
+            resolve_reference(view, (replace(ack, view=wrong),), 1, NOW, permitted=allowed).option
+            is None
+        )
+        assert (
+            resolve_reference(
+                view, (ack,), 1, NOW, permitted=allowed, explicit=(view, wrong)
+            ).option
+            is None
+        )
     friday = NOW.date() + timedelta(days=1)
     updated, selection = revisit(
         plan, a.ref, 1, view, (ack,), 2, NOW, permitted=allowed, day=friday, minutes=30
@@ -1142,3 +1155,51 @@ def test_occurrence_clock_belongs_to_requested_day(
     parsed = instance_request(turn)
     assert parsed
     assert parsed.start.isoformat(timespec="minutes") == start
+
+
+def test_unresolved_limit_blocks_only_its_transitive_scope_in_any_order() -> None:
+    t = make("Constraint. Read. Group. Compute. Independent.")
+    parts = tuple(
+        Part(t.key(s.ref, "work"), (s.ref,), "work", State.READY, "ok", 1) for s in t.segments
+    )
+    limit, read, group, compute, independent = (p.ref for p in parts)
+    atom = frozenset({frozenset({read, group})})
+    links = (
+        Link(limit, read, Relation.LIMITS),
+        Link(group, read, Relation.TOGETHER),
+        Link(group, compute, Relation.REQUIRES),
+    )
+    for state, order, edges in product(State, (parts, parts[::-1]), permutations(links)):
+        nodes = tuple(replace(p, state=state) if p.ref == limit else p for p in order)
+        plan = ClauseGraph(t, nodes, edges)
+        scheduled = {ref for batch in plan.ordered(atomic=atom) for ref in batch}
+        if state in (State.READY, State.INFORMATION_ONLY):
+            assert scheduled == {limit, read, group, compute, independent}
+        else:
+            assert scheduled == {independent}
+    # A cycle makes its limit unusable even if all input nodes said READY.
+    cycle = (Link(compute, limit, Relation.REQUIRES), Link(limit, compute, Relation.REQUIRES))
+    assert ClauseGraph(t, parts, links + cycle).ordered(atomic=atom) == ((independent,),)
+
+
+def test_graph_rejects_duplicate_source_and_untyped_revision_before_reopening() -> None:
+    t = make("Read. Proposal.")
+    items = tuple(
+        Part(t.key(s.ref, "work"), (s.ref,), "work", State.READY, "ok", 1) for s in t.segments
+    )
+    first, second = items
+    graph = ClauseGraph(t, items)
+    with pytest.raises(ValueError, match="invalid_coverage"):
+        replace(graph, intake=replace(t, segments=(*t.segments, t.segments[0])))
+    with pytest.raises(ValueError, match="invalid_coverage"):
+        replace(graph, parts=(replace(first, sources=first.sources * 2), second))
+    with pytest.raises(ValueError, match="invalid_coverage"):
+        replace(graph, parts=(replace(first, revision=True), second))
+    for prior in (
+        replace(t, revision=True),
+        replace(t, segments=(replace(t.segments[0], revision=True), t.segments[1])),
+    ):
+        with pytest.raises(ValueError, match="not_fresh_intake"):
+            prior.bind_new_turn(t.branch, 2)
+    assert revise(graph, frozenset({first.ref}), True).state is RevisionState.CONFLICT
+    assert revise(graph, frozenset({second.ref}), 1).state is RevisionState.UPDATED

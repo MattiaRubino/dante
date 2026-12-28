@@ -173,3 +173,65 @@ def test_reduced_projection_needs_a_separate_grant_from_every_source() -> None:
             decide_read(reduced, _PUBLISH, current, _NOW, admission=admitted).outcome
             is PolicyDecisionOutcome.DENY
         )
+
+
+@pytest.mark.parametrize("operation", list(ReadOperation))
+def test_publication_compares_instants_across_a_repeated_hour(operation: ReadOperation) -> None:
+    from zoneinfo import ZoneInfo
+
+    scope, access = _scope()
+    scope = replace(scope, operation=operation)
+    zone = ZoneInfo("Europe/Rome")
+    early = datetime(2027, 10, 31, 2, 55, tzinfo=zone, fold=0)
+    late = early.replace(minute=5, fold=1)
+    end = late.replace(minute=30)
+    rights = replace(access, valid_until=end)
+    initial = decide_read(scope, _READ, rights, early)
+    assert initial.outcome is PolicyDecisionOutcome.ALLOW
+    assert (
+        decide_read(scope, _PUBLISH, rights, late, admission=initial).outcome
+        is PolicyDecisionOutcome.ALLOW
+    )
+    expired = replace(rights, valid_until=early)
+    assert decide_read(scope, _READ, expired, late).reason is ReadReason.EXPIRED
+    later = replace(rights, valid_until=late.replace(hour=4))
+    renewed = decide_read(scope, _READ, later, late)
+    assert decide_read(scope, _PUBLISH, later, early, admission=renewed).reason is ReadReason.STALE
+
+
+def test_private_catalog_does_not_promote_chat_or_unclassified_operations_to_timeline() -> None:
+    from typing import cast
+
+    from dante.modules.chat.temporal_gateway import request_for
+
+    for value in (
+        ReadOperation.HISTORY,
+        ReadOperation.RECEIPT,
+        ReadOperation.CLARIFICATION,
+        ReadOperation.LIBRARY,
+        "timeline.day",
+        "timeline.create",
+        "other",
+    ):
+        with pytest.raises(ValueError, match="unsupported day read"):
+            request_for(uuid7(), _NOW.date(), "UTC", cast(ReadOperation, value))
+
+
+def test_source_and_admission_revisions_are_not_interchangeable_with_flags() -> None:
+    scope, access = _scope()
+    source = replace(access.sources[0], preferences_revision=1)
+    rights = replace(access, sources=(source,))
+    prior = decide_read(scope, _READ, rights, _NOW)
+    assert prior.outcome is PolicyDecisionOutcome.ALLOW
+    altered = replace(rights, sources=(replace(source, preferences_revision=True),))
+    assert (
+        decide_read(scope, _PUBLISH, altered, _NOW, admission=prior).outcome
+        is PolicyDecisionOutcome.DENY
+    )
+    for stale in (
+        replace(prior, request=replace(scope, policy_revision=True)),
+        replace(prior, sources=(replace(source, revision=True),)),
+    ):
+        assert (
+            decide_read(scope, _PUBLISH, rights, _NOW, admission=stale).reason is ReadReason.STALE
+        )
