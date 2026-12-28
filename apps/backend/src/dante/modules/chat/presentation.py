@@ -8,7 +8,7 @@ from uuid import UUID, uuid5
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import undefer
+from sqlalchemy.orm import load_only
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.turn_graph import (
@@ -174,6 +174,18 @@ async def acknowledge(
     await require_interactive(db, ctx, idle)
     conversation = await db.scalar(
         select(Conversation)
+        .options(
+            load_only(
+                Conversation.chat_ref,
+                Conversation.account_ref,
+                Conversation.client_ref,
+                Conversation.head_ref,
+                Conversation.revision,
+                Conversation.archived,
+                Conversation.deleted,
+                raiseload=True,
+            )
+        )
         .where(
             Conversation.account_ref == ctx.principal.account_ref,
             Conversation.client_ref == event.id,
@@ -189,7 +201,30 @@ async def acknowledge(
     turn = await db.scalar(
         select(Turn)
         .where(Turn.chat_ref == conversation.chat_ref, Turn.turn_ref == event.turn)
-        .options(undefer(Turn.presentation_state))
+        # Include the complete TurnAction basis for a weekly plan. Other
+        # operation receipts, model usage and costs have no role in display.
+        .options(
+            load_only(
+                Turn.chat_ref,
+                Turn.turn_ref,
+                Turn.request_ref,
+                Turn.parent_ref,
+                Turn.expected_head,
+                Turn.source_ref,
+                Turn.quote_ref,
+                Turn.quotation,
+                Turn.created_at,
+                Turn.request_language,
+                Turn.view_zone_id,
+                Turn.read_zone,
+                Turn.question,
+                Turn.answer,
+                Turn.status,
+                Turn.timeline_action,
+                Turn.presentation_state,
+                raiseload=True,
+            )
+        )
         .execution_options(populate_existing=True)
         .with_for_update()
     )

@@ -40,6 +40,10 @@ _CONNECTOR = re.compile(r"(?:e|and|per|for) ", re.I)
 _CORRECTION = re.compile(rf"(?P<directive>{_REVISION})(?:[,:]? +)", re.I)
 _WEEKLY = forms.weekly_exceptions(rf"(?P<duration>{_AMOUNT})", rf"(?P<period>{_PERIOD})")
 _INLINE = re.compile(rf", +(?=(?:{_REVISION})\b)", re.I)
+_COORDINATION = re.compile(
+    rf", *(?=(?:{forms.WEEK}|{_ATTITUDE}|{forms.CONTRAST})\b)| +(?={forms.CONTRAST}\b)",
+    re.I,
+)
 _DIMENSIONS = {"duration", "period"}
 
 
@@ -203,16 +207,33 @@ def _boundaries(raw: str, offset: int) -> list[int]:
     ]
 
 
+def _coordinated_week(text: str) -> re.Match[str] | None:
+    # A comma may instead separate the target, validity or dimensions.
+    # Only split between two complete declarations. Never split inside
+    # a title on the strength of a conjunction or time word alone.
+    if not forms.WEEK_MARKER.search(text):
+        return None
+    first = _PREFERENCE.search(text)
+    if not first:
+        return None
+    for gap in _COORDINATION.finditer(text, first.end()):
+        if any(rule.fullmatch(text, gap.end()) for rule in _WEEKLY):
+            return gap
+    return None
+
+
 def _parse(
     text: str, start: int, tail: tuple[str, int] | None, it: bool
 ) -> tuple[list[Field], str] | None:
-    if inline := _INLINE.search(text):
+    inline = _INLINE.search(text) or _coordinated_week(text)
+    if inline:
         if tail:
             return None
         tail = text[inline.end() :], start + inline.end()
         text = text[: inline.start()]
     if (
-        _NATIVE.match(text)
+        not inline
+        and _NATIVE.match(text)
         and not (tail and _CORRECTION.match(tail[0]))
         and forms.native_match(" ".join(text.casefold().replace("\u2019", "'").split()))
     ):

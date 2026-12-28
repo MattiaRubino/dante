@@ -4668,6 +4668,91 @@ async def test_period_work_constraints_and_runtime_rights(scene: Scenario) -> No
         await db.rollback()
 
 
+async def _check_choice_projection(s: Scenario, *, invalidate: bool) -> None:
+    """Observe the actual worker statements on PostgreSQL, without committing the trial."""
+    from sqlalchemy import update
+
+    from dante.modules.memory import period_work
+    from dante.platform.database.mappings.application_context import AccountApplicationContextRow
+    from dante.platform.database.mappings.chat import MemoryPeriodWorkRow as Work
+
+    async with s.factory.begin() as db:
+        conn = await db.connection()
+        calls: list[tuple[str, tuple[object, ...]]] = []
+
+        def observe(
+            _conn: object,
+            _cursor: object,
+            statement: str,
+            params: tuple[object, ...],
+            *_args: object,
+        ) -> None:
+            calls.append((statement, params))
+
+        # Only the queue advances. Neither timestamps nor parent links are rewritten.
+        for _ in range(5 if invalidate else 4):
+            assert await period_work.claim(db)
+            await db.flush()
+        orm_event.listen(conn.sync_connection, "before_cursor_execute", observe)
+        try:
+            lease = await period_work.claim(db)
+            assert lease
+            await db.flush()
+            taken = len(calls)
+            calls.clear()
+            source = await period_work.prepare(db, lease)
+            assert source
+            prepared = len(calls)
+        finally:
+            orm_event.remove(conn.sync_connection, "before_cursor_execute", observe)
+        ((sql, params),) = [item for item in calls if "WITH RECURSIVE" in item[0]]
+        plan = (
+            await conn.exec_driver_sql("EXPLAIN (ANALYZE, FORMAT JSON) " + sql, params)
+        ).scalar_one()
+        pending = [plan[0]["Plan"]]
+        visited = []
+        while pending:
+            node = pending.pop()
+            if node["Node Type"] == "Recursive Union":
+                visited.append(node["Actual Rows"] * node["Actual Loops"])
+            pending.extend(node.get("Plans", []))
+        assert len((await conn.exec_driver_sql(sql, params)).all()) == 1
+        stale = []
+        if invalidate:
+            owner = AccountApplicationContextRow
+            for change in (
+                update(owner).where(owner.account_ref == lease.account).values(memory_paused=True),
+                update(owner)
+                .where(owner.account_ref == lease.account)
+                .values(memory_generation=lease.generation + 1),
+                update(Work).where(Work.turn_ref == lease.turn).values(lease_ref=uuid7()),
+                update(Work)
+                .where(Work.turn_ref == lease.turn)
+                .values(due_at=datetime.now(UTC) - DAY),
+            ):
+                async with db.begin_nested() as trial:
+                    await db.execute(change)
+                    stale.append(len((await conn.exec_driver_sql(sql, params)).all()))
+                    await trial.rollback()
+        check = period_work.evaluate(lease, source)
+        assert check
+        calls.clear()
+        orm_event.listen(conn.sync_connection, "before_cursor_execute", observe)
+        try:
+            assert await period_work.publish(db, check)
+            published = len(calls)
+        finally:
+            orm_event.remove(conn.sync_connection, "before_cursor_execute", observe)
+        assert (visited, stale, taken, prepared, published) == (
+            [1 if invalidate else 5],
+            [0, 0, 0, 0] if invalidate else [],
+            2,
+            2,
+            4,
+        )
+        await db.rollback()
+
+
 async def _exercise_deferred_choices(
     s: Scenario, offer: PeriodSuggestion, turns: list[UUID]
 ) -> None:
@@ -4957,6 +5042,7 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
         assert work[-1].turn_ref == head
         assert event
         assert work[-1].event_ref == event.event_ref
+    await _check_choice_projection(s, invalidate=restore)
     state = await view(s, at=datetime.now(UTC))
     (offer,) = state.deductions
     assert offer.period == "morning"

@@ -145,6 +145,10 @@ Prima di scambiare il riferimento alla generazione attiva confrontare appartenen
 
 La politica di ogni famiglia dichiara responsabile, inizio, durata massima, cause di riduzione, criterio di rinnovo, prova di eliminazione, eventuale base autonoma e comportamento sulle copie. Vietato il rinnovo automatico per sola lettura tecnica. In assenza di politica approvata niente nuova conservazione facoltativa durevole. Per obblighi essenziali la capacità rimane chiusa se durata e ritiro non sono compatibili. Nessun numero di giorni inventato per risolvere una scelta di prodotto o giuridica.
 
+<a id="ricevute-home"></a>
+
+**Riscontro della vista Home.** Per [C08-09](08-continuita.md#c08-09) il proprietario è la chat. La presentazione inizia con il riscontro accettato sul turno corrente. A parità di evento il nuovo invio non estende la sessione e non riscrive il turno. Sono ammessi al massimo 64 eventi distinti per proposta, con verifica sotto blocco anche per l’ultimo posto. Al limite conservare i precedenti, riconoscere una ripetizione valida e respingere un evento ulteriore. Un riscontro storico non autorizza una nuova conferma su un’altra revisione o dopo la perdita dell’accesso. L’archiviazione inibisce l’uso della vista. La cancellazione della chat elimina la rappresentazione dal turno e lascia intatte le informazioni adottate separatamente secondo D1. La prova di scelta resta soggetta alla finestra più stretta di [T2](../../personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md#lavoro-fasce). Il limite numerico non stabilisce un termine di conservazione fisica delle copie. [Verifica e residui](../../../workstreams/44-implementation-plan/registro.md#durata-viste).
+
 <a id="c19-09"></a>
 
 ## C19-09 · Migrazione ed evoluzione

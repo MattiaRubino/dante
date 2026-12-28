@@ -18,6 +18,8 @@ Il ciclo di vita della memoria comprende operazioni immediate e lavoro differibi
 
 Per le scelte tra piani equivalenti, [T2 nel 46](../../personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md#lavoro-fasce) verifica in differita la prova di presentazione. Separare la ricevuta tecnica dall’adozione. La disponibilità della proposta e la sua identità devono coincidere anche a coda ferma. Una nuova esecuzione non aggiunge prove indipendenti.
 
+Verificare il diritto di leggere la prova anche al momento della sua acquisizione. La decisione presa prima di iniziare il lavoro non copre una pausa o un cambio di generazione intervenuti nel frattempo. Alla pubblicazione restano necessari la nuova lettura e il confronto condizionale.
+
 <a id="c09-11"></a>
 
 ## C09-11 · Stati separati e rivalutazione

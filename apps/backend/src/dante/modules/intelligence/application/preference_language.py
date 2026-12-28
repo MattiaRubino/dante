@@ -66,7 +66,10 @@ def unresolved_length(text: str) -> bool:
     )
 
 
-VALIDITY = r"(?:questa settimana|this week|" + DATE + ")"
+CONTRAST = r"(?:ma|però|invece|but|however|instead)"
+WEEK = r"(?:questa settimana|this week)"
+WEEK_MARKER = re.compile(rf"\b{WEEK}\b", re.I)
+VALIDITY = rf"(?:{WEEK}|{DATE})"
 ATTITUDE = r"preferisco|i (?:always )?prefer|la mia preferenza è|my preference is"
 _WEEK = r"(?P<validity>questa settimana(?: però| invece)?|this week(?: however| instead)?)"
 _ATTITUDE = rf"(?P<attitude>{ATTITUDE})"
@@ -83,7 +86,7 @@ def preference_orders(amount: str, period: str) -> tuple[str, str]:
 def weekly_exceptions(amount: str, period: str) -> tuple[re.Pattern[str], ...]:
     """Bind the time qualifier to a complete second declaration, in source order."""
     return tuple(
-        re.compile(pattern, re.I)
+        re.compile(rf"(?:{CONTRAST},? +)?{pattern}", re.I)
         for values in preference_orders(amount, period)
         for pattern in (
             rf"{_WEEK},? +{_ATTITUDE} +{values}",
@@ -115,11 +118,13 @@ def scope_in_name(name: str) -> re.Match[str] | None:
     return scope
 
 
+_NATIVE_ATTITUDE = rf"(?:{ATTITUDE}|vorrei)"
+_NESTED_ATTITUDE = re.compile(rf"\b{_NATIVE_ATTITUDE}\b", re.I)
 _HEADER = (
     r"(?:(?:ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
     rf"(?:(?P<week>{VALIDITY})[, ]+)?(?:per (?!quanto riguarda )|for )"
     rf"(?P<title>{NAME})[, ]+"
-    r"(?P<attitude>preferisco|i prefer|i always prefer|vorrei|la mia preferenza è|my preference is) (?:sempre )?"
+    rf"(?P<attitude>{_NATIVE_ATTITUDE}) (?:sempre )?"
 )
 NATIVE_AMOUNT = rf"{BLOCK}(?P<amount>{AMOUNT})"
 NATIVE_TIME = "(?P<period>" + PERIOD + ")"
@@ -132,6 +137,8 @@ DECLARATIONS = tuple(re.compile(_HEADER + order + _END) for order in _ORDERS)
 def native_match(text: str) -> re.Match[str] | None:
     """Match the entire normalized base. The owner still verifies its meaning."""
     match = next((match for rule in DECLARATIONS if (match := rule.fullmatch(text))), None)
-    if match and not scope_in_name(match["title"]):
+    # The final verb can also fit the header after backtracking over an
+    # entire first declaration. Never resolve that declaration as a title.
+    if match and not scope_in_name(match["title"]) and not _NESTED_ATTITUDE.search(match["title"]):
         return match
     return None

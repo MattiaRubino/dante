@@ -3224,3 +3224,119 @@ def test_long_preposition_cannot_identify_a_different_activity_in_memory() -> No
     p = build(intake(text))
     assert p
     assert [a.literal for a in p.pieces if a.role == "target"] == ["Tessitura"]
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("order", ["target-first", "target-last"])
+@pytest.mark.parametrize("change", ["minutes", "period", "both"])
+def test_coordination_keeps_the_weekly_claim_on_its_own_source(
+    language: str, order: str, change: str
+) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim, declaration
+
+    it = language == "it"
+    title = "Scultura e mosaico" if it else "Sketching and printmaking"
+    target = ("per " if it else "for ") + title
+    attitude = "preferisco" if it else "I prefer"
+    remember = "Ricordati che" if it else "Remember that"
+    base = "la sera per tre quarti d\u2019ora" if it else "evenings for forty-five minutes"
+    duration = "mezz\u2019ora" if it else "half an hour"
+    period = "al mattino" if it else "in the morning"
+    when = "questa settimana" if it else "this week"
+    modifiers = {"minutes": duration, "period": period, "both": f"{duration} {period}"}
+    extra = modifiers[change]
+    native = f"{remember} {target} {attitude} {base}"
+    first = native if order == "target-first" else f"{remember} {attitude} {base} {target}"
+    conjunction = "ma" if it else "but"
+    alternative = "però" if it else "however"
+
+    def source(text: str) -> Intake:
+        return replace(intake(text), locale=language)
+
+    for clause in (
+        f"{when} {attitude} {extra}",
+        f"{attitude} {when} {extra}",
+        f"{attitude} {extra}, {when}",
+    ):
+        expected = ActivityClaim.from_source(source(f"{native}. {clause}"))
+        assert expected
+        for separator in (f". {conjunction} ", f"; {alternative}, "):
+            part = source(first + separator + clause)
+            if order == "target-first":
+                assert ActivityClaim.from_source(part) == expected
+                assert not build(part)
+            else:
+                projected = build(part)
+                assert projected
+                assert ActivityClaim.from_source(projected.native_intake()) == expected
+        for separator in (", ", f" {conjunction} ", f", {conjunction} ", f", {alternative}, "):
+            raw = f"  {first}{separator}{clause}.".replace(" ", " \t")
+            t = source(raw)
+            assert not declaration(raw)
+            assert restricted(t)
+            p = build(t)
+            assert p
+            assert p.profile is Profile.MEMORY
+            assert ActivityClaim.from_source(p.native_intake()) == expected
+            assert [x.scope for x in p.pieces if x.role == "directive"] == ["base"]
+            assert [x.scope for x in p.pieces if x.role == "attitude"] == ["base", "weekly"]
+            assert [x.scope for x in p.pieces if x.role == "validity"] == ["weekly"]
+            assert [x.start for x in p.pieces] == sorted(x.start for x in p.pieces)
+            for x in p.pieces:
+                assert raw[x.start : x.start + len(x.literal)] == x.literal
+                if x.role not in {"directive", "attitude"}:
+                    assert x.literal not in p.payload("masked")
+            assert not build(source(raw + " " + clause))
+    for suffix in (
+        f"{when} {attitude} {extra} {target}",
+        f"{when} {attitude} {extra} " + ("se posso" if it else "when available"),
+        f"{when} {attitude} {extra}?",
+        f"{when} {attitude} {extra}, {when}",
+        f"{when} {attitude} {extra}. " + ("Non salvare." if it else "Do not save."),
+        f"{when} " + ("mia sorella preferisce " if it else "my sister prefers ") + extra,
+        f"{when} {attitude} {extra}, " + ("anzi " if it else "actually ") + duration,
+    ):
+        t = source(f"{first}, {conjunction} {suffix}")
+        assert not build(t)
+        assert restricted(t)
+        assert not ActivityClaim.from_source(t)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_weekly_dimension_requires_a_base_only_for_masked_links(language: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim, declaration
+
+    it = language == "it"
+    title = "Per Animazione" if it else "For Animation"
+    attitude = "preferisco" if it else "I prefer"
+    when = "questa settimana" if it else "this week"
+    duration = "20 minuti" if it else "20 minutes"
+    period = "la mattina" if it else "mornings"
+    for base, override in (
+        (duration, period),
+        (period, duration),
+        (duration, f"{duration} {period}"),
+    ):
+        for separator in (". ", "; ", ", ", " ma " if it else " but "):
+            text = f"{title} {attitude} {base}{separator}{when} {attitude} {override}"
+            t = replace(intake(text), locale=language)
+            if separator in (". ", "; "):
+                # Native declarations may explicitly state a weekly field
+                # even if no corresponding standing rule was given.
+                direct = ActivityClaim.from_source(t)
+                assert direct
+                assert {f.dimension for f in direct.fields if not f.weekly} == {
+                    "minutes" if base == duration else "period"
+                }
+                assert {f.dimension for f in direct.fields if f.weekly} == {
+                    name
+                    for name, value in (("minutes", duration), ("period", period))
+                    if value in override
+                }
+            else:
+                assert not declaration(text)
+                assert not ActivityClaim.from_source(t)
+            assert restricted(t)
+            assert not build(t)

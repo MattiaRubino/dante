@@ -19,6 +19,8 @@ La selezione «la seconda» si risolve nell’universo delle opzioni presentate 
 
 **Risoluzione proposta.**
 
+In Home il riscontro appartiene a una superficie, una sessione e una versione della proposta. La lettura sotto blocco usa identità e stato della conversazione, versione del turno e campi necessari a ricostruire la base mostrata. Escludere titolo della chat, contabilità del modello e ricevute di operazioni estranee. La ripetizione del riscontro richiede ancora l’accesso interattivo. [Validità e conservazione](19-persistenza.md#ricevute-home).
+
 1. Identificare il perimetro autorizzato del turno e le eventuali citazioni o selezioni esplicite. Un riferimento esplicito a una lista precedente può essere diverso da ciò che è aperto sullo schermo. Una selezione ambientale non sovrascrive una citazione intenzionale.
 2. Ricostruire gli universi candidati dalla selezione, dalla domanda ancora aperta, dall’elenco del lavoro e solo se necessario dalla cronologia ammessa. Eliminare i riferimenti incompatibili con tipo di oggetto, revisione e visibilità. La somiglianza testuale può suggerire candidati, senza certificarli.
 3. In presenza di due indicazioni intenzionali incompatibili, chiedere quale usare. Per una conferma o un effetto esigere identità risolta e base esatta secondo il dominio. Per orientamento può bastare UNIQUE_IN_SCOPE se l’insieme delimitato è davvero coperto. Si applicano i [requisiti sui riferimenti](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/intelligence/contracts/references.py#L11-L30).

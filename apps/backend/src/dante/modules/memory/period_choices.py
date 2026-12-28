@@ -178,18 +178,35 @@ class _DisplayProof(BaseModel):
 # Only committed, witnessed selections on the owner's live branch. No text
 # or answer is read. A new review must reproduce the selected steps, not
 # trust an ordinal detached from the display that authorized the decision.
-_DECISIONS = text("""
+# The policy was decoded before this statement. Its generation and the
+# assignment must still be live in the snapshot that projects the witness.
+_ROOT = """
 WITH RECURSIVE path(chat_ref,turn_ref) AS (
  SELECT c.chat_ref,c.head_ref FROM dante.chat_conversation c
+ JOIN dante.account_application_context a ON a.account_ref=c.account_ref
  WHERE c.account_ref=:account AND NOT c.deleted AND NOT c.archived AND c.head_ref IS NOT NULL
-   AND (CAST(:chat AS uuid) IS NULL OR c.chat_ref=:chat)
+   AND a.self_person_ref=:person AND a.memory_generation=:generation AND a.memory_paused IS NOT TRUE
+"""
+_ELIGIBLE = """
    AND EXISTS (SELECT FROM dante.chat_turn v WHERE v.chat_ref=c.chat_ref
                AND v.created_at>:since AND v.created_at<=:now AND v.status='completed'
                AND v.presentation_state IS NOT NULL
                AND CAST(v.presentation_state AS jsonb)->>'period_review' IS NOT NULL)
+"""
+_ASSIGNED = """
+   AND c.chat_ref=:chat
+   AND EXISTS (SELECT FROM dante.memory_period_work w
+               WHERE w.turn_ref=:turn AND w.chat_ref=c.chat_ref AND w.account_ref=c.account_ref
+                 AND w.self_person_ref=:person AND w.generation=:generation AND w.method=1
+                 AND w.event_ref=:event AND w.created_at=:created AND w.lease_ref=:token
+                 AND w.proof IS NULL AND w.due_at=:until AND w.due_at>clock_timestamp())
+"""
+_WALK = """
  UNION
  SELECT p.chat_ref,t.parent_ref FROM path p JOIN dante.chat_turn t USING(chat_ref,turn_ref)
  WHERE t.status<>'deleted' AND t.parent_ref IS NOT NULL
+"""
+_PROJECT = """
 )
 SELECT t.turn_ref,t.created_at,CAST(t.presentation_state AS jsonb)->>'period_review',
        chosen.i,
@@ -231,7 +248,6 @@ WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p
   AND t.created_at>:since AND t.created_at<=:now
   AND t.source_ref IS NULL AND t.quote_ref IS NULL AND p.source_ref IS NULL AND p.quote_ref IS NULL
   AND proof->>'period_review' IS NOT NULL AND offered->'equivalent'='true'::jsonb
-  AND (CAST(:turn AS uuid) IS NULL OR t.turn_ref=:turn)
   AND result->>'state'='applied' AND (CAST(:zone AS text) IS NULL OR result->>'zone'=:zone)
   AND result->>'actor'=:actor AND result->>'owner'=:account_text
   AND result->>'applied_turn'=CAST(t.turn_ref AS text)
@@ -258,7 +274,14 @@ WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p
            ELSE false END
   AND NOT EXISTS (SELECT FROM dante.chat_turn u WHERE u.chat_ref=t.chat_ref AND u.parent_ref=t.turn_ref
                   AND u.status='completed' AND CAST(u.timeline_action AS jsonb)->>'state'='restored')
-""")
+"""
+
+_DECISIONS = text(_ROOT + _ELIGIBLE + _WALK + _PROJECT)
+# Keep the requested node itself for validation. A detached target still
+# requires a negative membership proof. Timestamps cannot establish ancestry.
+_ASSIGNED_DECISION = text(
+    _ROOT + _ASSIGNED + _WALK + " AND p.turn_ref<>:turn" + _PROJECT + " AND t.turn_ref=:turn"
+)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -312,8 +335,6 @@ def _params(
     since: datetime,
     *,
     zone: str | None = None,
-    chat: UUID | None = None,
-    turn: UUID | None = None,
     reuse: bool = False,
 ) -> dict[str, object]:
     return {
@@ -325,16 +346,25 @@ def _params(
         "now": now,
         "since": since,
         "zone": zone,
-        "chat": chat,
-        "turn": turn,
         "reuse": reuse,
     }
 
 
 async def witness(
-    db: AsyncSession, owner: Owner, now: datetime, since: datetime, chat: UUID, turn: UUID
+    db: AsyncSession,
+    owner: Owner,
+    now: datetime,
+    *,
+    chat: UUID,
+    turn: UUID,
+    event: UUID,
+    created: datetime,
+    token: UUID,
+    until: datetime,
 ) -> Witness | None:
-    rows = (await db.execute(_DECISIONS, _params(owner, now, since, chat=chat, turn=turn))).all()
+    params = _params(owner, now, now - WINDOW)
+    params.update(chat=chat, turn=turn, event=event, created=created, token=token, until=until)
+    rows = (await db.execute(_ASSIGNED_DECISION, params)).all()
     return Witness(*rows[0]) if len(rows) == 1 else None
 
 

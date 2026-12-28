@@ -86,6 +86,8 @@ La produzione di candidati segue le garanzie di [H07](07-esecuzione.md#c07-05) m
 
 La seconda frase è una dichiarazione. Il legame di eccezione non prova che l’ordine «ricordati» la includa. Se la regola di gestione delle eccezioni temporanee non consente l’adozione e la persona non l’ha chiesta chiaramente, applicarla nel lavoro autorizzato, mantenendo distinto il destino oltre il turno. Se l’operazione è indivisibile, fermare entrambe le scritture prima di proporre una versione parziale.
 
+**Dichiarazioni coordinate.** Regola ed eccezione possono occupare lo stesso segmento sorgente. Nel profilo mascherato, conservare le posizioni originali dei due gruppi anche quando la separazione è interna. Richiedere due dichiarazioni complete, un solo bersaglio e un solo legame `exception_to` dall’eccezione alla regola. Una virgola può anche separare il nome dal verbo o un valore dalla validità. Validare l’intera lettura prima di separare i gruppi. Se un secondo verbo fa assorbire la prima dichiarazione nel titolo, escludere quella lettura. [Criteri K16](../../personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md#eccezioni-coordinate).
+
 | Blocco | Forma chiusa proposta | Controllo oltre la forma |
 |---|---|---|
 | Radice | profile costante, claims e links array obbligatori. Tutti gli oggetti chiusi e tutte le chiavi dichiarate presenti. | Limiti dell’adattatore C08-07 e parser C07-05. Un array vuoto è ammesso solo se non perde un comando o un limite. |

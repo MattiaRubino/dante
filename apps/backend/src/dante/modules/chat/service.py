@@ -313,6 +313,7 @@ async def admit(
     if not existing and (q.head or q.parent or q.source):
         raise problem("missing", 404)
     route = "dialogue"
+    local_schedule_gap = False
     summary = None
     save_declaration = False
     personal_request = None
@@ -536,6 +537,14 @@ async def admit(
         # can neither complete a request nor authorize a local write.
         and (q.source or q.quote or q.excerpt or preferences.requested_operation(q, None) is None)
     ):
+        # A privacy fence must not erase the existing parameter guidance
+        # for a direct, incomplete scheduling command. Keep extraction off.
+        local_schedule_gap = (
+            q.parent == q.head
+            and not (q.source or q.quote or q.excerpt or q.presentation_ref)
+            and len(intake.segments) == 1
+            and incomplete(q.question)
+        )
         route = "clarify"
     if (
         view
@@ -1299,17 +1308,25 @@ async def admit(
         )
         historical = historical.bind(c.chat_ref, turn, q.request)
         reply = Reply(message)
+    elif (
+        view
+        and not reply
+        and not frame
+        and (
+            (route == "dialogue" and incomplete(q.question))
+            or (route == "clarify" and local_schedule_gap)
+        )
+    ):
+        reply = Reply(
+            "Con questi dati non posso preparare la modifica. Indica una sola attività da spostare o un'attività o evento da creare, titolo, giorno e ora. Per creare serve anche la durata."
+            if q.language == "it"
+            else "Please specify one activity to move or one activity or event to create, its title, date and time. Include a duration for new entries."
+        )
     elif limited:
         reply = Reply(
             "Con questi dati non posso eseguire la richiesta."
             if q.language == "it"
             else "I can't execute that request as written."
-        )
-    if view and not reply and not frame and route == "dialogue" and incomplete(q.question):
-        reply = Reply(
-            "Con questi dati non posso preparare la modifica. Indica una sola attività da spostare o un'attività o evento da creare, titolo, giorno e ora. Per creare serve anche la durata."
-            if q.language == "it"
-            else "Please specify one activity to move or one activity or event to create, its title, date and time. Include a duration for new entries."
         )
     if reply:
         plan: Plan | Resolution = Resolution("native", reply.text)

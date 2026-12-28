@@ -1515,11 +1515,18 @@ async def test_timeline_proposals_are_bound_to_live_session_branch_and_current_p
         branch: UUID = key,
         changed: bool = False,
         zone: str | None = None,
+        language: Literal["it", "en"] = "it",
     ) -> str:
         user = second if other else first
         parent = threads.get(branch)
         cmd = ChatSend(
-            id=branch, request=uuid4(), parent=parent, head=parent, question=text, view_zone_id=zone
+            id=branch,
+            request=uuid4(),
+            parent=parent,
+            head=parent,
+            question=text,
+            view_zone_id=zone,
+            language=language,
         )
         async with factory.begin() as db:
             receipt, job = await admit(db, user.principal, cmd, 3600, identity=user)
@@ -1542,6 +1549,13 @@ async def test_timeline_proposals_are_bound_to_live_session_branch_and_current_p
         agenda = "Cosa ho il 2090-03-07?"
         assert "durata" in await send("Crea attività Inglese domani alle 10")
         assert "giorno" in await send("Sposta Inglese domani")
+        incomplete_moves: tuple[tuple[str, Literal["it", "en"], str], ...] = (
+            ("Sposta Tessitura il 2090-04-04", "it", "giorno e ora"),
+            ("Move Design tomorrow", "en", "date and time"),
+            ("Please reschedule Animation on 2090-04-04", "en", "date and time"),
+        )
+        for prompt, language, hint in incomplete_moves:
+            assert hint in await send(prompt, branch=uuid4(), language=language)
         assert "Anteprima" in await send(create)
         assert "Inglese" not in await send(agenda, branch=uuid4())
         assert "Nessuna proposta" in await send("Confermo", branch=uuid4())
@@ -2877,6 +2891,117 @@ async def test_home_clarification_resumes_only_the_two_active_branch_lists(
                     assert "stampa" not in row.answer
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_display_receipts_have_bounded_lifetime_and_capacity(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import patch
+
+    from sqlalchemy import event as orm_event
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.chat import access, presentation
+    from dante.modules.chat.contracts import PresentationV1
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    async with owner_scene(migrated_database, monkeypatch) as s:
+        request = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question="Organizza dal 2090-03-07 per 2 giorni dalle 9 alle 12: Ceramica 45 minuti, Lettura 60 minuti",
+        )
+        async with s.factory.begin() as writer:
+            response, job = await admit(
+                writer, s.ctx.principal, request, 3600, identity=s.ctx, surface=uuid7()
+            )
+            assert not job
+            assert response.turn
+        turn_id = response.turn
+        async with s.factory.begin() as reader:
+            turn = await reader.get(Turn, turn_id)
+            assert turn
+            conversation = await reader.get(ChatConversationRow, turn.chat_ref)
+            assert conversation
+            before = conversation.revision, conversation.updated_at, conversation.read_ref
+            events = []
+            for _ in range(65):
+                event = presentation.manifest(conversation, turn, s.ctx, uuid7())
+                assert event
+                events.append(event)
+            for event in events[:63]:
+                await presentation.acknowledge(reader, s.ctx, 3600, event)
+
+        barrier = asyncio.Barrier(2)
+
+        async def submit(event: PresentationV1) -> bool:
+            async with s.factory.begin() as writer:
+                await barrier.wait()
+                try:
+                    await presentation.acknowledge(writer, s.ctx, 3600, event)
+                except ProblemError as exc:
+                    if (exc.status, exc.code) != (429, "chat.busy"):
+                        raise
+                    return False
+                return True
+
+        async with asyncio.timeout(10):
+            results = await asyncio.gather(*(submit(event) for event in events[63:]))
+        assert sorted(results) == [False, True]
+        winner = events[63 + results.index(True)]
+        loser = events[63 + results.index(False)]
+        loaded: dict[type, set[str]] = {}
+        async with s.factory.begin() as reader:
+
+            @orm_event.listens_for(reader.sync_session, "loaded_as_persistent")
+            def fields(_session: object, obj: object) -> None:
+                if isinstance(obj, (Turn, ChatConversationRow)):
+                    loaded[type(obj)] = set(vars(obj))
+
+            @orm_event.listens_for(reader.sync_session, "before_flush")
+            def no_writes(*_: object) -> None:
+                pytest.fail("A receipt replay tried to write")
+
+            for event in (events[0], winner):
+                await presentation.acknowledge(reader, s.ctx, 3600, event)
+            with pytest.raises(ProblemError, match="busy"):
+                await presentation.acknowledge(reader, s.ctx, 3600, loser)
+            grant = await access.require_interactive(reader, s.ctx, 3600)
+            with patch.object(access, "datetime", wraps=datetime) as clock:
+                clock.now.return_value = grant.valid_until
+                with pytest.raises(ProblemError, match="session"):
+                    await presentation.acknowledge(reader, s.ctx, 3600, winner)
+
+        async with s.factory.begin() as db:
+            state = await db.scalar(select(Turn.presentation_state).where(Turn.turn_ref == turn_id))
+            assert presentation.stored(state).events == (*events[:63], winner)
+            current = await db.get(ChatConversationRow, conversation.chat_ref)
+            assert current
+            assert (current.revision, current.updated_at, current.read_ref) == before
+            await change(
+                db,
+                s.ctx.principal.account_ref,
+                ChatChange(id=request.id, action="delete", turn=turn_id, revision=current.revision),
+            )
+        async with s.factory.begin() as db:
+            assert (
+                await db.execute(select(Turn.presentation_state).where(Turn.turn_ref == turn_id))
+            ).scalar_one() is None
+            with pytest.raises(ProblemError, match="missing"):
+                await presentation.acknowledge(db, s.ctx, 3600, winner)
+        assert not loaded[Turn].intersection(
+            {
+                "model",
+                "charge",
+                "reserved",
+                "input_tokens",
+                "availability_receipt",
+                "proposal_activity_ref",
+                "proposal_revision",
+            }
+        )
+        assert not loaded[ChatConversationRow].intersection({"title", "pinned", "read_ref"})
 
 
 @pytest.mark.asyncio

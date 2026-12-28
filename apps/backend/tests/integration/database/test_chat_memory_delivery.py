@@ -1362,6 +1362,9 @@ async def test_structured_delivery(
         else:
             query = f"{scope}, {query}"
             roles = "validity " + roles
+    coordinated = case == "natural-exception"
+    if coordinated:
+        case = "combined"
     positioned = case in {"week-tail", "week-middle", "shift-week", "missing-week"}
     linked_success = case in {
         "exception",
@@ -1400,6 +1403,14 @@ async def test_structured_delivery(
                 + (". This week I prefer " if en else ". Questa settimana preferisco ")
                 + temporary
             )
+        if coordinated:
+            query = (
+                "For Ceramica I prefer evenings for 45 minutes, but this week I prefer half an hour in the morning"
+                if en
+                else "Preferisco la sera per 45 minuti per Ceramica ma questa settimana preferisco mezz\u2019ora la mattina"
+            )
+            if en:
+                roles = "target attitude period duration validity attitude duration period"
         if positioned:
             if case == "week-middle":
                 secondary = (
@@ -1769,6 +1780,11 @@ async def test_structured_delivery(
         assert body["input"] == [{"role": "user", "content": text}]
         wire = json.loads(text)
         assert wire["profile"] == kind
+        if coordinated:
+            assert all(
+                value not in text.casefold()
+                for value in ("mezz", "half", "questa settimana", "this week")
+            )
         if case in {"free-window", "compound-window", "spoken-window", "compact-window"}:
             assert "forty" not in text
             assert "quarantacinque" not in text

@@ -42,6 +42,8 @@ STRUCTURED_PROBES = (
     "natural-order-en",
     "natural-scope",
     "natural-scope-en",
+    "natural-exception",
+    "natural-exception-en",
     "availability",
     "move",
     "memory",
