@@ -25,6 +25,7 @@ from .access import require_interactive
 from .activity_time import Scope as ActivityTimeScope
 from .contracts import PresentationV1, problem
 from .course_types import CoursePage
+from .monthly_goal import Goal as MonthlyGoal
 from .preference_reason import Proof as PreferenceProof
 from .series_reason import Proof as SlotProof
 
@@ -52,6 +53,7 @@ class Record(BaseModel):
     activity_time: ActivityTimeScope | None = None
     # Only for a monthly read across the owner's sessions. Never the total.
     recorded_month: date | None = Field(default=None, exclude_if=lambda value: value is None)
+    monthly_goal: MonthlyGoal | None = Field(default=None, exclude_if=lambda value: value is None)
     daily_generation: int | None = None
     # Branch-local evidence only, never raw text or instructions.
     lists: tuple[UUID, ...] | None = None

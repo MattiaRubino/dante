@@ -31,6 +31,7 @@ from dante.modules.intelligence.application.interpretation_routes import (
 )
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
+from dante.modules.intelligence.application.turn_graph import direct_metadata
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan, memory_exclusion
 from dante.modules.memory import contributions, period_choices
@@ -71,6 +72,8 @@ from . import (
     courses,
     facts,
     interpretation,
+    monthly_goal,
+    monthly_language,
     origin,
     personal,
     preference_reason,
@@ -329,6 +332,10 @@ async def admit(
     fact = None
     month_change = None
     recorded_month = None
+    goal = None
+    goal_request = None
+    goal_choice = None
+    prior_goal = None
     activity_scope = None
     offered_times = None
     reading = None
@@ -561,6 +568,69 @@ async def admit(
             # Keep even a stale or withdrawn explanation out of dialogue and extraction.
             route = "slot_reason"
             reason_for = q.parent
+    if (
+        view
+        and intake
+        and agenda_only is None
+        and q.parent == q.head
+        and not (
+            q.source
+            or q.quote
+            or q.excerpt
+            or q.presentation_ref
+            or pair
+            or series
+            or personal_request
+            or course
+            or suggestion
+            or detail
+        )
+    ):
+        goal_request = (
+            monthly_language.recognize(q.question, day) if direct_metadata(intake) else None
+        )
+        # A partial interpretation cannot drop a qualifier or expose the target
+        # to general dialogue. Only a complete source can start either read.
+        if (
+            not goal_request
+            and route != "discussion"
+            and monthly_language.unresolved_target(q.question)
+        ):
+            route = "monthly_clarify"
+            reading = None
+        if (
+            not goal_request
+            and existing
+            and q.parent
+            and not month_change
+            and direct_metadata(intake)
+        ):
+            choice = monthly_language.continuation(q.question, day)
+            if choice is not None or monthly_language.constrained_reply(q.question):
+                saved = await db.scalar(
+                    select(Turn.presentation_state).where(
+                        Turn.chat_ref == existing.chat_ref,
+                        Turn.turn_ref == q.parent,
+                        Turn.model == "boundary",
+                        Turn.status == "completed",
+                        Turn.read_zone == view.effective_zone_id,
+                        Turn.source_ref.is_(None),
+                        Turn.quote_ref.is_(None),
+                        Turn.quotation.is_(None),
+                        Turn.timeline_action.is_(None),
+                    )
+                )
+                bound = presentation.stored(saved)
+                if bound.monthly_goal and bound.recorded_month and not bound.activity_time:
+                    if choice is None:
+                        route = "monthly_clarify"
+                        reading = None
+                    else:
+                        prior_goal = bound
+                        goal_choice = choice
+        if goal_request or prior_goal:
+            reading = fact = None
+            route = "fact"
     availability_source = None
     if (
         (
@@ -593,7 +663,7 @@ async def admit(
                 reading = None
                 route = "availability"
     operation = route in {"simulate", "propose", "plan_clarification"}
-    limited = route in {"availability", "move", "clarify"}
+    limited = route in {"availability", "move", "clarify", "monthly_clarify"}
     conversational = route in {"discussion", "dialogue", "interpret"}
     # Prepare a read-only candidate before the global monetary lock. The account,
     # revision, expected head and ancestry checks below remain authoritative.
@@ -743,7 +813,7 @@ async def admit(
             shown = displayed_choice.position
 
     requested = Operation.DIALOGUE
-    if reason_for or route == "availability":
+    if reason_for or goal_request or prior_goal or route == "availability":
         requested = Operation.READ
     elif pair or series or detail:
         requested = Operation.PREFERENCE
@@ -917,13 +987,14 @@ async def admit(
                     db, view, idle, c, q, parent, surface, course, now
                 )
                 reply = Reply(message)
-        elif month_change:
+        elif month_change or prior_goal or goal_request:
             # Resolve only the immediate server-side read under the current head
             # lock. Neither a title nor a previous answer establishes scope.
-            async with private_read(db, view, idle, turn, ReadOperation.SESSIONS):
+            async with private_read(db, view, idle, turn, ReadOperation.SESSIONS) as grant:
                 anchor = presentation.Record()
                 if (
-                    parent
+                    not goal_request
+                    and parent
                     and parent.turn_ref == c.head_ref
                     and parent.model == "boundary"
                     and parent.read_zone == view.effective_zone_id
@@ -936,18 +1007,76 @@ async def admit(
                 ):
                     await db.refresh(parent, ["presentation_state"])
                     anchor = presentation.stored(parent.presentation_state)
-                if anchor.activity_time and not anchor.recorded_month:
+                if goal_request:
+                    recorded_month = goal_request.month
+                    goal = monthly_goal.Goal(
+                        minutes=goal_request.minutes,
+                        windows=goal_request.windows,
+                        session=principal.auth_session_ref,
+                    )
+                    reply = Reply(activity_time.unavailable(q.language == "it"))
+                elif prior_goal:
+                    prior_target = anchor.monthly_goal
+                    if (
+                        anchor != prior_goal
+                        or not prior_target
+                        or prior_target.session != principal.auth_session_ref
+                        or goal_choice is None
+                        or not anchor.recorded_month
+                    ):
+                        raise problem("conflict")
+                    recorded_month = anchor.recorded_month
+                    if (
+                        goal_choice is True
+                        and prior_target.pending
+                        and prior_target.pending.kind == "recover"
+                    ):
+                        fresh = await monthly_goal.project(
+                            db,
+                            view,
+                            idle,
+                            turn,
+                            recorded_month,
+                            prior_target,
+                            now,
+                            q.language == "it",
+                            access=grant,
+                        )
+                        if fresh.prompt != prior_target.pending:
+                            prior_target = prior_target.model_copy(update={"pending": None})
+                    goal = prior_target.follow(goal_choice, day.replace(day=1))
+                    reply = Reply(activity_time.unavailable(q.language == "it"))
+                elif month_change and anchor.activity_time and not anchor.recorded_month:
                     activity_scope = anchor.activity_time.model_copy(
                         update={"month": month_change.apply(anchor.activity_time.month)}
                     )
                     # As for the initial question, the window rechecks identity
                     # and current evidence, including homonyms and withdrawals.
                     reply = Reply(activity_time.unavailable(q.language == "it"))
-                elif anchor.recorded_month and not anchor.activity_time:
+                elif month_change and anchor.recorded_month and not anchor.activity_time:
                     recorded_month = month_change.apply(anchor.recorded_month)
+                    if anchor.monthly_goal:
+                        if anchor.monthly_goal.session != principal.auth_session_ref:
+                            raise problem("conflict")
+                        goal = anchor.monthly_goal.revise(principal.auth_session_ref)
                     reply = Reply(activity_time.unavailable(q.language == "it"))
                 else:
                     limited = True
+                if goal and recorded_month:
+                    summary_excluded = True
+                    if goal.windows or recorded_month < day.replace(day=1):
+                        projected = await monthly_goal.project(
+                            db,
+                            view,
+                            idle,
+                            turn,
+                            recorded_month,
+                            goal,
+                            now,
+                            q.language == "it",
+                            access=grant,
+                        )
+                        goal = goal.model_copy(update={"pending": projected.prompt})
         elif fact:
             async with private_read(db, view, idle, turn, fact.operation):
                 if fact.selection and offered_times:
@@ -1268,6 +1397,7 @@ async def admit(
     display = presentation.Record(
         activity_time=activity_scope,
         recorded_month=recorded_month,
+        monthly_goal=goal,
         period_review=period_review,
         inference=reply.inference if reply else None,
         reply_to=q.presentation_ref,

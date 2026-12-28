@@ -29,6 +29,7 @@ from dante.platform.observability.metrics import (
 from . import (
     activity_time,
     facts,
+    monthly_goal,
     move_receipt,
     occurrence_move,
     personal,
@@ -612,6 +613,19 @@ async def window(
                         brief, activity_options = await activity_time.project(
                             db, ctx, scope, it, datetime.now(UTC), work=head.turn_ref, access=grant
                         )
+                    elif month and month.day == 1 and binding.monthly_goal:
+                        result = await monthly_goal.project(
+                            db,
+                            ctx,
+                            idle,
+                            head.turn_ref,
+                            month,
+                            binding.monthly_goal,
+                            datetime.now(UTC),
+                            it,
+                            access=grant,
+                        )
+                        brief = result.text
                     elif month and month.day == 1:
                         brief = await facts.answer(
                             db,

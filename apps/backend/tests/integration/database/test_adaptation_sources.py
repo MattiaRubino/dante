@@ -3957,3 +3957,325 @@ async def test_month_revision_recomputes_only_declared_personal_residual(scene: 
                 != corrected.proposal.witness.problem.revision
             )
     assert next_revision.graph.parts[-1] == other
+
+
+async def test_monthly_goal_live_home_recovery_split_and_correction(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from dante.modules.chat import history, service
+    from dante.modules.chat.activity_time import unavailable
+    from dante.modules.temporal import availability
+
+    s = scene
+    key = uuid7()
+    clock = Mock(wraps=datetime)
+    now = datetime(2026, 2, 10, 7, tzinfo=UTC)
+    clock.now.return_value = now
+    monkeypatch.setattr(service, "datetime", clock)
+    monkeypatch.setattr(history, "datetime", clock)
+
+    async def observed(_db: object) -> datetime:
+        return now
+
+    monkeypatch.setattr(availability, "_now", observed)
+
+    async def log(label: str, at: datetime, minutes: int) -> None:
+        ref = await create(s, "goal:" + label, at, length=minutes)
+        await SessionApplication(s.factory).record_manual(
+            self_person_ref=s.ctx.self_person_ref,
+            operation_id="logged:" + label,
+            activity_ref=ref,
+            started_at=at,
+            ended_at=at + minutes * MIN,
+        )
+
+    await log("jan", START, 60)
+    await log("feb", START + 31 * DAY, 60)
+    await create(s, "goal:busy", now + 90 * MIN, length=30)
+
+    head: UUID | None = None
+
+    async def send(question: str) -> str:
+        nonlocal head
+        await ask_time(s, key, question, head)
+        page = await time_window(s, key)
+        assert page.head
+        assert page.head != head
+        head = page.head
+        assert all(t.answer == unavailable(True) for t in page.turns[:-1])
+        return page.turns[-1].answer or ""
+
+    current = await send(
+        "Voglio arrivare a 3 ore registrate questo mese, trovami spazio per quelle che mancano."
+    )
+    assert "2026-02" in current
+    assert "120 min" in current
+    assert "giorni e orari" in current
+    past = await send("Correggi il totale a gennaio")
+    assert "2026-01" in past
+    assert "120 min" in past
+    assert "recuperare" in past
+    assert "2026-02" not in past
+    recovery = await send("Sì")
+    assert "2026-02" in recovery
+    assert "Restano 60 min" in recovery
+    assert "giorni e orari" in recovery
+    choices = await send("Oggi dalle 9 alle 10:30")
+    assert "09:00" in choices
+    assert "09:30" in choices
+    assert "10:00" in choices
+    assert "10:30" in choices
+    assert "divid" in choices
+    assert "Focus" not in choices
+    split = await send("Sì")
+    assert "09:00" in split
+    assert "10:30" in split
+    assert "divid" not in split
+    await log("late", START + 32 * DAY, 15)
+    changed = (await time_window(s, key)).turns[-1].answer or ""
+    assert "Restano 45 min" in changed
+    assert "divid" in changed
+    renewed = await send("Correggi il totale a febbraio")
+    assert "Restano 105 min" in renewed
+    assert "2026-01" not in renewed
+    assert "recuperare" not in renewed
+    slot = await send("Domani dalle 9 alle 12")
+    assert "09:00" in slot
+    assert "10:45" in slot
+    assert "divid" not in slot
+    assert (await time_window(s, key)).turns[-1].answer == slot
+    back = await send("Correggi il totale a gennaio")
+    assert "recuperare" in back
+    assert "09:00" not in back
+    stopped = await send("No")
+    assert "2026-01" in stopped
+    assert "2026-02" not in stopped
+    assert "09:00" not in stopped
+    complete = await send(
+        "Voglio registrare 75 minuti questo mese, trovami spazio domani dalle 9 alle 11"
+    )
+    assert "Obiettivo raggiunto" in complete
+    assert "09:00" not in complete
+    future = await send("Correggi il totale a marzo")
+    assert "non è ancora iniziato" in future
+    assert "09:00" not in future
+    updated = await send("Correggi il totale a gennaio")
+    assert "Restano 15 min" in updated
+    await log("prior", START + DAY, 10)
+    stale = await send("Sì")
+    assert "Restano 5 min" in stale
+    assert "recuperare" in stale
+    assert "2026-02" not in stale
+    assert "Obiettivo raggiunto" in await send("Sì")
+
+
+async def test_monthly_goal_language_anchors_every_constraint() -> None:
+    from datetime import date
+
+    from dante.modules.chat.monthly_language import bands, recognize
+
+    today = date(2027, 1, 1)
+    for question, amount, month in (
+        (
+            "Voglio arrivare a 10 ore registrate questo mese, trovami spazio per quelle che mancano",
+            600,
+            today,
+        ),
+        (
+            "I want to reach 2 hours and 15 minutes recorded last month, find time for the rest",
+            135,
+            date(2026, 12, 1),
+        ),
+        ("Vorrei registrare 75 minuti a marzo 2025. Cercami tempo", 75, date(2025, 3, 1)),
+        ("Find time to reach three hours this month", 180, today),
+        ("Vorrei raggiungere 120 ore e 10 minuti questo mese, trovami spazio", 7210, today),
+        ("Find time to reach 18000 minutes this month", 18000, today),
+    ):
+        result = recognize(question, today)
+        assert result
+        assert (result.minutes, result.month) == (amount, month)
+    for utterance in (
+        "Voglio registrare 12 questo mese, trovami spazio",
+        "Find time to reach 1 hour this month but not Friday",
+        "I want to reach 90 minutes this month",
+        "Voglio registrare 2 ore questo mese, trovami spazio per Nuoto",
+        "Voglio registrare 0 minuti questo mese, trovami spazio",
+    ):
+        assert recognize(utterance, today) is None
+    assert bands("lunedì e venerdì dalle 10 alle 11, sabato tra le 12 e le 13", today) == bands(
+        "Mondays and Fridays from 10 am to 11 am, Saturday between 12 pm and 1 pm", today
+    )
+    assert len(bands("lunedì e venerdì dalle 10 alle 11, sabato tra le 12 e le 13", today)) == 2
+    assert bands("ogni giorno dalle 14 alle 16", today)[0].days == tuple(range(7))
+    for utterance in (
+        "domani dalle 10 alle 11 tranne se piove",
+        "today from 10 to 11 am",
+        "2026-02-29 10:00-11:00",
+        "today 10:00-09:00",
+        "domani dalle 8 alle 9, ieri dalle 7 alle 8",
+    ):
+        assert not bands(utterance, today)
+
+
+async def test_monthly_goal_english_calendar_change_and_logout_before_delivery(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from dante.context.contracts import DanteContext
+    from dante.modules.chat import history, monthly_goal, service
+    from dante.modules.temporal import availability
+    from dante.platform.http.problem import ProblemError
+
+    s = scene
+    key = uuid7()
+    clock = Mock(wraps=datetime)
+    now = datetime(2026, 1, 10, 7, tzinfo=UTC)
+    clock.now.return_value = now
+    monkeypatch.setattr(service, "datetime", clock)
+    monkeypatch.setattr(history, "datetime", clock)
+
+    async def observed(_db: object) -> datetime:
+        return now
+
+    monkeypatch.setattr(availability, "_now", observed)
+
+    async def send(question: str, head: UUID | None = None) -> None:
+        async with s.factory.begin() as db:
+            receipt, job = await admit(
+                db,
+                s.ctx.principal,
+                ChatSend(
+                    id=key,
+                    request=uuid7(),
+                    question=question,
+                    language="en",
+                    head=head,
+                    parent=head,
+                ),
+                3600,
+                identity=s.ctx,
+            )
+            assert job is None
+            assert receipt.turn
+
+    for partial in (
+        "I want to log 90 minutes this month, find free time for the rest only if my train arrives",
+        "Find time to reach 90 minutes this month but not on weekdays",
+        "Trovami spazio per raggiungere 120 minuti questo mese ma solo se non lavoro",
+        "Vorrei registrare 45 minuti questo mese, trovami spazio se arriva il treno",
+    ):
+        other = uuid7()
+        await ask_time(s, other, partial)
+        refused = await time_window(s, other)
+        assert refused.turns[-1].answer == "Con questi dati non posso eseguire la richiesta."
+    for conditional in (
+        "Domani dalle 14 alle 17 se non piove",
+        "Today between 2 pm and 5 pm unless it rains",
+    ):
+        pending_key = uuid7()
+        await ask_time(s, pending_key, "Voglio registrare due ore questo mese, cercami tempo")
+        pending = await time_window(s, pending_key)
+        assert "giorni e orari" in (pending.turns[-1].answer or "")
+        await ask_time(s, pending_key, conditional, pending.head)
+        blocked = await time_window(s, pending_key)
+        assert blocked.turns[-1].answer == "Con questi dati non posso eseguire la richiesta."
+    await send(
+        "I want to log 90 minutes last month, find free time for the rest today from 9 am to 12 pm"
+    )
+    page = await time_window(s, key)
+    answer = page.turns[-1].answer or ""
+    assert "2025-12" in answer
+    assert "make up" in answer
+    assert "09:00" not in answer
+    await send("Yes", page.head)
+    await create(s, "goal:inserted", now + 60 * MIN, length=45)
+    page = await time_window(s, key)
+    updated = page.turns[-1].answer or ""
+    assert "09:45" in updated
+    assert "11:15" in updated
+    assert "09:00" not in updated
+    assert "2026-01" in updated
+    await send("Change the total to January 2026", page.head)
+    page = await time_window(s, key)
+    revised = page.turns[-1].answer or ""
+    assert "2025-12" not in revised
+    assert "09:45" in revised
+    async with s.factory.begin() as db:
+        hidden = await window(
+            db,
+            s.ctx.principal.account_ref,
+            ChatWindow(id=key),
+            ctx=s.ctx,
+            session=uuid7(),
+            idle=3600,
+        )
+    assert "09:45" not in (hidden.turns[-1].answer or "")
+    plain = uuid7()
+    await ask_time(s, plain, "Quanto tempo ho registrato a gennaio 2026?")
+    total_page = await time_window(s, plain)
+    await ask_time(s, plain, "Correggi il totale a dicembre 2025", total_page.head)
+    plain_answer = (await time_window(s, plain)).turns[-1].answer or ""
+    assert "2025-12" in plain_answer
+    assert "recuperare" not in plain_answer
+    assert "09:45" not in plain_answer
+    original = availability.assess
+
+    async def logout(
+        db: AsyncSession, ctx: DanteContext, request: availability.Question, *, until: datetime
+    ) -> availability.AvailabilityEvidence:
+        read = await original(db, ctx, request, until=until)
+        assert read.complete
+        with s.admin() as conn:
+            conn.execute("SET LOCAL lock_timeout = '900ms'")
+            updated_rows = conn.execute(
+                """UPDATE dante.auth_session SET revoked_at=clock_timestamp(),
+            revocation_reason_code='logout' WHERE auth_session_ref=%s AND revoked_at IS NULL""",
+                (ctx.principal.auth_session_ref,),
+            )
+            assert updated_rows.rowcount == 1
+        return read
+
+    monkeypatch.setattr(monthly_goal, "assess", logout)
+    with pytest.raises(ProblemError, match=r"^chat\.session$") as exc:
+        await time_window(s, key)
+    assert exc.value.status == 403
+
+
+async def test_monthly_goal_calendar_boundaries_and_stale_agreement() -> None:
+    from dante.modules.chat.monthly_goal import Goal, _offer, _ranges
+    from dante.modules.chat.monthly_language import bands
+    from dante.platform.time import AmbiguousLocalTimeError, NonexistentLocalTimeError
+
+    zone = "Europe/Rome"
+    day = START.date()
+    windows = bands("today 11:00-11:30, today 11:15-11:45, today 13:00-14:00", day)
+    spans = _ranges(windows, START, zone)
+    assert spans == [(START + 60 * MIN, START + 105 * MIN), (START + 180 * MIN, START + 240 * MIN)]
+    goal = Goal(minutes=75, windows=windows, session=uuid7())
+    month = day.replace(day=1)
+    view = _offer(goal, "", spans, 75, month, month, zone, False)
+    assert view.prompt
+    assert "split" in view.text
+    consent = goal.model_copy(update={"pending": view.prompt}).follow(True, month)
+    assert consent
+    assert "13:30" in _offer(consent, "", spans, 75, month, month, zone, False).text
+    assert "split" in _offer(consent, "", spans, 80, month, month, zone, False).text
+    assert (
+        "split"
+        in _offer(
+            consent, "", [(spans[0][0] + MIN, spans[0][1]), spans[1]], 75, month, month, zone, False
+        ).text
+    )
+    assert "enough" in _offer(goal, "", spans, 110, month, month, zone, False).text
+    assert "No free time" in _offer(goal, "", [], 10, month, month, zone, False).text
+    for at, error in (
+        (datetime(2026, 3, 29, tzinfo=UTC), NonexistentLocalTimeError),
+        (datetime(2026, 10, 25, 0, tzinfo=UTC), AmbiguousLocalTimeError),
+    ):
+        with pytest.raises(error):
+            _ranges(bands("today 02:15-04:00", at.date()), at, zone)

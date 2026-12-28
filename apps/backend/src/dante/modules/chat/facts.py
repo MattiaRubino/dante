@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.temporal.availability_guard import lock_roots
-from dante.modules.temporal.recorded_total import recorded_total
+from dante.modules.temporal.recorded_total import RecordedTotal, recorded_total
 from dante.platform.time import classify_local_time, local_day_utc_bounds
 from dante.platform.titles import title_key
 
@@ -184,15 +184,7 @@ async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now
                 if it
                 else "I can\u2019t verify the entire period."
             )
-        minutes, seconds = divmod(int(total.active.total_seconds()), 60)
-        duration = f"{minutes} min {seconds} s"
-        return (
-            f"{q.day:%Y-%m} · {zone} · {duration} di attività registrata nelle {total.completed} sessioni concluse, al netto delle pause. "
-            f"Sessioni aperte escluse {total.open_count}. Le attività solo pianificate, non svolte o da verificare non aggiungono tempo."
-            if it
-            else f"{q.day:%Y-%m} · {zone} · {duration} recorded across {total.completed} completed sessions, excluding pauses. "
-            f"Open sessions excluded {total.open_count}. Planned, skipped or unverified activities add no time."
-        )
+        return describe(q.day, zone, total, it)
     if not q.day:
         return "Per quale giorno?" if it else "Which day?"
     await lock_roots(db, ctx.self_person_ref)
@@ -216,4 +208,16 @@ async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now
         "Non posso determinare l\u2019orario dall\u2019agenda."
         if it
         else "I can\u2019t establish the time from the calendar."
+    )
+
+
+def describe(month: date, zone: str, total: RecordedTotal, it: bool) -> str:
+    minutes, seconds = divmod(int(total.active.total_seconds()), 60)
+    duration = f"{minutes} min {seconds} s"
+    return (
+        f"{month:%Y-%m} · {zone} · {duration} di attività registrata nelle {total.completed} sessioni concluse, al netto delle pause. "
+        f"Sessioni aperte escluse {total.open_count}. Le attività solo pianificate, non svolte o da verificare non aggiungono tempo."
+        if it
+        else f"{month:%Y-%m} · {zone} · {duration} recorded across {total.completed} completed sessions, excluding pauses. "
+        f"Open sessions excluded {total.open_count}. Planned, skipped or unverified activities add no time."
     )
