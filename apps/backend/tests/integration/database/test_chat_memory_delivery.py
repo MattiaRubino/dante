@@ -711,7 +711,6 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 "lost-choice-en",
                 "inverse",
                 "misbound",
-                "busy-monitor",
                 "busy-cancel-monitor",
                 "busy-unclear-monitor",
                 "busy-deadline",
@@ -1958,6 +1957,7 @@ async def test_structured_delivery(
                     assert not history.offer
                 if busy and case == "monitor":
                     assert history.offer
+                    assert history.can_issue(scene.fence)
                     assert history.offer.cadence == 15
                     assert history.offer.minutes == 45
                     assert history.offer.deadline.hour == 14
@@ -2085,6 +2085,24 @@ async def test_structured_delivery(
                 # Try a real route for another purpose or language as well.
                 from psycopg.rows import dict_row
 
+                from dante.modules.chat.retrieval import recover_cut
+                from dante.modules.memory.evidence import Checkpoint, rebuild
+                from dante.modules.memory.evidence import manifest as memory_manifest
+                from dante.modules.memory.owner import MemoryConflictError
+
+                async with scene.factory.begin() as db:
+                    trusted = Checkpoint(
+                        scene.ctx.principal.account_ref,
+                        scene.ctx.self_person_ref,
+                        after.generation,
+                        after.revision,
+                        "COMMITTED",
+                        await memory_manifest(db, scene.ctx),
+                    )
+                    assert await rebuild(
+                        db, scene.ctx, now=await database_clock(db), independent=trusted
+                    )
+                    await recover_cut(db, scene.ctx, cmd.id, independent=trusted)
                 with scene.admin() as conn, conn.cursor(row_factory=dict_row) as cursor:
                     original = cursor.execute(
                         "SELECT * FROM dante.chat_attempt WHERE turn_ref = %s AND ordinal = 1",
@@ -2114,6 +2132,13 @@ async def test_structured_delivery(
                         conn.execute(update_attempt, {**original, **delta})
                     try:
                         assert (await profile(other)).entries == without_origin
+                        async with scene.factory.begin() as db:
+                            with pytest.raises(MemoryConflictError):
+                                await rebuild(
+                                    db, scene.ctx, now=await database_clock(db), independent=trusted
+                                )
+                            with pytest.raises(MemoryConflictError):
+                                await recover_cut(db, scene.ctx, cmd.id, independent=trusted)
                     finally:
                         with scene.admin() as conn:
                             conn.execute(update_attempt, original)

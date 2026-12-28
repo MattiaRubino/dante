@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid7
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,6 +45,7 @@ from dante.modules.temporal.availability import (
 )
 from dante.modules.watches import authority
 from dante.platform.database.mappings.chat import ChatTurnRow
+from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
 
 from .access import private_read, require_interactive
 from .contracts import Interval, LimitPart, ReadPart, WatchPart, problem
@@ -59,12 +60,34 @@ class Terms(BaseModel):
     cadence: int
 
 
+class OfferIngress(BaseModel):
+    """Server-side identity of the offer, never a grant or a client parameter."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    history: UUID
+    epoch: int
+    generation: int
+    version: int
+
+    def matches(self, fence: authority.Fence) -> bool:
+        return (self.history, self.epoch, self.generation, self.version) == (
+            fence.history,
+            fence.epoch,
+            fence.generation,
+            fence.version,
+        )
+
+
 class Historical(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
     version: Literal[1] = 1
     reading: ReadPart | LimitPart
     conditional: WatchPart | None
     offer: Terms | None
+    ingress: OfferIngress | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    def can_issue(self, fence: authority.Fence) -> bool:
+        return self.offer is not None and self.ingress is not None and self.ingress.matches(fence)
 
     @classmethod
     def load(cls, value: str) -> Historical:
@@ -316,6 +339,7 @@ async def answer(
             raise problem("unavailable", 503)
         watch = next((p for p in result.parts if isinstance(p, WatchPart)), None)
         offer = None
+        ingress = None
         if (
             intent
             and intent.conditional_request
@@ -331,4 +355,26 @@ async def answer(
                 deadline=intent.conditional_request.publish_before,
                 cadence=cadence,
             )
-        return result.text, Historical(reading=reading, conditional=watch, offer=offer)
+            # Snapshot only. Issuance rechecks the owner and live fence under
+            # lock. A stale offer can never acquire the next epoch's authority.
+            current = (
+                await db.execute(
+                    select(
+                        Epoch.history_ref, Epoch.epoch, Epoch.generation, Epoch.format_version
+                    ).where(
+                        Epoch.account_ref == session.account,
+                        Epoch.self_person_ref == ctx.self_person_ref,
+                        Epoch.state == "OPEN",
+                    )
+                )
+            ).one_or_none()
+            if current is not None:
+                ingress = OfferIngress(
+                    history=current.history_ref,
+                    epoch=current.epoch,
+                    generation=current.generation,
+                    version=current.format_version,
+                )
+        return result.text, Historical(
+            reading=reading, conditional=watch, offer=offer, ingress=ingress
+        )

@@ -307,6 +307,7 @@ class Panel:
                 if (
                     terms
                     and part
+                    and record.can_issue(f)
                     and terms.cadence == profile.cadence_minutes
                     and terms.span.zone == self.ctx.effective_zone_id
                     and now + timedelta(minutes=terms.cadence) < terms.deadline <= epoch.ends_at
@@ -364,7 +365,8 @@ class Panel:
                 return Receipt(status.watch, "ACCEPTED", 1, status.state)
             profile = self.policy.profile(f, None)
             if (
-                archived
+                not history.can_issue(f)
+                or archived
                 or head != turn.turn_ref
                 or not profile.ready
                 or terms.cadence != profile.cadence_minutes

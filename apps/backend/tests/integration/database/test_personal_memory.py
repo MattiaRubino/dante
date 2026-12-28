@@ -9981,14 +9981,7 @@ async def test_concurrent_export_consumers_and_retirement_batches_are_exactly_on
     assert set(seen) == set(staged[1:])
 
 
-async def test_profile_cursor_tracks_only_visible_native_titles_across_large_pages(
-    scene: Scenario,
-    request: pytest.FixtureRequest,
-) -> None:
-    from time import perf_counter
-
-    s = scene
-    count = 2048
+def _seed_legacy_preferences(s: Scenario, count: int) -> list[UUID]:
     with s.admin() as conn:
         conn.execute(
             """CREATE TEMP TABLE personal_seed AS
@@ -10009,7 +10002,18 @@ async def test_profile_cursor_tracks_only_visible_native_titles_across_large_pag
             FROM personal_seed""",
             (s.ctx.principal.account_ref, s.ctx.self_person_ref, ZONE, BASE, BASE),
         )
-        keys = [r[0] for r in conn.execute("SELECT key FROM personal_seed ORDER BY key")]
+        return [r[0] for r in conn.execute("SELECT key FROM personal_seed ORDER BY key")]
+
+
+async def test_profile_cursor_tracks_only_visible_native_titles_across_large_pages(
+    scene: Scenario,
+    request: pytest.FixtureRequest,
+) -> None:
+    from time import perf_counter
+
+    s = scene
+    count = 2048
+    keys = _seed_legacy_preferences(s, count)
     other = activity(s, "Ensemble unrelated")
     started = perf_counter()
     first = await view(s, MemoryQuery(search="ensemble"))
@@ -11057,3 +11061,130 @@ async def test_profile_repeated_clock_identifies_the_actual_field_instant(
         (shown,) = latest.entries[0].fields
         assert shown.since == first.astimezone(UTC)
         assert shown.recorded == second.astimezone(UTC)
+
+
+async def test_recovery_requires_every_retained_receipt_key_even_without_pending_work(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.retrieval import recover_cut
+    from dante.modules.memory.recovery import Recovery, reconcile
+    from dante.platform.config.receipts import RECEIPT_KEYS
+
+    s = scene
+    target = activity(s)
+    s.factory.configure(info={RECEIPT_KEYS: _ring(1)})
+    first = await issue(s, edit(target, None, duration(47)))
+    s.factory.configure(info={RECEIPT_KEYS: _ring(2, 1)})
+    paused = await issue(
+        s, MemoryChange(request=uuid7(), action="PAUSE", expected=first.applied, zone=ZONE)
+    )
+    async with s.factory.begin() as db:
+        head = await locked(db, s.ctx)
+        trusted = Checkpoint(
+            head.account_ref,
+            head.self_person_ref,
+            head.memory_generation,
+            paused.applied,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+    proof = Recovery(trusted, trusted, ())
+    async with _physical_copy(s) as replica:
+        for ring in (None, _ring(2), _ring(1), _ring(3, 2)):
+            async with replica.session_factory.begin() as db:
+                db.info[RECEIPT_KEYS] = ring
+                with pytest.raises(MemoryConflictError):
+                    await rebuild(db, s.ctx, now=BASE, independent=trusted)
+                with pytest.raises(MemoryConflictError):
+                    await recover_cut(db, s.ctx, s.chat, independent=trusted)
+                with pytest.raises(MemoryConflictError):
+                    await reconcile(db, s.ctx, authority=lambda: proof, now=BASE, limit=1)
+                assert await manifest(db, s.ctx) == trusted.manifest
+        for ring in (_ring(1, 2), _ring(3, 2, 1)):
+            async with replica.session_factory.begin() as db:
+                db.info[RECEIPT_KEYS] = ring
+                assert not await reconcile(db, s.ctx, authority=lambda: proof, now=BASE, limit=1)
+                await recover_cut(db, s.ctx, s.chat, independent=trusted)
+                assert await manifest(db, s.ctx) == trusted.manifest
+                assert (await locked(db, s.ctx)).memory_paused
+
+
+@pytest.mark.parametrize("damage", ["head", "format", "field", "generation"])
+async def test_reconstruction_checks_receipt_lineage_even_while_paused(
+    scene: Scenario, damage: str
+) -> None:
+    s = scene
+    saved = await issue(s, edit(activity(s), None, duration(47)))
+    paused = await issue(
+        s, MemoryChange(request=uuid7(), action="PAUSE", expected=saved.applied, zone=ZONE)
+    )
+    # Reproduce an internally inconsistent import with the expected row count.
+    with s.admin() as conn:
+        if damage == "head":
+            conn.execute(
+                "UPDATE dante.memory_receipt SET revision=%s WHERE generation=3", (uuid7(),)
+            )
+        elif damage == "format":
+            conn.execute(
+                "UPDATE dante.memory_receipt SET intent=%s WHERE generation=2", ("?" * 64,)
+            )
+        elif damage == "field":
+            conn.execute("UPDATE dante.activity_preference SET revision=%s", (uuid7(),))
+        else:
+            conn.execute("UPDATE dante.activity_preference SET generation=4")
+    async with s.factory.begin() as db:
+        head = await locked(db, s.ctx)
+        assert head.memory_generation == 3
+        assert head.memory_revision == paused.applied
+        damaged = Checkpoint(
+            head.account_ref,
+            head.self_person_ref,
+            head.memory_generation,
+            head.memory_revision,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+        with pytest.raises(MemoryConflictError):
+            await rebuild(db, s.ctx, now=BASE, independent=damaged)
+
+
+async def test_rebuild_bounds_each_subject_batch_without_skipping_evidence(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typing import Any
+
+    from dante.modules.memory import evidence
+
+    s = scene
+    first = activity(s, "Modellismo")
+    await _save_time(s, "Per Modellismo preferisco 47 minuti la sera", uuid7())
+    legacy = _seed_legacy_preferences(s, 2048)
+    last = activity(s, "Fotografia")
+    await _save_time(s, "Per Fotografia preferisco 29 minuti la mattina", uuid7())
+    now = max(BASE, datetime.now(UTC))
+    sizes: list[int] = []
+    actual = selected_rules
+
+    async def observe(*args: Any, **kwargs: Any) -> list[Rule]:
+        rows = await actual(*args, **kwargs)
+        sizes.append(len({r.target_ref for r in rows}))
+        return rows
+
+    monkeypatch.setattr(evidence, "selected_rules", observe)
+    async with s.factory.begin() as db:
+        head = await locked(db, s.ctx)
+        trusted = Checkpoint(
+            head.account_ref,
+            head.self_person_ref,
+            head.memory_generation,
+            head.memory_revision,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+        expected = set(
+            await db.scalars(select(Rule.field_ref).where(Rule.target_ref.in_((first, last))))
+        )
+        assert len(expected) == 4
+        assert await rebuild(db, s.ctx, now=now, independent=trusted) == expected
+        assert sum(sizes) == len(legacy) + 2
+        assert max(sizes) <= 512

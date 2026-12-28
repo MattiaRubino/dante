@@ -1446,3 +1446,115 @@ def test_alembic_rejects_injected_non_migrator_identity(
 
     with pytest.raises(RuntimeError, match="authenticate exactly as dante_migrator"):
         command.upgrade(alembic_config, "head")
+
+
+def test_preference_upgrade_preserves_independent_dimensions_and_pause_states(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    from datetime import timedelta
+    from itertools import product
+
+    from psycopg.rows import dict_row
+
+    from dante.modules.memory.rules import expiry, resolve
+    from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
+
+    command.upgrade(alembic_config, "20261221_205")
+    db = provisioned_database
+    credentials = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    start = datetime(2027, 3, 26, 11, tzinfo=UTC)
+    choices: tuple[tuple[int | None, str | None], ...] = (
+        (None, None),
+        (1, None),
+        (None, "evening"),
+        (1440, "afternoon"),
+    )
+    subjects = []
+    with psycopg.connect(**credentials) as conn:
+        for pause, zone in product((None, False, True), ("Europe/Rome", "Pacific/Auckland")):
+            account = uuid7()
+            conn.execute(
+                "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
+                (account,),
+            )
+            owner = conn.execute(
+                "SELECT self_person_ref FROM dante.ensure_account_application_context(%s,%s)",
+                (account, uuid7()),
+            ).fetchone()
+            assert owner
+            person = owner[0]
+            head = None if pause is None else uuid7()
+            conn.execute(
+                "UPDATE dante.account_application_context SET memory_paused=%s,memory_revision=%s WHERE account_ref=%s",
+                (pause, head, account),
+            )
+            end = expiry(start, zone)
+            for base, override in product(choices, repeat=2):
+                target = uuid7()
+                conn.execute("INSERT INTO dante.activity VALUES (%s)", (target,))
+                conn.execute(
+                    "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,'Synthetic',now())",
+                    (target, person),
+                )
+                weekly = (33 if override[0] else None, "morning" if override[1] else None)
+                subjects.append((account, person, target, pause, head, zone, end, base, weekly))
+                for temporary, values in ((False, base), (True, weekly)):
+                    if values == (None, None):
+                        continue
+                    conn.execute(
+                        "INSERT INTO dante.activity_preference VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                        (
+                            account,
+                            person,
+                            target,
+                            temporary,
+                            *values,
+                            zone,
+                            start,
+                            end if temporary else None,
+                            start,
+                            uuid7(),
+                        ),
+                    )
+
+    command.upgrade(alembic_config, "head")
+    assert _current_revisions(db) == {_CURRENT_HEAD}
+    with psycopg.connect(**credentials, row_factory=dict_row) as conn:
+        for account, person, target, pause, head, zone, end, base, weekly in subjects:
+            state = conn.execute(
+                """SELECT memory_paused,memory_revision,memory_generation,chat_summaries,declaration_control
+                   FROM dante.account_application_context WHERE account_ref=%s AND self_person_ref=%s""",
+                (account, person),
+            ).fetchone()
+            assert state == {
+                "memory_paused": pause,
+                "memory_revision": head,
+                "memory_generation": 1,
+                "chat_summaries": None,
+                "declaration_control": None,
+            }
+            rows = [
+                Rule(**record)
+                for record in conn.execute(
+                    "SELECT * FROM dante.activity_preference WHERE account_ref=%s AND self_person_ref=%s AND target_ref=%s",
+                    (account, person, target),
+                )
+            ]
+            assert len(rows) == sum(v is not None for v in (*base, *weekly))
+            assert all(
+                r.generation == 1
+                and r.origin == "LEGACY"
+                and r.disposition == "SET"
+                and r.zone_id == zone
+                and r.since_at == r.confirmed_at == start
+                and r.ends_at == (end if r.weekly else None)
+                for r in rows
+            )
+            before = end - timedelta(microseconds=1)
+            assert resolve(rows, before, start).values == (
+                weekly[0] or base[0],
+                weekly[1] or base[1],
+            )
+            assert resolve(rows, end, start).values == base
+        assert conn.execute("SELECT 1 FROM dante.memory_receipt").fetchone() is None
+        assert conn.execute("SELECT 1 FROM dante.memory_support").fetchone() is None

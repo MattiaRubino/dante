@@ -76,6 +76,8 @@ STRUCTURED_PROBES = (
     "remember-en",
     "correct",
     "correct-en",
+    "busy-monitor",
+    "busy-monitor-en",
     "busy-choice",
     "busy-choice-en",
     "busy-alternative",

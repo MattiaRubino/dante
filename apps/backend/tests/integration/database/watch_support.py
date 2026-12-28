@@ -139,3 +139,39 @@ async def owner_scene(database: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIt
         yield sc
     finally:
         await runtime.dispose()
+
+
+def retire_stopped_watch(s: Scenario, ref: UUID) -> None:
+    """Replace the epoch after removing a stopped synthetic watch and its two commands."""
+    from psycopg import sql
+
+    assert s.db.name.startswith("dante_test_")
+    retired = s.fence
+    # Model completed retention only in this disposable database. No
+    # production permission or retention interval is inferred from this.
+    with s.admin() as conn:
+        conn.execute(
+            "UPDATE dante.watch_epoch SET state='ISOLATED' WHERE account_ref=%s AND epoch=1",
+            (retired.owner.account,),
+        )
+        assert conn.execute(
+            "SELECT state FROM dante.private_watch WHERE watch_ref=%s AND account_ref=%s",
+            (ref, retired.owner.account),
+        ).fetchone() == ("STOPPED",)
+        for table in ("watch_consumption", "watch_check", "watch_revision", "private_watch"):
+            removed = conn.execute(
+                sql.SQL("DELETE FROM dante.{} WHERE watch_ref=%s").format(sql.Identifier(table)),
+                (ref,),
+            )
+            assert removed.rowcount > 0
+        assert (
+            conn.execute(
+                "DELETE FROM dante.watch_command WHERE account_ref=%s AND epoch=1",
+                (retired.owner.account,),
+            ).rowcount
+            == 2
+        )
+        conn.execute(
+            "INSERT INTO dante.watch_epoch VALUES (%s,%s,2,%s,2,'OPEN',%s,%s,1,1)",
+            (*retired.owner.key, retired.history, BASE, BASE + 240 * MIN),
+        )

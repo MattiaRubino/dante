@@ -45,8 +45,8 @@ from dante.platform.database.mappings.chat import (
 )
 
 from . import targets as subjects
-from .owner import MemoryConflictError, locked, selected_rules
-from .rules import layers
+from .owner import MemoryConflictError, locked, require_receipt_key, selected_rules
+from .rules import SeriesKind, layers
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,6 +238,10 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
     A generation alone cannot distinguish a partial import mixing old fields or
     support links with a current account header. Never include conversation text.
     """
+    return await _manifest(db, ctx, verify_history=False)
+
+
+async def _manifest(db: AsyncSession, ctx: DanteContext, *, verify_history: bool) -> str:
     owner = await locked(db, ctx)
     account, person = owner.account_ref, owner.self_person_ref
     digest = sha256()
@@ -248,7 +252,7 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
 
     await db.refresh(owner, ["chat_summaries", "declaration_control"])
     feed(
-        "personal-memory-v8",
+        "personal-memory-v9",
         owner.declaration_control,
         owner.chat_summaries,
         account,
@@ -284,12 +288,14 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
                t.quote_ref,t.source_ref,t.proposal_revision,t.proposal_activity_ref,
                t.request_ref,t.request_language,t.expected_head,t.created_at,t.finished_at,
                t.view_zone_id,t.timeline_day,
+               a.attempt_ref,a.invocation_ref,a.outcome,a.strategy,a.policy,a.route,a.model,a.tariff,
                sha256(convert_to(jsonb_build_array(
                    t.question,t.answer,t.quotation,t.timeline_action,
                    t.read_zone,t.availability_receipt,t.presentation_state
                )::text,'UTF8'))
         FROM dante.chat_turn t
         JOIN dante.chat_conversation c USING(chat_ref)
+        LEFT JOIN dante.chat_attempt a ON a.turn_ref=t.turn_ref AND a.ordinal=1
         WHERE c.account_ref=:owner
         ORDER BY t.chat_ref,t.turn_ref
         """),
@@ -297,6 +303,10 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
     )
     async for row in turns:
         feed("chat_turn", *row[:-1], bytes(row[-1]).hex())
+    # The migration baseline has no receipt. Later generations form a
+    # contiguous sequence. Check it during the existing ordered scan.
+    generation = 1
+    revision: UUID | None = None
     for model, order in (
         (HealthPermission, (HealthPermission.account_ref,)),
         (HealthReceipt, (HealthReceipt.generation,)),
@@ -318,6 +328,17 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
         rows = await db.stream(query)
         async for record in rows:
             feed(model.__tablename__, *record)
+            if verify_history and model is Receipt:
+                generation += 1
+                if record.generation != generation:
+                    raise MemoryConflictError
+                require_receipt_key(db, record.intent)
+                revision = record.revision
+    if verify_history and (
+        generation != owner.memory_generation
+        or (generation > 1 and revision != owner.memory_revision)
+    ):
+        raise MemoryConflictError
     # Local handles never survive isolated recovery. External obligations
     # must match the independent cut even when the owner version is unchanged.
     obligations = await db.stream(
@@ -364,32 +385,61 @@ async def rebuild(
     ):
         raise MemoryConflictError
     account, person = owner.account_ref, owner.self_person_ref
-    if independent.manifest != await manifest(db, ctx):
+    if independent.manifest != await _manifest(db, ctx, verify_history=True):
         raise MemoryConflictError
-    # Uniqueness per owner and the database lower bound make these sufficient.
-    count, highest = (
-        await db.execute(
-            select(func.count(), func.max(Receipt.generation)).where(
-                Receipt.account_ref == account, Receipt.self_person_ref == person
-            )
+    # A pause suppresses projection, never verification. Generation one
+    # alone may contain migrated fields without a corresponding command.
+    orphan = await db.scalar(
+        select(Rule.field_ref)
+        .outerjoin(
+            Receipt,
+            (Receipt.account_ref == Rule.account_ref)
+            & (Receipt.self_person_ref == Rule.self_person_ref)
+            & (Receipt.generation == Rule.generation)
+            & (Receipt.revision == Rule.revision)
+            & (Receipt.action == "EDIT"),
         )
-    ).one()
-    if count != owner.memory_generation - 1 or (highest or 1) != owner.memory_generation:
+        .where(
+            Rule.account_ref == account,
+            Rule.self_person_ref == person,
+            ((Rule.origin == "LEGACY") & (Rule.generation != 1))
+            | ((Rule.origin != "LEGACY") & Receipt.request_ref.is_(None)),
+        )
+        .limit(1)
+    )
+    if orphan is not None:
         raise MemoryConflictError
     if owner.memory_paused:
         return frozenset()
-    fields = list(
-        await db.scalars(
-            select(Rule).where(Rule.account_ref == account, Rule.self_person_ref == person)
+    # Enumerate native identities only. Read the actual fields once through
+    # the authorized reader, even for long histories of the same subject.
+    identities = await db.stream(
+        select(Rule.target_ref, Rule.routine_ref, Rule.event_ref)
+        .where(
+            Rule.account_ref == account, Rule.self_person_ref == person, Rule.confirmed_at <= now
         )
+        .distinct()
+        .order_by(Rule.target_ref, Rule.routine_ref, Rule.event_ref)
     )
-    if any(field.generation > owner.memory_generation for field in fields):
-        raise MemoryConflictError
-    groups: dict[subjects.Key, list[Rule]] = {}
-    for kind in subjects.KINDS:
-        refs = {ref for row in fields for ref, scope in [subjects.key(row)] if scope == kind}
-        if refs:
-            for rule in await selected_rules(db, owner, list(refs), now, series=kind):
-                groups.setdefault(subjects.key(rule), []).append(rule)
-    current = [r for rows in groups.values() for r in layers(rows, now, now).values()]
-    return frozenset(await explanations(db, ctx, current))
+    verified: set[UUID] = set()
+    # Partition by subject, never by field. Every version of a dimension
+    # must compete in the same resolution, regardless of history length.
+    async for batch in identities.partitions(512):
+        targets: dict[SeriesKind | None, list[UUID]] = {}
+        for activity, routine, event in batch:
+            if activity is not None:
+                targets.setdefault(None, []).append(activity)
+            elif routine is not None:
+                targets.setdefault("routine", []).append(routine)
+            elif event is not None:
+                targets.setdefault("event", []).append(event)
+        current: list[Rule] = []
+        for kind, refs in targets.items():
+            rules = await selected_rules(db, owner, refs, now, series=kind)
+            for history in subjects.by_subject(rules).values():
+                current.extend(
+                    field for field in layers(history, now, now).values() if field.origin == "CHAT"
+                )
+        if current:
+            verified.update(await explanations(db, ctx, current))
+    return frozenset(verified)

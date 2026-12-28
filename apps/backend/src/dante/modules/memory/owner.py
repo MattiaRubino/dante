@@ -844,6 +844,11 @@ def _receipt_key(db: AsyncSession, historical: str | None) -> tuple[str, bytes |
     return historical, key
 
 
+def require_receipt_key(db: AsyncSession, intent: str) -> None:
+    """Check that the original receipt format remains readable after a restore."""
+    _receipt_key(db, receipt_format(intent))
+
+
 def _command_intent(
     account: UUID,
     person: UUID,

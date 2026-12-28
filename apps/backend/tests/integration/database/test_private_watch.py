@@ -12,7 +12,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.integration.database.watch_support import BASE, MIN, SPEC, Scenario
+from tests.integration.database.watch_support import BASE, MIN, SPEC, Scenario, retire_stopped_watch
 from tests.integration.database.watch_support import scene as scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
 
@@ -2188,3 +2188,50 @@ async def test_clock_reply_requires_a_matching_adopted_masked_receipt(
         row.request_ref = original.request
         row.status = "deleted"
         assert not await reads.pending_input(db, row, reply, 2, 15)
+
+
+@pytest.mark.parametrize("change_kind", ["retired", "generation", "history", "legacy"])
+async def test_panel_never_reissues_an_old_offer_in_another_epoch(
+    home: Scenario, change_kind: str
+) -> None:
+    s = home
+    await prepare(s)
+    panel = Access(s).panel
+    q, clause = await offer(s)
+    assert (await panel.offers())[0][0].clause == clause
+    if change_kind == "retired":
+        accepted = await panel.confirm(q, clause)
+        assert (await panel.control(uuid4(), Control(accepted.watch, 1))).current == "STOPPED"
+        assert (await panel.confirm(q, clause)).current == "STOPPED"
+        retire_stopped_watch(s, accepted.watch)
+        s.fence = replace(s.fence, epoch=2, generation=2)
+    else:
+        with s.admin() as conn:
+            if change_kind == "history":
+                s.fence = replace(s.fence, history=uuid7())
+                conn.execute("UPDATE dante.watch_epoch SET history_ref=%s", (s.fence.history,))
+            elif change_kind == "generation":
+                s.fence = replace(s.fence, generation=2)
+                conn.execute("UPDATE dante.watch_epoch SET generation=2")
+            else:
+                conn.execute(
+                    """UPDATE dante.chat_turn SET availability_receipt=
+                       (availability_receipt::jsonb - 'ingress')::text WHERE request_ref=%s""",
+                    (q.request,),
+                )
+    with pytest.raises(WorkError, match="unavailable"):
+        await panel.confirm(q, clause)
+    assert await panel.offers() == ([], None)
+    assert await counts(s) == (0, 0, 0)
+    async with s.factory.begin() as db:
+        history = await outcome(db, s.ctx.principal.account_ref, q)
+        assert isinstance(history.parts[0], ReadPart)
+        assert history.parts[0].result == "NO_WINDOW"
+    newer = await offer(s)
+    assert newer != (q, clause)
+    first, replay = await asyncio.gather(panel.confirm(*newer), panel.confirm(*newer))
+    assert first == replay
+    assert await counts(s) == (1, 0, 0)
+    with pytest.raises(WorkError, match="unavailable"):
+        await panel.confirm(q, clause)
+    assert await counts(s) == (1, 0, 0)

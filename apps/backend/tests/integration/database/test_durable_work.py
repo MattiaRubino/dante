@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-from tests.integration.database.watch_support import BASE, MIN, SPEC, Scenario
+from tests.integration.database.watch_support import BASE, MIN, SPEC, Scenario, retire_stopped_watch
 from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.chat.contracts import ChatOutcomeQuery, WatchPart
@@ -798,3 +798,42 @@ async def test_expired_backlog_does_not_hide_the_live_due_watch(scene: Scenario)
         assert not await db.scalar(select(Publication))
     assert await finish(s.factory, s, picked, s.window(), s) == "PUBLISHED"
     assert await s.acquire() is None
+
+
+@pytest.mark.asyncio
+async def test_retired_commands_cannot_return_after_physical_receipt_removal(
+    scene: Scenario,
+) -> None:
+    s = scene
+    retired = s.fence
+    create = await s.envelope()
+    issued = await s.submit(create)
+    stop = Control(issued.watch, 1)
+    cancel = await s.envelope(stop)
+    assert (await s.submit(cancel, stop)).current == "STOPPED"
+    assert (await s.submit(create)).current == "STOPPED"
+    retire_stopped_watch(s, issued.watch)
+
+    for fence, error in (
+        (retired, "isolated"),
+        (replace(retired, epoch=2, generation=2), "missing"),
+    ):
+        s.fence = fence
+        for key, command in ((create, SPEC), (create, replace(SPEC, seconds=1800)), (cancel, stop)):
+            with pytest.raises(WorkError, match=error):
+                await s.submit(key, command)
+        async with s.factory.begin() as db:
+            with pytest.raises(WorkError, match="missing"):
+                await lookup(db, s, retired.owner, create)
+            for table in (Watch, Revision, Check, Publication):
+                assert await db.scalar(select(func.count()).select_from(table)) == 0
+    assert await s.acquire() is None
+    s.origin = replace(s.origin, clause=uuid7())
+    fresh = await s.envelope()
+    assert fresh not in (create, cancel)
+    assert (await s.submit(fresh)).watch != issued.watch
+    with pytest.raises(WorkError, match="missing"):
+        await s.submit(create)
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(func.count()).select_from(Revision)) == 1
+        assert await db.scalar(select(func.count()).select_from(Check)) == 1
