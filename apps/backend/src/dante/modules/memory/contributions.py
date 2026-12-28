@@ -296,7 +296,7 @@ def _message(scope: Scope, origin: Chat) -> MessageBasis | None:
         scope,
         (t.branch, origin.turn, t.request),
         t.revision,
-        t.accepted,
+        t.accepted.astimezone(UTC),
         t.zone,
         t.locale,
         tuple((s.ref, s.start, len(s.text)) for s in t.segments),
@@ -372,6 +372,21 @@ class Measurement:
     scope: Scope
     sample: Sample
     amount: timedelta
+    # Request-local producer check. Excluded from equality: every copy
+    # must pass independently before deduplication.
+    current: Callable[[Measurement], bool] = field(compare=False)
+
+    def verify(self) -> None:
+        if (
+            self.grant.scope != self.scope
+            or self.sample.definition not in self.grant.fields
+            or self.sample.subject != self.scope.person
+            or self.sample.author != self.scope.person
+            or not self.grant.active(Purpose.DURATION)
+            or self.current(self) is not True
+            or not self.grant.active(Purpose.DURATION)
+        ):
+            raise PermissionError("stale contribution")
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -424,6 +439,8 @@ class Duration:
         item = self.origin
         if isinstance(item, PlanBasis):
             return utc(item.interval.end) - utc(item.interval.start)
+        if isinstance(item, Measurement):
+            item.verify()
         return item.amount
 
     @property
@@ -576,25 +593,33 @@ def tool(
         or not grant.active(Purpose.DURATION)
     ):
         return None
-    return Duration(Measurement(grant, scope, sample, amount))
+
+    def recheck(item: Measurement) -> bool:
+        return (
+            item.grant is grant
+            and item.scope == scope
+            and item.sample is sample
+            and item.amount == amount
+            and current(grant, definition, expected) is True
+        )
+
+    return Duration(Measurement(grant, scope, sample, amount, recheck))
 
 
 def distinct(scope: Scope, items: Iterable[Duration]) -> tuple[Duration, ...]:
     """Same version is inert. Two revisions require a fresh authorized read."""
     current: dict[tuple[type, tuple[UUID, ...]], Duration] = {}
     for item in items:
-        if item.scope != scope or (
-            isinstance(item.origin, Measurement)
-            and (
-                item.origin.grant.scope != scope
-                or not item.origin.grant.active(Purpose.DURATION)
-                or item.origin.sample.definition not in item.origin.grant.fields
-            )
-        ):
+        if item.scope != scope:
             raise PermissionError("stale contribution")
+        if isinstance(item.origin, Measurement):
+            item.origin.verify()
         key = (type(item.origin), item.root)
         if current.setdefault(key, item) != item:
             raise ValueError("conflicting contribution")
+    for item in current.values():
+        if isinstance(item.origin, Measurement):
+            item.origin.verify()
     return tuple(current.values())
 
 

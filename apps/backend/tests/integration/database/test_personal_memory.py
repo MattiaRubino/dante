@@ -10121,7 +10121,8 @@ async def test_profile_cursor_tracks_only_visible_native_titles_across_large_pag
         await view(s, MemoryQuery(search="Ensemble", cursor=refreshed.more))
 
 
-@pytest.mark.parametrize(("kind", "lang"), [(None, "it"), ("routine", "en"), ("event", "it")])
+@pytest.mark.parametrize("kind", [None, "routine", "event"])
+@pytest.mark.parametrize("lang", ["it", "en"])
 async def test_preference_reason_uses_only_the_decisive_version(
     scene: Scenario, kind: str | None, lang: str
 ) -> None:
@@ -10264,6 +10265,52 @@ async def test_preference_reason_uses_only_the_decisive_version(
     assert title not in explanation
     current = await view(s, at=datetime.now(UTC))
     entry = current.entries[0]
+    assert entry.series == kind
+    remove_period = MemoryChange(
+        request=uuid7(),
+        expected=current.revision,
+        action="EDIT",
+        target=entry.target,
+        series=entry.series,
+        changes=(FieldChange(dimension="period", weekly=False, operation="RETIRE_BASE"),),
+        confirm_erasure=True,
+        zone=ZONE,
+    )
+    pause = await issue(
+        s,
+        MemoryChange(request=uuid7(), expected=current.revision, action="PAUSE", zone=ZONE),
+        datetime.now(UTC),
+    )
+    paused = await view(s, at=datetime.now(UTC))
+    assert paused.paused
+    assert not any(f.effective for f in paused.entries[0].fields)
+    assert await last(period_chat) == fallback
+    resumed = await issue(
+        s,
+        MemoryChange(request=uuid7(), expected=pause.applied, action="RESUME", zone=ZONE),
+        datetime.now(UTC),
+    )
+    with pytest.raises(MemoryConflictError):
+        await issue(s, remove_period, datetime.now(UTC))
+    await issue(
+        s,
+        remove_period.model_copy(update={"expected": resumed.applied, "request": uuid7()}),
+        datetime.now(UTC),
+    )
+    remaining = await view(s, at=datetime.now(UTC))
+    assert [(f.dimension, f.minutes, f.effective) for f in remaining.entries[0].fields] == [
+        ("minutes", 29, True),
+        ("minutes", 47, False),
+    ]
+    assert await last(period_chat) == fallback
+    await ask(
+        f"Per {subject} preferisco la mattina" if it else f"For {subject} I prefer mornings",
+        uuid7(),
+    )
+    current = await view(s, at=datetime.now(UTC))
+    assert [f.period for f in current.entries[0].fields if f.period] == ["morning"]
+    assert await last(period_chat) == fallback
+    assert await last(chat) == fallback
     await issue(
         s,
         MemoryChange(

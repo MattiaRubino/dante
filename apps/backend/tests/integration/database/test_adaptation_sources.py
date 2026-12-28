@@ -3299,7 +3299,17 @@ async def test_declared_practice_does_not_inflate_overlapping_native_hours(scene
         assert conn.execute("SELECT count(*) FROM dante.memory_receipt").fetchone() == (0,)
 
 
+@pytest.mark.parametrize(
+    ("lang", "textual", "literal"),
+    [
+        ("it", "Ho percorso 3,2 km", "3,2 km"),
+        ("en", "I covered 3.2 km", "3.2 km"),
+    ],
+)
 async def test_two_native_observations_reconcile_with_statement_and_stale_notification(
+    lang: str,
+    textual: str,
+    literal: str,
     scene: Scenario,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -3402,16 +3412,84 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
         )
     revised = await actual(0)
     assert revised.origin != first.origin
+    assert revised.observation
+    assert revised.observation != first.observation
+    assert (
+        len({revised.origin.record, revised.origin.version, revised.observation, revised.episode})
+        == 4
+    )
     assert revised.amount == Fraction(16, 5)
     second = await observe(1, "3.2")
     baseline = counts()
     assert baseline[0] == before[0] + 3
     assert baseline[1:] == before[1:]
-    claim = Reading(cut, Ref(uuid7(), uuid7()), second.amount, unit, None)
+    # Exercise the actual language contract against the two PostgreSQL
+    # observations. Only the language proposal and the link decision are fixtures.
+    import json
+
+    from dante.modules.intelligence.application.interpretation import (
+        Answer,
+        Limits,
+        Terminal,
+        interpret,
+        prepare_view,
+    )
+    from dante.modules.intelligence.application.interpretation_profiles import Profile
+    from dante.modules.intelligence.application.turn_graph import prepare
+    from dante.modules.intelligence.contracts.bounded_json import Bounds
+    from dante.modules.memory.episode_quantities import reported
+
+    intake = prepare(
+        textual,
+        request=uuid7(),
+        owner=scope.account,
+        branch=uuid7(),
+        revision=3,
+        accepted=datetime.now(UTC),
+        zone=s.ctx.effective_zone_id,
+        locale=lang,
+    )
+    limits = Limits(Bounds(16384, 10, 1024, 64), 12, 100, 16384, 32000, 4096, 1024, 5000, 100)
+    exposed = prepare_view(intake, Profile.MEMORY, uuid7(), limits, allowed=True)
+    payload = json.dumps(
+        {
+            "profile": "memory_claim_v1",
+            "claims": [
+                {
+                    "local": "x",
+                    "kind": "episode",
+                    "act": "report",
+                    "anchors": [{"segment": "s1", "quote": literal, "role": "value"}],
+                }
+            ],
+            "links": [],
+        }
+    ).encode()
+    candidate = interpret(
+        exposed,
+        Answer(exposed.binding, Terminal.COMPLETE, payload),
+        allowed=True,
+        current=intake,
+        elapsed_ms=1,
+    )
+    claim = reported(cut, intake, candidate, unit)
+    assert claim
+    assert claim.statement
+    assert claim.statement.request == intake.request
+    assert claim.amount == revised.amount == second.amount
+    assert claim.episode is None
+    assert reported(cut, replace(intake, revision=4), candidate, unit) is None
     linked = corroborate(
         claim, second, authorized=lambda c, a, b: (c, a, b) == (cut, claim.origin, second.origin)
     )
+    # A relationship may be withdrawn while the objective stays current.
+    allow_link = True
+    detachable = corroborate(claim, second, authorized=lambda *_: allow_link)
+    allow_link = False
+    substituted = replace(second, observation=uuid7())
     for report, permitted, expected, complete in [
+        (linked, (substituted,), 3200, False),
+        (detachable, (revised, second), 6400, False),
         (claim, (revised, second), 6400, False),
         (linked, (revised, second), 6400, True),
         (linked, (second,), 3200, True),
@@ -3419,7 +3497,7 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
         inventory = frozenset(v.origin for v in (*permitted, report))
         result = reconcile(
             cut,
-            (first, second, report, revised, first),
+            (first, substituted if substituted in permitted else second, report, revised, first),
             metres,
             expected=inventory,
             current=lambda c: c == cut,

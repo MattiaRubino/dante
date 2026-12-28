@@ -2350,3 +2350,45 @@ def test_exclusion_uses_positive_civil_overlap_even_across_offset_changes(
     assert not overlaps_exclusion(begin, end, frozenset(BANDS) - denied, zone)
     with pytest.raises(ValueError, match="empty_interval"):
         overlaps_exclusion(end, begin, denied, zone)
+
+
+@pytest.mark.parametrize("stage", ["PLAN", "PERFORMED"])
+def test_duration_rechecks_the_producer_at_consumption_and_after_iteration(stage: str) -> None:
+    from dante.modules.memory import contributions as c
+
+    scope = c.Scope(uuid7(), uuid7(), 3, uuid7())
+    column = c.Field(uuid7(), uuid7(), uuid7(), c.Stage[stage], "minutes")
+    grant = admitted(scope, frozenset({column}), c.Purpose.DURATION)
+    key = c.SampleKey(uuid7(), uuid7(), uuid7(), uuid7(), uuid7())
+    sample = c.Sample(column, key, scope.person, scope.person, 19)
+    active = True
+
+    def current(g: c.ToolGrant, f: c.Field, k: c.SampleKey) -> bool:
+        return active and (g, f, k) == (grant, column, key)
+
+    value = c.tool(scope, column, lambda *_: sample, grant=grant, current=current, expected=key)
+    assert value
+    assert value.amount == timedelta(minutes=19)
+    assert isinstance(value.origin, c.Measurement)
+    for altered in (
+        replace(value.origin, scope=replace(scope, generation=4)),
+        replace(value.origin, sample=replace(sample, definition=replace(column, field=uuid7()))),
+    ):
+        with pytest.raises(PermissionError):
+            replace(altered, current=lambda _: True).verify()
+    changed = replace(value, origin=replace(value.origin, sample=replace(sample, value=31)))
+    with pytest.raises(PermissionError):
+        c.distinct(scope, (changed,))
+    from collections.abc import Iterator
+
+    def supplied(item: c.Duration) -> Iterator[c.Duration]:
+        nonlocal active
+        yield item
+        active = False
+
+    with pytest.raises(PermissionError):
+        c.distinct(scope, supplied(value))
+    with pytest.raises(PermissionError):
+        _ = value.amount
+    with pytest.raises(PermissionError):
+        c.practice(scope, (value,))

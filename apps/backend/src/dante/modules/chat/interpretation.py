@@ -1,6 +1,7 @@
 """Join a settled, masked Home interpretation to the authorized domain owners."""
 
 from dataclasses import dataclass, replace
+from datetime import UTC
 from uuid import UUID
 
 from sqlalchemy import select
@@ -13,9 +14,16 @@ from dante.modules.intelligence.application.interpretation_profiles import Profi
 from dante.modules.intelligence.application.interpretation_routes import Projection
 from dante.modules.intelligence.application.turn_graph import prepare
 from dante.modules.intelligence.application.turn_policy import instance_request
-from dante.modules.memory import declarations
-from dante.modules.memory.admission import ActivityClaim, DirectPreference
+from dante.modules.memory import declarations, targets
+from dante.modules.memory.admission import (
+    ActivityClaim,
+    DirectPreference,
+    SeriesName,
+    activity_name,
+    series_name,
+)
 from dante.modules.memory.owner import apply_chat as apply
+from dante.modules.temporal.availability_guard import lock_roots
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -35,15 +43,44 @@ def fallback(language: str) -> str:
     )
 
 
-async def permitted(db: AsyncSession, owner: Owner, p: Projection) -> bool:
-    if p.profile is not Profile.MEMORY:
-        return True
-    if owner.memory_paused or (
+class StaleInterpretationError(Exception):
+    """Stop the turn without discarding the settled provider attempt."""
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Binding:
+    revision: UUID | None
+    generation: int
+    activities: frozenset[tuple[UUID, int]]
+    series: frozenset[tuple[str, UUID, UUID]]
+
+
+async def binding(db: AsyncSession, owner: Owner, p: Projection) -> Binding | None:
+    if p.profile is not Profile.MEMORY or owner.memory_paused:
+        return None
+    claim = ActivityClaim.from_source(p.native_intake())
+    if not claim or (
         any(x.role == "period" for x in p.pieces)
         and (await declarations.load(db, owner)).periods_blocked
     ):
-        return False
-    return ActivityClaim.from_source(p.native_intake()) is not None
+        return None
+    person = owner.self_person_ref
+    named = series_name(claim.title)
+    explicit = activity_name(claim.title)
+    # Lock for this transaction only. Never hold a Temporal lock over model I/O.
+    await lock_roots(db, person)
+    selected = [] if named else await targets.activities(db, person, explicit or claim.title)
+    series = (
+        []
+        if explicit or (not named and len(selected) != 1)
+        else await targets.matching(db, person, named or SeriesName(claim.title), p.turn.zone)
+    )
+    return Binding(
+        owner.memory_revision,
+        owner.memory_generation,
+        frozenset((a.activity_ref, a.profile_revision) for a in selected),
+        frozenset((s.kind, s.ref, s.state) for s in series),
+    )
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -51,7 +88,7 @@ class Pending:
     ctx: DanteContext
     projection: Projection
     digest: str
-    revision: UUID | None
+    subject: Binding | None
     cadence: int | None
     notices: bool
 
@@ -72,7 +109,7 @@ class Pending:
             or c.revision != t.revision + int(publish)
             or row.question != t.text
             or row.request_ref != t.request
-            or row.created_at != t.accepted
+            or row.created_at.astimezone(UTC) != t.accepted.astimezone(UTC)
             or c.account_ref != t.owner
             or row.request_language != t.locale
             or row.parent_ref != row.expected_head
@@ -88,11 +125,11 @@ class Pending:
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if (
-            not owner
-            or (p.profile is Profile.MEMORY and owner.memory_revision != self.revision)
-            or not await permitted(db, owner, p)
-        ):
+        if not owner or (p.profile is Profile.MEMORY) != (self.subject is not None):
+            return None
+        if self.subject != await binding(db, owner, p):
+            if publish:
+                raise StaleInterpretationError
             return None
         return owner
 

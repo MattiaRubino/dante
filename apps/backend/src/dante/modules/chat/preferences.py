@@ -6,7 +6,6 @@ from datetime import date, datetime, timedelta
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
@@ -50,13 +49,11 @@ from dante.modules.memory.rules import (
 from dante.modules.memory.rules import (
     expiry as expiry,
 )
-from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
-from dante.platform.database.titles import title_expression
 from dante.platform.time import local_day_utc_bounds
 
 from .adaptation import declared
@@ -512,17 +509,7 @@ async def preference(
         live = found[0]
     elif title:
         title = explicit_activity or title
-        matches = list(
-            await db.scalars(
-                select(Activity)
-                .where(
-                    Activity.self_person_ref == actor,
-                    Activity.retired_at.is_(None),
-                    title_expression(Activity.title) == title_expression(title),
-                )
-                .limit(2)
-            )
-        )
+        matches = await subjects.activities(db, actor, title)
         if len(matches) != 1:
             return say(
                 "Non trovo una sola attività con questo titolo. Indica il titolo esatto. Non ho modificato nulla.",

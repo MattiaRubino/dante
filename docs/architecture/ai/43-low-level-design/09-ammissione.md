@@ -119,6 +119,8 @@ Per le [dichiarazioni verificate](../../../workstreams/44-implementation-plan/re
 
 Nella [verifica di ingresso](../../../workstreams/44-implementation-plan/registro.md#ammissione-turno) controllare il turno ammesso prima di isolarne una direttiva. Ricostruire il testo da solo perderebbe la distinzione fra discorso riportato e dichiarazione diretta. La lingua della dichiarazione deve coincidere con quella registrata per quel turno. Una conferma successiva può avere la propria lingua. Vincolarla alla proposta ancora valida. Per una serie verificare anche la sessione dell’adozione. Se due proposte hanno identici atto, tipo e riferimenti letterali, cambiare un’etichetta locale o l’ordine dei riferimenti non le rende distinte. Rifiutare i duplicati, inclusa la ripetizione della stessa ancora nella stessa proposta.
 
+Nel percorso interpretato confrontare le [basi locali](../../../workstreams/44-implementation-plan/registro.md#fonti-ammissione) prima dell’invio e alla consegna. L’identità del bersaglio non si trasferisce a un nuovo oggetto con lo stesso titolo. Se la base è cambiata, fermare il turno. Prima dell’invio non nasce un tentativo. Dopo l’invio tenere distinta la ricevuta della spesa dall’effetto personale. Alla scadenza durante la scrittura annullare l’effetto e trattenere la risposta.
+
 <a id="c09-04"></a>
 
 ## C09-04 · Quando chiedere e come rispondere

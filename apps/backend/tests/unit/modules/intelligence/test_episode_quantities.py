@@ -448,6 +448,47 @@ def test_first_person_reporting_someone_else_does_not_establish_a_quantity(text:
     assert reported(CUT, claim.intake, claim, Unit("km", uuid7(), uuid7())) is None
 
 
+@pytest.mark.parametrize(
+    ("language", "source", "changed"),
+    [
+        ("it", "Oggi ho percorso 19 km", "Ieri ho percorso 19 km"),
+        ("en", "I walked 19 km", "I cycled 19 km"),
+        ("it", "Ho corso 19 km", "Ho corso 19 km"),
+        ("en", "I walked 19 km", "I walked 19 km"),
+    ],
+)
+def test_equal_amount_and_offsets_do_not_transfer_the_episode_link(
+    language: str,
+    source: str,
+    changed: str,
+) -> None:
+    unit = Unit("km", uuid7(), uuid7())
+    declared = proposal(language, source, "19 km", 51)
+    edited = proposal(
+        language, changed, "19 km", 51, act="declare" if source == changed else "report"
+    )
+    turn = replace(edited.intake, request=declared.intake.request, branch=declared.intake.branch)
+    first = reported(CUT, declared.intake, declared, unit)
+    later = reported(CUT, turn, replace(edited, intake=turn), unit)
+    assert first
+    assert later
+    assert first.origin == later.origin
+    assert first.amount == later.amount
+    witness = Reading(CUT, Ref(uuid7(), uuid7()), first.amount, unit, uuid7())
+    linked = corroborate(first, witness, authorized=lambda *_: True)
+    changed_link = replace(linked, statement=later.statement)
+    result = reconcile(
+        CUT,
+        (witness, changed_link),
+        unit,
+        expected=frozenset({witness.origin, linked.origin}),
+        current=CUT.__eq__,
+        limit=2,
+    )
+    assert result.pending == {first.origin}
+    assert result.confirmed == witness.amount
+
+
 def test_report_cannot_substitute_equal_looking_source_metadata() -> None:
     from typing import Any
     from zoneinfo import ZoneInfo
@@ -461,7 +502,33 @@ def test_report_cannot_substitute_equal_looking_source_metadata() -> None:
         claim.intake, accepted=datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo("Europe/Rome"))
     )
     claim = replace(claim, intake=turn)
-    assert reported(CUT, turn, claim, unit)
+    first_hour = reported(CUT, turn, claim, unit)
+    assert first_hour
+    assert first_hour.statement
+    later = replace(turn, accepted=turn.accepted.replace(fold=1))
+    second_hour = reported(CUT, later, replace(claim, intake=later), unit)
+    assert second_hour
+    assert second_hour.statement
+    assert second_hour.statement.accepted != first_hour.statement.accepted
+    native_row = Reading(
+        CUT, Ref(uuid7(), uuid7()), first_hour.amount, unit, uuid7(), observation=uuid7()
+    )
+    link = corroborate(first_hour, native_row, authorized=lambda *_: True)
+    for info, observation in (
+        (second_hour.statement, native_row.observation),
+        (replace(first_hour.statement, anchors=()), native_row.observation),
+        (first_hour.statement, uuid7()),
+    ):
+        result = reconcile(
+            CUT,
+            (replace(link, statement=info), replace(native_row, observation=observation)),
+            unit,
+            expected=frozenset({link.origin, native_row.origin}),
+            current=CUT.__eq__,
+            limit=2,
+        )
+        assert result.pending == {link.origin}
+        assert result.confirmed == first_hour.amount
     for altered in (
         replace(turn, accepted=turn.accepted.replace(fold=1)),
         replace(turn, segments=(replace(first, start=False), *rest)),
@@ -469,3 +536,63 @@ def test_report_cannot_substitute_equal_looking_source_metadata() -> None:
     ):
         assert reported(CUT, turn, replace(claim, intake=altered), unit) is None
     assert reported(CUT, turn, replace(claim, profile=raw_profile), unit) is None
+
+
+def test_episode_confirmation_expires_independently_of_the_native_reading() -> None:
+    unit = Unit("units", uuid7(), uuid7())
+    original = Reading(CUT, Ref(uuid7(), uuid7()), Fraction(13), unit, uuid7())
+    claim = Reading(CUT, Ref(uuid7(), uuid7()), original.amount, unit, None)
+    checks = []
+    permitted = True
+
+    def allowed(c: Cut, a: Ref, b: Ref) -> bool:
+        checks.append((c, a, b))
+        return permitted and (c, a, b) == (CUT, claim.origin, original.origin)
+
+    linked = corroborate(claim, original, authorized=allowed)
+
+    def read(pair: Reading, witness: Reading = original) -> Summary:
+        return reconcile(
+            CUT,
+            (pair, witness, pair),
+            unit,
+            expected=frozenset({pair.origin, witness.origin}),
+            current=CUT.__eq__,
+            limit=3,
+        )
+
+    assert read(linked).complete
+    permitted = False
+    denied = read(linked)
+    assert not denied.complete
+    assert denied.pending == {claim.origin}
+    assert denied.confirmed == original.amount
+    assert denied.evidence == {(original.episode, original.origin)}
+    for changed in (replace(unit, scale=Fraction(2)), replace(unit, dimension=uuid7())):
+        assert read(replace(linked, unit=changed)) == denied
+    permitted = True
+    assert not read(replace(claim, episode=original.episode, corroborates=original.origin)).complete
+    assert not read(replace(linked, origin=Ref(uuid7(), uuid7()))).complete
+    moved = replace(original, episode=uuid7())
+    assert not read(replace(linked, episode=moved.episode), moved).complete
+    assert set(checks) == {(CUT, claim.origin, original.origin)}
+    changes = iter((True, True, False))
+    interrupted = corroborate(claim, original, authorized=lambda *_: next(changes))
+    with pytest.raises(PermissionError):
+        read(interrupted)
+
+
+def test_partial_authority_or_mutable_inventory_cannot_license_a_measurement() -> None:
+    from typing import Any
+
+    truthy: Any = 1
+    unit = Unit("kg", uuid7(), uuid7())
+    sample = Reading(CUT, Ref(uuid7(), uuid7()), Fraction(4), unit, uuid7())
+    text = Reading(CUT, Ref(uuid7(), uuid7()), sample.amount, unit, None)
+    with pytest.raises(PermissionError):
+        corroborate(text, sample, authorized=lambda *_: truthy)
+    refs: Any = {sample.origin}
+    with pytest.raises(ValueError, match="invalid inventory"):
+        reconcile(CUT, (sample,), unit, expected=refs, current=CUT.__eq__, limit=1)
+    with pytest.raises(PermissionError):
+        reconcile(CUT, (sample,), unit, expected=frozenset(refs), current=lambda _: truthy, limit=1)

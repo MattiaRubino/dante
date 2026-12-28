@@ -695,6 +695,103 @@ def test_provider_accounting_and_restart(
     asyncio.run(run())
 
 
+@pytest.mark.asyncio
+async def test_recovery_skips_locked_work_without_losing_it_or_replaying_a_late_answer(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy import event
+
+    principal = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    calls: list[ChatRequest] = []
+    waiting, release = asyncio.Event(), asyncio.Event()
+
+    async def transport(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet)
+        waiting.set()
+        await release.wait()
+        usage = ProviderUsageEvidence(
+            ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+        )
+        return ChatResponse("16:04", "stop", usage)
+
+    monkeypatch.setattr(home, "exchange", transport)
+    jobs: list[Job] = []
+    task = None
+    try:
+        for actor in [principal, *(_principal(migrated_database, monkeypatch) for _ in range(4))]:
+            query = ChatSend(id=uuid4(), request=uuid4(), question="Test")
+            async with factory.begin() as db:
+                _, job = await admit(db, actor, query, 3600)
+                assert job
+                jobs.append(job)
+        task = asyncio.create_task(complete(factory, jobs[-1]))
+        await asyncio.wait_for(waiting.wait(), 5)
+
+        class FutureClock:
+            @staticmethod
+            def now(zone: object) -> datetime:
+                return datetime.now(UTC) + timedelta(minutes=3)
+
+        reads: list[str] = []
+
+        def capture(state: Any) -> None:
+            if state.is_select:
+                reads.append(str(state.statement))
+
+        with monkeypatch.context() as patch:
+            patch.setattr(ledger, "datetime", FutureClock)
+            async with factory.begin() as held:
+                await ledger.locked_turn(held, jobs[0])
+                async with factory.begin() as db:
+                    await recover(db, uuid7())
+                    event.listen(db.sync_session, "do_orm_execute", capture)
+                    await recover(db)
+                async with factory.begin() as db:
+                    states = dict(
+                        (await db.execute(select(Turn.turn_ref, Turn.status))).tuples().all()
+                    )
+                    assert [states[j.turn] for j in jobs] == [
+                        "running",
+                        "failed",
+                        "failed",
+                        "failed",
+                        "unknown",
+                    ]
+            async with factory.begin() as db:
+                await recover(db, principal.account_ref)
+            async with factory.begin() as db:
+                await recover(db)
+                first = await db.get(Turn, jobs[0].turn)
+                assert first
+                assert first.status == "failed"
+                assert first.charge == 0
+        release.set()
+        await task
+        for item in jobs:
+            await complete(factory, item)
+        async with factory.begin() as db:
+            last = await db.get(Turn, jobs[-1].turn)
+            assert last
+            assert last.status == "unknown"
+            assert last.answer is None
+            (settled,) = await attempts(db, last)
+            assert settled.outcome == "completed"
+            assert last.charge == settled.charge > 0
+        assert len(calls) == 1
+        assert len(reads) == 2
+        assert all(
+            "chat_turn.question" not in sql and "chat_turn.answer" not in sql for sql in reads
+        )
+    finally:
+        release.set()
+        if task and not task.done():
+            await task
+        await runtime.dispose()
+
+
 def test_paired_home_and_laboratory(
     migrated_database: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

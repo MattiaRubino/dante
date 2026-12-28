@@ -43,6 +43,8 @@ Riferimenti a fonti non tipizzate, scopi sconosciuti, payload non finiti, duplic
 
 Per i [contributi della chat](../../../workstreams/44-implementation-plan/registro.md#fonti-e-usi) la base di lavoro lega persona, account, generazione, operazione, conversazione, turno, richiesta, revisione, istante accettato, lingua e zona. Ricostruire gli intervalli sul testo della parte autorizzata. Confrontare riferimenti, posizioni, modalità e revisione. Mantenere separati i controlli sulla testa del ramo e sul soggetto risolto dal proprietario. Per le misure native ricavare identità, stadio e uso massimo dalla fonte verificata.
 
+Per le quantità dichiarate legare la lettura alla richiesta, al ramo, alla revisione, all’istante UTC, al fuso, alla lingua, al tipo di dichiarazione, all’atto e alle posizioni dei ruoli originali. Confrontare anche il contenuto esatto tramite impronta transitoria, senza registrarla nei log né usarla come permesso. La stessa quantità alle stesse posizioni può riguardare un’altra data o azione. Conservare separatamente il riferimento nativo dell’osservazione, l’obiettivo e la valutazione. Una conferma riguarda la coppia esatta di letture nello stesso perimetro. Il titolare la ricontrolla al calcolo e prima del rilascio. Se manca all’ingresso, la dichiarazione resta irrisolta e la misura indipendente può ancora valere. Se viene meno durante il calcolo, scartare il risultato composto. Per le durate ricontrollare il produttore anche dopo aver raccolto le righe e quando si consuma il valore.
+
 <a id="k03"></a>
 
 ## K03 · Proposta e scrittura

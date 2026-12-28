@@ -29,6 +29,8 @@ Distinguere quattro orologi. La **validità** dice quando il significato si appl
 
 Per il percorso [C07–C09](../../ai/43-low-level-design/regia-modelli.md#profili) distinguere il documento del modello, la dichiarazione della persona e l’adozione. Solo una preferenza diretta di durata o fascia interamente riconciliata con la fonte può passare al controllo della regola di attività. Verificare anche la revisione all’ammissione e alla pubblicazione, l’attività univoca, i blocchi di gruppo, il tentativo concluso e la corrispondenza di ogni campo. La rappresentazione normalizzata serve solo alla verifica locale. La fonte resta il messaggio originale. Nessuna promozione da una citazione, un comando di eliminazione, una supposizione o un documento che cambia l’atto dichiarativo.
 
+Vincolare la preferenza alla revisione e generazione del proprietario, all’attività e alla sua revisione o al tipo e stato materiale della serie. Consultare solo gli spazi dei nomi compatibili con la dichiarazione. Il controllo si ripete sotto il blocco del titolare prima dell’effetto. Il modello non riceve i riferimenti locali. Liberare i blocchi prima della chiamata remota.
+
 La registrazione della spesa sopravvive al rifiuto della proposta. L’adozione della preferenza e il suo esito sono atomici. Una volta adottata la voce vale [D1](02-postgresql.md#d1), anche se il turno di origine viene eliminato. Il percorso non trasferisce dati sanitari e non estende le famiglie ammesse.
 
 ### Dichiarazioni di orario personale

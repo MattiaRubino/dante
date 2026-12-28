@@ -740,6 +740,24 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 "withdraw-during-en",
                 "withdraw-returned-en",
                 "race",
+                "rebound-before",
+                "rebound-before-en",
+                "rebound-during",
+                "rebound-during-en",
+                "rebound-returned",
+                "rebound-returned-en",
+                "competitor",
+                "competitor-en",
+                "unrelated",
+                "unrelated-en",
+                "renewed",
+                "renewed-en",
+                "appeared",
+                "appeared-en",
+                "generation",
+                "generation-en",
+                "expired-owner",
+                "expired-owner-en",
                 "missing",
                 "revoked",
                 "disabled",
@@ -1217,11 +1235,58 @@ async def test_structured_delivery(
         panel = Mock(idle=3600, cadence=AsyncMock(return_value=15))
         monkeypatch.setattr(chat_api, "for_owner", lambda *_: panel)
     blocked = case.startswith("withdraw-")
+    changed_subject = case.startswith("rebound-") or case in {
+        "competitor",
+        "renewed",
+        "appeared",
+        "generation",
+        "expired-owner",
+    }
     withdrawals: list[MemoryPage] = []
 
     async def revoke() -> None:
         assert not withdrawals
         assert not live
+        if changed_subject or case == "unrelated":
+            with scene.admin() as conn:
+                if case.startswith("rebound-"):
+                    assert (
+                        conn.execute(
+                            "UPDATE dante.activity_intention SET retired_at=now(), "
+                            "retired_operation_id='retire', profile_revision=profile_revision+1 WHERE activity_ref=%s",
+                            (target,),
+                        ).rowcount
+                        == 1
+                    )
+                if case == "generation":
+                    assert (
+                        conn.execute(
+                            "UPDATE dante.account_application_context SET memory_generation=memory_generation+1 "
+                            "WHERE self_person_ref=%s",
+                            (scene.ctx.self_person_ref,),
+                        ).rowcount
+                        == 1
+                    )
+                elif case == "renewed":
+                    assert (
+                        conn.execute(
+                            "UPDATE dante.activity_intention SET profile_revision=profile_revision+1 WHERE activity_ref=%s",
+                            (target,),
+                        ).rowcount
+                        == 1
+                    )
+                else:
+                    other_target = uuid7()
+                    conn.execute("INSERT INTO dante.activity VALUES (%s)", (other_target,))
+                    conn.execute(
+                        "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,%s,now())",
+                        (
+                            other_target,
+                            scene.ctx.self_person_ref,
+                            "Pittura" if case == "unrelated" else "Ceramica",
+                        ),
+                    )
+            return
         updated = await group_control(other, before, DeclarationControl(operation="BLOCK_PERIODS"))
         if case == "withdraw-returned":
             # Restoring the same permission must not renew an old calculation.
@@ -1231,7 +1296,7 @@ async def test_structured_delivery(
             assert updated.revision != before.revision
         withdrawals.append(updated)
 
-    if case == "withdraw-before":
+    if case in {"withdraw-before", "rebound-before"}:
         from dante.modules.intelligence.contracts.model_access import ProviderInvocationRequest
 
         claim = Ledger.claim
@@ -1241,7 +1306,7 @@ async def test_structured_delivery(
             return await claim(ledger, request)
 
         monkeypatch.setattr(Ledger, "claim", withdraw_at_claim)
-    if case == "withdraw-returned":
+    if case in {"withdraw-returned", "rebound-returned"}:
         from dante.modules.intelligence.application.dialogue import Answer
 
         execute = service.execute
@@ -1561,6 +1626,24 @@ async def test_structured_delivery(
             return response.model_copy(update={"applied": uuid7()})
 
         monkeypatch.setattr(owner, "apply", crossed)
+    if case == "expired-owner":
+        from datetime import UTC, datetime, timedelta
+        from typing import Any
+        from unittest.mock import Mock
+
+        from dante.modules.chat import interpretation
+        from dante.modules.chat import ledger as attempt_ledger
+        from dante.modules.memory.owner import apply
+
+        async def late_owner(*args: Any, **kwargs: Any) -> None:
+            nonlocal rolled_back
+            await apply(*args, **kwargs)
+            rolled_back = True
+            clock = Mock(wraps=datetime)
+            clock.now.return_value = datetime.now(UTC) + timedelta(days=1)
+            monkeypatch.setattr(attempt_ledger, "datetime", clock)
+
+        monkeypatch.setattr(interpretation, "apply", late_owner)
     if case == "rollback":
         from typing import Any
 
@@ -1584,7 +1667,7 @@ async def test_structured_delivery(
         async with scene.factory.begin() as db:
             days = [await personal_day(db, scene.ctx, d) for d in (DAY, NEXT)]
     target = uuid7()
-    if kind is Profile.MEMORY:
+    if kind is Profile.MEMORY and case != "appeared":
         with scene.admin() as conn:
             conn.execute("INSERT INTO dante.activity VALUES (%s)", (target,))
             conn.execute(
@@ -1687,6 +1770,15 @@ async def test_structured_delivery(
                 change_limits(routes._LIMITS, timeout_ms=routes._LIMITS.timeout_ms + 1),
             )
         if case == "withdraw-during":
+            await revoke()
+        if case in {
+            "rebound-during",
+            "competitor",
+            "renewed",
+            "unrelated",
+            "appeared",
+            "generation",
+        }:
             await revoke()
         if case == "race":
             await exchange_turn(other, message("Per Ceramica preferisco 25 minuti"))
@@ -1895,12 +1987,12 @@ async def test_structured_delivery(
                 if kind is Profile.MOVE:
                     assert days == [await personal_day(db, scene.ctx, d) for d in (DAY, NEXT)]
             return
-        if case == "race" or blocked:
+        if case == "race" or blocked or changed_subject:
             replay = await client.post("chat/send", json=cmd.model_dump(mode="json"))
             assert replay.status_code == 200
             receipt = ChatReceipt.model_validate(replay.json())
             assert receipt.state == "stopped"
-            if blocked:
+            if blocked or changed_subject:
                 assert not receipt.timeline_changed
                 assert "X-Dante-Chat-Sync" not in replay.headers
                 for viewer in (client, other):
@@ -1962,7 +2054,27 @@ async def test_structured_delivery(
                 "other-receipt": Signal.P2_CONFLICT,
             }
             check_diagnostics(metered=bool(attempts))
-            assert signals == [Signal.P2_STALE if blocked else expected.get(case, Signal.P2_MATCH)]
+            assert signals == [
+                Signal.P2_STALE
+                if blocked or changed_subject
+                else expected.get(case, Signal.P2_MATCH)
+            ]
+            if changed_subject:
+                if case == "generation":
+                    assert after.generation == before.generation + 1
+                    assert after.revision == before.revision
+                    before = before.model_copy(update={"generation": after.generation})
+                assert rolled_back == (case == "expired-owner")
+                assert after == before
+                assert row.answer is None
+                assert not await db.scalar(
+                    select(MemoryReceiptRow).where(MemoryReceiptRow.request_ref == cmd.request)
+                )
+                if case == "rebound-before":
+                    assert not packets
+                    assert not attempts
+                    assert not row.charge
+                    return
             if blocked:
                 assert withdrawals == [after]
                 assert not after.entries
@@ -1998,7 +2110,7 @@ async def test_structured_delivery(
             assert attempt.outcome == "completed"
             assert attempt.route == manifest.digest
             assert attempt.charge > 0
-            if blocked:
+            if blocked or changed_subject:
                 assert row.charge == attempt.charge
                 return
             if live:
@@ -2132,7 +2244,7 @@ async def test_structured_delivery(
                 } == wanted
                 assert after.generation == before.generation + 1
                 assert not row.timeline_action
-            elif case in {"memory", "revision", "free"} or scoped:
+            elif case in {"memory", "revision", "free", "unrelated"} or scoped:
                 assert after.entries, answer
                 (entry,) = after.entries
                 assert entry.target == target

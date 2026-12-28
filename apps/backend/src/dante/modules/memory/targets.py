@@ -6,13 +6,14 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute, aliased
+from sqlalchemy.orm import InstrumentedAttribute, aliased, load_only
 
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
+from dante.platform.database.titles import title_expression
 
 from .admission import SeriesName
 from .rules import FieldChange, SeriesKind
@@ -115,6 +116,23 @@ async def versions(
         },
     )
     return tuple((row.ref, row.material_state_ref) for row in rows)
+
+
+async def activities(db: AsyncSession, person: UUID, title: str) -> list[Activity]:
+    """Resolve a local title up to ambiguity, reading only the subject basis."""
+    return list(
+        await db.scalars(
+            select(Activity)
+            .options(load_only(Activity.activity_ref, Activity.title, Activity.profile_revision))
+            .where(
+                Activity.self_person_ref == person,
+                Activity.retired_at.is_(None),
+                title_expression(Activity.title) == title_expression(title),
+            )
+            .execution_options(populate_existing=True)
+            .limit(2)
+        )
+    )
 
 
 async def matching(

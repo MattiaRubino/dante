@@ -892,7 +892,12 @@ async def admit(
             and (projection := project_interpretation(intake))
         ):
             destination = gateway.qualified(projection.profile, q.language)
-            if destination and await interpretation.permitted(db, owner, projection):
+            subject_basis = (
+                await interpretation.binding(db, owner, projection) if destination else None
+            )
+            if destination and (
+                projection.profile is not Profile.MEMORY or subject_basis is not None
+            ):
                 try:
                     masked_payload = projection.payload(destination.digest)
                 except ProposalError:
@@ -903,7 +908,7 @@ async def admit(
                     view,
                     projection,
                     destination.digest,
-                    owner.memory_revision,
+                    subject_basis,
                     watch_cadence,
                     notices_available,
                 )
@@ -1599,7 +1604,8 @@ async def complete(factory: Factory, job: Job) -> None:
         row.finished_at = datetime.now(UTC)
         c.revision += 1
         if (
-            not job.matches(row)
+            ledger.stale
+            or not job.matches(row)
             or not await authorized(db, job)
             or not job.plan.verified()
             or not await unchanged(db, c.chat_ref, job.plan.stamps, job.plan.cut)
@@ -1646,6 +1652,17 @@ async def complete(factory: Factory, job: Job) -> None:
                             job.plan.turn.text,
                             answer.text,
                         )
+                        if reconciled:
+                            await db.flush()
+                            # The owner may advance its own revision. Recheck the
+                            # exclusive publication deadline, not the pre-write snapshot.
+                            if not ledger.publishable(answer.attempt):
+                                raise interpretation.StaleInterpretationError
+                except interpretation.StaleInterpretationError:
+                    record(Signal.P2_STALE)
+                    row.status = "stopped"
+                    row.answer = None
+                    row.read_zone = None
                 except ProposalError:
                     record(Signal.P2_INVALID)
                 except ValueError, MemoryConflictError, ProblemError, SQLAlchemyError:

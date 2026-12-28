@@ -140,6 +140,8 @@ La regia H06/H07 propone segmenti con riferimento al turno originale, posizione 
 
 Se il modello ha formulato una domanda «Hai completato 5 km?» e la risposta è «sì», legare il gesto alla domanda e all’episodio. Non usare il 5 generato come prova autonoma. Se la proposta è cambiata, non registrare i chilometri senza un riferimento attuale. Se la persona nega il suggerimento, non trasformare il rifiuto in una preferenza contraria.
 
+Una preferenza interpretata conserva localmente l’identità e la versione degli oggetti plausibili al momento dell’ammissione. Ripetere la risoluzione prima di inviare la vista e prima dell’adozione, includendo i casi di assenza e ambiguità. Un omonimo successivo non eredita la frase. Un cambiamento estraneo non annulla la richiesta. Una dichiarazione quantitativa può confermare una registrazione ammessa, senza modificare il totale o riempire una parte assente.
+
 ## K17 · Ingresso dalla Timeline
 
 Nel [caso verificato](../../../workstreams/44-implementation-plan/registro.md#misure-e-prove) la stessa sessione su più pagine conta una volta. La parte distinta conta anche quando è interamente inclusa nella principale. La prova personale di presenza deve riferirsi al soggetto e alla versione corrente dell’evento realizzato. Finché il produttore di presenza è assente, la durata personale resta ignota. Una rilevazione di obiettivo conserva il proprio criterio anche quando si simula una soglia diversa.

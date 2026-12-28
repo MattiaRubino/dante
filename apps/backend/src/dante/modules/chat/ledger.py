@@ -12,7 +12,7 @@ from uuid import UUID
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import undefer
+from sqlalchemy.orm import load_only, undefer
 
 from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
@@ -121,7 +121,11 @@ async def authorized(db: AsyncSession, job: Job) -> bool:
         and current.session == job.interactive.session
         and current.sources == job.interactive.sources
         and datetime.now(UTC)
-        < min(current.valid_until.astimezone(UTC), job.interactive.valid_until.astimezone(UTC))
+        < min(
+            access.expires.astimezone(UTC),
+            current.valid_until.astimezone(UTC),
+            job.interactive.valid_until.astimezone(UTC),
+        )
     )
 
 
@@ -197,12 +201,18 @@ class Ledger:
         self.factory = factory
         self.job = job
         self.claimed: list[UUID] = []
+        self.stale = False
         self.interpretation_view: View | None = None
         self.projections: dict[UUID, Projection] = {}
         self.manifests: dict[UUID, ContextManifest] = {}
 
     def publishable(self, attempt: UUID | None) -> bool:
         if not attempt or not self.claimed or attempt != self.claimed[-1]:
+            return False
+        now = datetime.now(UTC)
+        if now >= self.job.dispatch.expires or (
+            self.job.interactive and now >= self.job.interactive.valid_until
+        ):
             return False
         view = self.projections.get(attempt)
         receipt = self.manifests.get(attempt)
@@ -211,7 +221,7 @@ class Ledger:
             and receipt is not None
             and view.composition == self.job.plan.composition
             and view.context.consumer_id in self.job.plan.access.allowed_routes
-            and view.confirms(attempt, receipt, datetime.now(UTC))
+            and view.confirms(attempt, receipt, now)
         )
 
     async def claim(self, request: ProviderInvocationRequest) -> bool:
@@ -283,6 +293,7 @@ class Ledger:
                 )
                 or not await unchanged(db, c.chat_ref, job.plan.stamps, job.plan.cut)
             ):
+                self.stale = True
                 record(Signal.STALE)
                 return False
             entries = await attempts(db, row)
@@ -504,6 +515,11 @@ async def recover(db: AsyncSession, owner: UUID | None = None) -> None:
     )
     query = (
         select(Conversation, Turn)
+        .options(
+            load_only(Conversation.chat_ref, Conversation.revision),
+            load_only(Turn.turn_ref, Turn.status, Turn.request_language),
+        )
+        .execution_options(populate_existing=True)
         .join(Turn, Turn.chat_ref == Conversation.chat_ref)
         .where(
             Turn.created_at < stale,
@@ -512,8 +528,38 @@ async def recover(db: AsyncSession, owner: UUID | None = None) -> None:
     )
     if owner:
         query = query.where(Conversation.account_ref == owner)
-    for c, row in await db.execute(query.limit(100).with_for_update(skip_locked=True)):
-        entries = await attempts(db, row)
+    batch = (
+        await db.execute(
+            query.order_by(Turn.created_at, Turn.turn_ref)
+            .limit(100)
+            .with_for_update(skip_locked=True)
+        )
+    ).all()
+    if not batch:
+        return
+    # Dispatch and settlement take the same turn lock. Read only the
+    # billing fields for those turns, never prompts or answer bodies.
+    grouped: dict[UUID, list[Attempt]] = {row.turn_ref: [] for _, row in batch}
+    for entry in await db.scalars(
+        select(Attempt)
+        .where(Attempt.turn_ref.in_(tuple(grouped)))
+        .options(
+            load_only(
+                Attempt.turn_ref,
+                Attempt.outcome,
+                Attempt.charge,
+                Attempt.reserved,
+                Attempt.input_tokens,
+                Attempt.output_tokens,
+                Attempt.reasoning_tokens,
+                Attempt.cached_tokens,
+            )
+        )
+        .execution_options(populate_existing=True)
+    ):
+        grouped[entry.turn_ref].append(entry)
+    for c, row in batch:
+        entries = grouped[row.turn_ref]
         for a in entries:
             if a.outcome == "dispatching":
                 a.outcome = "unknown"

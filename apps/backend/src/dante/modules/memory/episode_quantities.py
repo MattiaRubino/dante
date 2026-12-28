@@ -7,7 +7,9 @@ observation. Episode bindings and native revisions come only from the owner.
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from fractions import Fraction
+from hashlib import sha256
 from uuid import UUID
 
 from dante.modules.intelligence.application.interpretation import Candidate
@@ -25,6 +27,22 @@ from .source_identity import Cut
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class Statement:
+    """Original, non-textual coordinates of a report within a single request."""
+
+    branch: UUID
+    request: UUID
+    revision: int
+    accepted: datetime
+    zone: str
+    locale: str
+    kind: str
+    act: str
+    source_digest: bytes
+    anchors: tuple[tuple[str, str, int, int], ...]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class Reading:
     cut: Cut
     origin: Ref
@@ -33,8 +51,28 @@ class Reading:
     episode: UUID | None
     corroborates: Ref | None = None
     part: UUID | None = None
+    observation: UUID | None = None
+    statement: Statement | None = None
+    confirmation: Confirmation | None = None
 
     def __post_init__(self) -> None:
+        if (
+            not isinstance(self.cut, Cut)
+            or not isinstance(self.origin, Ref)
+            or not isinstance(self.unit, Unit)
+            or (self.corroborates is not None and not isinstance(self.corroborates, Ref))
+            or (
+                self.observation is not None
+                and (
+                    not isinstance(self.observation, UUID)
+                    or self.episode is None
+                    or self.statement is not None
+                )
+            )
+            or (self.statement is not None and not isinstance(self.statement, Statement))
+            or (self.confirmation is not None and not isinstance(self.confirmation, Confirmation))
+        ):
+            raise ValueError("invalid origin")
         if not isinstance(self.amount, Fraction) or (
             self.episode is not None and not isinstance(self.episode, UUID)
         ):
@@ -43,13 +81,35 @@ class Reading:
             raise ValueError("unbound part")
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class Confirmation:
+    """Private, task-local link. Never persist the owner callback or the projection."""
+
+    claim: Reading
+    witness: Reading
+    authorized: Callable[[Cut, Ref, Ref], bool]
+
+    def current(self) -> bool:
+        return self.authorized(self.claim.cut, self.claim.origin, self.witness.origin) is True
+
+    def binds(self, row: Reading, owner: Reading) -> bool:
+        return self.witness == owner and self.claim == replace(
+            row, episode=None, part=None, corroborates=None, confirmation=None
+        )
+
+
 def native(cut: Cut, result: ObjectiveQuantity) -> Reading:
     if result.scope != cut.scope or not cut.complete:
         raise PermissionError("unrelated observation")
     if not result.complete:
         raise ValueError("incomplete observation")
     return Reading(
-        cut, Ref(result.objective, result.evaluation), result.amount, result.unit, result.subject
+        cut,
+        Ref(result.objective, result.evaluation),
+        result.amount,
+        result.unit,
+        result.subject,
+        observation=result.observation,
     )
 
 
@@ -178,6 +238,20 @@ def reported(cut: Cut, turn: Intake, candidate: Candidate, unit: Unit) -> Readin
         Fraction(number.replace(",", ".")),
         unit,
         None,
+        statement=Statement(
+            turn.branch,
+            turn.request,
+            turn.revision,
+            turn.accepted.astimezone(UTC),
+            turn.zone,
+            turn.locale,
+            kind,
+            act,
+            # Same offsets and amount can describe a different day or action.
+            # Equality evidence for this task only, never a permission or a log key.
+            sha256(turn.text.encode()).digest(),
+            tuple(sorted((a.segment, a.role, a.start, len(a.quote)) for a in candidate.anchors)),
+        ),
     )
 
 
@@ -209,13 +283,16 @@ def reconcile(
     An empty partition is never evidence of a zero. Without an attested
     partition, even a plausible subtotal cannot become a final measurement.
     """
-    if not cut.complete or not current(cut):
+    if not cut.complete or current(cut) is not True:
         raise PermissionError("quantity unavailable")
     if (
         type(limit) is not int
+        or not isinstance(expected, frozenset)
         or len(expected) > limit
+        or not all(isinstance(r, Ref) for r in expected)
         or not isinstance(partitions, frozenset)
         or len(partitions) > limit
+        or not all(isinstance(p, Observation) for p in partitions)
         or len({r.record for r in expected}) != len(expected)
     ):
         raise ValueError("invalid inventory")
@@ -241,24 +318,45 @@ def reconcile(
                 raise ValueError("conflicting revision")
             continue
         by_origin[row.origin] = row
-        if row.unit.dimension != target.dimension:
-            raise ValueError("incompatible measurement")
-        unit = row.unit
-        if conversions.setdefault((unit.code, unit.version), unit.scale) != unit.scale:
-            raise ValueError("conflicting conversion")
     if by_origin.keys() != expected:
         raise ValueError("incomplete inventory")
+    active_links: list[Confirmation] = []
     for row in by_origin.values():
-        if row.corroborates is not None:
-            owner = by_origin.get(row.corroborates)
+        if (
+            row.corroborates is not None
+            or row.confirmation is not None
+            or row.statement is not None
+        ):
+            owner = by_origin.get(row.corroborates) if row.corroborates is not None else None
             if (
                 owner is None
                 or owner.episode != row.episode
                 or owner.part != row.part
                 or owner.corroborates is not None
+                or owner.confirmation is not None
+                or row.confirmation is None
+                or not row.confirmation.binds(row, owner)
+                or not row.confirmation.current()
             ):
                 pending.add(row.origin)
                 continue
+            active_links.append(row.confirmation)
+        # A detached link cannot redefine a producer unit or veto a valid reading.
+        if row.unit.dimension != target.dimension:
+            raise ValueError("incompatible measurement")
+        unit = row.unit
+        if conversions.setdefault((unit.code, unit.version), unit.scale) != unit.scale:
+            raise ValueError("conflicting conversion")
+        if row.confirmation is not None:
+            # The witness alone supplies the quantity. A link can add
+            # provenance but never fill a missing part or vote twice.
+            if row.episode is None or (
+                row.part is not None and Observation(row.episode, row.part) not in partitions
+            ):
+                pending.add(row.origin)
+            else:
+                sources.add((row.episode, row.origin))
+            continue
         if row.episode is None:
             pending.add(row.origin)
             continue
@@ -290,7 +388,7 @@ def reconcile(
         frozenset(pending),
         frozenset(k for k, n in missing.items() if n),
     )
-    if not current(cut):
+    if any(not link.current() for link in active_links) or current(cut) is not True:
         raise PermissionError("quantity unavailable")
     return result
 
@@ -307,7 +405,10 @@ def corroborate(
         or claim.cut != observation.cut
         or claim.origin.record == observation.origin.record
         or not claim.cut.complete
-        or not authorized(claim.cut, claim.origin, observation.origin)
+        or claim.confirmation is not None
+        or observation.confirmation is not None
+        or observation.statement is not None
+        or authorized(claim.cut, claim.origin, observation.origin) is not True
     ):
         raise PermissionError("missing episode confirmation")
     if (claim.unit.code, claim.unit.version) == (
@@ -321,5 +422,9 @@ def corroborate(
     ):
         raise ValueError("conflicting episode")
     return replace(
-        claim, episode=observation.episode, part=observation.part, corroborates=observation.origin
+        claim,
+        episode=observation.episode,
+        part=observation.part,
+        corroborates=observation.origin,
+        confirmation=Confirmation(claim, observation, authorized),
     )
