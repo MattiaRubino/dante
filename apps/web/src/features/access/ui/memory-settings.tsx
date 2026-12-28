@@ -215,6 +215,18 @@ function MemoryView({
       basis.generation !== page.generation ||
       basis.zone !== page.zone ||
       basis.week_end !== page.week_end ||
+      (draft?.kind === 'adopt' &&
+        (page.paused ||
+          page.declarations?.periods_blocked ||
+          page.declarations?.periods_rejected ||
+          !page.deductions?.some(
+            (d) =>
+              d.basis === draft.offer.basis &&
+              d.target === draft.offer.target &&
+              d.name === draft.offer.name &&
+              d.period === draft.offer.period &&
+              d.count === draft.offer.count,
+          ))) ||
       (draft &&
         'entry' in draft &&
         !query.data?.pages.some((p) =>
@@ -475,6 +487,9 @@ function MemoryView({
       .map((n) => String(n).padStart(2, '0'))
       .join(':');
   if (stale && !saving) {
+    // A withdrawn estimate must not become confirmable again if a later
+    // refresh happens to restore the previous projection.
+    if (draft?.kind === 'adopt' && !rejected) setRejected(true);
     const current =
       basis.zone === page.zone && basis.week_end === page.week_end
         ? currentForReview(draft, page, entries)
@@ -523,9 +538,7 @@ function MemoryView({
   }
   if (draft?.kind === 'adopt') {
     const { offer } = draft;
-    const current =
-      page.deductions?.some((d) => d.basis === offer.basis) &&
-      basis?.revision === page.revision;
+    const current = !!basis && !stale;
     return (
       <form
         ref={review}

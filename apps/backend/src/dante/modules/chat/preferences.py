@@ -296,7 +296,9 @@ async def preference(
         if inference:
             if parent.read_zone != ctx.effective_zone_id:
                 return say("Questa proposta non è più valida.", "This proposal is no longer valid.")
-            offers = await period_choices.suggestions(db, owner, now, ctx.effective_zone_id)
+            offers = await period_choices.suggestions(
+                db, owner, now, ctx.effective_zone_id, target=parent.proposal_activity_ref
+            )
             offer = next(
                 (
                     x
@@ -716,7 +718,9 @@ async def preference(
             )
         )
     ):
-        offers = await period_choices.suggestions(db, owner, now, ctx.effective_zone_id)
+        offers = await period_choices.suggestions(
+            db, owner, now, ctx.effective_zone_id, target=selected.activity_ref
+        )
         offer = next((x for x in offers if x.target == selected.activity_ref), None)
         if offer:
             owner.memory_revision = uuid7()

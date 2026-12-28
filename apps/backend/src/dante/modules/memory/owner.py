@@ -1228,7 +1228,11 @@ async def _apply(
         if any(c.period in denied for c in command.changes):
             raise MemoryConflictError
     if command.inference is not None:
-        options = await period_choices.suggestions(db, owner, now, command.zone, reuse=False)
+        if target is None:
+            raise MemoryConflictError
+        options = await period_choices.suggestions(
+            db, owner, now, command.zone, reuse=False, target=target
+        )
         if not any(
             x.target == target and x.basis == command.inference and (x.change(),) == command.changes
             for x in options

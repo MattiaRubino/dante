@@ -22,6 +22,7 @@ from . import declarations, targets
 from .rules import BANDS, FieldChange, Period, exclusions, layers, upcoming
 
 WINDOW = timedelta(days=90)
+_MIN_CHOICES = 6
 
 
 class PeriodSuggestion(BaseModel):
@@ -63,6 +64,13 @@ def review(
     now: datetime,
     zone: str,
 ) -> PeriodSuggestion | None:
+    votes = _qualify(decisions, now, zone)
+    return _suggestion(target, name, zone, votes) if votes else None
+
+
+def _qualify(decisions: list[Decision], now: datetime, zone: str) -> list[Decision] | None:
+    if len(decisions) < _MIN_CHOICES:
+        return None
     # Each placement date is at most one opportunity. A later choice for that
     # same date replaces the earlier selection rather than corroborating it.
     if now.utcoffset() is None:
@@ -97,7 +105,7 @@ def review(
     if ambiguous:
         return None
     votes = sorted(days.values(), key=lambda x: (x.at, x.ref))
-    if len(votes) < 6 or len({v.period for v in votes}) != 1:
+    if len(votes) < _MIN_CHOICES or len({v.period for v in votes}) != 1:
         return None
     local = ZoneInfo(zone)
     weeks = {v.at.astimezone(local).isocalendar()[:2] for v in votes}
@@ -110,6 +118,10 @@ def review(
         for other in {v.other for v in votes}
     ):
         return None
+    return votes
+
+
+def _suggestion(target: UUID, name: str, zone: str, votes: list[Decision]) -> PeriodSuggestion:
     token = uuid5(target, repr(("review-period/v1", name, zone, votes)))
     return PeriodSuggestion(
         basis=token, target=target, name=name, period=votes[0].period, count=len(votes)
@@ -191,7 +203,9 @@ _ELIGIBLE = """
    AND EXISTS (SELECT FROM dante.chat_turn v WHERE v.chat_ref=c.chat_ref
                AND v.created_at>:since AND v.created_at<=:now AND v.status='completed'
                AND v.presentation_state IS NOT NULL
-               AND CAST(v.presentation_state AS jsonb)->>'period_review' IS NOT NULL)
+               AND CAST(v.presentation_state AS jsonb)->>'period_review' IS NOT NULL
+                AND (CAST(:subject AS text) IS NULL
+                     OR CAST(v.presentation_state AS jsonb)->>'period_review'=:subject))
 """
 _ASSIGNED = """
    AND c.chat_ref=:chat
@@ -278,7 +292,15 @@ WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p
                   AND u.status='completed' AND CAST(u.timeline_action AS jsonb)->>'state'='restored')
 """
 
-_DECISIONS = text(_ROOT + _ELIGIBLE + _WALK + _PROJECT)
+# The conversation can contain choices for several activities. Filter both
+# the seed and the projected witness, without clipping any selected history.
+_DECISIONS = text(
+    _ROOT
+    + _ELIGIBLE
+    + _WALK
+    + _PROJECT
+    + " AND (CAST(:subject AS text) IS NULL OR proof->>'period_review'=:subject)"
+)
 # Keep the requested node itself for validation. A detached target still
 # requires a negative membership proof. Timestamps cannot establish ancestry.
 _ASSIGNED_DECISION = text(
@@ -371,7 +393,13 @@ async def witness(
 
 
 async def suggestions(
-    db: AsyncSession, owner: Owner, now: datetime, zone: str, *, reuse: bool = True
+    db: AsyncSession,
+    owner: Owner,
+    now: datetime,
+    zone: str,
+    *,
+    reuse: bool = True,
+    target: UUID | None = None,
 ) -> list[PeriodSuggestion]:
     if owner.memory_paused:
         return []
@@ -379,28 +407,30 @@ async def suggestions(
     if not controls.allows_period_inference:
         return []
     since = max(now - WINDOW, controls.periods_since or now - WINDOW)
-    records = await db.stream(_DECISIONS, _params(owner, now, since, zone=zone, reuse=reuse))
+    params = _params(owner, now, since, zone=zone, reuse=reuse)
+    params["subject"] = str(target) if target is not None else None
+    records = await db.stream(_DECISIONS, params)
     groups: dict[UUID, list[Decision]] = defaultdict(list)
     async for row in records:
         vote = Witness(*row).decision(reuse=reuse)
         if vote:
             groups[vote[0]].append(vote[1])
-    if not groups:
+    # Resolve titles only after the full voting rule, including withdrawals.
+    qualified = {
+        key: votes for key, choices in groups.items() if (votes := _qualify(choices, now, zone))
+    }
+    if not qualified:
         return []
     names = await db.execute(
         select(Activity.activity_ref, Activity.title)
         .where(
             Activity.self_person_ref == owner.self_person_ref,
             Activity.retired_at.is_(None),
-            Activity.activity_ref.in_(groups.keys()),
+            Activity.activity_ref.in_(qualified.keys()),
         )
         .order_by(Activity.activity_ref)
     )
-    eligible = [
-        suggestion
-        for key, name in names
-        if (suggestion := review(key, name, groups[key], now, zone)) is not None
-    ]
+    eligible = [_suggestion(key, name, zone, qualified[key]) for key, name in names]
     if not eligible:
         return []
     rules = targets.by_subject(

@@ -5043,6 +5043,25 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
         )
         if exclude_first:
             assert len(work) == 5
+            # Five choices cannot qualify, so no titles or preference fields
+            # need to cross the database boundary.
+            owner = await locked(db, s.ctx)
+            statements: list[str] = []
+            conn = (await db.connection()).sync_connection
+
+            def trace(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
+                statements.append(statement)
+
+            orm_event.listen(conn, "before_cursor_execute", trace)
+            try:
+                assert not await period_choices.suggestions(db, owner, datetime.now(UTC), ZONE)
+            finally:
+                orm_event.remove(conn, "before_cursor_execute", trace)
+            assert any("period_review" in sql for sql in statements)
+            assert not any(
+                "activity_intention" in sql or "activity_preference" in sql for sql in statements
+            )
+            await db.rollback()
             assert not (await view(s, at=datetime.now(UTC))).deductions
             return
         assert len(work) == 6
@@ -5055,6 +5074,21 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
     (offer,) = state.deductions
     assert offer.period == "morning"
     assert offer.count == 6
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        at = datetime.now(UTC)
+        for reuse in (True, False):
+            assert await period_choices.suggestions(
+                db, owner, at, ZONE, target=offer.target, reuse=reuse
+            ) == [offer]
+            with patch.object(
+                period_choices.Witness,
+                "decision",
+                side_effect=AssertionError("other subject projected"),
+            ):
+                assert not await period_choices.suggestions(
+                    db, owner, at, ZONE, target=uuid7(), reuse=reuse
+                )
     assert not state.entries
     assert not (await view(s, MemoryQuery(scope="chat"))).deductions
     command = MemoryChange(
