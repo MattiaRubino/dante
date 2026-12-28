@@ -95,6 +95,8 @@ Per il [bilancio fra titolari](registro.md#bilancio-parti) alternare ordine e li
 
 Il [secondo gruppo](registro.md#regia-operazioni) separa l’aggiornamento del totale visibile in Home dalla prova interna di una proposta dipendente. Per verificare AC06-12 in Home occorre una proposta ammessa nella conversazione e la prova della sua consegna dopo la correzione.
 
+Per la [proposta sul residuo mensile](registro.md#residuo-mese) usare il totale personale e solo le fasce richieste. Ottenere separatamente il sì al recupero nel mese corrente e il sì a dividere il residuo fra gli intervalli mostrati. Ripetere dopo una variazione del tempo già registrato e una revoca prima della consegna. L’agenda resta intatta.
+
 Il [terzo gruppo](registro.md#contesto-fonti) segue le fonti fino al rilascio in Home. Il [quarto gruppo](registro.md#ammissione-turno) collega l’ammissione della chat alla verifica del proprietario. Il [quinto gruppo](registro.md#regole-civili) verifica scadenze, elenchi e ritiro dei collegamenti in Profilo e chat. Il [sesto gruppo](registro.md#recupero-personale) verifica recupero locale, transizione dei dati ed epoche del canale. Il prossimo confronto riguarda il catalogo degli effetti e il bilancio delle singole parti del turno. Conservare D1, D5 e i rinvii decisi. Per i residui usare le singole righe del registro.
 
 Applicare il [controllo delle regole oltre gli esempi](verifiche.md#generalita) anche alle righe già verificate e riportare i [limiti trasversali](registro.md#generalita).
