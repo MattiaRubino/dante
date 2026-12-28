@@ -3476,6 +3476,8 @@ def test_time_allocation_keeps_source_roles_and_scope(language: str, target_kind
         "Per Vetro mia sorella dice che io preferisco la sera",
         "For Wood my sister says I prefer mornings",
         "Per Vetro ogni tanto preferisco la sera",
+        "Per Vetro e memorizza il nome preferisco la sera",
+        "For Wood and forget my name I prefer mornings",
         "For Wood I sometimes prefer mornings",
         "I prefer to spend 3 m on Wood",
         "I prefer to spend 33 minutes on Wood if I can",
@@ -3653,3 +3655,43 @@ def test_named_action_cannot_absorb_extra_values_or_guards(text: str) -> None:
     assert not build(intake(text))
     assert restricted(intake(text))
     assert not ActivityClaim.from_source(intake(text))
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_unresolved_memory_directives_restrict_only_direct_speech(language: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    for command in (
+        "Tieni a mente che il mio colore preferito è il verde",
+        "Please remember my preferred material is linen",
+        "Memorizza la mia taglia solo quando te lo confermerò",
+        "Non salvare il mio indirizzo se cambio casa",
+        "Please do not store my postcode",
+        "Don\u2019t keep this in memory unless I ask again",
+        "Non ricordare dove ho parcheggiato",
+        "Non tenerlo in memoria",
+        "Save this in memory for me",
+        "Never remember that name",
+        "Aggiorna la mia preferenza per le consegne",
+        "Forget what I told you about my neighbour",
+    ):
+        for context in ("", "Un dettaglio. ", "Thanks, and ", "Poi "):
+            turn = replace(intake(context + command), locale=language)
+            assert restricted(turn), turn.text
+            assert not build(turn)
+        for discussion in ("Explain ", "Traduci: ", "The document says "):
+            assert not restricted(replace(intake(discussion + command), locale=language))
+        assert not restricted(replace(intake("«" + command + "»"), locale=language))
+    for ordinary in (
+        "I remember that movie",
+        "Come faccio a memorizzare il vocabolario?",
+        "Save time by walking",
+        "My laptop is low on memory",
+        "Quanto costa aggiornare un telefono?",
+        "Do you remember that movie?",
+        "Remind me tomorrow",
+        "Ricordami di comprare il pane",
+        "I prefer option 2",
+        "Preferisco la proposta 1",
+    ):
+        assert not restricted(replace(intake(ordinary), locale=language)), ordinary

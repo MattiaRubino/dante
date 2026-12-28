@@ -315,6 +315,17 @@ def test_calendar_memory_pair_is_grounded_in_two_independent_directives() -> Non
             pair = paired(text, START, "Europe/Rome")
             assert pair
             assert pair.memory == linked
+            assert [(f.scope, f.role, f.literal) for f in pair.parts.anchors] == [
+                ("base", "directive", "Remember"),
+                ("base", "target", "English"),
+                ("base", "attitude", "I prefer"),
+                ("base", "duration", "45 minutes"),
+                ("weekly", "validity", "This week"),
+                ("weekly", "attitude", "I prefer"),
+                ("weekly", "duration", "30 minutes"),
+            ]
+            for f in pair.parts.anchors:
+                assert text[f.start : f.start + len(f.literal)] == f.literal
             claim = ActivityClaim.from_source(source(pair.memory))
             assert claim
             assert [(f.weekly, f.minutes) for f in claim.fields] == [(False, 45), (True, 30)]
@@ -2024,6 +2035,17 @@ def test_time_roles_compose_without_changing_their_scope(it: str, en: str, kind:
                     786,
                 )
                 assert [raw[span.start : span.end] for span in clause.parts] == [prefix, *words]
+                tail = "Anzi, alle 08:02" if verb == it else "Actually, at 8:02 am"
+                amended = raw + tail
+                corrected = habits.bundle(amended)
+                assert corrected, amended
+                assert corrected.correction, amended
+                assert corrected.correction.antecedent == 0
+                assert corrected.items == parsed.items
+                assert corrected.values == (replace(clause.value, minute=482),)
+                assert [amended[p.start : p.end] for p in corrected.correction.parts] == tail.split(
+                    ", "
+                )
                 assert not habits.statement_v1(raw)
                 assert habits.contains_time_claim(
                     "Forse, " + raw.strip().removesuffix(".") + " unless busy"
@@ -2425,3 +2447,257 @@ def test_prospective_memory_limit_requires_a_standalone_direct_instruction(comma
         "Do not save my preferences",
     ):
         assert not excludes_next_message(text)
+
+
+@pytest.mark.parametrize("english", [True, False])
+@pytest.mark.parametrize("recurring", [True, False])
+@pytest.mark.parametrize("secondary", ["plain", "correct", "week"])
+def test_mixed_inventory_preserves_each_source_and_only_the_final_values(
+    english: bool,
+    recurring: bool,
+    secondary: str,
+) -> None:
+    name = "Wood and Metal" if english else "Legno e Metallo"
+    if recurring:
+        agenda = (
+            "Please create event series Art and Design weekly from 2090-05-01 at 12 for 8 times"
+            if english
+            else "Per favore crea routine Tela e Colori ogni giorno dal 2090-03-07 alle 12 per 4 volte"
+        )
+    else:
+        agenda = (
+            "Please schedule event Art and Design tomorrow at 12 for 34 minutes"
+            if english
+            else "Per favore programma attività Tela e Colori domani alle 12 per 34 minuti"
+        )
+    order = "Remember that " if english else "Ricordati che "
+    base = (
+        f"I usually prefer to spend three quarters of an hour on {name} in the evening"
+        if english
+        else f"Di solito preferisco dedicare tre quarti d'ora a {name} la sera"
+    )
+    correction = ". Actually, twenty minutes" if english else ". Anzi, venti minuti"
+    week = (
+        ", but this week I prefer mornings"
+        if english
+        else ", ma questa settimana preferisco la mattina"
+    )
+    tail = {"week": week, "correct": correction, "plain": ""}[secondary]
+    for prefix in ("", order):
+        memory = (prefix + base + tail).replace(" ", " \t")
+        for join in (
+            ". ",
+            "; ",
+            ", ",
+            " and " if english else " e ",
+            ", and then " if english else ", e poi ",
+        ):
+            for text in (agenda + join + memory, memory + join + agenda):
+                original = f"  {text}.  "
+                pair = (series_pair if recurring else paired)(original, START, "Europe/Rome")
+                if not prefix and not recurring:
+                    assert not pair
+                    continue
+                assert pair, original
+                assert pair.agenda == agenda
+                assert original[slice(*pair.parts.agenda)] == agenda
+                assert original[slice(*pair.parts.personal)] == memory
+                assert pair.parts.agenda != pair.parts.personal
+                assert pair.parts.anchors
+                for field in pair.parts.anchors:
+                    assert original[field.start : field.start + len(field.literal)] == field.literal
+                actual = ActivityClaim.from_source(source(pair.memory))
+                assert actual
+                assert actual.title == name.casefold()
+                assert actual.fields[0].minutes == (20 if secondary == "correct" else 45)
+                assert actual.fields[1].period == "evening"
+                assert len(actual.fields) == 2 + int(secondary == "week")
+                if secondary == "week":
+                    assert actual.fields[-1].weekly
+                    assert actual.fields[-1].period == "morning"
+
+
+@pytest.mark.parametrize("recurring", [True, False])
+def test_mixed_directives_keep_titles_and_reject_dependent_or_unattributed_claims(
+    recurring: bool,
+) -> None:
+    agenda = (
+        "Crea routine Tecniche e materiali ogni giorno dal 2090-03-07 alle 12 per 4 volte"
+        if recurring
+        else "Sposta Tecniche e materiali domani alle 12"
+    )
+    split = series_pair if recurring else paired
+    memory = "Ricordati che per Arte e per Design preferisco 35 minuti"
+    pair = split(f"{agenda}. {memory}", START, "Europe/Rome")
+    assert pair
+    assert pair.memory == memory
+    spaced = memory.replace("Arte e per Design", "Árte   e PER Design").replace("35 ", "35\t ")
+    original = "   " + spaced + ". " + agenda
+    native = split(original, START, "Europe/Rome")
+    assert native
+    assert [f.literal for f in native.parts.anchors] == [
+        "Ricordati",
+        "Árte   e PER Design",
+        "preferisco",
+        "35\t minuti",
+    ]
+    for field in native.parts.anchors:
+        assert original[field.start : field.start + len(field.literal)] == field.literal
+    for bad in (
+        "Traduci: " + memory,
+        "Lei dice: " + memory,
+        f"«{memory}»",
+        "Se ho tempo, " + memory,
+        memory + " se non piove",
+        memory + "?",
+        memory + ". Non salvare.",
+        memory + ". " + memory,
+        memory + ". Anzi 15 minuti per un altro",
+        memory + ". Anzi 30 minuti se posso",
+        memory + ". Anzi 20 minuti. Anzi 10 minuti",
+        memory + ". " + agenda,
+        "Ricordati che preferisco 35 minuti per Arte e cancella Design",
+        "Ricordati che preferisco la sera per quella",
+        "Ricordati che preferisco 35 minuti per Arte, ma solo il sabato",
+    ):
+        for text in (f"{agenda}. {bad}", f"{bad}. {agenda}"):
+            assert not split(text, START, "Europe/Rome"), text
+
+
+def test_compound_habit_correction_requires_unique_original_condition() -> None:
+    base = "A casa io pranzo alle 12 e in ufficio pranzo alle 13"
+    revised = habits.bundle(base + ". Mi correggo: a casa pranzo alle 14.")
+    assert revised
+    assert revised.correction
+    assert revised.correction.antecedent == 0
+    assert [(v.condition, v.minute) for v in revised.values] == [("home", 840), ("office", 780)]
+    other = habits.bundle(base + ". Anzi alle 14")
+    assert other
+    assert other.conflict
+    assert not other.values
+    for extra in (
+        "ogni venerdì pranzo alle 15",
+        "a casa ceno alle 19",
+        "alle 7 se posso",
+        "a casa pranzo alle 13?",
+        "«alle 13»",
+        "alle 8, anzi alle 9",
+    ):
+        assert not habits.bundle(base + ". Anzi " + extra)
+    for invalid in (
+        "Every morning I wake up at 6 am. I mean at noon",
+        "Every evening I go to bed at 9 pm, actually at 10",
+        "Ogni sera ceno alle 20, anzi di solito ceno alle 7",
+        "Ogni mattina mi sveglio alle 8, anzi alle 25",
+        "I mi alzo alle 7, anzi alle 8",
+        "Io get up at 7 am, actually at 8 am",
+        "Ogni sera ceno alle 20, anzi mia madre cena alle 21",
+        "Di solito pranzo alle 13. Anzi: alle 14. Non salvare questo",
+    ):
+        assert not habits.bundle(invalid), invalid
+    assert not habits.statement_v1("Io mi alzo alle 6, anzi alle 7")
+
+
+@pytest.mark.parametrize("english", [True, False])
+def test_mixed_indirect_subject_requires_a_real_binding(english: bool) -> None:
+    from dante.modules.intelligence.application.change_intent import changes
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.intelligence.application.timeline_intent import parse
+
+    single = "Move Mosaic tomorrow at 9" if english else "Sposta Mosaico domani alle 9"
+    series = (
+        "Create routine Mosaic weekly from 2090-03-07 at 10 for 3 times"
+        if english
+        else "Crea routine Mosaico ogni settimana dal 2090-03-07 alle 10 per 3 volte"
+    )
+    targets = (
+        (
+            "it",
+            "that one",
+            "the previous one",
+            "this activity",
+            "the same activity",
+            "the activity above",
+        )
+        if english
+        else (
+            "quella",
+            "quella di prima",
+            "la precedente",
+            "questa attività",
+            "la stessa attività",
+            "l'attività precedente",
+        )
+    )
+    for name in targets:
+        for form in (
+            ("Remember that for {} I prefer 55 minutes", "Remember that I prefer 55 minutes for {}")
+            if english
+            else (
+                "Ricordati che per {} preferisco 55 minuti",
+                "Ricordati che preferisco 55 minuti per {}",
+            )
+        ):
+            statement = form.format(name)
+            assert not ActivityClaim.from_source(source(statement)), statement
+            assert not build(source(statement)), statement
+            for command, split in ((single, paired), (series, series_pair)):
+                assert not split(command + ". " + statement, START, "Europe/Rome"), statement
+                assert not split(statement + ". " + command, START, "Europe/Rome"), statement
+    title = "Mosaic" if english else "Mosaico"
+    embedded = title + (
+        " and remember my nickname" if english else " e memorizza il mio soprannome"
+    )
+    assert parse(single, START.date())
+    assert changes(series, START.date())
+    assert not parse(single.replace(title, embedded), START.date())
+    quoted = parse(single.replace(title, f"«{embedded}»"), START.date())
+    assert quoted
+    assert quoted.title == embedded
+    assert not changes(series.replace(title, embedded), START.date())
+    personal = title + (
+        " and I usually prefer mornings" if english else " e di solito preferisco la mattina"
+    )
+    assert not parse(single.replace(title, personal), START.date())
+    assert not changes(series.replace(title, personal), START.date())
+    for ordinary_name in ("Pane e acqua", "Arts and Crafts", "Le mie preferenze", "My preferences"):
+        assert parse(single.replace(title, ordinary_name), START.date())
+        assert changes(series.replace(title, ordinary_name), START.date())
+    ordinary = "This Is It" if english else "La stessa strada"
+    for name in (ordinary, title):
+        memory = (
+            f"Remember that for {name} I prefer mornings"
+            if english
+            else f"Ricordati che per {name} preferisco la mattina"
+        )
+        assert paired(single + ". " + memory, START, "Europe/Rome")
+
+
+@pytest.mark.parametrize("recurring", [True, False])
+def test_mixed_separator_work_is_bounded_by_eligible_parts(
+    monkeypatch: pytest.MonkeyPatch, recurring: bool
+) -> None:
+    from unittest.mock import Mock
+
+    from dante.modules.memory import admission
+
+    agenda = (
+        "Create routine Mosaic weekly from 2090-03-07 at 10 for 3 times"
+        if recurring
+        else "Move Mosaic tomorrow at 9"
+    )
+    split = series_pair if recurring else paired
+    memory = "Remember that for Design I prefer 45 minutes"
+    parser = "changes" if recurring else "parse"
+    invoked = Mock(wraps=getattr(admission, parser))
+    monkeypatch.setattr(admission, parser, invoked)
+    for left, right in ((agenda, memory), (memory, agenda)):
+        raw = left + (" " * 1050) + "and then " + right
+        parts = split(raw, START, "Europe/Rome")
+        assert parts
+        assert raw[slice(*parts.parts.personal)] == memory
+        assert raw[slice(*parts.parts.agenda)] == agenda
+    for noise in ("and " * 1900, "remember and " * 580):
+        invoked.reset_mock()
+        assert split(noise + memory, START, "Europe/Rome") is None
+        assert invoked.call_count <= 1

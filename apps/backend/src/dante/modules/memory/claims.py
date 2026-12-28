@@ -110,21 +110,20 @@ class Profile(Closed):
         return bool(used) and used == sources.keys()
 
 
-def literal(segment: Segment, role: Role, token: str) -> Anchor:
+def locate(text: str, token: str) -> re.Match[str]:
     """Return original spelling, including whitespace and typographic apostrophes."""
     pattern = r"\s+".join(re.escape(word).replace("'", "['\u2019]") for word in token.split())
-    matches = list(re.finditer(pattern, segment.text, re.I))
+    matches = list(re.finditer(pattern, text, re.I))
     if len(matches) != 1:
         raise ValueError("ambiguous_literal")
-    return Anchor(segment=segment.ref, role=role, quote=matches[0][0])
+    return matches[0]
 
 
-def preference_profile(
-    turn: Intake, base: re.Match[str], extra: re.Match[str] | None
-) -> Profile | None:
-    if len(turn.segments) != 1 + int(extra is not None):
-        return None
-    primary = turn.segments[0]
+def literal(segment: Segment, role: Role, token: str) -> Anchor:
+    return Anchor(segment=segment.ref, role=role, quote=locate(segment.text, token)[0])
+
+
+def primary_evidence(base: re.Match[str]) -> tuple[str | None, list[tuple[Role, str]]]:
     directive = re.match(r"ricordati|ricorda|correggi|aggiorna|remember|update", base[0])
     values: list[tuple[Role, str]] = []
     if directive:
@@ -136,6 +135,28 @@ def preference_profile(
         values.append(("period", period))
     if validity := base["week"] or base.groupdict().get("last"):
         values.append(("validity", validity))
+    return directive[0] if directive else None, values
+
+
+def weekly_evidence(extra: re.Match[str]) -> list[tuple[Role, str]]:
+    evidence: list[tuple[Role, str]] = [
+        ("validity", extra["validity"]),
+        ("attitude", extra["attitude"]),
+    ]
+    if extra["amount"]:
+        evidence.append(("duration", extra["amount"]))
+    if extra["period"]:
+        evidence.append(("period", extra["period"]))
+    return evidence
+
+
+def preference_profile(
+    turn: Intake, base: re.Match[str], extra: re.Match[str] | None
+) -> Profile | None:
+    if len(turn.segments) != 1 + int(extra is not None):
+        return None
+    primary = turn.segments[0]
+    directive, values = primary_evidence(base)
     try:
         main = Claim(
             local="a",
@@ -143,7 +164,7 @@ def preference_profile(
             act="declare"
             if not directive
             else "correct"
-            if directive[0] in {"correggi", "aggiorna", "update"}
+            if directive in {"correggi", "aggiorna", "update"}
             else "remember",
             anchors=tuple(literal(primary, role, value) for role, value in values),
         )
@@ -151,14 +172,7 @@ def preference_profile(
         links = []
         if extra:
             second = turn.segments[1]
-            evidence: list[tuple[Role, str]] = [
-                ("validity", extra["validity"]),
-                ("attitude", extra["attitude"]),
-            ]
-            if extra["amount"]:
-                evidence.append(("duration", extra["amount"]))
-            if extra["period"]:
-                evidence.append(("period", extra["period"]))
+            evidence = weekly_evidence(extra)
             claims.append(
                 Claim(
                     local="b",

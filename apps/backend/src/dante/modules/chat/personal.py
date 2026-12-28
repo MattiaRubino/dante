@@ -40,9 +40,10 @@ _EXCLUDE = re.compile(rf"(?:^|[.,;:!] *| (?:e|ma|and|but) ){_VETO}(?=$|[.,;:!]| 
 
 def requires_local_handling(intake: Intake) -> bool:
     """Use only for an unresolved dialogue after all native routes had their turn."""
-    return any(
-        segment.mode is Mode.DIRECT and habits.contains_time_claim(segment.text)
-        for segment in intake.segments
+    # A time can be separated from its predicate by a sentence boundary.
+    # This aggregate can only prevent disclosure, never authorize a write.
+    return habits.contains_time_claim(
+        " ".join(segment.text for segment in intake.segments if segment.mode is Mode.DIRECT)
     )
 
 

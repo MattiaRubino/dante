@@ -5300,6 +5300,8 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
     ("case", "english"),
     [
         ("ok", False),
+        ("allocation", False),
+        ("allocation", True),
         ("retry", True),
         ("failed", False),
         ("denied", False),
@@ -5334,6 +5336,12 @@ async def test_series_recovers_only_the_explicit_activity_preference(
         if english
         else "Crea routine Tornio ogni giorno dal 2090-03-07 alle 10 per 3 volte. Per Ceramica preferisco 35 minuti la mattina"
     )
+    if case == "allocation":
+        question = (
+            "I prefer to spend 45 minutes on Ceramica in the morning, actually 35 minutes. Create event series Workshop weekly from 2090-03-07 at 10 for 3 times"
+            if english
+            else "Crea routine Tornio ogni giorno dal 2090-03-07 alle 10 per 3 volte e preferisco dedicare 45 minuti a Ceramica la mattina, anzi 35 minuti"
+        )
     for_series = case in {
         "routine_scope",
         "event_scope",
@@ -5452,6 +5460,7 @@ async def test_series_recovers_only_the_explicit_activity_preference(
     assert (await send(answer, changed=not decline)).turn_ref == accepted.turn_ref
     expected = {
         "ok": 1,
+        "allocation": 1,
         "explicit": 1,
         "retry": 2,
         "failed": 2,
@@ -5475,6 +5484,7 @@ async def test_series_recovers_only_the_explicit_activity_preference(
     assert accepted.answer
     if (for_series and case != "series_revised") or case in {
         "ok",
+        "allocation",
         "retry",
         "explicit",
         "choose_activity",
@@ -5783,11 +5793,87 @@ async def test_calendar_and_memory_have_independent_decisions_and_live_previews(
         assert await view(s, at=offer.created_at) == saved
 
 
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_mixed_personal_revisions_and_calendar_preview_have_independent_receipts(
+    scene: Scenario, language: Literal["it", "en"], reverse: bool
+) -> None:
+    it = language == "it"
+    title = "Vetro e Legno" if it else "Glass and Wood"
+    target = activity(scene, title)
+    command = (
+        "Crea evento Incontro domani alle 14 per 30 minuti"
+        if it
+        else "Create event Workshop tomorrow at 14 for 30 minutes"
+    )
+    base = (
+        f"Ricordati che preferisco dedicare 45 minuti a {title} la sera"
+        if it
+        else f"Remember that I prefer to spend 45 minutes on {title} in the evening"
+    )
+    for clause, minutes, override in (
+        (", anzi 25 minuti" if it else ", actually 25 minutes", 25, False),
+        (
+            ", ma questa settimana preferisco la mattina"
+            if it
+            else ", but this week I prefer mornings",
+            45,
+            True,
+        ),
+    ):
+        personal = base + clause
+        join = ", e poi " if it else ", and then "
+        text = join.join((personal, command) if reverse else (command, personal))
+        q = ChatSend(id=uuid7(), request=uuid7(), question=text, language=language)
+        async with scene.factory.begin() as db:
+            offer, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+            assert job is None
+            assert not offer.timeline_changed
+            assert offer.turn
+            row = await db.get(Turn, offer.turn)
+            assert row
+            assert row.question == text
+            assert row.timeline_action
+            assert not row.proposal_revision
+            assert row.answer
+            assert f"{minutes} min" in row.answer
+            assert row.charge == 0
+        saved = await view(scene, at=row.created_at)
+        (entry,) = saved.entries
+        assert entry.target == target
+        assert {(field.minutes, field.period) for field in entry.fields if field.effective} == {
+            (minutes, None),
+            (None, "morning" if override else "evening"),
+        }
+        async with scene.factory.begin() as db:
+            again, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+            assert again.turn == offer.turn
+            assert not job
+            no = q.model_copy(
+                update={
+                    "head": offer.turn,
+                    "parent": offer.turn,
+                    "request": uuid7(),
+                    "question": "No",
+                }
+            )
+            declined, job = await admit(db, scene.ctx.principal, no, 3600, identity=scene.ctx)
+            assert not job
+            assert not declined.timeline_changed
+        assert await view(scene, at=row.created_at) == saved
+
+
 async def test_generated_claim_of_approval_and_mixed_restriction_do_not_adopt(
     scene: Scenario,
 ) -> None:
     ref = activity(scene)
+    activity(scene, "questa attività")
+    activity(scene, "the previous one")
     for message in (
+        "Ricordati che per questa attività preferisco 45 minuti",
+        "Remember that for the previous one I prefer mornings",
+        "Sposta Inglese domani alle 17. Ricordati che per questa attività preferisco 45 minuti",
+        "Remember that for the previous one I prefer mornings. Move Inglese tomorrow at 16",
         "Per Inglese preferisco 45 minuti. Non salvare.",
         "Ricordati che per Inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina solo in ufficio.",
     ):
@@ -11101,8 +11187,9 @@ async def test_habit_reason_is_bound_to_the_decisive_scope_and_version(
 
 @pytest.mark.parametrize("language", ["it", "en"])
 @pytest.mark.parametrize("reordered", [False, True])
+@pytest.mark.parametrize("revised", [False, True])
 async def test_compound_habit_replay_correction_and_exact_retraction(
-    scene: Scenario, language: str, reordered: bool
+    scene: Scenario, language: str, reordered: bool, revised: bool
 ) -> None:
     s = scene
     chat = uuid7()
@@ -11116,6 +11203,13 @@ async def test_compound_habit_replay_correction_and_exact_retraction(
             "Ricordati che alle 7 a casa mi sveglio e in ufficio di solito pranzo alle 13. Alle 20:05 ogni domenica ceno"
             if language == "it"
             else "Remember that at 7am at home I wake up and at the office I normally have lunch at 1pm. At 8:05pm every Sunday I eat dinner"
+        )
+    if revised:
+        question = question.replace("20:05", "19:00").replace("8:05", "7:00")
+        question += (
+            ". Anzi, ogni domenica ceno alle 20:05"
+            if language == "it"
+            else ". Actually, every Sunday I eat dinner at 8:05 pm"
         )
     q = ChatSend.model_validate(
         {"id": chat, "request": uuid7(), "question": question, "language": language}
@@ -11293,6 +11387,9 @@ async def test_compound_habit_unresolved_scope_cannot_enter_raw_dialogue(
     before = await view(s)
     for language, question in (
         ("it", "Ogni domenica mi alzo alle 8 e mi sveglio alle 7"),
+        ("en", "At home I have lunch. At 1 pm, unless busy"),
+        ("it", "Di solito io mi alzo. Alle 7 se lavoro"),
+        ("it", "Di solito mi alzo alle 6, anzi alle 7 se lavoro"),
         ("en", "At home I have lunch at 1 pm and at the office I have lunch at 2 pm only if free"),
         ("it", "Ogni lunedì, alle 7, mi alzo soltanto se lavoro"),
         (

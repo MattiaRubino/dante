@@ -72,6 +72,13 @@ async def test_personal_predicate_routing_with_qualified_destination(
             "Preferirei dedicare 35 minuti a Incisione se possibile"
             if it
             else "I might prefer to spend 35 minutes on Etching if possible",
+            "Grazie, e memorizza la mia taglia quando te la confermo"
+            if it
+            else "Thanks, and please remember my preferred material is linen",
+            "Non salvare il mio indirizzo se cambio casa"
+            if it
+            else "Please do not store my postcode",
+            "Tieni a mente il mio soprannome" if it else "Keep my nickname in memory",
             "Per Incisione la sera io preferisco la mattina"
             if it
             else "For Etching in the evening I prefer mornings",
@@ -2703,6 +2710,32 @@ async def test_independent_calendar_command_with_local_memory_veto(
                 assert row
                 assert not row.timeline_action
                 assert not row.proposal_revision
+        personal = (
+            "Remember that I prefer to spend 35 minutes on Ceramica in the evening"
+            if lang == "en"
+            else "Ricordati che preferisco dedicare 35 minuti a Ceramica la sera"
+        )
+        for first, last in ((directive, personal), (personal, directive)):
+            for grouped in (
+                (veto, first, last),
+                (first, veto, last),
+                (first, last, veto),
+            ):
+                guarded = cmd(". ".join(grouped))
+                allowed, preview = await exchange_turn(client, guarded)
+                assert preview == standard
+                assert (allowed, preview) == await exchange_turn(client, guarded)
+                assert await profile(other) == before
+                async with scene.factory.begin() as db:
+                    from dante.modules.chat import presentation
+
+                    source = await db.get(ChatTurnRow, allowed.turn)
+                    assert source
+                    assert source.timeline_action
+                    assert not source.proposal_revision
+                    await db.refresh(source, ["presentation_state"])
+                    assert presentation.stored(source.presentation_state).summary_excluded
+                await exchange_turn(client, cmd("No", allowed))
         query = cmd(directive + connector + veto)
         offered, reply = await exchange_turn(client, query)
         assert reply == standard
@@ -2716,7 +2749,6 @@ async def test_independent_calendar_command_with_local_memory_veto(
             row = await db.get(ChatTurnRow, offered.turn)
             assert row
             assert row.question == query.question
-            from dante.modules.chat import presentation
 
             await db.refresh(row, ["presentation_state"])
             assert presentation.stored(row.presentation_state).summary_excluded
@@ -3956,6 +3988,8 @@ async def test_unresolved_request_in_edited_or_quoted_turn_stays_private(
         baseline = await profile(other)
         for question in (
             "Preferisco 47 minuti per Modellismo quando piove",
+            "Tieni a mente il mio colore preferito",
+            "Please don't remember where I parked",
             "Tomorrow would you find me 53 free minutes from 3 pm to 6 pm unless the bus is late?",
             "Mi sposti solo Lettura del 2090-03-07 alle 11 se esco presto?",
         ):

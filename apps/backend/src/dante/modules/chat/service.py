@@ -35,8 +35,8 @@ from dante.modules.intelligence.application.turn_graph import direct_metadata
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import (
     excludes_next_message,
+    exclusion_parts,
     home_plan,
-    memory_exclusion,
 )
 from dante.modules.memory import contributions, period_choices, period_work
 from dante.modules.memory.admission import (
@@ -380,13 +380,21 @@ async def admit(
                         .limit(1)
                     )
                 )
-        agenda_only = "" if protect_next else memory_exclusion(q.question)
-        if exclude_from_memory and agenda_only is None and not (q.source or q.quote or q.excerpt):
-            # Preserve a separately verified agenda clause, without its preference.
-            mixed = paired(q.question, now, view.effective_zone_id) or series_pair(
-                q.question, now, view.effective_zone_id
+        remaining = () if protect_next else exclusion_parts(q.question)
+        if remaining is not None:
+            agenda_only = remaining[0] if len(remaining) == 1 else ""
+        if (
+            (remaining or (remaining is None and exclude_from_memory))
+            and not (q.source or q.quote or q.excerpt or q.presentation_ref)
+            and q.parent == q.head
+        ):
+            # Never splice a predicate across the veto. When the exclusion
+            # separates two acts, the calendar must occupy one entire side.
+            original = ". ".join(remaining) if remaining else q.question
+            mixed = paired(original, now, view.effective_zone_id) or series_pair(
+                original, now, view.effective_zone_id
             )
-            if mixed:
+            if mixed and (not remaining or len(remaining) == 1 or mixed.agenda in remaining):
                 agenda_only = mixed.agenda
         intake = prepare_intake(
             agenda_only or q.question,

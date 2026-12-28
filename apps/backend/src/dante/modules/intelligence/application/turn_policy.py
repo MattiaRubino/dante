@@ -778,7 +778,8 @@ def excludes_next_message(text: str) -> bool:
 
 
 # A turn-local exclusion never grants an operation and never changes account
-# settings. It is removable only as a complete, independent clause at an edge.
+# settings. Remove only an independent clause. A middle veto needs separate
+# evidence for the entire calendar side before the caller can use it.
 _MEMORY_VETO = re.compile(
     r"\b(?:(?:(?:non (?:salvare|memorizzare|ricordare|registrare)|senza (?:salvare|memorizzare|registrare))"
     r" (?:le (?:mie )?preferenze|questa preferenza|alcuna preferenza|nulla in memoria))"
@@ -790,28 +791,43 @@ _BEFORE_VETO = re.compile(r"(?:[.;,]\s*(?:(?:ma|but|e|and)\s+)?|\s+(?:ma|but|e|a
 _AFTER_VETO = re.compile(r"^[.;,:]\s*(?:(?:ma|but|e|and)\s+)?", re.I)
 
 
-def memory_exclusion(text: str) -> str | None:
-    """None means absent. An empty string withholds a dependent or unclear request."""
+def exclusion_parts(text: str) -> tuple[str, ...] | None:
+    """Return complete neighbors of one unconditional veto. Never join them here."""
     matches = list(_MEMORY_VETO.finditer(text))
     if not matches:
         return None
     if len(matches) != 1 or re.search(r"""[?!«»“”"\x60\r\n]|(?:^|\s)['\u2018]""", text):
-        return ""
+        return ()
     if re.search(
         r"\b(?:se|purché|a condizione che|a meno che|if|unless|provided that)\b", text, re.I
     ):
-        return ""
+        return ()
     match = matches[0]
     left = text[: match.start()].lstrip()
     right = text[match.end() :].strip().removesuffix(".").rstrip()
     if left and not right:
         if sep := _BEFORE_VETO.search(left):
-            return left[: sep.start()].strip()
+            return (left[: sep.start()].strip(),)
         if match[0].casefold().startswith(("senza ", "without ")):
-            return left.rstrip()
+            return (left.rstrip(),)
     if right and not left and (sep := _AFTER_VETO.match(right)):
-        return right[sep.end() :].strip()
-    return ""
+        return (right[sep.end() :].strip(),)
+    if (
+        left
+        and right
+        and (before := _BEFORE_VETO.search(left))
+        and (after := _AFTER_VETO.match(right))
+    ):
+        return left[: before.start()].strip(), right[after.end() :].strip()
+    return ()
+
+
+def memory_exclusion(text: str) -> str | None:
+    """Only a standalone remaining clause is available without a second proof."""
+    fragments = exclusion_parts(text)
+    if fragments is None:
+        return None
+    return fragments[0] if len(fragments) == 1 else ""
 
 
 @dataclass(frozen=True, slots=True)

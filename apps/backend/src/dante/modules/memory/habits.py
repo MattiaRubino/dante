@@ -1,7 +1,7 @@
 """First-person habitual times. Interpret the whole utterance, never a substring."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import habit_language as language
 from .admission import normalized
@@ -123,10 +123,17 @@ class Clause:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class Correction:
+    antecedent: int
+    parts: tuple[language.Part, ...]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class Bundle:
     items: tuple[Clause, ...]
     values: tuple[Statement, ...]
     conflict: bool
+    correction: Correction | None = None
 
 
 # Keep clock punctuation, introductory commas and the explicit home exception.
@@ -144,10 +151,72 @@ def contains_time_claim(text: str) -> bool:
     return _LANGUAGE.private_fragment(text)
 
 
+_CORRECTION = re.compile(
+    r"(?<!\w)(?P<cue>anzi|mi[ \t]+correggo|rettifica|actually|correction|i[ \t]+mean)\b[:,]?\s+",
+    re.I,
+)
+
+
+def _fits_daily(daily: str | None, minute: int) -> bool:
+    if daily in {"ogni mattina", "every morning"}:
+        return 360 <= minute < 720
+    return daily not in {"ogni sera", "every evening"} or minute >= 1080
+
+
 def bundle(text: str) -> Bundle | None:
-    """Only complete, independently scoped clauses can share a transaction."""
+    """Bind one explicit revision to its source, never to the nearest clock."""
     if "?" in text:
         return None
+    cue = _CORRECTION.search(text)
+    if not cue:
+        return _statements(text)
+    if _CORRECTION.search(text, cue.end()):
+        return None
+    original = _statements(text[: cue.start()].rstrip(" \t,;"))
+    if not original or original.conflict:
+        return None
+    start, end = cue.end(), len(text.rstrip(" .!\t\r\n"))
+    clock = _LANGUAGE.clock_only(text, start, end)
+    parts: tuple[language.Part, ...]
+    minute: int | None = None
+    if clock:
+        if len(original.items) != 1:
+            return Bundle(original.items, (), True)
+        index = 0
+        parts = (language.Part("clock", start, end),)
+    else:
+        stated = _clause(text, start, end)
+        if not stated:
+            return None
+        matches = [
+            i
+            for i, item in enumerate(original.items)
+            if (item.value.habit, item.value.condition, item.value.variable_home)
+            == (stated.value.habit, stated.value.condition, stated.value.variable_home)
+        ]
+        if len(matches) != 1:
+            return None
+        index, parts, minute = matches[0], stated.parts, stated.value.minute
+    target = original.items[index]
+    reading = _LANGUAGE.read(text, target.start, target.end)
+    if not reading:
+        return None
+    if clock:
+        minute = language.civil_time(
+            clock,
+            english=_english(reading.tokens["verb"]),
+            allow_bare=target.value.condition in {"home", "office"}
+            and target.value.habit == "lunch",
+        )
+    if minute is None or not _fits_daily(reading.tokens.get("daily"), minute):
+        return None
+    revision = Correction(index, (language.Part("revision", cue.start(), cue.end("cue")), *parts))
+    values = tuple(replace(v, minute=minute) if v == target.value else v for v in original.values)
+    return Bundle(original.items, values, False, revision)
+
+
+def _statements(text: str) -> Bundle | None:
+    """Only complete, independently scoped clauses can share a transaction."""
     items: list[Clause] = []
     distinct: dict[tuple[Habit, Situation], Statement] = {}
     conflict = False
@@ -207,7 +276,9 @@ def _clause(text: str, start: int, end: int) -> Clause | None:
     if "clock" not in fields or fields.keys() & {"request", "day"}:
         return None
     english = _english(fields["verb"])
-    if english != ("subject" in fields):
+    if (english and fields.get("subject") != "i") or (
+        not english and fields.get("subject") not in {None, "io"}
+    ):
         return None
     habit = _VERBS[fields["verb"]]
     location = _LOCATIONS.get(fields.get("location", ""))
@@ -227,10 +298,7 @@ def _clause(text: str, start: int, end: int) -> Clause | None:
     )
     if minute is None:
         return None
-    daily = fields.get("daily")
-    if daily in {"ogni mattina", "every morning"} and not 360 <= minute < 720:
-        return None
-    if daily in {"ogni sera", "every evening"} and minute < 1080:
+    if not _fits_daily(fields.get("daily"), minute):
         return None
     value = Statement(habit, location or weekday or "usual", minute, "variable" in fields)
     return Clause(start, end, value, reading.parts, reading.habitual)

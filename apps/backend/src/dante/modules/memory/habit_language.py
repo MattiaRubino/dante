@@ -108,7 +108,7 @@ class Language:
             rf"(?P<location>{_forms(locations)})|(?P<request>{_READ})|(?P<weekday>{_forms(recurring)})|"
             rf"(?P<day>{_forms(days)})|(?P<frequency>{_FREQUENCY})|(?P<daily>{_DAILY})|"
             rf"(?P<clock>{_NUMERIC}|{_forms(tuple(_WORD_CLOCK))})|"
-            rf"(?P<action>(?:(?P<subject>i)[ \t]+(?:(?P<inside>{_FREQUENCY})[ \t]+)?)?(?P<verb>{action}))",
+            rf"(?P<action>(?:(?P<subject>io|i)[ \t]+(?:(?P<inside>{_FREQUENCY})[ \t]+)?)?(?P<verb>{action}))",
             re.I,
         )
         self._signal = re.compile(rf"(?<!\w)(?:{action})(?!\w)", re.I)
@@ -116,6 +116,10 @@ class Language:
 
     def private_fragment(self, text: str) -> bool:
         return bool(self._signal.search(text) and self._time.search(text))
+
+    def clock_only(self, text: str, start: int, end: int) -> str | None:
+        match = self._token.fullmatch(text, start, end)
+        return normalized(match[0]) if match and match.lastgroup == "clock" else None
 
     def read(self, text: str, start: int, end: int) -> Reading | None:
         pos = start

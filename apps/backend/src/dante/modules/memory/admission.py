@@ -8,13 +8,21 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from dante.modules.intelligence.application import preference_language as forms
+from dante.modules.intelligence.application import preference_parts
 from dante.modules.intelligence.application.change_intent import Change, changes
 from dante.modules.intelligence.application.interpretation_routes import Verified
 from dante.modules.intelligence.application.timeline_intent import Request, parse, qualified
 from dante.modules.intelligence.application.turn_graph import Intake, accepted_at
 from dante.platform.time import local_day_utc_bounds
 
-from .claims import Profile, direct_source, preference_profile
+from .claims import (
+    Profile,
+    direct_source,
+    locate,
+    preference_profile,
+    primary_evidence,
+    weekly_evidence,
+)
 from .rules import Dimension, FieldChange, MemoryChange, Period, SeriesKind, expiry
 
 _PERIOD: dict[str, Period] = {
@@ -233,6 +241,7 @@ class SeriesPair:
     change: Change
     memory: str
     ambiguous: bool
+    parts: MixedParts
     series: SeriesKind | None = None
 
     def binding(self, revision: UUID | None, zone: str) -> str:
@@ -393,61 +402,163 @@ def clarified_declaration(original: str, answer: str, previous: tuple[str, ...] 
     return result
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class MixedParts:
+    """Character spans on the original turn. Never use an inferred title as evidence."""
+
+    agenda: tuple[int, int]
+    personal: tuple[int, int]
+    anchors: tuple[preference_parts.Field, ...]
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _Mixed:
+    parts: MixedParts
+    agenda: str
+    memory: str
+    choice: Choice
+    operation: Request | Change
+
+
+# A separator proposes a cut only. Neither its presence nor a verb inside a
+# title establishes a command. Both owners must consume their entire side.
+_JOIN = r"(?:e(?:\s+poi)?|and(?:\s+then)?)\s+"
+_SEPARATOR = re.compile(rf"[.;,]\s*(?:{_JOIN})?|(?<!\S){_JOIN}", re.I)
+_CLAUSE = re.compile(r"[.;]\s+")
+_QUOTED = re.compile(r"""[\r\n?!«»“”"\u2018\x60]|(?:^|\s)'""")
+_REMEMBER = re.compile(r"^(?:ricorda(?:ti)?|remember)\b", re.I)
+
+
+def _personal_clause(
+    raw: str, offset: int
+) -> tuple[str, Choice, tuple[preference_parts.Field, ...]] | None:
+    if len(raw) > 350:
+        return None
+    # Both operations are local. Only a complete, deterministic decomposition
+    # qualifies. No provider, dialogue history or calendar name can fill gaps.
+    split = _CLAUSE.search(raw)
+    base = raw[: split.start()] if split else raw
+    tail = (raw[split.end() :], offset + split.end()) if split else None
+    if native := _parse(raw):
+        choice, match, extra = native
+        _, primary = primary_evidence(match)
+        sources = [("base", base, offset, primary)]
+        if extra and tail:
+            sources.append(("weekly", *tail, weekly_evidence(extra)))
+        elif extra or tail:
+            return None
+        anchors = []
+        for scope, clause, start, evidence in sources:
+            for role, token in evidence:
+                try:
+                    hit = locate(clause, token)
+                except ValueError:
+                    return None
+                anchors.append(preference_parts.Field(role, scope, start + hit.start(), hit[0]))
+        return raw, choice, tuple(sorted(anchors, key=lambda x: x.start))
+    parsed = preference_parts.preference(
+        base, offset, tail, not re.search(r"\b(?:remember|prefer|preference)\b", base, re.I)
+    )
+    if not parsed:
+        return None
+    fields, canonical = parsed
+    last = offset
+    for field in fields:
+        end = field.start + len(field.literal)
+        if field.start < last or raw[field.start - offset : end - offset] != field.literal:
+            return None
+        last = end
+    result = _parse(canonical)
+    if not result:
+        return None
+    return canonical, result[0], tuple(fields)
+
+
+def _mixed(text: str, day: date, *, recurring: bool) -> _Mixed | None:
+    if _QUOTED.search(text):
+        return None
+    body = text.strip().removesuffix(".").rstrip()
+    predicate = forms.PREFERENCE_HINT.search(body) or re.search(r"\bvorrei\b", body, re.I)
+    if not predicate:
+        return None
+    offset = len(text) - len(text.lstrip())
+    found = None
+    # Let each native parser decide which commands it accepts. Only try
+    # cuts whose personal clause can fit its own admission limit.
+    for gap in _SEPARATOR.finditer(body):
+        # Only the personal side can contain a preference predicate.
+        # Trim by index so a long input never copies a prefix per conjunction.
+        stop = gap.start()
+        while stop and body[stop - 1].isspace():
+            stop -= 1
+        left = (0, stop)
+        right = (gap.end(), len(body))
+        cal, memo = (left, right) if predicate.start() >= gap.end() else (right, left)
+        if not 0 < memo[1] - memo[0] <= 350 or cal[1] <= cal[0]:
+            continue
+        raw = body[slice(*memo)]
+        if not recurring and not _REMEMBER.match(raw):
+            continue
+        clause = _personal_clause(raw, offset + memo[0])
+        if not clause:
+            continue
+        agenda = body[slice(*cal)]
+        if _CLAUSE.search(agenda) or forms.PREFERENCE_HINT.search(agenda):
+            continue
+        operation: Request | Change
+        if recurring:
+            batch = changes(agenda, day)
+            if not batch or batch[0] or len(batch[1]) != 1 or batch[1][0].kind != "routine":
+                continue
+            operation = batch[1][0]
+        else:
+            request = parse(agenda, day)
+            if not request or request.simulate:
+                continue
+            operation = request
+        if forms.indirect_subject(operation.title):
+            continue
+        memory, choice, anchors = clause
+        if found:
+            return None
+        parts = MixedParts(
+            (offset + cal[0], offset + cal[1]), (offset + memo[0], offset + memo[1]), anchors
+        )
+        found = _Mixed(parts, agenda, memory, choice, operation)
+    return found
+
+
 def series_pair(text: str, accepted: datetime, zone: str) -> SeriesPair | None:
     """One direct creation and one independent declaration, in either order."""
-    if re.search(r"""[\r\n?!«»“”"\u2018\x60]|(?:^|\s)'""", text):
+    split = _mixed(text, accepted.astimezone(ZoneInfo(zone)).date(), recurring=True)
+    if not split or not isinstance(split.operation, Change):
         return None
-    clauses = re.split(
-        r"[.;]\s+|,?\s+(?:e|and)\s+(?=(?:ricorda(?:ti)?|remember|crea|create|per|for)\b)",
-        text.strip().removesuffix("."),
-        flags=re.I,
-    )
-    if not 2 <= len(clauses) <= 3:
-        return None
-    # Keep a time-bounded exception with its own declaration.
-    for index in (0, -1):
-        agenda = clauses[index]
-        if not re.match(r"^(?:crea|create)\s+", agenda, re.I):
-            continue
-        parsed = changes(agenda, accepted.astimezone(ZoneInfo(zone)).date())
-        if not parsed or parsed[0] or len(parsed[1]) != 1:
-            continue
-        (change,) = parsed[1]
-        if change.kind != "routine":
-            continue
-        memory = ". ".join(clauses[1:] if index == 0 else clauses[:-1])
-        # Only an explicit activity qualifier resolves an otherwise ambiguous title.
-        memory, explicit = re.subn(
+    change = split.operation
+    # Preserve the binding spelling of previously issued series previews.
+    memory = _CLAUSE.sub(". ", split.memory)
+    explicit = activity_name(split.choice.title)
+    if explicit:
+        memory = re.sub(
             r"\b(per|for)\s+(?:l['\u2019]attivit[àa]|(?:the )?activity)\s+",
             r"\1 ",
             memory,
             count=1,
             flags=re.I,
         )
-        choice = declaration(memory)
-        if not choice or choice.cancel:
-            continue
-        name = normalized(choice.title)
-        kind: SeriesKind = "event" if change.event else "routine"
-        if not explicit:
-            marker = series_name(name)
-            if marker:
-                if (
-                    marker.invalid
-                    or marker.start
-                    or (marker.title and marker.title != normalized(change.title))
-                ):
-                    continue
-                if marker.kind and marker.kind != kind:
-                    continue
-                return SeriesPair(agenda, change, memory, False, kind)
-        return SeriesPair(
-            agenda,
-            change,
-            memory,
-            not explicit and normalized(change.title) == normalized(choice.title),
-        )
-    return None
+    name = normalized(split.choice.title)
+    kind: SeriesKind = "event" if change.event else "routine"
+    if not explicit and (marker := series_name(name)):
+        if (
+            marker.invalid
+            or marker.start
+            or (marker.title and marker.title != normalized(change.title))
+            or (marker.kind and marker.kind != kind)
+        ):
+            return None
+        return SeriesPair(split.agenda, change, memory, False, split.parts, kind)
+    return SeriesPair(
+        split.agenda, change, memory, not explicit and normalized(change.title) == name, split.parts
+    )
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -472,38 +583,15 @@ class Pair:
     agenda: str
     request: Request
     memory: str
+    parts: MixedParts
 
 
 def paired(text: str, accepted: datetime, zone: str) -> Pair | None:
     """Two standalone directives only. Reconstruct from the original local day on consent."""
-    if len(text) > 720 or re.search(r"""[\r\n?!«»“”"\u2018\x60]|(?:^|\s)'""", text):
+    split = _mixed(text, accepted.astimezone(ZoneInfo(zone)).date(), recurring=False)
+    if not split or not isinstance(split.operation, Request):
         return None
-    text = text.strip().removesuffix(".")
-    splits = list(
-        re.finditer(
-            r"[.;]\s+|,?\s+(?:e|and)\s+(?=(?:ricorda(?:ti)?|remember|crea|sposta|create|move|add|schedule|aggiungi)\b)",
-            text,
-            re.I,
-        )
-    )
-    if not 1 <= len(splits) <= 2:
-        return None
-    # Only the memory directive can span two clauses. Keep the original
-    # separator and require a complete declaration, including any override.
-    first, last = splits[0], splits[-1]
-    for agenda, memory in (
-        (text[: first.start()], text[first.end() :]),
-        (text[last.end() :], text[: last.start()]),
-    ):
-        if not re.match(r"(?:ricorda(?:ti)?|remember)\b", memory, re.I):
-            continue
-        choice = declaration(memory)
-        if not choice or (len(splits) == 2 and not (choice.exception or choice.exception_minutes)):
-            continue
-        request = parse(agenda, accepted.astimezone(ZoneInfo(zone)).date())
-        if request and not request.simulate:
-            return Pair(agenda, request, memory)
-    return None
+    return Pair(split.agenda, split.operation, split.memory, split.parts)
 
 
 def anchored(turn: Intake) -> Profile | None:

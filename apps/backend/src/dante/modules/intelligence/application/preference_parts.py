@@ -20,7 +20,6 @@ _REVISION = r"anzi|mi correggo|rettifica|actually|correction|i mean"
 _NATIVE = re.compile(
     rf"^(?:(?:{_ORDER})[: ,]+)?(?:{forms.VALIDITY}[, ]+)?(?:per(?! quanto riguarda )|for) ", re.I
 )
-_PREFERENCE = re.compile(rf"\b(?:{_ATTITUDE}|i would prefer|i['\u2019]d prefer)\b", re.I)
 _TITLE = r"[\w][\w '\u2019+&/()-]{0,159}?"
 # Predicate and complement must agree. Neither a bare amount nor a
 # preposition in an arbitrary title can open a personal claim.
@@ -72,7 +71,7 @@ class Field:
 
 def list_reference(text: str) -> bool:
     """Only exempt a whole, explicitly labelled choice. No trailing claims."""
-    attitude = _PREFERENCE.match(text)
+    attitude = forms.PREDICATE.match(text)
     if not attitude:
         return False
     tail = text[attitude.end() :].strip().rstrip(".!?").rstrip()
@@ -95,7 +94,9 @@ def _compact(text: str) -> str:
 def restricted(text: str) -> bool:
     # Negative signal only. Home verifies native ownership before using this fence.
     text = _compact(text)
-    return bool(forms.PREFERENCE_HINT.search(text) and _VALUE.search(text))
+    return forms.memory_directive(text) or bool(
+        forms.PREFERENCE_HINT.search(text) and _VALUE.search(text)
+    )
 
 
 _DIMENSION_VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD})\b", re.I)
@@ -129,7 +130,7 @@ def _target(match: re.Match[str], offset: int, fields: dict[str, Field]) -> Fiel
     if (
         "attitude" not in fields
         and text.startswith(" ", match.end())
-        and _PREFERENCE.match(text, match.end() + 1)
+        and forms.PREDICATE.match(text, match.end() + 1)
         and (fronted := _FRONTED.search(literal))
     ):
         part = fronted.lastgroup
@@ -273,7 +274,7 @@ def _coordinated_week(text: str) -> re.Match[str] | None:
     # a title on the strength of a conjunction or time word alone.
     if not forms.WEEK_MARKER.search(text):
         return None
-    first = _PREFERENCE.search(text)
+    first = forms.PREDICATE.search(text)
     if not first:
         return None
     for gap in _COORDINATION.finditer(text, first.end()):

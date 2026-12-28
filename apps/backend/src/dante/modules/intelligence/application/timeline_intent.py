@@ -8,6 +8,8 @@ from typing import Literal
 
 from dante.modules.intelligence.contracts.bounded_json import decode
 
+from .preference_language import PREDICATE, memory_directive
+
 Operation = Literal["activity", "event", "move"]
 
 
@@ -56,7 +58,10 @@ _QUALIFIER = re.compile(
 
 def qualified(text: str) -> bool:
     """An unconsumed clause or scope restriction cannot form a subject."""
-    return bool(_QUALIFIER.search(" ".join(text.split())))
+    compact = " ".join(text.split())
+    return bool(
+        _QUALIFIER.search(compact) or memory_directive(compact) or PREDICATE.search(compact)
+    )
 
 
 _AMBIGUOUS = re.compile(

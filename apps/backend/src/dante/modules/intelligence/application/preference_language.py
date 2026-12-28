@@ -80,6 +80,8 @@ PREFER_IT = rf"(?:(?:io )?(?:{_USUAL_IT} )?|{_USUAL_IT} io )preferisco"
 PREFER_EN = rf"(?:i (?:(?:always|{_USUAL_EN}) )?|{_USUAL_EN} i )prefer"
 ATTITUDE = rf"{PREFER_IT}|{PREFER_EN}|la mia preferenza è|my preference is"
 
+PREDICATE = re.compile(rf"\b(?:{ATTITUDE}|i would prefer|i['\u2019]d prefer)\b", re.I)
+
 # A negative routing signal is deliberately broader than a declaration.
 # It never supplies an attitude, resolves a subject or authorizes storage.
 PREFERENCE_HINT = re.compile(
@@ -94,10 +96,53 @@ _REPORTED_OR_LIMITED = re.compile(
 )
 
 
+# Negative routing only. In particular, "remember" after a first-person
+# subject can be a recollection, and "remind me" can request an alert.
+_MEMORY_COMMAND = re.compile(
+    r"(?:^|[,;:!?]\s*|\b(?:e|poi|ma|and|then|but|please|per favore|per piacere) )"
+    r"(?:please |per favore |per piacere )?"
+    r"(?:ricorda(?:ti)?|memorizza|dimentica|tieni(?:lo|la)? a mente|"
+    r"remember|forget|keep in mind|"
+    r"(?:aggiorna|correggi|salva) (?:la mia preferenza|le mie preferenze)|"
+    r"(?:save|update|correct) my preferences?)\b|"
+    r"\b(?:non (?:salvare|memorizzare|ricordare|conservare|tenere a mente)|"
+    r"(?:never|do not|don['\u2019]t) (?:remember|store|save|keep|record))\b",
+    re.I,
+)
+_STORE_VERB = re.compile(r"\b(?:(?:tieni|tener|salva|conserva)\w*|save|keep|store)\b", re.I)
+_MEMORY_DESTINATION = re.compile(r"\bin (?:memoria|(?:your )?memory)\b", re.I)
+
+
+def memory_directive(text: str) -> bool:
+    """An unresolved instruction may prevent disclosure, never authorize storage."""
+    if _MEMORY_COMMAND.search(text):
+        return True
+    verb = _STORE_VERB.search(text)
+    return bool(verb and _MEMORY_DESTINATION.search(text, verb.end()))
+
+
+# "This series" is a typed reference resolved against a native creation.
+# A bare pronoun or a relative position is never a lookup key by itself.
+_POINTING = re.compile(
+    r"(?:(?:l['\u2019]|la |il )?(?:stess[ao]|precedente)|"
+    r"(?:la )?(?:stessa|precedente) attivit[àa]|(?:l['\u2019])?attivit[àa] (?:precedente|di prima)|"
+    r"quell[ao]|quest[ao]|quell[ao] di prima|(?:questa |quell['\u2019])attivit[àa]|"
+    r"this|that|it|(?:this|that|the same|the previous) (?:one|activity)|"
+    r"(?:the )?(?:same|previous)|(?:the )?activity (?:above|before))",
+    re.I,
+)
+
+
+def indirect_subject(title: str) -> bool:
+    return _POINTING.fullmatch(" ".join(title.split())) is not None
+
+
 def unresolved_subject(title: str) -> bool:
     """A second predicate or a qualifier in the target has no personal authority."""
     return bool(
         PREFERENCE_HINT.search(title)
+        or indirect_subject(title)
+        or memory_directive(title)
         or _REPORTED_OR_LIMITED.search(title)
         or _IN_TITLE_PERIOD.search(title)
         or unresolved_length(title)
