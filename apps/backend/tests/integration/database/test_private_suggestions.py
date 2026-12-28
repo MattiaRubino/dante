@@ -512,18 +512,31 @@ async def test_indexed_suggestion_and_summary_cannot_become_independent_support(
     # Timeline -> summary -> index -> estimate -> actual panel -> echo.
     for record in (uuid7(), uuid7(), uuid7(), uuid7(), card.ref, *copies):
         rows.append(
-            Entry(cut, uuid7(), Ref(record, uuid7()), Role.DERIVED, frozenset({rows[-1].ref}))
+            Entry(
+                cut,
+                uuid7(),
+                Ref(record, card.version if record == card.ref else uuid7()),
+                Role.DERIVED,
+                frozenset({rows[-1].ref}),
+            )
         )
     lineage = Lineage(cut, rows, current=lambda c: c == cut, limit=32)
     assert lineage.roots(rows[-1].ref) == {native.ref}
     corrected = replace(native, ref=replace(native.ref, version=uuid7()))
     updated = Lineage(cut, [corrected, *rows[1:]], current=lambda c: c == cut, limit=32)
     assert all(not updated.roots(r.ref) for r in rows[1:])
+    indexed = tuple((n.ref, frozenset[Ref]()) for n in rows[-3:])
+    for population in (indexed, indexed[::-1] * 100):
+        summary = lineage.summarize(population)
+        assert summary.roots == {native.ref}
+        assert not summary.observations
+        assert summary.cause is Cause.DERIVED
+        assert updated.summarize(population).cause is Cause.UNKNOWN
     for k, node in zip(source.pages, rows[-2:], strict=True):
         candidate = replace(
             source.course,
             target=uuid7(),
-            cause=lineage.feedback(node.ref),
+            cause=lineage.summarize(((node.ref, frozenset()),)).cause,
             cause_ref=node.ref.record,
         )
         source.pages[k] = Snapshot(k, (candidate,))
@@ -889,3 +902,104 @@ async def test_preparation_commit_failure_retains_no_unregistered_proof(
     with pytest.raises(error):
         await replaced_during_commit()
     assert svc._ready[s.fence.owner] is replacement
+
+
+@pytest.mark.parametrize("topic", [COURSES, INTERESTS])
+async def test_panel_receipts_cannot_be_relabelled_as_independent_causes(
+    source: Source, topic: UUID
+) -> None:
+    s = source.scene
+    original = source.service()
+    await original.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    (card,) = (await original.visit(source.panel)).cards
+    # Another producer, even on another topic, cannot turn a published
+    # identity or its version into a new cause by changing its label.
+    evaluator = source.service()
+    evaluator.source.topic = topic
+    if topic == INTERESTS:
+        await evaluator.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+
+    def idea(cause: UUID, origin: Origin) -> Candidate:
+        course = replace(
+            source.course,
+            target=uuid7(),
+            origin=origin,
+            cause_ref=cause,
+            cause=Cause.USER_COMMAND if origin is Origin.VISIT else Cause.EXTERNAL_CHANGE,
+        )
+        if topic == COURSES:
+            return course
+        return Interest(replace(course.opportunity, topic=topic), "Mobilità", "Treno serale")
+
+    def publish(*items: Candidate) -> None:
+        for k in source.pages:
+            source.pages[k] = Snapshot(k, items)
+
+    echo = idea(card.ref, Origin.DISCOVERY)
+    copy = idea(card.version, Origin.REVIEW)
+    publish(echo, copy)
+    await evaluator.review(s.factory, source, s.fence, next(iter(source.pages)))
+    assert s.fence.owner not in evaluator._ready
+    assert not (await evaluator.visit(source.panel)).cards
+    publish(idea(card.ref, Origin.VISIT), idea(card.version, Origin.VISIT))
+    assert not (await evaluator.visit(source.panel)).cards
+    assert evaluator.source.counts[Signal.BLOCKED]
+    assert not evaluator.source.counts[Signal.PUBLISHED]
+    # The rejected copies must not crowd out a genuine opportunity or trip
+    # the source limit, regardless of record order.
+    real = idea(uuid7(), Origin.DISCOVERY)
+    for items in ((echo, real, copy), (real, copy, echo)):
+        publish(*items)
+        (shown,) = (await evaluator.visit(source.panel)).cards
+        assert shown.ref == real.opportunity.key
+    assert evaluator.source.counts[Signal.PUBLISHED] == 1
+    assert not evaluator.source.counts[Signal.ISOLATED]
+    assert await source.panel.unread() == 0
+    with s.admin() as conn:
+        assert conn.execute("""SELECT (SELECT count(*) FROM dante.activity_preference),
+            (SELECT count(*) FROM dante.memory_support),(SELECT count(*) FROM dante.memory_receipt),
+            (SELECT count(*) FROM dante.attention_entry WHERE kind='PANEL'),
+            (SELECT count(*) FROM dante.private_watch)""").fetchone() == (0, 0, 0, 2, 0)
+
+
+@pytest.mark.parametrize("advance", [True, False])
+async def test_publication_during_computation_invalidates_the_returning_cause(
+    source: Source, monkeypatch: pytest.MonkeyPatch, advance: bool
+) -> None:
+    s = source.scene
+    svc, other = source.service(), source.service()
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    root = source.course
+    returning = replace(root, target=uuid7(), cause_ref=root.opportunity.key)
+
+    def publish(row: Course) -> None:
+        for key in source.pages:
+            source.pages[key] = Snapshot(key, (row,))
+
+    publish(returning)
+    compute = Coordinator.compute
+
+    async def interleave(
+        self: Coordinator, owner: Owner, rows: tuple[Candidate, ...], policy: Catalog
+    ) -> tuple[tuple[Candidate, Proof], ...]:
+        result = await compute(self, owner, rows, policy)
+        if self is svc.source:
+            assert rows == (returning,)
+            assert result
+            publish(root)
+            (card,) = (await other.visit(source.panel)).cards
+            assert card.ref == returning.cause_ref
+            publish(returning)
+        return result
+
+    monkeypatch.setattr(Coordinator, "compute", interleave)
+    if advance:
+        await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
+        assert s.fence.owner not in svc._ready
+    else:
+        assert not (await svc.visit(source.panel)).cards
+    assert other.source.counts[Signal.PUBLISHED] == 1
+    assert not svc.source.counts[Signal.PUBLISHED]
+    async with s.factory.begin() as db:
+        assert await get(db, s.fence.owner, "PANEL", root.opportunity.key)
+        assert not await get(db, s.fence.owner, "PANEL", returning.opportunity.key)

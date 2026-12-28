@@ -420,6 +420,9 @@ def _effects(
             or cut.purpose != proposal.permission
         ):
             return None
+        admitted = graph.admitted(
+            proof.source for proof in comparison.findings if isinstance(proof.source, Ref)
+        )
     effects: dict[UUID, set[policy.Effect]] = {}
     for proof in comparison.findings:
         if proof.revision not in entries:
@@ -427,11 +430,13 @@ def _effects(
         if graph is not None:
             if not isinstance(proof.source, Ref):
                 return None
-            if not graph.admits(proof.source):
+            if proof.source not in admitted:
                 continue
         elif proof.source is not None:
             return None
         effects.setdefault(proof.revision, set()).add(proof.effect)
+    if graph is not None:
+        graph.ensure_current()
     return effects
 
 

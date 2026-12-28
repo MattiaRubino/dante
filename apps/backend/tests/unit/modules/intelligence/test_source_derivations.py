@@ -4,7 +4,7 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime
 from itertools import permutations
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 
@@ -327,3 +327,56 @@ def test_many_views_of_one_proof_traverse_the_shared_closure_only_once() -> None
     denied = Lineage(CUT, chain, current=lambda _: next(checks), limit=2 * len(chain))
     with pytest.raises(PermissionError, match="stale lineage"):
         denied.observations(groups)
+
+
+def test_late_refusal_invalidates_even_a_reindexed_copy_before_reuse() -> None:
+    direct = replace(entry(), observation=Observation(uuid7(), uuid7()))
+    semantic = uuid7()
+    first = replace(entry(Role.DERIVED, direct), inference=semantic)
+    alias = replace(entry(Role.DERIVED, direct), inference=semantic, producer=uuid7())
+    index = entry(Role.LINK, first)
+    summary = entry(Role.DERIVED, index, alias)
+    denied = False
+    rows = (direct, first, alias, index, summary)
+
+    def rebuild() -> Lineage:
+        return Lineage(
+            CUT, rows, current=CUT.__eq__, limit=20, refused=lambda c, k: denied and k == semantic
+        )
+
+    before = rebuild()
+    options = ((summary.ref, frozenset[Ref]()),)
+    assert before.observations(options) == {direct.observation}
+    denied = True
+    for use in (
+        lambda: before.roots(summary.ref),
+        lambda: before.observations(options),
+        lambda: before.supports(options),
+        lambda: before.feedback(summary.ref),
+        lambda: before.admits(index.ref),
+    ):
+        with pytest.raises(PermissionError):
+            use()
+    after = rebuild()
+    assert after.admits(direct.ref)
+    assert not after.observations(options)
+    assert after.feedback(summary.ref) == Cause.UNKNOWN
+    assert after.removal(TOOL).originals == {direct.ref}
+
+
+def test_many_aliases_check_one_semantic_permission_per_boundary() -> None:
+    root = entry()
+    semantic = uuid7()
+    aliases = tuple(replace(entry(Role.DERIVED, root), inference=semantic) for _ in range(1024))
+    calls = 0
+
+    def refused(cut: Cut, key: UUID) -> bool:
+        nonlocal calls
+        calls += 1
+        assert (cut, key) == (CUT, semantic)
+        return False
+
+    indexed = Lineage(CUT, (root, *aliases), current=CUT.__eq__, limit=2049, refused=refused)
+    assert calls == 2
+    assert indexed.admitted(r.ref for r in aliases) == {r.ref for r in aliases}
+    assert calls == 4

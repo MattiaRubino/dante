@@ -87,6 +87,18 @@ class Removal:
     discard: frozenset[Ref]
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class EvidenceSummary:
+    """Request-local projection. Neither a source record nor permission to start work."""
+
+    roots: frozenset[Ref]
+    observations: frozenset[Observation]
+
+    @property
+    def cause(self) -> Cause:
+        return Cause.DERIVED if self.roots else Cause.UNKNOWN
+
+
 class Lineage:
     def __init__(
         self,
@@ -99,6 +111,8 @@ class Lineage:
     ) -> None:
         self.cut = cut
         self._current = current
+        self._refused = refused
+        self._permissions: frozenset[UUID] = frozenset()
         self.ensure_current()
         if type(limit) is not int or limit < 1:
             raise ValueError("lineage budget")
@@ -117,26 +131,43 @@ class Lineage:
             ):
                 raise ValueError("conflicting source")
         live: set[Ref] = set()
+        decisions: dict[UUID, bool] = {}
         for ref in dependencies({k: r.requires for k, r in self._rows.items()}):
             row = self._rows[ref]
             if not row.requires <= live:
                 continue
-            if row.inference is not None and (
-                refused is None or refused(cut, row.inference) is not False
-            ):
-                continue
+            semantic = row.inference
+            if semantic is not None:
+                if semantic not in decisions:
+                    decisions[semantic] = refused is not None and refused(cut, semantic) is False
+                if not decisions[semantic]:
+                    continue
             live.add(ref)
         self._live = frozenset(live)
+        self._permissions = frozenset(key for key, allowed in decisions.items() if allowed)
         self.ensure_current()
 
     def ensure_current(self) -> None:
+        # A semantic refusal can change independently of the source version.
+        # Rebuild a stale view rather than silently retaining any of its descendants.
         if not self.cut.complete or self._current(self.cut) is not True:
             raise PermissionError("stale lineage")
+        if self._refused is not None and any(
+            self._refused(self.cut, key) is not False for key in self._permissions
+        ):
+            raise PermissionError("stale inference")
 
     def admits(self, ref: Ref) -> bool:
-        """Check exact dependency closure in constant time after the initial traversal."""
+        """Recheck permissions before looking up the precomputed dependency closure."""
         self.ensure_current()
         return ref in self._live
+
+    def admitted(self, refs: Iterable[Ref]) -> frozenset[Ref]:
+        """One permission pass per boundary, independent of the number of copies."""
+        self.ensure_current()
+        live = frozenset(ref for ref in refs if ref in self._live)
+        self.ensure_current()
+        return live
 
     def roots(self, ref: Ref) -> frozenset[Ref]:
         """A missing or revised prerequisite invalidates the entire dependent chain."""
@@ -174,17 +205,19 @@ class Lineage:
     def supports(self, alternatives: tuple[tuple[Ref, frozenset[Ref]], ...]) -> frozenset[UUID]:
         return frozenset(r.record for r in self._supported(alternatives))
 
+    def summarize(self, alternatives: tuple[tuple[Ref, frozenset[Ref]], ...]) -> EvidenceSummary:
+        """Resolve indexed copies to their current roots and count only attested slots."""
+        roots = self._supported(alternatives)
+        observations = frozenset(
+            obs for r in roots if (obs := self._rows[r].observation) is not None
+        )
+        self.ensure_current()
+        return EvidenceSummary(roots, observations)
+
     def observations(
         self, alternatives: tuple[tuple[Ref, frozenset[Ref]], ...]
     ) -> frozenset[Observation]:
-        """A usable proof with unknown independence is not another observation."""
-        result = frozenset(
-            obs
-            for r in self._supported(alternatives)
-            if (obs := self._rows[r].observation) is not None
-        )
-        self.ensure_current()
-        return result
+        return self.summarize(alternatives).observations
 
     def feedback(self, ref: Ref) -> Cause:
         """A read cannot mint a new user gesture, including a rendering of an original."""

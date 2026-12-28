@@ -177,11 +177,8 @@ class Coordinator:
     counts: Counter[Signal] = field(default_factory=Counter, init=False)
     _running: set[Owner] = field(default_factory=set, init=False)
 
-    def candidates(
-        self, f: Fence, policy: Catalog, now: datetime, isolated: set[UUID]
-    ) -> tuple[Candidate, ...]:
-        by_key: dict[tuple[UUID, UUID], Candidate] = {}
-        batch = []
+    def snapshots(self, f: Fence, policy: Catalog, isolated: set[UUID]) -> tuple[Snapshot, ...]:
+        pages = []
         for source in sorted(policy.sources):
             try:
                 page = self.read(f, source, policy.origins)
@@ -193,10 +190,29 @@ class Coordinator:
                 isolated.add(source)
                 self.counts[Signal.ISOLATED] += 1
                 continue
+            pages.append(page)
+        return tuple(pages)
+
+    def candidates(
+        self,
+        f: Fence,
+        policy: Catalog,
+        now: datetime,
+        isolated: set[UUID],
+        pages: tuple[Snapshot, ...],
+        outputs: frozenset[UUID],
+    ) -> tuple[Candidate, ...]:
+        by_key: dict[tuple[UUID, UUID], Candidate] = {}
+        batch = []
+        for page in pages:
+            source = page.source
             unique: dict[tuple[UUID, UUID], Candidate] = {}
             for record in page.records:
-                if record.opportunity.topic != self.topic or not permitted(
-                    record, policy, f.owner, now
+                if (
+                    not isinstance(record.opportunity.cause_ref, UUID)
+                    or record.opportunity.cause_ref in outputs
+                    or record.opportunity.topic != self.topic
+                    or not permitted(record, policy, f.owner, now)
                 ):
                     self.counts[Signal.BLOCKED] += 1
                     continue

@@ -141,14 +141,44 @@ def scripted_replies(monkeypatch: pytest.MonkeyPatch, *answers: str) -> list[Cha
     return seen
 
 
+@pytest.mark.parametrize(
+    ("title", "first", "summary", "statement", "period"),
+    [
+        (
+            "Inglese",
+            "Per Inglese preferisco la mattina.",
+            "Inglese di mattina.",
+            "Per Inglese preferisco la mattina",
+            "morning",
+        ),
+        (
+            "Ceramica",
+            "Ti suggerisco Ceramica la sera.",
+            "Ceramica di sera.",
+            "Per Ceramica preferisco la sera",
+            "evening",
+        ),
+    ],
+)
 async def test_summarizing_an_assistant_preference_adds_no_personal_evidence(
-    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    title: str,
+    first: str,
+    summary: str,
+    statement: str,
+    period: str,
 ) -> None:
     from dante.modules.chat.retrieval import candidates, capture
+    from dante.modules.intelligence.application.attention import Opportunity, Origin, digest
+    from dante.modules.intelligence.application.automation import Cause
+    from dante.modules.memory.contributions import Scope
+    from dante.modules.memory.source_derivations import Entry, Lineage, Ref, Role
+    from dante.modules.memory.source_identity import Cut
+    from dante.modules.watches.opportunities import INTERESTS
 
     s = scene
-    activity(s)
-    first, summary = "Per Inglese preferisco la mattina.", "Inglese di mattina."
+    target = activity(s, title)
     seen = scripted_replies(monkeypatch, first, summary)
     before = await view(s)
     key = uuid7()
@@ -160,6 +190,12 @@ async def test_summarizing_an_assistant_preference_adds_no_personal_evidence(
         assert job
         assert initial.turn
     await complete(s.factory, job)
+    async with s.factory.begin() as db:
+        source = await db.get(Turn, initial.turn)
+        assert source
+        assert source.answer == first
+        index = await capture(db, s.ctx.principal.account_ref, key, source.chat_ref, initial.turn)
+        assert set(await candidates(db, index, title, 0)) == {initial.turn}
     followup = ChatSend(
         id=key,
         request=uuid7(),
@@ -184,10 +220,56 @@ async def test_summarizing_an_assistant_preference_adds_no_personal_evidence(
         assert row.quotation == first
         assert not row.proposal_revision
         cut = await capture(db, s.ctx.principal.account_ref, key, row.chat_ref, reply.turn)
-        assert set(await candidates(db, cut, "Inglese", 0)) == {initial.turn, reply.turn}
+        hits = await candidates(db, cut, title, 0)
+        assert set(hits) == {initial.turn, reply.turn}
+        # A new descendant does not alter or widen the earlier prefix.
+        assert await index.current(db, row.chat_ref)
+        assert set(await candidates(db, index, title, 0)) == {initial.turn}
+        # Simulated producer port. Resolve the real indexed turns and their
+        # quotation, never infer authority from the provider's text.
+        person = s.ctx.self_person_ref
+        snapshot = Cut(Scope(cut.owner, person, 1, reply.turn), cut.tip, uuid7(), True)
+        request = Entry(snapshot, key, Ref(q.request, initial.turn), Role.ORIGINAL)
+        suggestion = Entry(
+            snapshot, key, Ref(row.quote_ref, q.request), Role.DERIVED, frozenset({request.ref})
+        )
+        recap = Entry(
+            snapshot,
+            key,
+            Ref(row.turn_ref, row.request_ref),
+            Role.DERIVED,
+            frozenset({suggestion.ref}),
+        )
+        indexed = {item.ref.record: item for item in (suggestion, recap)}
+        graph = Lineage(snapshot, [request, *indexed.values()], current=snapshot.__eq__, limit=5)
+        projection = graph.summarize(tuple((indexed[hit].ref, frozenset()) for hit in hits))
+        assert projection.roots == {request.ref}
+        assert not projection.observations
+        returned = Opportunity(
+            person,
+            person,
+            INTERESTS,
+            target,
+            uuid7(),
+            uuid7(),
+            Origin.DISCOVERY,
+            projection.cause,
+            recap.ref.record,
+            BASE + DAY,
+            1,
+        )
+        assert await cut.current(db, row.chat_ref)
+        assert not digest((returned,), person, BASE)
+        independent = replace(returned, cause=Cause.EXTERNAL_CHANGE, cause_ref=uuid7())
+        assert digest((returned, independent), person, BASE) == (independent,)
         for table in (Rule, Receipt, Support):
             assert await db.scalar(select(table).limit(1)) is None
     assert await view(s) == before
+    await _save_time(s, statement, key, reply.turn)
+    (stored,) = (await view(s, at=datetime.now(UTC))).entries
+    assert stored.target == target
+    assert [field.period for field in stored.fields] == [period]
+    assert len(seen) == 2
 
 
 async def test_translating_a_mixed_example_never_consults_the_agenda_or_adopts_memory(
@@ -8657,6 +8739,21 @@ async def test_protected_screen_recomputes_chains_and_independent_support(scene:
     assert original.lineage
     assert original.lineage.feedback(echo.ref) == Cause.DERIVED
     assert await read(original) == unknown
+    # The source version can stay stable when permission for one inference
+    # changes. The old selection must not escape before a fresh comparison.
+    semantic = uuid7()
+    denied = False
+    derived = Lineage(
+        cut,
+        (a, b, other, replace(combined, inference=semantic), *chain[1:]),
+        current=lambda c: c == live,
+        limit=20,
+        refused=lambda c, k: denied and k == semantic,
+    )
+    pending = replace(original, lineage=derived)
+    assert await read(pending) == unknown
+    denied = True
+    assert await read(pending) is None
     # The source expires after the three findings but before publication.
     checks = iter((True, True, True, True, True, False))
     expiring = Lineage(cut, (a, b, other, *chain), current=lambda _: next(checks), limit=20)

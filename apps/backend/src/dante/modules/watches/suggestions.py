@@ -1,13 +1,15 @@
 """Voluntary, silent panel projections. One contact identity across visit and preflight."""
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid5, uuid7
 
-from sqlalchemy import select
+from sqlalchemy import any_, bindparam, or_, select
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.modules.intelligence.application.attention import (
@@ -29,7 +31,7 @@ from . import authority
 from .attention_budget import entry, get
 from .authority import Fence, Owner, WorkError, authorized, guard, lock_owner
 from .availability import Policy
-from .opportunities import Candidate, Catalog, Coordinator, Interest, Proof, Signal
+from .opportunities import Candidate, Catalog, Coordinator, Interest, Proof, Signal, Snapshot
 from .panel import Panel
 
 
@@ -107,6 +109,42 @@ def allowed(policy: Policy, source: Coordinator, f: Fence, now: datetime) -> Cat
     return catalog if catalog and now < catalog.until else None
 
 
+async def panel_outputs(
+    db: AsyncSession,
+    owner: Owner,
+    topic: UUID,
+    candidates: Iterable[Candidate],
+    catalog: Catalog,
+) -> frozenset[UUID]:
+    """Veto panel output identities even if relabelled as a new root by a producer.
+
+    Read only owner-scoped opaque keys. One bounded array parameter across
+    producers, aliases and topics. Absence of a receipt grants no authority.
+    """
+    refs = {
+        item.cause_ref
+        for row in candidates
+        if (item := row.opportunity).topic == topic
+        and item.owner == item.recipient == owner.person
+        and item.origin in catalog.origins
+        and isinstance(item.cause_ref, UUID)
+    }
+    blocked: set[UUID] = set()
+    if refs:
+        keys = any_(bindparam("causes", list(refs), type_=ARRAY(PG_UUID(as_uuid=True))))
+        receipts = await db.execute(
+            select(Entry.entry_ref, Entry.version_ref).where(
+                Entry.account_ref == owner.account,
+                Entry.self_person_ref == owner.person,
+                Entry.kind == "PANEL",
+                or_(Entry.entry_ref == keys, Entry.version_ref == keys),
+            )
+        )
+        for identity, revision in receipts:
+            blocked.update((identity, revision))
+    return frozenset(blocked)
+
+
 @dataclass(frozen=True, slots=True)
 class Prepared:
     fence: Fence
@@ -171,10 +209,16 @@ class Suggestions:
         catalog: Catalog,
         now: datetime,
         active: dict[UUID, Entry | None],
+        outputs: frozenset[UUID],
+        snapshot: tuple[tuple[Snapshot, ...], set[UUID]] | None = None,
     ) -> tuple[Candidate, ...]:
-        """Read the local view synchronously. Stage isolation in the owner's transaction."""
-        isolated: set[UUID] = set()
-        rows = self.source.candidates(f, replace(catalog, sources=frozenset(active)), now, isolated)
+        """Reject known returns before ranking. Publication also requires an exact proven row."""
+        if snapshot is None:
+            isolated: set[UUID] = set()
+            pages = self.source.snapshots(f, replace(catalog, sources=frozenset(active)), isolated)
+        else:
+            pages, isolated = snapshot
+        rows = self.source.candidates(f, catalog, now, isolated, pages, outputs)
         for source in isolated:
             key = uuid5(source, "attention-source:v1")
             gate = active[source]
@@ -191,9 +235,14 @@ class Suggestions:
 
     async def _snapshot(
         self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime
-    ) -> tuple[Candidate, ...]:
+    ) -> tuple[tuple[Candidate, ...], frozenset[UUID]]:
         active = await self._active_sources(db, f, catalog)
-        return self._collect(db, f, catalog, now, active)
+        isolated: set[UUID] = set()
+        pages = self.source.snapshots(f, replace(catalog, sources=frozenset(active)), isolated)
+        outputs = await panel_outputs(
+            db, f.owner, self.source.topic, (r for page in pages for r in page.records), catalog
+        )
+        return self._collect(db, f, catalog, now, active, outputs, (pages, isolated)), outputs
 
     async def probe(
         self,
@@ -218,7 +267,13 @@ class Suggestions:
             if not catalog or source not in catalog.sources or now >= root.ends_at:
                 return False
             isolated: set[UUID] = set()
-            self.source.candidates(f, replace(catalog, sources=frozenset({source})), now, isolated)
+            pages = self.source.snapshots(
+                f, replace(catalog, sources=frozenset({source})), isolated
+            )
+            outputs = await panel_outputs(
+                db, f.owner, self.source.topic, (r for page in pages for r in page.records), catalog
+            )
+            self.source.candidates(f, catalog, now, isolated, pages, outputs)
             gate.version_ref, gate.changed_at = uuid7(), now
             if isolated:
                 return False
@@ -227,9 +282,10 @@ class Suggestions:
 
     async def _unsuppressed(
         self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime, *, advance: bool
-    ) -> tuple[Candidate, ...]:
+    ) -> tuple[tuple[Candidate, ...], frozenset[UUID]]:
         selected = []
-        for row in await self._snapshot(db, f, catalog, now):
+        candidates, outputs = await self._snapshot(db, f, catalog, now)
+        for row in candidates:
             if advance and row.origin is Origin.VISIT:
                 continue
             prior = await get(db, f.owner, "PANEL", row.opportunity.key)
@@ -238,7 +294,7 @@ class Suggestions:
             ):
                 continue
             selected.append(row)
-        return tuple(selected)
+        return tuple(selected), outputs
 
     @asynccontextmanager
     async def _preparation(self, owner: Owner) -> AsyncIterator[None]:
@@ -295,7 +351,7 @@ class Suggestions:
             # A replacement may be cancelled, denied or yield no proof. Retire
             # its predecessor before touching the source, not on successful return.
             saved = await self._take(db, f.owner, catalog, now)
-            rows = await self._unsuppressed(db, f, catalog, now, advance=True)
+            rows, outputs = await self._unsuppressed(db, f, catalog, now, advance=True)
             if (
                 saved
                 and (saved.fence, saved.policy, saved.version) == (f, catalog, version)
@@ -329,11 +385,14 @@ class Suggestions:
             if not eligible:
                 return
             gates = await self._active_sources(db, f, catalog)
+            # Receipts may have appeared while computing. No unproven row
+            # from the final local snapshot can be staged.
+            outputs |= await panel_outputs(db, f.owner, self.source.topic, eligible, catalog)
             at = await authorized(db, policy, f, root)
             if allowed(policy, self.source, f, at) != allowed_at_start:
                 return
             # The host view can change independently of SQL and the catalog revision.
-            current = self._collect(db, f, catalog, at, gates)
+            current = self._collect(db, f, catalog, at, gates, outputs)
             valid = tuple((row, eligible[row]) for row in current if row in eligible)
             if valid:
                 handle = None
@@ -479,7 +538,7 @@ class Suggestions:
             if not catalog or not initial.version or now >= until:
                 self._ready.pop(panel.owner, None)
                 return initial
-            rows = await self._unsuppressed(db, f, catalog, now, advance=False)
+            rows, _ = await self._unsuppressed(db, f, catalog, now, advance=False)
             version = initial.version
             ready = await self._take(db, panel.owner, catalog, now)
         cached = (
@@ -501,7 +560,8 @@ class Suggestions:
             if active != f or settings.version != version or live != catalog or now >= until:
                 return settings
             pending: dict[Candidate, tuple[Entry | None, tuple[Window, ...], datetime]] = {}
-            still_current = set(await self._snapshot(db, f, catalog, now))
+            candidates, outputs = await self._snapshot(db, f, catalog, now)
+            still_current = set(candidates)
             for row in rows:
                 if row not in still_current:
                     continue
@@ -562,7 +622,7 @@ class Suggestions:
             created = 0
             # No await between the final local snapshot and staging publication.
             # Only proven rows can survive, in the order of the current view.
-            present = self._collect(db, f, catalog, now, gates)
+            present = self._collect(db, f, catalog, now, gates, outputs)
             for row in present:
                 if row not in pending:
                     continue
