@@ -57,6 +57,8 @@ Nel [percorso IT/EN](../../../workstreams/44-implementation-plan/registro.md#reg
 
 **Estremi della stessa fascia.** Interpretare insieme gli orari locali espressi con preposizioni o separatore di intervallo. Una forma compatta come `15:15–17:40` richiede due orari espliciti, con minuti oppure indicazione AM/PM. Se si usa AM/PM, richiederlo a entrambi gli estremi e verificare le ore da 1 a 12. Non propagare un suffisso isolato né aggiungere un giorno a un estremo invertito. Restano applicabili i controlli di fuso e durata effettiva. Per completare una durata mancante seguire [C06-05](06-regia.md#c06-05).
 
+**Scelta dell’istante.** Nell’ora ripetuta, la prima e la seconda occorrenza corrispondono ai due istanti ordinati in UTC dalla classificazione IANA. Non aggiungere un’ora convenzionale. In una lacuna serve un nuovo orario civile valido nella stessa data e zona. Una risposta singola non disambigua due estremi incerti insieme. Ricontrollare ordine degli istanti e durata trascorsa. Per il termine dell’avviso controllare inoltre inizio della fascia e prossima osservazione utile. Vedere [C06-05](06-regia.md#c06-05).
+
 <a id="c05-02"></a>
 
 ## C05-02 · Lettura di disponibilità

@@ -183,6 +183,8 @@ Se la richiesta diretta non specifica la durata indispensabile, Dante chiede «Q
 - Ora inesistente — «Con il cambio dell’ora, questo orario non esiste. Quale altro orario vuoi usare?» («The clock change skips this time. What other time would you like to use?»).
 - Ora ripetuta — «Con il cambio dell’ora, questo orario si verifica due volte. Intendi la prima o la seconda?» («This time occurs twice when the clocks change. Do you mean the first or the second?»).
 
+Rispondi nella stessa chat con «la prima» o «la seconda» per scegliere fra due occorrenze. Se l’orario non esiste, puoi indicarne un altro, per esempio «alle 03:10». Dante conserva il giorno originario e ricontrolla gli impegni. Se entrambi gli estremi sono incerti, indica nuovamente una fascia univoca. La scelta del termine per un avviso lascia la conferma in Notifiche → Monitoraggi.
+
 Se il problema riguarda solo il termine del monitoraggio, la lettura indipendente resta disponibile. Quando manca lo spazio richiesto, il chiarimento sostituisce la proposta di attivazione. Nessun controllo parte da un termine irrisolto.
 
 **Disponibilità · [B06](../../workstreams/44-implementation-plan/registro.md#esito-b06).** La lettura personale usa il calendario completo verificato da Temporal. Solo le fasce occupate arrivano al compositore. Un giorno con cambio d’ora mantiene il limite della vista Home. Senza una politica di occupazione qualificata, con una ricorrenza incompleta o durante un checkpoint interrotto, Home non può confermare una fascia libera. La risposta non prenota tempo e non attiva avvisi.
