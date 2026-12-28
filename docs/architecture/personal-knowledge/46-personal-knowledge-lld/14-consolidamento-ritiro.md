@@ -20,6 +20,8 @@ Per ogni famiglia definire una chiave di significato tipizzata e una base di evi
 
 **Citazioni esplicite nella chat.** Risalire da ogni estratto alla risposta citata sullo stesso ramo, anche oltre la finestra recente. Ogni collegamento richiede un turno completato anteriore e il passaggio letterale. Un collegamento mancante, incompatibile o oltre il limite di verifica impedisce di usare la catena. Le fonti aggiuntive necessarie al controllo non entrano per questo nel testo inviato al modello. Rivalidare le versioni di tutte le dipendenze selezionate prima dell’invio e della consegna. L’indicizzazione di una risposta o di un suo riassunto lascia invariato il numero delle dichiarazioni personali.
 
+**Riepiloghi per il valutatore.** Risolvere in un solo attraversamento le origini delle alternative sostenute. Separare le revisioni di origine dalle osservazioni indipendenti attestate per episodio e dimensione. Una provenienza nota può avere zero osservazioni. Il riepilogo è un derivato locale, senza autorità di conferma o di iniziativa. Se tutte le alternative perdono la base, la causa resta sconosciuta. Per il ritorno delle pubblicazioni al pannello vale anche il [controllo per identità e revisione](../../ai/43-low-level-design/14-contatto.md#c14-02).
+
 ### Regole di consolidamento
 
 1. Ricavare i dati dalle fonti permesse e distinguere affermazioni dirette, ipotesi e materiale riportato. Limitare la ricerca ai candidati compatibili per identità, periodo e scopo.
@@ -147,6 +149,8 @@ Un’ipotesi rifiutata può riapparire perché rimangono veri i fatti di partenz
 Anche il controllo minimale può essere sensibile. Evitare il testo originale o un’impronta facilmente riconducibile alla frase. Preferire un’esclusione per famiglia e oggetto quando sufficiente. Se la richiesta impedisce di mantenere un marcatore specifico, applicare una restrizione più ampia ammessa o disabilitare quella ricostruzione e rendere chiaro il limite. Non conservare segretamente una copia del fatto per ricordare di dimenticarlo.
 
 ### Equivalenza della base
+
+Ricontrollare le deduzioni ammesse prima del riuso e alla consegna anche quando la revisione delle fonti non è cambiata. Verificare una volta per significato distinto a ogni controllo del gruppo. Se una decisione non è più verificabile, sospendere l’uso della vista preparata. Ricostruire dalla base attuale per mantenere utilizzabili le dichiarazioni dirette e le alternative indipendenti.
 
 1. Ricondurre il candidato alla famiglia tipizzata. Per una preferenza di orario, «ama studiare tardi», «serale» ed «evening preference» possono designare lo stesso valore entro un vocabolario supportato. Non estendere automaticamente il rifiuto a un’attività diversa.
 2. Verificare se il controllo riguarda fonte, uso, inferenza o significato. Un divieto di inferenza assoluto entro un ambito copre anche dati nuovi. Un rifiuto relativo a una vecchia base ha portata più limitata.

@@ -87,6 +87,8 @@ Ogni riga ha una sola tappa principale per il conteggio. C e AC seguono il profi
 
 ### Controllo a ogni incremento
 
+Per la tappa 1 seguire i [sei gruppi](registro.md#sei-incrementi) sulla base di 46 residui. Ciascun gruppo è una previsione di lavoro. Riportare ogni dipendenza irrisolta al riesame finale, senza promuovere l’intero gruppo per un solo caso verificato.
+
 Applicare il [controllo delle regole oltre gli esempi](verifiche.md#generalita) anche alle righe già verificate e riportare i [limiti trasversali](registro.md#generalita).
 
 1. **Prima** fissare revisione, perimetro, effetti attesi e vietati. Partire dalle righe della tappa e includere i produttori e i consumatori toccati anche se assegnati altrove. Le chiavi nella colonna di uscita indicano incroci da riesaminare. Per l’elenco integrale valgono tutte le righe assegnate nel registro.
@@ -146,6 +148,8 @@ Per [fasce e chiarimenti](registro.md#regia-finestre) rimuovere uno o entrambi g
 Per i [chiarimenti sull’ora civile](registro.md#regia-ora) variare inizio, fine e termine dell’avviso. Confrontare gli istanti UTC della prima e della seconda occorrenza anche in una zona con cambio di mezz’ora. In una lacuna verificare sia un nuovo orario valido sia uno inesistente. Ripetere la sequenza durata, estremo, termine controllando i riferimenti di ogni ricevuta. La risposta su un estremo non decide il termine. Dopo una lettura con spazio disponibile non deve risultare una domanda aperta sull’avviso.
 
 Per [attivazione dei suggerimenti](registro.md#attivazione-personale) aprire le impostazioni, cambiare la disponibilità personale e tentare di salvare con la stessa versione del tema. Confrontare prima attivazione, modifica e disattivazione nei due pannelli. Ripetere dopo una ricostruzione indipendente dalla conoscenza personale.
+
+Per il [ritorno dei suggerimenti](registro.md#ritorno-suggerimenti), consultare l’indice prima e dopo la sintesi, confrontare nuova osservazione e copia, quindi introdurre una dichiarazione esplicita indipendente. Variare tema, causa, ordine e numero di copie. Inserire una pubblicazione concorrente durante il calcolo. Rifiutare una deduzione senza cambiare la versione della fonte e verificare la selezione preparata prima del rifiuto.
 
 Per i [controlli della conoscenza](registro.md#controlli-conoscenza) ripetere le prove con la stessa richiesta su due sessioni, istanti equivalenti e diversa zona civile esplicita, anche dopo ritiro. Verificare singolarmente le dieci famiglie e le coppie ordinate nel contratto simulato. Negare prima la componente, poi il trattamento congiunto e infine la consegna. Verificare la scadenza durante la lettura, la rinuncia a un obiettivo assente e la preparazione in attesa su impostazioni, visita e riesame. Rileggere K09 e PK116 prima di dichiarare completa la pulizia differita.
 

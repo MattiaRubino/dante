@@ -524,6 +524,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 ## 18 · Memoria B+C e ritiro · NEW
 
+**[Ritorno dei suggerimenti](registro.md#ritorno-suggerimenti).** `memory/source_derivations.py` riassume le prove ammesse e verifica i rifiuti per significato distinto. `memory/health_store.py` verifica le fonti della selezione in gruppo e alla consegna. Per entrambi i temi `watches/suggestions.py` legge insieme le identità e le revisioni correnti su PostgreSQL. `watches/opportunities.py` esclude i ritorni prima di applicare i limiti e di ordinare. Le copie prive di un riferimento diretto dipendono dalla provenienza fornita alla frontiera del produttore.
+
 **[H09 → H08](registro.md#ponte-memoria).** [Agenda](../../../apps/backend/src/dante/modules/chat/ask.py) e [confronto dei corsi](../../../apps/backend/src/dante/modules/chat/courses.py) applicano l’esclusione per questa risposta prima di recuperare le regole. Il controllo si esaurisce nel turno.
 
 [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B08](blocchi.md#b08)
