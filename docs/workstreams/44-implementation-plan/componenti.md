@@ -534,6 +534,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 ## 18 · Memoria B+C e ritiro · NEW
 
+[Consolidamento delle scelte](registro.md#lavoro-fasce) · `chat.service.admit` registra il lavoro nella transazione di una scelta ammissibile. `bootstrap.lifespan` governa `memory.period_work`. Per acquisizione, esame e pubblicazione seguire `claim`, `prepare`, `evaluate` e `publish`. `memory.period_choices` ricontrolla la fonte nelle viste. `memory.owner` verifica nuovamente l’adozione e applica i controlli. `memory.evidence.rebuild` scarta questa proiezione ricostruibile. Schema e accessi in [237](../../database/README.md#deferred-period-review).
+
 [Durate dichiarate](registro.md#durate-dichiarate) · Per l’unità e la quantità seguire `intelligence.application.duration_language`. Per limiti, ordine e prove seguire `preference_language`, `preference_parts` e `interpretation_routes`. `memory.admission` valida e associa la dichiarazione. `chat.series_suggestion` usa il valore solo per proporre uno spazio.
 
 [Fonti e ammissione](registro.md#fonti-ammissione) · G17 confronta la proiezione con la fonte diretta, G18 rilegge l’identità locale e governa l’effetto. Per la preferenza interpretata seguire `chat.interpretation.binding`, `memory.targets.activities`, `chat.ledger` e `chat.service.complete`. Per quantità e durate seguire `memory.episode_quantities` e `memory.contributions`. Il recupero dei turni non riapre una decisione personale.
