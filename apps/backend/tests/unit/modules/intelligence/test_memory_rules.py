@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from itertools import combinations
 from uuid import uuid7
 
 import pytest
@@ -902,6 +903,18 @@ def test_only_independently_sufficient_roots_survive_a_withdrawal() -> None:
     compatible = [Evidence(p.source, p.root, frozenset({c})) for p in sources]
     assert surviving(compatible, all_allowed - {a}) == {b}
     assert surviving(compatible, all_allowed - {a, c}) == set()
+
+    # A and B independently establish the time, only C establishes coverage.
+    # Copies and the acknowledgement cannot replace a withdrawn original.
+    for count in range(len(all_allowed) + 1):
+        for subset in combinations(all_allowed, count):
+            permitted = frozenset(subset)
+            expected = permitted & {a, b}
+            assert surviving(sources, permitted) == expected
+            assert surviving(compatible, permitted) == (expected if c in permitted else set())
+            assert surviving([*compatible, Evidence(b, b)], permitted) == (
+                expected if c in permitted else permitted & {b}
+            )
 
 
 @pytest.mark.parametrize("operation", ["RETIRE_BASE", "REMOVE_OVERRIDE", "FORGET", "FORGET_ALL"])

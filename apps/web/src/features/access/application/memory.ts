@@ -105,12 +105,15 @@ export function useMemory(
   useEffect(() => {
     if (scope !== 'personal' || !data) return;
     let boundary = Infinity;
-    for (const page of data.pages)
+    for (const page of data.pages) {
+      // Even a base-only page offers suspension until its displayed week ends.
+      boundary = Math.min(boundary, Date.parse(page.week_end));
       for (const entry of page.entries)
         for (const field of entry.fields) {
           const at = field.pending ? field.since : field.until;
           if (at) boundary = Math.min(boundary, Date.parse(at));
         }
+    }
     if (!Number.isFinite(boundary)) return;
     const remaining = boundary - Date.now();
     const id = window.setTimeout(

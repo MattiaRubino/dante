@@ -12,10 +12,9 @@ from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import delete, func, insert, or_, select, text
+from sqlalchemy import delete, insert, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
-from sqlalchemy.sql.elements import ColumnElement
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.interpretation_profiles import Profile
@@ -336,7 +335,7 @@ async def _verify_proposal(
 ) -> None:
     """Rebuild the approved patch from the current source, never from assistant output."""
     account, person = owner.account_ref, owner.self_person_ref
-    if command.scheduled_for and command.scheduled_for <= now:
+    if command.scheduled_for and command.scheduled_for.astimezone(UTC) <= now.astimezone(UTC):
         raise MemoryConflictError
     turn = approval.turn
     # Validate the admitted partition before extracting any independent directive.
@@ -999,9 +998,15 @@ async def _apply(
     )
     if command.expected != owner.memory_revision or command.zone != ctx.effective_zone_id:
         raise MemoryConflictError
-    if command.week_end is not None and command.week_end != expiry(now, command.zone):
+    # A new weekly choice uses the current calendar. An existing field
+    # carries the boundary shown when it was selected, checked below.
+    if (
+        command.week_end is not None
+        and command.current_since is None
+        and command.week_end != expiry(now, command.zone)
+    ):
         raise MemoryConflictError
-    if command.effective_from and command.effective_from > now:
+    if command.effective_from and command.effective_from.astimezone(UTC) > now.astimezone(UTC):
         raise MemoryConflictError
     if owner.memory_paused and any(c.operation == "SET" for c in command.changes):
         raise MemoryConflictError
@@ -1057,7 +1062,7 @@ async def _apply(
         )
     original_zones: dict[str, str] = {}
     if command.scheduled_for is not None:
-        if not target or command.scheduled_for <= now:
+        if not target or command.scheduled_for.astimezone(UTC) <= now.astimezone(UTC):
             raise MemoryConflictError
         pending = upcoming(prior_rows, now)
         for change in command.changes:
@@ -1065,7 +1070,8 @@ async def _apply(
                 (
                     r
                     for r in pending
-                    if r.since_at == command.scheduled_for and r.dimension == change.dimension
+                    if r.since_at == command.scheduled_for.astimezone(UTC)
+                    and r.dimension == change.dimension
                 ),
                 None,
             )
@@ -1083,8 +1089,12 @@ async def _apply(
             now,
         )
         shown = active.get((change.weekly, change.dimension))
-        if not shown or shown.since_at != command.current_since:
+        if not shown or shown.since_at != command.current_since.astimezone(UTC):
             raise MemoryConflictError
+        if change.weekly:
+            if command.week_end is None or shown.ends_at != command.week_end.astimezone(UTC):
+                raise MemoryConflictError
+            original_zones[change.dimension] = shown.zone_id
     if command.release and (
         not target
         or not await db.scalar(
@@ -1465,13 +1475,6 @@ async def selected_rules(
     return list(await db.scalars(query))
 
 
-def _title_matches(search: str) -> ColumnElement[bool]:
-    # Only the authorized activity name is searchable. A literal substring
-    # never grants access to source titles, excerpts or other chat data.
-    title = func.regexp_replace(Activity.title, "[[:space:]]+", " ", "g")
-    return func.strpos(title_expression(title), title_expression(search)) > 0
-
-
 async def inventory(
     db: AsyncSession,
     owner: Owner,
@@ -1484,23 +1487,6 @@ async def inventory(
 ) -> list[tuple[UUID, str, bool]]:
     if not 1 <= limit <= 101:
         raise ValueError("invalid_page")
-    query = select(Activity.activity_ref, Activity.title, Activity.retired_at.is_not(None)).where(
-        Activity.self_person_ref == owner.self_person_ref,
-        select(Rule.field_ref)
-        .where(
-            Rule.account_ref == owner.account_ref,
-            Rule.self_person_ref == owner.self_person_ref,
-            Rule.generation <= owner.memory_generation,
-            Rule.target_ref == Activity.activity_ref,
-            Rule.confirmed_at <= now,
-            or_(Rule.ends_at.is_(None), Rule.ends_at > now),
-        )
-        .exists(),
+    return await targets.activity_inventory(
+        db, owner, now, after=after, target=target, limit=limit, search=search
     )
-    if search:
-        query = query.where(_title_matches(search))
-    if target:
-        query = query.where(Activity.activity_ref == target)
-    if after:
-        query = query.where(Activity.activity_ref > after)
-    return list((await db.execute(query.order_by(Activity.activity_ref).limit(limit))).tuples())

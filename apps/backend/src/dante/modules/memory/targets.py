@@ -140,24 +140,36 @@ async def matching(
 
 # Keep the namespaces distinct even if two native identifiers happen to coincide.
 # Only the already authorized routine reader exposes source titles to the runtime.
+# Choose the newest applicable version before testing its expiry. Otherwise
+# an older weekly field with a later end would create an empty subject and
+# displace a visible one at the page limit. Keep future changes separate.
 _INVENTORY = text("""
-WITH fields AS MATERIALIZED (
+WITH known AS (
   SELECT coalesce(target_ref, routine_ref, event_ref) AS ref,
          CASE WHEN target_ref IS NOT NULL THEN 0 WHEN routine_ref IS NOT NULL THEN 1 ELSE 2 END AS kind,
-         since_at, ends_at
+         dimension, since_at, ends_at, confirmed_at, generation, weekly
     FROM dante.activity_preference
    WHERE account_ref=:account AND self_person_ref=:person
      AND generation<=:generation AND confirmed_at<=:at
-     AND (ends_at IS NULL OR ends_at>:at)
+     AND (NOT :activities OR target_ref IS NOT NULL)
+     AND (CAST(:target AS uuid) IS NULL OR target_ref=:target)
+), fields AS MATERIALIZED (
+  SELECT ref,kind,since_at,ends_at FROM known WHERE NOT weekly
+  UNION ALL
+  SELECT ref,kind,since_at,ends_at FROM (
+    SELECT DISTINCT ON (kind,ref,dimension) ref,kind,dimension,since_at,ends_at
+      FROM known WHERE weekly AND since_at<=:at
+     ORDER BY kind,ref,dimension,greatest(confirmed_at,since_at) DESC,generation DESC
+  ) latest WHERE ends_at>:at
 ), names AS (
     SELECT a.activity_ref AS ref, 0 AS kind, a.title, a.retired_at IS NOT NULL AS retired
       FROM dante.activity_intention a WHERE a.self_person_ref=:person
     UNION ALL
     SELECT r.routine_ref, 1, r.title, r.lifecycle_state='ended'
-      FROM dante.list_self_routines(:person) r WHERE EXISTS (SELECT FROM fields WHERE kind=1)
+      FROM dante.list_self_routines(:person) r WHERE NOT :activities AND EXISTS (SELECT FROM fields WHERE kind=1)
     UNION ALL
     SELECT e.event_ref, 2, e.title, false
-      FROM dante.event_expectation e WHERE e.self_person_ref=:person
+      FROM dante.event_expectation e WHERE NOT :activities AND e.self_person_ref=:person
 ), items AS (
     SELECT ref,kind,title,retired,
            least(min(since_at) FILTER (WHERE since_at>:at),min(ends_at)) AS boundary
@@ -168,12 +180,42 @@ WITH fields AS MATERIALIZED (
     SELECT min(boundary) AS next_change,
            sha256(string_agg(uuid_send(ref)||int4send(kind)||boolsend(retired)||
                     sha256(convert_to(title,'UTF8')), ''::bytea ORDER BY ref,kind)) AS material
-      FROM items
+      FROM items WHERE NOT :activities
 )
 SELECT ref,kind,title,retired,next_change,material FROM items CROSS JOIN checked
- WHERE CAST(:after AS uuid) IS NULL OR (ref,kind) >= (CAST(:after AS uuid),:kind)
- ORDER BY ref,kind LIMIT 27
+ WHERE CAST(:after AS uuid) IS NULL OR CASE WHEN :activities THEN ref>:after ELSE (ref,kind) >= (CAST(:after AS uuid),:kind) END
+ ORDER BY ref,kind LIMIT :limit
 """)
+
+
+async def activity_inventory(
+    db: AsyncSession,
+    owner: Owner,
+    now: datetime,
+    *,
+    after: UUID | None,
+    target: UUID | None,
+    limit: int,
+    search: str,
+) -> list[tuple[UUID, str, bool]]:
+    rows = (
+        await db.execute(
+            _INVENTORY,
+            {
+                "account": owner.account_ref,
+                "person": owner.self_person_ref,
+                "generation": owner.memory_generation,
+                "at": now,
+                "activities": True,
+                "kind": 0,
+                "target": target,
+                "after": after,
+                "limit": limit,
+                "term": search,
+            },
+        )
+    ).all()
+    return [(row.ref, row.title, row.retired) for row in rows]
 
 
 async def inventory(
@@ -188,6 +230,9 @@ async def inventory(
                 "generation": owner.memory_generation,
                 "at": now,
                 "term": term,
+                "activities": False,
+                "limit": 27,
+                "target": None,
                 "after": after[0] if after else None,
                 "kind": KINDS.index(after[1]) if after else 0,
             },

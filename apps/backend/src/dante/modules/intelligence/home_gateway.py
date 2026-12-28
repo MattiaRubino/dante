@@ -504,3 +504,13 @@ _BILLING = _billing_profiles()
 
 def historical_profile(policy: str, route: str, model: str, tariff: str) -> BillingProfile | None:
     return _BILLING.get((policy, route, model, tariff))
+
+
+def interpretation_origins(profile: Profile) -> tuple[tuple[str, str, str, str, str], ...]:
+    """Read-only identities. Recognizing a past adoption never enables dispatch."""
+    return tuple(
+        (language, policy, route, model, tariff)
+        for policy, route, model, tariff in _BILLING
+        for language in ("it", "en")
+        if policy.startswith(f"home-interpret-{profile.value}-{language}-")
+    )

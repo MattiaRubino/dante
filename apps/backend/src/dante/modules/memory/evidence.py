@@ -13,14 +13,18 @@ from hashlib import sha256
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, select, text, true
+from sqlalchemy import func, select, text, true, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.dispatch import Task
+from dante.modules.intelligence.application.interpretation_profiles import Profile
+from dante.modules.intelligence.home_gateway import interpretation_origins
 from dante.platform.database.mappings.chat import (
     ActivityPreferenceRow as Rule,
 )
+from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import (
     ChatConversationRow as Conversation,
 )
@@ -68,6 +72,23 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
     adoption = aliased(Rule)
     direct = aliased(Support)
     confirmation = aliased(Turn)
+    # The source of a verified extraction is the user's original turn.
+    # Require the exact historical route as well as the owner's receipt below.
+    interpreted = (
+        select(Attempt.attempt_ref)
+        .where(
+            Attempt.turn_ref == root.turn_ref,
+            Attempt.model == root.model,
+            Attempt.ordinal == 1,
+            Attempt.outcome == "completed",
+            Attempt.strategy == Task.EXTRACTION.value,
+            tuple_(
+                root.request_language, Attempt.policy, Attempt.route, Attempt.model, Attempt.tariff
+            ).in_(interpretation_origins(Profile.MEMORY)),
+        )
+        .correlate(root)
+        .exists()
+    )
     # A pointer to a declaration alone is insufficient. The same field and
     # value must have their own committed adoption rooted in that declaration.
     basis = (
@@ -99,7 +120,7 @@ async def explanations(db: AsyncSession, ctx: DanteContext, fields: list[Rule]) 
                 (confirmation.turn_ref == direct.root_ref)
                 & root.proposal_revision.is_(None)
                 & root.proposal_activity_ref.is_(None)
-                & (root.model == "boundary")
+                & ((root.model == "boundary") | interpreted)
                 & root.source_ref.is_(None)
                 & root.quote_ref.is_(None)
                 & root.quotation.is_(None)

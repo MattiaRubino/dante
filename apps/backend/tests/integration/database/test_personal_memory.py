@@ -10873,3 +10873,187 @@ async def test_preference_owner_rejects_relabelled_direct_source_even_with_match
         (False, None, "evening"),
         (True, None, "morning"),
     }
+
+
+@pytest.mark.parametrize("kind", [None, "routine", "event"])
+@pytest.mark.parametrize("zone", ["America/New_York", "Pacific/Auckland"])
+async def test_profile_weekly_changes_follow_the_displayed_field_across_zones(
+    scene: Scenario, kind: Literal["event", "routine"] | None, zone: str
+) -> None:
+    s = scene
+    name = "Laboratorio"
+    if kind:
+        ref = await _existing_series(s, event=kind == "event", title=name)
+        await _save_time(s, f"Per la serie {name} preferisco 47 minuti la sera", uuid7())
+        initial = await view(s, at=datetime.now(UTC))
+        assert initial.entries[0].target == ref
+        rev = initial.revision
+    else:
+        ref = activity(s, name)
+        base = edit(
+            ref,
+            None,
+            duration(47),
+            FieldChange(weekly=False, dimension="period", operation="SET", period="evening"),
+        )
+        rev = (await issue(s, base)).applied
+    now = datetime(2090, 3, 23, 10, tzinfo=UTC)
+    until = expiry(now, ZONE)
+    abroad = replace(s.ctx, effective_zone_id=zone)
+    other = expiry(now, zone)
+    assert until != other
+    changes = (
+        FieldChange(weekly=True, dimension="minutes", operation="SET", minutes=33),
+        FieldChange(weekly=True, dimension="period", operation="SET", period="morning"),
+    )
+    draft = edit(ref, rev, *changes).model_copy(update={"series": kind, "week_end": until})
+    saved = await issue(s, draft, now)
+    later = now + timedelta(minutes=1)
+    async with s.factory.begin() as db:
+        page_abroad = await page(db, abroad, MemoryQuery(), later)
+    assert page_abroad.week_end == other
+    (entry,) = page_abroad.entries
+    assert {f.until for f in entry.fields if f.weekly} == {until}
+    revised = edit(ref, saved.applied, changes[0].model_copy(update={"minutes": 29})).model_copy(
+        update={"series": kind, "zone": zone, "current_since": now, "week_end": until}
+    )
+    for wrong in (other, until + timedelta(microseconds=1)):
+        with pytest.raises(MemoryConflictError):
+            async with s.factory.begin() as db:
+                await apply(db, abroad, revised.model_copy(update={"week_end": wrong}), later)
+    async with s.factory.begin() as db:
+        changed = await apply(db, abroad, revised, later)
+    replayed = await view(s, at=later)
+    assert replayed.generation == page_abroad.generation + 1
+    assert {
+        (f.minutes, f.period, f.zone, f.until) for f in replayed.entries[0].fields if f.weekly
+    } == {(29, None, ZONE, until), (None, "morning", ZONE, until)}
+    remove = edit(
+        ref,
+        changed.applied,
+        FieldChange(weekly=True, dimension="period", operation="REMOVE_OVERRIDE"),
+    ).model_copy(update={"series": kind, "zone": zone, "current_since": now, "week_end": until})
+    async with s.factory.begin() as db:
+        removed = await apply(db, abroad, remove, later)
+    before = await view(s, at=until - timedelta(microseconds=1))
+    assert {(f.minutes, f.period) for f in before.entries[0].fields if f.effective} == {
+        (29, None),
+        (None, "evening"),
+    }
+    late = revised.model_copy(
+        update={"expected": removed.applied, "request": uuid7(), "current_since": later}
+    )
+    with pytest.raises(MemoryConflictError):
+        async with s.factory.begin() as db:
+            await apply(db, abroad, late, until)
+    async with s.factory.begin() as db:
+        assert (await apply(db, abroad, remove, until)).replay
+        assert (await apply(db, abroad, revised, until)).replay
+    after = await view(s, at=until)
+    assert after.revision == removed.applied
+    assert {(f.minutes, f.period) for f in after.entries[0].fields} == {
+        (47, None),
+        (None, "evening"),
+    }
+
+
+async def test_superseded_week_cannot_consume_profile_or_chat_inventory_slots(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory.owner import inventory
+
+    s = scene
+    early = replace(s.ctx, effective_zone_id="Pacific/Auckland")
+    instant = BASE + timedelta(minutes=1)
+    expires = expiry(instant, early.effective_zone_id)
+    assert expires < expiry(BASE, ZONE)
+    weekly = FieldChange(weekly=True, dimension="minutes", operation="SET", minutes=51)
+    shadow = activity(s, "Impianto vecchio")
+    live = activity(s, "Impianto misto")
+    rev = None
+    for target in (shadow, live):
+        first = await issue(s, edit(target, rev, weekly))
+        updated = edit(
+            target, first.applied, FieldChange(weekly=True, dimension="minutes", operation="MASK")
+        ).model_copy(update={"zone": early.effective_zone_id, "week_end": expires})
+        async with s.factory.begin() as db:
+            rev = (await apply(db, early, updated, instant)).applied
+    period = FieldChange(weekly=False, dimension="period", operation="SET", period="morning")
+    rev = (await issue(s, edit(live, rev, period), instant)).applied
+    rest = []
+    for i in range(24):
+        ref = activity(s, f"Impianto {i}")
+        rest.append(ref)
+        rev = (await issue(s, edit(ref, rev, duration(21 + i)), instant)).applied
+    query = MemoryQuery(search="impianto")
+    before = await view(s, query, at=expires - timedelta(microseconds=1))
+    assert before.more
+    assert before.entries[0].target == shadow
+    assert before.entries[0].fields[0].masked
+    with pytest.raises(MemoryConflictError):
+        await view(s, MemoryQuery(search="impianto", cursor=before.more), at=expires)
+    after = await view(s, query, at=expires)
+    assert after.revision == before.revision
+    assert [entry.target for entry in after.entries] == [live, *rest]
+    assert after.more is None
+    assert [f.period for f in after.entries[0].fields] == ["morning"]
+    assert not (await view(s, MemoryQuery(search="vecchio"), at=expires)).entries
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        assert not await inventory(db, owner, expires, target=shadow)
+        assert [x[0] for x in await inventory(db, owner, expires, limit=1)] == [live]
+        assert [
+            x[0] for x in await inventory(db, owner, expires, after=live, search="impianto")
+        ] == rest
+        rows = await selected_rules(db, owner, [shadow], expires, inspect=True)
+        assert len(rows) == 2
+        assert resolve(rows, expires, BASE).values == (51, None)
+        assert resolve(rows, expires, expires).minutes is None
+
+
+@pytest.mark.parametrize(
+    ("zone", "stamp"),
+    [
+        ("Europe/Rome", "2027-10-31T02:25"),
+        ("America/New_York", "2027-11-07T01:15"),
+        ("Australia/Lord_Howe", "2027-04-04T01:40"),
+    ],
+)
+async def test_profile_repeated_clock_identifies_the_actual_field_instant(
+    scene: Scenario, zone: str, stamp: str
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    target = activity(scene)
+    ctx = replace(scene.ctx, effective_zone_id=zone)
+    first = datetime.fromisoformat(stamp).replace(tzinfo=ZoneInfo(zone))
+    second = first.replace(fold=1)
+    assert first.astimezone(UTC) < second.astimezone(UTC)
+
+    async def write(command: MemoryChange, at: datetime) -> MemoryResult:
+        async with scene.factory.begin() as db:
+            return await apply(db, ctx, command.model_copy(update={"zone": zone}), at)
+
+    original = await write(edit(target, None, duration(47)), first)
+    current = edit(target, original.applied, duration(31))
+    for key in ("current_since", "effective_from"):
+        with pytest.raises(MemoryConflictError):
+            await write(current.model_copy(update={key: second}), first)
+    revised = current.model_copy(update={"current_since": first})
+    saved = await write(revised, first)
+    replay = revised.model_copy(update={"current_since": first.astimezone(UTC)})
+    assert (await write(replay, second)).replay
+    with pytest.raises(MemoryConflictError):
+        await write(revised.model_copy(update={"current_since": second}), second)
+    changed = edit(target, saved.applied, duration(28)).model_copy(update={"effective_from": first})
+    corrected = await write(changed, second)
+    async with scene.factory.begin() as db:
+        rows = await selected_rules(db, await locked(db, ctx), [target], second)
+        assert len(rows) == 3
+        assert resolve(rows, first, first).values == (31, None)
+        assert resolve(rows, first, second).values == (28, None)
+        latest = await page(db, ctx, MemoryQuery(), second)
+        assert latest.revision == corrected.applied
+        (shown,) = latest.entries[0].fields
+        assert shown.since == first.astimezone(UTC)
+        assert shown.recorded == second.astimezone(UTC)

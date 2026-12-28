@@ -2066,6 +2066,58 @@ async def test_structured_delivery(
                         assert persisted.charge == 0
             assert len(packets) == 1
             assert await profile(other) == before
+        adopted = case in {"memory", "revision", "free"} or linked_success or scoped
+        if adopted:
+            assert after.entries
+            assert all(f.source_available for e in after.entries for f in e.fields)
+            without_origin = [
+                e.model_copy(
+                    update={
+                        "fields": [
+                            f.model_copy(update={"source_available": False}) for f in e.fields
+                        ]
+                    }
+                )
+                for e in after.entries
+            ]
+            if case == "combined" and not live:
+                # A lost or mismatched attempt invalidates only the link.
+                # Try a real route for another purpose or language as well.
+                from psycopg.rows import dict_row
+
+                with scene.admin() as conn, conn.cursor(row_factory=dict_row) as cursor:
+                    original = cursor.execute(
+                        "SELECT * FROM dante.chat_attempt WHERE turn_ref = %s AND ordinal = 1",
+                        (receipt.turn,),
+                    ).fetchone()
+                assert original
+                update_attempt = (
+                    "UPDATE dante.chat_attempt SET outcome=%(outcome)s, ordinal=%(ordinal)s, "
+                    "model=%(model)s, strategy=%(strategy)s, route=%(route)s, "
+                    "tariff=%(tariff)s, policy=%(policy)s WHERE attempt_ref=%(attempt_ref)s"
+                )
+
+                other_language = "it" if en else "en"
+                wrong = home_gateway.interpretation(Profile.MEMORY, other_language)
+                other_purpose = home_gateway.interpretation(Profile.MOVE, language)
+                for delta in (
+                    {"outcome": "invalid"},
+                    {"ordinal": 2},
+                    {"model": "other"},
+                    {"strategy": "dialogue"},
+                    {"route": "0" * 64},
+                    {"tariff": "other"},
+                    {"policy": wrong.policy, "route": wrong.digest},
+                    {"policy": other_purpose.policy, "route": other_purpose.digest},
+                ):
+                    with scene.admin() as conn:
+                        conn.execute(update_attempt, {**original, **delta})
+                    try:
+                        assert (await profile(other)).entries == without_origin
+                    finally:
+                        with scene.admin() as conn:
+                            conn.execute(update_attempt, original)
+                assert await profile(other) == after
         if linked_success or scoped or case in {"free", "revision"}:
             native = (
                 "For Ceramica I prefer 45 minutes in the evening"
@@ -2094,7 +2146,7 @@ async def test_structured_delivery(
             assert native_receipt.turn != receipt.turn
             assert (await profile(other)).entries == after.entries
             assert len(packets) == 1
-        if (case in {"memory", "revision", "free"} or linked_success or scoped) and not live:
+        if adopted:
             # D1 applies to the validated source even after its transcript disappears.
             page = (await client.post("chat/window", json={"id": str(cmd.id)})).json()
             removed = await client.post(
@@ -2107,7 +2159,8 @@ async def test_structured_delivery(
                 },
             )
             assert removed.status_code == 200
-            assert (await profile(other)).entries == after.entries
+            detached = await profile(other)
+            assert detached.entries == without_origin
             assert len(packets) == 1
         if case == "move":
             await exchange_turn(client, message("Confermo", receipt), changed=True)

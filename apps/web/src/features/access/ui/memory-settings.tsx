@@ -48,6 +48,7 @@ type Action = Pick<
   | 'inference'
   | 'scheduled_for'
   | 'current_since'
+  | 'week_end'
 >;
 type Decision = NonNullable<MemoryChange['control']>;
 type Statement = NonNullable<MemoryPage['declarations']>['items'][number];
@@ -228,6 +229,8 @@ function MemoryView({
                     f.dimension === draft.field.dimension &&
                     f.weekly === draft.field.weekly &&
                     f.since === draft.field.since &&
+                    f.zone === draft.field.zone &&
+                    f.until === draft.field.until &&
                     f.pending === draft.field.pending &&
                     f.effective === draft.field.effective,
                 )),
@@ -300,7 +303,7 @@ function MemoryView({
         expected: (basis ?? page).revision,
         zone: (basis ?? page).zone,
         week_end: change.changes?.some((c) => c.weekly)
-          ? (basis ?? page).week_end
+          ? (change.week_end ?? (basis ?? page).week_end)
           : undefined,
       };
       const result = await apply(command, () => {
@@ -417,6 +420,9 @@ function MemoryView({
       changes: [change],
       scheduled_for: field?.pending ? field.since : undefined,
       current_since: field && !field.pending ? field.since : undefined,
+      // Editing an existing override keeps its own civil boundary. A new
+      // suspension instead uses the week shown on the suspension button.
+      week_end: field?.weekly ? field.until : undefined,
       confirm_erasure: [
         'REMOVE_OVERRIDE',
         'RETIRE_BASE',
