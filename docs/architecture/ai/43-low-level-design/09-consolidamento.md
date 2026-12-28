@@ -16,6 +16,8 @@ Il ciclo di vita della memoria comprende operazioni immediate e lavoro differibi
 
 [Specifica comune nel 46](../../personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md#c09-10) · La conferma della chat è vincolata alla proposta vista. Attendere la ricevuta del proprietario, anche in caso di risposta persa. Applicare C05 agli eventuali lavori differiti.
 
+Per le scelte tra piani equivalenti, [T2 nel 46](../../personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md#lavoro-fasce) verifica in differita la prova di presentazione. Separare la ricevuta tecnica dall’adozione. La disponibilità della proposta e la sua identità devono coincidere anche a coda ferma. Una nuova esecuzione non aggiunge prove indipendenti.
+
 <a id="c09-11"></a>
 
 ## C09-11 · Stati separati e rivalutazione

@@ -131,21 +131,22 @@
       "AI-ROUTINE-INVENTORY",
       "AI-CALENDAR-SKIPS",
       "AI-PREFERENCE-TARGETS",
-      "AI-MEMORY-COPIES"
+      "AI-MEMORY-COPIES",
+      "AI-PERIOD-WORK"
     ],
     "standalone_entries": {
-      "tables": 275,
+      "tables": 276,
       "views": 5,
       "routines": 283,
-      "total": 563
+      "total": 564
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 578
+      "physical_indexes": 581
     },
     "constraints": {
-      "foreign_keys": 490,
-      "check_constraints": 689
+      "foreign_keys": 493,
+      "check_constraints": 690
     }
   },
   "technical_foundation": {

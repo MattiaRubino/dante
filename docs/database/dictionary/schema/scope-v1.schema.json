@@ -235,7 +235,8 @@
               "AI-ROUTINE-INVENTORY",
               "AI-CALENDAR-SKIPS",
               "AI-PREFERENCE-TARGETS",
-              "AI-MEMORY-COPIES"
+              "AI-MEMORY-COPIES",
+              "AI-PERIOD-WORK"
             ]
           }
         },
@@ -582,7 +583,8 @@
                   "AI-ROUTINE-INVENTORY",
                   "AI-CALENDAR-SKIPS",
                   "AI-PREFERENCE-TARGETS",
-                  "AI-MEMORY-COPIES"
+                  "AI-MEMORY-COPIES",
+                  "AI-PERIOD-WORK"
                 ]
               }
             }

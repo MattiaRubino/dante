@@ -13,7 +13,7 @@ from dante.auth.lifecycle_runtime import create_auth_lifecycle_runtime
 from dante.auth.provider_flow_runtime import create_provider_flow_runtime
 from dante.auth.service import create_auth_runtime
 from dante.modules.chat.ledger import recovery_worker
-from dante.modules.memory import cleanup
+from dante.modules.memory import cleanup, period_work
 from dante.platform.config.receipts import RECEIPT_KEYS
 from dante.platform.config.settings import Environment, Settings
 from dante.platform.database.runtime import create_database_runtime
@@ -60,6 +60,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await stack.enter_async_context(watches.running(database_runtime.session_factory))
 
         if settings.env in {Environment.LOCAL, Environment.UAT, Environment.DEV}:
+            await stack.enter_async_context(period_work.running(database_runtime.session_factory))
             services = (watches.suggestions, watches.interests) if watches else ()
             await stack.enter_async_context(
                 cleanup.running(

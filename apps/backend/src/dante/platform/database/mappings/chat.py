@@ -551,3 +551,56 @@ class MemoryHealthStatementRow(Base):
     entry_ref: Mapped[UUID] = mapped_column(primary_key=True)
     revision: Mapped[UUID]
     sealed: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class MemoryPeriodWorkRow(Base):
+    """Leased work and disposable receipt, one per eligible selection."""
+
+    __tablename__ = "memory_period_work"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref"],
+            [
+                "dante.account_application_context.account_ref",
+                "dante.account_application_context.self_person_ref",
+            ],
+            name="fk_memory_period_work_owner",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["account_ref", "chat_ref"],
+            ["dante.chat_conversation.account_ref", "dante.chat_conversation.chat_ref"],
+            name="fk_memory_period_work_chat",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["chat_ref", "turn_ref"],
+            ["dante.chat_turn.chat_ref", "dante.chat_turn.turn_ref"],
+            name="fk_memory_period_work_turn",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            """generation>0 AND method=1 AND isfinite(created_at) AND isfinite(expires_at)
+            AND expires_at=created_at+interval '2160 hours'
+            AND due_at BETWEEN created_at AND expires_at AND attempts BETWEEN 0 AND 3
+            AND ((attempts=0 AND lease_ref IS NULL AND due_at=created_at)
+                 OR (attempts>0 AND lease_ref IS NOT NULL))
+            AND (proof IS NULL OR (octet_length(proof)=32 AND attempts>0 AND due_at=expires_at))""",
+            name="state",
+        ),
+        Index("ix_memory_period_work_due", "due_at", "created_at", "turn_ref"),
+        Index("ix_memory_period_work_owner", "account_ref", "chat_ref"),
+    )
+    turn_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    chat_ref: Mapped[UUID]
+    account_ref: Mapped[UUID]
+    self_person_ref: Mapped[UUID]
+    event_ref: Mapped[UUID]
+    generation: Mapped[int] = mapped_column(BigInteger)
+    method: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int]
+    lease_ref: Mapped[UUID | None]
+    proof: Mapped[bytes | None] = mapped_column(LargeBinary)

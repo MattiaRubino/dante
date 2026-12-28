@@ -13,7 +13,7 @@ from hashlib import sha256
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, select, text, true, tuple_
+from sqlalchemy import delete, func, select, text, true, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -31,7 +31,7 @@ from dante.platform.database.mappings.chat import (
 from dante.platform.database.mappings.chat import (
     ChatTurnRow as Turn,
 )
-from dante.platform.database.mappings.chat import MemoryCopyRow
+from dante.platform.database.mappings.chat import MemoryCopyRow, MemoryPeriodWorkRow
 from dante.platform.database.mappings.chat import MemoryHabitOriginRow as HabitOrigin
 from dante.platform.database.mappings.chat import MemoryHabitRow as HabitValue
 from dante.platform.database.mappings.chat import MemoryHealthPermissionRow as HealthPermission
@@ -409,6 +409,8 @@ async def rebuild(
     )
     if orphan is not None:
         raise MemoryConflictError
+    # Assignment tokens and derived checks do not survive an isolated restore.
+    await db.execute(delete(MemoryPeriodWorkRow).where(MemoryPeriodWorkRow.account_ref == account))
     if owner.memory_paused:
         return frozenset()
     # Enumerate native identities only. Read the actual fields once through

@@ -44,6 +44,7 @@ from dante.modules.memory.owner import (
     register_declaration,
     selected_rules,
 )
+from dante.modules.memory.period_choices import PeriodSuggestion
 from dante.modules.memory.rules import FieldChange, MemoryChange, expiry, resolve
 from dante.platform.config.receipts import ReceiptKeys
 from dante.platform.database.mappings.chat import (
@@ -4519,6 +4520,346 @@ async def test_namesake_blocks_both_proposal_and_adoption_without_creating_an_ac
         ).fetchone() == (2,)
 
 
+@pytest.mark.parametrize("reason", ["absent", "withdrawn", "expired", "exhausted", "restore"])
+async def test_period_work_is_disposable_and_never_grants_authority(
+    scene: Scenario, reason: str
+) -> None:
+    """A stray work reference to a real but ineligible turn can never create evidence."""
+    from sqlalchemy import update
+
+    from dante.modules.memory import period_work
+    from dante.platform.database.mappings.chat import MemoryPeriodWorkRow as Work
+
+    s = scene
+    async with s.factory.begin() as db:
+        source = (await db.execute(select(Turn).where(Turn.turn_ref == s.origin.turn))).scalar_one()
+        assert not await db.scalar(select(Work.turn_ref))
+        owner = await locked(db, s.ctx)
+        if reason == "expired":
+            # This synthetic work handle is older than its purported source.
+            old = datetime.now(UTC) - 91 * DAY
+            db.add(
+                Work(
+                    turn_ref=source.turn_ref,
+                    chat_ref=source.chat_ref,
+                    account_ref=owner.account_ref,
+                    self_person_ref=owner.self_person_ref,
+                    event_ref=uuid7(),
+                    generation=owner.memory_generation,
+                    method=1,
+                    created_at=old,
+                    expires_at=old + 90 * DAY,
+                    due_at=old,
+                    attempts=0,
+                )
+            )
+        else:
+            period_work.enqueue(db, owner, source, uuid7())
+        ref = source.turn_ref
+        initial = owner.memory_revision
+
+    if reason == "exhausted":
+        for attempt in (1, 2, 3):
+            async with s.factory.begin() as db:
+                lease = await period_work.claim(db)
+                assert lease
+                assert lease.turn == ref
+                await db.flush()
+                current = await db.get(Work, ref)
+                assert current
+                assert current.attempts == attempt
+            async with s.factory.begin() as db:
+                assert not await period_work.claim(db)
+                await db.execute(
+                    update(Work).where(Work.turn_ref == ref).values(due_at=Work.created_at)
+                )
+        assert not await period_work.step(s.factory)
+    elif reason == "restore":
+        async with s.factory.begin() as db:
+            assert await period_work.claim(db)
+        async with s.factory.begin() as db:
+            owner = await locked(db, s.ctx)
+            trusted = Checkpoint(
+                owner.account_ref,
+                owner.self_person_ref,
+                owner.memory_generation,
+                initial,
+                "COMMITTED",
+                await manifest(db, s.ctx),
+            )
+            assert not await rebuild(db, s.ctx, now=datetime.now(UTC), independent=trusted)
+    elif reason == "withdrawn":
+        # A stuck executor cannot stall a user control.
+        async with s.factory.begin() as blocked:
+            assert await blocked.get(Work, ref, with_for_update=True)
+            async with asyncio.timeout(3):
+                await issue(
+                    s, MemoryChange(request=uuid7(), action="PAUSE", expected=initial, zone=ZONE)
+                )
+        assert await period_work.step(s.factory)
+    else:
+        assert await period_work.step(s.factory) == (reason == "absent")
+    async with s.factory.begin() as db:
+        assert not await db.get(Work, ref)
+        assert not await db.scalar(select(Rule.field_ref))
+    profile = await view(s)
+    assert not profile.deductions
+    assert not profile.entries
+    if reason != "withdrawn":
+        assert profile.revision == initial
+
+
+async def test_period_work_constraints_and_runtime_rights(scene: Scenario) -> None:
+    from sqlalchemy import insert, update
+    from sqlalchemy.exc import DBAPIError, IntegrityError
+
+    from dante.platform.database.mappings.chat import MemoryPeriodWorkRow as Work
+
+    s = scene
+    async with s.factory.begin() as db:
+        source = (await db.execute(select(Turn).where(Turn.turn_ref == s.origin.turn))).scalar_one()
+        owner = await locked(db, s.ctx)
+        values = {
+            "turn_ref": source.turn_ref,
+            "chat_ref": source.chat_ref,
+            "account_ref": owner.account_ref,
+            "self_person_ref": owner.self_person_ref,
+            "event_ref": uuid7(),
+            "generation": owner.memory_generation,
+            "created_at": source.created_at,
+            "expires_at": source.created_at + 90 * DAY,
+            "due_at": source.created_at,
+            "method": 1,
+            "attempts": 0,
+        }
+        for invalid in (
+            {"account_ref": uuid7()},
+            {"chat_ref": uuid7()},
+            {"turn_ref": uuid7()},
+            {"self_person_ref": uuid7()},
+            {"generation": 0},
+            {"method": 2},
+            {"expires_at": source.created_at + 91 * DAY},
+            {"lease_ref": uuid7()},
+            {"attempts": 4, "lease_ref": uuid7()},
+            {"attempts": 1},
+            {"proof": b"x" * 32},
+            {"lease_ref": uuid7(), "attempts": 1, "proof": b"x" * 32},
+            {
+                "lease_ref": uuid7(),
+                "attempts": 1,
+                "due_at": source.created_at + 90 * DAY,
+                "proof": b"x",
+            },
+        ):
+            with pytest.raises(IntegrityError):
+                async with db.begin_nested():
+                    await db.execute(insert(Work).values(**(values | invalid)))
+        await db.execute(insert(Work).values(**values))
+        with pytest.raises(IntegrityError):
+            async with db.begin_nested():
+                await db.execute(insert(Work).values(**values))
+        with pytest.raises(DBAPIError) as denied:
+            async with db.begin_nested():
+                await db.execute(
+                    update(Work).where(Work.turn_ref == source.turn_ref).values(generation=99)
+                )
+        assert getattr(denied.value.orig, "sqlstate", None) == "42501"
+        await db.rollback()
+
+
+async def _exercise_deferred_choices(
+    s: Scenario, offer: PeriodSuggestion, turns: list[UUID]
+) -> None:
+    """The same six committed choices, never six synthetic agenda events."""
+    from unittest.mock import patch
+
+    from sqlalchemy import func, update
+
+    from dante.modules.memory import period_choices, period_work
+    from dante.modules.memory.owner import withdraw_chat
+    from dante.modules.memory.rules import DeclarationControl
+    from dante.platform.database.mappings.chat import MemoryPeriodWorkRow as Work
+
+    async def take() -> period_work.Lease:
+        async with s.factory.begin() as db:
+            lease = await period_work.claim(db)
+            assert lease
+            return lease
+
+    async def evaluate(lease: period_work.Lease) -> period_work.Check:
+        async with s.factory.begin() as db:
+            source = await period_work.prepare(db, lease)
+            assert source
+        checked = period_work.evaluate(lease, source)
+        assert checked
+        assert not period_work.evaluate(replace(lease, turn=uuid7()), source)
+        return checked
+
+    async def lapse(lease: period_work.Lease) -> None:
+        # Advance only this database deadline, without wall-clock sleeps.
+        async with s.factory.begin() as db:
+            await db.execute(
+                update(Work)
+                .where(Work.turn_ref == lease.turn)
+                .values(due_at=func.clock_timestamp() - timedelta(seconds=1))
+            )
+
+    # While an earlier choice is locked, process another. The gap stays visible.
+    async with s.factory.begin() as blocking:
+        assert await blocking.get(Work, turns[0], with_for_update=True)
+        second = await take()
+        assert second.turn == turns[1]
+    first = await take()
+    assert first.turn == turns[0]
+    old = await evaluate(first)
+    checked = await evaluate(second)
+    async with s.factory.begin() as db:
+        assert await period_work.publish(db, checked)
+        await db.rollback()
+    async with s.factory.begin() as db:
+        assert await period_work.publish(db, checked)
+    async with s.factory.begin() as db:
+        assert await period_work.publish(db, checked)
+        row = await db.get(Work, second.turn)
+        assert row
+        assert row.proof == checked.digest
+        assert row.attempts == 1
+        assert row.due_at == row.expires_at
+        assert not await period_work.prepare(db, second)
+        assert not await period_work.publish(db, replace(checked, digest=b"!" * 32))
+
+    await lapse(first)
+    async with s.factory.begin() as db:
+        assert not await period_work.publish(db, old)
+    # Unclaimed older positions precede this retry. Allow each to finish.
+    async with s.factory.begin() as blocking:
+        assert await blocking.get(Work, first.turn, with_for_update=True)
+        async with asyncio.timeout(12), period_work.running(s.factory):
+            while True:
+                async with s.factory.begin() as db:
+                    done = await db.scalar(
+                        select(func.count())
+                        .select_from(Work)
+                        .where(Work.account_ref == first.account, Work.proof.is_not(None))
+                    )
+                if done == len(turns) - 1:
+                    break
+                await asyncio.sleep(0.025)
+    replacement = await take()
+    assert replacement.turn == first.turn
+    assert replacement.token != first.token
+    fresh = await evaluate(replacement)
+    assert fresh.digest == old.digest
+    async with s.factory.begin() as db:
+        assert not await period_work.publish(db, old)
+        assert not await period_work.publish(
+            db, replace(fresh, lease=replace(replacement, account=uuid7()))
+        )
+        assert not await period_work.publish(
+            db, replace(fresh, lease=replace(replacement, person=uuid7()))
+        )
+        assert not await period_work.publish(
+            db, replace(fresh, lease=replace(replacement, event=uuid7()))
+        )
+        assert not await period_work.publish(
+            db, replace(fresh, lease=replace(replacement, generation=99))
+        )
+        assert not await period_work.publish(db, replace(fresh, digest=checked.digest))
+    # No worker waits for the user's owner lock.
+    async with s.factory.begin() as blocking:
+        await locked(blocking, s.ctx)
+        async with s.factory.begin() as db:
+            async with asyncio.timeout(3):
+                assert not await period_work.publish(db, fresh)
+
+    for action in (
+        "pause",
+        "forget",
+        "deny",
+        "generation",
+        "chat",
+        "origin",
+        "archived",
+        "sibling",
+    ):
+        async with s.factory.begin() as db:
+            owner = await locked(db, s.ctx)
+            if action == "chat":
+                await withdraw_chat(db, replacement.account, replacement.chat, datetime.now(UTC))
+            elif action in {"archived", "sibling"}:
+                from dante.platform.database.mappings.chat import ChatConversationRow
+
+                branch = await db.get(ChatConversationRow, replacement.chat)
+                assert branch
+                if action == "archived":
+                    branch.archived = True
+                else:
+                    origin = await db.get(Turn, replacement.turn)
+                    assert origin
+                    branch.head_ref = origin.parent_ref
+                await db.flush()
+            elif action == "origin":
+                origin = await db.get(Turn, replacement.turn)
+                assert origin
+                origin.presentation_state = None
+                await db.flush()
+            elif action == "generation":
+                owner.memory_generation += 1
+                await db.flush()
+            else:
+                cmd = MemoryChange(
+                    request=uuid7(),
+                    expected=owner.memory_revision,
+                    zone=ZONE,
+                    action="PAUSE"
+                    if action == "pause"
+                    else "FORGET_ALL"
+                    if action == "forget"
+                    else "DECLARATION",
+                    confirm_erasure=action == "forget",
+                    control=DeclarationControl(operation="REJECT_PERIODS")
+                    if action == "deny"
+                    else None,
+                )
+                await apply(db, s.ctx, cmd, datetime.now(UTC))
+            assert not await period_work.publish(db, fresh), action
+            if action in {"pause", "forget", "deny", "chat"}:
+                assert not await db.scalar(
+                    select(Work.turn_ref).where(Work.account_ref == replacement.account)
+                )
+            await db.rollback()
+
+    async with s.factory.begin() as db:
+        assert await period_work.publish(db, fresh)
+    assert not await period_work.step(s.factory)
+    async with s.factory.begin() as db:
+        # Every hit requires the original live witness. Only structural
+        # validation can be reused. Adoption forces fresh validation.
+        owner = await locked(db, s.ctx)
+        with patch.object(period_choices._DisplayProof, "matches", return_value=False) as validate:
+            assert await period_choices.suggestions(db, owner, datetime.now(UTC), ZONE) == [offer]
+            validate.assert_not_called()
+            assert not await period_choices.suggestions(
+                db, owner, datetime.now(UTC), ZONE, reuse=False
+            )
+            assert validate.call_count == len(turns)
+        assert (
+            await db.scalar(
+                select(func.count())
+                .select_from(Work)
+                .where(Work.account_ref == replacement.account, Work.proof.is_not(None))
+            )
+        ) == len(turns)
+        source = await db.get(Turn, replacement.turn)
+        assert source
+        await db.refresh(source, ["presentation_state"])
+        source.presentation_state = None
+        await db.flush()
+        assert not await period_choices.suggestions(db, owner, datetime.now(UTC), ZONE)
+        await db.rollback()
+
+
 @pytest.mark.parametrize("restore", [False, True])
 async def test_equivalent_period_requires_a_witnessed_committed_choice(
     scene: Scenario, restore: bool
@@ -4601,6 +4942,21 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
             assert proof.period_review
             assert proof.reply_to == event.event_ref
 
+    from dante.platform.database.mappings.chat import MemoryPeriodWorkRow as Work
+
+    async with s.factory.begin() as db:
+        work = list(
+            await db.scalars(
+                select(Work)
+                .where(Work.account_ref == s.ctx.principal.account_ref)
+                .order_by(Work.created_at)
+            )
+        )
+        assert len(work) == 6
+        assert all(w.attempts == 0 and w.proof is None and w.lease_ref is None for w in work)
+        assert work[-1].turn_ref == head
+        assert event
+        assert work[-1].event_ref == event.event_ref
     state = await view(s, at=datetime.now(UTC))
     (offer,) = state.deductions
     assert offer.period == "morning"
@@ -4617,8 +4973,23 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
         inference=offer.basis,
     )
     if restore:
+        from dante.modules.memory import period_work
+
+        for _ in work[:-1]:
+            assert await period_work.step(s.factory)
+        async with s.factory.begin() as db:
+            current_lease = await period_work.claim(db)
+            assert current_lease
+            assert current_lease.turn == head
+        async with s.factory.begin() as db:
+            snapshot = await period_work.prepare(db, current_lease)
+            assert snapshot
+        result_check = period_work.evaluate(current_lease, snapshot)
+        assert result_check
         accepted_at = datetime.now(UTC)
         assert "ripristinato" in await send("Annulla spostamento")
+        async with s.factory.begin() as db:
+            assert not await period_work.publish(db, result_check)
         restored = await view(s, at=datetime.now(UTC))
         assert not restored.deductions
         assert not restored.entries
@@ -4629,6 +5000,7 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
         assert "Deduzione da 6 scelte" not in await send("Quando preferisco fare Inglese?")
         return
 
+    await _exercise_deferred_choices(s, offer, [item.turn_ref for item in work])
     # An unrelated duration cannot contribute to (or disappear after)
     # the review of a period. Observe this before any profile projection.
     async with s.factory.begin() as db:
@@ -4719,6 +5091,9 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
     async with s.factory.begin() as db:
         assert not (await apply(db, s.ctx, command, datetime.now(UTC))).replay
         assert (await apply(db, s.ctx, command, datetime.now(UTC))).replay
+        assert not await db.scalar(
+            select(Work.turn_ref).where(Work.account_ref == s.ctx.principal.account_ref)
+        )
         assert not await period_choices.suggestions(
             db, await locked(db, s.ctx), datetime.now(UTC), ZONE
         )

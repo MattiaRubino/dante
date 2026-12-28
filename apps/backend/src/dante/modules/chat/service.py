@@ -34,7 +34,7 @@ from dante.modules.intelligence.application.timeline_intent import extraction, i
 from dante.modules.intelligence.application.turn_graph import direct_metadata
 from dante.modules.intelligence.application.turn_graph import prepare as prepare_intake
 from dante.modules.intelligence.application.turn_policy import home_plan, memory_exclusion
-from dante.modules.memory import contributions, period_choices
+from dante.modules.memory import contributions, period_choices, period_work
 from dante.modules.memory.admission import (
     DirectPreference,
     Pair,
@@ -1529,6 +1529,9 @@ async def admit(
                 )
             except MemoryConflictError as exc:
                 raise problem("conflict") from exc
+        if period_review and owner and q.presentation_ref:
+            await db.flush()
+            period_work.enqueue(db, owner, row, q.presentation_ref)
         if save_declaration:
             if not view or not intake:
                 raise problem("conflict")

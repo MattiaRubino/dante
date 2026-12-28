@@ -1222,7 +1222,7 @@ async def _apply(
         if any(c.period in denied for c in command.changes):
             raise MemoryConflictError
     if command.inference is not None:
-        options = await period_choices.suggestions(db, owner, now, command.zone)
+        options = await period_choices.suggestions(db, owner, now, command.zone, reuse=False)
         if not any(
             x.target == target and x.basis == command.inference and (x.change(),) == command.changes
             for x in options
@@ -1286,6 +1286,8 @@ async def _apply(
         owner.chat_summaries = command.action == "SUMMARIES_ON"
     if command.action in {"PAUSE", "RESUME"}:
         owner.memory_paused = command.action == "PAUSE"
+        if owner.memory_paused:
+            await period_choices.retire_checks(db, account)
     if not command.series and (
         (command.control and command.control.operation in {"REJECT_PERIODS", "BLOCK_PERIODS"})
         or command.action in {"FORGET", "FORGET_ALL"}
@@ -1548,6 +1550,8 @@ async def withdraw_chat(db: AsyncSession, account: UUID, chat: UUID, now: dateti
         return
     if await db.scalar(text("SELECT to_regclass('dante.memory_habit_origin') IS NOT NULL")):
         await habit_store.unlink(db, owner, chat)
+    if await db.scalar(text("SELECT to_regclass('dante.memory_period_work') IS NOT NULL")):
+        await period_choices.retire_checks(db, account, chat=chat)
     turns = select(Turn.turn_ref).where(Turn.chat_ref == chat)
     await db.execute(
         delete(Support)

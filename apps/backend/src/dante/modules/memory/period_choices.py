@@ -1,8 +1,10 @@
 """Review-only evidence. Never order plans, infer from an agenda, or adopt without consent."""
 
+import json
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from hashlib import sha256
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
@@ -180,6 +182,7 @@ _DECISIONS = text("""
 WITH RECURSIVE path(chat_ref,turn_ref) AS (
  SELECT c.chat_ref,c.head_ref FROM dante.chat_conversation c
  WHERE c.account_ref=:account AND NOT c.deleted AND NOT c.archived AND c.head_ref IS NOT NULL
+   AND (CAST(:chat AS uuid) IS NULL OR c.chat_ref=:chat)
    AND EXISTS (SELECT FROM dante.chat_turn v WHERE v.chat_ref=c.chat_ref
                AND v.created_at>:since AND v.created_at<=:now AND v.status='completed'
                AND v.presentation_state IS NOT NULL
@@ -198,7 +201,14 @@ SELECT t.turn_ref,t.created_at,CAST(t.presentation_state AS jsonb)->>'period_rev
            'slots',jsonb_build_array(offered#>'{choices,0,bundle,steps,0,slot}',
                                      offered#>'{choices,1,bundle,steps,0,slot}'),
            'starts',jsonb_build_array(offered->'choices'->0->'starts',offered->'choices'->1->'starts')
-       ) AS text) AS witness
+       ) AS text) AS witness, proof->>'reply_to', result->>'zone',
+       CASE WHEN :reuse THEN (
+          SELECT w.proof FROM dante.memory_period_work w
+          WHERE w.turn_ref=t.turn_ref AND w.chat_ref=t.chat_ref AND w.account_ref=c.account_ref
+            AND w.self_person_ref=:person AND w.generation=:generation
+            AND w.method=1 AND w.created_at=t.created_at AND w.expires_at>:now
+            AND CAST(w.event_ref AS text)=j.proof->>'reply_to'
+       ) END AS checked
 FROM path JOIN dante.chat_turn t USING(chat_ref,turn_ref)
 JOIN dante.chat_turn p ON p.turn_ref=t.parent_ref AND p.chat_ref=t.chat_ref
 JOIN dante.chat_conversation c ON c.chat_ref=t.chat_ref
@@ -221,11 +231,12 @@ WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p
   AND t.created_at>:since AND t.created_at<=:now
   AND t.source_ref IS NULL AND t.quote_ref IS NULL AND p.source_ref IS NULL AND p.quote_ref IS NULL
   AND proof->>'period_review' IS NOT NULL AND offered->'equivalent'='true'::jsonb
-  AND result->>'state'='applied' AND result->>'zone'=:zone
+  AND (CAST(:turn AS uuid) IS NULL OR t.turn_ref=:turn)
+  AND result->>'state'='applied' AND (CAST(:zone AS text) IS NULL OR result->>'zone'=:zone)
   AND result->>'actor'=:actor AND result->>'owner'=:account_text
   AND result->>'applied_turn'=CAST(t.turn_ref AS text)
   AND chosen.bundle->>'owner'=:account_text AND chosen.bundle->>'actor'=:actor
-  AND chosen.bundle->>'session'=result->>'session' AND chosen.bundle->>'zone'=:zone
+  AND chosen.bundle->>'session'=result->>'session' AND chosen.bundle->>'zone'=result->>'zone'
   AND result->'steps'=chosen.bundle->'steps'
   AND chosen.step->>'subject'=proof->>'period_review'
   AND other.step->>'subject'=proof->>'period_review'
@@ -238,7 +249,7 @@ WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p
   AND display.item->'revision'=other.bundle->'revision'
   AND chosen.bundle->>'state'='pending' AND other.bundle->>'state'='pending'
   AND other.bundle->>'owner'=:account_text AND other.bundle->>'actor'=:actor
-  AND other.bundle->>'session'=result->>'session' AND other.bundle->>'zone'=:zone
+  AND other.bundle->>'session'=result->>'session' AND other.bundle->>'zone'=result->>'zone'
   AND chosen.step->>'schedule'=other.step->>'schedule'
   AND chosen.step->'previous'=other.step->'previous'
   AND CASE WHEN jsonb_typeof(chosen.bundle->'steps')='array'
@@ -250,8 +261,85 @@ WHERE t.status='completed' AND p.status='completed' AND t.model='boundary' AND p
 """)
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class Witness:
+    turn: UUID
+    at: datetime
+    target: str
+    position: int
+    display: str
+    event: str
+    zone: str
+    checked: bytes | None
+
+    def fingerprint(self) -> bytes:
+        # The whole typed witness, not the ordinal, title or time taken alone.
+        body = json.dumps(
+            [
+                "period-proof/v1",
+                str(self.turn),
+                self.at.astimezone(UTC).isoformat(),
+                self.target,
+                self.position,
+                self.display,
+                self.event,
+                self.zone,
+            ],
+            separators=(",", ":"),
+        )
+        return sha256(body.encode()).digest()
+
+    def decision(self, *, reuse: bool) -> tuple[UUID, Decision] | None:
+        try:
+            display = _DisplayProof.model_validate_json(self.display)
+            verified = reuse and self.checked is not None and self.checked == self.fingerprint()
+            if not verified and not display.matches():
+                return None
+            activity = UUID(self.target)
+            a, b = display.slots[self.position][0], display.slots[1 - self.position][0]
+        except ValueError, TypeError:
+            return None
+        left = band(a.hour * 60 + a.minute)
+        right = band(b.hour * 60 + b.minute)
+        if left and right and left != right and a.date() == b.date():
+            return activity, Decision(self.turn, a.date(), self.at, left, right, self.position)
+        return None
+
+
+def _params(
+    owner: Owner,
+    now: datetime,
+    since: datetime,
+    *,
+    zone: str | None = None,
+    chat: UUID | None = None,
+    turn: UUID | None = None,
+    reuse: bool = False,
+) -> dict[str, object]:
+    return {
+        "account": owner.account_ref,
+        "account_text": str(owner.account_ref),
+        "actor": str(owner.self_person_ref),
+        "person": owner.self_person_ref,
+        "generation": owner.memory_generation,
+        "now": now,
+        "since": since,
+        "zone": zone,
+        "chat": chat,
+        "turn": turn,
+        "reuse": reuse,
+    }
+
+
+async def witness(
+    db: AsyncSession, owner: Owner, now: datetime, since: datetime, chat: UUID, turn: UUID
+) -> Witness | None:
+    rows = (await db.execute(_DECISIONS, _params(owner, now, since, chat=chat, turn=turn))).all()
+    return Witness(*rows[0]) if len(rows) == 1 else None
+
+
 async def suggestions(
-    db: AsyncSession, owner: Owner, now: datetime, zone: str
+    db: AsyncSession, owner: Owner, now: datetime, zone: str, *, reuse: bool = True
 ) -> list[PeriodSuggestion]:
     if owner.memory_paused:
         return []
@@ -259,31 +347,12 @@ async def suggestions(
     if not controls.allows_period_inference:
         return []
     since = max(now - WINDOW, controls.periods_since or now - WINDOW)
-    records = await db.stream(
-        _DECISIONS,
-        {
-            "account": owner.account_ref,
-            "account_text": str(owner.account_ref),
-            "actor": str(owner.self_person_ref),
-            "zone": zone,
-            "since": since,
-            "now": now,
-        },
-    )
+    records = await db.stream(_DECISIONS, _params(owner, now, since, zone=zone, reuse=reuse))
     groups: dict[UUID, list[Decision]] = defaultdict(list)
-    async for ref, at, target, i, witness in records:
-        try:
-            display = _DisplayProof.model_validate_json(witness)
-            if not display.matches():
-                continue
-            activity = UUID(target)
-            a, b = display.slots[i][0], display.slots[1 - i][0]
-        except ValueError, TypeError:
-            continue
-        left = band(a.hour * 60 + a.minute)
-        right = band(b.hour * 60 + b.minute)
-        if left and right and left != right and a.date() == b.date():
-            groups[activity].append(Decision(ref, a.date(), at, left, right, i))
+    async for row in records:
+        vote = Witness(*row).decision(reuse=reuse)
+        if vote:
+            groups[vote[0]].append(vote[1])
     if not groups:
         return []
     names = await db.execute(
@@ -317,7 +386,29 @@ async def suggestions(
     return result
 
 
+async def retire_checks(
+    db: AsyncSession, account: UUID, *, chat: UUID | None = None, target: UUID | None = None
+) -> None:
+    # A busy receipt cannot hold up a privacy control. Every consumer also
+    # checks membership, owner generation and authority in the live branch.
+    await db.execute(
+        text("""
+        DELETE FROM dante.memory_period_work WHERE turn_ref IN (
+            SELECT w.turn_ref FROM dante.memory_period_work w
+            WHERE w.account_ref=:owner
+              AND (CAST(:chat AS uuid) IS NULL OR w.chat_ref=:chat)
+              AND (CAST(:target AS text) IS NULL OR EXISTS (
+                  SELECT FROM dante.chat_turn t WHERE w.turn_ref=t.turn_ref
+                    AND CAST(t.presentation_state AS jsonb)->>'period_review'=:target
+              ))
+            FOR UPDATE OF w SKIP LOCKED
+        )"""),
+        {"owner": account, "chat": chat, "target": str(target) if target else None},
+    )
+
+
 async def clear(db: AsyncSession, owner: Owner, target: UUID | None) -> None:
+    await retire_checks(db, owner.account_ref, target=target)
     # Release the review link only. The original conversation, calendar,
     # presentation proof and the other groups keep their own lifecycles.
     await db.execute(
