@@ -544,6 +544,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 [Identità delle misure](registro.md#rilettura-episodi) · In G18, `episode_quantities.reconcile` verifica la posizione univoca di ogni osservazione ammessa. `progress.read` usa `measurements.verify_activity_quantity` anche per l’assenza del risultato nelle dimensioni richieste.
 
+[Stime mirate](registro.md#stime-mirate) · G18 usa `period_choices.suggestions` per l’inventario e limita la vista con `target` nel dettaglio della chat e nelle conferme. `MemorySettings` interrompe il riepilogo se la deduzione cambia durante la verifica.
+
 [Limite preventivo](registro.md#limite-prossimo) · G17 riconosce l’istruzione in `turn_policy`. Home applica in `service.admit` il limite della testa e lo conserva in `presentation.Record`. G18 lo applica in `memory.owner` e `period_choices`. `week.permits_learning` ferma l’iscrizione. Il canale protetto legge il limite insieme allo stato e la chat web distingue il completamento silenzioso dal fallimento.
 
 [Durate dichiarate](registro.md#durate-dichiarate) · Per l’unità e la quantità seguire `intelligence.application.duration_language`. Per limiti, ordine e prove seguire `preference_language`, `preference_parts` e `interpretation_routes`. `memory.admission` valida e associa la dichiarazione. `chat.series_suggestion` usa il valore solo per proporre uno spazio.
