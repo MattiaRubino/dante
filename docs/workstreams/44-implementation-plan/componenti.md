@@ -296,6 +296,8 @@ Due viste, bozza, lettura paginata, caching circoscritto, BroadcastChannel e pol
 
 ## 06 · Regia del turno · REPLACE
 
+[Copertura delle richieste](registro.md#copertura-richieste) · `turn_graph.py` separa la domanda sul significato da una richiesta diretta. `timeline_intent.qualified` controlla la portata del soggetto anche per preferenze e spostamenti. `interpretation_routes.restricted` può trattenere una richiesta incompleta su più frasi. In `C/service.py` il controllo precede il dialogo anche in modifica e citazione. Solo una proiezione completa può passare a uno dei [tre interpreti qualificati](../../architecture/ai/43-low-level-design/regia-modelli.md).
+
 [Vincoli e rettifiche](registro.md#regia-operazioni) · Il grafo propaga l’indisponibilità dei limiti oltre i gruppi. `C/facts.py` espone l’intervallo civile comune a lettura e simulazione. `C/recording_plan.py` riesamina una proposta interna su obiettivo esplicito con il totale K46. L’attivazione in chat resta distinta.
 
 [H01](../../architecture/ai/43-low-level-design/profili-operativi.md#h01) · [H04](../../architecture/ai/43-low-level-design/profili-operativi.md#h04) · [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H06](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [B03](blocchi.md#b03)
