@@ -70,6 +70,19 @@ Per la [riconciliazione delle letture](../../../workstreams/44-implementation-pl
 
 Nella [lettura del calendario](../../../workstreams/44-implementation-plan/registro.md#regia-incarichi) verificare anche la revisione intera e l’occorrenza di ciascun estremo nell’ora ripetuta. Ricontrollare il legame della prova con la richiesta al momento della composizione. Il permesso di leggere l’agenda, quello di esporre lo stato e quello di mostrare una card sono indipendenti. Un diniego certo ha la precedenza prevista dai [raccordi](raccordi.md#ingresso). La sola assenza di una cadenza operativa può dipendere dai limiti temporali del servizio. Se la condizione riconosciuta risulta falsa, conservare CONDITION_FALSE. In assenza di prova dell’attualità di uno stato, una ricevuta valida dimostra soltanto l’ammissione storica.
 
+**Modifiche della Timeline in Home.** `chat/effect_catalog.py` classifica i tipi di `Change` senza destinazione predefinita. Il contratto `home-temporal/v1` vale per le scritture sincrone nella transazione serializzabile del turno. Richiede account e persona del ramo attivo, sessione autorizzata, fuso, revisione e conferma della proposta pertinente. Nessuna delega a un modello, spesa esterna o ritentativo di scrittura del gateway. Il limite di dieci comandi riguarda il testo composto. I piani settimanali seguono i propri limiti e la scelta presentata.
+
+| Produttore Temporal | Ingresso e ambito | Riscontro richiesto |
+| --- | --- | --- |
+| Calendario | Creazione, collocazione, modifica, promemoria, rimozione o eliminazione. L’intenzione senza orario è di attività | Identità nativa e rilettura di collocazione, profilo, promemoria o assenza secondo operazione |
+| Serie | Creazione di routine o serie di eventi, ciclo di vita della routine, salto o eliminazione nello specifico ambito | Fonte e revisione della ricorrenza per la creazione, stato del titolare o esito sull’occorrenza per le altre |
+| Registrazione | Sessione, rettifica, mancato svolgimento, riapertura, risultato | Rilettura del produttore con la base del soggetto. Tenere distinti sessione, fatto ed esito |
+| Dipendenza | Aggiunta o rimozione di un prerequisito fra due passi del piano | Stato del legame riletto sul piano e controllo dei cicli |
+
+Prima della prima mutazione del gruppo, classificare ogni passo e assegnare la sua chiave logica e il riferimento del tentativo. La chiave deriva dal turno di conferma e dalla posizione già vincolata nell’anteprima. La creazione ammette soltanto gli identificativi restituiti dal produttore dopo la sua verifica. Negli altri casi confrontare l’intero passo. Il gruppo condivide un punto di ripristino PostgreSQL. Un riscontro mancante o incompatibile interrompe le chiamate successive e annulla l’insieme. Registrare le prove positive nel turno insieme agli effetti. La rilettura della stessa richiesta non ripete l’operazione.
+
+Per le richieste singole di creazione e spostamento conservare la chiave nativa del turno. Il ripristino richiede un altro gesto e una prova distinta. Per l’occorrenza singola resta autorevole la ricevuta dedicata. Se il piano settimanale include anche creazioni, riconciliare il gruppo aggiuntivo nella stessa transazione e conservarne l’esito accanto al riferimento del movimento. Il contratto pubblico v1 continua a esporre solo le parti già ammesse e le indicazioni di sincronizzazione. Le chiavi di servizio rimangono private.
+
 <a id="c07-07"></a>
 
 ## C07-07 · Comporre la risposta

@@ -89,6 +89,8 @@ Ogni riga ha una sola tappa principale per il conteggio. C e AC seguono il profi
 
 Per la tappa 1 conservare la base dei [sei gruppi](registro.md#sei-incrementi) e usare il [riesame dei residui](registro.md#riesame-tappa-uno) per le priorità. Aggiornare la tabella del riesame insieme alle righe di origine a ogni cambio di stato. La verifica di un caso non qualifica automaticamente il contratto complessivo.
 
+Per le [modifiche di agenda](registro.md#effetti-agenda) confrontare conferma, ripetizione della richiesta e consultazione dell’esito. Controllare separatamente il gruppo atomico, la proposta settimanale con movimento di una sola occorrenza e le conseguenze personali indipendenti. La copertura del catalogo Temporal non qualifica da sola gli altri produttori.
+
 Il [secondo gruppo](registro.md#regia-operazioni) separa l’aggiornamento del totale visibile in Home dalla prova interna di una proposta dipendente. Per verificare AC06-12 in Home occorre una proposta ammessa nella conversazione e la prova della sua consegna dopo la correzione.
 
 Il [terzo gruppo](registro.md#contesto-fonti) segue le fonti fino al rilascio in Home. Il [quarto gruppo](registro.md#ammissione-turno) collega l’ammissione della chat alla verifica del proprietario. Il [quinto gruppo](registro.md#regole-civili) verifica scadenze, elenchi e ritiro dei collegamenti in Profilo e chat. Il [sesto gruppo](registro.md#recupero-personale) verifica recupero locale, transizione dei dati ed epoche del canale. Il prossimo confronto riguarda il catalogo degli effetti e il bilancio delle singole parti del turno. Conservare D1, D5 e i rinvii decisi. Per i residui usare le singole righe del registro.

@@ -770,7 +770,9 @@ Tracce e protezioni di piattaforma, limiti locali, lock e riserve. Nessun invent
 
 ## 27 · Registro operazioni e controllo dei cicli · NEW
 
-[Letture private](registro.md#regia-operazioni) · `I/application/private_read.py` classifica nove letture. `C/temporal_gateway.py` ammette cinque operazioni giornaliere. `C/ask.py` consuma soltanto il risultato verificato. Mantenere aperta la qualificazione delle operazioni con effetti e dei relativi tentativi.
+[Letture private](registro.md#regia-operazioni) · `I/application/private_read.py` classifica nove letture. `C/temporal_gateway.py` ammette cinque operazioni giornaliere. `C/ask.py` consuma soltanto il risultato verificato. Per le modifiche della Timeline vedere [effetti e recupero](registro.md#effetti-agenda).
+
+`C/effect_catalog.py` ammette le operazioni native per famiglia e tipo di soggetto. `C/origin.py` lega la proiezione al turno. `C/change_basis.py` associa il nuovo bersaglio alla chiamata. `C/changes.py` confronta il passo, la base e il risultato prima di completare il gruppo. `C/actions.py`, `C/service.py` e `C/history.py` condividono la verifica per ripetizione ed esito. `C/occurrence_move.py` e `C/week.py` conservano anche il gruppo di creazioni associato al movimento. L’ordine e la prova di visualizzazione restano in `C/presentation.py`. I produttori personali e gli incarichi hanno ancora registri propri da raccordare.
 
 [H06](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H17](../../architecture/ai/43-low-level-design/profili-operativi.md#h17) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [B01](blocchi.md#b01) · [B03](blocchi.md#b03) · [B04](blocchi.md#b04) · [B05](blocchi.md#b05) · [B11](blocchi.md#b11)
 
