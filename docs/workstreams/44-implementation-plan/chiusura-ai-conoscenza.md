@@ -167,6 +167,8 @@ Per [T2 sulle scelte](registro.md#lavoro-fasce) usare PostgreSQL isolato alla re
 
 Per la [lettura puntuale](registro.md#presa-fasce), contare in PostgreSQL i comandi e i nodi visitati dalla testa fino al turno incluso. Conservare il controllo del genitore. Ripetere la proiezione con generazione precedente, pausa, presa sostituita e scadenza. Per le [viste Home](registro.md#durata-viste) contendere l’ultimo posto e ripetere una consegna esistente, anche a sessione scaduta e dopo cancellazione.
 
+Per la [rilettura degli episodi](registro.md#rilettura-episodi), ripetere il calcolo per ogni sottoinsieme degli originali e invertire l’ordine. Ritirare il riscontro della dichiarazione conservando una seconda misura equivalente. Controllare anche il passaggio da risultato assente a presente fra autorizzazione e consegna.
+
 Per le [durate dichiarate](registro.md#durate-dichiarate) confrontare lettura diretta, delega mascherata, correzione, eccezione e chiarimento. Variare lingua, ordine, spazi, unità e nome. Su routine ed eventi ricorrenti verificare che la durata richiesta prevalga solo sulla proposta corrente. Ripetere dopo risposta persa e controllare che profilo e calendario non cambino. Distinguere la copertura di questa grammatica dalla classificazione di testo libero.
 
 Per le [dichiarazioni coordinate](registro.md#eccezioni-collegate) variare confine delle clausole, posizione del bersaglio, campi, validità, origine e lingua. Distinguere le due dichiarazioni dirette con dimensioni indipendenti dall’eccezione collegata nel profilo mascherato, che richiede una base per ogni dimensione modificata.

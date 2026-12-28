@@ -542,6 +542,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 [Verifica puntuale](registro.md#presa-fasce) · `period_choices._ASSIGNED_DECISION` richiede la presa corrente e arresta la risalita al turno richiesto. `_DECISIONS` resta il percorso di insieme. Entrambi usano la stessa verifica di generazione e la stessa proiezione della prova.
 
+[Identità delle misure](registro.md#rilettura-episodi) · In G18, `episode_quantities.reconcile` verifica la posizione univoca di ogni osservazione ammessa. `progress.read` usa `measurements.verify_activity_quantity` anche per l’assenza del risultato nelle dimensioni richieste.
+
 [Durate dichiarate](registro.md#durate-dichiarate) · Per l’unità e la quantità seguire `intelligence.application.duration_language`. Per limiti, ordine e prove seguire `preference_language`, `preference_parts` e `interpretation_routes`. `memory.admission` valida e associa la dichiarazione. `chat.series_suggestion` usa il valore solo per proporre uno spazio.
 
 [Eccezioni coordinate](registro.md#eccezioni-collegate) · `preference_language.weekly_exceptions` descrive l’ordine dei campi. `preference_parts` individua il confine interno e ricostruisce le posizioni. `interpretation_routes` verifica il legame. Per le dichiarazioni native indipendenti seguire `memory.admission`.
