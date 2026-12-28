@@ -390,7 +390,9 @@ RECENT=24 e MAX_SIGNALS=48, selezione, citazioni e impronte con ricontrollo. Un 
 
 **Perimetro** — `S/application.py, contracts.py, ports/query.py, public.py, I/contracts/{semantic_query,retrieval}.py, C/history.py library`
 
-Registro SearchFamilyRegistry, garanzie e controllo di eleggibilità. Ricerca conversazioni separata. Nessuna composizione generale di SearchApplication nella Home osservata.
+Registro SearchFamilyRegistry, garanzie e controllo di eleggibilità. Ricerca conversazioni separata. In Home, `C/retrieval.py` compone `SearchApplication` per R1 nel solo ramo privato. Verifica prima la richiesta invariata e poi l’intero gruppo di riferimenti. `I/application/conversation.py` deduplica prima del limite e conserva le rettifiche. `I/application/source_pages.py` ed `evidence.py` distinguono pagine acquisite, fonti chiuse e permesso di contare.
+
+Per la [lettura congiunta](registro.md#letture-perimetro), `integrations/availability.py` collega piano H08, lettura H17 e decisione circoscritta sulla fascia. Non abilita connettori remoti. In `C/adaptation.py` la stima descrittiva rivalida la concessione e la popolazione prima di consultare le registrazioni. La consegna richiede una nuova lettura.
 
 **Intervento** — Registrare solo fonti ammesse, conservare identità e garanzie delle famiglie, paginazione e risoluzione proprietaria. Integrare nel piano di prova senza attribuire facoltà di comando.
 
