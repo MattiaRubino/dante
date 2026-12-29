@@ -967,3 +967,100 @@ def test_pronoun_requires_one_whole_earlier_quantity(extra: str, relation: str |
             assert found, message
             assert found.relation == relation
             assert message[found.start : found.end].lower() == "ho raccolto 9 unità"
+
+
+@pytest.mark.parametrize(
+    ("lang", "prefix", "mode"),
+    [
+        ("it", "Ora sono a", "position"),
+        ("en", "I am now at", "position"),
+        ("it", "Il valore attuale è", "position"),
+        ("en", "The new total is", "position"),
+        ("it", "Adesso peso", "position"),
+        ("en", "I now weigh", "position"),
+        ("it", "Il misuratore indica", "counter"),
+        ("en", "My meter shows", "counter"),
+        ("it", "La nuova lettura è", "counter"),
+        ("en", "The current reading is", "counter"),
+        ("it", "Ho misurato", "unknown"),
+        ("en", "I recorded", "unknown"),
+        ("en", "I own", "unknown"),
+        ("it", "Ho", "unknown"),
+        ("en", "I have reached", "position"),
+        ("en", "I am at", "position"),
+        ("it", "Il totale è aumentato di", "increment"),
+        ("en", "My balance grew by", "increment"),
+        ("it", "Ho calcolato", "unknown"),
+        ("en", "I expect", None),
+        ("it", "Ho stimato", None),
+        ("en", "I estimated", None),
+        ("it", "Ho misurato altre", "increment"),
+        ("en", "I measured another", "increment"),
+        ("it", "Ho letto altre", "increment"),
+        ("en", "I picked", "increment"),
+        ("it", "Forse il contatore segna", None),
+        ("en", "Her meter reads", None),
+        ("it", "Il totale non è", None),
+        ("en", "I will be at", None),
+        ("it", "Se il totale è", None),
+        ("en", "I want", None),
+        ("it", "Ora sono a 2 kg e ho misurato", None),
+        ("en", "I weigh about", None),
+    ],
+)
+@pytest.mark.parametrize("code", ["kg", "m²", "campioni", "2km"])
+def test_meaning_depends_on_direct_evidence_not_scale(
+    lang: str, prefix: str, mode: str | None, code: str
+) -> None:
+    from dante.modules.memory.episode_quantities import interpret_report
+
+    unit = Unit(code, uuid7(), uuid7())
+    turn = prepare(
+        f"{prefix} 75 {code}",
+        request=uuid7(),
+        owner=CUT.scope.account,
+        branch=uuid7(),
+        revision=3,
+        accepted=datetime.now(UTC),
+        zone="Europe/Rome",
+        locale=lang,
+    )
+    for invalid in (
+        replace(turn, owner=uuid7()),
+        replace(turn, revision=2),
+        replace(turn, segments=(replace(turn.segments[0], start=2),)),
+    ):
+        assert interpret_report(CUT, invalid, unit) is None
+    assert interpret_report(replace(CUT, complete=False), turn, unit) is None
+    report = interpret_report(CUT, turn, unit)
+    if mode is None:
+        assert report is None
+    else:
+        assert report
+        assert report.amount == 75
+        assert (report.mode.value if report.mode else "unknown") == mode
+
+
+@pytest.mark.parametrize("code", ["%", "‰", "kWh/h", "km per hour", "kg/m²"])
+def test_qualified_quantities_do_not_gain_additivity_from_a_reply(code: str) -> None:
+    from dante.modules.chat.quantity_reports import Comparison, recheck
+    from dante.modules.memory.episode_quantities import interpret_report
+    from dante.modules.memory.measurements import Mode
+
+    unit = Unit(code, uuid7(), uuid7())
+    turn = prepare(
+        f"I measured 40 {code}",
+        request=uuid7(),
+        owner=CUT.scope.account,
+        branch=uuid7(),
+        revision=3,
+        accepted=datetime.now(UTC),
+        zone="Europe/Rome",
+        locale="en",
+    )
+    report = interpret_report(CUT, turn, unit)
+    assert report
+    assert report.mode is Mode.RATIO
+    for mode in (Mode.COUNTER, Mode.POSITION, Mode.RATIO, Mode.STOCK):
+        comparison = Comparison(uuid7(), Fraction(20), report.amount, code, mode)
+        assert comparison.display("additional", False) == recheck(False)

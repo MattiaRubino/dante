@@ -1,6 +1,7 @@
 """Admission, external work, and publication have separate transaction lifetimes."""
 
 import asyncio
+from contextlib import nullcontext
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from time import monotonic
@@ -766,7 +767,7 @@ async def admit(
             existing
             and q.parent
             and existing.head_ref == q.parent
-            and quantity_reports.possible_reply(q.question)
+            and (quantity_reports.possible_reply(q.question) or quantity_reports.continuing(intake))
         ):
             raw_quantity = await db.scalar(
                 select(Turn.presentation_state).where(
@@ -777,9 +778,12 @@ async def admit(
                     Turn.timeline_action.is_(None),
                 )
             )
-            prior_quantity = presentation.stored(raw_quantity).quantity_basis
+            binding = presentation.stored(raw_quantity)
+            prior_quantity = binding.quantity_basis
             if prior_quantity:
                 route = "objective_reply"
+            elif binding.quantity_reply and quantity_reports.continuing(intake):
+                route = "objective_total"
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify", "monthly_clarify"}
     conversational = route in {"discussion", "dialogue", "interpret"}
@@ -1139,9 +1143,12 @@ async def admit(
                     db, view, c, summary, q.language == "it"
                 )
                 reply = Reply(message)
-        elif total and intake and route == "objective_total":
+        elif intake and route == "objective_total":
             summary_excluded = True
             async with (
+                private_read(db, view, idle, turn, ReadOperation.HISTORY)
+                if total is None
+                else nullcontext(),
                 private_read(db, view, idle, turn, ReadOperation.DAY),
                 private_read(db, view, idle, turn, ReadOperation.OBJECTIVES),
             ):
@@ -1154,14 +1161,15 @@ async def admit(
                         account, view.self_person_ref, owner.memory_generation, turn
                     ),
                     idle,
+                    previous_ref=q.parent,
                 )
                 if isinstance(checked_total, quantity_reports.Comparison):
-                    if total.relation or not checked_total.declared:
+                    if not checked_total.needs_clarification():
                         quantity_reply = checked_total.basis
                         reply = Reply(quantity_reports.recheck(q.language == "it"))
                     else:
                         quantity_basis = checked_total.basis
-                        reply = Reply(quantity_reports.prompt(q.language == "it"))
+                        reply = Reply(checked_total.question(q.language == "it"))
                 else:
                     reply = Reply(checked_total)
         elif prior_quantity and route == "objective_reply":

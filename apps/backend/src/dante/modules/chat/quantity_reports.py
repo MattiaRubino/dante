@@ -25,13 +25,14 @@ from dante.modules.memory.contributions import Scope, authorized_scope
 from dante.modules.memory.episode_quantities import (
     Reading,
     Summary,
+    interpret_report,
     literal_amount,
     literal_anchor,
     native,
     reconcile,
     reported_from_turn,
 )
-from dante.modules.memory.measurements import Unit, objective_quantity
+from dante.modules.memory.measurements import Mode, Unit, objective_quantity
 from dante.modules.memory.source_derivations import Ref
 from dante.modules.memory.source_identity import Cut
 from dante.modules.temporal import application as temporal
@@ -176,13 +177,16 @@ _RELATION = re.compile(
 )
 
 
+type Relation = Literal["recorded", "additional", "position", "counter"]
+
+
 @dataclass(frozen=True, slots=True, repr=False)
 class Total:
     title: str
     day: date
     start: int
     end: int
-    relation: Literal["recorded", "additional"] | None = None
+    relation: Relation | None = None
     repeated: str | None = None
 
 
@@ -214,9 +218,15 @@ def _report_span(
         and raw[tail : tail + 1] == "?"
     ):
         tail += 1
+    return _parts(raw, ((0, first.start()), (first.end(), second.start()), (tail, len(raw))))
+
+
+def _parts(
+    raw: str, ranges: tuple[tuple[int, int], ...]
+) -> tuple[int, int, Clarification | None] | None:
     span = None
     link = None
-    for start, end in ((0, first.start()), (first.end(), second.start()), (tail, len(raw))):
+    for start, end in ranges:
         for clause in re.split(r"[;!\n]|\.\s", raw[start:end]):
             part = clause.strip(_SEPARATORS)
             if not part:
@@ -245,7 +255,17 @@ def addressed(turn: Intake) -> bool:
     )
 
 
-def total_request(turn: Intake, today: date) -> Total | None:
+def continuing(turn: Intake) -> bool:
+    """A possible reference, not permission to traverse the history."""
+    return bool(
+        direct_metadata(turn)
+        and _TOTAL.search(turn.text)
+        and not _SCOPE.search(turn.text)
+        and re.search(r"\d", turn.text)
+    )
+
+
+def total_request(turn: Intake, today: date, *, previous: Total | None = None) -> Total | None:
     """Bind the independent request, dated target and literal in any order."""
     if not direct_metadata(turn):
         return None
@@ -254,11 +274,18 @@ def total_request(turn: Intake, today: date) -> Total | None:
     if len(questions) != 1:
         return None
     scopes = list(_SCOPE.finditer(raw))
-    if len(scopes) != 1:
+    if len(scopes) == 1 and not previous:
+        scope = scopes[0]
+        day = _civil_day(scope["day"], today)
+        title = title_key(scope["title"].strip())
+        span = _report_span(raw, questions[0], scope)
+    elif not scopes and previous and previous.day <= today:
+        day = previous.day
+        title = previous.title
+        question = questions[0]
+        span = _parts(raw, ((0, question.start()), (question.end(), len(raw))))
+    else:
         return None
-    scope = scopes[0]
-    day = _civil_day(scope["day"], today)
-    span = _report_span(raw, questions[0], scope)
     if not span or not day:
         return None
     start, end, link = span
@@ -274,7 +301,7 @@ def total_request(turn: Intake, today: date) -> Total | None:
     if not statement or _LINKED.search(statement) or not re.search(r"\d", statement):
         return None
     return Total(
-        title_key(scope["title"].strip()),
+        title,
         day,
         start,
         start + len(statement),
@@ -283,8 +310,28 @@ def total_request(turn: Intake, today: date) -> Total | None:
     )
 
 
+def _statement(turn: Intake, query: Total) -> Intake:
+    return prepare(
+        turn.text[query.start : query.end],
+        request=turn.request,
+        owner=turn.owner,
+        branch=turn.branch,
+        revision=turn.revision,
+        accepted=turn.accepted,
+        zone=turn.zone,
+        locale=turn.locale,
+    )
+
+
 async def clarify_total(
-    db: AsyncSession, ctx: DanteContext, turn: Intake, query: Total, scope: Scope, idle: int
+    db: AsyncSession,
+    ctx: DanteContext,
+    turn: Intake,
+    query: Total | None,
+    scope: Scope,
+    idle: int,
+    *,
+    previous_ref: UUID | None = None,
 ) -> str | Comparison:
     """No client-defined goals, unit inference or transfer between subjects."""
     it = turn.locale == "it"
@@ -302,6 +349,19 @@ async def clarify_total(
         or query != total_request(turn, turn.accepted.astimezone(ZoneInfo(turn.zone)).date())
     ):
         return unavailable
+    prior = None
+    if query is None:
+        if not previous_ref or not continuing(turn):
+            return recheck(it)
+        prior = await _prior(db, turn, previous_ref)
+        if not prior:
+            return recheck(it)
+        query = total_request(
+            turn, turn.accepted.astimezone(ZoneInfo(turn.zone)).date(), previous=prior.query
+        )
+        if not query:
+            return recheck(it)
+        unavailable = recheck(it)
     await lock_roots(db, ctx.self_person_ref)
     matches = [
         row for row in await window(db, ctx, query.day) if title_key(row.title) == query.title
@@ -330,16 +390,7 @@ async def clarify_total(
     """)
     params = {"actor": scope.person, "kind": kind, "subject": subject}
     rows = (await db.execute(inventory, params)).all()
-    report = prepare(
-        turn.text[query.start : query.end],
-        request=turn.request,
-        owner=turn.owner,
-        branch=turn.branch,
-        revision=turn.revision,
-        accepted=turn.accepted,
-        zone=turn.zone,
-        locale=turn.locale,
-    )
+    report = _statement(turn, query)
     codes = {r.unit_code for r in rows if r.unit_code and not r.unit_code.startswith("@dante/")}
     matching_codes = {code for code in codes if literal_anchor(report, code)}
     matches_by_unit = [r for r in rows if r.unit_code in matching_codes]
@@ -350,7 +401,7 @@ async def clarify_total(
         return unavailable
     unit = Unit(row.unit_code, row.objective_ref, row.evaluation_state_ref)
     cut = Cut(scope, row.evaluation_state_ref, scope.work, True)
-    claim = reported_from_turn(cut, report, unit)
+    claim = interpret_report(cut, report, unit)
     if not claim:
         return unavailable
     if (
@@ -364,50 +415,71 @@ async def clarify_total(
     if not value or value.observation != row.observation_ref or value.evaluation != cut.revision:
         return unavailable
     confirmed = native(cut, value)
+    rows_to_check = (confirmed, claim.contribution) if claim.contribution else (confirmed,)
     result = reconcile(
         cut,
-        (confirmed, claim),
+        rows_to_check,
         unit,
-        expected=frozenset({confirmed.origin, claim.origin}),
+        expected=frozenset(reading.origin for reading in rows_to_check),
         current=lambda candidate: (
             candidate.scope == value.scope and candidate.revision == value.evaluation
         ),
         limit=2,
     )
     if (
-        not result.pending
+        bool(result.pending) != (claim.contribution is not None)
         or result.confirmed is None
         or (await db.execute(inventory, params)).all() != rows
     ):
         return unavailable
+
     # Comparison only, in addition to fresh authorization. Use the original
     # instant and the native evaluation version even for equal-valued edits.
-    basis = uuid5(
-        scope.work,
-        repr(
-            (
-                "quantity/v1",
-                scope.generation,
-                scope.person,
-                turn.owner,
-                turn.branch,
-                turn.request,
-                ctx.principal.auth_session_ref,
-                turn.accepted.astimezone(UTC),
-                turn.zone,
-                turn.locale,
-                turn.text,
-                kind,
-                subject,
-                row.objective_ref,
-                row.observation_ref,
-                row.evaluation_state_ref,
-                value.amount,
-                row.unit_code,
-            )
-        ),
-    )
-    return Comparison(basis, result.confirmed, claim.amount, unit.code)
+    def binding(work: UUID, source: Intake, mode: Mode | None) -> UUID:
+        return uuid5(
+            work,
+            repr(
+                (
+                    "quantity/v1" if mode is Mode.INCREMENT else ("quantity/v2", mode),
+                    scope.generation,
+                    scope.person,
+                    source.owner,
+                    source.branch,
+                    source.request,
+                    ctx.principal.auth_session_ref,
+                    source.accepted.astimezone(UTC),
+                    source.zone,
+                    source.locale,
+                    source.text,
+                    kind,
+                    subject,
+                    row.objective_ref,
+                    row.observation_ref,
+                    row.evaluation_state_ref,
+                    value.amount,
+                    row.unit_code,
+                )
+            ),
+        )
+
+    basis = binding(scope.work, turn, claim.mode)
+    if prior:
+        # Use the same locked inventory, subject and evaluation to validate
+        # both messages. A stamped reference cannot switch units or goals.
+        original = _statement(prior.source, prior.query)
+        previous_codes = {code for code in codes if literal_anchor(original, code)}
+        if previous_codes != matching_codes:
+            return recheck(it)
+        old = interpret_report(cut, original, unit)
+        if not old or binding(prior.work, prior.source, old.mode) != prior.basis:
+            return recheck(it)
+        old_answer = Comparison(
+            prior.basis, result.confirmed, old.amount, unit.code, old.mode, prior.query.relation
+        )
+        if not prior.valid(old_answer):
+            return recheck(it)
+        basis = uuid5(basis, repr(("continued/v1", previous_ref, prior.stamp)))
+    return Comparison(basis, result.confirmed, claim.amount, unit.code, claim.mode, query.relation)
 
 
 _REFERENCE = re.compile(
@@ -432,21 +504,35 @@ _SUBJECT = re.compile(
 )
 
 
-def decision(message: str) -> Literal["recorded", "additional"] | None:
+def decision(message: str) -> Relation | None:
     """A relation only. A repeated amount must be verified separately."""
     clean = " ".join(message.strip().rstrip(".!").split())
     if subject := _SUBJECT.match(clean):
         clean = clean[subject.end() :]
     if _RECORDED.fullmatch(clean):
         return "recorded"
-    if _ADDITIONAL.fullmatch(clean):
+    if re.fullmatch(
+        r"(?:(?:una |la )?(?:nuova )?lettura(?: del (?:totale|contatore))?|(?:a |the )?(?:new )?(?:meter )?reading(?: of the total)?)",
+        clean,
+        re.I,
+    ):
+        return "counter"
+    if re.fullmatch(
+        r"(?:(?:il )?(?:valore attuale|nuovo totale)|(?:the )?(?:current value|new total))",
+        clean,
+        re.I,
+    ):
+        return "position"
+    if _ADDITIONAL.fullmatch(clean) or re.fullmatch(
+        r"(?:(?:una quantità )?da aggiungere|(?:an amount )?to add)", clean, re.I
+    ):
         return "additional"
     return None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Clarification:
-    relation: Literal["recorded", "additional"]
+    relation: Relation
     literal: str | None = None
 
     def refers_to(self, comparison: Comparison, it: bool) -> bool:
@@ -473,7 +559,7 @@ def possible_reply(message: str) -> bool:
     return bool(
         clarification(message)
         or re.search(
-            r"\b(?:in pi[ùu]|in aggiunta|gi[aà] registrat[aoie]|already recorded|additional|extra|in addition)\b",
+            r"\b(?:in pi[ùu]|in aggiunta|gi[aà] registrat[aoie]|already recorded|additional|extra|in addition|nuova lettura|new reading|valore attuale|current value|da aggiungere|to add)\b",
             message,
             re.I,
         )
@@ -506,13 +592,56 @@ class Comparison:
     recorded: Fraction
     declared: Fraction
     code: str
+    mode: Mode | None = Mode.INCREMENT
+    relation: Relation | None = None
 
-    def display(self, choice: Literal["recorded", "additional"], it: bool) -> str:
+    def needs_clarification(self) -> bool:
+        return self.relation is None and (
+            self.mode is None or (self.mode is Mode.INCREMENT and bool(self.declared))
+        )
+
+    def question(self, it: bool) -> str:
+        if self.mode is None:
+            return (
+                "È una quantità da aggiungere o una nuova lettura del totale?"
+                if it
+                else "Is this an amount to add or a new reading of the total?"
+            )
+        return prompt(it)
+
+    def resolve(self, choice: Relation | None) -> Relation | None:
+        if self.mode in (Mode.POSITION, Mode.COUNTER):
+            if choice is not None and choice != self.mode.value:
+                return None
+            return "position" if self.mode is Mode.POSITION else "counter"
+        if self.mode not in (None, Mode.INCREMENT):
+            return None
+        if choice is None and not self.declared and self.mode is Mode.INCREMENT:
+            return "recorded"
+        if choice == "recorded" and self.declared > self.recorded:
+            return None
+        return choice
+
+    def display(self, choice: Relation | None, it: bool) -> str:
+        choice = self.resolve(choice)
         saved = f"{_format_amount(self.recorded, it)} {self.code}"
+        if choice in ("position", "counter"):
+            declared = f"{_format_amount(self.declared, it)} {self.code}"
+            if choice == "counter":
+                return (
+                    f"Lettura dichiarata: {declared}. Lettura registrata: {saved}."
+                    if it
+                    else f"Declared reading: {declared}. Recorded reading: {saved}."
+                )
+            return (
+                f"Valore attuale dichiarato: {declared}. Valore registrato: {saved}."
+                if it
+                else f"Declared current value: {declared}. Recorded value: {saved}."
+            )
         if choice == "recorded":
-            if self.declared > self.recorded:
-                return recheck(it)
             return f"Totale registrato: {saved}." if it else f"Recorded total: {saved}."
+        if choice != "additional":
+            return recheck(it)
         total = f"{_format_amount(self.recorded + self.declared, it)} {self.code}"
         return (
             f"{total} in tutto, di cui {saved} nel registro."
@@ -533,6 +662,98 @@ def reply_stamp(basis: UUID, parent: UUID, turn: UUID, message: str) -> UUID:
     return uuid5(basis, repr(("quantity-reply/v1", parent, turn, message)))
 
 
+async def _previous_turn(db: AsyncSession, branch: UUID, ref: UUID, zone: str) -> Turn | None:
+    row: Turn | None = await db.scalar(
+        select(Turn)
+        .where(
+            Turn.chat_ref == branch,
+            Turn.turn_ref == ref,
+            Turn.parent_ref.is_not_distinct_from(Turn.expected_head),
+            Turn.status == "completed",
+            Turn.model == "boundary",
+            Turn.quotation.is_(None),
+            Turn.quote_ref.is_(None),
+            Turn.source_ref.is_(None),
+            Turn.timeline_action.is_(None),
+            Turn.read_zone == zone,
+        )
+        .options(undefer(Turn.presentation_state))
+        .execution_options(populate_existing=True)
+    )
+    return row
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _Prior:
+    source: Intake
+    query: Total
+    work: UUID
+    basis: UUID
+    stamp: UUID
+    choice: Clarification | None
+    prompt_text: str | None
+    it: bool
+
+    def valid(self, answer: Comparison) -> bool:
+        if self.choice:
+            if (
+                not answer.needs_clarification()
+                or self.prompt_text != answer.question(self.source.locale == "it")
+                or not self.choice.refers_to(answer, self.it)
+            ):
+                return False
+        elif answer.needs_clarification():
+            return False
+        return answer.resolve(self.choice.relation if self.choice else answer.relation) is not None
+
+
+async def _prior(db: AsyncSession, turn: Intake, ref: UUID) -> _Prior | None:
+    """One explicit, completed comparison, possibly with its own immediate reply.
+
+    Do not follow an implicit chain or search older messages for a usable target.
+    """
+    tip = await _previous_turn(db, turn.branch, ref, turn.zone)
+    if not tip or not tip.request_language:
+        return None
+    state = stored(tip.presentation_state)
+    stamp = state.quantity_reply
+    if not stamp or state.quantity_basis or state.memory_boundary or not state.summary_excluded:
+        return None
+    root = tip
+    basis = stamp
+    choice = clarification(tip.question)
+    if choice:
+        prompt_binding = await _prompt_binding(db, tip, stamp, turn.zone)
+        if not prompt_binding:
+            return None
+        root, basis = prompt_binding
+    if not root.request_language:
+        return None
+    source = prepare(
+        root.question,
+        request=root.request_ref,
+        owner=turn.owner,
+        branch=turn.branch,
+        revision=1,
+        accepted=root.created_at,
+        zone=turn.zone,
+        locale=root.request_language,
+    )
+    query = total_request(source, source.accepted.astimezone(ZoneInfo(source.zone)).date())
+    if not query:
+        return None
+    return _Prior(
+        source,
+        query,
+        root.turn_ref,
+        basis,
+        stamp,
+        choice,
+        root.answer,
+        tip.request_language == "it",
+    )
+
+
 async def project_total(
     db: AsyncSession, ctx: DanteContext, head: Turn, idle: int, stamp: UUID
 ) -> str:
@@ -543,40 +764,32 @@ async def project_total(
     choice = clarification(head.question)
     if not choice:
         return await _reread(db, ctx, head, idle, stamp, it, None)
+    binding = await _prompt_binding(db, head, stamp, ctx.effective_zone_id)
+    if not binding:
+        return recheck(it)
+    parent, basis = binding
+    return await _reread(db, ctx, parent, idle, basis, it, choice)
+
+
+async def _prompt_binding(
+    db: AsyncSession, head: Turn, stamp: UUID, zone: str
+) -> tuple[Turn, UUID] | None:
     if not head.parent_ref:
-        return recheck(it)
-    parent = await db.scalar(
-        select(Turn)
-        .where(
-            Turn.chat_ref == head.chat_ref,
-            Turn.turn_ref == head.parent_ref,
-            Turn.status == "completed",
-            Turn.model == "boundary",
-            Turn.quotation.is_(None),
-            Turn.quote_ref.is_(None),
-            Turn.source_ref.is_(None),
-            Turn.timeline_action.is_(None),
-            Turn.read_zone == ctx.effective_zone_id,
-        )
-        .options(undefer(Turn.presentation_state))
-        .execution_options(populate_existing=True)
-    )
-    if (
-        not parent
-        or not parent.request_language
-        or parent.answer != prompt(parent.request_language == "it")
-    ):
-        return recheck(it)
+        return None
+    parent = await _previous_turn(db, head.chat_ref, head.parent_ref, zone)
+    if not parent or not parent.request_language:
+        return None
     display = stored(parent.presentation_state)
     if (
         not display.quantity_basis
+        or display.quantity_reply
         or display.memory_boundary
         or not display.summary_excluded
         or reply_stamp(display.quantity_basis, parent.turn_ref, head.turn_ref, head.question)
         != stamp
     ):
-        return recheck(it)
-    return await _reread(db, ctx, parent, idle, display.quantity_basis, it, choice)
+        return None
+    return parent, display.quantity_basis
 
 
 async def _reread(
@@ -611,16 +824,16 @@ async def _reread(
         locale=parent.request_language,
     )
     query = total_request(turn, parent.created_at.astimezone(ZoneInfo(turn.zone)).date())
-    if not query or (choice and query.relation):
+    if not query and not continuing(turn):
         return recheck(it)
     scope = Scope(turn.owner, ctx.self_person_ref, generation, parent.turn_ref)
-    answer = await clarify_total(db, ctx, turn, query, scope, idle)
+    answer = await clarify_total(db, ctx, turn, query, scope, idle, previous_ref=parent.parent_ref)
     if not isinstance(answer, Comparison) or answer.basis != basis:
         return recheck(it)
-    # A zero contribution cannot change the total under either reading.
-    if choice and not choice.refers_to(answer, it):
+    if choice and (
+        not answer.needs_clarification()
+        or parent.answer != answer.question(parent.request_language == "it")
+        or not choice.refers_to(answer, it)
+    ):
         return recheck(it)
-    selected = choice.relation if choice else query.relation
-    if not selected and answer.declared:
-        return recheck(it)
-    return answer.display(selected or "recorded", it)
+    return answer.display(choice.relation if choice else answer.relation, it)

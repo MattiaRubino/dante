@@ -3907,6 +3907,22 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
         assert counts() == baseline
 
     for explicit, expected_total in (
+        (
+            "Per Focus del 2026-01-07 ora sono a 1,25 km. Qual è il totale?",
+            "Valore attuale dichiarato: 1,25 km. Valore registrato: 3,2 km.",
+        ),
+        (
+            "For Focus on 2026-01-07 my current total is 0 km. What is my total?",
+            "Declared current value: 0 km. Recorded value: 3.2 km.",
+        ),
+        (
+            "Per Focus del 2026-01-07 il contatore segna 120 km. Qual è il totale?",
+            "Lettura dichiarata: 120 km. Lettura registrata: 3,2 km.",
+        ),
+        (
+            "For Focus on 2026-01-07 the odometer reads 1.25 km. What is my total?",
+            "Declared reading: 1.25 km. Recorded reading: 3.2 km.",
+        ),
         ("For Focus on 2026-01-07 I ran 0 km. What is my total?", "Recorded total: 3.2 km."),
         (
             "For Focus on 2026-01-07 I ran 0.75 km in addition to the recorded total. What is my total?",
@@ -3942,6 +3958,56 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
             assert saved_direct.answer
             assert "km" not in saved_direct.answer
         assert (await time_window(s, direct_query.id)).turns[-1].answer == expected_total
+        assert counts() == baseline
+
+    for statement, expected_result in (
+        (
+            "I am at 4 km. What is my total?",
+            "Declared current value: 4 km. Recorded value: 3.2 km.",
+        ),
+        (
+            "I measured 1 km. What is my total? A new reading.",
+            "Declared reading: 1 km. Recorded reading: 3.2 km.",
+        ),
+        ("I am at 4 m. What is my total?", None),
+        ("On 2026-01-08 I am at 4 km. What is my total?", None),
+    ):
+        key = uuid7()
+        async with s.factory.begin() as db:
+            prior, job = await admit(
+                db,
+                s.ctx.principal,
+                ChatSend(
+                    id=key,
+                    request=uuid7(),
+                    language="en",
+                    question="For Focus on 2026-01-07 my current total is 3 km. What is my total?",
+                ),
+                3600,
+                identity=s.ctx,
+            )
+            assert job is None
+            assert prior.turn
+        async with s.factory.begin() as db:
+            implicit, job = await admit(
+                db,
+                s.ctx.principal,
+                ChatSend(
+                    id=key,
+                    request=uuid7(),
+                    head=prior.turn,
+                    parent=prior.turn,
+                    language="en",
+                    question=statement,
+                ),
+                3600,
+                identity=s.ctx,
+            )
+            assert job is None
+            assert implicit.turn
+        assert (await time_window(s, key)).turns[-1].answer == (
+            expected_result or "Please check the recorded value before calculating the total."
+        )
         assert counts() == baseline
 
     await _check_total_references(s, counts)
@@ -4037,6 +4103,31 @@ async def _check_total_references(
     for language, report_text, responses in (
         (
             "it",
+            "Per Focus del 2026-01-07 ho misurato 1,25 km. Qual è il totale?",
+            (
+                (
+                    "È una nuova lettura del totale.",
+                    "Lettura dichiarata: 1,25 km. Lettura registrata: 3,2 km.",
+                ),
+                (
+                    "È il valore attuale.",
+                    "Valore attuale dichiarato: 1,25 km. Valore registrato: 3,2 km.",
+                ),
+                ("Da aggiungere", "4,45 km in tutto, di cui 3,2 km nel registro."),
+                ("I 3,2 km sono una nuova lettura.", None),
+            ),
+        ),
+        (
+            "en",
+            "For Focus on 2026-01-07 I measured 1.25 km. What is my total?",
+            (
+                ("A new reading", "Declared reading: 1.25 km. Recorded reading: 3.2 km."),
+                ("The current value", "Declared current value: 1.25 km. Recorded value: 3.2 km."),
+                ("Additional", "4.45 km in total, of which 3.2 km is recorded."),
+            ),
+        ),
+        (
+            "it",
             "A quanto sono arrivato per Focus del 2026-01-07? Ho percorso 1,25 km.",
             (
                 ("Quei 1,250 km sono in più.", "4,45 km in tutto, di cui 3,2 km nel registro."),
@@ -4075,6 +4166,14 @@ async def _check_total_references(
                 )
                 assert job is None, report_text
                 assert original_receipt.turn
+                if "misurato" in report_text or "measured" in report_text:
+                    pending = await db.get(ChatTurnRow, original_receipt.turn)
+                    assert pending
+                    assert pending.answer == (
+                        "È una quantità da aggiungere o una nuova lettura del totale?"
+                        if language == "it"
+                        else "Is this an amount to add or a new reading of the total?"
+                    )
             async with s.factory.begin() as db:
                 linked_receipt, job = await admit(
                     db,
@@ -5154,6 +5253,43 @@ async def test_named_day_total_reading_in_home_requires_a_single_measured_object
             assert (await time_window(s, key)).turns[-1].answer == (
                 "40 pagine in tutto, di cui 20 pagine nel registro."
             )
+            # A new report may reuse the objective, never the projected 40.
+            async with s.factory.begin() as db:
+                implicit, job = await admit(
+                    db,
+                    s.ctx.principal,
+                    ChatSend(
+                        id=key,
+                        request=uuid7(),
+                        head=reply.turn,
+                        parent=reply.turn,
+                        question="Ho letto altre 5 pagine. A quanto sono arrivato?",
+                    ),
+                    3600,
+                    identity=s.ctx,
+                )
+                assert job is None
+                assert implicit.turn
+            assert (await time_window(s, key)).turns[-1].answer == prompt
+            async with s.factory.begin() as db:
+                follow, job = await admit(
+                    db,
+                    s.ctx.principal,
+                    ChatSend(
+                        id=key,
+                        request=uuid7(),
+                        head=implicit.turn,
+                        parent=implicit.turn,
+                        question="In più",
+                    ),
+                    3600,
+                    identity=s.ctx,
+                )
+                assert job is None
+                assert follow.turn
+            assert (await time_window(s, key)).turns[
+                -1
+            ].answer == "25 pagine in tutto, di cui 20 pagine nel registro."
             answered.append(key)
         return question
 

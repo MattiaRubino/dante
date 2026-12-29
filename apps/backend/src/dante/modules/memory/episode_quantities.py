@@ -14,6 +14,7 @@ from uuid import UUID
 
 from dante.modules.intelligence.application.interpretation import Anchor, Candidate
 from dante.modules.intelligence.application.interpretation_profiles import Profile
+from dante.modules.intelligence.application.quantity_language import Role, scalar_role
 from dante.modules.intelligence.application.turn_graph import (
     Intake,
     Mode,
@@ -21,6 +22,7 @@ from dante.modules.intelligence.application.turn_graph import (
     matches_direct,
 )
 
+from .measurements import Mode as Measure
 from .measurements import ObjectiveQuantity, Unit
 from .source_derivations import Observation, Ref
 from .source_identity import Cut
@@ -261,6 +263,53 @@ def reported_from_turn(cut: Cut, turn: Intake, unit: Unit) -> Reading | None:
         return None
     candidate = Candidate(turn, Profile.MEMORY, (found,), (("measure", "episode", "report"),))
     return reported(cut, turn, candidate, unit)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ScalarReport:
+    amount: Fraction
+    mode: Measure | None
+    contribution: Reading | None
+
+
+def interpret_report(cut: Cut, turn: Intake, unit: Unit) -> ScalarReport | None:
+    """One direct measurement, never a new definition or a proven episode."""
+    if (
+        not cut.complete
+        or cut.scope.account != turn.owner
+        or len(turn.segments) != 1
+        or not direct_source(turn)
+    ):
+        return None
+    anchor = literal_anchor(turn, unit.code)
+    if not anchor:
+        return None
+    amount = literal_amount(anchor.quote, unit.code, turn.locale)
+    if amount is None:
+        return None
+    before = turn.text[: anchor.start]
+    if not before or not before[-1].isspace():
+        return None
+    after = turn.text[anchor.start + len(anchor.quote) :]
+    if len(re.findall(rf"\b{_DAY}\b", before + " " + after, re.I)) > 1:
+        return None
+    prefix = _LEADING.sub("", before.strip())
+    predicate = _SELF.fullmatch(prefix)
+    claim = reported_from_turn(cut, turn, unit) if predicate else None
+    role = scalar_role(prefix, action=predicate["target"] if claim and predicate else None)
+    if role is None:
+        return None
+    # Rate notation is a reason to withhold arithmetic, never a conversion
+    # factor or an authoritative definition of the objective's dimension.
+    if role is Role.LEVEL:
+        return ScalarReport(amount, Measure.POSITION, None)
+    if role is Role.READING:
+        return ScalarReport(amount, Measure.COUNTER, None)
+    if re.search(r"[%‰‱/\u2044\u2215]|\b(?:per|percent|percento)\b", unit.code, re.I):
+        return ScalarReport(amount, Measure.RATIO, None)
+    if role is Role.UNSPECIFIED:
+        return ScalarReport(amount, None, None)
+    return ScalarReport(amount, Measure.INCREMENT, claim)
 
 
 def reported(cut: Cut, turn: Intake, candidate: Candidate, unit: Unit) -> Reading | None:
