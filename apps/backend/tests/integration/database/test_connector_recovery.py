@@ -1029,3 +1029,106 @@ async def test_old_receipt_remains_historical_without_reconstructing_missing_aut
     assert await receive(p.hub, p.proof()) == prior
     assert await verified_path(p.hub, key) is None
     assert len(p.sent) == 1
+
+
+@pytest.mark.parametrize("sent", [False, True])
+async def test_interrupted_dispatch_cannot_repeat_an_uncertain_attempt(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch, sent: bool
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    key = p.command.ref
+    paused = asyncio.Event()
+    calls: list[Attempt] = []
+
+    async def interrupt(attempt: Attempt) -> Proof:
+        calls.append(attempt)
+        if sent:
+            p.sent.append(attempt)
+        paused.set()
+        await asyncio.Event().wait()
+        raise AssertionError("Unexpected resume")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(p, "patch", interrupt)
+        operation = asyncio.create_task(dispatch(p.hub, p.command))
+        try:
+            async with asyncio.timeout(5):
+                await paused.wait()
+                before = await inspect_effect(replace(p.hub), key)
+                assert before.state == "possible"
+                assert before.attempt == calls[0]
+        finally:
+            operation.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await operation
+
+    restarted = replace(p.hub)
+    recovered = await inspect_effect(restarted, key)
+    assert recovered == before
+    assert not recovered.resolved
+    assert recovered.operation is None
+    assert recovered.delivered is None
+    assert await verified_path(restarted, key) is None
+    with pytest.raises(WorkError, match="already_admitted"):
+        await dispatch(restarted, p.command)
+    assert len(calls) == 1
+    assert len(p.sent) == int(sent)
+    if sent:
+        final = await receive(restarted, p.proof())
+        assert final.state == "applied"
+        assert final.attempt == before.attempt
+        assert await poll(restarted, key) == final
+    else:
+        p.s.at = before.attempt.deduplicate_until
+        with pytest.raises(WorkError, match="verification_limit"):
+            await poll(restarted, key)
+        assert await inspect_effect(restarted, key) == before
+    with pytest.raises(WorkError, match="already_admitted"):
+        await dispatch(restarted, p.command)
+    assert len(p.sent) == int(sent)
+    assert p.polls == 0
+
+
+@pytest.mark.parametrize("success", [False, True])
+async def test_accepted_operation_is_polled_by_identity_until_a_correlated_outcome(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch, success: bool
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    key = p.command.ref
+    pending = await dispatch(p.hub, p.command)
+    assert pending.operation == p.operation
+    assert pending.state == "accepted"
+    assert not pending.resolved
+    assert pending.revision is None
+    assert pending.delivered is None
+    accepted = p.proof().model_copy(update={"result": "accepted", "revision": None})
+    terminal = p.proof() if success else accepted.model_copy(update={"result": "rejected"})
+    checks: list[tuple[UUID, UUID | None]] = []
+
+    async def status(correlation: UUID, operation: UUID | None) -> Proof:
+        checks.append((correlation, operation))
+        if len(checks) == 1:
+            raise TimeoutError
+        return accepted if len(checks) == 2 else terminal
+
+    monkeypatch.setattr(p, "status", status)
+    for count in (1, 2):
+        resumed = replace(p.hub)
+        assert await verified_path(resumed, key) is None
+        current = await poll(resumed, key)
+        assert current == pending.model_copy(update={"checks": count})
+        with pytest.raises(WorkError, match="already_admitted"):
+            await dispatch(resumed, p.command)
+
+    final = await poll(replace(p.hub), key)
+    assert final.resolved
+    assert final.state == terminal.result
+    assert final.revision == terminal.revision
+    assert final.delivered is None
+    assert await receive(p.hub, accepted) == final
+    assert await poll(p.hub, key) == final
+    assert (await verified_path(p.hub, key) is not None) == success
+    assert checks == [(pending.attempt.correlation, p.operation)] * 3
+    assert p.sent == [pending.attempt]

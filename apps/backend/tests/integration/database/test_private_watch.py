@@ -2371,3 +2371,100 @@ async def test_another_calendar_question_never_supports_a_watch(
         assert await finish(s.factory, access, claim, sample, access.calendar) == "ACTIVE"
         assert (await panel.read(receipt.watch)).unknown == 1
     assert await counts(s) == (1, 0, 0)
+
+
+async def test_watch_outlives_http_and_follows_its_owner_across_conversations(
+    home: Scenario,
+) -> None:
+    from types import SimpleNamespace
+
+    import httpx2
+    from fastapi import FastAPI
+
+    from dante.context.dependencies import require_mutating_dante_context
+    from dante.modules.chat import api as chat
+    from dante.modules.watches import api as notifications
+    from dante.platform.config.settings import Environment
+    from dante.platform.http.problem import install_problem_handlers
+
+    s = home
+    middle = await prepare(s)
+
+    def client() -> httpx2.AsyncClient:
+        app = FastAPI()
+        install_problem_handlers(app)
+        app.include_router(chat.router)
+        app.include_router(notifications.router)
+        app.state.settings = SimpleNamespace(env=Environment.UAT)
+        app.state.database_runtime = SimpleNamespace(session_factory=s.factory)
+        app.state.auth_runtime = SimpleNamespace(service=SimpleNamespace(session_idle_seconds=IDLE))
+        app.state.watch_authority = Access(s)
+        app.dependency_overrides[require_mutating_dante_context] = lambda: s.ctx
+        return httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="https://dante.test/api/v1/"
+        )
+
+    query = {"id": str(uuid4()), "request": str(uuid4())}
+    async with client() as first:
+        turn = await first.post("chat/send", json=dict(query, question=ASK))
+        assert turn.status_code == 200
+        assert turn.json()["state"] == "completed"
+        status = await first.post("chat/outcome", json=query)
+        watch = status.json()["parts"][1]
+        assert watch["admission"] == "UNRESOLVED"
+        assert watch["current"] is None
+        assert await counts(s) == (0, 0, 0)
+        consent = dict(query, clause=watch["clause"])
+        confirmed = await first.post("notifications/confirm", json=consent)
+        assert confirmed.status_code == 200
+        receipt = confirmed.json()
+        ref = receipt["watch"]
+        assert receipt["original"] == "ACCEPTED"
+        assert receipt["current"] == "ACTIVE"
+
+    # No HTTP request or application instance survives. The independent job does.
+    assert await counts(s) == (1, 0, 0)
+    async with client() as second:
+        other = {"id": str(s.chat)}
+        window = await second.post("chat/window", json=other)
+        assert window.status_code == 200
+        assert ref not in window.text
+        mixed = await second.post("notifications/confirm", json={**consent, **other})
+        assert mixed.status_code == 404
+        assert ref not in mixed.text
+        assert (await second.post("notifications/confirm", json=consent)).json() == receipt
+        page = await second.post("notifications/list", json={"section": "monitoring"})
+        (item,) = page.json()["items"]
+        assert item["ref"] == ref
+        assert item["state"] == "ACTIVE"
+        assert not page.json()["offers"]
+
+    await open_slot(s, middle)
+    s.at += 15 * MIN
+    claim = await s.acquire()
+    assert claim
+    access = Access(s)
+    sample = await access.calendar.observe(claim)
+    assert sample.state == "WINDOW"
+    assert await finish(s.factory, access, claim, sample, access.calendar) == "PUBLISHED"
+    assert not await s.acquire()
+
+    async with client() as third:
+        assert (await third.post("chat/window", json=other)).status_code == 200
+        page = await third.post("notifications/list", json={"section": "notifications"})
+        (item,) = page.json()["items"]
+        assert item["ref"] == ref
+        assert item["state"] == "PUBLISHED"
+        card = item["card"]
+        assert card["opened"] is None
+        replay = await third.post("notifications/confirm", json=consent)
+        assert replay.json() == dict(receipt, current="PUBLISHED")
+        recovered = await third.post("chat/outcome", json=query)
+        view = recovered.json()["parts"][1]["current"]
+        assert view["state"] == "PUBLISHED"
+        assert view["ref"] == ref
+        assert view["card_ref"] == card["ref"]
+        assert (await third.post("notifications/badge")).json() == {"unread": 1}
+        opened = await third.post("notifications/open", json={"ref": ref, "card": card["ref"]})
+        assert opened.json() == {"unread": 0}
+    assert await counts(s) == (1, 1, 1)

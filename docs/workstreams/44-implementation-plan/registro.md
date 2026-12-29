@@ -6170,6 +6170,8 @@ Ruff e mypy sui 19 file Python backend modificati, Ruff sul supporto browser. `p
 
 **Limiti e rientro.** NOT_RUN per distribuzione, autorità di esercizio, provider, guasto di rete sul commit T3, gate generale e ricomposizione B14. Le righe H05 ancora parziali restano aperte per chiarimenti puntuali, capacità e prove di guasto. Le capacità di contatto autonomo B12 e gli aggiornamenti di preferenze B08 rimangono esclusi. In assenza di autorità valida mantenere chiuse le nuove ammissioni. Per un ritiro sospendere separatamente nuove ammissioni, osservazioni ed esposizioni, preservare le ricevute e lo stop autorizzato. Correggere in avanti. Seguito in [B08](#esito-b08).
 
+**Tappa 2 · prima della prova su ff380f72a.** AC16-02 e AC16-04 richiedono un passaggio integrato. Terminare le richieste HTTP di Home e Notifiche, cambiare istanza e chat, rileggere il riferimento autorizzato nel centro globale e ripetere la conferma prima e dopo il controllo autonomo. Una sola pubblicazione, nessun trasferimento della conferma a un’altra chat e nessuna lettura implicita. Mantenere la verifica dell’altro titolare.
+
 <a id="esito-b08"></a>
 
 ## B08 · Memoria personale e ritiro
@@ -6346,6 +6348,8 @@ Rapporto browser locale `temp/dante-realstack-2026-12-23_11-01-35+0100-mpbj2i9t/
 **Diagnosi precedente.** Corretti il riferimento al mapping della copia, le segnalazioni di Ruff e l’inferenza del tipo nelle prove di recupero. Le serie intermedie restano distinte dal controllo finale.
 
 **Limiti.** NOT_RUN per fornitori e credenziali reali, traduzione HTTP di token e URL, rinnovo remoto, inviti, creazione o annullamento esterno, ripristino operativo, carico distribuito e accettazione globale. Nessun collegamento attivo su Home, chat, suggerimenti, avvisi o login. I casi composti ancora aperti sono indicati nelle rispettive righe. [Seguito B14](#esito-b14).
+
+**Tappa 2 · prima delle prove su ff380f72a.** AC16-05/06. Interrompere il compito dopo la registrazione persistente, su entrambi i lati della consegna al sostituto. Riaprire il registro, tentare un secondo comando e verificare incertezza, scadenza e riscontro tardivo. Separatamente, dopo accettazione con identità, simulare timeout, attesa, esito positivo o negativo, ricezione tardiva e nuova lettura. Nessuna uscita reale.
 
 <a id="esito-b14"></a>
 
