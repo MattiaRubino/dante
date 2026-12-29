@@ -199,6 +199,8 @@ Per i [rinvii riordinati](registro.md#riferimenti-misti) variare anche la posizi
 
 Per gli [orari con rettifiche alternate](registro.md#rettifiche-orari) spostare ogni correzione anche prima dell’originale e verificare che rimanga priva di effetto. Ripetere dopo avere aggiunto una dichiarazione con lo stesso bersaglio.
 
+Verificare anche la [partizione fra righe](registro.md#dichiarazioni-congiunte) scambiando LF e CRLF e mantenendo le posizioni delle prove nella stringa originale. Ripetere la richiesta con un limite sull’ultima riga.
+
 Per la [rettifica di quantità](registro.md#misure-home) ripetere il valore nuovo e quello superato in due richieste distinte. Controllare che la verifica della fonte avvenga anche in cronologia e che il registro delle osservazioni resti invariato.
 
 Per [orari e preferenza nello stesso messaggio](registro.md#dichiarazioni-congiunte) provare il ritiro immediato con e senza una preferenza anteriore ancora valida, anche dopo una modifica intermedia nel Profilo. Proteggere le revisioni successive.
