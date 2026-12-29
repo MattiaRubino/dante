@@ -8,6 +8,7 @@ from fractions import Fraction
 from typing import Any, Literal
 from uuid import UUID, uuid4, uuid7
 
+import httpx2
 import pytest
 import pytest_asyncio
 from sqlalchemy import func, select
@@ -2373,12 +2374,9 @@ async def test_another_calendar_question_never_supports_a_watch(
     assert await counts(s) == (1, 0, 0)
 
 
-async def test_watch_outlives_http_and_follows_its_owner_across_conversations(
-    home: Scenario,
-) -> None:
+def monitor_client(s: Scenario) -> httpx2.AsyncClient:
     from types import SimpleNamespace
 
-    import httpx2
     from fastapi import FastAPI
 
     from dante.context.dependencies import require_mutating_dante_context
@@ -2387,25 +2385,28 @@ async def test_watch_outlives_http_and_follows_its_owner_across_conversations(
     from dante.platform.config.settings import Environment
     from dante.platform.http.problem import install_problem_handlers
 
+    app = FastAPI()
+    install_problem_handlers(app)
+    app.include_router(chat.router)
+    app.include_router(notifications.router)
+    app.state.settings = SimpleNamespace(env=Environment.UAT)
+    app.state.database_runtime = SimpleNamespace(session_factory=s.factory)
+    app.state.auth_runtime = SimpleNamespace(service=SimpleNamespace(session_idle_seconds=IDLE))
+    app.state.watch_authority = Access(s)
+    app.dependency_overrides[require_mutating_dante_context] = lambda: s.ctx
+    return httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="https://dante.test/api/v1/"
+    )
+
+
+async def test_watch_outlives_http_and_follows_its_owner_across_conversations(
+    home: Scenario,
+) -> None:
     s = home
     middle = await prepare(s)
 
-    def client() -> httpx2.AsyncClient:
-        app = FastAPI()
-        install_problem_handlers(app)
-        app.include_router(chat.router)
-        app.include_router(notifications.router)
-        app.state.settings = SimpleNamespace(env=Environment.UAT)
-        app.state.database_runtime = SimpleNamespace(session_factory=s.factory)
-        app.state.auth_runtime = SimpleNamespace(service=SimpleNamespace(session_idle_seconds=IDLE))
-        app.state.watch_authority = Access(s)
-        app.dependency_overrides[require_mutating_dante_context] = lambda: s.ctx
-        return httpx2.AsyncClient(
-            transport=httpx2.ASGITransport(app=app), base_url="https://dante.test/api/v1/"
-        )
-
     query = {"id": str(uuid4()), "request": str(uuid4())}
-    async with client() as first:
+    async with monitor_client(s) as first:
         turn = await first.post("chat/send", json=dict(query, question=ASK))
         assert turn.status_code == 200
         assert turn.json()["state"] == "completed"
@@ -2424,7 +2425,7 @@ async def test_watch_outlives_http_and_follows_its_owner_across_conversations(
 
     # No HTTP request or application instance survives. The independent job does.
     assert await counts(s) == (1, 0, 0)
-    async with client() as second:
+    async with monitor_client(s) as second:
         other = {"id": str(s.chat)}
         window = await second.post("chat/window", json=other)
         assert window.status_code == 200
@@ -2449,7 +2450,7 @@ async def test_watch_outlives_http_and_follows_its_owner_across_conversations(
     assert await finish(s.factory, access, claim, sample, access.calendar) == "PUBLISHED"
     assert not await s.acquire()
 
-    async with client() as third:
+    async with monitor_client(s) as third:
         assert (await third.post("chat/window", json=other)).status_code == 200
         page = await third.post("notifications/list", json={"section": "notifications"})
         (item,) = page.json()["items"]
@@ -2468,3 +2469,83 @@ async def test_watch_outlives_http_and_follows_its_owner_across_conversations(
         opened = await third.post("notifications/open", json={"ref": ref, "card": card["ref"]})
         assert opened.json() == {"unread": 0}
     assert await counts(s) == (1, 1, 1)
+
+
+@pytest.mark.parametrize("requested", [False, True])
+@pytest.mark.parametrize("approved", [False, True])
+async def test_consumed_alert_cannot_grant_a_later_move_or_its_receipt(
+    home: Scenario, requested: bool, approved: bool
+) -> None:
+    from tests.integration.database.watch_support import materialize_routine
+
+    s = home
+    access = Access(s)
+    middle = await prepare(s)
+    q, clause = await offer(s)
+    watch = await access.panel.confirm(q, clause)
+    await open_slot(s, middle)
+    s.at += 15 * MIN
+    claim = await s.acquire()
+    assert claim
+    sample = await access.calendar.observe(claim)
+    assert sample.state == "WINDOW"
+    assert await finish(s.factory, access, claim, sample, access.calendar) == "PUBLISHED"
+    original = await access.panel.read(watch.watch)
+    assert original.card
+    day = max(datetime.now(UTC).date(), s.at.date()) + timedelta(days=2)
+    await materialize_routine(s, day, "Restauro", SPEC.zone)
+    async with s.factory.begin() as db:
+        next_day = day + timedelta(days=1)
+        other = await availability.personal_day(db, s.ctx, next_day)
+        assert other
+        assert other.occupied
+
+    async with monitor_client(s) as client:
+        msg = f"Sposta solo Restauro del {day} alle 11:30"
+        if requested:
+            msg += ", mandami una notifica"
+        body = {"id": str(uuid7()), "request": str(uuid7()), "question": msg}
+        preview = await client.post("chat/send", json=body)
+        assert preview.status_code == 200
+        assert not preview.json()["timeline_changed"]
+        head = preview.json()["turn"]
+        section = {"section": "notifications"}
+        start = await client.post("notifications/list", json=section)
+        assert not start.json()["moves"]
+        assert (await client.post("notifications/badge")).json() == {"unread": 1}
+        decision = dict(
+            body,
+            head=head,
+            parent=head,
+            request=str(uuid7()),
+            question="Confermo" if approved else "No",
+        )
+        result = await client.post("chat/send", json=decision)
+        assert result.status_code == 200
+        assert result.json()["timeline_changed"] is approved
+        assert (await client.post("chat/send", json=decision)).json() == result.json()
+        moves = (await client.post("notifications/list", json=section)).json()["moves"]
+        assert len(moves) == int(requested and approved)
+        wrong = await client.post("notifications/open-move", json={"ref": str(original.card.ref)})
+        assert wrong.status_code == 404
+        assert (await client.post("notifications/badge")).json() == {"unread": 1 + len(moves)}
+        if moves:
+            assert moves[0]["ref"] != str(original.card.ref)
+            opened = await client.post("notifications/open-move", json={"ref": moves[0]["ref"]})
+            assert opened.json() == {"unread": 1}
+        assert await access.panel.read(watch.watch) == original
+        replay = await access.panel.confirm(q, clause)
+        assert replay.watch == watch.watch
+        assert replay.current == "PUBLISHED"
+    assert await counts(s) == (1, 1, 1)
+    async with s.factory.begin() as db:
+        current = await availability.personal_day(db, s.ctx, next_day)
+        assert current
+        assert current.occupied == other.occupied
+    with s.admin() as conn:
+        # Opening the monitored slot already revised a different schedule.
+        assert conn.execute(
+            "SELECT count(*) FILTER (WHERE schedule_ref = %s), count(*) "
+            "FROM dante.schedule_revision_operation",
+            (middle.schedule.schedule_ref,),
+        ).fetchone() == (1, 1 + int(approved))

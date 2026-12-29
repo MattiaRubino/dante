@@ -1203,6 +1203,10 @@ Otto chiamate, costo stimato complessivo 0,0012698 USD incluso il tentativo scar
 
 **Prima delle prove web su ad242c90a.** AC15-14 e AC16-13. Per richieste dirette e con conferma confrontare riferimenti di Schedule, proposta, stato precedente e stato risultante, anche su replay. Una risposta incoerente non autorizza il messaggio di successo o l’aggiornamento delle viste. Se cambia la revisione del piano non riutilizzare i comandi relativi alla precedente. Nessuna modifica di testi, comandi o collocazione.
 
+**Riproduzione su 8c05ef994.** La regressione dalla 217 incontra una colonna introdotta con la 221 in fase di preparazione (`temp/red137.log`). Popolare il solo turno di partenza nel formato disponibile all’origine. Conservare il comando di dominio, il seguito, la cancellazione, l’eventuale ritiro e i due aggiornamenti reali fino alla testa. Non usare il lettore Home corrente per ammettere nuovi turni su 217.
+
+**Prima del confronto AC15-11.** Sulla stessa base 8c05ef994 con preparazione storica aggiornata. Consumare un mandato monouso con calendario reale di prova, poi incrociare richiesta o assenza di una nuova ricevuta e conferma o rifiuto dello spostamento. Controllare identità, ripetizioni, contatori indipendenti e occorrenza successiva.
+
 <a id="regia-garanzie"></a>
 
 ### Blocco A · requisiti e consegna al modello

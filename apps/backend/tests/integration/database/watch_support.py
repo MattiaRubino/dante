@@ -4,7 +4,7 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID, uuid4, uuid7
 
@@ -21,6 +21,12 @@ from dante.context.contracts import DanteContext
 from dante.context.service import DanteContextService
 from dante.modules.chat.contracts import ChatSend
 from dante.modules.chat.service import admit
+from dante.modules.temporal.recurrence import CalendarRecurrence
+from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
+from dante.modules.temporal.routine_occurrence_materialization import (
+    RoutineOccurrenceMaterializationApplication,
+)
+from dante.modules.temporal.routine_occurrence_policy import RoutineOccurrencePolicyApplication
 from dante.modules.watches import authority
 from dante.modules.watches.authority import Fence, Owner
 from dante.modules.watches.commands import Control, Mandate, Origin, Receipt, apply, issue
@@ -90,7 +96,9 @@ async def scene(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -> Asyn
 
 
 @asynccontextmanager
-async def owner_scene(database: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Scenario]:
+async def owner_scene(
+    database: Any, monkeypatch: pytest.MonkeyPatch, *, historical_turn: bool = False
+) -> AsyncIterator[Scenario]:
     """Allow a real owner to commit work at an explicit pre-upgrade revision."""
     runtime = create_database_runtime(database.runtime_settings())
     try:
@@ -130,11 +138,36 @@ async def owner_scene(database: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIt
                 (*owner.key, fence.history, BASE - MIN, BASE + 240 * MIN),
             )
         q = ChatSend(id=uuid4(), request=uuid4(), question="Agenda 2027-03-07")
-        async with factory.begin() as db:
-            receipt, job = await admit(db, actor, q, 3600, identity=ctx)
-            assert job is None
-            assert receipt.turn
-        sc = Scenario(database, factory, ctx, fence, Origin(receipt.turn, q.request, uuid7()), q.id)
+        if historical_turn:
+            # The upgrade starts before presentation_state exists. Seed the
+            # old conversation only, never dispatch today's reader against it.
+            chat, turn = uuid7(), uuid7()
+            with psycopg.connect(**credentials) as conn:
+                conn.execute(
+                    """INSERT INTO dante.chat_conversation
+                    (chat_ref, account_ref, client_ref, title, pinned, archived, deleted,
+                     revision, updated_at)
+                    VALUES (%s,%s,%s,'Agenda',false,false,false,1,now())""",
+                    (chat, actor.account_ref, q.id),
+                )
+                conn.execute(
+                    """INSERT INTO dante.chat_turn
+                    (turn_ref,chat_ref,request_ref,question,answer,status,model,reserved,charge,
+                     created_at,finished_at,request_language)
+                    VALUES (%s,%s,%s,%s,'Agenda','completed','fixture',0,0,now(),now(),%s)""",
+                    (turn, chat, q.request, q.question, q.language),
+                )
+                conn.execute(
+                    "UPDATE dante.chat_conversation SET head_ref=%s WHERE chat_ref=%s",
+                    (turn, chat),
+                )
+        else:
+            async with factory.begin() as db:
+                receipt, job = await admit(db, actor, q, 3600, identity=ctx)
+                assert job is None
+                assert receipt.turn
+                turn = receipt.turn
+        sc = Scenario(database, factory, ctx, fence, Origin(turn, q.request, uuid7()), q.id)
         monkeypatch.setattr(authority, "now", sc.clock)
         yield sc
     finally:
@@ -175,3 +208,49 @@ def retire_stopped_watch(s: Scenario, ref: UUID) -> None:
             "INSERT INTO dante.watch_epoch VALUES (%s,%s,2,%s,2,'OPEN',%s,%s,1,1)",
             (*retired.owner.key, retired.history, BASE, BASE + 240 * MIN),
         )
+
+
+async def materialize_routine(s: Scenario, day: date, title: str, zone: str) -> UUID:
+    actor = s.ctx.self_person_ref
+    routine = await RecurringAuthoringApplication(s.factory).create_routine(
+        self_person_ref=actor,
+        operation_id="study:series",
+        title=title,
+        life_area_intent=None,
+        recurrence=CalendarRecurrence(
+            family_code="calendar_wall_clock",
+            range_kind="expected_count",
+            expected_occurrence_count=2,
+            effective_from=day,
+            effective_until=None,
+            pattern_code="daily",
+            interval_count=1,
+            clock_basis_code="named_zone",
+            zone_id=zone,
+            pattern_anchor_date=None,
+            wall_times=(time(10),),
+            weekdays=(),
+            month_days=(),
+            ordinal_weekdays=(),
+            year_month_days=(),
+            nonexistent_local_time_policy="skip_civil_candidate",
+            ambiguous_local_time_policy="earlier",
+        ),
+    )
+    # Sixty active minutes and ten preparation minutes occupy one native envelope.
+    await RoutineOccurrencePolicyApplication(s.factory).set(
+        self_person_ref=actor,
+        routine_ref=routine.source_ref,
+        duration_minutes=70,
+        reminder_lead_minutes=None,
+        activity_template={"version": 1, "session_capture_mode": "record_and_live"},
+    )
+    await RoutineOccurrenceMaterializationApplication(s.factory).checkpoint_window(
+        self_person_ref=actor,
+        operation_id="study:two",
+        start_date=day,
+        end_date_exclusive=day + timedelta(days=2),
+        effective_zone_id=zone,
+    )
+
+    return routine.source_ref

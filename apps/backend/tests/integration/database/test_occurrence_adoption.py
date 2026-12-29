@@ -33,12 +33,6 @@ from dante.modules.chat.service import admit
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.availability import personal_day
 from dante.modules.temporal.personal_plan import ProtectedPlanError
-from dante.modules.temporal.recurrence import CalendarRecurrence
-from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
-from dante.modules.temporal.routine_occurrence_materialization import (
-    RoutineOccurrenceMaterializationApplication,
-)
-from dante.modules.temporal.routine_occurrence_policy import RoutineOccurrencePolicyApplication
 from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
 from dante.modules.temporal.session_runtime import SessionApplication
 from dante.platform.database.mappings.chat import ChatConversationRow, ChatTurnRow
@@ -56,49 +50,9 @@ TARGET = datetime.combine(DAY, time(11, 30))
 
 
 async def seed(s: Scenario) -> UUID:
-    actor = s.ctx.self_person_ref
-    routine = await RecurringAuthoringApplication(s.factory).create_routine(
-        self_person_ref=actor,
-        operation_id="study:series",
-        title="Inglese",
-        life_area_intent=None,
-        recurrence=CalendarRecurrence(
-            family_code="calendar_wall_clock",
-            range_kind="expected_count",
-            expected_occurrence_count=2,
-            effective_from=DAY,
-            effective_until=None,
-            pattern_code="daily",
-            interval_count=1,
-            clock_basis_code="named_zone",
-            zone_id=ZONE,
-            pattern_anchor_date=None,
-            wall_times=(time(10),),
-            weekdays=(),
-            month_days=(),
-            ordinal_weekdays=(),
-            year_month_days=(),
-            nonexistent_local_time_policy="skip_civil_candidate",
-            ambiguous_local_time_policy="earlier",
-        ),
-    )
-    # Sixty active minutes and ten preparation minutes occupy one native envelope.
-    await RoutineOccurrencePolicyApplication(s.factory).set(
-        self_person_ref=actor,
-        routine_ref=routine.source_ref,
-        duration_minutes=70,
-        reminder_lead_minutes=None,
-        activity_template={"version": 1, "session_capture_mode": "record_and_live"},
-    )
-    await RoutineOccurrenceMaterializationApplication(s.factory).checkpoint_window(
-        self_person_ref=actor,
-        operation_id="study:two",
-        start_date=DAY,
-        end_date_exclusive=NEXT + timedelta(days=1),
-        effective_zone_id=ZONE,
-    )
+    from tests.integration.database.watch_support import materialize_routine
 
-    return routine.source_ref
+    return await materialize_routine(s, DAY, "Inglese", ZONE)
 
 
 async def test_conditional_week_uses_only_the_free_dimension_of_the_native_series(
@@ -1311,7 +1265,7 @@ async def test_upgrade_preserves_move_and_recovers_only_the_authorized_follow_up
     withdraw: bool,
 ) -> None:
     await asyncio.to_thread(command.upgrade, alembic_config, "20261223_217")
-    async with owner_scene(provisioned_database, monkeypatch) as s:
+    async with owner_scene(provisioned_database, monkeypatch, historical_turn=True) as s:
         await seed(s)
         plan, basis = await offer(s)
         committed = await accept(s, basis)
