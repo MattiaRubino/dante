@@ -30,7 +30,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from . import clarification, presentation
 from .contracts import ChatSend, problem
 from .history import path
-from .retrieval import BranchCut, candidates, capture
+from .retrieval import BranchCut, candidates, capture, exact_passage
 
 RECENT = 24
 MAX_SIGNALS = 48
@@ -179,17 +179,6 @@ ORDER BY c.depth
 """)
 
 
-def _exact_passage(answer: str, excerpt: str) -> bool:
-    # Pure repetition has no other context to attribute. Otherwise even
-    # overlapping matches cannot identify the original occurrence.
-    first = answer.find(excerpt)
-    return (
-        bool(excerpt.strip())
-        and first >= 0
-        and (first == answer.rfind(excerpt) or not answer.replace(excerpt, "").strip())
-    )
-
-
 async def context(
     db: AsyncSession, chat: UUID, q: ChatSend, *, owner: UUID, work_id: UUID, resume: bool = False
 ) -> Branch:
@@ -263,7 +252,7 @@ async def context(
             )
             or quoted.status != "completed"
             or not quoted.answer
-            or not _exact_passage(quoted.answer, q.excerpt)
+            or not exact_passage(quoted.answer, q.excerpt)
         ):
             raise problem("quote")
     # A previous quotation may target a source outside the new retrieval set.
@@ -328,7 +317,7 @@ async def context(
             or origin.timeline_action
             or not origin.answer
             or not item.quotation
-            or not _exact_passage(origin.answer, item.quotation)
+            or not exact_passage(origin.answer, item.quotation)
             or depths[origin.turn_ref] <= depths[item.turn_ref]
         ):
             raise problem("quote")

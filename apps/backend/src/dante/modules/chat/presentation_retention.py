@@ -92,6 +92,35 @@ async def supersede(
         raise problem("conflict")
 
 
+async def retire_imported_displays(db: AsyncSession, account: UUID) -> None:
+    """Only on an isolated copy. The caller must attest the exact result or roll back."""
+    # A restored auth_session is never independent evidence of access.
+    # Preserve separate T2 witnesses and every other field. Do not derive a
+    # new witness, infer a selection or try to repair an unknown version.
+    rows = await db.stream_scalars(
+        select(Turn)
+        .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+        .where(Conversation.account_ref == account, Turn.presentation_state.is_not(None))
+        .options(load_only(Turn.turn_ref, Turn.presentation_state, raiseload=True))
+        .order_by(Turn.turn_ref)
+        .with_for_update(of=Turn)
+        .execution_options(populate_existing=True, yield_per=_PAGE)
+    )
+    try:
+        async for batch in rows.partitions():
+            for turn in batch:
+                record = stored(turn.presentation_state)
+                if record.events:
+                    if record.period_witness:
+                        raise ValueError
+                    turn.presentation_state = record.model_copy(
+                        update={"events": ()}
+                    ).model_dump_json()
+            await db.flush()
+    finally:
+        await rows.close()
+
+
 async def sweep(db: AsyncSession, idle: int, cursor: UUID | None = None) -> UUID | None:
     """Bound even the scan of turns without receipts. Revisit busy rows next cycle."""
     keys = select(Turn.turn_ref).order_by(Turn.turn_ref).limit(_PAGE)

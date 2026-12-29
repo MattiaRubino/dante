@@ -1,10 +1,11 @@
 """Private Home reader. No cross-chat lookup, command or navigation authority."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from uuid import UUID
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.conversation import identifiers, query_terms
@@ -32,6 +33,7 @@ from dante.modules.search.contracts import (
 from dante.modules.search.ports.query import SearchNavigationExecution, SearchQueryExecution
 
 from .contracts import problem
+from .presentation_retention import retire_imported_displays
 
 _FAMILY = SearchFamilyId("chat.dialogue")
 _LIMIT = 12
@@ -139,6 +141,75 @@ async def capture(db: AsyncSession, owner: UUID, client: UUID, chat: UUID, tip: 
     return BranchCut(owner, client, chat, tip, version)
 
 
+def exact_passage(answer: str, excerpt: str) -> bool:
+    # Pure repetition has no other context to attribute. Otherwise even
+    # overlapping matches cannot identify the original occurrence.
+    first = answer.find(excerpt)
+    return (
+        bool(excerpt.strip())
+        and first >= 0
+        and (first == answer.rfind(excerpt) or not answer.replace(excerpt, "").strip())
+    )
+
+
+_RESTORED_QUOTES = text(
+    _CHAIN  # noqa: S608 - fixed recovery query
+    + """
+    SELECT t.quotation, original.answer
+    FROM chain c JOIN dante.chat_turn t ON t.turn_ref=c.turn_ref AND t.chat_ref=:chat
+    LEFT JOIN chain ancestor ON ancestor.turn_ref=t.quote_ref AND ancestor.depth>c.depth
+    LEFT JOIN dante.chat_turn original ON original.turn_ref=ancestor.turn_ref
+       AND original.chat_ref=:chat AND original.status='completed'
+       AND original.model<>'boundary' AND original.read_zone IS NULL
+       AND original.timeline_action IS NULL
+    WHERE (t.quote_ref IS NOT NULL OR t.quotation IS NOT NULL)
+       AND t.status='completed' AND t.model<>'boundary'
+       AND t.read_zone IS NULL AND t.timeline_action IS NULL
+    """
+)
+
+
+async def _verify_restored_quotes(db: AsyncSession, cut: BranchCut) -> None:
+    # Validate every edge, including ancestors outside normal retrieval limits.
+    # A matching checkpoint may accurately reflect an already broken quotation.
+    rows = await db.stream(_RESTORED_QUOTES, cut.params, execution_options={"yield_per": 64})
+    try:
+        async for excerpt, answer in rows:
+            if not answer or not excerpt or not exact_passage(answer, excerpt):
+                raise MemoryConflictError
+    finally:
+        await rows.close()
+
+
+async def verify_restored_branch(
+    factory: async_sessionmaker[AsyncSession],
+    ctx: DanteContext,
+    client: UUID,
+    *,
+    independent: Checkpoint | None,
+    epoch: int,
+    attest: Callable[[int, UUID, Checkpoint], Awaitable[bool]],
+) -> BranchCut:
+    """Final private read check for an exclusively held, quarantined database.
+
+    The recovery owner must fence older epochs and serialize the decision with
+    withdrawals against the independently held head. No external I/O while
+    holding SQL locks. A denial leaves the sanitized copy in quarantine.
+    The returned cut is not an interactive access grant or a deployment switch.
+    """
+    if type(epoch) is not int or epoch < 1 or not isinstance(independent, Checkpoint):
+        raise MemoryConflictError
+    async with factory.begin() as db:
+        cut = await recover_cut(db, ctx, client, independent=independent)
+    try:
+        accepted = await attest(epoch, client, independent)
+    except OSError:
+        raise MemoryConflictError from None
+    if accepted is not True:
+        raise MemoryConflictError
+    return cut
+
+
 async def recover_cut(
     db: AsyncSession,
     ctx: DanteContext,
@@ -146,7 +217,7 @@ async def recover_cut(
     *,
     independent: Checkpoint | None,
 ) -> BranchCut:
-    """Reopen only the current leaf in a quarantined restore transaction.
+    """Prepare only the current leaf inside a quarantined restore transaction.
 
     The recovery owner supplies the latest independently held checkpoint.
     No imported index, prefix, ranking score or old MVCC version is accepted.
@@ -166,8 +237,21 @@ async def recover_cut(
     if not chat:
         raise MemoryConflictError
     now = (await db.execute(text("SELECT clock_timestamp()"))).scalar_one()
-    await rebuild(db, ctx, now=now, independent=independent)
-    return await capture(db, owner, client, chat.chat_ref, chat.head_ref)
+    if (
+        not independent
+        or independent.status != "COMMITTED"
+        or (independent.account, independent.person) != (owner, ctx.self_person_ref)
+    ):
+        raise MemoryConflictError
+    async with db.begin_nested():
+        try:
+            await retire_imported_displays(db, owner)
+        except ValueError:
+            raise MemoryConflictError from None
+        await rebuild(db, ctx, now=now, independent=independent)
+        cut = await capture(db, owner, client, chat.chat_ref, chat.head_ref)
+        await _verify_restored_quotes(db, cut)
+        return cut
 
 
 @dataclass(frozen=True)

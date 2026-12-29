@@ -153,6 +153,8 @@ Eliminare gli eventi della proposta superata insieme al cambio di revisione. Per
 
 Per una scelta equivalente già ammessa in T2 la prova separata sul turno della proposta esclude la superficie. Può comprovare la decisione precedente, senza consentire la risoluzione di una posizione. Prima del rilascio arrestare i lettori precedenti che rifiutano campi sconosciuti. Il nuovo lettore accetta anche le righe precedenti. Il recupero richiede un solo collegamento autorizzato alla decisione e un solo evento corrispondente. Non unire mai due rappresentazioni. [Prove e limiti per copie e ripristino](../../../workstreams/44-implementation-plan/registro.md#ritiro-viste).
 
+**Copia isolata Home.** Una sessione letta dalla copia non attesta il diritto attuale. Prima di recuperare il ramo privato ritirare le presentazioni interattive della persona nella copia in quarantena. Preservare gli altri campi, incluso il riscontro T2 autonomo. Una rappresentazione mista o ignota, una divergenza dall’impronta indipendente dopo il ritiro o una citazione conversazionale senza originale esatto impediscono il recupero. Annullare la trasformazione locale se la verifica fallisce. Solo dopo il commit chiedere all’autorità indipendente la decisione serializzata per epoca, ramo e stato verificato. Il diniego lascia la copia ripulita in quarantena. Il controllo interno non apre servizi. [Prove e limiti](../../../workstreams/44-implementation-plan/registro.md#viste-ripristino).
+
 <a id="c19-09"></a>
 
 ## C19-09 · Migrazione ed evoluzione

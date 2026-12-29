@@ -12709,3 +12709,209 @@ async def test_combined_declaration_inside_a_sequence_preserves_revised_habit(
     assert [(entry.condition, entry.minute) for entry in after.declarations.items] == [
         ("office", 745)
     ]
+
+
+async def _original_checkpoint(s: Scenario) -> Checkpoint:
+    async with s.factory.begin() as db:
+        head = await locked(db, s.ctx)
+        return Checkpoint(
+            head.account_ref,
+            head.self_person_ref,
+            head.memory_generation,
+            head.memory_revision,
+            "COMMITTED",
+            await manifest(db, s.ctx),
+        )
+
+
+async def test_restored_display_must_match_independent_retirement(scene: Scenario) -> None:
+    from dante.modules.chat import presentation, presentation_retention
+    from dante.modules.chat.retrieval import recover_cut
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    s = scene
+    await _save_time(s, "In ufficio pranzo alle 12", uuid7())
+    request = ChatSend(
+        id=uuid7(),
+        request=uuid7(),
+        question="Organizza dal 2090-03-07 per 2 giorni dalle 9 alle 12: Ceramica 45 minuti, Lettura 60 minuti",
+    )
+    async with s.factory.begin() as db:
+        response, job = await admit(
+            db, s.ctx.principal, request, 3600, identity=s.ctx, surface=uuid7()
+        )
+        assert not job
+        assert response.turn
+        ref = response.turn
+        row = await db.get(Turn, ref)
+        assert row
+        convo = await db.get(ChatConversationRow, row.chat_ref)
+        assert convo
+        for _ in range(2):
+            event = presentation.manifest(convo, row, s.ctx, uuid7())
+            assert event
+            await presentation.acknowledge(db, s.ctx, 3600, event)
+        before = row.question, row.answer, row.timeline_action
+    original = await _original_checkpoint(s)
+    async with _physical_copy(s) as replica:
+        with s.admin() as conn:
+            conn.execute(
+                "UPDATE dante.auth_session SET revoked_at=now(),revocation_reason_code='logout' WHERE auth_session_ref=%s",
+                (s.ctx.principal.auth_session_ref,),
+            )
+        # Even the original has not retired the views yet. The copied
+        # session still looks live. Neither can prove current display rights.
+        assert await _original_checkpoint(s) == original
+        async with replica.session_factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await recover_cut(db, s.ctx, request.id, independent=original)
+            assert await manifest(db, s.ctx) == original.manifest
+        async with s.factory.begin() as db:
+            await presentation_retention.sweep(db, 3600)
+        retired = await _original_checkpoint(s)
+        assert original != retired
+        assert replace(original, manifest=retired.manifest) == retired
+        async with replica.session_factory.begin() as db:
+            # An unrelated omission must roll back even the retirement.
+            with pytest.raises(MemoryConflictError):
+                await recover_cut(
+                    db, s.ctx, request.id, independent=replace(retired, manifest="0" * 64)
+                )
+            state = await db.scalar(select(Turn.presentation_state).where(Turn.turn_ref == ref))
+            assert len(presentation.stored(state).events) == 2
+        for _ in range(2):
+            async with replica.session_factory.begin() as db:
+                cut = await recover_cut(db, s.ctx, request.id, independent=retired)
+                assert cut.tip == ref
+                assert await manifest(db, s.ctx) == retired.manifest
+                row = await db.get(Turn, ref)
+                assert row
+                assert (row.question, row.answer, row.timeline_action) == before
+                await db.refresh(row, ["presentation_state"])
+                record = presentation.stored(row.presentation_state)
+                assert not record.events
+                assert not record.period_witness
+        async with replica.session_factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await recover_cut(db, s.ctx, request.id, independent=original)
+
+
+async def test_restored_quotation_requires_live_ancestor_even_under_matching_digest(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.chat.retrieval import recover_cut
+
+    s = scene
+    first = "La seconda finestra è disponibile nel pomeriggio."
+    passage = "seconda finestra"
+    scripted_replies(monkeypatch, first, "Finestra pomeridiana.", "Riepilogo del passaggio.")
+    client = uuid7()
+    prior = None
+    ids: list[UUID] = []
+    for excerpt in (None, passage, "Finestra pomeridiana."):
+        query = ChatSend(
+            id=client,
+            request=uuid7(),
+            head=prior,
+            parent=prior,
+            quote=prior,
+            excerpt=excerpt,
+            question="Riassumi il passaggio citato."
+            if prior
+            else "Scrivi una frase con due finestre.",
+        )
+        async with s.factory.begin() as db:
+            reply, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+            assert reply.turn
+            assert job
+            prior = reply.turn
+            ids.append(prior)
+        await complete(s.factory, job)
+    trusted = await _original_checkpoint(s)
+    async with _physical_copy(s) as replica:
+        async with replica.session_factory.begin() as db:
+            assert (await recover_cut(db, s.ctx, client, independent=trusted)).tip == ids[-1]
+        for answer in ("Prima finestra.", first + " Anche la seconda finestra è occupata."):
+            for factory in (s.factory, replica.session_factory):
+                async with factory.begin() as db:
+                    source = await db.get(Turn, ids[0])
+                    assert source
+                    assert source.status == "completed"
+                    source.answer = answer
+            revised = await _original_checkpoint(s)
+            assert revised != trusted
+            async with replica.session_factory.begin() as db:
+                assert await manifest(db, s.ctx) == revised.manifest
+                for proof in (trusted, revised):
+                    with pytest.raises(MemoryConflictError):
+                        await recover_cut(db, s.ctx, client, independent=proof)
+
+
+async def test_restored_branch_requires_fresh_decision_after_local_commit(scene: Scenario) -> None:
+    from dante.modules.chat.retrieval import verify_restored_branch
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    s = scene
+    client = uuid7()
+    tip = await _save_time(s, "In ufficio pranzo alle 12", client)
+    original = await _original_checkpoint(s)
+    async with _physical_copy(s) as replica:
+
+        async def decide(epoch: int, branch: UUID, expected: Checkpoint) -> bool:
+            assert (epoch, branch, expected) == (3, client, original)
+            # A second connection must acquire the conversation immediately.
+            async with replica.session_factory.begin() as db:
+                assert await db.scalar(
+                    select(ChatConversationRow)
+                    .where(ChatConversationRow.client_ref == client)
+                    .with_for_update(nowait=True)
+                )
+            return expected == await _original_checkpoint(s)
+
+        async def verify() -> UUID:
+            cut = await verify_restored_branch(
+                replica.session_factory, s.ctx, client, independent=original, epoch=3, attest=decide
+            )
+            return cut.tip
+
+        assert await verify() == tip
+
+        async def unavailable(epoch: int, branch: UUID, expected: Checkpoint) -> bool:
+            raise TimeoutError
+
+        with pytest.raises(MemoryConflictError):
+            await verify_restored_branch(
+                replica.session_factory,
+                s.ctx,
+                client,
+                independent=original,
+                epoch=3,
+                attest=unavailable,
+            )
+
+        async def withdraw_between(epoch: int, branch: UUID, expected: Checkpoint) -> bool:
+            assert await decide(epoch, branch, expected)
+            await _edit_lunch(s, None)
+            return await decide(epoch, branch, expected)
+
+        with pytest.raises(MemoryConflictError):
+            await verify_restored_branch(
+                replica.session_factory,
+                s.ctx,
+                client,
+                independent=original,
+                epoch=3,
+                attest=withdraw_between,
+            )
+        with pytest.raises(MemoryConflictError):
+            await verify()
+        # A current external decision cannot repair a stale local projection.
+        with pytest.raises(MemoryConflictError):
+            await verify_restored_branch(
+                replica.session_factory,
+                s.ctx,
+                client,
+                independent=await _original_checkpoint(s),
+                epoch=3,
+                attest=decide,
+            )
