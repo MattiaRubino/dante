@@ -529,12 +529,12 @@ async def admit(
                 route = "summary"
                 reading = None
         if not (q.source or q.quote or q.excerpt) and q.parent == q.head and route != "discussion":
-            personal_request = personal.recognize(q.question)
+            personal_request = personal.recognize(q.question, has_parent=q.parent is not None)
             if personal_request:
                 route = "personal"
                 reading = None
-            # A complete direct pair is self-contained. Earlier series
-            # questions cannot supply or redirect either subject.
+            # A joint declaration owns both clauses. A relative preference
+            # can only use a verified adoption, never a series clarification.
             if not (personal_request and personal_request.preference):
                 series = await series_source(
                     db,
@@ -1121,7 +1121,7 @@ async def admit(
                         db,
                         view,
                         q.model_copy(update={"question": part.memory}),
-                        None,
+                        parent if part.relative else None,
                         now,
                         owner,
                         basis,

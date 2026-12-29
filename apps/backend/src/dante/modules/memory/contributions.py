@@ -344,11 +344,11 @@ class Habit:
     family = "PK.F06"
 
 
-def habit(scope: Scope, origin: Chat) -> Habit | None:
+def habit(scope: Scope, origin: Chat, *, has_parent: bool = False) -> Habit | None:
     if origin.activity is not None or not (basis := _message(scope, origin)):
         return None
     claims = habits.bundle(origin.source.text)
-    joint = None if claims else habits.combined(origin.source.text)
+    joint = None if claims else habits.combined(origin.source.text, has_parent=has_parent)
     if joint:
         claims = joint.times
     if not claims or claims.conflict:

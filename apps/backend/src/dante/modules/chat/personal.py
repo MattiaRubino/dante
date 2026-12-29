@@ -48,7 +48,7 @@ def requires_local_handling(intake: Intake) -> bool:
     )
 
 
-def recognize(question: str) -> Request | None:
+def recognize(question: str, *, has_parent: bool = False) -> Request | None:
     value = normalized(question)
     if "?" not in question and value in {
         "ricordati di non salvare i miei acquisti",
@@ -74,7 +74,7 @@ def recognize(question: str) -> Request | None:
     claims = habits.bundle(question)
     if claims:
         return Request("declare", declarations=claims)
-    joint = habits.combined(question)
+    joint = habits.combined(question, has_parent=has_parent)
     if joint:
         return Request("declare", declarations=joint.times, preference=joint.preference)
     query = habits.recall(question)

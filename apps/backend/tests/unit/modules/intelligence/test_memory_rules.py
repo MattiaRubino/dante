@@ -2983,3 +2983,51 @@ def test_reference_cannot_authorize_named_controls(title: str) -> None:
         assert not ActivityClaim.from_source(source(text)), text
     assert not period_revision(f"Per {title} non preferisco più la sera")
     assert not period_revision(f"For {title} I no longer prefer evenings")
+
+
+@pytest.mark.parametrize(
+    ("hours", "relative"),
+    [
+        (
+            "In ufficio pranzo alle 13, anzi alle 12",
+            "Per la stessa attività preferisco 47 minuti la sera",
+        ),
+        (
+            "I normally go to bed at 11 pm",
+            "I prefer evenings and 47 minutes for the previous routine",
+        ),
+        ("Di solito mi sveglio alle 7", "Per lo stesso evento ricorrente preferisco 47 minuti"),
+        (
+            "I have lunch at 12 pm on Fridays",
+            "For it I prefer 47 minutes. This week I prefer mornings",
+        ),
+    ],
+)
+def test_joint_reference_requires_context_and_preserves_every_original_span(
+    hours: str, relative: str
+) -> None:
+    other = "A casa faccio colazione alle 8"
+    for clauses in ((hours, relative), (relative, hours), (hours, relative, other)):
+        text = "  " + ". ".join(clauses) + ". "
+        assert not habits.combined(text)
+        result = habits.combined(text, has_parent=True)
+        assert result, text
+        part = result.preference
+        assert part.relative
+        assert text[slice(*part.span)] == relative
+        assert part.memory == relative
+        assert part.choice.minutes == 47
+        for anchor in part.anchors:
+            assert text[anchor.start : anchor.start + len(anchor.literal)] == anchor.literal
+        assert len(result.times.values) == len(clauses) - 1
+        for clause in result.times.items:
+            assert (
+                text[clause.start : clause.end] in hours or text[clause.start : clause.end] == other
+            )
+        for extra in (
+            "?",
+            ". Do not save this",
+            ". Crea un evento domani",
+            ". For it I prefer 11 minutes",
+        ):
+            assert not habits.combined(text.strip().removesuffix(".") + extra, has_parent=True)

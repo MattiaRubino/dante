@@ -563,10 +563,11 @@ async def _verify_proposal(
         return
     pair = paired(original.question, original.created_at, command.zone)
     content = pair.memory if pair else original.question
+    joint = None
     if isinstance(approval, DirectPreference) and not pair and not proof:
         # Neither the chat projection nor a preceding turn can authorize
         # a partial preference. Reconstruct the entire direct partition.
-        joint = habits.combined(original.question)
+        joint = habits.combined(original.question, has_parent=original.parent_ref is not None)
         if joint:
             content = joint.preference.memory
         else:
@@ -619,7 +620,7 @@ async def _verify_proposal(
         isinstance(approval, DirectPreference)
         and not proof
         and not pair
-        and content == original.question
+        and (content == original.question or (joint is not None and joint.preference.relative))
     ):
         relative = referenced_choice(source.text, source=source)
         if relative:
@@ -1510,7 +1511,7 @@ async def register_declaration(
     scope = contributions.Scope(
         owner.account_ref, owner.self_person_ref, owner.memory_generation, turn
     )
-    proposal = contributions.habit(scope, admitted)
+    proposal = contributions.habit(scope, admitted, has_parent=pending.parent_ref is not None)
     if not proposal:
         raise MemoryConflictError
     # Compare against the stored values, not the identity-map instance.

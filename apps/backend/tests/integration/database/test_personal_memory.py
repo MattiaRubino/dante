@@ -13167,3 +13167,151 @@ async def test_typed_reference_requires_a_compatible_personal_subject(
     (final,) = (await view(s, at=datetime.now(UTC))).entries
     assert final.target == ident
     assert [field.minutes for field in final.fields] == [23 if kind == "activity" else 21]
+
+
+@pytest.mark.parametrize("kind", ["activity", "routine", "event"])
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_joint_reference_adopts_only_the_previous_subject_then_restores_it(
+    scene: Scenario, kind: str, language: Literal["it", "en"]
+) -> None:
+    s = scene
+    chat = uuid7()
+    title = "Acquerello"
+    ref = activity(s, title)
+    if kind != "activity":
+        ref = await _existing_series(s, event=kind == "event", title=title)
+    target = title if kind == "activity" else f"la serie {title}"
+    parent = await _save_time(s, f"Per {target} preferisco 53 minuti", chat)
+    before = await view(s, at=datetime.now(UTC))
+    it = language == "it"
+    names = {
+        "activity": ("la stessa attività", "the same activity"),
+        "routine": ("la stessa routine", "the previous routine"),
+        "event": ("lo stesso evento ricorrente", "the same recurring event"),
+    }
+    noun = names[kind][0 if it else 1]
+    activity(s, noun)
+    preference = f"Per {noun} preferisco 36 minuti" if it else f"I prefer 36 minutes for {noun}"
+    times = "In ufficio pranzo alle 13, anzi alle 12" if it else "I have lunch at 12 pm on Fridays"
+    extra = "Di solito mi sveglio alle 7" if it else "I normally go to bed at 11 pm"
+    clauses = {
+        "activity": (preference, times),
+        "routine": (times, preference),
+        "event": (times, preference, extra),
+    }[kind]
+    query = ChatSend(
+        id=chat,
+        request=uuid7(),
+        head=parent,
+        parent=parent,
+        question=". ".join(clauses),
+        language=language,
+    )
+    tip = None
+    for _ in range(2):
+        async with s.factory.begin() as db:
+            response, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+            assert job is None
+            assert not response.timeline_changed
+            assert response.turn
+            if tip:
+                assert response.turn == tip
+            tip = response.turn
+        after = await view(s, at=datetime.now(UTC))
+        assert after.generation == before.generation + 1
+        (entry,) = after.entries
+        assert entry.target == ref
+        assert entry.fields[0].minutes == 36
+        assert after.declarations
+        assert sorted(item.minute for item in after.declarations.items) == (
+            sorted([720, 420 if it else 1380]) if kind == "event" else [720]
+        )
+    await _save_time(s, "Anzi, non salvare questo", chat, tip)
+    restored = await view(s, at=datetime.now(UTC))
+    assert restored.entries == before.entries
+    assert not restored.declarations or not restored.declarations.items
+
+
+async def test_joint_reference_cannot_transfer_activity_to_series_or_survive_exclusion(
+    scene: Scenario,
+) -> None:
+    s = scene
+    chat = uuid7()
+    target = activity(s, "Ritaglio")
+    activity(s, "la stessa serie")
+    parent = await _save_time(s, "Per Ritaglio preferisco 51 minuti", chat)
+    tip = await _save_time(
+        s, "A casa pranzo alle 12. Per la stessa serie preferisco 36 minuti", chat, parent
+    )
+    state = await view(s, at=datetime.now(UTC))
+    assert state.declarations
+    assert state.declarations.items[0].minute == 720
+    (item,) = state.entries
+    assert item.target == target
+    assert item.fields[0].minutes == 51
+    tip = await _save_time(s, "Non memorizzare ciò che sto per dirti.", chat, tip)
+    await _save_time(s, "A casa pranzo alle 14. Per quella preferisco 25 minuti", chat, tip)
+    assert await view(s, at=datetime.now(UTC)) == state
+
+
+@pytest.mark.parametrize("substitution", ["target", "changes"])
+async def test_joint_reference_rechecks_the_chat_projection_before_committing_both_parts(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, substitution: str
+) -> None:
+    from typing import Any
+
+    from dante.modules.chat import service
+    from dante.modules.chat.preferences import preference as route
+
+    s = scene
+    chat = uuid7()
+    activity(s, "Ritaglio")
+    unrelated = activity(s, "Incisione")
+    parent = await _save_time(s, "Per Ritaglio preferisco 47 minuti", chat)
+    before = await view(s, at=datetime.now(UTC))
+
+    async def substitute(*args: Any, **kwargs: Any) -> Any:
+        reply = await route(*args, **kwargs)
+        assert reply
+        assert reply.declaration
+        value = unrelated if substitution == "target" else (duration(90),)
+        return replace(
+            reply, declaration=reply.declaration.model_copy(update={substitution: value})
+        )
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "preference", substitute)
+        with pytest.raises(ProblemError, match="conflict"):
+            await _save_time(
+                s, "A casa pranzo alle 12. Per quella preferisco 36 minuti", chat, parent
+            )
+    assert await view(s, at=datetime.now(UTC)) == before
+    await issue(
+        s, edit(before.entries[0].target, before.revision, duration(65)), at=datetime.now(UTC)
+    )
+    await _save_time(s, "A casa pranzo alle 12. Per quella preferisco 36 minuti", chat, parent)
+    current = await view(s, at=datetime.now(UTC))
+    assert current.declarations
+    assert current.declarations.items[0].minute == 720
+    assert current.entries[0].fields[0].minutes == 65
+
+
+async def test_joint_reference_retains_valid_preference_when_hours_conflict(
+    scene: Scenario,
+) -> None:
+    s = scene
+    chat = uuid7()
+    activity(s, "Cammino")
+    parent = await _save_time(s, "Per Cammino preferisco 43 minuti", chat)
+    original = await view(s, at=datetime.now(UTC))
+    tip = await _save_time(
+        s,
+        "A casa pranzo alle 12. Per quella preferisco 35 minuti. A casa pranzo alle 14",
+        chat,
+        parent,
+    )
+    current = await view(s, at=datetime.now(UTC))
+    assert current.entries[0].fields[0].minutes == 35
+    assert current.declarations == original.declarations
+    await _save_time(s, "Anzi, non salvare questo", chat, tip)
+    assert (await view(s, at=datetime.now(UTC))).entries == original.entries

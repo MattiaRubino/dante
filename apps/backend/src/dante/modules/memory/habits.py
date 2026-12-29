@@ -168,12 +168,12 @@ def _shift(values: Bundle, offset: int) -> Bundle:
     )
 
 
-def combined(text: str) -> Combined | None:
-    """Bind each direct declaration in the coordinates of the original request."""
+def combined(text: str, *, has_parent: bool = False) -> Combined | None:
+    """Partition original spans. A parent allows a pointer, never proof of its target."""
     if not contains_time_claim(text):
         return None
     found = None
-    for pref in preference_splits(text, require_directive=False):
+    for pref in preference_splits(text, require_directive=False, has_parent=has_parent):
         start, end = pref.remainder
         times = bundle(text[start:end])
         if not times:
@@ -181,7 +181,9 @@ def combined(text: str) -> Combined | None:
         if found:
             return None
         found = Combined(_shift(times, start), pref)
-    for pref in interior_preference(text, lambda prefix: bundle(prefix) is not None):
+    for pref in interior_preference(
+        text, lambda prefix: bundle(prefix) is not None, has_parent=has_parent
+    ):
         if not pref.trailing:
             continue
         # Each side must stand alone. Preserve the original offsets when

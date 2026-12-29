@@ -451,7 +451,7 @@ _REMEMBER = re.compile(r"^(?:ricorda(?:ti)?|remember)\b", re.I)
 
 
 def _personal_clause(
-    raw: str, offset: int
+    raw: str, offset: int, *, has_parent: bool
 ) -> tuple[str, Choice, tuple[preference_parts.Field, ...]] | None:
     if len(raw) > 350:
         return None
@@ -460,7 +460,11 @@ def _personal_clause(
     split = _CLAUSE.search(raw)
     base = raw[: split.start()] if split else raw
     tail = (raw[split.end() :], offset + split.end()) if split else None
-    if native := _parse(raw):
+    native = _parse(raw)
+    if not native and has_parent:
+        # Keep the original pointer as evidence. Only the owner can bind it.
+        native = _parse(raw, reference=True)
+    if native:
         choice, match, extra = native
         _, primary = primary_evidence(match)
         sources = [("base", base, offset, primary)]
@@ -504,8 +508,14 @@ class PreferenceSplit:
     anchors: tuple[preference_parts.Field, ...]
     trailing: tuple[int, int] | None = None
 
+    @property
+    def relative(self) -> bool:
+        return forms.indirect_subject(self.choice.title)
 
-def preference_splits(text: str, *, require_directive: bool) -> Iterator[PreferenceSplit]:
+
+def preference_splits(
+    text: str, *, require_directive: bool, has_parent: bool = False
+) -> Iterator[PreferenceSplit]:
     """The other owner must consume the entire remainder and rule out competing cuts."""
     if _QUOTED.search(text):
         return
@@ -530,7 +540,7 @@ def preference_splits(text: str, *, require_directive: bool) -> Iterator[Prefere
         raw = body[slice(*memo)]
         if require_directive and not _REMEMBER.match(raw):
             continue
-        clause = _personal_clause(raw, offset + memo[0])
+        clause = _personal_clause(raw, offset + memo[0], has_parent=has_parent)
         if not clause:
             continue
         memory, choice, anchors = clause
@@ -544,7 +554,7 @@ def preference_splits(text: str, *, require_directive: bool) -> Iterator[Prefere
 
 
 def interior_preference(
-    text: str, accepts_prefix: Callable[[str], bool]
+    text: str, accepts_prefix: Callable[[str], bool], *, has_parent: bool = False
 ) -> Iterator[PreferenceSplit]:
     """Only try the bounded neighborhood of a preference with independent acts on both sides."""
     if _QUOTED.search(text):
@@ -561,7 +571,7 @@ def interior_preference(
             continue
         # The suffix must also be a complete declaration. A short correction
         # following the preference cannot silently reach across it.
-        for part in preference_splits(text[start:], require_directive=False):
+        for part in preference_splits(text[start:], require_directive=False, has_parent=has_parent):
             if part.span[0] or part.span[1] > part.remainder[0]:
                 continue
             yield PreferenceSplit(
