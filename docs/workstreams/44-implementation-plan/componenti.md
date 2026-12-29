@@ -552,6 +552,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 Per gli [orari con rinvio di preferenza](registro.md#riferimenti-misti), personal.recognize abilita la partizione contestuale quando esiste un turno padre. Solo la parte relativa può usarlo. contributions.habit ricostruisce le dichiarazioni e owner verifica il collegamento prima dell’unica revisione.
 
+Nei [rinvii con parti in ordine variabile](registro.md#riferimenti-misti), preference_parts conserva le posizioni nel testo originale. memory.claims.ordered_evidence verifica segmenti, ruoli e legami fra dichiarazione, rettifiche ed eccezione prima della risoluzione del soggetto. Le citazioni prive di posizione continuano a richiedere un riscontro univoco.
+
 [Richieste miste](registro.md#atti-misti) · G17 propone i ruoli con le coordinate originali. G18 verifica la partizione e i letterali in `memory.admission` e `memory.claims`. La chat conserva separati il comando, la prova della preferenza e l’effetto dell’esclusione. [Orari rettificati](registro.md#rettifiche-orari) · `memory.habits` conserva la relazione con la proposizione corretta fino alla verifica del titolare. [Direttive residue](registro.md#direttive-residue) · La regia esclude il trasferimento generico quando l’interpretazione della parte personale è incompleta. Il [controllo del titolo](registro.md#preferenza-nel-titolo) usa lo stesso predicato del percorso mascherato.
 
 [Dichiarazioni congiunte](registro.md#dichiarazioni-congiunte) · Home passa i riferimenti di orari e preferenza a memory.owner. La ricevuta comune vincola il ripensamento alle versioni adottate dal turno. Il risolutore ordinario seleziona il valore precedente ancora valido.

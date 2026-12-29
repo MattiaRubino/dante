@@ -191,6 +191,8 @@ Per le [richieste miste](registro.md#atti-misti) confrontare entrambi gli ordini
 
 Per la [ripresa fra turni](registro.md#riferimenti-misti) provare il rinvio con un omonimo letterale presente, poi cambiare la base nel Profilo e ripetere su un altro ramo. Verificare anche la lettura per titolo, la proposta di cancellazione e il ripensamento. Cambiare lingua fra due turni e verificare sia un tipo compatibile sia uno incompatibile. Tenere separati il rinvio alla preferenza adottata e la ricevuta della serie appena creata.
 
+Per i [rinvii riordinati](registro.md#riferimenti-misti) variare anche la posizione della durata, della fascia e della validità. Ripetere lo stesso verbo nella regola e nell’eccezione settimanale. Verificare che ogni ruolo provenga da una posizione distinta e che il ritiro ripristini la preferenza precedente anche in presenza di un orario abituale.
+
 Per la [rettifica di quantità](registro.md#misure-home) ripetere il valore nuovo e quello superato in due richieste distinte. Controllare che la verifica della fonte avvenga anche in cronologia e che il registro delle osservazioni resti invariato.
 
 Per [orari e preferenza nello stesso messaggio](registro.md#dichiarazioni-congiunte) provare il ritiro immediato con e senza una preferenza anteriore ancora valida, anche dopo una modifica intermedia nel Profilo. Proteggere le revisioni successive.
