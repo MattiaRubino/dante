@@ -207,7 +207,7 @@ fi
 compose up -d --wait --wait-timeout 120 uat-db
 verify_database
 if [[ $1 == update ]]; then
-    migrate_pair
+    migrate_pair coordinated
     activate_release
 elif [[ $1 == init ]]; then
     compose run --rm --no-deps -T provision

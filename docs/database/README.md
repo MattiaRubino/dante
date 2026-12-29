@@ -144,10 +144,12 @@ with its matching cluster identity and keys. PROD local keeps them under
 
 | Command from the repository root | Use |
 | --- | --- |
-| `bash tooling/uat.sh db-update` | Apply compatible database-only changes with the current application still serving. |
+| `bash tooling/uat.sh db-update` | Apply compatible database-only changes with the current application still serving. A pending Home memory transition through 237 requires the coordinated update. |
 | `bash tooling/uat.sh update` | Coordinate schema and application changes. Build first, then stop the application for migration and select the new release after verification. |
 | `bash tooling/uat.sh db-check` | Compare the repository head, both live revisions, cluster identities, volume names, schema-only dumps including ownership and grants, installed extension versions and absence of accounts in the reference. Both clusters must be running. |
 | `bash tooling/uat.sh backup` | Create an additional private DEV/UAT recovery archive. |
+
+For a coordinated Home update the local launcher verifies the API is stopped and checks for remaining runtime connections (including idle connections), prepared runtime transactions and running chat turns before provisioning and again before activating the release. A failed check blocks activation. Do not clear the rows or terminate sessions to satisfy the check. Resolve the outstanding work under the compatible release and repeat the coordinated check. On a first setup use matching application and database revisions before creating the reference. These checks cover the controlled local stack only. Separately verify old consumers and external queues at release. See [C09-08](../workstreams/44-implementation-plan/registro.md#fermo-lettori).
 
 Both update paths check a fresh database and a data-bearing upgrade on disposable
 PostgreSQL first. Before changing the DEV/UAT revision the launcher creates a

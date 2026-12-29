@@ -30,6 +30,7 @@ prod_identity() {
 }
 init_reference() {
     verify_database
+    require_compatible_home
     [[ ! -e $prod_state && ! -L $prod_state && ! -e $prod_keys && ! -L $prod_keys ]] ||
         fail "Existing local reference state. Use db-update."
     local volumes key
@@ -61,6 +62,33 @@ schema_digest() {
     # PG18 adds random psql restriction markers. Preserve DDL, ownership and grants.
     "$1" exec -T "$2" pg_dump -U postgres -d "$3" --schema-only </dev/null |
         sed -E '/^\\(un)?restrict /d' | sha256sum | cut -d' ' -f1
+}
+require_compatible_home() {
+    # Never run the database-only path across the Home memory transition.
+    # Inspect the actual graph rather than comparing revision names as dates.
+    local deployed
+    deployed=$(db_sql uat -c 'SELECT version_num FROM dante.alembic_version')
+    (cd apps/backend && .venv/bin/python - "$deployed" <<'PY'
+import sys
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+
+scripts = ScriptDirectory.from_config(Config(toml_file="pyproject.toml"))
+deployed = scripts.get_revision(sys.argv[1])
+if deployed is None or deployed.revision != sys.argv[1]:
+    raise SystemExit("Unknown database revision.")
+pending = scripts.iterate_revisions("head", deployed.revision)
+if any(step.revision == "20261228_237" for step in pending):
+    raise SystemExit("Home requires a coordinated application update. Use tooling/uat.sh update.")
+PY
+    )
+}
+require_home_drain() {
+    local service drained
+    service=$(compose ps --status running -q api) || fail "Could not verify API status."
+    [[ -z $service ]] || fail "Home API is still running."
+    drained=$(db_sql uat -c "$(<infra/uat/check_home_drain.sql)") || fail "Could not verify the Home drain."
+    [[ $drained == DO ]] || fail "Home runtime connections or running turns remain. Keep the release inactive."
 }
 repository_head() {
     (cd apps/backend && .venv/bin/python -c 'from alembic.script import ScriptDirectory; from alembic.config import Config; print(ScriptDirectory.from_config(Config(toml_file="pyproject.toml")).get_current_head())')
@@ -104,13 +132,21 @@ prepare_pair() {
     fi
 }
 migrate_pair() {
+    case $1 in
+        coordinated) require_home_drain ;;
+        compatible) require_compatible_home ;;
+        *) fail "Unknown migration mode." ;;
+    esac
     compose run --rm --no-deps -T provision </dev/null
     prod run --rm --no-deps -T provision </dev/null
     check_pair
+    if [[ $1 == coordinated ]]; then
+        require_home_drain
+    fi
 }
 update_pair() {
     export UAT_IMAGE_TAG="db-$(date -u +%Y%m%dT%H%M%SZ)-$$"
     docker build -f infra/uat/Dockerfile -t "dante-uat-api:$UAT_IMAGE_TAG" .
     prepare_pair
-    migrate_pair
+    migrate_pair compatible
 }

@@ -324,6 +324,98 @@ def test_database_check_detects_drift_without_reading_user_data(drift: str, expe
     assert expected in result.stdout + result.stderr
 
 
+@pytest.mark.parametrize(
+    ("deployed", "allowed"),
+    [
+        ("20261222_214", False),
+        ("20261226_233", False),
+        ("20261228_236", False),
+        ("20261228_237", True),
+        ("head", False),
+        ("", False),
+        ("bad", False),
+    ],
+)
+def test_database_only_path_checks_the_home_migration_graph(deployed: str, allowed: bool) -> None:
+    result = subprocess.run(
+        [
+            "/bin/bash",
+            "-ec",
+            """
+        source infra/uat/databases.sh
+        db_sql() { printf '%s' "$DEPLOYED"; }
+        require_compatible_home
+        """,
+        ],
+        cwd=ROOT,
+        env={"DEPLOYED": deployed, "PATH": "/usr/bin:/bin"},
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=12,
+    )
+    assert (result.returncode == 0) is allowed, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("api", "drained", "allowed"),
+    [
+        ("running", "DO", False),
+        ("", "f", False),
+        ("", "", False),
+        ("", "DO", True),
+        ("", "late", False),
+    ],
+)
+def test_coordinated_home_migration_checks_both_sides_of_provision(
+    api: str, drained: str, allowed: bool
+) -> None:
+    result = subprocess.run(
+        [
+            "/bin/bash",
+            "-ec",
+            """
+        source infra/uat/databases.sh
+        fail() { exit 1; }
+        db_sql() {
+            [[ $1 == uat && $3 == *pg_stat_activity* ]] || exit 4
+            echo checked >&2
+            if [[ $DRAINED == late ]]; then
+                [[ ! -v FINISHED ]] || exit 3
+                echo DO
+            else
+                printf '%s' "$DRAINED"
+            fi
+        }
+        compose() {
+            if [[ $1 == ps ]]; then printf '%s' "$API"; else echo provision; fi
+        }
+        prod() { echo reference; }
+        check_pair() { FINISHED=1; echo verified; }
+        migrate_pair coordinated
+        echo activate
+        """,
+        ],
+        cwd=ROOT,
+        env={"API": api, "DRAINED": drained, "PATH": "/nonexistent"},
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=5,
+    )
+    assert (result.returncode == 0) is allowed
+    assert result.stdout.splitlines() == (
+        ["provision", "reference", "verified", "activate"]
+        if allowed
+        else ["provision", "reference", "verified"]
+        if drained == "late"
+        else []
+    )
+    assert result.stderr.splitlines() == (
+        ["checked", "checked"] if allowed or drained == "late" else [] if api else ["checked"]
+    )
+
+
 def test_database_update_cannot_reinitialize_missing_reference(tmp_path: Path) -> None:
     docker = tmp_path / "docker"
     docker.write_text('#!/bin/bash\necho "$*" >> "$HOME/calls"\nexit 0\n')

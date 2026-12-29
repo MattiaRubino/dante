@@ -553,6 +553,67 @@ def test_memory_head_still_refuses_downgrade(
     assert _current_revisions(provisioned_database) == {"20261223_215"}
 
 
+def test_home_release_requires_drained_runtime_and_turns(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    from pathlib import Path
+    from time import monotonic, sleep
+
+    command.upgrade(alembic_config, "20261218_202")
+    db = provisioned_database
+    sql = (Path(__file__).resolve().parents[5] / "infra/uat/check_home_drain.sql").read_text()
+    credentials = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    with psycopg.connect(**credentials, autocommit=True) as admin:
+        assert admin.execute(sql).statusmessage == "DO"
+    command.upgrade(alembic_config, "20261226_233")
+    with psycopg.connect(**credentials, autocommit=True) as admin:
+
+        def drained() -> bool:
+            try:
+                return admin.execute(sql).statusmessage == "DO"
+            except psycopg.errors.ObjectInUse:
+                return False
+
+        assert drained()
+        with psycopg.connect(
+            **db.connection_kwargs("dante_runtime", db.cluster.runtime_password), autocommit=True
+        ) as runtime:
+            runtime.execute("PREPARE compatible AS SELECT minutes FROM dante.activity_preference")
+            assert runtime.execute("EXECUTE compatible").fetchall() == []
+            assert not drained()
+        deadline = monotonic() + 3
+        while not drained() and monotonic() < deadline:
+            sleep(0.01)
+        assert drained()
+        owner, chat, turn = uuid7(), uuid7(), uuid7()
+        admin.execute(
+            "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
+            (owner,),
+        )
+        admin.execute(
+            """INSERT INTO dante.chat_conversation
+          (chat_ref,account_ref,client_ref,title,pinned,archived,deleted,revision,updated_at)
+          VALUES (%s,%s,%s,'synthetic',false,false,false,1,now())""",
+            (chat, owner, uuid7()),
+        )
+        admin.execute(
+            """INSERT INTO dante.chat_turn
+         (turn_ref,chat_ref,request_ref,question,status,model,reserved,charge,created_at,request_language)
+          VALUES (%s,%s,%s,'synthetic','running','fixture',0,0,now(),'it')""",
+            (turn, chat, uuid7()),
+        )
+        assert not drained()
+        assert not drained()
+        admin.execute("UPDATE dante.chat_turn SET status='stopped' WHERE turn_ref=%s", (turn,))
+        assert drained()
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**credentials) as conn:
+        assert conn.execute(sql).statusmessage == "DO"
+        assert conn.execute(
+            "SELECT status FROM dante.chat_turn WHERE turn_ref=%s", (turn,)
+        ).fetchone() == ("stopped",)
+
+
 def test_confirmed_preferences_split_without_new_consent(
     provisioned_database: Any, alembic_config: Config
 ) -> None:
