@@ -143,6 +143,8 @@ Per errori temporanei sicuramente ripetibili usare ritardo esponenziale limitato
 
 **Successore di una modifica.** Per [Home](chat-home.md#api) e per il passo nativo, identificare la modifica tramite ricevuta e leggere a parte la collocazione della stessa Schedule sull’attività del titolare. Vincolare anche l’occorrenza quando prevista. Conservare la prova storica se l’intervallo non è più risolvibile. Una coppia di orari locali senza fuso ha bisogno del fuso attuale verificato e di due istanti univoci. Il replay del piano mantiene il riferimento dello stato prodotto anche quando `current` rappresenta uno stato successivo. Nessuna riscrittura o nuova notifica.
 
+**[V18 e V19 nel profilo sintetico](../../../workstreams/44-implementation-plan/registro.md#recupero-operazioni).** La creazione privata ha un'identità stabile e un solo tentativo registrato prima di uscire. Dopo accettazione conservare la stessa operazione anche quando la consultazione scade. Lo stop locale non invia comandi. Solo una decisione distinta può richiedere l'annullamento di quella precisa operazione ancora pendente. Conservare separatamente tentativo ed eventuale conferma di ricezione, anche se il successo originario arriva prima. Dopo una risposta persa rileggere il tentativo e non emetterlo di nuovo. Il successo tardivo resta un fatto storico, senza promozione del percorso fermato.
+
 <a id="c16-07"></a>
 
 ## C16-07 · Cambio di versione, ripristino e diagnosi

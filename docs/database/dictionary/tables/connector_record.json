@@ -160,7 +160,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Strict versioned mirror or command state with opaque references only.",
+        "meaning": "Versioned mirror or operation state with opaque references. A private patch or create-only attempt may retain a separate cancellation attempt and receipt flag without replacing the original result.",
         "semantic_type": null,
         "value_contract": "Private connector v1, validated by the owning service and physical constraints."
       }
