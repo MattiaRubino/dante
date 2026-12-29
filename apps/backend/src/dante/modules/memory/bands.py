@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.modules.intelligence.application.preference_language import indirect_subject
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
@@ -156,7 +157,7 @@ async def contextual(
 
 
 async def subject(db: AsyncSession, person: UUID, request: Directive) -> Activity | None:
-    if request.title and series_name(request.title):
+    if request.title and (series_name(request.title) or indirect_subject(request.title)):
         return None
     if not request.reference and not request.title:
         return None

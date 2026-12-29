@@ -2935,3 +2935,45 @@ def test_independent_clock_corrections_never_cross_a_preference_or_duplicate_sub
     ):
         parsed = habits.bundle(base + tail)
         assert not parsed or not parsed.values, tail
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Per quella preferisco 28 minuti",
+        "Preferisco 28 minuti per la stessa attività",
+        "For the previous one I prefer evenings",
+        "I prefer 28 minutes for it",
+    ],
+)
+def test_reference_needs_an_owner_even_when_the_value_is_complete(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.memory.admission import referenced_choice
+
+    assert referenced_choice(text)
+    assert not build(source(text))
+    assert not ActivityClaim.from_source(source(text))
+    for other in (
+        text + "?",
+        "«" + text + "»",
+        text + " se posso",
+        text + ". Do not store this",
+        "My friend says " + text,
+    ):
+        assert not referenced_choice(other)
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["quella", "quella di prima", "la stessa attività", "it", "that one", "the previous activity"],
+)
+def test_reference_cannot_authorize_named_controls(title: str) -> None:
+    for text in (
+        f"Dimentica {title}",
+        f"Forget {title}",
+        f"Annulla il cambio di durata per {title} da domani",
+        f"Cancel the time of day change for {title} from tomorrow",
+    ):
+        assert not ActivityClaim.from_source(source(text)), text
+    assert not period_revision(f"Per {title} non preferisco più la sera")
+    assert not period_revision(f"For {title} I no longer prefer evenings")

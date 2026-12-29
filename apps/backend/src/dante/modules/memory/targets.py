@@ -135,6 +135,43 @@ async def activities(db: AsyncSession, person: UUID, title: str) -> list[Activit
     )
 
 
+async def referenced(db: AsyncSession, person: UUID, key: Key) -> Activity | Series | None:
+    """Resolve a typed receipt, never search by a demonstrative or by title."""
+    ref, kind = key
+    if kind is None:
+        return (
+            await db.scalars(
+                select(Activity)
+                .options(
+                    load_only(Activity.activity_ref, Activity.title, Activity.profile_revision)
+                )
+                .where(
+                    Activity.self_person_ref == person,
+                    Activity.activity_ref == ref,
+                    Activity.retired_at.is_(None),
+                )
+                .execution_options(populate_existing=True)
+            )
+        ).one_or_none()
+    statement = (
+        """SELECT r.title, s.material_state_ref
+           FROM dante.list_self_routines(:person) r
+           CROSS JOIN dante.get_self_routine_recurrence(:person,:ref) s
+           WHERE r.routine_ref=:ref AND r.lifecycle_state='active'"""
+        if kind == "routine"
+        else """SELECT e.title, s.material_state_ref
+           FROM dante.event_expectation e
+           CROSS JOIN dante.get_self_event_recurrence(:person,:ref) s
+           WHERE e.self_person_ref=:person AND e.event_ref=:ref"""
+    )
+    row = (await db.execute(text(statement), {"person": person, "ref": ref})).one_or_none()
+    return (
+        Series(ref, kind, row.title, row.material_state_ref)
+        if row and row.material_state_ref
+        else None
+    )
+
+
 async def matching(
     db: AsyncSession, person: UUID, name: SeriesName, zone: str, *, ref: UUID | None = None
 ) -> list[Series]:

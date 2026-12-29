@@ -174,7 +174,9 @@ def _minutes(match: re.Match[str]) -> int | None:
     return forms.duration(amount) or 0
 
 
-def _parse(text: str) -> tuple[Choice, re.Match[str], re.Match[str] | None] | None:
+def _parse(
+    text: str, *, reference: bool = False
+) -> tuple[Choice, re.Match[str], re.Match[str] | None] | None:
     if len(text) > 350 or "\n" in text or "?" in text:
         return None
     if period_revision(text):
@@ -191,7 +193,7 @@ def _parse(text: str) -> tuple[Choice, re.Match[str], re.Match[str] | None] | No
         override = _minutes(extra)
         if override is not None and not 1 <= override <= 1440:
             return None
-    m = forms.native_match(first)
+    m = forms.reference_match(first) if reference else forms.native_match(first)
     if not m:
         return None
     week, title, period, last = m.group("week", "title", "period", "last")
@@ -214,6 +216,24 @@ def _parse(text: str) -> tuple[Choice, re.Match[str], re.Match[str] | None] | No
     return choice, m, extra
 
 
+def referenced_choice(text: str, *, source: Intake | None = None) -> Choice | None:
+    """Linguistic candidate only. Require every original role before binding."""
+    if not forms.PREFERENCE_HINT.search(text):
+        return None
+    parsed = _parse(text, reference=True)
+    if not parsed:
+        return None
+    choice, base, extra = parsed
+    if source and (source.text != text or not preference_profile(source, base, extra)):
+        return None
+    return choice
+
+
+def unresolved_control(title: str) -> bool:
+    """A read or destructive command requires its own unambiguous subject."""
+    return forms.indirect_subject(title) or qualified(title)
+
+
 def declaration(text: str) -> Choice | None:
     result = _parse(text)
     if result:
@@ -224,7 +244,7 @@ def declaration(text: str) -> Choice | None:
     if not match:
         return None
     it, en, name, when = match.groups()
-    if qualified(name):
+    if unresolved_control(name):
         return None
     return Choice(
         name.strip(),
@@ -684,7 +704,7 @@ def period_revision(text: str) -> PeriodRevision | None:
     if not match:
         return None
     title, first, second, new = match.groups()
-    if title and qualified(title):
+    if title and unresolved_control(title):
         return None
     old = _PERIOD[first or second]
     replacement = _PERIOD.get(new)
@@ -760,7 +780,7 @@ class ActivityClaim:
                     return None
             return cls(choice.title, choice.fields(), until, False, when)
         target = TARGET.fullmatch(normalized(source.text))
-        if target and target[1] in {"dimentica", "forget"} and not qualified(target[2]):
+        if target and target[1] in {"dimentica", "forget"} and not unresolved_control(target[2]):
             return cls(target[2], (), None, True)
         return None
 

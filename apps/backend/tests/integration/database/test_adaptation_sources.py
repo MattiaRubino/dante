@@ -3960,6 +3960,12 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
         assert (await time_window(s, direct_query.id)).turns[-1].answer == expected_total
         assert counts() == baseline
 
+    from unittest.mock import Mock as CallRecorder
+
+    from dante.modules.chat import origin as command_origin
+
+    record_operation = CallRecorder(wraps=command_origin.resolve)
+    monkeypatch.setattr(command_origin, "resolve", record_operation)
     for statement, expected_result in (
         (
             "I am at 4 km. What is my total?",
@@ -4005,6 +4011,7 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
             )
             assert job is None
             assert implicit.turn
+            assert record_operation.call_args.args[3] is command_origin.Operation.READ
         assert (await time_window(s, key)).turns[-1].answer == (
             expected_result or "Please check the recorded value before calculating the total."
         )

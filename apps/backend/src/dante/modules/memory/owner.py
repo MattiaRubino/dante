@@ -19,6 +19,7 @@ from sqlalchemy.orm import aliased, undefer
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.interpretation_profiles import Profile
+from dante.modules.intelligence.application.preference_language import activity_reference
 from dante.modules.intelligence.application.turn_graph import Intake, accepted_at, prepare
 from dante.modules.temporal.availability_guard import lock_roots, read_root
 from dante.platform.config.receipts import RECEIPT_KEYS, ReceiptKeys
@@ -62,9 +63,11 @@ from .admission import (
     direct,
     paired,
     period_revision,
+    referenced_choice,
     scope_answer,
     series_name,
     series_pair,
+    starts_on,
 )
 from .claims import direct_source
 from .rules import Band, MemoryChange, SeriesKind, exclusions, expiry, layers, upcoming
@@ -129,6 +132,76 @@ async def _record(
         entry = entry.values(chat_result=chat_result)
     await db.execute(entry)
     return revision
+
+
+async def previous_preference(
+    db: AsyncSession,
+    owner: Owner,
+    source: Intake,
+    parent: UUID | None,
+) -> Activity | targets.Series | None:
+    """Follow a single live personal adoption on the immediate parent only."""
+    if not parent or owner.memory_paused or source.owner != owner.account_ref:
+        return None
+    choice = referenced_choice(source.text, source=source)
+    if not choice:
+        return None
+    account, person = owner.account_ref, owner.self_person_ref
+    # The receipt, original message and remaining support must agree. Neither
+    # an assistant answer, a proposed target nor history alone proves adoption.
+    fields = list(
+        await db.scalars(
+            select(Rule)
+            .join(
+                Receipt,
+                (Receipt.account_ref == Rule.account_ref)
+                & (Receipt.self_person_ref == Rule.self_person_ref)
+                & (Receipt.generation == Rule.generation)
+                & (Receipt.revision == Rule.revision),
+            )
+            .join(Turn, Turn.turn_ref == Receipt.request_ref)
+            .join(
+                Support,
+                (Support.account_ref == Rule.account_ref)
+                & (Support.self_person_ref == Rule.self_person_ref)
+                & (Support.field_ref == Rule.field_ref)
+                & (Support.turn_ref == Turn.turn_ref)
+                & (Support.generation == Rule.generation),
+            )
+            .where(
+                Rule.account_ref == account,
+                Rule.self_person_ref == person,
+                Rule.origin == "CHAT",
+                Rule.disposition == "SET",
+                Receipt.action == "EDIT",
+                Receipt.chat_result.in_(("adopted", "corrected")),
+                Turn.chat_ref == source.branch,
+                Turn.turn_ref == parent,
+                Turn.status == "completed",
+                Turn.parent_ref.is_not_distinct_from(Turn.expected_head),
+                Turn.read_zone == source.zone,
+                Turn.source_ref.is_(None),
+                Turn.quote_ref.is_(None),
+                Turn.quotation.is_(None),
+                Turn.timeline_action.is_(None),
+                turn_memory_boundary().is_(None),
+                Support.root_ref == parent,
+                Support.purpose == "EXPLAIN_ADOPTION",
+            )
+            .execution_options(populate_existing=True)
+        )
+    )
+    keys = {targets.key(field) for field in fields}
+    if len(keys) != 1:
+        return None
+    key = keys.pop()
+    if key[1] and activity_reference(choice.title):
+        return None
+    known = await targets.fields(db, owner, [key], source.accepted)
+    active = layers(known, source.accepted, source.accepted)
+    if not {v.field_ref for v in fields}.issubset({v.field_ref for v in active.values()}):
+        return None
+    return await targets.referenced(db, person, key)
 
 
 async def period_subject(
@@ -542,6 +615,34 @@ async def _verify_proposal(
             source = proof.for_owner(source)
         except ValueError as exc:
             raise MemoryConflictError from exc
+    if (
+        isinstance(approval, DirectPreference)
+        and not proof
+        and not pair
+        and content == original.question
+    ):
+        relative = referenced_choice(source.text, source=source)
+        if relative:
+            resolved = await previous_preference(db, owner, source, original.parent_ref)
+            if not resolved:
+                raise MemoryConflictError
+            key = (
+                (resolved.ref, resolved.kind)
+                if isinstance(resolved, targets.Series)
+                else (resolved.activity_ref, None)
+            )
+            when = (
+                starts_on(relative.date_phrase, now, source.zone) if relative.date_phrase else None
+            )
+            if (
+                key != (command.target, command.series)
+                or (relative.date_phrase and not when)
+                or command.scheduled_for != when
+                or command.week_end != (expiry(now, source.zone) if relative.bounded else None)
+                or command.changes != relative.fields()
+            ):
+                raise MemoryConflictError
+            return
     scope = contributions.Scope(account, person, owner.memory_generation, command.request)
     proposal = contributions.preference(
         scope, contributions.Chat(source_ref, source, command.target, command.series)

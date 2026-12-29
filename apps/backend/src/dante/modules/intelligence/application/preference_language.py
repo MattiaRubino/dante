@@ -137,6 +137,10 @@ def indirect_subject(title: str) -> bool:
     return _POINTING.fullmatch(" ".join(title.split())) is not None
 
 
+def activity_reference(title: str) -> bool:
+    return indirect_subject(title) and bool(re.search(r"\b(?:activity|attivit[àa])\b", title, re.I))
+
+
 def unresolved_subject(title: str) -> bool:
     """A second predicate or a qualifier in the target has no personal authority."""
     return bool(
@@ -226,6 +230,21 @@ DECLARATIONS = tuple(
     )
     for order in orders
 )
+
+
+_REFERENCE_ORDERS = tuple(
+    re.compile(rf"{_PREFIX}(?P<attitude>{ATTITUDE}) {order} (?:per|for) (?P<title>{NAME}){_END}")
+    for order in _ORDERS
+)
+
+
+def reference_match(text: str) -> re.Match[str] | None:
+    """A reference is never a name. Only a separate owner lookup can bind it."""
+    for rule in (*DECLARATIONS, *_REFERENCE_ORDERS):
+        match = rule.fullmatch(text)
+        if match and indirect_subject(match["title"]):
+            return match
+    return None
 
 
 def native_match(text: str) -> re.Match[str] | None:

@@ -936,7 +936,7 @@ async def admit(
 
     requested = Operation.DIALOGUE
     if (
-        total
+        route == "objective_total"
         or prior_quantity
         or reason_for
         or goal_request

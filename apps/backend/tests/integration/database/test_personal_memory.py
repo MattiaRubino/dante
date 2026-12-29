@@ -13014,3 +13014,104 @@ async def test_restored_branch_rejects_local_change_while_waiting_for_attestatio
                 epoch=4,
                 attest=change_copy,
             )
+
+
+@pytest.mark.parametrize("kind", ["activity", "routine", "event"])
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_preference_follows_only_the_live_adoption_in_this_chat(
+    scene: Scenario, kind: str, language: Literal["it", "en"]
+) -> None:
+    s = scene
+    title = "Scultura" if language == "it" else "Drawing"
+    ident = activity(s, title)
+    if kind != "activity":
+        ident = await _existing_series(s, event=kind == "event", title=title)
+    target = (
+        title
+        if kind == "activity"
+        else ("la serie " if language == "it" else "the series ") + title
+    )
+    name = "quella di prima" if language == "it" else "the previous one"
+    activity(s, name)
+    first = (
+        f"Per {target} preferisco 47 minuti"
+        if language == "it"
+        else f"For {target} I prefer 47 minutes"
+    )
+    second = (
+        f"Questa settimana per {name} preferisco 22 minuti la mattina"
+        if language == "it"
+        else f"This week I prefer mornings and 22 minutes for {name}"
+    )
+    chat = uuid7()
+    parent = await _save_time(s, first, chat)
+    before = await view(s, at=datetime.now(UTC))
+    assert before.entries[0].target == ident
+    await _save_time(s, second, uuid7())
+    assert await view(s, at=datetime.now(UTC)) == before
+    query = ChatSend(
+        id=chat, request=uuid7(), head=parent, parent=parent, question=second, language=language
+    )
+    for _ in range(2):
+        async with s.factory.begin() as db:
+            response, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+            assert job is None
+            assert not response.timeline_changed
+            assert response.turn
+            tip = response.turn
+        after = await view(s, at=datetime.now(UTC))
+        assert after.generation == before.generation + 1
+        (entry,) = after.entries
+        assert entry.target == ident
+        assert entry.series == (None if kind == "activity" else kind)
+        assert {(f.weekly, f.minutes, f.period) for f in entry.fields} == {
+            (False, 47, None),
+            (True, 22, None),
+            (True, None, "morning"),
+        }
+    await _save_time(s, "Anzi, non salvare questo", chat, tip)
+    restored = await view(s, at=datetime.now(UTC))
+    assert restored.entries[0].target == ident
+    assert [f.minutes for f in restored.entries[0].fields] == [47]
+
+
+async def test_indirect_preference_never_uses_a_literal_namesake_or_erased_receipt(
+    scene: Scenario,
+) -> None:
+    s = scene
+    chat = uuid7()
+    ref = activity(s, "Cucito")
+    activity(s, "la stessa attività")
+    activity(s, "quella")
+    parent = await _save_time(s, "Per Cucito preferisco 29 minuti", chat)
+    saved = await view(s, at=datetime.now(UTC))
+    await issue(s, edit(ref, saved.revision, duration(51)), at=datetime.now(UTC))
+    revised = await view(s, at=datetime.now(UTC))
+    await _save_time(s, "Per la stessa attività preferisco 31 minuti", chat, parent)
+    await _save_time(s, "Per quella mai la sera", uuid7())
+    assert await view(s, at=datetime.now(UTC)) == revised
+
+
+async def test_indirect_controls_never_disclose_or_propose_erasing_a_namesake(
+    scene: Scenario,
+) -> None:
+    s = scene
+    for name in ("quella", "the previous one"):
+        target = activity(s, name)
+        now = datetime.now(UTC)
+        await issue(s, edit(target, (await view(s, at=now)).revision, duration(47)), at=now)
+    before = await view(s, at=datetime.now(UTC))
+    for text in (
+        "Quanto tempo preferisco per quella?",
+        "How long do I prefer for the previous one?",
+        "Dimentica quella",
+        "Forget the previous one",
+    ):
+        turn = await _save_time(s, text, uuid7())
+        async with s.factory.begin() as db:
+            raw = await db.get(Turn, turn)
+            assert raw
+            assert raw.answer
+            assert "47" not in raw.answer
+            assert raw.proposal_revision is None
+    assert await view(s, at=datetime.now(UTC)) == before

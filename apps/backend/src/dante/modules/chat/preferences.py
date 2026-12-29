@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.application.timeline_intent import qualified
+from dante.modules.intelligence.application.preference_language import indirect_subject
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.modules.memory import bands, declarations, period_choices
 from dante.modules.memory import targets as subjects
@@ -25,8 +25,10 @@ from dante.modules.memory.admission import (
     normalized,
     paired,
     period_revision,
+    referenced_choice,
     series_name,
     starts_on,
+    unresolved_control,
 )
 from dante.modules.memory.owner import (
     MemoryConflictError,
@@ -35,6 +37,7 @@ from dante.modules.memory.owner import (
     existing_series,
     inventory,
     period_subject,
+    previous_preference,
     selected_rules,
 )
 from dante.modules.memory.rules import (
@@ -145,7 +148,7 @@ def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
         parent and parent.answer in bands.QUESTION and bands.parse(parent.question)
     ):
         return Operation.PREFERENCE
-    if period_revision(q.question):
+    if period_revision(q.question) or referenced_choice(q.question):
         return Operation.PREFERENCE
     choice = declaration(q.question)
     if choice:
@@ -181,6 +184,9 @@ async def preference(
     action = _CONTROL.get(text)
     target = None if text in _CONTROL else TARGET.fullmatch(text)
     choice = declaration(q.question)
+    relative = referenced_choice(q.question) if not choice else None
+    if relative:
+        choice = relative
     pending = parent is not None and parent.proposal_revision is not None
     deciding = pending and decision_on_proposal(q.question)
     revision = period_revision(parent.question if deciding and parent else q.question)
@@ -212,9 +218,9 @@ async def preference(
         previous = TARGET.fullmatch(normalized(parent.question))
         if previous and previous[1] in ("dimentica", "forget"):
             target = previous
-    if target and target[1] in ("dimentica", "forget") and qualified(target[2]):
-        return say("Non ho effettuato modifiche.", "No changes made.")
     forgetting = bool(target and target[1] in ("dimentica", "forget"))
+    if target and (unresolved_control(target[2]) if forgetting else indirect_subject(target[2])):
+        return say("Non ho effettuato modifiche.", "No changes made.")
     if (deciding or forgetting or action in {"pause", "resume"}) and "?" in q.question:
         return say("Non ho effettuato modifiche.", "No changes made.")
     if q.quote or q.source or q.excerpt or "\n" in q.question:
@@ -237,6 +243,7 @@ async def preference(
         (choice or forgetting)
         and not instruction
         and not deciding
+        and not relative
         and not ActivityClaim.from_source(intake)
     ):
         return say("Non ho effettuato modifiche.", "No changes made.")
@@ -500,7 +507,23 @@ async def preference(
     live = None
     named = series_name(title) if title else None
     explicit_activity = activity_name(title) if title else None
-    if named:
+    if relative:
+        if (
+            not parent
+            or parent.turn_ref != q.parent
+            or q.parent != q.head
+            or intake.text != q.question
+            or basis.operation is not Operation.PREFERENCE
+        ):
+            return say("Non ho effettuato modifiche.", "No changes made.")
+        bound = await previous_preference(db, owner, intake, q.parent)
+        if not bound:
+            return say("Non ho effettuato modifiche.", "No changes made.")
+        if isinstance(bound, subjects.Series):
+            live = bound
+        else:
+            selected = bound
+    elif named:
         if cancelling or forgetting or deciding:
             return say("Non ho effettuato modifiche.", "No changes made.")
         found = await existing_series(
