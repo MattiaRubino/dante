@@ -14,7 +14,7 @@ from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.memory.owner import chat_result
 from dante.modules.watches.api import for_owner
 from dante.platform.config.settings import Environment
-from dante.platform.database.runtime import commit_outcome_unknown
+from dante.platform.database.runtime import commit_outcome_unknown, writable_primary
 from dante.platform.http.problem import ProblemError
 
 from . import presentation
@@ -156,6 +156,8 @@ async def send(
         try:
             async with factory.begin() as db:
                 if recovery:
+                    if uncertain is not None and not await writable_primary(db):
+                        raise uncertain
                     receipt = await replay_committed(db, ctx, q, idle)
                     # No new work on replay. A not-yet-dispatched original job
                     # survives only a proven commit of its own running turn.

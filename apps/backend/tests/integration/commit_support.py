@@ -11,10 +11,22 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 
 @contextmanager
-def lost_commit(engine: AsyncEngine, statement_part: str, *, committed: bool) -> Iterator[None]:
+def lost_commit(
+    engine: AsyncEngine, statement_part: str, *, committed: bool, stale_snapshot: str | None = None
+) -> Iterator[None]:
     """Disconnect on either side of COMMIT. Never disrupt receipt-only probes."""
     armed = False
     interrupted = False
+    routed = False
+
+    def route_recovery(conn: Connection) -> None:
+        nonlocal routed
+        if interrupted and stale_snapshot is not None:
+            assert not routed, "Recovery must not loop on a stale connection"
+            snapshot = psycopg.sql.Literal(stale_snapshot).as_string()
+            conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            conn.exec_driver_sql("SET TRANSACTION SNAPSHOT " + snapshot)
+            routed = True
 
     def observe(
         conn: Connection, cursor: Any, statement: str, parameters: Any, ctx: Any, many: bool
@@ -41,9 +53,12 @@ def lost_commit(engine: AsyncEngine, statement_part: str, *, committed: bool) ->
         patch.setattr(driver, "commit", disconnect)
 
     with pytest.MonkeyPatch.context() as patch:
+        event.listen(engine.sync_engine, "begin", route_recovery)
         event.listen(engine.sync_engine, "before_cursor_execute", observe)
         try:
             yield
             assert interrupted, "The selected transaction never reached commit"
+            assert routed == (stale_snapshot is not None)
         finally:
             event.remove(engine.sync_engine, "before_cursor_execute", observe)
+            event.remove(engine.sync_engine, "begin", route_recovery)

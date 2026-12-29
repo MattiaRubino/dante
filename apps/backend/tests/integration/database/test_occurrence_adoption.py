@@ -1309,10 +1309,10 @@ async def test_upgrade_preserves_move_and_recovers_only_the_authorized_follow_up
             ).fetchone() == (0, 0, 0)
 
 
-@pytest.mark.parametrize("committed", [True, False])
+@pytest.mark.parametrize(("committed", "lagged"), [(True, False), (False, False), (True, True)])
 @pytest.mark.parametrize("notify", [True, False])
 async def test_http_move_recovers_only_a_committed_decision_after_connection_loss(
-    scene: Scenario, committed: bool, notify: bool
+    scene: Scenario, committed: bool, lagged: bool, notify: bool
 ) -> None:
     from types import SimpleNamespace
 
@@ -1350,9 +1350,25 @@ async def test_http_move_recovers_only_a_committed_decision_after_connection_los
         assert preview.status_code == 200
         head = preview.json()["turn"]
         decision = dict(query, request=str(uuid7()), question="Confermo", parent=head, head=head)
-        with lost_commit(engine, "INSERT INTO dante.plan_move_receipt", committed=committed):
-            response = await c.post("chat/send", json=decision)
-        if committed:
+        with s.admin() as observer:
+            snapshot = None
+            if lagged:
+                observer.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+                exported = observer.execute("SELECT pg_export_snapshot()").fetchone()
+                assert exported
+                snapshot = exported[0]
+            with lost_commit(
+                engine,
+                "INSERT INTO dante.plan_move_receipt",
+                committed=committed,
+                stale_snapshot=snapshot,
+            ):
+                response = await c.post("chat/send", json=decision)
+            if lagged:
+                assert observer.execute(
+                    "SELECT count(*) FROM dante.plan_move_receipt"
+                ).fetchone() == (0,)
+        if committed and not lagged:
             assert response.status_code == 200
             assert response.json()["timeline_changed"]
         else:
@@ -1365,13 +1381,13 @@ async def test_http_move_recovers_only_a_committed_decision_after_connection_los
                 int(committed),
             )
         async with s.factory.begin() as db:
-            assert await receipt.unread(db, s.ctx, 3600) == int(committed and notify)
+            assert await receipt.unread(db, s.ctx, 3600) == int(committed and notify and not lagged)
 
         # Only an explicit resend by the caller may consume a still untouched offer.
         again = await c.post("chat/send", json=decision)
         assert again.status_code == 200
         assert again.json()["timeline_changed"]
-        if committed:
+        if committed and not lagged:
             assert again.json() == response.json()
         changed = await c.post("chat/send", json=dict(decision, question="No"))
         assert changed.status_code == 409

@@ -442,3 +442,49 @@ async def test_lost_commit_reconciles_only_the_requested_phase(
             current = (await search.search(**args)).placement
             assert current is not None
             assert current.material_state_ref == explicit.placement_state_ref
+
+
+@pytest.mark.asyncio
+async def test_stale_read_only_recovery_cannot_disprove_a_committed_move(
+    migrated_database: Any,
+) -> None:
+    from sqlalchemy.exc import DBAPIError
+    from tests.integration.commit_support import lost_commit
+
+    async with _reviewable(migrated_database, direct=False) as (runtime, args):
+        actor = args["self_person_ref"]
+        search = PlanCandidateApplication(runtime.session_factory)
+        review = _review(await search.search(**args), str(uuid7()))
+        service = PlanAdmissionApplication(runtime.session_factory)
+        proposal = (await service.request(self_ref=actor, review=review)).proposal_ref
+        assert proposal is not None
+        check = """SELECT resulting_placement_material_state_ref
+                   FROM dante.schedule_move_accept_operation WHERE proposal_ref=%s"""
+        db = migrated_database
+        with psycopg.connect(
+            **db.connection_kwargs("dante_migrator", db.cluster.migrator_password)
+        ) as observer:
+            observer.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            observer.execute("SET ROLE dante_owner")
+            row = observer.execute("SELECT pg_export_snapshot()").fetchone()
+            assert row
+            with (
+                lost_commit(
+                    runtime.engine,
+                    "dante.accept_self_plan_candidate_move(",
+                    committed=True,
+                    stale_snapshot=row[0],
+                ),
+                pytest.raises(DBAPIError) as lost,
+            ):
+                await service.accept(self_ref=actor, review=review, proposal_ref=proposal)
+            assert lost.value.connection_invalidated
+            assert not observer.execute(check, (proposal,)).fetchall()
+            observer.commit()
+            observer.execute("SET ROLE dante_owner")
+            evidence = observer.execute(check, (proposal,)).fetchall()
+            assert len(evidence) == 1
+            replay = await service.accept(self_ref=actor, review=review, proposal_ref=proposal)
+            assert replay.replayed
+            assert replay.placement_state_ref == evidence[0][0]
+            assert observer.execute(check, (proposal,)).fetchall() == evidence

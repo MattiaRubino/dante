@@ -23,6 +23,19 @@ _RUNTIME_IDENTITY = "dante_runtime"
 _TRUSTED_SEARCH_PATH = "pg_catalog,dante,pg_temp"
 
 
+async def writable_primary(session: AsyncSession) -> bool:
+    """Check the very transaction used to resolve an uncertain commit."""
+    return (
+        await session.scalar(
+            text(
+                "SELECT NOT pg_catalog.pg_is_in_recovery() "
+                "AND pg_catalog.current_setting('transaction_read_only') = 'off'"
+            )
+        )
+        is True
+    )
+
+
 def commit_outcome_unknown(error: DBAPIError) -> bool:
     """For failures at transaction exit only. Never grants permission to retry a write."""
     return error.connection_invalidated or getattr(error.orig, "sqlstate", None) in {

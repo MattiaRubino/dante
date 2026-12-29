@@ -1211,6 +1211,8 @@ Otto chiamate, costo stimato complessivo 0,0012698 USD incluso il tentativo scar
 
 **Prima del riordino su 15dd1b5ce.** AC16-15, V43 e C17-03. Distinguere una revisione già vista da una rettifica ricevuta prima del proprio predecessore nella medesima generazione. Provare la prima lettura e il delta, più pagine, replay e risorse indipendenti. Nessuna promozione con cicli, biforcazioni o predecessore mancante nel delta. PostgreSQL di prova, connettore simulato.
 
+**Prima della prova AC19-14 su 6925a01c9.** Mantenere aperta una fotografia PostgreSQL di sola lettura precedente al commit. Importarla sulla connessione di recupero dopo la perdita del riscontro. Distinguere il rifiuto della lettura non autorevole da un conflitto semantico. Tornare sul primario con la medesima chiave e contare una sola modifica. Il test riproduce il ritardo tramite isolamento transazionale, senza replica fisica.
+
 <a id="regia-garanzie"></a>
 
 ### Blocco A · requisiti e consegna al modello

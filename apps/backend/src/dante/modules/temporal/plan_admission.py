@@ -17,7 +17,7 @@ from sqlalchemy.sql.elements import TextClause
 from dante.modules.temporal.plan_candidate import PlanCandidateApplication, PlanCandidateView
 from dante.modules.temporal.plan_conflict import PlanConflictStateError
 from dante.platform.database.references import NativeRef
-from dante.platform.database.runtime import commit_outcome_unknown
+from dante.platform.database.runtime import commit_outcome_unknown, writable_primary
 
 
 class PlanAdmissionStaleError(RuntimeError):
@@ -182,9 +182,15 @@ class PlanAdmissionApplication:
                 # A fresh transaction may prove this exact phase. An empty
                 # result is not proof of rollback and must not reopen admission.
                 try:
-                    return await self._execute(sql, {**values, "replay_only": True})
-                except _MissingReceiptError:
+                    async with self._session_factory.begin() as probe:
+                        if await writable_primary(probe):
+                            receipt = await probe.execute(sql, {**values, "replay_only": True})
+                            row = receipt.mappings().one_or_none()
+                            if row is not None:
+                                return dict(row)
+                except SQLAlchemyError:
                     raise exc from None
+                raise
             raise _error(exc) from exc
         except SQLAlchemyError as exc:
             raise PlanAdmissionStaleError("Move transaction could not complete safely.") from exc
