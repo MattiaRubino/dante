@@ -31,6 +31,7 @@ from dante.modules.temporal.recorded_total import recorded_total
 from .access import private_read
 from .adaptation import Description, RecordingGrant, describe_recordings
 from .facts import month_bounds
+from .plan_method import MethodEvidence
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -40,6 +41,7 @@ class SimulationGrant:
     recordings: RecordingGrant
     target: Problem
     neighborhood: Neighborhood | None = None
+    method_evidence: MethodEvidence | None = None
 
     def __post_init__(self) -> None:
         cohort = self.recordings.request.cohort
@@ -129,6 +131,7 @@ class MonthlyGoal:
     proposal: UUID
     month: date
     target: Problem
+    method_evidence: MethodEvidence | None = None
 
     def covers(self, ctx: DanteContext, change: Revision) -> bool:
         graph = change.graph
@@ -174,6 +177,15 @@ class MonthlyGoal:
         )
 
 
+def _bind_method[G: (MonthlyGoal, SimulationGrant)](grant: G, now: datetime) -> G | None:
+    """Compare only the authorized edition, never an unrelated publication."""
+    proof = grant.method_evidence
+    if proof is None:
+        return grant
+    target = proof.bind(grant.target, "simulate_only", now)
+    return replace(grant, target=target, method_evidence=None) if target is not None else None
+
+
 async def recompute_month(
     factory: async_sessionmaker[AsyncSession],
     ctx: DanteContext,
@@ -203,7 +215,6 @@ async def recompute_month(
         if (
             not isinstance(grant, MonthlyGoal)
             or monotonic() >= deadline
-            or (original is not None and grant != original)
             or (grant.month, grant.aggregate, grant.proposal) != (month, aggregate, proposal)
             or not grant.covers(ctx, change)
         ):
@@ -211,7 +222,8 @@ async def recompute_month(
         left, right = month_bounds(month, grant.target.zone)
         async with private_read(db, ctx, idle, grant.work, ReadOperation.SESSIONS):
             now = datetime.now(UTC)
-            if left >= now:
+            grant = _bind_method(grant, now)
+            if grant is None or (original is not None and grant != original) or left >= now:
                 return None
             total = await recorded_total(db, ctx, left, min(now, right))
             if total is None or total.open_count:
@@ -265,8 +277,11 @@ async def simulate(
         if (
             not isinstance(grant, SimulationGrant)
             or monotonic() >= deadline
-            or (original is not None and grant != original)
+            or grant.target.owner != ctx.self_person_ref
         ):
+            return None
+        grant = _bind_method(grant, datetime.now(UTC))
+        if grant is None or (original is not None and grant != original):
             return None
         description = await describe_recordings(
             db, ctx, grant.recordings.request, grant=grant.recordings

@@ -7,6 +7,7 @@ from uuid import UUID, uuid5, uuid7
 import pytest
 import pytest_asyncio
 from pydantic import ValidationError
+from tests.integration.database.method_support import adopted_method
 from tests.integration.database.watch_support import BASE, MIN, Scenario
 from tests.integration.database.watch_support import scene as scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
@@ -1003,3 +1004,69 @@ async def test_publication_during_computation_invalidates_the_returning_cause(
     async with s.factory.begin() as db:
         assert await get(db, s.fence.owner, "PANEL", root.opportunity.key)
         assert not await get(db, s.fence.owner, "PANEL", returning.opportunity.key)
+
+
+@pytest.mark.parametrize("advance", [False, True])
+async def test_adopted_method_fences_preparation_and_private_delivery(
+    source: Source, monkeypatch: pytest.MonkeyPatch, advance: bool
+) -> None:
+    s = source.scene
+    svc = source.service()
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    target = replace(
+        source.course.problem, minimum=20, maximum=100, preparation=0, exact_count=None
+    )
+    method = adopted_method(
+        target, "private_panel", s.at, minimum=30, maximum=60, preparation=10, count=2
+    )
+    latest, active = method.readings
+    row = replace(source.course, problem=target, method_evidence=method)
+    missing = replace(
+        row,
+        method_evidence=replace(method, readings=(latest, replace(active, facts=active.facts[:1]))),
+    )
+    revised = replace(method.need, adoptions=(replace(method.need.adoptions[0], decision=uuid7()),))
+    changed = replace(
+        row,
+        method_evidence=replace(method, need=revised, readings=(replace(active, need=revised),)),
+    )
+
+    def publish(first: Course, second: Course) -> None:
+        for key, candidate in zip(source.pages, (first, second), strict=True):
+            source.pages[key] = Snapshot(key, (candidate,) * 200)
+
+    for invalid in (missing, changed, source.course):
+        for pair in ((row, invalid), (invalid, row)):
+            publish(*pair)
+            assert not (await svc.visit(source.panel)).cards
+    publish(row, row)
+    compute = Coordinator.compute
+
+    async def interleave(
+        self: Coordinator, owner: Owner, rows: tuple[Candidate, ...], policy: Catalog
+    ) -> tuple[tuple[Candidate, Proof], ...]:
+        (loaded,) = rows
+        assert isinstance(loaded, Course)
+        assert loaded.method_evidence is None
+        assert loaded.problem == method.bind(target, "private_panel", s.at)
+        results = await compute(self, owner, rows, policy)
+        assert results
+        publish(changed, changed)
+        return results
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Coordinator, "compute", interleave)
+        if advance:
+            await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
+            assert s.fence.owner not in svc._ready
+        else:
+            assert not (await svc.visit(source.panel)).cards
+    assert not svc.source.counts[Signal.PUBLISHED]
+    async with s.factory.begin() as db:
+        assert not await get(db, s.fence.owner, "PANEL", row.opportunity.key)
+    (card,) = (await svc.visit(source.panel)).cards
+    assert card.windows == target.slots
+    await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
+    publish(missing, missing)
+    assert not (await svc.visit(source.panel)).cards
+    assert await source.panel.unread() == 0

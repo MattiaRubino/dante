@@ -24,7 +24,7 @@ from dante.modules.chat.adaptation import (
 )
 from dante.modules.chat.contracts import ChatChange, ChatPage, ChatSend, ChatWindow
 from dante.modules.chat.history import change, window
-from dante.modules.chat.recording_plan import SimulationGrant, simulate
+from dante.modules.chat.recording_plan import Simulation, SimulationGrant, simulate
 from dante.modules.chat.service import admit
 from dante.modules.intelligence.application.choices import Comparison, Frontier
 from dante.modules.intelligence.application.estimates import Cohort, Guidance, Span
@@ -4656,7 +4656,7 @@ async def test_month_revision_recomputes_only_declared_personal_residual(scene: 
     from collections.abc import Awaitable, Callable
 
     from dante.modules.chat.facts import month_change
-    from dante.modules.chat.recording_plan import MonthlyGoal, Simulation, recompute_month
+    from dante.modules.chat.recording_plan import MonthlyGoal, recompute_month
     from dante.modules.intelligence.application.turn_graph import (
         ClauseGraph,
         Link,
@@ -4774,6 +4774,26 @@ async def test_month_revision_recomputes_only_declared_personal_residual(scene: 
     assert preview.proposal.witness
     assert preview.proposal.witness.active == 85
     assert calls == 2
+
+    from tests.integration.database.method_support import adopted_method
+
+    method = adopted_method(target, "simulate_only", START, minimum=20, maximum=100, preparation=13)
+
+    async def with_method(_db: object) -> MonthlyGoal:
+        return replace(grant, method_evidence=method)
+
+    constrained = await run(decision=with_method)
+    assert constrained
+    assert constrained.proposal.witness
+    assert constrained.proposal.witness.occupied == 98
+    assert (
+        constrained.proposal.witness.problem.revision != preview.proposal.witness.problem.revision
+    )
+
+    async def missing_note(_db: object) -> MonthlyGoal:
+        return replace(grant, method_evidence=replace(method, readings=method.readings[:1]))
+
+    assert await run(decision=missing_note) is None
     for altered in (
         replace(grant, month=first),
         replace(grant, branch=uuid7()),
@@ -5440,3 +5460,79 @@ async def test_named_day_total_reading_in_home_requires_a_single_measured_object
         ),
     )
     assert await ask() == "Quale appuntamento intendi?"
+
+
+async def test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception(
+    scene: Scenario,
+) -> None:
+    from tests.integration.database.method_support import adopted_method
+
+    from dante.modules.temporal.availability import Window
+
+    s = scene
+    ref = await create(s, "measure:adoption")
+    await SessionApplication(s.factory).write_editor(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="m:method",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[],
+    )
+    grant = await _simulation_permit(s, _closed_window(review(s, ref), ref))
+    at = grant.target.slots[0].start
+    slots = tuple(Window(at + d * DAY, at + d * DAY + 45 * MIN) for d in range(3))
+    target = replace(grant.target, slots=slots, minimum=20, maximum=60, preparation=0)
+    method = adopted_method(target, "simulate_only", START, minimum=30, maximum=30, preparation=11)
+    selected = replace(grant, target=target, method_evidence=method)
+    latest, active = method.readings
+    missing = replace(method, readings=(latest, replace(active, facts=active.facts[:1])))
+    decision = replace(
+        method.need, adoptions=(replace(method.need.adoptions[0], decision=uuid7()),)
+    )
+    changed = replace(method, need=decision, readings=(replace(active, need=decision),))
+    updated = replace(selected, method_evidence=changed)
+    unavailable = replace(selected, method_evidence=missing)
+
+    async def simulate_pair(first: SimulationGrant, second: SimulationGrant) -> Simulation | None:
+        permits = iter((first, second))
+
+        async def authorize() -> SimulationGrant:
+            return next(permits)
+
+        return await simulate(s.factory, s.ctx, authorize, seconds=3)
+
+    async def live() -> SimulationGrant:
+        return selected
+
+    result = await simulate(s.factory, s.ctx, live, seconds=3)
+    assert result
+    witness = result.proposal.witness
+    assert witness
+    assert witness.active == 60
+    assert witness.occupied == 82
+    assert len(witness.sittings) == 2
+    assert all(v.end - v.active_at == 30 * MIN for v in witness.sittings)
+    irrelevant = replace(selected, method_evidence=replace(method, readings=(active,)))
+    assert await simulate_pair(selected, irrelevant) == result
+    assert await simulate_pair(unavailable, unavailable) is None
+    for other in (updated, unavailable, replace(selected, method_evidence=None)):
+        assert await simulate_pair(selected, other) is None
+    refreshed = await simulate_pair(updated, updated)
+    assert refreshed
+    assert refreshed.proposal.witness
+    assert refreshed.proposal.witness.problem.revision != witness.problem.revision
+    assert refreshed.proposal.witness.active == witness.active
+    # A missing exception must never turn a 20-minute remainder into a feasible plan.
+    short = replace(target, total=80, revision=uuid7())
+    constrained = replace(
+        selected, target=short, method_evidence=replace(method, problem=short.revision)
+    )
+    assert await simulate_pair(constrained, constrained) is None
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation"
+        ).fetchone() == (0,)

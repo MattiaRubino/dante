@@ -510,3 +510,137 @@ def test_second_search_is_required_when_the_first_does_not_prove_balance(
             result = week.solve(plan)
             assert result.options == full.options[:1]
             assert not result.compared
+
+
+@pytest.mark.parametrize(
+    ("minimum", "maximum", "preparation", "count"),
+    [(30, 60, 10, 3), (37, 57, 3, 3), (22, 83, 0, None)],
+)
+def test_method_revision_controls_all_feasible_sittings(
+    minimum: int, maximum: int, preparation: int, count: int | None
+) -> None:
+    from dante.modules.chat.plan_method import MethodEvidence
+    from dante.modules.intelligence.application.evidence import (
+        Adoption,
+        Effect,
+        MethodClause,
+        Need,
+        Predicate,
+        Reading,
+        SourceSlice,
+        evaluate,
+    )
+    from dante.modules.intelligence.contracts.context import InformationGuarantee as Guarantee
+
+    p = replace(problem(), minimum=1, maximum=100, preparation=0, prohibited=frozenset())
+    at = p.slots[0].start
+    until = p.slots[-1].end
+    now = at - timedelta(days=1)
+    source, edition, decision = uuid7(), uuid7(), uuid7()
+
+    def clause(value: int) -> MethodClause:
+        return MethodClause(
+            uuid7(),
+            uuid7(),
+            Effect.METHOD,
+            at,
+            now,
+            minimum=value,
+            maximum=maximum,
+            preparation=preparation,
+            exact_count=count,
+        )
+
+    old = clause(20)
+    current = replace(clause(minimum), replaces=frozenset({old.ref}))
+    adoption = Adoption(source, edition, decision, at, until, now, frozenset({current.ref}))
+    need = Need(
+        uuid7(),
+        p.owner,
+        p.method,
+        "simulate_only",
+        frozenset({source}),
+        at,
+        now,
+        Predicate.METHOD,
+        (adoption,),
+    )
+    cut = SourceSlice(source, b"set", Guarantee.EXACT, Guarantee.EXACT, True, edition=edition)
+    active = Reading(need, cut, (old, current))
+    latest = Reading(need, replace(cut, edition=uuid7()), (clause(50),))
+    proof = MethodEvidence(p.revision, need, (active, latest))
+    bound = proof.bind(p, "simulate_only", now)
+    assert bound
+    assert (bound.minimum, bound.maximum, bound.preparation, bound.exact_count) == (
+        minimum,
+        maximum,
+        preparation,
+        count,
+    )
+    assert bound.revision != p.revision
+    assert (
+        replace(proof, readings=(replace(latest, facts=(clause(42),)), active)).bind(
+            p, "simulate_only", now
+        )
+        == bound
+    )
+    solved = solve(bound, seconds=1)
+    assert solved.witness
+    assert verify(bound, solved.witness.sittings) == solved.witness
+    for altered in (
+        replace(proof, readings=(latest,)),
+        replace(
+            proof,
+            readings=(
+                replace(active, facts=(old, current, replace(clause(30), effective=at + MIN))),
+            ),
+        ),
+        replace(proof, readings=(replace(active, facts=(old,)),)),
+        replace(proof, readings=(replace(active, facts=(old, current, clause(23))),)),
+        replace(
+            proof,
+            readings=(
+                replace(active, facts=(old, current, replace(clause(40), effective=until - MIN))),
+            ),
+        ),
+        replace(proof, readings=(replace(active, source=replace(cut, exhausted=False)),)),
+        replace(proof, problem=uuid7()),
+    ):
+        assert altered.bind(p, "simulate_only", now) is None
+    for invalid in (
+        replace(p, method=uuid7()),
+        replace(p, owner=uuid7()),
+        replace(p, slots=(*p.slots[:-1], Window(p.slots[-1].start, until + MIN))),
+        replace(p, minimum=maximum + 1),
+    ):
+        assert proof.bind(invalid, "simulate_only", now) is None
+    assert proof.bind(p, "private_panel", now) is None
+    assert proof.bind(p, "simulate_only", now - MIN) is None
+    protected = proof.bind(replace(p, preparation=15), "simulate_only", now)
+    assert protected
+    assert protected.preparation == 15
+    # Two independent owner readings must attest the same cut and terms.
+    other = replace(current, ref=uuid7(), root=uuid7(), replaces=frozenset())
+    second = Adoption(uuid7(), uuid7(), uuid7(), at, until, now, frozenset({other.ref}))
+    joint = replace(need, sources=frozenset((source, second.source)), adoptions=(second, adoption))
+    left = replace(active, need=joint)
+    right = Reading(joint, replace(cut, source=second.source, edition=second.edition), (other,))
+    pair = replace(proof, need=joint, readings=(left, right))
+    assert pair.bind(p, "simulate_only", now) is None
+    joined = replace(pair, coherent=True).bind(p, "simulate_only", now)
+    assert joined
+    assert joined.revision != bound.revision
+    assert (
+        replace(pair, coherent=True, readings=(right, left)).bind(p, "simulate_only", now) == joined
+    )
+    for conflict in (
+        replace(other, minimum=minimum + 1),
+        replace(other, replaces=frozenset({current.ref})),
+    ):
+        rival = replace(right, facts=(conflict,))
+        assert not evaluate(joint, (left, rival), coherent=True).complete
+        for readings in ((left, rival), (rival, left)):
+            assert (
+                replace(pair, coherent=True, readings=readings).bind(p, "simulate_only", now)
+                is None
+            )

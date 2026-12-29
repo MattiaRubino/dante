@@ -20,7 +20,7 @@ from dante.modules.intelligence.application.attention import (
 )
 from dante.modules.memory import cleanup
 from dante.modules.temporal.availability import Question, Status, Window, assess
-from dante.modules.temporal.course_plan import Witness, verify
+from dante.modules.temporal.course_plan import MINUTE, Witness, verify
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Context,
 )
@@ -591,7 +591,7 @@ class Suggestions:
                     evidence = await assess(
                         db,
                         panel.ctx,
-                        Question(window, 70, row.problem.zone),
+                        Question(window, (window.end - window.start) // MINUTE, row.problem.zone),
                         until=min(limit, until),
                     )
                     if (

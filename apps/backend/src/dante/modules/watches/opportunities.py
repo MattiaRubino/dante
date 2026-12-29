@@ -4,12 +4,13 @@ import asyncio
 import json
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from functools import cached_property
 from uuid import UUID, uuid5
 
+from dante.modules.chat.plan_method import MethodEvidence
 from dante.modules.intelligence.application.attention import Opportunity, Origin, digest
 from dante.modules.intelligence.application.automation import Cause
 from dante.modules.temporal.course_plan import Problem, Witness, solve, verify
@@ -46,6 +47,7 @@ class Course:
     origin: Origin
     cause: Cause
     cause_ref: UUID
+    method_evidence: MethodEvidence | None = field(default=None, repr=False)
 
     @cached_property
     def opportunity(self) -> Opportunity:
@@ -138,18 +140,12 @@ class Snapshot:
     records: tuple[Candidate, ...]
 
 
-def permitted(record: Candidate, policy: Catalog, owner: Owner, now: datetime) -> bool:
+def _renderable(record: Candidate) -> bool:
     if isinstance(record, Interest):
-        return (
-            now < policy.until
-            and record.origin in policy.origins
-            and record.opportunity.eligible(owner.person, now)
-        )
+        return True
     p = record.problem
     return (
-        now < policy.until
-        and record.origin in policy.origins
-        and record.opportunity.eligible(owner.person, now)
+        record.method_evidence is None
         and p.complete is True
         and (p.total, p.maximum, p.preparation, p.exact_count) == (120, 60, 10, 2)
         and len(p.slots) == 2
@@ -161,6 +157,8 @@ def permitted(record: Candidate, policy: Catalog, owner: Owner, now: datetime) -
 def prepare(record: Candidate, seconds: float) -> Proof | None:
     if isinstance(record, Interest):
         return record
+    if record.method_evidence is not None:
+        return None
     result = solve(record.problem, seconds=seconds)
     if result.witness is None:
         return None
@@ -203,17 +201,53 @@ class Coordinator:
         outputs: frozenset[UUID],
     ) -> tuple[Candidate, ...]:
         by_key: dict[tuple[UUID, UUID], Candidate] = {}
+        if now >= policy.until:
+            return ()
         batch = []
+        # A method is resolved only within this snapshot. Never let a bare alias,
+        # missing note or different adoption win by discovery order.
+        bindings: dict[UUID, UUID | None] = {}
+        disputed: set[UUID] = set()
+        resolved: dict[int, Course | None] = {}
         for page in pages:
             source = page.source
             unique: dict[tuple[UUID, UUID], Candidate] = {}
+            local: dict[UUID, UUID | None] = {}
+            blocked: set[UUID] = set()
             for record in page.records:
                 if (
                     not isinstance(record.opportunity.cause_ref, UUID)
                     or record.opportunity.cause_ref in outputs
                     or record.opportunity.topic != self.topic
-                    or not permitted(record, policy, f.owner, now)
+                    or record.origin not in policy.origins
+                    or not record.opportunity.eligible(f.owner.person, now)
                 ):
+                    self.counts[Signal.BLOCKED] += 1
+                    continue
+                if isinstance(record, Course):
+                    target = record.opportunity.key
+                    binding = None
+                    if record.method_evidence is not None:
+                        identity = id(record)
+                        if identity not in resolved:
+                            problem = record.method_evidence.bind(
+                                record.problem, "private_panel", now
+                            )
+                            resolved[identity] = (
+                                replace(record, problem=problem, method_evidence=None)
+                                if problem is not None
+                                else None
+                            )
+                        bound = resolved[identity]
+                        if bound is None:
+                            blocked.add(target)
+                            self.counts[Signal.BLOCKED] += 1
+                            continue
+                        record = bound
+                        binding = bound.problem.revision
+                    if local.setdefault(target, binding) != binding:
+                        blocked.add(target)
+                if not _renderable(record):
                     self.counts[Signal.BLOCKED] += 1
                     continue
                 item = record.opportunity
@@ -231,11 +265,18 @@ class Coordinator:
                     self.counts[Signal.ISOLATED] += 1
                     break
             else:
+                disputed.update(blocked)
+                for target, binding in local.items():
+                    if bindings.setdefault(target, binding) != binding:
+                        disputed.add(target)
                 for key, record in unique.items():
                     by_key.setdefault(key, record)
                     batch.append(record.opportunity)
         return tuple(
-            by_key[o.key, o.material] for o in digest(batch, f.owner.person, now)[: policy.batch]
+            by_key[o.key, o.material]
+            for o in digest(
+                (item for item in batch if item.key not in disputed), f.owner.person, now
+            )[: policy.batch]
         )
 
     async def compute(

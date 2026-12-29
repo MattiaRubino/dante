@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from graphlib import CycleError, TopologicalSorter
+from typing import override
 from uuid import UUID, uuid7
 
 from dante.modules.intelligence.contracts.context import ContextPlan, InformationGuarantee
@@ -158,12 +159,14 @@ def plan_for_dialogue(
 
 
 class Predicate(StrEnum):
+    METHOD = "method"
     PURCHASE = "purchase"
     POSSESSION = "possession"
     OCCUPIED = "occupied"
 
 
 class Effect(StrEnum):
+    METHOD = "method"
     PURCHASE = "purchase"
     HOLDS = "holds"
     TRANSFER = "transfer"
@@ -263,13 +266,47 @@ class Fact:
 
     def __post_init__(self) -> None:
         if (
-            not isinstance(self.effect, Effect)
+            not isinstance(self.ref, UUID)
+            or not isinstance(self.root, UUID)
+            or not isinstance(self.requires, frozenset)
+            or not isinstance(self.replaces, frozenset)
+            or not all(isinstance(v, UUID) for v in self.requires | self.replaces)
+            or not isinstance(self.effect, Effect)
             or self.effective.utcoffset() is None
             or self.recorded.utcoffset() is None
         ):
             raise ValueError("unversioned fact")
         object.__setattr__(self, "effective", self.effective.astimezone(UTC))
         object.__setattr__(self, "recorded", self.recorded.astimezone(UTC))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True, repr=False)
+class MethodClause(Fact):
+    """Complete effective terms of one clause, including a replacement when applicable."""
+
+    minimum: int
+    maximum: int
+    preparation: int
+    exact_count: int | None = None
+
+    @property
+    def limits(self) -> tuple[int, int, int, int | None]:
+        return self.minimum, self.maximum, self.preparation, self.exact_count
+
+    @override
+    def __post_init__(self) -> None:
+        Fact.__post_init__(self)
+        if (
+            self.effect is not Effect.METHOD
+            or any(type(n) is not int for n in (self.minimum, self.maximum, self.preparation))
+            or not 1 <= self.minimum <= self.maximum <= 1440
+            or not 0 <= self.preparation <= 1440
+            or (
+                self.exact_count is not None
+                and (type(self.exact_count) is not int or not 1 <= self.exact_count <= 100)
+            )
+        ):
+            raise ValueError("invalid_method_clause")
 
 
 @dataclass(frozen=True, slots=True)
@@ -298,6 +335,16 @@ class Reading:
 def evaluate(
     need: Need, readings: tuple[Reading, ...], *, coherent: bool = False
 ) -> EvidenceBundle:
+    return resolve_facts(need, readings, coherent=coherent)[0]
+
+
+def resolve_facts(
+    need: Need,
+    readings: tuple[Reading, ...],
+    *,
+    coherent: bool = False,
+    through: datetime | None = None,
+) -> tuple[EvidenceBundle, tuple[Fact, ...]]:
     """Evaluate native, pre-authorized facts for one predicate at two clocks.
 
     A sale challenges possession, not the historical purchase. The owner must
@@ -334,7 +381,12 @@ def evaluate(
             gaps.add(Gap.CHALLENGE)
             continue
         for fact in reading.facts:
-            if fact.recorded > need.known or fact.effective > need.at:
+            if fact.recorded > need.known:
+                continue
+            if fact.effective > need.at:
+                if through is not None and fact.effective < through:
+                    # A single valuation cannot govern both sides of a change.
+                    gaps.add(Gap.CHALLENGE)
                 continue
             if facts.setdefault(fact.ref, fact) != fact:
                 gaps.add(Gap.CONFLICT)
@@ -349,6 +401,8 @@ def evaluate(
         if not fact.requires | fact.replaces <= facts.keys():
             gaps.add(Gap.CHALLENGE)
         superseded.update(fact.replaces)
+    if any(not a.required.isdisjoint(superseded) for a in need.adoptions):
+        gaps.add(Gap.CHALLENGE)
     # Reject cycles and partial dependency chains before reducing by origin.
     try:
         TopologicalSorter({k: f.requires | f.replaces for k, f in facts.items()}).prepare()
@@ -357,13 +411,26 @@ def evaluate(
     positive = set()
     negative = set()
     confirms = {
+        Predicate.METHOD: Effect.METHOD,
         Predicate.PURCHASE: Effect.PURCHASE,
         Predicate.POSSESSION: Effect.HOLDS,
         Predicate.OCCUPIED: Effect.OCCUPIED,
     }
+    terms: MethodClause | None = None
+    if need.predicate is Predicate.METHOD and (
+        not need.adoptions or bindings.keys() != need.sources
+    ):
+        gaps.add(Gap.CHALLENGE)
     for ref, fact in facts.items():
         if ref in superseded:
             continue
+        if need.predicate is Predicate.METHOD and fact.effect is not Effect.CORRECTION:
+            if not isinstance(fact, MethodClause):
+                gaps.add(Gap.CHALLENGE)
+            elif terms is None:
+                terms = fact
+            elif terms.limits != fact.limits:
+                gaps.add(Gap.CONFLICT)
         if fact.requires & superseded:
             gaps.add(Gap.CHALLENGE)
         if fact.effect == confirms[need.predicate]:
@@ -376,11 +443,18 @@ def evaluate(
         gaps.add(Gap.CONFLICT)
     if gaps & {Gap.CHALLENGE, Gap.CYCLE, Gap.CONFLICT, Gap.STALE}:
         positive.clear()
-    return EvidenceBundle(
+    bundle = EvidenceBundle(
         need.ref,
         tuple(r.source for r in admitted.values()),
         frozenset(positive),
         frozenset(negative),
         frozenset(facts),
         frozenset(gaps),
+    )
+    if not positive or negative or not bundle.complete:
+        return bundle, ()
+    return bundle, tuple(
+        f
+        for ref, f in facts.items()
+        if ref not in superseded and f.effect is confirms[need.predicate]
     )
