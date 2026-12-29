@@ -12,6 +12,8 @@
 
 `Contribution` collega l’unità eleggibile al dato validato, con revisione, eventuale sostituzione, qualità, intervallo e quota attribuibile. L'identità deve consentire al proprietario di riconoscere una sessione importata due volte. Un evento può contribuire legittimamente a due obiettivi distinti, ma il totale di tempo occupato della persona deve contarlo una sola volta. Usare aritmetica esatta per confrontare soglie in unità canoniche. Arrotondare per la presentazione solo dopo la decisione.
 
+**[Revisioni nel motore](../../../../apps/backend/src/dante/modules/intelligence/application/goal_evaluation.py).** Su una popolazione certificata usare il criterio noto alla data richiesta e vigente all’inizio della finestra. Se la decorrenza cambia al suo interno, separare le finestre prima della valutazione. Non scegliere arbitrariamente fra revisioni con la stessa decorrenza. Una simulazione richiede la revisione esplicita compatibile con la popolazione e non ammette accettazione o richiesta di nuove prove.
+
 <a id="c12-02"></a>
 
 ## C12-02 · Risultati per famiglia
@@ -30,6 +32,8 @@ Nel [valutatore interno](../../../../apps/backend/src/dante/modules/intelligence
 Per le letture cumulative indicare una base iniziale certa, un solo contatore con unità canonica e l’eventuale base di ripartenza attestata. Risolvere le revisioni note prima di ordinare per istante della lettura. Respingere coincidenze ambigue, unità diverse e decrementi senza ripartenza. Per la frequenza su finestre disgiunte usare lo stesso istante di conoscenza e tutte le finestre richieste. Una finestra assente non fornisce uno zero certo. Un fallimento definitivo basta a escludere il requisito congiunto.
 
 Separare `measure_status` (completa, delimitata, parziale, incompatibile), `criterion_status` (soddisfatto, non soddisfatto, indeterminato, non applicabile), `window_status` (in corso, conclusa, rettificata) e `acceptance_status` del proprietario. Un criterio oggi non raggiunto in una finestra aperta non equivale a fallimento finale. La soglia raggiunta in anticipo resta suscettibile di rettifica. Per intervalli con massimo, lavoro aggiuntivo può persino rendere falso un criterio attualmente soddisfatto.
+
+Per le [prove interne](../../../workstreams/44-implementation-plan/registro.md#criteri-vigenti) usare l’inventario chiuso delle occasioni e una fonte abilitata. Un ritiro più recente riapre il relativo esito. Su conteggi interi considerare solo soglie raggiungibili, anche con estremi esclusi. Le misure di mantenimento coprono l’unione degli intervalli attestati, senza duplicare sovrapposizioni. Risolvere le dipendenze necessarie in ordine topologico. Un ciclo nella parte richiesta impedisce la conclusione. Per confrontare livelli servono scala ordinata, rubrica, difficoltà e valutatore confrontabili. Tenere separata la variazione della pratica.
 
 <a id="c12-03"></a>
 
@@ -80,6 +84,8 @@ Il ritorno include `problem_rev, verified_candidates, rejected_reasons, unresolv
 5. Richiedere, se utile, almeno una soluzione con diversa conseguenza prioritaria. Se il generatore restituisce tre slittamenti dello stesso piano, una narrativa differente non crea nuove alternative. Il sistema può mostrare una scelta sola e dichiarare il limite.
 
 Nel [motore di ordinamento](../../../../apps/backend/src/dante/modules/intelligence/application/criteria.py) i costi arrivano già orientati e su scale definite dal proprietario. L’aggiunta di alternative non cambia le scale. Se l’intero gruppo soddisfa la prova di equivalenza di E2, tutti i costi sono esatti e identici e non esistono precedenze da calcolare a coppie. Mantenere l’ordine neutro con identificatore a parità di posizione. L’eventuale spareggio successivo richiede i [presupposti di C11-04](11-stime.md#c11-04).
+
+Per una o due dimensioni esatte nella stessa classe, ordinare per costo e ricostruire la dominanza dal minimo già incontrato sull’ultima dimensione. Vettori identici condividono il giudizio. Fondere le classi secondo l’ordine neutro fra alternative disponibili. Per più dimensioni o dati incerti resta il confronto generale. La ponderazione esplicita usa dimensioni distinte, scale e ancore fissate prima del confronto. Il punto di pareggio è ipotetico e non modifica i pesi. In revisione si confrontano solo viste autorizzate dello stesso problema e si conserva l’identità del piano adottato.
 
 **Sensibilità del caso guida.** Su A e B ipotizzare un costo aggiuntivo p, espresso in minuti equivalenti per serata occupata, e nessun altro criterio. I costi diventano 140 + p e 150. B vince per p > 10. Questa soglia aiuta a formulare «ti conviene tenere libera la sera anche se richiede una preparazione in più?». Non attribuire p alla persona. Se il weekend è prezioso il confronto deve includerlo esplicitamente. Una priorità assoluta della sera evita del tutto la conversione.
 

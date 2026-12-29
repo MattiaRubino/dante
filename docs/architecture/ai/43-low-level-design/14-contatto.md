@@ -23,6 +23,8 @@
 
 Una fonte corrente recuperata dopo un’interruzione può tornare utile per rispondere «è libero adesso?». Non ricostruisce tutti gli istanti in cui si era liberata. Se la persona chiede la prima apparizione assoluta, rifiutare quella garanzia o concordare prima dell’ammissione una variante osservabile.
 
+Il [controllo di continuità](../../../../apps/backend/src/dante/modules/intelligence/application/attention.py) ammette intervalli attestati per la stessa condizione e già noti. Un punto non copre il tratto fino alla lettura seguente. Un buco di un microsecondo impedisce di affermare la continuità. Il campionamento H05 non genera questi intervalli.
+
 <a id="c14-02"></a>
 
 ## C14-02 · Identità, revisione e novità
@@ -85,6 +87,8 @@ Per un obiettivo di decisione utile entro U riservare tempo di scelta e di esecu
 **Esempio su carta.** Occasione disponibile alle 09.20, scadenza 09.30, quattro minuti per decidere e uno per concludere. Per ottenere visibilità entro le 09.25 restano cinque minuti. Con ritardi massimi ipotetici sequenziali di 30, 40 e 20 secondi restano 210 secondi per la distanza fra letture, assumendo che tutti gli altri ritardi siano coperti. Un controllo ogni cinque minuti non soddisfa quel caso. Se il canale conferma solo la consegna al provider, neppure una cadenza più frequente garantisce la visibilità.
 
 Per una quiete che attraversa mezzanotte calcolare la prossima finestra ammessa nella zona della politica. Gestire l’ora saltata e quella ripetuta con il dominio. Se manca un’interpretazione certa, preferire non interrompere. Alla ripresa rivalutare lo stato. Non inviare arretrati divenuti inutili. Un avviso che richiede consegna durante un divieto già noto va chiarito all'accettazione.
+
+Nel [pannello locale](../../../../apps/backend/src/dante/modules/watches/suggestions.py) la scrittura può attendere anche dopo l’ultima lettura. Quando si registrano schede, rileggere orologio, autorità e fonti dopo la scrittura SQL prima del commit. Se la vista è scaduta o superata, annullare il lotto e restituire la vista senza schede. Alla visita seguente valutare di nuovo le opportunità. Per la prenotazione interna ripetere il controllo di ammissibilità dopo la scrittura. Applicare la quiete anche al primo istante consentito dopo concentrazione e limiti di frequenza. [Prova di contesa](../../../workstreams/44-implementation-plan/registro.md#criteri-vigenti).
 
 <a id="c14-05"></a>
 

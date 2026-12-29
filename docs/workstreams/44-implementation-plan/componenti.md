@@ -611,6 +611,8 @@ La [regia dei qualificatori](registro.md#preferenze-personali) conserva i ruoli 
 
 ## 19 · Stime, scelte e criteri · NEW
 
+[Criteri vigenti](registro.md#criteri-vigenti) · `I/application/goal_evaluation.py` valuta revisioni, autorità, dipendenze e misure sulla popolazione consegnata dal titolare. `criteria.py` ordina per classi, confronta pesi espliciti e ricalcola una vista dopo rettifica senza comandi. Gli ingressi di calendario in Home restano quelli ammessi.
+
 [H11](../../architecture/ai/43-low-level-design/profili-operativi.md#h11) · [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H25](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) · [B10](blocchi.md#b10) · [B11](blocchi.md#b11)
 
 **Perimetro** — `C/week.py describe/confirm, W/conversation.tsx, Temporal Session e Actual`
@@ -884,6 +886,8 @@ Dispatch esplicito, azioni autorizzate localmente. Un registro di famiglie Searc
 <a id="g28"></a>
 
 ## 28 · Iniziativa e attenzione · NEW
+
+[Prove di provenienza e termine](registro.md#criteri-vigenti) · `I/application/attention.py` separa dichiarazione e segnali dipendenti, campione e intervallo provato. `watches/opportunities.py` verifica la proiezione personale sui due temi. `watches/suggestions.py` verifica anche le ascendenze sulle ricevute del pannello. Dopo la scrittura ricontrollare il termine sia per la scheda sia per `watches/attention_budget.py`.
 
 [H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B12](blocchi.md#b12)
 
