@@ -455,7 +455,7 @@ class _Mixed:
 # A separator proposes a cut only. Neither its presence nor a verb inside a
 # title establishes a command. Both owners must consume their entire side.
 _JOIN = r"(?:e(?:\s+poi)?|and(?:\s+then)?)\s+"
-_SEPARATOR = re.compile(rf"[.;,]\s*(?:{_JOIN})?|(?<!\S){_JOIN}", re.I)
+_SEPARATOR = re.compile(rf"(?:[.;,]|\r?\n)\s*(?:{_JOIN})?|(?<!\S){_JOIN}", re.I)
 _CLAUSE = re.compile(r"[.;]\s+")
 _QUOTED = re.compile(r"""[\r\n?!«»“”"\u2018\x60]|(?:^|\s)'""")
 _REMEMBER = re.compile(r"^(?:ricorda(?:ti)?|remember)\b", re.I)
@@ -531,11 +531,19 @@ class PreferenceSplit:
         return forms.indirect_subject(self.choice.title)
 
 
+def _unsafe_split(text: str, *, independent_lines: bool) -> bool:
+    # Ignore complete line endings only for the negative quote check.
+    # All offsets and both owner parsers continue to use the original text.
+    if independent_lines:
+        text = text.replace("\r\n", " ").replace("\n", " ")
+    return bool(_QUOTED.search(text))
+
+
 def preference_splits(
-    text: str, *, require_directive: bool, has_parent: bool = False
+    text: str, *, require_directive: bool, has_parent: bool = False, independent_lines: bool = False
 ) -> Iterator[PreferenceSplit]:
     """The other owner must consume the entire remainder and rule out competing cuts."""
-    if _QUOTED.search(text):
+    if _unsafe_split(text, independent_lines=independent_lines):
         return
     body = text.strip().removesuffix(".").rstrip()
     predicate = forms.PREFERENCE_HINT.search(body) or re.search(r"\bvorrei\b", body, re.I)
@@ -556,6 +564,8 @@ def preference_splits(
         if not 0 < memo[1] - memo[0] <= 350 or other[1] <= other[0]:
             continue
         raw = body[slice(*memo)]
+        if "\n" in raw or "\r" in raw:
+            continue
         if require_directive and not _REMEMBER.match(raw):
             continue
         clause = _personal_clause(raw, offset + memo[0], has_parent=has_parent)
@@ -575,7 +585,7 @@ def interior_preference(
     text: str, accepts_prefix: Callable[[str], bool], *, has_parent: bool = False
 ) -> Iterator[PreferenceSplit]:
     """Only try the bounded neighborhood of a preference with independent acts on both sides."""
-    if _QUOTED.search(text):
+    if _unsafe_split(text, independent_lines=True):
         return
     predicate = forms.PREFERENCE_HINT.search(text) or re.search(r"\bvorrei\b", text, re.I)
     if not predicate:
@@ -589,7 +599,9 @@ def interior_preference(
             continue
         # The suffix must also be a complete declaration. A short correction
         # following the preference cannot silently reach across it.
-        for part in preference_splits(text[start:], require_directive=False, has_parent=has_parent):
+        for part in preference_splits(
+            text[start:], require_directive=False, has_parent=has_parent, independent_lines=True
+        ):
             if part.span[0] or part.span[1] > part.remainder[0]:
                 continue
             yield PreferenceSplit(

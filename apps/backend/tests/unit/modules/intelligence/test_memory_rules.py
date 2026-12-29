@@ -3245,3 +3245,75 @@ def test_interleaved_corrections_do_not_widen_a_subject_or_drop_a_restriction() 
     assert not habits.combined(
         ". ".join((first, "Per Carta preferisco 30 minuti", correction, last))
     )
+
+
+@pytest.mark.parametrize("separator", ["\n", "\r\n", ".\n", ";\r\n", "\n  \n\t"])
+@pytest.mark.parametrize("english", [True, False])
+def test_multiline_personal_groups_require_complete_original_spans(
+    separator: str, english: bool
+) -> None:
+    from itertools import permutations
+
+    verbs = (
+        ("mi alzo", "get up"),
+        ("mi sveglio", "wake up"),
+        ("faccio colazione", "have breakfast"),
+        ("pranzo", "have lunch"),
+        ("ceno", "have dinner"),
+        ("vado a letto", "go to bed"),
+    )
+    for it, en in verbs:
+        for day, italian in habits.WEEKDAYS.items():
+            first, last, preference = (
+                (
+                    f"Every {day} I {en} at 7:05 am",
+                    f"At home I {en} at 1:15 pm",
+                    "For Thread and Paper I prefer 42 minutes",
+                )
+                if english
+                else (
+                    f"Ogni {italian} {it} alle 7.05",
+                    f"A casa {it} alle 13:15",
+                    "Per Olio e Tela preferisco 42 minuti",
+                )
+            )
+            for order in permutations((first, last, preference)):
+                text = "  " + separator.join(order) + ". "
+                joint = habits.combined(text)
+                assert joint, text
+                part = joint.preference
+                assert text[slice(*part.span)] == preference
+                assert {row.condition: row.minute for row in joint.times.values} == {
+                    day: 425,
+                    "home": 795,
+                }
+                assert {text[row.start : row.end] for row in joint.times.items} == {first, last}
+                for field in part.anchors:
+                    assert text[field.start : field.start + len(field.literal)] == field.literal
+
+
+def test_multiline_personal_groups_never_join_fragments_or_change_calendar_authority() -> None:
+    times = "In ufficio pranzo alle 13"
+    preference = "Per Vetro preferisco 39 minuti"
+    for extra in (
+        "se posso",
+        "Faccio un esempio",
+        "«A casa pranzo alle 13»",
+        "non salvare questo",
+        "Anzi alle 14",
+        "Questa è una citazione",
+    ):
+        assert not habits.combined("\n".join((times, preference, extra)))
+    for split in (
+        "Per Vetro\npreferisco 39 minuti",
+        "Per Vetro preferisco\n39 minuti",
+        "Per Vetro\rpreferisco 39 minuti",
+    ):
+        assert not habits.combined(times + "\n" + split)
+    assert not habits.combined("In ufficio pranzo\nalle 13\n" + preference)
+    assert not habits.combined(times + "\nPer la stessa attività preferisco 39 minuti")
+    assert not paired(
+        "Move Mosaic tomorrow at 9\nRemember that for Design I prefer 45 minutes",
+        START,
+        "Europe/Rome",
+    )

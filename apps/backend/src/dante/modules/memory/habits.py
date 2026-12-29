@@ -173,7 +173,9 @@ def combined(text: str, *, has_parent: bool = False) -> Combined | None:
     if not contains_time_claim(text):
         return None
     found = None
-    for pref in preference_splits(text, require_directive=False, has_parent=has_parent):
+    for pref in preference_splits(
+        text, require_directive=False, has_parent=has_parent, independent_lines=True
+    ):
         start, end = pref.remainder
         times = bundle(text[start:end])
         if not times:
@@ -227,7 +229,7 @@ def combined(text: str, *, has_parent: bool = False) -> Combined | None:
 # Keep clock punctuation, introductory commas and the explicit home exception.
 # Offsets always refer to the unnormalized message.
 _JOIN = re.compile(
-    r"(?P<sentence>[;!\n]|\.(?!\d))\s*|"
+    r"(?P<sentence>[;!]|\r?\n|\.(?!\d))\s*|"
     r"(?P<comma>,)(?!\s*(?:a casa dipende|at home it depends)\b)\s*(?:(?:e|and)\s+)?|"
     r"\b(?:e|and)\s+",
     re.I,
@@ -260,7 +262,7 @@ def _positions(items: tuple[Clause, ...]) -> dict[tuple[Habit, Situation], int |
     return positions
 
 
-_SENTENCE = re.compile(r"[;!\n]|\.(?!\d)")
+_SENTENCE = re.compile(r"[;!]|\r?\n|\.(?!\d)")
 
 
 def _collect(text: str, cues: list[re.Match[str]]) -> tuple[Bundle, list[int]] | None:

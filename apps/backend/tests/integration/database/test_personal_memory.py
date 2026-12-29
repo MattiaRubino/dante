@@ -13542,3 +13542,55 @@ async def test_interleaved_corrections_preserve_mixed_receipt_and_retraction(
     restored = await view(s, at=datetime.now(UTC))
     assert restored.entries == before.entries
     assert not restored.declarations or not restored.declarations.items
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_multiline_personal_groups_share_one_revision_and_respect_veto(
+    scene: Scenario, language: Literal["it", "en"]
+) -> None:
+    s = scene
+    chat = uuid7()
+    target = activity(s, "Rilegatura")
+    parent = await _save_time(s, "Per Rilegatura preferisco 47 minuti", chat)
+    before = await view(s, at=datetime.now(UTC))
+    text = (
+        "In ufficio pranzo alle 13, anzi alle 12\r\nPer la stessa attività preferisco 39 minuti\r\nOgni sabato mi alzo alle 8"
+        if language == "it"
+        else "At the office I have lunch at 1 pm, actually at noon\nFor the same activity I prefer 39 minutes\nEvery Saturday I get up at 8 am"
+    )
+    query = ChatSend(
+        id=chat, request=uuid7(), head=parent, parent=parent, question=text, language=language
+    )
+    tip = None
+    for _ in range(2):
+        async with s.factory.begin() as db:
+            response, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+            assert job is None
+            assert not response.timeline_changed
+            assert response.turn
+            assert not tip or tip == response.turn
+            tip = response.turn
+            row = await db.get(Turn, tip)
+            assert row
+            assert row.question == text
+            assert row.charge == row.reserved == 0
+        saved = await view(s, at=datetime.now(UTC))
+        assert saved.generation == before.generation + 1
+        (entry,) = saved.entries
+        assert entry.target == target
+        assert entry.fields[0].minutes == 39
+        assert saved.declarations
+        assert sorted((h.condition, h.minute) for h in saved.declarations.items) == [
+            ("office", 720),
+            ("saturday", 480),
+        ]
+    await _save_time(s, "Anzi, non salvare questo", chat, tip)
+    restored = await view(s, at=datetime.now(UTC))
+    assert restored.entries == before.entries
+    assert not restored.declarations or not restored.declarations.items
+    veto = "Non salvare questo" if language == "it" else "Do not save this"
+    explicit = text.replace("la stessa attività", "Rilegatura").replace(
+        "the same activity", "Rilegatura"
+    )
+    await _save_time(s, explicit + "\n" + veto, uuid7())
+    assert await view(s, at=datetime.now(UTC)) == restored
