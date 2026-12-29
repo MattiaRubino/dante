@@ -400,6 +400,9 @@ Registro SearchFamilyRegistry, garanzie e controllo di eleggibilità. Ricerca co
 
 Per la [lettura congiunta](registro.md#letture-perimetro), `integrations/availability.py` collega piano H08, lettura H17 e decisione circoscritta sulla fascia. Non abilita connettori remoti. In `C/adaptation.py` la stima descrittiva rivalida la concessione e la popolazione prima di consultare le registrazioni. La consegna richiede una nuova lettura.
 
+[Passaggio H10 a H08](registro.md#letture-h10) · [Piano per fonte](../../../apps/backend/src/dante/modules/intelligence/application/proof_plan.py) e [lettura mensile](../../../apps/backend/src/dante/modules/chat/session_proof.py). Verificare insieme `facts.answer`, `monthly_goal.project` e `recording_plan.recompute_month`. Il ricalcolo non concede facoltà di modifica.
+
+
 **Intervento** — Registrare solo fonti ammesse, conservare identità e garanzie delle famiglie, paginazione e risoluzione proprietaria. Integrare nel piano di prova senza attribuire facoltà di comando.
 
 **Dati e dipendenze** — 09, 11 e 17. Riferimenti stabili. Nessuna copia di testi privati in un nuovo catalogo per default.
@@ -416,7 +419,7 @@ Per la [lettura congiunta](registro.md#letture-perimetro), `integrations/availab
 
 **Perimetro** — `I/contracts/retrieval.py, I/application/conversation.py, tooling/ai_lab/retrieval.py`
 
-Porte, ranking di conversazione ed esperimenti. Non emerge un ciclo applicativo di indicizzazione personale con ritiro e riproducibilità.
+[Ricerca privata e ripristino](registro.md#letture-h10) · Il GIN di PostgreSQL è mantenuto dal titolare, con verifica della generazione nella copia isolata. La selezione per codici usa anche la descrizione prima del limite. Il laboratorio prova la fusione per origine, versione e passaggio. Restano esclusi indici personali esterni e ricerca vettoriale in Home.
 
 **Intervento** — Ricerca esatta e testuale, chiusura delle dipendenze, stato dell’indice per sorgente, generazione, cancellazione e ricostruzione verificabile. Vettori solo nel confronto B se scatta il criterio.
 

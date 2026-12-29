@@ -47,6 +47,11 @@ Il piano completo aggiunge autorizzazione, termine e budget del server. Se la ve
 
 Per il pianificatore a sedute, intersecare i limiti di minuti attivi e l'eventuale conteggio esatto con i vincoli del problema. Rispettare la preparazione minima più lunga. Conservare i vincoli sulle date, gli impegni protetti e i tetti di carico. Solo i minuti attivi verificati riducono il residuo. Legare la proposta alla decisione, all'edizione, alle letture e alle clausole applicate. Verificarle nuovamente prima della consegna, anche a orari invariati. In una raccolta privata, copie discordanti della stessa occasione non permettono di scavalcare l'adozione. Nessuna autorizzazione di scrittura deriva da queste letture.
 
+**[Piano degli aggregati del titolare](../../../../apps/backend/src/dante/modules/intelligence/application/proof_plan.py).** Il piano riceve un permesso ricostruito dal servizio. Lega ogni bisogno obbligatorio H08 a una strategia, alla finestra, alla fonte, alla revisione e all'attestazione che identifica il predicato con le sue dipendenze. Ogni bisogno deve essere soddisfatto. Le alternative sono implementazioni che il titolare ha dichiarato equivalenti per quello stesso bisogno. Cambiare soltanto il contratto di lettura. Non sostituire un titolare mancante con un altro. Un identificativo di lettura locale vale solo entro la transazione che la protegge.
+
+Un aggregato deterministico richiede un valore verificato per metrica, unità e forma. Applicare la negazione soltanto a un predicato booleano chiuso. Per la sola esistenza con copertura parziale accettare un testimone positivo verificato. Per un universo campionato mantenere il criterio anche nell'esito H08 e degradare la garanzia rispetto alla popolazione. Una lettura storica richiede il tempo di conoscenza e un risultato storico del titolare. Questo contratto interno non abilita richieste storiche in Home.
+
+
 <a id="c10-02"></a>
 
 ## C10-02 · Traduzione verso le fonti e chiusura
@@ -69,6 +74,11 @@ Confrontare le autorizzazioni e le garanzie tipizzate prima di accorpare consegn
 | SAMPLED | Ammesso per domanda sul campione. Dichiarare criterio di campionamento e limiti. Nessuna stima della popolazione senza metodo adatto. |
 | Fonte esaurita con zero risultati, diritti e copertura verificati | Assenza delimitabile per quello specifico predicato. |
 
+**Rilettura degli aggregati.** Controllare nuovamente l'intero piano prima di ogni tentativo e alla consegna. A fronte di `UNSUPPORTED` consumare la successiva capacità equivalente. Per `SOURCE_UNAVAILABLE` ammettere al massimo una ripetizione autorizzata per fonte entro il credito condiviso. Scadenza, chiamate, byte, costo e affinamenti limitano l'insieme dei tentativi, preservando la riserva della risposta. Una risposta estranea, un divieto, un perimetro non pronto o una versione cambiata non forniscono un totale utilizzabile.
+
+[Sessioni](../../../../apps/backend/src/dante/modules/chat/session_proof.py) · Temporal aggrega una sola volta le sessioni personali per intervallo. Dal medesimo risultato verificare tempo attivo, sessioni concluse e sessioni aperte escluse. Rileggere alla riapertura e alla revisione del piano. In caso di perdita di una misura omettere il totale e le proposte dipendenti. La fonte resta protetta dalle verifiche di pubblicazione di Home. Le letture circoscritte ad attività o routine conservano il loro produttore dedicato.
+
+
 <a id="c10-03"></a>
 
 ## C10-03 · Ricerca libera riproducibile
@@ -81,6 +91,9 @@ Conservare nel lavoro il testo ammesso e un oggetto separato per i vincoli. Una 
 - **R2.** Stesso corpus e permessi per i rami. Vietare confronto fra vettori prodotti con dimensioni, normalizzazioni o modelli incompatibili. La distanza esatta riguarda la metrica del modello. Il risultato rimane un candidato. Se un filtro solo successivo mette a rischio la separazione fra persone, prepartizionare o usare ricerca esatta sul sottoinsieme ammesso. Aumentare k non sana l’isolamento.
 - **Fusione proposta.** Raggruppare per origine, versione e unità citabile. Nello stesso ramo conta una sola posizione per gruppo. Per ogni ramo disponibile sommare `w_b / (c + rank_b)` con ranghi da 1, pesi non negativi e c positivo versionati. Un assente contribuisce zero. A parità ordinare per riferimento stabile. Non confrontare il valore assoluto tra query. Un ramo assente per guasto conserva il relativo limite. Evitare che dieci riscritture dello stesso ramo aumentino il suo peso.
 - **R3.** Prima del taglio finale ampliare i gruppi per rettifiche, intestazioni, note e sostituzioni obbligatorie tramite relazioni autorizzate. Una rettifica non compete col testo che corregge. Con gruppi troppo grandi rileggere una proiezione esatta o astenersi. Il riordinatore può ordinare gruppi ammissibili. Non può riabilitare materiale escluso. Ripetere i controlli al confine di H08.
+
+**Selezione privata e laboratorio.** Con codici obbligatori, l'[adattatore](../../../../apps/backend/src/dante/modules/chat/retrieval.py) verifica tutti i codici interi, poi ordina per i termini descrittivi prima di troncare la lista. In assenza di termini descrittivi prevalgono prossimità nel ramo e riferimento stabile. Il [confronto offline](../../../../apps/backend/tooling/ai_lab/retrieval.py) considera la migliore posizione distinta per ramo, verifica perimetro, versione, domanda e permesso, riunisce le dipendenze e tiene traccia dei rami mancanti. La fusione e i vettori restano fuori dal percorso attivo.
+
 
 <a id="c10-04"></a>
 
@@ -103,6 +116,9 @@ compose only independently supported clauses for the target
 
 L’esito alimenta C08-04. READY richiede tutti i bisogni pertinenti. PARTIAL_WITH_DECLARED_LIMITATION è consentito per la conclusione ridotta che resta utile e ammessa. NEEDS_ACQUISITION richiede una fonte o una revisione nuova ancora leggibile. Una lacuna di sistema non va attribuita alla persona. Prima di mostrare una citazione controllare ancora accesso, localizzatore e corrispondenza del passaggio. Citare il titolare del dato e, per calcoli, mostrare il criterio pertinente. Non esporre percorsi interni o dettagli di fonti escluse.
 
+**Fonti di pari autorità.** Per le adozioni concorrenti e le scadenze ogni titolare deve fornire le proprie condizioni vigenti con i riferimenti di rettifica e sostituzione. L'esaurimento di una fonte vuota non prova il suo assenso. Le date incompatibili impediscono di concludere il fatto. Solo il percorso di confronto autorizzato può leggerle per spiegare la divergenza.
+
+
 <a id="c10-05"></a>
 
 ## C10-05 · Ciclo di vita dell’indice
@@ -119,6 +135,9 @@ In PostgreSQL l’indice GIN della chat è una via di accesso alla tabella propr
 | Smaltimento | Ritirare segmenti, vettori, cache e lavori pendenti secondo C09-16/17. Una ricevuta di invalidazione logica non certifica la pulizia fisica. Dopo restore bloccare la lettura finché le esclusioni non sono riallineate. |
 
 Una modifica che aggiunge un nuovo oggetto può lasciare intatti tutti gli ID già recuperati. Per assenza, conteggio e disponibilità serve anche la validità dell'insieme, per esempio revisione di intervallo mantenuta da tutti gli scrittori. Invalidare la cache per quella dipendenza. Una chiave di cache comprende comunque partizione autorizzativa, scopo, query, versione e garanzia. Se la freschezza è ignota, evitare l’uso certificante.
+
+**Profilo di ripristino PostgreSQL.** Nella copia isolata la verifica finale di ramo controlla definizione, predicato, tabella e stato del GIN della migrazione 216. Confrontare anche OID e file fisico prima e dopo l'attestazione indipendente. Se la generazione cambia, ripetere la verifica sul nuovo stato prima di consentire l'uso. Non trattenere blocchi SQL durante l'attesa. Il controllo locale non autorizza la riapertura dell'ambiente.
+
 
 <a id="c10-06"></a>
 
