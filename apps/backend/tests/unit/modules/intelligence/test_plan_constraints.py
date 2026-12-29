@@ -576,3 +576,35 @@ def test_weekly_compilation_cannot_weaken_a_clause_even_if_a_solution_survives()
             verified_options(changed, (candidate,), uuid7(), 1)
         with pytest.raises(ProtectedPlanError):
             commands(changed, candidate)
+
+
+def test_unproven_civil_inputs_never_change_a_weekly_proposal() -> None:
+    req = parse("Plan from tomorrow for 2 days from 9 to 12: Lab 30 minutes", date(2027, 1, 1))
+    for job in (
+        ws.Job(30, forbidden=((1080, 1440),)),
+        ws.Job(30, preferred_starts=(None, (360, 720))),
+    ):
+        model = ws.Week((ws.Day(req.window),) * 2, (job,))
+        snap = Snapshot(req, model, "base", None)
+        feasible = ws.audit(model, (540,))
+        with pytest.raises(ValueError, match="clause"):
+            verified_options(snap, (feasible,), uuid7(), 1)
+        with pytest.raises(ProtectedPlanError):
+            commands(snap, feasible)
+
+
+def test_weekly_move_requires_the_whole_original_placement() -> None:
+    req = parse(
+        "Plan from tomorrow for 2 days from 9 to 16: move Studio on 2027-01-02", date(2027, 1, 1)
+    )
+    job = ws.Job(45, original=600)
+    week = ws.Week((ws.Day(req.window),) * 2, (job,))
+    schedule = uuid7()
+    snap = Snapshot(req, week, "base", schedule, inventory=((schedule, uuid7(), 0, 600, 645),))
+    candidate = ws.audit(week, (700,))
+    assert len(commands(snap, candidate)) == 1
+    for altered in (replace(job, original=601), replace(job, minutes=44)):
+        model = replace(week, jobs=(altered,))
+        other = replace(snap, week=model)
+        with pytest.raises(ProtectedPlanError):
+            commands(other, ws.audit(model, (700,)))

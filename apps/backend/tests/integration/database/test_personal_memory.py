@@ -13838,3 +13838,128 @@ async def test_quarantined_branch_requires_stable_search_generation(
             await check()
         rotate = False
         assert await check() == tip
+
+
+async def test_weekly_source_reads_are_bounded_and_each_derived_clause_is_checked(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat import week
+    from dante.modules.chat.change_basis import Run
+    from dante.modules.intelligence.application.week_intent import parse
+    from dante.modules.temporal import week_solver as ws
+    from dante.modules.temporal.personal_plan import ProtectedPlanError
+
+    now = datetime.now(UTC)
+    rev = None
+    titles = ["Straße", "Cafe\u0301", *("Studio" + i for i in "ABCDEFGH")]
+    for i, title in enumerate(titles):
+        change = edit(
+            activity(scene, title),
+            rev,
+            duration(12 + i),
+            FieldChange(weekly=False, dimension="period", operation="SET", period="morning"),
+        )
+        rev = (await issue(scene, change, now)).applied
+    question = "Organizza il 2090-03-07 dalle 9 alle 18: " + ", ".join(
+        ["STRASSE", "Café", *titles[2:]]
+    )
+    request = parse(question, now.date())
+    queries: list[str] = []
+
+    def track(_connection: object, _cursor: object, statement: str, *args: object) -> None:
+        if (
+            "activity_intention" in statement and "casefold" in statement
+        ) or "activity_preference" in statement:
+            queries.append(statement)
+
+    async with scene.factory.begin() as db, db.begin_nested():
+        run = await Run.bind(db, scene.ctx, now, True)
+        conn = (await db.connection()).sync_connection
+        orm_event.listen(conn, "before_cursor_execute", track)
+        try:
+            snap = await week.snapshot(run, request)
+        finally:
+            orm_event.remove(conn, "before_cursor_execute", track)
+    jobs = snap.week.jobs
+    assert [j.minutes for j in jobs] == list(range(12, 22))
+    assert all(j.preferred_starts == ((360, 720),) for j in jobs)
+    starts = tuple(540 + 30 * i for i in range(10))
+    option = ws.audit(snap.week, starts)
+    assert len(week.commands(snap, option)) == 10
+    assert len(queries) == 2
+
+    for other in (
+        replace(jobs[0], minutes=17),
+        replace(jobs[0], preferred_starts=()),
+        replace(jobs[0], forbidden=((1080, 1440),)),
+        jobs[1],
+    ):
+        model = replace(snap.week, jobs=(other, *jobs[1:]))
+        candidate = ws.audit(model, starts)
+        altered = replace(snap, week=model)
+        with pytest.raises(ValueError, match="clause"):
+            week.verified_options(altered, (candidate,), uuid7(), 1)
+        with pytest.raises(ProtectedPlanError):
+            week.commands(altered, candidate)
+
+
+async def test_weekly_source_open_dimensions_and_ambiguous_restrictions(scene: Scenario) -> None:
+    from dante.modules.chat import week
+    from dante.modules.chat.change_basis import Run
+    from dante.modules.chat.timeline_checks import RefusalError
+    from dante.modules.intelligence.application.week_intent import parse
+
+    title = "Ceramica"
+    ref = activity(scene, title)
+    now = datetime.now(UTC)
+    await issue(
+        scene,
+        edit(
+            ref,
+            None,
+            duration(24),
+            FieldChange(weekly=False, dimension="period", operation="SET", period="morning"),
+        ),
+        now,
+    )
+    await _save_time(scene, "Per Ceramica mai la sera", uuid7())
+
+    async def read(items: str) -> week.Snapshot:
+        at = datetime.now(UTC)
+        request = parse("Plan from 2090-03-07 for 2 days from 9 to 20: " + items, at.date())
+        async with scene.factory.begin() as db, db.begin_nested():
+            return await week.snapshot(await Run.bind(db, scene.ctx, at, True), request)
+
+    snap = await read(
+        "Ceramica, CERAMICA 40 minutes prefer 13-16, event Ceramica 50 minutes, Ceramica 60 minutes"
+    )
+    first, explicit, event, duration_only = snap.week.jobs
+    assert (first.minutes, explicit.minutes, event.minutes, duration_only.minutes) == (
+        24,
+        40,
+        50,
+        60,
+    )
+    assert first.preferred_starts == duration_only.preferred_starts == ((360, 720),) * 2
+    assert not explicit.preferred_starts
+    assert explicit.prefer == (780, 960)
+    assert not event.preferred_starts
+    assert not event.forbidden
+    for job in (first, explicit, duration_only):
+        assert job.forbidden == ((1080, 1440),)
+    assert [rule.position for rule in snap.civil] == [0, 1, 3]
+    assert len(snap.civil[1].fields) == 1
+    assert len(snap.civil[0].fields) == 3
+    assert len(snap.civil[2].fields) == 2
+    for alias in ("CERAMICA", "ceramica", "CeRamica"):
+        activity(scene, alias)
+    with pytest.raises(RefusalError):
+        await read("Ceramica 31 minutes")
+    with pytest.raises(RefusalError):
+        await read("CERAMICA")
+    assert not (await read("event Ceramica 25 minutes")).civil
+    for alias in ("Tessitura", "TESSITURA", "tessitura"):
+        activity(scene, alias)
+    assert not (await read("Tessitura 32 minutes")).civil
+    with pytest.raises(RefusalError):
+        await read("Tessitura")

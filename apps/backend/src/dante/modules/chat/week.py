@@ -27,12 +27,10 @@ from dante.modules.temporal import week_solver as ws
 from dante.modules.temporal.availability_guard import Root, lock_roots, read_root
 from dante.modules.temporal.execution_window import recorded_sessions
 from dante.modules.temporal.occurrence import OccurrenceApplication
-from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
 from dante.platform.database.mappings.chat import ActivityPreferenceRow, ChatTurnRow
-from dante.platform.database.titles import title_expression
 from dante.platform.time import local_day_utc_bounds, resolve_local_time
 from dante.platform.titles import title_key
 
@@ -99,6 +97,24 @@ class DisplayedOption:
     option: UUID
 
 
+@dataclass(frozen=True, slots=True)
+class CivilClause:
+    """Inputs from the authorized source, independent of the compiled Job."""
+
+    position: int
+    subject: UUID
+    minutes: int | None
+    forbidden: tuple[ws.Span, ...]
+    preferred: tuple[ws.Span | None, ...]
+    fields: tuple[str, ...]
+
+    def fingerprint(self) -> str:
+        # Keep the existing week/v2 wire identity, including list spellings.
+        return repr(
+            (self.position, self.subject, self.forbidden, list(self.preferred), list(self.fields))
+        )
+
+
 @dataclass(frozen=True)
 class Snapshot:
     request: Request
@@ -109,6 +125,7 @@ class Snapshot:
     instance: personal_plan.Source | None = None
     floor: int = 0
     inventory: tuple[tuple[UUID, UUID, int, int, int], ...] = ()
+    civil: tuple[CivilClause, ...] = ()
 
 
 def clock(n: int) -> str:
@@ -125,69 +142,64 @@ def _duration_required() -> RefusalError:
 async def _civil_rules(
     run: Run,
     request: Request,
-    jobs: list[ws.Job],
     sources: dict[int, UUID],
     instance: personal_plan.Source | None,
-) -> list[str]:
+) -> tuple[CivilClause, ...]:
     """Bind each move by identity. A new task can use only an unambiguous active title."""
     owner = await run.db.get(Owner, run.ctx.principal.account_ref, populate_existing=True)
     if owner is None or owner.self_person_ref != run.actor:
         raise personal_plan.ProtectedPlanError
-    evidence: list[str] = []
+    matches = await targets.planning_subjects(
+        run.db,
+        owner.account_ref,
+        run.actor,
+        {
+            i: item.title
+            for i, item in enumerate(request.items)
+            if not item.event and i not in sources
+        },
+    )
+    bound: dict[int, tuple[UUID, bool, bool]] = {}
+    groups: dict[tuple[bool, bool], set[UUID]] = {}
     for i, item in enumerate(request.items):
         if item.event:
             continue
-        candidates = (
-            [sources[i]]
-            if i in sources
-            else list(
-                await run.db.scalars(
-                    select(Activity.activity_ref)
-                    .where(
-                        Activity.self_person_ref == run.actor,
-                        Activity.retired_at.is_(None),
-                        title_expression(Activity.title) == title_expression(item.title),
-                    )
-                    .limit(2)
-                )
-            )
-        )
+        subject, banned = matches.get(i, (sources.get(i), False))
         use_duration = not item.source and not item.minutes
-        if use_duration and (len(candidates) != 1 or owner.memory_paused):
+        if use_duration and (subject is None or owner.memory_paused):
             raise _duration_required()
-        if not candidates:
-            continue
-        if len(candidates) > 1:
-            # A namesake must never transfer preferences. Check every possible
-            # target for a restriction before treating the job as new.
-            if not await run.db.scalar(
-                select(ActivityPreferenceRow.field_ref)
-                .join(Activity, Activity.activity_ref == ActivityPreferenceRow.target_ref)
-                .where(
-                    Activity.self_person_ref == run.actor,
-                    Activity.retired_at.is_(None),
-                    title_expression(Activity.title) == title_expression(item.title),
-                    ActivityPreferenceRow.account_ref == owner.account_ref,
-                    ActivityPreferenceRow.self_person_ref == run.actor,
-                    ActivityPreferenceRow.disposition == "EXCLUDE",
+        if subject is None:
+            if banned:
+                raise RefusalError(
+                    "Ci sono più attività con questo titolo. Specifica un\u2019attività univoca.",
+                    "Several activities have this title. Specify a unique activity.",
                 )
-                .limit(1)
-            ):
-                continue
-            raise RefusalError(
-                "Ci sono più attività con questo titolo. Specifica un\u2019attività univoca.",
-                "Several activities have this title. Specify a unique activity.",
+            continue
+        use_start = not item.prefer and not owner.memory_paused
+        bound[i] = subject, use_duration, use_start
+        groups.setdefault((use_duration, use_start), set()).add(subject)
+
+    # A repeated subject can be requested with different open dimensions.
+    # Batch only equal permissions. Explicit choices must never inherit fields.
+    inputs: dict[tuple[bool, bool], dict[targets.Key, list[ActivityPreferenceRow]]] = {}
+    for (duration, start_open), refs in groups.items():
+        inputs[duration, start_open] = targets.by_subject(
+            await targets.activity_fields(
+                run.db,
+                owner.account_ref,
+                run.actor,
+                refs,
+                run.now,
+                open_duration=duration,
+                open_start=start_open,
+                planning=True,
             )
-        rules = await targets.activity_fields(
-            run.db,
-            owner.account_ref,
-            run.actor,
-            set(candidates),
-            run.now,
-            open_duration=use_duration,
-            open_start=not item.prefer and not owner.memory_paused,
-            planning=True,
         )
+    evidence: list[CivilClause] = []
+    for i, (subject, use_duration, use_start) in bound.items():
+        item = request.items[i]
+        rules = inputs[use_duration, use_start].get((subject, None), [])
+        minutes: int | None = None
         if use_duration:
             # One job has one duration. A horizon with different applicable
             # values cannot be resolved by sampling just its first morning.
@@ -205,7 +217,6 @@ async def _civil_rules(
                     )
             if len(durations) != 1 or not (minutes := durations.pop()) or minutes >= ws.DAY:
                 raise _duration_required()
-            jobs[i] = replace(jobs[i], minutes=minutes)
         series_rules = []
         if item.single_instance and not item.prefer and not owner.memory_paused:
             if not instance or not instance.occurrence or sources.get(i) != instance.activity:
@@ -249,23 +260,23 @@ async def _civil_rules(
                     )
                 )
         if forbidden or any(preferred) or use_duration:
-            jobs[i] = replace(jobs[i], forbidden=forbidden, preferred_starts=tuple(preferred))
             evidence.append(
-                repr(
-                    (
-                        i,
-                        candidates[0],
-                        forbidden,
-                        preferred,
+                CivilClause(
+                    i,
+                    subject,
+                    minutes,
+                    forbidden,
+                    tuple(preferred),
+                    tuple(
                         sorted(
                             str(r.field_ref)
                             for r in (*rules, *series_rules)
                             if use_duration or r.dimension != "minutes"
-                        ),
-                    )
+                        )
+                    ),
                 )
             )
-    return evidence
+    return tuple(evidence)
 
 
 async def snapshot(run: Run, request: Request) -> Snapshot:
@@ -371,8 +382,17 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
         )
         for item in request.items
     ]
-    if proof := await _civil_rules(run, request, jobs, sources, instance):
-        evidence.append(proof)
+    civil = await _civil_rules(run, request, sources, instance)
+    if civil:
+        evidence.append([rule.fingerprint() for rule in civil])
+    for rule in civil:
+        job = jobs[rule.position]
+        jobs[rule.position] = replace(
+            job,
+            minutes=rule.minutes or job.minutes,
+            forbidden=rule.forbidden,
+            preferred_starts=rule.preferred,
+        )
     week = ws.Week(
         tuple(days),
         tuple(jobs),
@@ -401,7 +421,9 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
         conditional = ("week/conditional-v1", request.protected_move, stamp, week, release)
         basis = ("week/instance-v1", conditional, instance) if instance else conditional
         stamp = sha256(repr(basis).encode()).hexdigest()
-    snap = Snapshot(request, week, stamp, release, root, instance, floor, tuple(sorted(inventory)))
+    snap = Snapshot(
+        request, week, stamp, release, root, instance, floor, tuple(sorted(inventory)), civil
+    )
     require(_clauses(snap))
     return snap
 
@@ -422,11 +444,20 @@ def _clauses(snap: Snapshot) -> bool:
     ):
         return False
     occupied: list[list[ws.Span]] = [[] for _ in week.days]
+    original: tuple[int, int] | None = None
     for schedule, _, offset, left, right in snap.inventory:
         if not 0 <= offset < request.days:
             return False
         if schedule != snap.release:
             occupied[offset].append((left, right))
+        elif original is not None:
+            return False
+        else:
+            original = offset * ws.DAY + left, right - left
+    if (original is None) != (snap.release is None) or sum(
+        item.source is not None for item in request.items
+    ) != int(original is not None):
+        return False
     for d, day in enumerate(week.days):
         if tuple(sorted(occupied[d])) != day.occupied:
             return False
@@ -435,7 +466,31 @@ def _clauses(snap: Snapshot) -> bool:
             lo = max(lo, snap.floor)
         if day.window != (lo, hi) or day.focus_used:
             return False
-    for item, job in zip(request.items, week.jobs, strict=True):
+    civil = {rule.position: rule for rule in snap.civil}
+    if len(civil) != len(snap.civil) or any(
+        type(i) is not int or not 0 <= i < len(week.jobs) for i in civil
+    ):
+        return False
+    for i, (item, job) in enumerate(zip(request.items, week.jobs, strict=True)):
+        rule = civil.get(i)
+        if (
+            (
+                rule is not None
+                and (
+                    item.event
+                    or not rule.fields
+                    or (
+                        item.single_instance
+                        and (snap.instance is None or rule.subject != snap.instance.activity)
+                    )
+                )
+            )
+            or job.forbidden != (rule.forbidden if rule else ())
+            or job.preferred_starts != (rule.preferred if rule else ())
+            or (rule.minutes if rule else None)
+            != (job.minutes if not item.minutes and not item.source else None)
+        ):
+            return False
         if (
             item.optional != job.priority
             or item.only != job.only
@@ -449,6 +504,7 @@ def _clauses(snap: Snapshot) -> bool:
             return False
         if item.source is not None and (
             job.original is None
+            or original != (job.original, job.minutes)
             or request.first + timedelta(days=job.original // ws.DAY) != item.source
         ):
             return False
@@ -485,7 +541,12 @@ async def protect_space(run: Run, snap: Snapshot) -> availability.Basis:
         first = left // minute
         last = -(-right // minute)
         if block.schedule == snap.release:
-            job = unique([j for j in snap.week.jobs if j.original is not None])
+            index, job = unique(
+                [(i, j) for i, j in enumerate(snap.week.jobs) if j.original is not None]
+            )
+            require(
+                all(rule.subject == block.subject for rule in snap.civil if rule.position == index)
+            )
             require(
                 first == job.original
                 and last - first == job.minutes
@@ -903,6 +964,7 @@ async def preview(
     require(await read_root(run.db, run.actor) == snap.root)
     preview_calendar = None
     if result.status in {"optimal", "impossible"}:
+        require(_clauses(snap))
         preview_calendar = await protect_space(run, snap)
         if monotonic() >= deadline:
             return run.say(

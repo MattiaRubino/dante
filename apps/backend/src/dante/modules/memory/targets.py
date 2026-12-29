@@ -4,7 +4,21 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, or_, select, text
+from sqlalchemy import (
+    ColumnElement,
+    Integer,
+    Select,
+    Text,
+    case,
+    func,
+    or_,
+    select,
+    text,
+    values,
+)
+from sqlalchemy import (
+    column as sql_column,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased, load_only
 
@@ -116,6 +130,47 @@ async def versions(
         },
     )
     return tuple((row.ref, row.material_state_ref) for row in rows)
+
+
+async def planning_subjects(
+    db: AsyncSession, account: UUID, person: UUID, titles: dict[int, str]
+) -> dict[int, tuple[UUID | None, bool]]:
+    """One result per matched input. Never pick an arbitrary namesake.
+
+    The query returns an identity only for a singleton. An ambiguous match
+    exposes only whether any matching subject has a planning restriction.
+    """
+    if not titles:
+        return {}
+    requested = values(
+        sql_column("position", Integer), sql_column("title", Text), name="requested"
+    ).data(list(titles.items()))
+    restricted = (
+        select(Rule.field_ref)
+        .where(
+            Rule.account_ref == account,
+            Rule.self_person_ref == person,
+            Rule.target_ref == Activity.activity_ref,
+            Rule.disposition == "EXCLUDE",
+        )
+        .correlate(Activity)
+        .exists()
+    )
+    statement = (
+        select(
+            requested.c.position,
+            case((func.count() == 1, func.min(Activity.activity_ref.cast(Text)))),
+            case((func.count() > 1, func.bool_or(restricted)), else_=False),
+        )
+        .select_from(requested)
+        .join(Activity, title_expression(Activity.title) == title_expression(requested.c.title))
+        .where(Activity.self_person_ref == person, Activity.retired_at.is_(None))
+        .group_by(requested.c.position)
+    )
+    return {
+        i: (UUID(ref) if ref is not None else None, bool(banned))
+        for i, ref, banned in await db.execute(statement)
+    }
 
 
 async def activities(db: AsyncSession, person: UUID, title: str) -> list[Activity]:
