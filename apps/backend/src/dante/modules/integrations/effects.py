@@ -1,8 +1,11 @@
 """One possible exposure per command. Poll and callback converge on the same row."""
 
+from dataclasses import replace
 from datetime import timedelta
 from typing import Literal
 from uuid import UUID, uuid7
+
+from pydantic import Field, ValidationError
 
 from dante.modules.intelligence.application.connector_boundary import (
     MissingCapabilityError,
@@ -18,6 +21,7 @@ from dante.modules.intelligence.contracts.connector import (
     Record,
     Window,
 )
+from dante.modules.intelligence.ports.connector import PermanentFormatError
 from dante.modules.watches.authority import WorkError
 
 from .journal import Hub, Transaction, decode
@@ -50,6 +54,9 @@ class Effect(Record):
     delivered: bool | None = None
     checks: int = 0
     quarantined: bool = False
+    format_failure: Literal["patch", "status"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     stopped: bool = False
 
     @property
@@ -65,6 +72,16 @@ class Effect(Record):
         ):
             raise WorkError("uncorrelated")
         if self.quarantined:
+            # Only a malformed response can be superseded by a terminal
+            # callback. Contradictory terminal proofs stay quarantined.
+            if (
+                self.format_failure is not None
+                and self.state in {"possible", "accepted"}
+                and proof.result in {"applied", "rejected", "conflict"}
+                and (self.operation is None or self.operation == proof.operation)
+                and proof.delivered is None
+            ):
+                return self.model_copy(update={"quarantined": False}).merge(proof)
             return self
         if (
             (self.operation is not None and proof.operation != self.operation)
@@ -197,7 +214,32 @@ async def stop(hub: Hub, key: UUID) -> None:
 
 
 async def receive(hub: Hub, proof: Proof, *, expected: UUID | None = None) -> Effect:
-    proof = Proof.model_validate(proof)
+    return await _receive(hub, Proof.model_validate(proof), expected)
+
+
+async def _receive(hub: Hub, proof: Proof, expected: UUID | None) -> Effect:
+    try:
+        return await _record_proof(hub, proof, expected)
+    except WorkError as exc:
+        if exc.args not in {("stale_generation",), ("unproven_history",)}:
+            raise
+        # The worker may have lost its lease during I/O. Only the current
+        # authority may reconcile the evidence. Never give it to the old caller.
+        old = hub.fence
+        current = hub.policy.current(old.owner, old.epoch)
+        if (
+            current is not None
+            and current.generation > old.generation
+            and (current.history, current.owner, current.epoch, current.version)
+            == (old.history, old.owner, old.epoch, old.version)
+        ):
+            await _record_proof(replace(hub, fence=current), proof, expected, late=True)
+        raise
+
+
+async def _record_proof(
+    hub: Hub, proof: Proof, expected: UUID | None, *, late: bool = False
+) -> Effect:
     if hub.adapter.authentic(proof) is not True or (
         expected is not None and expected != proof.command
     ):
@@ -212,7 +254,7 @@ async def receive(hub: Hub, proof: Proof, *, expected: UUID | None = None) -> Ef
             not prior.resolved
             and result.resolved
             and result.state == "applied"
-            and _verified(tx, hub, result, proof.command) is None
+            and (late or _verified(tx, hub, result, proof.command) is None)
         ):
             result = result.model_copy(update={"verification": None})
         if result != prior:
@@ -221,6 +263,22 @@ async def receive(hub: Hub, proof: Proof, *, expected: UUID | None = None) -> Ef
                 if mirror.view:
                     await save_mirror(tx, mirror.model_copy(update={"signal": mirror.signal + 1}))
             tx.save(await tx.get("EFFECT", proof.command), "EFFECT", proof.command, result)
+        return result
+
+
+async def _format_failure(hub: Hub, attempt: Attempt, phase: Literal["patch", "status"]) -> Effect:
+    """Isolate an undecodable response, preserving any racing terminal evidence."""
+    key = attempt.command.ref
+    async with hub.transaction("status") as tx:
+        prior = await _load(tx, hub, key)
+        if prior.attempt != attempt:
+            raise WorkError("stale_attempt")
+        if prior.resolved or prior.quarantined:
+            return prior
+        result = prior.model_copy(
+            update={"quarantined": True, "format_failure": phase, "verification": None}
+        )
+        tx.save(await tx.get("EFFECT", key), "EFFECT", key, result)
         return result
 
 
@@ -241,10 +299,14 @@ async def poll(hub: Hub, key: UUID) -> Effect:
             effect.model_copy(update={"checks": effect.checks + 1}),
         )
     try:
-        proof = await hub.adapter.status(effect.attempt.correlation, effect.operation)
+        proof = Proof.model_validate(
+            await hub.adapter.status(effect.attempt.correlation, effect.operation)
+        )
+    except PermanentFormatError, ValidationError:
+        return await _format_failure(hub, effect.attempt, "status")
     except TimeoutError, ConnectionError:
         return await inspect_effect(hub, key)
-    return await receive(hub, proof, expected=key)
+    return await _receive(hub, proof, key)
 
 
 class Comparison(Record):
@@ -327,7 +389,9 @@ async def dispatch(hub: Hub, command: Command) -> Effect:
         mirror = await load_mirror(hub, tx)
         await save_mirror(tx, mirror.model_copy(update={"signal": mirror.signal + 1}))
     try:
-        proof = await hub.adapter.patch(attempt)
+        proof = Proof.model_validate(await hub.adapter.patch(attempt))
+    except PermanentFormatError, ValidationError:
+        return await _format_failure(hub, attempt, "patch")
     except TimeoutError, ConnectionError:
         return await inspect_effect(hub, command.ref)
-    return await receive(hub, proof, expected=command.ref)
+    return await _receive(hub, proof, command.ref)

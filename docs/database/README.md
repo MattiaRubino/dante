@@ -91,6 +91,8 @@ For a series with a separate declaration, the same action binds the preview and 
 
 The local `EFFECT` format 1 payload can include `verification` with the original sync and status profiles. The patch profile remains in the attempt. Missing or cleared verification preserves historical replay and excludes technical reuse. No DDL change or backfill is required. Drain older strict payload readers before enabling writers of this extension. Rolling back to a reader that rejects the extension is unsafe once a new payload exists.
 
+An optional `format_failure` records only the phase of a permanent response format failure (`patch` or `status`). Absent on older payloads and omitted when unset. Quarantine stops automatic polling without losing the attempt. A later authenticated terminal proof may reconcile it. The field contains no remote text. Apply the same strict-reader drain before enabling this writer. No DDL change.
+
 ## Private attention on the candidate
 
 `20261223_218` adds [attention_entry](dictionary/tables/attention_entry.json). The account lock serializes topic switches, individual decisions and reservations. A suggestion carries opaque references only. Reconstruct content from authorized current sources at each visit. Watch and move receipts stay independent.

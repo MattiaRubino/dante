@@ -53,6 +53,7 @@ from dante.modules.intelligence.contracts.connector import (
     Window,
 )
 from dante.modules.intelligence.contracts.context import ContextReadinessState
+from dante.modules.intelligence.ports.connector import PermanentFormatError
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
 from dante.modules.temporal.session_runtime import SessionApplication
@@ -1237,3 +1238,174 @@ async def test_ambiguous_revision_chain_requires_new_baseline(
     restored = await current(p.hub)
     assert restored
     assert restored.items == (p.event,)
+
+
+@pytest.mark.parametrize("phase", ["patch", "status"])
+@pytest.mark.parametrize("reported", [True, False])
+async def test_permanent_format_failure_is_local_to_one_attempt(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch, phase: str, reported: bool
+) -> None:
+    bad = provider
+    healthy = Offline(bad.s)
+    await synchronize(bad.hub)
+    await synchronize(healthy.hub)
+    key = bad.command.ref
+    calls = 0
+
+    async def malformed(*args: object) -> Proof:
+        nonlocal calls
+        calls += 1
+        if phase == "patch":
+            assert isinstance(args[0], Attempt)
+            bad.sent.append(args[0])
+        if reported:
+            raise PermanentFormatError("do-not-store-provider-detail")
+        return Proof.model_validate({"private": "do-not-store-provider-detail"})
+
+    if phase == "status":
+        await dispatch(bad.hub, bad.command)
+    monkeypatch.setattr(bad, phase, malformed)
+    broken = dispatch(bad.hub, bad.command) if phase == "patch" else poll(bad.hub, key)
+    failed, pending = await asyncio.gather(broken, dispatch(healthy.hub, healthy.command))
+    assert pending.state == "accepted"
+    assert (await poll(healthy.hub, healthy.command.ref)).resolved
+    assert failed.quarantined
+    assert not failed.resolved
+    assert failed.model_dump()["format_failure"] == phase
+    assert failed.state == ("possible" if phase == "patch" else "accepted")
+    assert await poll(replace(bad.hub), key) == failed
+    assert calls == 1
+    assert await verified_path(bad.hub, key) is None
+    with pytest.raises(WorkError, match="already_admitted"):
+        await dispatch(bad.hub, bad.command)
+    with bad.s.admin() as db:
+        row = db.execute(
+            "SELECT payload::text FROM dante.connector_record WHERE kind='EFFECT' AND entry_ref=%s",
+            (key,),
+        ).fetchone()
+        assert row
+        assert "do-not-store-provider-detail" not in row[0]
+    # The transport error proves neither success nor failure. A later
+    # authenticated terminal callback can still settle the original attempt.
+    bad.valid = False
+    with pytest.raises(WorkError, match="invalid_proof"):
+        await receive(bad.hub, bad.proof())
+    assert await inspect_effect(bad.hub, key) == failed
+    bad.valid = True
+    settled = await receive(bad.hub, bad.proof())
+    assert settled.state == "applied"
+    assert settled.resolved
+    assert settled.attempt == failed.attempt
+    assert await verified_path(bad.hub, key) is None
+    assert len(bad.sent) == 1
+
+
+@pytest.mark.parametrize("phase", ["patch", "status", "callback"])
+async def test_late_proof_survives_worker_handoff_without_reviving_old_authority(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    p = provider
+    s = p.s
+    s.fence = replace(s.fence, valid_until=BASE + MIN)
+    old = p.hub = replace(p.hub, fence=s.fence)
+    key = p.command.ref
+    await synchronize(old)
+
+    def transfer() -> None:
+        s.at = BASE + MIN
+        with s.admin() as conn:
+            conn.execute("UPDATE dante.watch_epoch SET generation=2 WHERE generation=1")
+        s.fence = replace(s.fence, generation=2, valid_until=BASE + 5 * MIN)
+        p.hub = replace(old, fence=s.fence)
+
+    async def delayed(*args: object) -> Proof:
+        if phase == "patch":
+            assert isinstance(args[0], Attempt)
+            p.sent.append(args[0])
+        transfer()
+        return p.proof()
+
+    if phase != "patch":
+        await dispatch(old, p.command)
+    if phase == "callback":
+        transfer()
+        await stop(p.hub, key)
+        p.valid = False
+        with pytest.raises(WorkError, match="invalid_proof"):
+            await receive(old, p.proof())
+        p.valid = True
+        assert (await inspect_effect(p.hub, key)).state == "accepted"
+        operation = receive(old, p.proof())
+    else:
+        monkeypatch.setattr(p, phase, delayed)
+        operation = dispatch(old, p.command) if phase == "patch" else poll(old, key)
+    with pytest.raises(WorkError, match="stale_generation"):
+        await operation
+    with pytest.raises(WorkError, match="stale_generation"):
+        await inspect_effect(old, key)
+    with pytest.raises(WorkError, match="stale_generation"):
+        await stop(old, key)
+    result = await inspect_effect(replace(p.hub), key)
+    assert result.state == "applied"
+    assert result.stopped == (phase == "callback")
+    assert result.revision == p.version
+    assert result.attempt == p.sent[0]
+    assert result.delivered is None
+    assert await verified_path(p.hub, key) is None
+    assert await receive(p.hub, p.proof()) == result
+    assert await poll(p.hub, key) == result
+    assert len(p.sent) == 1
+
+
+async def test_permanent_format_failure_cannot_erase_a_racing_callback(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    await dispatch(p.hub, p.command)
+    key = p.command.ref
+
+    async def broken(*args: object) -> Proof:
+        await receive(replace(p.hub), p.proof())
+        raise PermanentFormatError
+
+    monkeypatch.setattr(p, "status", broken)
+    result = await poll(p.hub, key)
+    assert result.state == "applied"
+    assert result.resolved
+    assert not result.quarantined
+    assert result.revision == p.version
+    assert await verified_path(p.hub, key)
+    assert await inspect_effect(p.hub, key) == result
+
+
+@pytest.mark.parametrize("changed", ["history", "epoch", "grant", "correlation"])
+async def test_late_proof_cannot_cross_authority_or_attempt_boundaries(
+    provider: Offline, changed: str
+) -> None:
+    p = provider
+    s = p.s
+    old = p.hub
+    await synchronize(old)
+    await dispatch(old, p.command)
+    proof = p.proof()
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET generation=2 WHERE generation=1")
+    current = replace(s.fence, generation=2)
+    s.fence = current
+    grant = p.grant
+    if changed == "history":
+        s.fence = replace(current, history=uuid7())
+    elif changed == "epoch":
+        s.fence = replace(current, epoch=2)
+    elif changed == "grant":
+        p.revoke()
+    else:
+        proof = proof.model_copy(update={"correlation": uuid7()})
+    with pytest.raises((WorkError, NotPermittedError)):
+        await receive(old, proof)
+    s.fence = current
+    p.active = True
+    resumed = replace(old, fence=current, grant=grant)
+    assert (await inspect_effect(resumed, p.command.ref)).state == "accepted"
+    assert len(p.sent) == 1

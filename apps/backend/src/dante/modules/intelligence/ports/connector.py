@@ -15,6 +15,10 @@ from dante.modules.intelligence.contracts.connector import (
 )
 
 
+class PermanentFormatError(Exception):
+    """The adapter cannot decode this response under the pinned protocol."""
+
+
 class CalendarAdapter(Protocol):
     @property
     def binding(self) -> tuple[Link, UUID]:

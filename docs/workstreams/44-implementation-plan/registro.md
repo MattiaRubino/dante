@@ -1241,6 +1241,8 @@ Otto chiamate, costo stimato complessivo 0,0012698 USD incluso il tentativo scar
 
 **Saldo.** Cinque righe ulteriori in Tappa 2 e due in Tappa 4. Ricalcolo 44 su 906 identificativi. Conoscenza personale invariata a 177/183, 177/181 escludendo solo le due funzioni del Profilo rinviate. Nessuna migrazione o variazione dei permessi di prodotto. OpenAI reale, provider remoto, replica fisica, E2E e B14 globale NOT_RUN in questo incremento.
 
+**Prima delle prove su ef1c752df.** AC16-16/17. Il percorso corrente affida direttamente a `receive` il riscontro del trasporto. Un formato permanentemente illeggibile non lascia un motivo nella riga e il cambio di generazione può perdere una prova firmata. Interrompere solo la verifica dell’effetto interessato, conservare un codice tecnico senza testo esterno, provare un altro destinatario e distinguere timeout e risposta non autenticata. Cambiare generazione durante invio o lettura, verificare la prova dal titolare attuale e il diniego al precedente. Non attraversare storia, epoca, account o connessione. AC16-12/13 richiedono separatamente una verifica preventiva della composizione e la continuità fra proposta nativa e obbligo di avviso. Il ramo nativo corrente non registra tale obbligo.
+
 <a id="regia-garanzie"></a>
 
 ### Blocco A · requisiti e consegna al modello

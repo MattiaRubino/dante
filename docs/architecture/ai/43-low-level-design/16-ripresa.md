@@ -137,6 +137,8 @@ Per un’uscita in outbox conservare tipo e versione, destinatario logico, ID de
 
 Per errori temporanei sicuramente ripetibili usare ritardo esponenziale limitato con dispersione e vincolo di attesa del destinatario. Calcolare il prossimo istante rispetto all’ultima decisione ancora utile. Se non rimane margine passare allo stato di scadenza o fallimento del profilo. La scadenza del lavoro blocca nuove azioni, non cancella la necessità di chiarire quelle già partite. Definire limiti di questa riconciliazione separatamente.
 
+**Passaggio di generazione del connettore.** Dopo una risposta tardiva a invio, consultazione di stato o callback, la generazione precedente non può ottenere il risultato né avanzare il lavoro. Il titolare corrente può acquisire la prova in una transazione distinta solo con generazione superiore attestata, stessa persona, account, storia, epoca, versione, concessione, destinazione e correlazione del tentativo. Ripetere autenticazione e controlli sulla connessione e sullo stato corrente. Conservare lo stop. Nessun nuovo invio, nessuna attestazione di consegna o autorizzazione al riuso tecnico dalla sola prova tardiva. [Verifiche locali](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi).
+
 <a id="c16-07"></a>
 
 ## C16-07 · Cambio di versione, ripristino e diagnosi
