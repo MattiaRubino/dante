@@ -3973,6 +3973,54 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
     assert await actual(2) == alternate
     assert counts() == after
 
+    # Withdraw access on an independent connection *after* the first
+    # inventory read, before the private result can be materialized.
+    from sqlalchemy import event
+
+    from dante.platform.http.problem import ProblemError
+
+    revoked = False
+
+    def logout(_connection: object, _cursor: object, statement: str, *_args: object) -> None:
+        nonlocal revoked
+        if revoked or "dante.list_self_temporal_objectives(" not in statement:
+            return
+        with s.admin() as conn:
+            conn.execute("SET LOCAL lock_timeout = '900ms'")
+            update = conn.execute(
+                """UPDATE dante.auth_session SET revoked_at=clock_timestamp(),
+                revocation_reason_code='logout' WHERE auth_session_ref=%s AND revoked_at IS NULL""",
+                (s.ctx.principal.auth_session_ref,),
+            )
+            assert update.rowcount == 1
+        revoked = True
+
+    trace: list[str] = []
+    current = await time_window(s, direct_query.id, statements=trace)
+    assert current.turns[-1].answer == expected_total
+    async with s.factory.begin() as db:
+        event.listen((await db.connection()).sync_connection, "after_cursor_execute", logout)
+        with pytest.raises(ProblemError, match=r"^chat\.session$") as expired:
+            await window(
+                db,
+                s.ctx.principal.account_ref,
+                ChatWindow(id=direct_query.id),
+                session=s.ctx.principal.auth_session_ref,
+                ctx=s.ctx,
+                idle=3600,
+            )
+    assert revoked
+    assert expired.value.status == 403
+    assert counts() == after
+    locks = [
+        q
+        for q in trace
+        if "FROM dante.chat_conversation " in " ".join(q.split())
+        and ("FOR UPDATE" in q or "FOR SHARE" in q)
+    ]
+    assert len(locks) == 1, locks
+    assert "FOR UPDATE" in locks[0]
+
 
 async def test_period_comparison_never_materializes_duration(scene: Scenario) -> None:
     from sqlalchemy import event

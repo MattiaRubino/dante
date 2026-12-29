@@ -565,20 +565,12 @@ async def window(
                     private_read(db, ctx, idle, head.turn_ref, ReadOperation.DAY),
                     private_read(db, ctx, idle, head.turn_ref, ReadOperation.OBJECTIVES),
                 ):
-                    active = await db.scalar(
-                        select(Conversation.head_ref)
-                        .where(
-                            Conversation.account_ref == owner,
-                            Conversation.chat_ref == c.chat_ref,
-                            ~Conversation.archived,
-                            ~Conversation.deleted,
-                        )
-                        .with_for_update(read=True)
+                    # owned() holds the conversation FOR UPDATE through this
+                    # projection. The active tip and archive checks above use
+                    # that locked revision. Source and session checks remain live.
+                    brief = await quantity_reports.project_total(
+                        db, ctx, head, idle, binding.quantity_reply
                     )
-                    if active == head.turn_ref:
-                        brief = await quantity_reports.project_total(
-                            db, ctx, head, idle, binding.quantity_reply
-                        )
             elif binding.reason_for and binding.reason_for == head.parent_ref == head.expected_head:
                 family = None
                 started = perf_counter()
