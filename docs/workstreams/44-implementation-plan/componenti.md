@@ -806,6 +806,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 [Recupero in contesa](registro.md#decisione-occorrenza). `C/api.py` apre una sola transazione di recupero per gli aborti ammessi di [C19-05](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-05). `C/service.py replay_committed` riusa il confronto integrale di `_replay` e la politica di lettura privata. Nessuna nuova ammissione o prenotazione.
 
+[Conferma e commit incerto](registro.md#ripresa-incarichi). `platform/database/runtime.py` qualifica il guasto e controlla la connessione di recupero. `C/api.py` recupera il turno originale. `modules/temporal/plan_admission.py` collega le due operazioni native senza ricreare la richiesta. Sul Web `features/temporal/remote-plan-admission-data-source.ts` controlla la corrispondenza tra proposta, intervallo scelto ed esito. `modules/integrations/synchronization.py` ordina le revisioni per risorsa alla chiusura del caricamento privato. La qualifica del connettore resta locale.
+
 Identità del turno locale, proposta e ricevuta testuale sul turno. Cancellazione azzera timeline_action. Recovery PostgreSQL non classifica gli effetti nel tratto perduto.
 
 **Intervento** — Busta attestata dal server, epoca, clausola, ricezione, chiave di conseguenza, generazione, uscita e riscontro indipendenti. Interdire vecchi esecutori e riaprire selettivamente.

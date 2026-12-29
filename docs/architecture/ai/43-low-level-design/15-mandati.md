@@ -80,6 +80,8 @@ Esempio «Per le prossime tre settimane puoi collocare due lezioni a settimana d
 
 Per limiti consumabili associare una prenotazione logica a mandato, effetto, unità di costo e periodo. Valutare `consumato + riservato + richiesto ≤ massimo` sotto protezione concorrente per tutti i limiti coinvolti. Su commit locale consumare una sola volta. Su fallimento certo liberare secondo contratto. Con esito esterno indeterminato mantenere la riserva rilevante e il vincolo di unicità. Un cambio di periodo non risolve l'esito precedente. Una modifica del mandato non azzera consumi o riserve. La revoca ferma i nuovi utilizzi e conserva la possibilità di riconciliazione se autorizzata.
 
+**Segnalazione monouso.** Una volta pubblicata, la ripetizione della conferma ritrova lo stesso avviso. Il successivo spostamento di un’occorrenza richiede la propria conferma. Solo una richiesta esplicita associata alla proposta accettata autorizza anche la sua ricevuta. Nel centro globale le due pubblicazioni hanno identità e aperture indipendenti. [Incrocio delle scelte e recupero fra conversazioni](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi).
+
 <a id="c15-05"></a>
 
 ## C15-05 · Verifica finale e scelta di percorso
