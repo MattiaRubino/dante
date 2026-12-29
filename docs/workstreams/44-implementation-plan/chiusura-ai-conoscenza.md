@@ -183,6 +183,8 @@ Per [orari e preferenza nello stesso messaggio](registro.md#dichiarazioni-congiu
 
 Per C08-09 verificare il [ritiro delle viste](registro.md#ritiro-viste) anche su copia ripristinata prima della riapertura. Le prove sul database attivo non attestano la custodia delle copie né il ritiro dei lettori precedenti in esercizio.
 
+Ripetere la [prova su copia isolata](registro.md#viste-ripristino) prima e dopo il ritiro in origine. Al rilascio dimostrare a parte custodia e scadenza delle copie, continuità del registro e serializzazione della decisione finale con i ritiri.
+
 Per le [durate dichiarate](registro.md#durate-dichiarate) confrontare lettura diretta, delega mascherata, correzione, eccezione e chiarimento. Variare lingua, ordine, spazi, unità e nome. Su routine ed eventi ricorrenti verificare che la durata richiesta prevalga solo sulla proposta corrente. Ripetere dopo risposta persa e controllare che profilo e calendario non cambino. Distinguere la copertura di questa grammatica dalla classificazione di testo libero.
 
 Per le [dichiarazioni coordinate](registro.md#eccezioni-collegate) variare confine delle clausole, posizione del bersaglio, campi, validità, origine e lingua. Distinguere le due dichiarazioni dirette con dimensioni indipendenti dall’eccezione collegata nel profilo mascherato, che richiede una base per ogni dimensione modificata.

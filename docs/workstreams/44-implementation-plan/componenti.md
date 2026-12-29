@@ -554,6 +554,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 **G05 e G18** · [Ritiro delle viste](registro.md#ritiro-viste). La chat risolve la scelta prima di superare il piano. Il processo di pulizia verifica scadenze e sessioni per superficie. La prova autonoma di T2 non è una ricevuta interattiva.
 
+[Recupero Home](registro.md#viste-ripristino) · In quarantena chat.presentation_retention ritira i riscontri importati, memory.evidence verifica l’impronta completa, chat.retrieval controlla il ramo e richiede una decisione finale esterna a transazione conclusa. Interfaccia interna senza riapertura automatica.
+
 [Limite preventivo](registro.md#limite-prossimo) · G17 riconosce l’istruzione in `turn_policy`. Home applica in `service.admit` il limite della testa e lo conserva in `presentation.Record`. G18 lo applica in `memory.owner` e `period_choices`. `week.permits_learning` ferma l’iscrizione. Il canale protetto legge il limite insieme allo stato e la chat web distingue il completamento silenzioso dal fallimento.
 
 [Durate dichiarate](registro.md#durate-dichiarate) · Per l’unità e la quantità seguire `intelligence.application.duration_language`. Per limiti, ordine e prove seguire `preference_language`, `preference_parts` e `interpretation_routes`. `memory.admission` valida e associa la dichiarazione. `chat.series_suggestion` usa il valore solo per proporre uno spazio.
