@@ -191,6 +191,8 @@ Per le [richieste miste](registro.md#atti-misti) confrontare entrambi gli ordini
 
 Per la [ripresa fra turni](registro.md#riferimenti-misti) provare il rinvio con un omonimo letterale presente, poi cambiare la base nel Profilo e ripetere su un altro ramo. Verificare anche la lettura per titolo, la proposta di cancellazione e il ripensamento. Cambiare lingua fra due turni e verificare sia un tipo compatibile sia uno incompatibile. Tenere separati il rinvio alla preferenza adottata e la ricevuta della serie appena creata.
 
+Per la [rettifica di quantità](registro.md#misure-home) ripetere il valore nuovo e quello superato in due richieste distinte. Controllare che la verifica della fonte avvenga anche in cronologia e che il registro delle osservazioni resti invariato.
+
 Per [orari e preferenza nello stesso messaggio](registro.md#dichiarazioni-congiunte) provare il ritiro immediato con e senza una preferenza anteriore ancora valida, anche dopo una modifica intermedia nel Profilo. Proteggere le revisioni successive.
 
 Per C08-09 verificare il [ritiro delle viste](registro.md#ritiro-viste) anche su copia ripristinata prima della riapertura. Le prove sul database attivo non attestano la custodia delle copie né il ritiro dei lettori precedenti in esercizio.
