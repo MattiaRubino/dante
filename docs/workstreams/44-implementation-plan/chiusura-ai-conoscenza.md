@@ -135,6 +135,8 @@ Per la [validità per dimensione](registro.md#regia-validita) variare una dimens
 
 Per l’[interpretazione personale](registro.md#regia-significato) variare ordine, lingua, soggetto, azione, orario, ricorrenza e luogo. Confrontare correzioni nello stesso messaggio e sostituzioni settimanali, verificando valore risultante, mancato invio delle parti private, persistenza, ripetizione del comando e D1. Mantenere separati i profili qualificati per prova e i percorsi effettivamente abilitati.
 
+Per le [misure in Home](registro.md#misure-home) distinguere l’estrazione, il confronto di sola lettura e l’eventuale decisione sull’identità dell’episodio. Verificare che un totale parziale non diventi un totale unico e che una traduzione non aggiunga osservazioni.
+
 Per il [profilo di disponibilità](registro.md#regia-significato) verificare il contratto di forma C07-02 separatamente dalla semantica C07-03. Variare ordine e presenza dei vincoli, ripetere i divieti, ritirare il solo avviso. Allineare l’orologio di pubblicazione a quello delle osservazioni. Provare sia la finestra libera sia l’agenda occupata, distinguendo la lettura ignota da ciascuna. Una sola proposta ammessa non costituisce conferma del monitoraggio.
 
 Per il [vincolo della risposta](registro.md#regia-risposta) sostituire la fonte mantenendo invariati i segnaposto esposti. Provare anche un cambio dei limiti durante il trasporto, una risposta contraddittoria, il rifiuto, il troncamento e la perdita della risposta. Confrontare gli effetti e il numero di tentativi dopo due ripetizioni, distinguendo consumo noto e riserva. Per AC07-09 presentare gli stessi contenuti con origine esterna o mista al confine interno del motore. L’importazione documentale resta rinviata.

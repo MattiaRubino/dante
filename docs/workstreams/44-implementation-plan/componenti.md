@@ -708,6 +708,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 Per le [quantità riferite](registro.md#regia-significato) `memory/episode_quantities.py` ricostruisce la partizione e i riferimenti del turno. Controlla la misura e l’unità fornite dal proprietario prima di considerare un collegamento. Il contratto rimane interno.
 
+[Confronto Home](registro.md#misure-home) · chat.quantity_reports.compare_quantity riceve l’inventario corrente e la scala dal titolare. Controlla il lavoro e l’origine prima di invocare memory.episode_quantities. Il confronto non sceglie obiettivi e lascia il racconto separato.
+
 [Fonti e usi](registro.md#fonti-e-usi) · `memory/contributions` distingue il lavoro dal riferimento della fonte e vincola lo scopo degli strumenti simulati. `memory/owner` ricostruisce la dichiarazione sul turno verificato. `memory/targets` limita le dimensioni lette da `chat/preferences`, `chat/week`, `chat/adaptation` e `memory/period_choices`. `memory/linked_sources` verifica la chiave della misura protetta. Le autorizzazioni di presentazione e la decisione D5 restano distinte.
 
 [Lingua dei prompt](registro.md#lingua-prompt) · `intelligence/application/interpretation` definisce le istruzioni comuni, `adapters/outbound/model/home` specializza il compito e delimita il dialogo. `home_gateway` distingue le composizioni attuali dalla contabilità storica usata da `chat/ledger` e `chat/balance`. Il client comunica la lingua di interfaccia. La regia mantiene i segmenti ammessi nella lingua originale.
