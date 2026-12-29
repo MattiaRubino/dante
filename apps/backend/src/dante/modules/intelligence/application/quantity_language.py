@@ -3,6 +3,12 @@
 import re
 from enum import StrEnum
 
+# Only an adjacent, explicit replacement of the number. The owner checks
+# both literals, their units and the scope of the whole statement.
+_REVISION = r"(?:anzi|mi correggo|rettifica|correzione|intendevo|correction|i meant|i mean)\b(?:[ \t]*[:,])?[ \t]+(?=[0-9])"
+CORRECTION = re.compile(rf"[,.;\n][ \t]*{_REVISION}", re.I)
+REPORT_BREAK = re.compile(rf"(?:[;!\n]|\.(?=\s))(?![ \t]*{_REVISION})", re.I)
+
 
 class Role(StrEnum):
     LEVEL = "level"
@@ -30,13 +36,22 @@ _CHANGE = re.compile(
     r"(?:il )?(?:totale|valore|saldo) (?:è aumentato|è cresciuto) di|"
     r"(?:my |the )?(?:total|value|balance) (?:increased|grew|went up) by)"
 )
+# A first-person predicate can describe a plan or an estimate even in the
+# past tense. Reject it before testing an additive qualifier or a verb ending.
+NON_OBSERVATION = re.compile(
+    r"(?:voluto|desiderato|sperato|immaginato|ipotizzato|supposto|stimato|previsto|"
+    r"pianificato|programmato|preventivato|progettato|simulato|inventato|"
+    r"wanted|wished|hoped|imagined|assumed|supposed|estimated|predicted|expected|"
+    r"intended|planned|scheduled|forecast(?:ed)?|anticipated|simulated|invented)",
+    re.I,
+)
 _REPORTING = re.compile(
     r"(?:misurat[oa]|rilevat[oa]|registrat[oa]|segnat[oa]|annotat[oa]|osservat[oa]|"
     r"calcolato|contato|ottenuto|measured|recorded|observed|logged|noted|counted|calculated|saw|have|got)"
 )
 # A literal and first-person subject alone do not prove an action occurred.
 _COMPLETED = re.compile(
-    r"(?:[^\W\d_]+(?:ed|[aiu]to|s[oa]|tt[oa])|ran|read|wrote|did|made|swam|rode|spent|took)"
+    r"(?:[^\W\d_]+(?:ed|[aiu]to|s[oa]|[lt]t[oa])|ran|read|wrote|did|made|swam|rode|spent|took)"
 )
 
 
@@ -56,13 +71,15 @@ def scalar_role(prefix: str, *, action: str | None) -> Role | None:
     if clean in {"ho", "io ho", "i have"}:
         return Role.UNSPECIFIED
     verb = action.casefold() if action else ""
-    if verb in {"stimato", "ipotizzato", "previsto", "estimated", "assumed", "predicted"}:
+    if NON_OBSERVATION.fullmatch(verb):
         return None
     if _CHANGE.fullmatch(clean) or (action and _CHANGE.fullmatch(clean.split(" ")[-1])):
         return Role.CHANGE
     if not action:
         return None
     perfect = clean.startswith(("i have ", "i've "))
+    if verb in {"tolto", "rimosso", "sottratto", "perso", "removed", "lost", "subtracted"}:
+        return Role.UNSPECIFIED
     if _REPORTING.fullmatch(verb) or not (perfect or _COMPLETED.fullmatch(verb)):
         return Role.UNSPECIFIED
     return Role.CHANGE

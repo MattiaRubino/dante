@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.quantity_language import CORRECTION, REPORT_BREAK
 from dante.modules.intelligence.application.turn_graph import (
     Intake,
     direct_metadata,
@@ -27,9 +28,9 @@ from dante.modules.memory.episode_quantities import (
     Summary,
     interpret_report,
     literal_amount,
-    literal_anchor,
     native,
     reconcile,
+    report_codes,
     reported_from_turn,
 )
 from dante.modules.memory.measurements import Mode, Unit, objective_quantity
@@ -129,7 +130,11 @@ async def compare_quantity(
             zone=row.view_zone_id or ctx.effective_zone_id,
             locale=row.request_language,
         )
-        report = reported_from_turn(cut, turn, unit)
+        if CORRECTION.search(turn.text):
+            scalar = interpret_report(cut, turn, unit)
+            report = scalar.contribution if scalar else None
+        else:
+            report = reported_from_turn(cut, turn, unit)
         if not report:
             return None
         if report.origin in expected:
@@ -227,7 +232,7 @@ def _parts(
     span = None
     link = None
     for start, end in ranges:
-        for clause in re.split(r"[;!\n]|\.\s", raw[start:end]):
+        for clause in REPORT_BREAK.split(raw[start:end]):
             part = clause.strip(_SEPARATORS)
             if not part:
                 continue
@@ -392,7 +397,7 @@ async def clarify_total(
     rows = (await db.execute(inventory, params)).all()
     report = _statement(turn, query)
     codes = {r.unit_code for r in rows if r.unit_code and not r.unit_code.startswith("@dante/")}
-    matching_codes = {code for code in codes if literal_anchor(report, code)}
+    matching_codes = report_codes(report, codes)
     matches_by_unit = [r for r in rows if r.unit_code in matching_codes]
     if len(matches_by_unit) != 1:
         return unavailable
@@ -467,7 +472,7 @@ async def clarify_total(
         # Use the same locked inventory, subject and evaluation to validate
         # both messages. A stamped reference cannot switch units or goals.
         original = _statement(prior.source, prior.query)
-        previous_codes = {code for code in codes if literal_anchor(original, code)}
+        previous_codes = report_codes(original, codes)
         if previous_codes != matching_codes:
             return recheck(it)
         old = interpret_report(cut, original, unit)

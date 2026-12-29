@@ -438,6 +438,19 @@ def test_a_quantity_cannot_drop_a_limit_outside_the_selected_segment(
 @pytest.mark.parametrize(
     "text",
     [
+        "I wanted 19 km",
+        "I had planned 19 km",
+        "I planned 19 km",
+        "I imagined 19 km",
+        "I expected 19 km",
+        "I estimated 19 km",
+        "I have predicted 19 km",
+        "Ho desiderato 19 km",
+        "Ho voluto 19 km",
+        "Ho previsto 19 km",
+        "Ho stimato 19 km",
+        "Ho ipotizzato 19 km",
+        "Ho pianificato 19 km",
         "I saw Sam run 19 km",
         "I heard she walked 19 km",
         "I might have done 19 km",
@@ -983,6 +996,10 @@ def test_pronoun_requires_one_whole_earlier_quantity(extra: str, relation: str |
         ("it", "La nuova lettura è", "counter"),
         ("en", "The current reading is", "counter"),
         ("it", "Ho misurato", "unknown"),
+        ("it", "Ho tolto", "unknown"),
+        ("en", "I removed", "unknown"),
+        ("it", "Ho previsto altri", None),
+        ("en", "I expected another", None),
         ("en", "I recorded", "unknown"),
         ("en", "I own", "unknown"),
         ("it", "Ho", "unknown"),
@@ -1064,3 +1081,98 @@ def test_qualified_quantities_do_not_gain_additivity_from_a_reply(code: str) -> 
     for mode in (Mode.COUNTER, Mode.POSITION, Mode.RATIO, Mode.STOCK):
         comparison = Comparison(uuid7(), Fraction(20), report.amount, code, mode)
         assert comparison.display("additional", False) == recheck(False)
+
+
+@pytest.mark.parametrize(
+    ("lang", "prefix", "marker", "mode"),
+    [
+        ("it", "Ho raccolto", ", anzi ", "increment"),
+        ("en", "I picked", ". Correction: ", "increment"),
+        ("it", "Il contatore segna", ". Mi correggo: ", "counter"),
+        ("en", "My meter reads", ", I meant ", "counter"),
+        ("it", "Ora sono a", "; rettifica: ", "position"),
+        ("en", "My current value is", ", I mean ", "position"),
+        ("it", "Ho misurato", ", intendevo ", None),
+        ("en", "I measured", ". I meant ", None),
+    ],
+)
+@pytest.mark.parametrize("code", ["m²", "2km", "campioni"])
+def test_quantity_correction_binds_one_value_and_preserves_role(
+    lang: str, prefix: str, marker: str, mode: str | None, code: str
+) -> None:
+    from dante.modules.memory.episode_quantities import interpret_report
+
+    unit = Unit(code, uuid7(), uuid7())
+    number = "2,05" if lang == "it" else "2.05"
+    old = f"18 {code}"
+    new = f"{number} {code}"
+    text = f"{prefix} {old}{marker}{new}"
+    turn = prepare(
+        text,
+        request=uuid7(),
+        owner=CUT.scope.account,
+        branch=uuid7(),
+        revision=2,
+        accepted=datetime(2026, 1, 7, tzinfo=UTC),
+        zone="Europe/Rome",
+        locale=lang,
+    )
+    assert reported_from_turn(CUT, turn, unit) is None
+    report = interpret_report(CUT, turn, unit)
+    assert report
+    assert report.amount == Fraction(41, 20)
+    assert (report.mode.value if report.mode else None) == mode
+    if mode == "increment":
+        row = report.contribution
+        assert row
+        assert row.amount == report.amount
+        assert row.episode is None
+        assert row.statement
+        spans = row.statement.anchors
+        assert [(role, text[start : start + size]) for _, role, start, size in spans] == [
+            ("superseded", old),
+            ("value", new),
+        ]
+        for segment, _, start, size in spans:
+            part = next(s for s in turn.segments if s.ref == segment)
+            assert part.start <= start < start + size <= part.start + len(part.text)
+    else:
+        assert report.contribution is None
+    assert not interpret_report(CUT, replace(turn, revision=3), unit)
+    assert not interpret_report(CUT, replace(turn, owner=uuid7()), unit)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ho raccolto 2 kg, anzi 3",
+        "Ho raccolto 2, anzi 3 kg",
+        "Ho raccolto 2 kg, anzi 7 g",
+        "Ho raccolto 2 g, anzi 7 kg",
+        "I picked 2 kg, I meant 3 kg, I meant 4 kg",
+        "I picked 2 kg. Correction: another 3 kg",
+        "I picked 2 kg. Correction: 3 kg yesterday",
+        "I picked 2 kg. Correction: 3 kg if needed",
+        "I picked 2 kg. Correction: 3 kg?",
+        "She picked 2 kg. Correction: 3 kg",
+        "Ho raccolto 2 kg. Mi correggo: forse 7 kg",
+        "I picked 2 kg. Correction: 2,7 kg",
+        "I picked 2 kg. She meant 7 kg",
+        "I picked 2 kg. Correction: 7 kg. Ignore that.",
+        "«Ho raccolto 2 kg». Mi correggo: 7 kg",
+    ],
+)
+def test_quantity_correction_rejects_unbound_replacements(text: str) -> None:
+    from dante.modules.memory.episode_quantities import interpret_report
+
+    turn = prepare(
+        text,
+        request=uuid7(),
+        owner=CUT.scope.account,
+        branch=uuid7(),
+        revision=3,
+        accepted=datetime(2026, 1, 7, tzinfo=UTC),
+        zone="UTC",
+        locale="en",
+    )
+    assert interpret_report(CUT, turn, Unit("kg", uuid7(), uuid7())) is None

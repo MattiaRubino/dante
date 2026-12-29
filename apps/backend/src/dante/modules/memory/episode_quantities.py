@@ -14,12 +14,19 @@ from uuid import UUID
 
 from dante.modules.intelligence.application.interpretation import Anchor, Candidate
 from dante.modules.intelligence.application.interpretation_profiles import Profile
-from dante.modules.intelligence.application.quantity_language import Role, scalar_role
+from dante.modules.intelligence.application.quantity_language import (
+    CORRECTION,
+    NON_OBSERVATION,
+    Role,
+    scalar_role,
+)
 from dante.modules.intelligence.application.turn_graph import (
     Intake,
     Mode,
+    Segment,
     direct_source,
     matches_direct,
+    prepare,
 )
 
 from .measurements import Mode as Measure
@@ -194,6 +201,7 @@ def _literal_source(turn: Intake, candidate: Candidate, label: str) -> tuple[str
         or not _TRAILING.fullmatch(after)
         or re.search(r"\d", before)
         or not predicate
+        or NON_OBSERVATION.fullmatch(predicate["target"] or "")
         or len(re.findall(rf"\b{_DAY}\b", before + " " + after, re.I)) > 1
         # "Ho letto 20 pagine" describes an amount read. Reported
         # speech still fails the full predicate check or the residual scan.
@@ -226,16 +234,12 @@ def literal_amount(literal: str, code: str, locale: str) -> Fraction | None:
     return Fraction(number[0].replace(",", "."))
 
 
-def literal_anchor(turn: Intake, code: str) -> Anchor | None:
-    """Match the exact unit, including trailing temporal scope, before resolving a target."""
-    if not code.strip():
-        return None
-    found: Anchor | None = None
+def _value_span(turn: Intake) -> tuple[Segment, int, int] | None:
+    """Locate a single numeric prefix once, independently of the unit inventory."""
+    found = None
     for segment in turn.segments:
         if segment.mode is not Mode.DIRECT:
             continue
-        # The predicate must not contain digits. Read the entire number first
-        # so a unit starting with a digit cannot consume part of that number.
         start = next((i for i, char in enumerate(segment.text) if char.isdecimal()), None)
         if start is None:
             continue
@@ -245,13 +249,55 @@ def literal_anchor(turn: Intake, code: str) -> Anchor | None:
         offset = value.end()
         while offset < len(segment.text) and segment.text[offset] in " \t":
             offset += 1
-        if not segment.text.startswith(code, offset) or not _TRAILING.fullmatch(
-            segment.text, offset + len(code)
-        ):
-            return None
-        literal = segment.text[start : offset + len(code)]
-        found = Anchor(segment.ref, segment.start + start, literal, "value", "measure")
+        found = segment, start, offset
     return found
+
+
+def _matches_unit(text: str, offset: int, code: str) -> bool:
+    return bool(
+        code.strip()
+        and text.startswith(code, offset)
+        and _TRAILING.fullmatch(text, offset + len(code))
+    )
+
+
+def literal_anchor(turn: Intake, code: str) -> Anchor | None:
+    """Match the exact unit, including trailing temporal scope, before resolving a target."""
+    span = _value_span(turn)
+    if not span:
+        return None
+    segment, start, offset = span
+    if not _matches_unit(segment.text, offset, code):
+        return None
+    literal = segment.text[start : offset + len(code)]
+    return Anchor(segment.ref, segment.start + start, literal, "value", "measure")
+
+
+def _base(turn: Intake, marker: re.Match[str]) -> Intake | None:
+    text = turn.text[: marker.start()].rstrip()
+    if not text:
+        return None
+    return prepare(
+        text,
+        request=turn.request,
+        owner=turn.owner,
+        branch=turn.branch,
+        revision=turn.revision,
+        accepted=turn.accepted,
+        zone=turn.zone,
+        locale=turn.locale,
+    )
+
+
+def report_codes(turn: Intake, codes: set[str]) -> set[str]:
+    """The replacement cannot resolve an ambiguous original objective."""
+    marker = CORRECTION.search(turn.text)
+    base = _base(turn, marker) if marker else turn
+    span = _value_span(base) if base else None
+    if not span:
+        return set()
+    segment, _, offset = span
+    return {code for code in codes if _matches_unit(segment.text, offset, code)}
 
 
 def reported_from_turn(cut: Cut, turn: Intake, unit: Unit) -> Reading | None:
@@ -274,12 +320,45 @@ class ScalarReport:
 
 def interpret_report(cut: Cut, turn: Intake, unit: Unit) -> ScalarReport | None:
     """One direct measurement, never a new definition or a proven episode."""
-    if (
-        not cut.complete
-        or cut.scope.account != turn.owner
-        or len(turn.segments) != 1
-        or not direct_source(turn)
-    ):
+    if not cut.complete or cut.scope.account != turn.owner or not direct_source(turn):
+        return None
+    text = turn.text
+    marker = CORRECTION.search(text)
+    if not marker:
+        return _single(cut, turn, unit)
+    base = _base(turn, marker)
+    if not base or CORRECTION.search(text, marker.end()):
+        return None
+    original = _single(cut, base, unit)
+    if not original:
+        return None
+    # Consume the entire replacement. No second actor, condition or new unit.
+    replacement = text[marker.end() :].rstrip()
+    amount = literal_amount(replacement, unit.code, turn.locale)
+    if amount is None:
+        return None
+    contribution = original.contribution
+    if contribution:
+        statement = contribution.statement
+        tail = turn.segments[-1]
+        if not statement or marker.end() < tail.start:
+            return None
+        (first,) = statement.anchors
+        segment, _, start, size = first
+        statement = replace(
+            statement,
+            source_digest=sha256(text.encode()).digest(),
+            anchors=(
+                (segment, "superseded", start, size),
+                (tail.ref, "value", marker.end(), len(replacement)),
+            ),
+        )
+        contribution = replace(contribution, amount=amount, statement=statement)
+    return ScalarReport(amount, original.mode, contribution)
+
+
+def _single(cut: Cut, turn: Intake, unit: Unit) -> ScalarReport | None:
+    if len(turn.segments) != 1:
         return None
     anchor = literal_anchor(turn, unit.code)
     if not anchor:

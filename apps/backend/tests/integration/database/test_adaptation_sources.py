@@ -3697,6 +3697,10 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
 
     reports: tuple[tuple[str, Literal["it", "en"], bool], ...] = (
         ("Ho corso altri 3,2 km", "it", True),
+        ("Ho corso 5 km, anzi 3,2 km", "it", True),
+        ("I ran 5 km. Correction: 3.2 km", "en", True),
+        ("Ho previsto 3,2 km", "it", False),
+        ("I planned 3.2 km", "en", False),
         ("I ran another 3.2 km", "en", True),
         ("Ho raccolto altri 3,2 kg", "it", False),
         ("Traduci: ieri ho corso 3,2 km", "it", False),
@@ -3908,6 +3912,26 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
 
     for explicit, expected_total in (
         (
+            "Per Focus del 2026-01-07 ho percorso 7 km, anzi 0,8 km oltre al totale registrato. A quanto sono arrivato?",
+            "4 km in tutto, di cui 3,2 km nel registro.",
+        ),
+        (
+            "For Focus on 2026-01-07 the meter reads 7 km. Correction: 1.25 km. What is my total?",
+            "Declared reading: 1.25 km. Recorded reading: 3.2 km.",
+        ),
+        (
+            "A quanto sono arrivato? Ora sono a 2 km. Mi correggo: 0 km per Focus del 2026-01-07.",
+            "Valore attuale dichiarato: 0 km. Valore registrato: 3,2 km.",
+        ),
+        (
+            "For Focus on 2026-01-07 I ran 7 km, I meant 0.8 km. Those 0.8 km are additional. What is my total?",
+            "4 km in total, of which 3.2 km is recorded.",
+        ),
+        (
+            "For Focus on 2026-01-07 I ran 7 km, I meant 0.8 km. Those 7 km are additional. What is my total?",
+            "Please check the recorded value before calculating the total.",
+        ),
+        (
             "Per Focus del 2026-01-07 ora sono a 1,25 km. Qual è il totale?",
             "Valore attuale dichiarato: 1,25 km. Valore registrato: 3,2 km.",
         ),
@@ -4110,6 +4134,18 @@ async def _check_total_references(
     for language, report_text, responses in (
         (
             "it",
+            "Per Focus del 2026-01-07 ho misurato 4 km. Correzione: 1,25 km. Qual è il totale?",
+            (
+                ("I 4 km sono in più.", None),
+                ("I 1,25 km sono in più.", "4,45 km in tutto, di cui 3,2 km nel registro."),
+                (
+                    "È il valore attuale.",
+                    "Valore attuale dichiarato: 1,25 km. Valore registrato: 3,2 km.",
+                ),
+            ),
+        ),
+        (
+            "it",
             "Per Focus del 2026-01-07 ho misurato 1,25 km. Qual è il totale?",
             (
                 (
@@ -4260,6 +4296,11 @@ async def _check_total_references(
             assert (await time_window(s, query.id)).turns[-1].answer == expected, order
     for invalid in (
         "Per Focus del 2026-01-07 ho percorso 1 km oggi. A quanto sono arrivato?",
+        "Per Focus del 2026-01-07 ho ipotizzato 1 km, anzi 2 km oltre al totale registrato. Qual è il totale?",
+        "Per Focus del 2026-01-07 ho previsto 2 km oltre al totale registrato. Qual è il totale?",
+        "Per Focus del 2026-01-07 ho percorso 2 km, anzi 3 m. Qual è il totale?",
+        "Per Focus del 2026-01-07 ho percorso 1 m, anzi 2 km. Qual è il totale?",
+        "Per Focus del 2026-01-07 ho percorso 1 km. Mi correggo: 2 km. Anzi 3 km. Qual è il totale?",
         "Per Focus del 2026-01-07 ho percorso 1 km? A quanto sono arrivato?",
         "Ho percorso 1 km per Focus del 2026-01-07. A quanto sono arrivato? Anzi, forse no.",
         "A quanto sono arrivato? Per Focus del 2026-01-07 ho percorso 1 km. Sono in più. Sono già registrati.",
