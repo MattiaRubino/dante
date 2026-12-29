@@ -11,6 +11,7 @@ from uuid import UUID, uuid7
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import load_only
 
 from dante.context.contracts import DanteContext
 from dante.modules.temporal.personal_plan import ProtectedPlanError, Source
@@ -228,6 +229,20 @@ class PlanNotice:
         await self.authorize(db)
 
 
+def _settle_locked(row: Row, at: datetime, *, withdraw: bool = False) -> None:
+    """One transition after locking the pending receipt and rechecking access."""
+    if not row.due_before or at < row.committed_at:
+        raise ProtectedPlanError
+    if at >= row.due_before:
+        row.notice_state = "EXPIRED"
+    elif withdraw:
+        row.notice_state = "WITHDRAWN"
+    else:
+        row.card_ref = uuid7()
+        row.published_at = at
+        row.notice_state = "PUBLISHED"
+
+
 async def settle(
     db: AsyncSession, ctx: DanteContext, idle: int, operation: str, *, withdraw: bool = False
 ) -> Evidence:
@@ -243,17 +258,7 @@ async def settle(
         raise ProtectedPlanError
     await require_interactive(db, ctx, idle, lock=True)
     if row.notice_state == "PENDING":
-        at = await now(db)
-        if not row.due_before or at < row.committed_at:
-            raise ProtectedPlanError
-        if at >= row.due_before:
-            row.notice_state = "EXPIRED"
-        elif withdraw:
-            row.notice_state = "WITHDRAWN"
-        else:
-            row.card_ref = uuid7()
-            row.published_at = at
-            row.notice_state = "PUBLISHED"
+        _settle_locked(row, await now(db), withdraw=withdraw)
         await db.flush()
     return _evidence(row)
 
@@ -291,9 +296,22 @@ async def recover(
     """
     async with factory.begin() as db:
         await require_interactive(db, ctx, idle, lock=True)
-        operations = (
+        # Lock and project the bounded batch once. Different workers skip rows
+        # already in flight. All deadlines use one post-lock database instant.
+        rows = (
             await db.scalars(
-                select(Row.operation_id)
+                select(Row)
+                .options(
+                    load_only(
+                        Row.operation_id,
+                        Row.result_state,
+                        Row.notice_state,
+                        Row.committed_at,
+                        Row.due_before,
+                        Row.card_ref,
+                        raiseload=True,
+                    )
+                )
                 .where(
                     Row.account_ref == ctx.principal.account_ref,
                     Row.self_person_ref == ctx.self_person_ref,
@@ -304,7 +322,15 @@ async def recover(
                 .with_for_update(skip_locked=True)
             )
         ).all()
-        return tuple([await settle(db, ctx, idle, operation) for operation in operations])
+        if not rows:
+            return ()
+        await require_interactive(db, ctx, idle, lock=True)
+        at = await now(db)
+        for row in rows:
+            _settle_locked(row, at)
+        await db.flush()
+        await require_interactive(db, ctx, idle, lock=True)
+        return tuple(_evidence(row) for row in rows)
 
 
 @dataclass(frozen=True, slots=True)

@@ -210,7 +210,9 @@ def retire_stopped_watch(s: Scenario, ref: UUID) -> None:
         )
 
 
-async def materialize_routine(s: Scenario, day: date, title: str, zone: str) -> UUID:
+async def materialize_routine(
+    s: Scenario, day: date, title: str, zone: str, *, count: int = 2
+) -> UUID:
     actor = s.ctx.self_person_ref
     routine = await RecurringAuthoringApplication(s.factory).create_routine(
         self_person_ref=actor,
@@ -220,7 +222,7 @@ async def materialize_routine(s: Scenario, day: date, title: str, zone: str) -> 
         recurrence=CalendarRecurrence(
             family_code="calendar_wall_clock",
             range_kind="expected_count",
-            expected_occurrence_count=2,
+            expected_occurrence_count=count,
             effective_from=day,
             effective_until=None,
             pattern_code="daily",
@@ -249,7 +251,7 @@ async def materialize_routine(s: Scenario, day: date, title: str, zone: str) -> 
         self_person_ref=actor,
         operation_id="study:two",
         start_date=day,
-        end_date_exclusive=day + timedelta(days=2),
+        end_date_exclusive=day + timedelta(days=count),
         effective_zone_id=zone,
     )
 

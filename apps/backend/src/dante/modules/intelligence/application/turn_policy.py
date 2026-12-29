@@ -717,6 +717,60 @@ class InstanceRequest:
     notify: bool
 
 
+@dataclass(frozen=True, slots=True)
+class FollowingRequest:
+    """Only for assessing a whole series scope. Never a single-item intent."""
+
+    subject: str
+    day: date | None
+    include_anchor: bool
+
+
+_ALL_NEXT = (
+    r"(?:tutte (?:le )?(?:(?:prossime|successive|future)(?: occorrenze)?|"
+    r"occorrenze(?: successive| future)?) (?:di |del |della |dell['\u2019])?"
+    r"|all (?:the )?(?:(?:following|upcoming|future|next) (?:occurrences|instances)|"
+    r"occurrences|instances) (?:of )?(?:the )?)"
+)
+_FOLLOWING = re.compile(
+    r"(?:(?:per favore|please|puoi|potresti|could you|can you) )?"
+    r"(?:sposta(?:re)?|cambia(?:re)?|modifica(?:re)?|anticipa(?:re)?|posticipa(?:re)?|"
+    r"move|reschedule|change|update|shift) "
+    rf"(?:{_ALL_NEXT}(?P<subject>.{{1,160}}?)"
+    r"(?: (?P<edge>a partire dal|dal|dopo il|from|after) (?P<day>\d{4}-\d\d-\d\d|oggi|domani|today|tomorrow))?"
+    r"|(?P<anchor>.{1,160}?) (?:del|il|on) (?P<date>\d{4}-\d\d-\d\d|oggi|domani|today|tomorrow)"
+    r" (?:e tutte le (?:occorrenze )?successive|and all following(?: occurrences| instances)?))"
+    rf"(?: (?:alle|per le|at|to) {_CLOCK})?",
+    re.I,
+)
+
+
+def following_request(turn: Intake) -> FollowingRequest | None:
+    if len(turn.text) > 480 or any(part.mode is not Mode.DIRECT for part in turn.segments):
+        return None
+    match = _FOLLOWING.fullmatch(" ".join(turn.text.split()).rstrip(".!"))
+    if not match:
+        return None
+    day = None
+    if token := match["day"] or match["date"]:
+        try:
+            day = (
+                date.fromisoformat(token)
+                if token[0].isdigit()
+                else (
+                    turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
+                    + timedelta(days=int(token.casefold() in {"domani", "tomorrow"}))
+                )
+            )
+        except ValueError, OverflowError:
+            return None
+    return FollowingRequest(
+        match["subject"] or match["anchor"],
+        day,
+        (match["edge"] or "").casefold() not in {"dopo il", "after"},
+    )
+
+
 def instance_request(turn: Intake) -> InstanceRequest | None:
     """Bind the entire direct clause graph to a dated, uniquely resolvable title."""
     if len(turn.text) > 480 or "?" in turn.text or not (match := _MOVE.match(turn.text.strip())):
@@ -873,6 +927,8 @@ def home_plan[T](
         except ValueError:
             return result("plan_clarification", State.NEEDS_INPUT)
         return result("simulate" if simulate else "propose")
+    if following_request(turn):
+        return result("series_scope")
     if instance := instance_request(turn):
         return result("simulate" if instance.simulate else "propose")
     reading = recognize(text, day)

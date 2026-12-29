@@ -1469,3 +1469,617 @@ async def test_indivisible_request_cannot_become_a_deferred_home_notice(
         assert conn.execute(
             "SELECT count(*) FROM dante.schedule_revision_operation"
         ).fetchone() == (0,)
+
+
+@pytest.mark.parametrize("count", [2, 12])
+async def test_indivisible_following_scope_counts_only_and_never_grants_a_subset(
+    scene: Scenario, count: int
+) -> None:
+    from sqlalchemy import event
+    from tests.integration.database.watch_support import materialize_routine
+
+    from dante.modules.chat import series_scope
+    from dante.modules.chat.timeline_checks import window as timeline
+    from dante.modules.temporal.application import TimelineNamedZoneLocalActivityItem
+
+    s = scene
+    source = await materialize_routine(s, DAY, "Laboratorio", ZONE, count=count)
+    async with s.factory.begin() as db:
+        initial = await personal_day(db, s.ctx, DAY)
+        assert initial
+        anchor = initial.occupied[0].occurrence
+        assert anchor
+        (later,) = await timeline(db, s.ctx, NEXT)
+        assert isinstance(later, TimelineNamedZoneLocalActivityItem)
+        assert await series_scope.blocked(db, s.ctx, anchor, "this_and_following") is None
+        next_day = await personal_day(db, s.ctx, NEXT)
+        assert next_day
+        second = next_day.occupied[0].occurrence
+        assert second
+    await SessionApplication(s.factory).start(
+        self_person_ref=s.ctx.self_person_ref,
+        subject_kind="activity",
+        subject_native_ref=NativeRef(later.activity_ref),
+        operation_id="study:recorded",
+    )
+    async with s.factory.begin() as db:
+        before = await personal_day(db, s.ctx, DAY)
+        other = await personal_day(db, s.ctx, NEXT)
+        statements: list[str] = []
+        conn = (await db.connection()).sync_connection
+
+        def trace(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
+            statements.append(statement)
+
+        event.listen(conn, "before_cursor_execute", trace)
+        try:
+            refusal = await series_scope.blocked(db, s.ctx, anchor, "from_next")
+        finally:
+            event.remove(conn, "before_cursor_execute", trace)
+        assert len(statements) == 1
+        assert "get_self_occurrence_profile_edit_preview" in statements[0]
+        assert refusal == series_scope.Blocked(eligible=count - 2, registration=1)
+        assert str(source) not in repr(refusal)
+        assert await series_scope.blocked(
+            db, s.ctx, anchor, "this_and_following"
+        ) == series_scope.Blocked(eligible=count - 1, registration=1)
+        assert await series_scope.blocked(db, s.ctx, second, "this_and_following") == refusal
+        assert await series_scope.blocked(db, s.ctx, second, "from_next") is None
+        assert await personal_day(db, s.ctx, DAY) == before
+        assert await personal_day(db, s.ctx, NEXT) == other
+        assert not await db.scalar(select(PlanMoveReceiptRow))
+        with pytest.raises(ProtectedPlanError):
+            await series_scope.blocked(db, s.ctx, anchor, "only_this")
+        with pytest.raises(DBAPIError):
+            async with db.begin_nested():
+                await series_scope.blocked(db, s.ctx, uuid7(), "from_next")
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_inverse_of_a_single_activity_keeps_the_receipt_and_the_new_occupant(
+    scene: Scenario, language: str
+) -> None:
+    from dante.modules.chat.actions import Ticket, verified_action
+
+    s = scene
+    original = TARGET - timedelta(minutes=90)
+    await TemporalAuthoringApplication(s.factory).create_activity(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="study:inverse",
+        title="Atelier",
+        placement=NamedZoneLocalIntervalPlacement(original, original + timedelta(minutes=55), ZONE),
+    )
+    head = s.origin.turn
+
+    async def send(question: str, *, changed: bool = False) -> ChatSend:
+        nonlocal head
+        q = ChatSend(
+            id=s.chat,
+            head=head,
+            parent=head,
+            request=uuid7(),
+            question=question,
+            language="it" if language == "it" else "en",
+        )
+        async with s.factory.begin() as db:
+            outcome, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert outcome.turn
+            assert outcome.timeline_changed == changed
+            head = outcome.turn
+        return q
+
+    it = language == "it"
+    await send(f"Sposta Atelier il {DAY} alle 11:30" if it else f"Move Atelier on {DAY} to 11:30")
+    approval = await send("Confermo" if it else "Confirm", changed=True)
+    applied = head
+    async with s.factory.begin() as db:
+        prior = await db.get(ChatTurnRow, applied)
+        assert prior
+        committed = verified_action(prior)
+        assert isinstance(committed, Ticket)
+        assert committed.after
+        assert committed.after.start == TARGET
+    await _event(s, -36, -21)  # Just the final minute of the old interval.
+    async with s.factory.begin() as db:
+        before = await personal_day(db, s.ctx, DAY)
+        assert before
+        assert len(before.occupied) == 2
+    undo = await send("Annulla spostamento" if it else "Undo move")
+    for msg, turn in ((undo, head), (approval, applied)):
+        async with s.factory.begin() as db:
+            replay, job = await admit(db, s.ctx.principal, msg, 3600, identity=s.ctx)
+            assert job is None
+            assert replay.turn == turn
+    async with s.factory.begin() as db:
+        old = await db.get(ChatTurnRow, applied)
+        assert old
+        assert verified_action(old) == committed
+        refusal = await db.get(ChatTurnRow, head)
+        assert refusal
+        assert refusal.timeline_action is None
+        assert ("occupato" if it else "occupied") in (refusal.answer or "")
+        assert await personal_day(db, s.ctx, DAY) == before
+
+
+@pytest.mark.parametrize(
+    "case", ["free", "overlap", "adjacent", "zone", "stale", "wrong_client", "missing_proof"]
+)
+async def test_inverse_rechecks_the_committed_instance_and_current_calendar(
+    scene: Scenario, case: str
+) -> None:
+    s = scene
+    await seed(s)
+    head = s.origin.turn
+    for question in (f"Sposta solo Inglese del {DAY} alle 11:30, mandami una notifica", "Confermo"):
+        async with s.factory.begin() as db:
+            msg = ChatSend(id=s.chat, head=head, parent=head, question=question, request=uuid7())
+            outcome, job = await admit(
+                db, s.ctx.principal, msg, 3600, identity=s.ctx, notices_available=True
+            )
+            assert job is None
+            assert outcome.turn
+            head = outcome.turn
+    assert outcome.timeline_changed
+    if case in {"overlap", "adjacent"}:
+        await _event(s, -21 if case == "overlap" else -20, -5)
+    async with s.factory.begin() as db:
+        parent = await db.get(ChatTurnRow, head)
+        assert parent
+        assert parent.parent_ref
+        chat = await db.get(ChatConversationRow, parent.chat_ref)
+        assert chat
+        q = ChatSend(
+            id=s.chat, request=uuid7(), head=head, parent=head, question="Annulla spostamento"
+        )
+        basis = resolve(chat.chat_ref, chat.revision, uuid7(), Operation.INVERSE, q, parent)
+        before = await personal_day(db, s.ctx, DAY)
+        following = await personal_day(db, s.ctx, NEXT)
+        assert before
+        assert following
+        proof = await db.scalar(select(PlanMoveReceiptRow))
+        assert proof
+        assert proof.notice_state == "PENDING"
+        original = (proof.operation_id, proof.proposal_ref, proof.result_state, proof.notice_state)
+        if case == "missing_proof":
+            offered = await db.get(ChatTurnRow, parent.parent_ref)
+            assert offered
+            assert offered.timeline_action
+            reviewed = move.Offer.model_validate_json(offered.timeline_action)
+            offered.timeline_action = reviewed.model_copy(
+                update={"notify": False}
+            ).model_dump_json()
+            await db.flush()
+
+        async def review() -> move.Offer:
+            return await move.inverse_preview(
+                db,
+                replace(s.ctx, effective_zone_id="Europe/London") if case == "zone" else s.ctx,
+                basis=replace(basis, revision=basis.revision + 1) if case == "stale" else basis,
+                parent=parent,
+                idle=3600,
+                client=uuid7() if case == "wrong_client" else s.chat,
+            )
+
+        if case in {"free", "adjacent"}:
+            reverse = await review()
+            assert reverse.start == TARGET - timedelta(minutes=90)
+            assert reverse.end == TARGET - timedelta(minutes=20)
+            assert reverse.source.start == TARGET
+            assert reverse.source.state == proof.result_state
+            assert reverse.source.occurrence == proof.occurrence_ref
+            assert reverse.proposal == basis.turn
+            assert not reverse.notify
+        elif case == "overlap":
+            with pytest.raises(move.PreviousSlotOccupiedError):
+                await review()
+        else:
+            with pytest.raises(ProtectedPlanError):
+                await review()
+        assert await personal_day(db, s.ctx, DAY) == before
+        assert await personal_day(db, s.ctx, NEXT) == following
+        (retained,) = (
+            await db.scalars(select(PlanMoveReceiptRow).execution_options(populate_existing=True))
+        ).all()
+        assert (
+            retained.operation_id,
+            retained.proposal_ref,
+            retained.result_state,
+            retained.notice_state,
+        ) == original
+        await db.rollback()
+
+
+async def test_indivisible_scope_separates_local_moves_from_skipped_instances(
+    scene: Scenario,
+) -> None:
+    from tests.integration.database.watch_support import materialize_routine
+
+    from dante.modules.chat import series_scope
+    from dante.modules.temporal.occurrence import OccurrenceApplication
+
+    s = scene
+    await materialize_routine(s, DAY, "Inglese", ZONE, count=3)
+    plan, basis = await offer(s, notify=False)
+    anchor = plan.source.occurrence
+    assert anchor
+    await accept(s, basis)
+    async with s.factory.begin() as db:
+        later = await personal_day(db, s.ctx, NEXT)
+        assert later
+        second = later.occupied[0].occurrence
+        assert second
+    await OccurrenceApplication(s.factory).skip(
+        self_person_ref=s.ctx.self_person_ref,
+        occurrence_ref=second,
+        operation_id="study:skipped",
+        reason=None,
+    )
+    async with s.factory.begin() as db:
+        assert await series_scope.blocked(
+            db, s.ctx, anchor, "this_and_following"
+        ) == series_scope.Blocked(eligible=1, skipped=1, local_change=1)
+        assert await series_scope.blocked(db, s.ctx, anchor, "from_next") == series_scope.Blocked(
+            eligible=1, skipped=1
+        )
+        assert await series_scope.blocked(db, s.ctx, second, "from_next") is None
+
+
+@pytest.mark.parametrize("committed", [True, False])
+async def test_private_notice_commit_loss_does_not_duplicate_a_move_or_a_card(
+    scene: Scenario, committed: bool
+) -> None:
+    from sqlalchemy.ext.asyncio import AsyncEngine
+    from tests.integration.commit_support import lost_commit
+
+    s = scene
+    await seed(s)
+    _, basis = await offer(s)
+    admitted = await accept(s, basis)
+    async with s.factory() as session:
+        engine = session.bind
+        assert isinstance(engine, AsyncEngine)
+    async with s.factory.begin() as writer:
+        pending = await receipt.settle(writer, s.ctx, 3600, admitted.operation)
+        assert pending.card
+        # The reader must not settle or publish from an uncommitted outcome.
+        async with asyncio.timeout(4):
+            assert not await receipt.recover(s.factory, s.ctx, 3600)
+            async with s.factory.begin() as observer:
+                assert not await receipt.cards(observer, s.ctx, 3600)
+        await writer.rollback()
+    with lost_commit(engine, "UPDATE dante.plan_move_receipt", committed=committed):
+        await receipt.publish_requested(s.factory, s.ctx, 3600, basis.turn)
+    async with s.factory.begin() as db:
+        initial = await receipt.cards(db, s.ctx, 3600)
+        assert len(initial) == int(committed)
+    attempts = await asyncio.gather(
+        receipt.recover(s.factory, s.ctx, 3600), receipt.recover(s.factory, s.ctx, 3600)
+    )
+    assert sum(map(len, attempts)) == int(not committed)
+    async with s.factory.begin() as db:
+        (card,) = await receipt.cards(db, s.ctx, 3600)
+        if committed:
+            assert card == initial[0]
+        assert card.ref != pending.card
+        assert await receipt.unread(db, s.ctx, 3600) == 1
+        (row,) = (await db.scalars(select(PlanMoveReceiptRow))).all()
+        assert (row.operation_id, row.result_state, row.card_ref) == (
+            admitted.operation,
+            admitted.result,
+            card.ref,
+        )
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation"
+        ).fetchone() == (1,)
+
+
+@pytest.mark.parametrize("count", [1, 3])
+async def test_recover_private_notice_batch_has_bounded_round_trips(
+    scene: Scenario, count: int
+) -> None:
+    from sqlalchemy import event
+    from sqlalchemy.ext.asyncio import AsyncEngine
+
+    s = scene
+    await seed(s)
+    head = s.origin.turn
+    operations = set()
+    for hour in range(12, 12 + count):
+        for question in (
+            f"Sposta solo Inglese del {DAY} alle {hour}:00, mandami una notifica",
+            "Confermo",
+        ):
+            async with s.factory.begin() as db:
+                msg = ChatSend(
+                    id=s.chat, head=head, parent=head, question=question, request=uuid7()
+                )
+                outcome, job = await admit(
+                    db, s.ctx.principal, msg, 3600, identity=s.ctx, notices_available=True
+                )
+                assert job is None
+                assert outcome.turn
+                head = outcome.turn
+        assert outcome.timeline_changed
+        operations.add(f"chat:{head}")
+    async with s.factory() as session:
+        engine = session.bind
+        assert isinstance(engine, AsyncEngine)
+    calls: list[str] = []
+
+    def trace(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
+        calls.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", trace)
+    try:
+        results = await receipt.recover(s.factory, s.ctx, 3600)
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", trace)
+    assert {item.operation for item in results} == operations
+    assert len({item.card for item in results if item.card}) == count
+    assert not await receipt.recover(s.factory, s.ctx, 3600)
+    assert len(calls) == 9
+    assert sum("FROM dante.plan_move_receipt" in stmt for stmt in calls) == 1
+    assert sum("UPDATE dante.plan_move_receipt" in stmt for stmt in calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("word", "resolution"),
+    [
+        ("Annulla", "confirm"),
+        ("Undo move", "confirm"),
+        ("Annulla spostamento", "occupied"),
+        ("Undo", "occupied"),
+        ("Annulla", "late"),
+        ("Undo move", "decline"),
+    ],
+)
+async def test_chat_inverse_preview_needs_new_consent_and_cannot_clear_a_conflict(
+    scene: Scenario, word: str, resolution: str
+) -> None:
+    s = scene
+    await seed(s)
+    it = word.startswith("Annulla")
+    head = s.origin.turn
+
+    async def send(question: str, changed: bool = False) -> tuple[ChatSend, ChatTurnRow]:
+        nonlocal head
+        msg = ChatSend(
+            id=s.chat,
+            head=head,
+            parent=head,
+            question=question,
+            request=uuid7(),
+            language="it" if it else "en",
+        )
+        async with s.factory.begin() as db:
+            outcome, job = await admit(
+                db, s.ctx.principal, msg, 3600, identity=s.ctx, notices_available=True
+            )
+            assert job is None
+            assert outcome.turn
+            head = outcome.turn
+            row = await db.get(ChatTurnRow, head)
+            assert row
+            assert outcome.timeline_changed == changed, row.answer
+            return msg, row
+
+    confirm = "Confermo" if it else "Confirm"
+    await send(
+        f"Sposta solo Inglese del {DAY} alle 11:30, mandami una notifica"
+        if it
+        else f"Move only Inglese on {DAY} to 11:30, send me a notification"
+    )
+    original, applied = await send(confirm, True)
+    if resolution == "occupied":
+        await _event(s, -72, -40)
+    async with s.factory.begin() as db:
+        initial = await personal_day(db, s.ctx, DAY)
+        following = await personal_day(db, s.ctx, NEXT)
+        assert initial
+        assert following
+        proof = await db.scalar(select(PlanMoveReceiptRow))
+        assert proof
+        state = proof.result_state
+    _, preview = await send(word)
+    async with s.factory.begin() as db:
+        assert await personal_day(db, s.ctx, DAY) == initial
+        assert len((await db.scalars(select(PlanMoveReceiptRow))).all()) == 1
+    if resolution == "occupied":
+        assert ("occupato" if it else "occupied") in (preview.answer or "")
+        assert not preview.timeline_action
+    else:
+        assert "11:30\u201312:40 → 10:00\u201311:10" in (preview.answer or "")
+        assert preview.timeline_action
+        reverse = move.Offer.model_validate_json(preview.timeline_action)
+        assert reverse.source.state == state
+        assert not reverse.notify
+        assert preview.parent_ref == applied.turn_ref
+        if resolution == "late":
+            await _event(s, -90, -87)
+            async with s.factory.begin() as db:
+                initial = await personal_day(db, s.ctx, DAY)
+                assert initial
+        decision, result = await send(
+            "No" if resolution == "decline" else confirm, resolution == "confirm"
+        )
+        async with s.factory.begin() as db:
+            repeated, job = await admit(db, s.ctx.principal, decision, 3600, identity=s.ctx)
+            assert not job
+            assert repeated.turn == result.turn_ref
+    async with s.factory.begin() as db:
+        rows = (
+            await db.scalars(select(PlanMoveReceiptRow).order_by(PlanMoveReceiptRow.committed_at))
+        ).all()
+        assert rows[0].result_state == state
+        assert rows[0].notice_state == "PENDING"
+        next_day = await personal_day(db, s.ctx, NEXT)
+        assert next_day
+        assert next_day.occupied == following.occupied
+        current = await personal_day(db, s.ctx, DAY)
+        assert current
+        if resolution == "confirm":
+            first, second = rows
+            assert second.prior_state == first.result_state
+            assert second.proposal_ref == preview.turn_ref
+            assert second.notice_state == "NONE"
+            assert current.occupied[0].state == second.result_state
+            assert current.occupied[0].interval.start.astimezone(ZoneInfo(ZONE)).time() == time(10)
+        else:
+            assert len(rows) == 1
+            assert current == initial
+        historical = await read_outcome(
+            db,
+            s.ctx.principal.account_ref,
+            ChatOutcomeQuery(id=s.chat, request=original.request),
+            person=s.ctx.self_person_ref,
+        )
+        (part,) = historical.parts
+        assert isinstance(part, MovePart)
+        assert part.result == "committed"
+
+
+async def test_chat_reports_protected_following_counts_without_offering_a_partial_edit(
+    scene: Scenario,
+) -> None:
+    from tests.integration.database.watch_support import materialize_routine
+
+    from dante.modules.chat.timeline_checks import window as timeline
+    from dante.modules.temporal.application import TimelineNamedZoneLocalActivityItem
+
+    s = scene
+    await materialize_routine(s, DAY, "Progetto blu", ZONE, count=4)
+    async with s.factory.begin() as db:
+        (later,) = await timeline(db, s.ctx, NEXT)
+        assert isinstance(later, TimelineNamedZoneLocalActivityItem)
+    await SessionApplication(s.factory).start(
+        self_person_ref=s.ctx.self_person_ref,
+        subject_kind="activity",
+        subject_native_ref=NativeRef(later.activity_ref),
+        operation_id="study:registered",
+    )
+    async with s.factory.begin() as db:
+        before = await personal_day(db, s.ctx, DAY)
+        following = await personal_day(db, s.ctx, NEXT)
+    for it, question, count in (
+        (True, f"Sposta tutte le occorrenze successive di Progetto blu dopo il {DAY} alle 15", 2),
+        (False, f"Move all occurrences of routine Progetto blu from {DAY} to 15:00", 3),
+        (True, "Cambia tutte le prossime occorrenze della routine Progetto blu alle 17", 3),
+    ):
+        q = ChatSend(id=uuid7(), question=question, request=uuid7(), language="it" if it else "en")
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert not job
+            assert not result.timeline_changed
+            assert result.turn
+            row = await db.get(ChatTurnRow, result.turn)
+            assert row
+            assert not row.timeline_action
+            assert row.answer
+            assert ("con registrazioni 1" if it else "with records 1") in row.answer, row.answer
+            assert (f"Modificabili: {count}" if it else f"Eligible: {count}") in row.answer
+            assert "Progetto blu" not in row.answer
+        async with s.factory.begin() as db:
+            follow = ChatSend(
+                id=q.id, request=uuid7(), parent=result.turn, head=result.turn, question="Confermo"
+            )
+            refused, job = await admit(db, s.ctx.principal, follow, 3600, identity=s.ctx)
+            assert not job
+            assert not refused.timeline_changed
+            assert await personal_day(db, s.ctx, DAY) == before
+            assert await personal_day(db, s.ctx, NEXT) == following
+            assert not await db.scalar(select(PlanMoveReceiptRow))
+
+
+async def test_protected_recurring_event_does_not_absorb_a_routine_with_the_same_title(
+    scene: Scenario,
+) -> None:
+    from tests.integration.database.watch_support import materialize_routine
+
+    from dante.modules.temporal.event import TemporalEventApplication
+    from dante.modules.temporal.life_area import LifeAreaApplication
+    from dante.modules.temporal.occurrence import OccurrenceApplication
+    from dante.modules.temporal.recurrence import CalendarRecurrence, RecurrenceApplication
+
+    s = scene
+    actor = s.ctx.self_person_ref
+    await materialize_routine(s, DAY, "Atelier", ZONE)
+    area = (
+        await LifeAreaApplication(s.factory).create(
+            self_person_ref=actor, operation_id="study:area", name="Studio"
+        )
+    ).area
+    event = (
+        await TemporalEventApplication(s.factory).create_event(
+            self_person_ref=actor,
+            operation_id="study:event",
+            title="Atelier",
+            life_area_ref=area.life_area_ref,
+        )
+    ).event
+    await RecurrenceApplication(s.factory).replace(
+        owner="event",
+        self_person_ref=actor,
+        owner_ref=event.event_ref,
+        operation_id="study:rule",
+        expected_material_state_ref=None,
+        recurrence=CalendarRecurrence(
+            family_code="calendar_wall_clock",
+            range_kind="open",
+            expected_occurrence_count=None,
+            effective_from=DAY,
+            effective_until=None,
+            pattern_code="daily",
+            interval_count=1,
+            clock_basis_code="floating_local",
+            zone_id=None,
+            pattern_anchor_date=None,
+            wall_times=(time(9),),
+            weekdays=(),
+            month_days=(),
+            ordinal_weekdays=(),
+            year_month_days=(),
+            nonexistent_local_time_policy=None,
+            ambiguous_local_time_policy=None,
+        ),
+    )
+    occurrences = OccurrenceApplication(s.factory)
+    items = await occurrences.checkpoint(
+        owner="event",
+        self_person_ref=actor,
+        source_ref=event.event_ref,
+        operation_id="study:event-window",
+        start_date=DAY,
+        end_date_exclusive=DAY + timedelta(days=3),
+        effective_zone_id=ZONE,
+    )
+    await occurrences.skip(
+        self_person_ref=actor,
+        occurrence_ref=items.occurrences[1].occurrence_ref,
+        operation_id="study:skip-event",
+        reason=None,
+    )
+    for subject in ("Atelier", "recurring event Atelier", "routine Atelier"):
+        q = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            language="en",
+            question=f"Move all upcoming occurrences of {subject} to 16:00",
+        )
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert not result.timeline_changed
+            assert result.turn
+            row = await db.get(ChatTurnRow, result.turn)
+            assert row
+            assert not row.timeline_action
+            assert row.answer
+            if subject.startswith("recurring"):
+                assert "skipped 1" in row.answer, row.answer
+                assert "Eligible: 2" in row.answer
+            else:
+                assert "skipped" not in row.answer
+                if subject == "Atelier":
+                    assert "Which series" in row.answer

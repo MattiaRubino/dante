@@ -5339,6 +5339,28 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
             await apply(db, s.ctx, command, datetime.now(UTC))
         await db.rollback()
     assert not (await view(s, at=now + 90 * DAY)).deductions
+    from datetime import date
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.chat import week
+    from dante.modules.chat.change_basis import Run
+    from dante.modules.intelligence.application.week_intent import parse
+    from dante.modules.temporal.availability import personal_day
+
+    # AC15-13. Exercise the actual six-choice deduction on the very activity
+    # that supplied the evidence. Only a confirmed preference can change rank.
+    current_day = date(2090, 3, 12)
+    request = parse(
+        f"Organizza il {current_day} dalle 08 alle 18: Laboratorio 30 minuti, sposta Inglese del {current_day}",
+        now.date(),
+    )
+
+    async def scoped_plan() -> week.Snapshot:
+        async with s.factory.begin() as db, db.begin_nested():
+            return await week.snapshot(await Run.bind(db, s.ctx, now, True), request)
+
+    before_rank = await scoped_plan()
+    assert not any(job.preferred_starts for job in before_rank.week.jobs)
     assert "Deduzione da 6 scelte" in await send("Quando preferisco fare Inglese?")
     assert "non salvata" in await send("No")
     assert not (await view(s)).entries
@@ -5347,6 +5369,33 @@ async def test_equivalent_period_requires_a_witnessed_committed_choice(
     after = await view(s, at=datetime.now(UTC))
     assert not after.deductions
     assert after.entries[0].fields[0].period == "morning"
+    ranked = await scoped_plan()
+    unrelated, subject = ranked.week.jobs
+    assert subject.preferred_starts == ((360, 720),)
+    assert (unrelated, replace(subject, preferred_starts=())) == before_rank.week.jobs
+    assert ranked.week.days == before_rank.week.days
+
+    # Even a namesake in the next slot cannot become an additional target.
+    from tests.integration.database.watch_support import materialize_routine
+
+    await materialize_routine(s, current_day + DAY, "Inglese", ZONE)
+    async with s.factory.begin() as db:
+        following = await personal_day(db, s.ctx, current_day + DAY)
+        assert following
+        assert following.occupied
+    await send(f"Sposta Inglese dal {current_day} al {current_day} alle 16")
+    assert "Timeline aggiornata" in await send("Confermo")
+    async with s.factory.begin() as db:
+        unchanged = await personal_day(db, s.ctx, current_day + DAY)
+        assert unchanged
+        assert unchanged.occupied == following.occupied
+        committed_day = await personal_day(db, s.ctx, current_day)
+        assert committed_day
+        (moved,) = [slot for slot in committed_day.occupied if slot.schedule == ranked.release]
+        assert moved.interval.start.astimezone(ZoneInfo(ZONE)) == datetime(
+            2090, 3, 12, 16, tzinfo=ZoneInfo(ZONE)
+        )
+        assert moved.interval.end - moved.interval.start == timedelta(minutes=60)
     with pytest.raises(MemoryConflictError):
         await issue(s, command, datetime.now(UTC))
     # No circular re-suggestion after manual removal, even though chat

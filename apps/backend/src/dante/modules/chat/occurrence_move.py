@@ -37,6 +37,10 @@ class ActiveSessionError(personal_plan.ProtectedPlanError):
     """The owner has started recording this activity or its occurrence."""
 
 
+class PreviousSlotOccupiedError(personal_plan.ProtectedPlanError):
+    """The original placement is no longer available for a return move."""
+
+
 class Applied(TurnAction):
     model_config = ConfigDict(frozen=True, extra="forbid")
     state: Literal["applied"] = "applied"
@@ -161,13 +165,54 @@ async def preview(
     revision: int,
     notify: bool,
 ) -> Offer:
+    plan, _ = await _checked_preview(
+        db,
+        ctx,
+        title=title,
+        start=start,
+        now=now,
+        conversation=conversation,
+        proposal=proposal,
+        revision=revision,
+        notify=notify,
+    )
+    return plan
+
+
+async def _checked_preview(
+    db: AsyncSession,
+    ctx: DanteContext,
+    *,
+    title: str,
+    start: datetime,
+    now: datetime,
+    conversation: UUID,
+    proposal: UUID,
+    revision: int,
+    notify: bool,
+    previous: tuple[Offer, UUID] | None = None,
+) -> tuple[Offer, tuple[availability.Occupation, ...]]:
     source, routine, rule, stamp, others = await _snapshot(db, ctx, title, start, now)
     end = start + (source.end - source.start)
     require(source.start != start)
     zone = ctx.effective_zone_id
     validate_clock(start, end, zone, now)
     a, b = resolve_local_time(start, zone), resolve_local_time(end, zone)
-    require(all(a >= x.interval.end or b <= x.interval.start for x in others))
+    if previous:
+        prior, placement = previous
+        require(
+            source.activity == prior.source.activity
+            and source.schedule == prior.source.schedule
+            and source.occurrence == prior.source.occurrence
+            and source.state == placement
+            and (source.start, source.end) == (prior.start, prior.end)
+            and (start, end) == (prior.source.start, prior.source.end)
+            and (routine, rule) == (prior.routine, prior.rule)
+        )
+    if any(a < x.interval.end and b > x.interval.start for x in others):
+        if previous:
+            raise PreviousSlotOccupiedError
+        raise personal_plan.ProtectedPlanError
     await personal_plan.preflight(db, ctx, source, start, end, proposal)
     return Offer(
         method="materialized-envelope/v1",
@@ -186,7 +231,7 @@ async def preview(
         end=end,
         notify=notify,
         proof=stamp,
-    )
+    ), others
 
 
 async def from_intake(
@@ -338,7 +383,7 @@ async def apply_reviewed(
             )
         )
         before = await move_receipt.now(db)
-        fresh = await preview(
+        fresh, unaffected = await _checked_preview(
             db,
             ctx,
             title=plan.title,
@@ -350,9 +395,6 @@ async def apply_reviewed(
             notify=plan.notify,
         )
         require(fresh == plan)
-        original = await availability.personal_day(db, ctx, plan.start.date())
-        if not original:
-            raise personal_plan.ProtectedPlanError
         result = await personal_plan.move(
             db, ctx, plan.source, plan.title, plan.start, plan.end, basis.turn
         )
@@ -363,7 +405,7 @@ async def apply_reviewed(
             current == result
             and routine == plan.routine
             and rule == plan.rule
-            and others == tuple(x for x in original.occupied if x.schedule != plan.source.schedule)
+            and others == unaffected
         )
         await require_interactive(db, ctx, idle, lock=True)
         return await move_receipt.record(
@@ -376,3 +418,85 @@ async def apply_reviewed(
             result,
             plan.notify,
         )
+
+
+async def inverse_preview(
+    db: AsyncSession,
+    ctx: DanteContext,
+    *,
+    basis: CommandBasis,
+    parent: ChatTurnRow,
+    idle: int,
+    client: UUID,
+) -> Offer:
+    """Reconstruct a single return target from the live branch and the committed effect.
+
+    No authority to move, replay a notice, or invert a compound decision.
+    """
+    require(db.in_transaction() and basis.permits(Operation.INVERSE, parent))
+    await require_interactive(db, ctx, idle)
+    if not parent.timeline_action or not parent.parent_ref:
+        raise personal_plan.ProtectedPlanError
+    action = Applied.model_validate_json(parent.timeline_action)
+    require(
+        action.creations is None
+        and action.matches(parent)
+        and action.operation == f"chat:{parent.turn_ref}"
+    )
+    # Re-bind the client, the current head and the reviewed offer in one read.
+    from sqlalchemy.orm import aliased
+
+    offered = aliased(ChatTurnRow)
+    raw = await db.scalar(
+        select(offered.timeline_action)
+        .select_from(ChatConversationRow)
+        .join(ChatTurnRow, ChatTurnRow.turn_ref == ChatConversationRow.head_ref)
+        .join(offered, offered.turn_ref == ChatTurnRow.parent_ref)
+        .where(
+            ChatConversationRow.account_ref == ctx.principal.account_ref,
+            ChatConversationRow.chat_ref == basis.conversation,
+            ChatConversationRow.client_ref == client,
+            ChatConversationRow.deleted.is_(False),
+            ChatConversationRow.archived.is_(False),
+            ChatConversationRow.revision == basis.revision,
+            ChatTurnRow.chat_ref == basis.conversation,
+            ChatTurnRow.turn_ref == parent.turn_ref,
+            ChatTurnRow.status == "completed",
+            ChatTurnRow.timeline_action == parent.timeline_action,
+            offered.chat_ref == basis.conversation,
+            offered.turn_ref == parent.parent_ref,
+            offered.status == "completed",
+        )
+    )
+    if not raw:
+        raise personal_plan.ProtectedPlanError
+    prior = Offer.model_validate_json(raw)
+    require(
+        prior.owner == ctx.principal.account_ref
+        and prior.actor == ctx.self_person_ref
+        and prior.session == ctx.principal.auth_session_ref
+        and prior.conversation == basis.conversation
+        and prior.proposal == parent.parent_ref
+        and prior.revision + 1 == basis.revision
+        and prior.zone == ctx.effective_zone_id
+    )
+    committed = await move_receipt.lookup(db, ctx, parent.turn_ref, prior.model_dump_json())
+    require(
+        committed
+        and committed.result == action.placement
+        and committed.operation == action.operation
+    )
+    candidate, _ = await _checked_preview(
+        db,
+        ctx,
+        title=prior.title,
+        start=prior.source.start,
+        now=await move_receipt.now(db),
+        conversation=basis.conversation,
+        proposal=basis.turn,
+        revision=basis.revision + 1,
+        notify=False,
+        previous=(prior, action.placement),
+    )
+    await require_interactive(db, ctx, idle)
+    return candidate

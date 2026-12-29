@@ -1545,3 +1545,45 @@ async def test_busy_only_calendar_never_upgrades_a_read_to_a_private_change(
     with pytest.raises(NotPermittedError):
         await dispatch(p.hub, p.command)
     assert not p.sent
+
+
+@pytest.mark.parametrize("committed", [False, True])
+async def test_commit_loss_at_connector_admission_never_repeats_a_possible_send(
+    provider: Offline, committed: bool
+) -> None:
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.ext.asyncio import AsyncEngine
+    from tests.integration.commit_support import lost_commit
+
+    p = provider
+    await synchronize(p.hub)
+    async with p.s.factory() as db:
+        engine = db.bind
+        assert isinstance(engine, AsyncEngine)
+    key = p.command.ref
+    with (
+        lost_commit(engine, "INSERT INTO dante.connector_record", committed=committed),
+        pytest.raises(OperationalError),
+    ):
+        await dispatch(p.hub, p.command)
+    assert not p.sent
+    restarted = replace(p.hub)
+    if committed:
+        state = await inspect_effect(restarted, key)
+        assert state.state == "possible"
+        assert not state.resolved
+        with pytest.raises(WorkError, match="already_admitted"):
+            await dispatch(restarted, p.command)
+        assert not p.sent
+        assert await inspect_effect(restarted, key) == state
+        assert await verified_path(restarted, key) is None
+    else:
+        with pytest.raises(WorkError, match="missing_attempt"):
+            await inspect_effect(restarted, key)
+        admitted = await dispatch(restarted, p.command)
+        assert admitted.attempt.command.ref == key
+        final = await poll(restarted, key)
+        assert final.state == "applied"
+        with pytest.raises(WorkError, match="already_admitted"):
+            await dispatch(restarted, p.command)
+        assert p.sent == [admitted.attempt]

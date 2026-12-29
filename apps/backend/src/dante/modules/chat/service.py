@@ -92,6 +92,7 @@ from . import (
     quantity_reports,
     series_preference,
     series_reason,
+    series_scope,
     series_suggestion,
     summaries,
     timeline_titles,
@@ -432,7 +433,7 @@ async def admit(
                 route = "clarify"
     if protect_next:
         route = "silent"
-    if view and intake and agenda_only is None:
+    if view and intake and agenda_only is None and route != "series_scope":
         # A fresh dated list can start a variant. A continuation must
         # resolve against its own leaf, verified under the chat lock below.
         course = courses.recognize(q.question, day, linked=False)
@@ -941,7 +942,7 @@ async def admit(
         or reason_for
         or goal_request
         or prior_goal
-        or route == "availability"
+        or route in {"availability", "series_scope"}
     ):
         requested = Operation.READ
     elif pair or series or detail:
@@ -1053,7 +1054,13 @@ async def admit(
         if pending is None:
             record(Signal.P2_UNAVAILABLE)
     if view and identity and owner is not None and route not in {"discussion", "interpret"}:
-        if reason_for:
+        if route == "series_scope" and intake:
+            summary_excluded = True
+            if q.source or q.quote or q.excerpt or q.parent != q.head or q.presentation_ref:
+                raise problem("conflict")
+            async with private_read(db, view, idle, turn, ReadOperation.DAY):
+                reply = await series_scope.answer(db, view, intake, q.language == "it")
+        elif reason_for:
             # The stored answer is safe even after withdrawal. The authorized
             # window projects the explanation only for the current exchange.
             summary_excluded = True

@@ -1203,3 +1203,53 @@ def test_graph_rejects_duplicate_source_and_untyped_revision_before_reopening() 
             prior.bind_new_turn(t.branch, 2)
     assert revise(graph, frozenset({first.ref}), True).state is RevisionState.CONFLICT
     assert revise(graph, frozenset({second.ref}), 1).state is RevisionState.UPDATED
+
+
+@pytest.mark.parametrize(
+    ("question", "title", "include", "day"),
+    [
+        (
+            "Sposta tutte le successive di Ceramica dopo il 2027-01-16 alle 18",
+            "Ceramica",
+            False,
+            16,
+        ),
+        (
+            "Move all upcoming occurrences of the routine Chess to 10:45",
+            "routine Chess",
+            True,
+            None,
+        ),
+        (
+            "Cambia tutte le prossime occorrenze della serie Progetto blu dal 2027-01-17",
+            "serie Progetto blu",
+            True,
+            17,
+        ),
+        ("Reschedule all instances of Choir after tomorrow to 8 pm", "Choir", False, 15),
+        ("Sposta Prove del 2027-01-19 e tutte le successive alle 19", "Prove", True, 19),
+        ("Move Studio on 2027-01-20 and all following occurrences to 17:00", "Studio", True, 20),
+    ],
+)
+def test_following_scope_is_a_read_only_assessment(
+    question: str, title: str, include: bool, day: int | None
+) -> None:
+    from dante.modules.intelligence.application.turn_policy import (
+        following_request,
+        instance_request,
+    )
+
+    turn = make(question)
+    scope = following_request(turn)
+    assert scope
+    assert scope.subject == title
+    assert scope.include_anchor is include
+    assert (scope.day.day if scope.day else None) == day
+    assert instance_request(turn) is None
+
+    def route(turn: Intake, quoted: bool = False) -> str:
+        return home_plan(turn, lambda q, d: parse_ask(q, d, None), quoted=quoted).route
+
+    assert route(turn) == "series_scope"
+    assert route(turn, True) != "series_scope"
+    assert route(make(question, external=True)) != "series_scope"

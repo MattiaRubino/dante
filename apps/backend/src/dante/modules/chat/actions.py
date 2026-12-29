@@ -72,12 +72,27 @@ def may_apply(text: str) -> bool:
     return decision(text) in _CONFIRM | _UNDO | _RESTORE | _SPECIFIC
 
 
+def _instance_return(answer: str, action: Saved | None) -> bool:
+    return (
+        answer in _UNDO | {"annulla", "undo"}
+        and isinstance(action, occurrence_move.Applied)
+        and action.creations is None
+    )
+
+
 def requested_step(text: str, parent: ChatTurnRow | None) -> HomeOperation | None:
     answer = decision(text)
     if answer in _UNDO | _RESTORE:
         return HomeOperation.INVERSE
     if answer in _CONFIRM | _SPECIFIC:
         return HomeOperation.ACCEPT
+    if (
+        parent
+        and parent.timeline_action
+        and answer in {"annulla", "undo"}
+        and _instance_return(answer, verified_action(parent))
+    ):
+        return HomeOperation.INVERSE
     if parent and parent.timeline_action and answer in _CANCEL:
         return HomeOperation.CONTROL
     return None
@@ -533,6 +548,39 @@ def _zone_review(
     return Result(Reply("\n\n".join(lines)))
 
 
+def _instance_preview(reviewed: occurrence_move.Offer, it: bool, *, simulate: bool) -> Result:
+    old = reviewed.source
+    time_range = (
+        f"{old.start:%H:%M}\u2013{old.end:%H:%M} → {reviewed.start:%H:%M}\u2013{reviewed.end:%H:%M}"
+    )
+    summary = (
+        f"{literal(reviewed.title)} · {reviewed.start.date()} · {reviewed.zone}\n\n{time_range}"
+    )
+    if simulate:
+        return Result(
+            Reply(
+                ("Simulazione · nessuna modifica" if it else "Simulation · no changes")
+                + "\n\n"
+                + summary
+            )
+        )
+    scope = (
+        "Sposto solo questa occorrenza. La serie resta invariata."
+        if it
+        else "Only this occurrence will move. The series stays unchanged."
+    )
+    if reviewed.notify:
+        scope += (
+            " La ricevuta arriverà in Notifiche dopo lo spostamento, prima del nuovo inizio."
+            if it
+            else "The receipt will follow in Notifications after the move, before the new start."
+        )
+    return Result(
+        Reply(("Anteprima" if it else "Preview") + " · " + summary + "\n\n" + scope),
+        reviewed,
+    )
+
+
 async def handle(
     db: AsyncSession,
     ctx: DanteContext,
@@ -595,7 +643,12 @@ async def handle(
     if parent and (review := _zone_review(pending, ctx, parent, q, basis, confirmed_option)):
         return review
     instance = instance_request(intake) if intake and not interpreted else None
-    if instance or (isinstance(pending, occurrence_move.Offer) and answer in _CONFIRM | _CANCEL):
+    returning = _instance_return(answer, pending)
+    if (
+        returning
+        or instance
+        or (isinstance(pending, occurrence_move.Offer) and answer in _CONFIRM | _CANCEL)
+    ):
         if q.source or q.quote or q.excerpt or q.parent != q.head:
             return say(
                 "Invia un messaggio senza citazioni sul ramo attivo.",
@@ -603,6 +656,25 @@ async def handle(
             )
         try:
             async with db.begin_nested():
+                if returning:
+                    if (
+                        not parent
+                        or idle is None
+                        or basis
+                        != origin.resolve(
+                            basis.conversation,
+                            basis.revision,
+                            turn,
+                            HomeOperation.INVERSE,
+                            q,
+                            parent,
+                        )
+                    ):
+                        raise personal_plan.ProtectedPlanError
+                    reviewed = await occurrence_move.inverse_preview(
+                        db, ctx, basis=basis, parent=parent, idle=idle, client=q.id
+                    )
+                    return _instance_preview(reviewed, it, simulate=False)
                 if instance and intake:
                     require(
                         basis.operation
@@ -610,31 +682,7 @@ async def handle(
                     )
                     require(not instance.notify or notices_available)
                     reviewed = await occurrence_move.from_intake(db, ctx, intake, instance, turn)
-                    old = reviewed.source
-                    time_range = f"{old.start:%H:%M}\u2013{old.end:%H:%M} → {reviewed.start:%H:%M}\u2013{reviewed.end:%H:%M}"
-                    summary = f"{literal(reviewed.title)} · {reviewed.start.date()} · {reviewed.zone}\n\n{time_range}"
-                    if instance.simulate:
-                        return say(
-                            "Simulazione · nessuna modifica\n\n" + summary,
-                            "Simulation · no changes\n\n" + summary,
-                        )
-                    scope = (
-                        "Sposto solo questa occorrenza. La serie resta invariata."
-                        if it
-                        else "Only this occurrence will move. The series stays unchanged."
-                    )
-                    if reviewed.notify:
-                        scope += (
-                            " La ricevuta arriverà in Notifiche dopo lo spostamento, prima del nuovo inizio."
-                            if it
-                            else "The receipt will follow in Notifications after the move, before the new start."
-                        )
-                    return Result(
-                        Reply(
-                            ("Anteprima" if it else "Preview") + " · " + summary + "\n\n" + scope
-                        ),
-                        reviewed,
-                    )
+                    return _instance_preview(reviewed, it, simulate=instance.simulate)
                 if answer in _CANCEL:
                     return say(
                         "Proposta scartata. Nessuna modifica.", "Proposal discarded. No changes."
@@ -655,6 +703,11 @@ async def handle(
                 )
         except RefusalError as exc:
             return say(exc.it + " Nessuna modifica.", exc.en + " No changes.")
+        except occurrence_move.PreviousSlotOccupiedError:
+            return say(
+                "Questo orario è occupato. Indica un altro orario. Nessuna modifica.",
+                "That time is occupied. Choose another time. No changes.",
+            )
         except occurrence_move.ActiveSessionError:
             return say(
                 "La sessione di questa occorrenza è in corso. Nessuna modifica.",
