@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, TypedDict
 from uuid import UUID, uuid7
 
+import psycopg
 import pytest
 from tests.integration.temporal.support.life_area import ensure_test_life_area
 from tests.integration.temporal.test_schedule_create import _seed_self_person
@@ -345,6 +346,40 @@ async def test_review_binds_the_selected_interval_and_recovers_racing_decisions(
         assert final
         assert final.material_state_ref == won.placement_state_ref
         assert (final.starts_at, final.ends_at) == (review.starts_at, review.ends_at)
+
+        database = migrated_database
+        with psycopg.connect(
+            **database.connection_kwargs("dante_migrator", database.cluster.migrator_password)
+        ) as conn:
+            conn.execute("SET ROLE dante_owner")
+            requests = conn.execute(
+                """SELECT operation_id, proposal_ref, result_kind, resulting_placement_material_state_ref
+                   FROM dante.schedule_move_request_operation
+                   WHERE self_person_ref=%s AND schedule_ref=%s""",
+                (actor, review.schedule_ref),
+            ).fetchall()
+            decisions = conn.execute(
+                """SELECT operation_id, proposal_ref, resulting_placement_material_state_ref
+                   FROM dante.schedule_move_accept_operation
+                   WHERE self_person_ref=%s AND schedule_ref=%s""",
+                (actor, review.schedule_ref),
+            ).fetchall()
+            history = conn.execute(
+                """SELECT material_state_ref, current_until_at IS NULL
+                   FROM dante.schedule_placement_current_history WHERE schedule_ref=%s
+                   ORDER BY current_from_at""",
+                (review.schedule_ref,),
+            ).fetchall()
+        op = "b12c:" + review.operation_id
+        if proposal is None:
+            assert requests == [(op, None, "committed", won.placement_state_ref)]
+            assert not decisions
+        else:
+            assert requests == [(op, proposal, "pending_confirmation", None)]
+            assert decisions == [
+                ("b12c-confirm:" + review.operation_id, proposal, won.placement_state_ref)
+            ]
+        assert history == [(review.schedule_state_ref, False), (won.placement_state_ref, True)]
 
 
 @pytest.mark.asyncio

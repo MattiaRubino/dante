@@ -2549,3 +2549,61 @@ async def test_consumed_alert_cannot_grant_a_later_move_or_its_receipt(
             "FROM dante.schedule_revision_operation",
             (middle.schedule.schedule_ref,),
         ).fetchone() == (1, 1 + int(approved))
+
+
+@pytest.mark.parametrize("first_wants_notice", [True, False])
+async def test_move_receipt_stays_bound_to_the_deciding_conversation(
+    home: Scenario, first_wants_notice: bool
+) -> None:
+    from tests.integration.database.watch_support import materialize_routine
+
+    s = home
+    day = max(datetime.now(UTC).date(), s.at.date()) + timedelta(days=2)
+    await materialize_routine(s, day, "Quartetto", SPEC.zone)
+    message = f"Sposta solo Quartetto del {day} alle 11:30"
+    # Deliberately reuse client keys across two conversation namespaces.
+    preview_key, confirmation_key = str(uuid7()), str(uuid7())
+    commands = []
+    for notify in (first_wants_notice, not first_wants_notice):
+        query = {
+            "id": str(uuid7()),
+            "request": preview_key,
+            "question": message + (", mandami una notifica" if notify else ""),
+        }
+        async with monitor_client(s) as client:
+            response = await client.post("chat/send", json=query)
+            assert response.status_code == 200
+            assert not response.json()["timeline_changed"]
+            head = response.json()["turn"]
+            commands.append(
+                dict(query, parent=head, head=head, question="Confermo", request=confirmation_key)
+            )
+
+    first, second = commands
+    assert first["parent"] != second["parent"]
+    async with monitor_client(s) as client:
+        swapped = dict(first, id=second["id"])
+        assert (await client.post("chat/send", json=swapped)).status_code == 409
+        winner = await client.post("chat/send", json=first)
+        assert winner.status_code == 200
+        assert winner.json()["timeline_changed"]
+    async with monitor_client(s) as restarted:
+        stale = await restarted.post("chat/send", json=second)
+        assert stale.status_code == 200
+        assert not stale.json()["timeline_changed"]
+        assert stale.json()["turn"] != winner.json()["turn"]
+        for command, expected in ((second, stale), (first, winner)):
+            replay = await restarted.post("chat/send", json=command)
+            assert replay.json() == expected.json()
+        assert (await restarted.post("notifications/badge")).json() == {
+            "unread": int(first_wants_notice)
+        }
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation"
+        ).fetchone() == (1,)
+        assert conn.execute(
+            "SELECT operation_id,notice_state FROM dante.plan_move_receipt"
+        ).fetchall() == [
+            ("chat:" + winner.json()["turn"], "PUBLISHED" if first_wants_notice else "NONE")
+        ]

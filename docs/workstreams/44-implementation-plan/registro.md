@@ -1207,6 +1207,8 @@ Otto chiamate, costo stimato complessivo 0,0012698 USD incluso il tentativo scar
 
 **Prima del confronto AC15-11.** Sulla stessa base 8c05ef994 con preparazione storica aggiornata. Consumare un mandato monouso con calendario reale di prova, poi incrociare richiesta o assenza di una nuova ricevuta e conferma o rifiuto dello spostamento. Controllare identità, ripetizioni, contatori indipendenti e occorrenza successiva.
 
+**Controllo delle identità su 3254cb01c.** Dopo la contesa rileggere le chiavi e la proposta sul primario, contare gli stati. Su Home incrociare due conversazioni dello stesso titolare sulla stessa occorrenza. Nessun trasferimento della prova né secondo seguito.
+
 <a id="regia-garanzie"></a>
 
 ### Blocco A · requisiti e consegna al modello
