@@ -1734,7 +1734,7 @@ async def test_inventory_rejects_terminal_without_publication(home: Scenario) ->
     home.at += 15 * MIN
     claim = await home.acquire()
     assert claim
-    assert await finish(home.factory, home, claim, home.window(), home) == "PUBLISHED"
+    assert await finish(home.factory, Access(home), claim, home.window(), home) == "PUBLISHED"
     with home.admin() as conn:
         conn.execute("DELETE FROM dante.watch_publication")
     for section in ("history", "notifications", None):
@@ -1753,7 +1753,7 @@ async def test_badge_uses_openings_committed_during_owner_wait(
     home.at += 15 * MIN
     claim = await home.acquire()
     assert claim
-    assert await finish(home.factory, home, claim, home.window(), home) == "PUBLISHED"
+    assert await finish(home.factory, Access(home), claim, home.window(), home) == "PUBLISHED"
     card = (await access.panel.read(receipt.watch)).card
     assert card
     assert await access.panel.unread() == 1
@@ -2714,3 +2714,51 @@ async def test_same_acceptance_from_chat_and_pending_queue(home: Scenario, deliv
         assert conn.execute(
             "SELECT count(*) FROM dante.schedule_revision_operation"
         ).fetchone() == (2,)
+
+
+@pytest.mark.parametrize(
+    "loss", ["deadline", "check", "controls", "expose", "publish", "revoked", "source"]
+)
+async def test_publication_rechecks_authority_after_last_sql_wait(
+    home: Scenario, monkeypatch: pytest.MonkeyPatch, loss: str
+) -> None:
+    from dante.modules.watches import worker
+
+    middle = await prepare(home)
+    access = Access(home)
+    await access.panel.confirm(*await offer(home))
+    await open_slot(home, middle)
+    home.at = BASE + 15 * MIN
+    claim = await home.acquire()
+    assert claim
+    sample = await access.calendar.observe(claim)
+    assert sample.state == "WINDOW"
+    cancel = worker.cancel_pending
+
+    async def lose_authority(db: AsyncSession, watch: Watch) -> None:
+        await cancel(db, watch)
+        assert watch.state == "PUBLISHED"
+        if loss == "deadline":
+            home.at = claim.until
+        elif loss == "revoked":
+            access.settings = replace(ENABLED, revoked=True)
+        elif loss == "source":
+            access.settings = replace(ENABLED, source="UNKNOWN")
+        else:
+            access.settings = replace(
+                ENABLED,
+                check=loss != "check",
+                controls=loss != "controls",
+                expose=loss != "expose",
+                publish=loss != "publish",
+            )
+
+    with monkeypatch.context() as patch:
+        patch.setattr(worker, "cancel_pending", lose_authority)
+        with pytest.raises(WorkError, match="stale_publication"):
+            await finish(home.factory, access, claim, sample, access.calendar)
+    assert await counts(home) == (1, 0, 0)
+    if loss != "deadline":
+        access.settings = ENABLED
+        assert await finish(home.factory, access, claim, sample, access.calendar) == "PUBLISHED"
+        assert await counts(home) == (1, 1, 1)

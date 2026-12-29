@@ -2157,3 +2157,35 @@ async def test_operator_view_cannot_consume_proposal_or_obtain_owners_receipt(
                 )
                 assert await receipt.unread(db, operator.ctx, 3600) == 0
                 assert len((await db.scalars(select(PlanMoveReceiptRow))).all()) == 1
+
+
+@pytest.mark.parametrize("notify", [False, True])
+async def test_move_cannot_cross_the_earliest_placement_while_recording_the_receipt(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, notify: bool
+) -> None:
+    await seed(scene)
+    plan, basis = await offer(scene, notify=notify)
+    edge = min(plan.start, plan.source.start).replace(tzinfo=ZoneInfo(plan.zone)).astimezone(UTC)
+    record = receipt.record
+    reached = False
+
+    async def waited(*args: Any, **kwargs: Any) -> receipt.Evidence:
+        nonlocal reached
+        result = await record(*args, **kwargs)
+        reached = True
+
+        async def late(db: AsyncSession) -> datetime:
+            return edge
+
+        monkeypatch.setattr(receipt, "now", late)
+        return result
+
+    monkeypatch.setattr(receipt, "record", waited)
+    with pytest.raises(ProtectedPlanError):
+        await accept(scene, basis)
+    assert reached
+    async with scene.factory.begin() as db:
+        assert await db.scalar(select(PlanMoveReceiptRow)) is None
+        current = await personal_day(db, scene.ctx, DAY)
+        assert current
+        assert current.occupied[0].state == plan.source.state

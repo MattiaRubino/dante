@@ -1,7 +1,7 @@
 """Short owner-serialized transactions. No adapter I/O while holding PostgreSQL locks."""
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -40,11 +40,31 @@ class Transaction:
     fence: Fence
     at: datetime
     connection: UUID
+    _checks: list[Callable[[datetime], None]] = field(
+        default_factory=list, repr=False, compare=False
+    )
+
+    # Positive entries only. These rows remain locked until this transaction ends.
+    _locked: dict[tuple[Kind, UUID], Row] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
+    def protect(self, check: Callable[[datetime], None]) -> None:
+        """Local policy only. Re-evaluate after SQL waits, before releasing the owner."""
+        self._checks.append(check)
+
+    def check(self, at: datetime) -> None:
+        for guard in self._checks:
+            guard(at)
 
     async def get(self, kind: Kind, key: UUID) -> Row | None:
+        if (kind, key) in self._locked:
+            return self._locked[kind, key]
         row = await self.db.get(Row, (*self.fence.owner.key, kind, key), with_for_update=True)
         if row and (row.connection_ref != self.connection or row.history_ref != self.fence.history):
             raise WorkError("foreign_record")
+        if row is not None:
+            self._locked[kind, key] = row
         return row
 
     def save(self, row: Row | None, kind: Kind, key: UUID, data: Record) -> None:
@@ -62,6 +82,7 @@ class Transaction:
         row.payload = data.model_dump(mode="json")
         row.changed_at = self.at
         row.version_ref = uuid7()
+        self._locked[kind, key] = row
 
 
 def decode[T: Record](row: Row, schema: type[T]) -> T:
@@ -108,7 +129,7 @@ class Hub:
 
     @asynccontextmanager
     async def transaction(self, verb: Verb | None) -> AsyncIterator[Transaction]:
-        """None only allows local retirement. It never allows an adapter call."""
+        """None allows local control only. It never allows an adapter call."""
         async with self.factory.begin() as db:
             root = await authority.guard(db, self.fence)
             await authority.lock_owner(db, self.fence.owner)
@@ -118,8 +139,13 @@ class Hub:
             tx = Transaction(db, self.fence, at, self.scope.link.connection)
             if verb:
                 await self.ensure_open(tx)
-            yield tx
-            await db.flush()
-            end = await authority.authorized(db, self.policy, self.fence, root)
-            if verb:
-                self.resolve(verb, end)
+            try:
+                yield tx
+                await db.flush()
+                end = await authority.authorized(db, self.policy, self.fence, root)
+                if verb:
+                    self.resolve(verb, end)
+                tx.check(end)
+            finally:
+                tx._checks.clear()
+                tx._locked.clear()

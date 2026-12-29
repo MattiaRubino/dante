@@ -10,6 +10,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
+from dante.modules.intelligence.application import mandate as auth
 from dante.platform.database.mappings.watches import (
     PrivateWatchRow as Watch,
 )
@@ -21,9 +22,9 @@ from dante.platform.database.mappings.watches import (
     WatchPublicationRow as Publication,
 )
 
-from .authority import Authority, Fence, WorkError, authorized, guard, lock_owner
+from .authority import Authority, Fence, Policy, WorkError, authorized, guard, lock_owner
 from .queue import Signal, position, reserve, root
-from .receipts import load_proofs
+from .receipts import Proof, load_proofs
 from .recovery import preflight
 
 
@@ -260,6 +261,52 @@ async def renew(
         return replace(claim, until=end)
 
 
+def _permit_card(authority: Authority, claim: Claim, mandate: Proof, at: datetime) -> None:
+    """Check the issued destination and the live rights, even after a flush wait."""
+    f = claim.fence
+    w = mandate.watch
+    clause = mandate.commands[0].clause_ref
+    original = auth.Scope(
+        *mandate.recipient.key,
+        w.watch_ref,
+        clause,
+        mandate.revisions[-1].revision,
+        claim.worker,
+        auth.Level.DELEGATED,
+    )
+    current = auth.Scope(
+        *f.owner.key, claim.watch, clause, claim.revision, claim.worker, auth.Level.DELEGATED
+    )
+
+    def publication(scope: auth.Scope, recipient: tuple[UUID, UUID]) -> auth.ChangeSet:
+        return auth.ChangeSet(
+            scope, (auth.Consequence(auth.Right.PUBLISH_WINDOW, scope.work, recipient),)
+        )
+
+    # A lease and a valid observation identify work, not permission to publish it.
+    if not isinstance(authority, Policy):
+        raise WorkError("stale_publication")
+    profile = authority.profile(f, claim.watch)
+    rights = set()
+    if profile.check is True and profile.source == "AVAILABLE" and profile.revoked is False:
+        rights.add(auth.Right.CHECK)
+    if profile.publish is True and profile.expose is True and profile.controls is True:
+        rights.add(auth.Right.PUBLISH_WINDOW)
+
+    if (
+        auth.decide(
+            approved=publication(original, mandate.recipient.key),
+            current=publication(current, (w.account_ref, w.self_person_ref)),
+            rights=frozenset(rights),
+            protected=mandate.card is None and w.epoch == f.epoch,
+            at=at,
+            deadlines=(w.deadline, claim.until, f.valid_until),
+        )
+        is not auth.Verdict.ALLOW
+    ):
+        raise WorkError("stale_publication")
+
+
 async def finish(
     factory: async_sessionmaker[AsyncSession],
     authority: Authority,
@@ -341,6 +388,7 @@ async def finish(
             at = await authorized(db, authority, f, epoch)
             if at >= min(w.deadline, claim.until):
                 raise WorkError("expired_claim")
+            _permit_card(authority, claim, mandate, at)
             db.add(
                 Publication(
                     account_ref=mandate.recipient.account,
@@ -356,6 +404,7 @@ async def finish(
             w.state = "PUBLISHED"
             await db.flush()
             await cancel_pending(db, w)
+            _permit_card(authority, claim, mandate, await authorized(db, authority, f, epoch))
         else:
             following = c.slot + 1
             if position(w, following) < w.deadline:

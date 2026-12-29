@@ -10,6 +10,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application import mandate as auth
 from dante.modules.intelligence.application.turn_graph import Intake
 from dante.modules.intelligence.application.turn_policy import (
     InstanceRequest,
@@ -68,6 +69,25 @@ class Offer(BaseModel):
     end: datetime
     proof: str
     notify: bool
+
+    def consequences(self) -> auth.ChangeSet:
+        recipient = self.owner, self.actor
+        scope = auth.Scope(
+            *recipient,
+            self.conversation,
+            self.proposal,
+            self.revision,
+            self.session,
+            auth.Level.EXACT,
+        )
+        effects = [auth.Consequence(auth.Right.MOVE, self.source.schedule, recipient)]
+        if self.notify:
+            effects.append(
+                auth.Consequence(
+                    auth.Right.REQUEST_RECEIPT, self.source.schedule, recipient, auth.Right.MOVE
+                )
+            )
+        return auth.ChangeSet(scope, tuple(effects))
 
 
 def _occupied(source: personal_plan.Source, zone: str) -> availability.Window:
@@ -394,7 +414,25 @@ async def apply_reviewed(
             revision=plan.revision,
             notify=plan.notify,
         )
-        require(fresh == plan)
+        # No displayed choice can substitute for the live temporal preflight above.
+        rights = {auth.Right.ACCEPT, auth.Right.MOVE}
+        if choice_index is None and plan.notify:
+            rights.add(auth.Right.REQUEST_RECEIPT)
+        limits = (
+            resolve_local_time(plan.source.start, plan.zone),
+            resolve_local_time(plan.start, plan.zone),
+        )
+        require(
+            auth.decide(
+                approved=plan.consequences(),
+                current=fresh.consequences(),
+                rights=frozenset(rights),
+                protected=fresh == plan,
+                at=before,
+                deadlines=limits,
+            )
+            is auth.Verdict.ALLOW
+        )
         result = await personal_plan.move(
             db, ctx, plan.source, plan.title, plan.start, plan.end, basis.turn
         )
@@ -408,7 +446,7 @@ async def apply_reviewed(
             and others == unaffected
         )
         await require_interactive(db, ctx, idle, lock=True)
-        return await move_receipt.record(
+        receipt = await move_receipt.record(
             db,
             ctx,
             basis.turn,
@@ -418,6 +456,11 @@ async def apply_reviewed(
             result,
             plan.notify,
         )
+        # The receipt INSERT itself can wait. Roll the entire savepoint back if
+        # the session or either placement crossed its limit in the meantime.
+        await require_interactive(db, ctx, idle, lock=True)
+        require(await move_receipt.now(db) < min(limits))
+        return receipt
 
 
 async def inverse_preview(

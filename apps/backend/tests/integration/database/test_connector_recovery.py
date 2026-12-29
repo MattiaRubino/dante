@@ -2,7 +2,8 @@
 
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import timedelta
 from uuid import UUID, uuid7
@@ -19,9 +20,10 @@ from dante.modules.integrations.effects import (
     poll,
     receive,
     stop,
+    submit,
     verified_path,
 )
-from dante.modules.integrations.journal import Hub
+from dante.modules.integrations.journal import Hub, Transaction
 from dante.modules.integrations.synchronization import (
     current,
     read_busy,
@@ -56,6 +58,7 @@ from dante.modules.intelligence.contracts.connector import (
     Proof,
     Scope,
     Signal,
+    Verb,
     Window,
 )
 from dante.modules.intelligence.contracts.context import ContextReadinessState
@@ -144,6 +147,13 @@ class Offline:
     def current_grant(self, fence: Fence, connection: UUID) -> Grant | None:
         return (
             self.grant if self.active and connection == self.grant.scope.link.connection else None
+        )
+
+    def can_stop(self, fence: Fence, grant: Grant, key: UUID) -> bool:
+        return (
+            fence == self.s.fence
+            and grant == self.grant
+            and key in {self.command.ref, self.creation.ref}
         )
 
     def approved(self, fence: Fence, grant: Grant, command: Command) -> UUID | None:
@@ -1824,3 +1834,234 @@ async def test_cancel_pending_concurrent_creation_recovery_is_scoped(
     assert final.cancellation == recovered.cancellation
     assert len(p.sent) == 1
     assert await verified_path(p.hub, key) is None
+
+
+@pytest.mark.parametrize("operation", ["patch", "create"])
+async def test_same_intent_recovers_with_only_current_receipt_rights(
+    provider: Offline, operation: str
+) -> None:
+    p = provider
+    p.extend()
+    p.allow_create = True
+    command = p.command if operation == "patch" else p.creation
+    await synchronize(p.hub)
+    results = await asyncio.gather(*(submit(p.hub, command) for _ in range(3)))
+    assert {r.attempt.correlation for r in results} == {p.sent[0].correlation}
+    assert len(p.sent) == 1
+    original = await poll(p.hub, command.ref)
+    assert original.resolved
+    p.s.at = command.expires
+    p.grant = p.grant.model_copy(update={"operations": frozenset({"status"})})
+    reader = replace(p.hub, grant=p.grant)
+    assert await submit(reader, command) == original
+    with pytest.raises(WorkError, match="command_conflict"):
+        await submit(reader, command.model_copy(update={"desired": SLOT}))
+    with pytest.raises(NotPermittedError):
+        await submit(
+            reader, command.model_copy(update={"ref": uuid7(), "expires": BASE + 45 * MIN})
+        )
+    p.revoke()
+    with pytest.raises(NotPermittedError):
+        await submit(reader, command)
+    assert len(p.sent) == 1
+
+
+@pytest.mark.parametrize("interruption", ["stop", "applied", "observation", "deadline", "approval"])
+async def test_private_admission_cannot_outlive_its_original_authority_or_evidence(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch, interruption: str
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    transaction = Hub.transaction
+    intercepted = False
+
+    @asynccontextmanager
+    async def intervening(hub: Hub, verb: Verb | None) -> AsyncIterator[Transaction]:
+        nonlocal intercepted
+        async with transaction(hub, verb) as tx:
+            yield tx
+        if verb != "patch" or intercepted:
+            return
+        intercepted = True
+        key = p.command.ref
+        prior = await inspect_effect(hub, key)
+        if interruption == "stop":
+            await stop(hub, key)
+        elif interruption == "deadline":
+            p.s.at = prior.attempt.deduplicate_until
+        elif interruption == "approval":
+            p.admission = uuid7()
+        else:
+            await receive(
+                hub,
+                Proof(
+                    target=p.command.target,
+                    command=key,
+                    correlation=prior.attempt.correlation,
+                    operation=p.operation,
+                    result="applied" if interruption == "applied" else "observed",
+                    revision=p.version if interruption == "applied" else None,
+                    observed=NEXT if interruption == "observation" else None,
+                ),
+            )
+
+    monkeypatch.setattr(Hub, "transaction", intervening)
+    with pytest.raises(NotPermittedError, match="stopped"):
+        await dispatch(p.hub, p.command)
+    assert intercepted
+    receipt = await submit(p.hub, p.command)
+    assert receipt.state == ("applied" if interruption == "applied" else "possible")
+    assert receipt.stopped is (interruption == "stop")
+    assert receipt.observed == (NEXT if interruption == "observation" else None)
+    assert not p.sent
+
+
+@pytest.mark.parametrize("operation", ["patch", "create"])
+async def test_sql_wait_past_last_authorized_instant_rolls_back_exposure(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    from dante.modules.integrations import effects
+    from dante.modules.integrations.mirror import Mirror, save_mirror
+
+    p = provider
+    p.extend()
+    p.allow_create = True
+    await synchronize(p.hub)
+    command = p.command if operation == "patch" else p.creation
+
+    async def wait_on_write(tx: Transaction, mirror: Mirror) -> None:
+        await save_mirror(tx, mirror)
+        p.s.at += MIN
+
+    monkeypatch.setattr(effects, "save_mirror", wait_on_write)
+    with pytest.raises(NotPermittedError):
+        await submit(p.hub, command)
+    assert p.s.at == BASE + MIN
+    assert (await submit(p.hub, command)).state == "possible"
+    assert not p.sent
+
+
+async def test_local_stop_requires_control_even_with_a_visible_receipt(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    prior = await submit(p.hub, p.command)
+    key = p.command.ref
+    with monkeypatch.context() as patch:
+        patch.setattr(p, "can_stop", lambda *_: False)
+        for target in (key, uuid7()):
+            with pytest.raises(NotPermittedError, match="control_required"):
+                await stop(p.hub, target)
+        assert await inspect_effect(p.hub, key) == prior
+
+        decisions = iter((True, False))
+        patch.setattr(p, "can_stop", lambda *_: next(decisions))
+        with pytest.raises(NotPermittedError, match="control_required"):
+            await stop(p.hub, key)
+        assert await inspect_effect(p.hub, key) == prior
+
+    p.revoke()
+    await stop(p.hub, key)
+    await stop(p.hub, key)
+    p.active = True
+    assert await submit(p.hub, p.command) == prior.model_copy(update={"stopped": True})
+    assert not p.cancellations
+    assert len(p.sent) == 1
+
+
+async def test_private_submission_locks_each_journal_row_once_per_transaction(
+    provider: Offline,
+) -> None:
+    from typing import Any
+
+    from sqlalchemy import event
+    from sqlalchemy.ext.asyncio import AsyncEngine
+
+    p = provider
+    await synchronize(p.hub)
+    async with p.s.factory() as db:
+        engine = db.bind
+        assert isinstance(engine, AsyncEngine)
+    calls: list[str] = []
+
+    def capture(conn: Any, cursor: Any, sql: str, *args: Any) -> None:
+        if "FROM dante.connector_record" in sql and "FOR UPDATE" in sql:
+            calls.append(sql)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", capture)
+    try:
+        prior = await submit(p.hub, p.command)
+        # Admission, dispatch, inspection from the adapter and receipt.
+        assert len(calls) == 8
+        calls.clear()
+        assert await submit(p.hub, p.command) == prior
+        assert len(calls) == 2
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", capture)
+    assert len(p.sent) == 1
+
+
+@pytest.mark.parametrize("drift", ["none", "free", "changed", "unknown", "withdrawn"])
+async def test_remote_return_requires_live_receipt_and_independent_slot_read(
+    provider: Offline, drift: str
+) -> None:
+    from dante.modules.integrations.preparation import ProposalOnly, review_remote_return
+
+    p = provider
+    offset = 30 if drift == "free" else 20
+    previous = Window(start=BASE + offset * MIN, end=BASE + (offset + 30) * MIN)
+    p.event = p.event.model_copy(update={"slot": previous})
+    await synchronize(p.hub)
+    key = p.command.ref
+    pending = await submit(p.hub, p.command)
+    decision = calendars(p).model_copy(update={"slot": previous})
+
+    async def review(plan: SlotPlan) -> ProposalOnly:
+        return await review_remote_return(
+            p.hub, key, condition=plan, sources=(p.hub,), current=issued(plan)
+        )
+
+    with pytest.raises(WorkError, match="no_proven_placement"):
+        await review(decision)
+    applied = await poll(p.hub, key)
+    with pytest.raises(WorkError, match="reread_required"):
+        await review(decision)
+    echo = p.event.model_copy(
+        update={
+            "revision": p.version,
+            "previous": p.event.revision,
+            "slot": NEXT,
+            "origin": "echo",
+            "command": key,
+            "correlation": pending.attempt.correlation,
+        }
+    )
+    p.stage(echo)
+    await synchronize(p.hub)
+    with pytest.raises(NotPermittedError):
+        await review(decision.model_copy(update={"slot": NEXT}))
+    if drift == "changed":
+        p.stage(Change(target=p.event.target, revision=uuid7(), previous=p.version, slot=NEXT))
+        await synchronize(p.hub, force=True)
+        with pytest.raises(WorkError, match="reread_required"):
+            await review(decision)
+    elif drift == "withdrawn":
+        p.before_return = p.revoke
+        with pytest.raises(NotPermittedError):
+            await review(decision)
+        p.active = True
+    else:
+        if drift == "unknown":
+
+            def failed() -> None:
+                raise TimeoutError
+
+            p.before_return = failed
+        result = await review(decision)
+        assert result.slot == previous
+        assert result.observation.free is (None if drift == "unknown" else drift == "free")
+        assert result.limit == "unprotected_collection"
+    assert await inspect_effect(p.hub, key) == applied
+    assert len(p.sent) == 1
+    assert not p.cancellations

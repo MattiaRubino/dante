@@ -3,7 +3,7 @@
 import asyncio
 from dataclasses import replace
 from datetime import timedelta
-from typing import Any
+from typing import Any, override
 from uuid import UUID, uuid4, uuid7
 
 import psycopg
@@ -59,6 +59,22 @@ class Exposure:
 
     def profile(self, fence: Fence, watch: UUID | None) -> Profile:
         return Profile(15, 8, expose=fence == self.scene.fence and watch == self.watch)
+
+
+class PublicationAccess(Exposure):
+    """Test issuer with independent check and publication rights on one mandate."""
+
+    @override
+    def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+        return Profile(
+            15,
+            8,
+            controls=True,
+            check=True,
+            publish=True,
+            expose=super().profile(fence, watch).expose,
+            source="AVAILABLE",
+        )
 
 
 def test_runtime_cannot_open_an_epoch_or_rewrite_a_receipt(migrated_database: Any) -> None:
@@ -143,7 +159,7 @@ async def test_two_workers_expiry_and_publication_are_fenced(scene: Scenario) ->
         await renew(s.factory, s, old, MIN)
     renewed = await renew(s.factory, s, old, 2 * MIN)
     with pytest.raises(WorkError, match="lost_claim"):
-        await finish(s.factory, s, old, s.window(), s)
+        await finish(s.factory, PublicationAccess(s, old.watch), old, s.window(), s)
     s.at += 2 * MIN
     with pytest.raises(WorkError, match="expired_claim"):
         await renew(s.factory, s, renewed, MIN)
@@ -152,14 +168,20 @@ async def test_two_workers_expiry_and_publication_are_fenced(scene: Scenario) ->
     assert old.check == new.check
     assert new.generation == old.generation + 1
     with pytest.raises(WorkError, match="lost_claim"):
-        await finish(s.factory, s, old, s.window(), s)
+        await finish(s.factory, PublicationAccess(s, old.watch), old, s.window(), s)
     s.protected = False
     with pytest.raises(WorkError, match="unverified_basis"):
-        await finish(s.factory, s, new, s.window(), s)
+        await finish(s.factory, PublicationAccess(s, new.watch), new, s.window(), s)
     s.protected = True
-    assert await finish(s.factory, s, new, s.window(), s) == "PUBLISHED"
+    # Neither a valid fence nor display access confers publication rights.
+    for restricted in (s, Exposure(s, new.watch), PublicationAccess(s, uuid7())):
+        with pytest.raises(WorkError, match="stale_publication"):
+            await finish(s.factory, restricted, new, s.window(), s)
+    assert (
+        await finish(s.factory, PublicationAccess(s, new.watch), new, s.window(), s) == "PUBLISHED"
+    )
     with pytest.raises(WorkError, match="lost_claim"):
-        await finish(s.factory, s, new, s.window(), s)
+        await finish(s.factory, PublicationAccess(s, new.watch), new, s.window(), s)
     assert await s.acquire() is None
     assert await s.submit(key) == replace(a, current="PUBLISHED")
     stop = Control(a.watch, 1)
@@ -262,7 +284,7 @@ async def test_revise_stop_and_chat_retirement_keep_the_historical_mandate(scene
     edited = await s.submit(await s.envelope(shorten), shorten)
     assert edited.revision == 2
     with pytest.raises(WorkError, match="lost_claim"):
-        await finish(s.factory, s, first, s.window(), s)
+        await finish(s.factory, PublicationAccess(s, first.watch), first, s.window(), s)
     s.at += 15 * MIN
     second = await s.acquire()
     assert second
@@ -275,7 +297,7 @@ async def test_revise_stop_and_chat_retirement_keep_the_historical_mandate(scene
         assert invalidated
         assert invalidated.generation == second.generation + 1
     with pytest.raises(WorkError, match="lost_claim"):
-        await finish(s.factory, s, second, s.window(), s)
+        await finish(s.factory, PublicationAccess(s, second.watch), second, s.window(), s)
     with s.admin() as conn:
         conn.execute("UPDATE dante.chat_conversation SET deleted=true,title=''")
     assert await s.submit(key) == replace(receipt, current="STOPPED")
@@ -316,9 +338,12 @@ async def test_expired_backlog_releases_claim_and_pending_check(
     if observer == "queue":
         assert await s.acquire() is None
     else:
-        assert await finish(s.factory, s, cached, sample, s) == "EXPIRED"
+        assert (
+            await finish(s.factory, PublicationAccess(s, cached.watch), cached, sample, s)
+            == "EXPIRED"
+        )
     with pytest.raises(WorkError, match="lost_claim"):
-        await finish(s.factory, s, cached, sample, s)
+        await finish(s.factory, PublicationAccess(s, cached.watch), cached, sample, s)
     assert await s.acquire() is None
     assert await s.submit(key) == replace(issued, current="EXPIRED")
     async with s.factory.begin() as db:
@@ -346,7 +371,10 @@ async def test_missing_grid_positions_do_not_become_successful_observations(
     s.at += 45 * MIN
     c = await s.acquire()
     assert c
-    assert await finish(s.factory, s, c, Observation("NO_WINDOW", s.at), s) == "ACTIVE"
+    assert (
+        await finish(s.factory, PublicationAccess(s, c.watch), c, Observation("NO_WINDOW", s.at), s)
+        == "ACTIVE"
+    )
     async with s.factory.begin() as db:
         checks = (await db.scalars(select(Check).order_by(Check.slot))).all()
         assert [(r.slot, r.state, r.missed_through) for r in checks] == [
@@ -371,7 +399,10 @@ async def test_terminal_without_proof_cannot_be_published_replayed_or_repaired(
     s.at += 15 * MIN
     current = await s.acquire()
     assert current
-    assert await finish(s.factory, s, current, s.window(), s) == "PUBLISHED"
+    assert (
+        await finish(s.factory, PublicationAccess(s, current.watch), current, s.window(), s)
+        == "PUBLISHED"
+    )
     # Inject loss in the disposable copy. The runtime cannot remove this row.
     with s.admin() as conn:
         conn.execute("DELETE FROM dante.watch_publication")
@@ -402,14 +433,17 @@ async def test_generation_handoff_blocks_stale_completion_and_reuses_the_same_de
     with s.admin() as conn:
         conn.execute("UPDATE dante.watch_epoch SET generation=2 WHERE generation=1")
     with pytest.raises(WorkError, match="stale_generation"):
-        await finish(s.factory, s, old, s.window(), s)
+        await finish(s.factory, PublicationAccess(s, old.watch), old, s.window(), s)
     s.fence = replace(s.fence, generation=2)
     assert await s.acquire() is None
     s.at += MIN
     fresh = await s.acquire()
     assert fresh
     assert fresh.check == old.check
-    assert await finish(s.factory, s, fresh, s.window(), s) == "PUBLISHED"
+    assert (
+        await finish(s.factory, PublicationAccess(s, fresh.watch), fresh, s.window(), s)
+        == "PUBLISHED"
+    )
     async with s.factory.begin() as db:
         assert await preflight(db, s, s.fence) == 1
         assert await db.scalar(select(Watch.units)) == 1
@@ -451,7 +485,10 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
         s.at += 15 * MIN
         original = await s.acquire()
         assert original
-        assert await finish(s.factory, s, original, s.window(), s) == "PUBLISHED"
+        assert (
+            await finish(s.factory, PublicationAccess(s, original.watch), original, s.window(), s)
+            == "PUBLISHED"
+        )
         from dante.modules.watches.panel import Panel
 
         panel = Panel(s.factory, Exposure(s, original.watch), s.ctx, 3600)
@@ -725,14 +762,17 @@ async def test_publication_constraint_failure_rolls_back_observation_and_termina
     with monkeypatch.context() as fault:
         fault.setattr(worker, "uuid7", uuid4)
         with pytest.raises(IntegrityError, match="ck_watch_publication_uuidv7"):
-            await finish(s.factory, s, lease, s.window(), s)
+            await finish(s.factory, PublicationAccess(s, lease.watch), lease, s.window(), s)
     async with s.factory.begin() as db:
         state = await lookup(db, s, s.fence.owner, key)
         assert state.state == "ACTIVE"
         assert state.card is None
         assert await db.scalar(select(Check.state)) == "HELD"
         assert await db.scalar(select(Check.observed_at)) is None
-    assert await finish(s.factory, s, lease, s.window(), s) == "PUBLISHED"
+    assert (
+        await finish(s.factory, PublicationAccess(s, lease.watch), lease, s.window(), s)
+        == "PUBLISHED"
+    )
 
 
 @pytest.mark.asyncio
@@ -789,11 +829,11 @@ async def test_lost_publication_acknowledgement_requires_authoritative_recovery(
             fault.setattr(raw, "commit", lose_ack)
             factory = async_sessionmaker(conn, expire_on_commit=False, autobegin=False)
             with pytest.raises(OperationalError, match="lost T3 acknowledgement") as lost:
-                await finish(factory, s, lease, initial, s)
+                await finish(factory, PublicationAccess(s, lease.watch), lease, initial, s)
             assert lost.value.connection_invalidated
 
     (attempted,) = pending
-    restarted = await Worker.start(s.factory, s, s.fence)
+    restarted = await Worker.start(s.factory, PublicationAccess(s, lease.watch), s.fence)
     async with s.factory.begin() as db:
         exposure = Exposure(s, accepted.watch)
         state = await lookup(db, exposure, s.fence.owner, key)
@@ -826,7 +866,7 @@ async def test_lost_publication_acknowledgement_requires_authoritative_recovery(
         assert replacement.generation == lease.generation + 1
     assert await restarted.run_once(MIN, verifier) is None
     with pytest.raises(WorkError, match="lost_claim"):
-        await finish(s.factory, s, lease, initial, s)
+        await finish(s.factory, PublicationAccess(s, lease.watch), lease, initial, s)
     async with s.factory.begin() as db:
         final = await lookup(db, exposure, s.fence.owner, key)
         assert await lookup(db, s, s.fence.owner, key) == replace(final, card=None)
@@ -894,7 +934,10 @@ async def test_expired_backlog_does_not_hide_the_live_due_watch(scene: Scenario)
             assert pending.state == "CANCELLED"
             assert pending.generation == 1
         assert not await db.scalar(select(Publication))
-    assert await finish(s.factory, s, picked, s.window(), s) == "PUBLISHED"
+    assert (
+        await finish(s.factory, PublicationAccess(s, picked.watch), picked, s.window(), s)
+        == "PUBLISHED"
+    )
     assert await s.acquire() is None
 
 
@@ -955,7 +998,7 @@ async def test_private_recipient_requires_the_original_mandate_even_after_claim(
     with s.admin() as conn:
         conn.execute("UPDATE dante.watch_epoch SET format_version=2")
     with pytest.raises(WorkError, match="stale_generation"):
-        await finish(s.factory, s, claimed, s.window(), s)
+        await finish(s.factory, PublicationAccess(s, claimed.watch), claimed, s.window(), s)
     with s.admin() as conn:
         conn.execute("UPDATE dante.watch_epoch SET format_version=1")
         original = conn.execute(
@@ -966,7 +1009,7 @@ async def test_private_recipient_requires_the_original_mandate_even_after_claim(
             "UPDATE dante.watch_command SET intent=repeat('0',64) WHERE envelope_ref=%s", (key,)
         )
     with pytest.raises(WorkError, match="unproven_watch"):
-        await finish(s.factory, s, claimed, s.window(), s)
+        await finish(s.factory, PublicationAccess(s, claimed.watch), claimed, s.window(), s)
     with s.admin() as conn:
         assert conn.execute("SELECT count(*) FROM dante.watch_publication").fetchone() == (0,)
         assert conn.execute(
@@ -982,7 +1025,10 @@ async def test_private_recipient_requires_the_original_mandate_even_after_claim(
         assert proof.recipient == s.fence.owner
         assert proof.watch.revision == 2
         assert proof.watch.deadline == revision.deadline
-    assert await finish(s.factory, s, claimed, s.window(), s) == "PUBLISHED"
+    assert (
+        await finish(s.factory, PublicationAccess(s, claimed.watch), claimed, s.window(), s)
+        == "PUBLISHED"
+    )
     async with s.factory.begin() as db:
         (card,) = (await db.scalars(select(Publication))).all()
         assert (card.account_ref, card.self_person_ref) == s.fence.owner.key
@@ -1040,15 +1086,22 @@ async def test_cancellable_observation_respects_lease_then_recovers_once(
         assert recovered.check == old.check
         assert recovered.generation == old.generation + 1
         with pytest.raises(WorkError, match="lost_claim"):
-            await finish(s.factory, s, old, s.window(), s)
+            await finish(s.factory, PublicationAccess(s, old.watch), old, s.window(), s)
         stop = Control(accepted.watch, 1)
         stop_key = await s.envelope(stop)
         if winner == "stop":
             assert (await s.submit(stop_key, stop)).current == "STOPPED"
             with pytest.raises(WorkError, match="lost_claim"):
-                await finish(s.factory, s, recovered, s.window(), s)
+                await finish(
+                    s.factory, PublicationAccess(s, recovered.watch), recovered, s.window(), s
+                )
         else:
-            assert await finish(s.factory, s, recovered, s.window(), s) == "PUBLISHED"
+            assert (
+                await finish(
+                    s.factory, PublicationAccess(s, recovered.watch), recovered, s.window(), s
+                )
+                == "PUBLISHED"
+            )
             assert (await s.submit(stop_key, stop)).original == "ALREADY_TERMINAL"
     assert await s.acquire() is None
     async with s.factory.begin() as db:
@@ -1073,7 +1126,10 @@ async def test_publication_delivery_reloads_lineage_before_routing(
     s.at += 15 * MIN
     lease = await s.acquire()
     assert lease
-    assert await finish(s.factory, s, lease, s.window(), s) == "PUBLISHED"
+    assert (
+        await finish(s.factory, PublicationAccess(s, lease.watch), lease, s.window(), s)
+        == "PUBLISHED"
+    )
     policy = Exposure(s, accepted.watch)
     async with s.factory.begin() as db:
         card = (await lookup(db, policy, s.fence.owner, key)).card

@@ -1,7 +1,7 @@
 """One possible exposure per command. Poll and callback converge on the same row."""
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Literal, Protocol, Self, runtime_checkable
 from uuid import UUID, uuid5, uuid7
 
@@ -35,7 +35,7 @@ from dante.modules.intelligence.ports.connector import (
 from dante.modules.watches.authority import Fence, WorkError
 
 from .journal import Hub, Transaction, decode
-from .mirror import load_mirror, save_mirror
+from .mirror import Mirror, load_mirror, save_mirror
 
 
 def _private_patch(hub: Hub, tx: Transaction) -> Profile:
@@ -243,7 +243,10 @@ async def _load(tx: Transaction, hub: Hub, key: UUID) -> Effect:
     row = await tx.get("EFFECT", key)
     if row is None:
         raise WorkError("missing_attempt")
-    effect = decode(row, Effect)
+    return _bound(hub, key, decode(row, Effect))
+
+
+def _bound(hub: Hub, key: UUID, effect: Effect) -> Effect:
     a = effect.attempt
     if (a.grant, a.command.target.scope, a.command.ref, a.profile.recipient, a.profile.purpose) != (
         hub.grant.ref,
@@ -261,8 +264,26 @@ async def inspect_effect(hub: Hub, key: UUID) -> Effect:
         return await _load(tx, hub, key)
 
 
+@runtime_checkable
+class StopPolicy(Protocol):
+    def can_stop(self, fence: Fence, grant: Grant, key: UUID) -> bool:
+        """Local control of one command, independent of status and remote cancellation."""
+        ...
+
+
 async def stop(hub: Hub, key: UUID) -> None:
+    def require_control(at: datetime) -> None:
+        if (
+            at >= hub.fence.valid_until
+            or hub.fence.owner.key != hub.grant.owner
+            or not isinstance(hub.policy, StopPolicy)
+            or hub.policy.can_stop(hub.fence, hub.grant, key) is not True
+        ):
+            raise NotPermittedError("control_required")
+
     async with hub.transaction(None) as tx:
+        require_control(tx.at)
+        tx.protect(require_control)
         effect = await _load(tx, hub, key)
         if not effect.stopped:
             tx.save(
@@ -404,12 +425,12 @@ async def compare_conflict(hub: Hub, key: UUID) -> Comparison | None:
         return None
 
 
-async def _basis(hub: Hub, tx: Transaction, command: Command) -> Window:
+async def _basis(hub: Hub, tx: Transaction, command: Command) -> tuple[Mirror, Window]:
     mirror = await load_mirror(hub, tx)
     if mirror.view and not mirror.due(tx.at):
         for item in mirror.view.items:
             if item.target == command.target and item.revision == command.basis and item.slot:
-                return item.slot
+                return mirror, item.slot
     raise WorkError("reread_required")
 
 
@@ -427,36 +448,111 @@ def check_patch_scope(hub: Hub, command: Command) -> None:
 
 async def review_private_patch(hub: Hub, command: Command) -> Command:
     """Never offer a method before checking all consequences. Does not confer authority."""
+    command = Command.model_validate(command)
     check_patch_scope(hub, command)
     if command.require_free:
         raise MissingCapabilityError("unprotected_consequence")
     async with hub.transaction("patch") as tx:
-        _private_patch(hub, tx)
-        VerificationBasis.capture(tx, hub)
+        profile = _private_patch(hub, tx)
+        verification = VerificationBasis.capture(tx, hub)
         if tx.at >= command.expires:
             raise NotPermittedError("expired_command")
         if await tx.get("EFFECT", command.ref):
             raise WorkError("already_admitted")
-        await _basis(hub, tx, command)
+        mirror, _ = await _basis(hub, tx, command)
+        tx.protect(lambda at: _check_review(hub, tx, at, command, mirror, profile, verification))
         return command
 
 
+def _check_review(
+    hub: Hub,
+    tx: Transaction,
+    at: datetime,
+    command: Command,
+    mirror: Mirror,
+    profile: Profile,
+    verification: VerificationBasis,
+) -> None:
+    current = replace(tx, at=at)
+    if (
+        at >= command.expires
+        or mirror.due(at)
+        or _private_patch(hub, current) != profile
+        or VerificationBasis.capture(current, hub) != verification
+    ):
+        raise NotPermittedError("stale_review")
+
+
+def _live_patch(
+    hub: Hub,
+    tx: Transaction,
+    at: datetime,
+    attempt: Attempt,
+    mirror: Mirror,
+    verification: VerificationBasis,
+) -> None:
+    _check_review(hub, tx, at, attempt.command, mirror, attempt.profile, verification)
+    if (
+        at < attempt.started
+        or at >= attempt.deduplicate_until
+        or _approval(hub, attempt.command) != attempt.admission
+    ):
+        raise NotPermittedError("stopped")
+
+
+def _unexposed(pending: Effect, original: Effect, at: datetime) -> None:
+    # Even a poll or callback that left the state "possible" has altered the
+    # evidence. Only the exact pristine journal entry can authorize the first send.
+    if (
+        pending != original
+        or not original.attempt.started <= at < original.attempt.deduplicate_until
+    ):
+        raise NotPermittedError("stopped")
+
+
+async def submit(hub: Hub, command: Command | Creation) -> Effect:
+    """Recover an existing decision with read authority, or admit once under the same lock."""
+    if isinstance(command, Command):
+        return await _dispatch(hub, command, recover=True)
+    return await _create(hub, command, recover=True)
+
+
+async def _previous(
+    hub: Hub, tx: Transaction, command: Command | Creation, recover: bool
+) -> Effect | None:
+    row = await tx.get("EFFECT", command.ref)
+    if row is None:
+        return None
+    if not recover:
+        raise WorkError("already_admitted")
+    prior = _bound(hub, command.ref, decode(row, Effect))
+    if prior.attempt.command != command:
+        raise WorkError("command_conflict")
+    return prior
+
+
 async def dispatch(hub: Hub, command: Command) -> Effect:
-    """Only PATCH against the approved object version. No compound effect or retry."""
+    """Low-level admission only. A second admission is always an error."""
+    return await _dispatch(hub, command, recover=False)
+
+
+async def _dispatch(hub: Hub, command: Command, *, recover: bool) -> Effect:
+    command = Command.model_validate(command)
     check_patch_scope(hub, command)
     if command.require_free:
         raise MissingCapabilityError("unprotected_consequence")
-    async with hub.transaction("patch") as tx:
+    async with hub.transaction("status" if recover else "patch") as tx:
+        if prior := await _previous(hub, tx, command, recover):
+            return prior
         p = _private_patch(hub, tx)
         verification = VerificationBasis.capture(tx, hub)
-        if await tx.get("EFFECT", command.ref):
-            raise WorkError("already_admitted")
-        admission = hub.policy.approved(hub.fence, hub.grant, command)
-        if admission is None or tx.at >= command.expires:
+        admission = _approval(hub, command)
+        if tx.at >= command.expires:
             raise NotPermittedError("approval_required")
+        mirror, before = await _basis(hub, tx, command)
         attempt = Attempt(
             command=command,
-            before=await _basis(hub, tx, command),
+            before=before,
             grant=hub.grant.ref,
             profile=p,
             started=tx.at,
@@ -464,19 +560,17 @@ async def dispatch(hub: Hub, command: Command) -> Effect:
             admission=admission,
             deduplicate_until=tx.at + timedelta(seconds=p.lifetime_seconds),
         )
-        tx.save(None, "EFFECT", command.ref, Effect(attempt=attempt, verification=verification))
-    # Check the stop and independent authority again after durable admission.
+        original = Effect(attempt=attempt, verification=verification)
+        tx.save(None, "EFFECT", command.ref, original)
+        tx.protect(lambda at: _live_patch(hub, tx, at, attempt, mirror, verification))
+
     async with hub.transaction("patch") as tx:
-        if (
-            _private_patch(hub, tx) != attempt.profile
-            or VerificationBasis.capture(tx, hub) != verification
-            or (await _load(tx, hub, command.ref)).stopped
-            or tx.at >= command.expires
-            or hub.policy.approved(hub.fence, hub.grant, command) != admission
-        ):
-            raise NotPermittedError("stopped")
-        await _basis(hub, tx, command)
-        mirror = await load_mirror(hub, tx)
+        _unexposed(await _load(tx, hub, command.ref), original, tx.at)
+        mirror, current = await _basis(hub, tx, command)
+        if current != attempt.before:
+            raise WorkError("reread_required")
+        _live_patch(hub, tx, tx.at, attempt, mirror, verification)
+        tx.protect(lambda at: _live_patch(hub, tx, at, attempt, mirror, verification))
         await save_mirror(tx, mirror.model_copy(update={"signal": mirror.signal + 1}))
     try:
         proof = Proof.model_validate(await hub.adapter.patch(attempt))
@@ -487,11 +581,14 @@ async def dispatch(hub: Hub, command: Command) -> Effect:
     return await _receive(hub, proof, command.ref)
 
 
-def _approval(hub: Hub, command: Creation | CancelRequest) -> UUID:
-    if isinstance(hub.policy, LifecyclePolicy):
+def _approval(hub: Hub, command: Command | Creation | CancelRequest) -> UUID:
+    decision = None
+    if isinstance(command, Command):
+        decision = hub.policy.approved(hub.fence, hub.grant, command)
+    elif isinstance(hub.policy, LifecyclePolicy):
         decision = hub.policy.approved_operation(hub.fence, hub.grant, command)
-        if isinstance(decision, UUID):
-            return decision
+    if isinstance(decision, UUID) and decision.int:
+        return decision
     raise NotPermittedError("approval_required")
 
 
@@ -505,6 +602,10 @@ def _creation(hub: Hub, tx: Transaction, command: Creation) -> tuple[Profile, UU
 
 async def create(hub: Hub, command: Creation) -> Effect:
     """Opt-in, synthetic create-only contract. Never PATCH or infer a free slot."""
+    return await _create(hub, command, recover=False)
+
+
+async def _create(hub: Hub, command: Creation, *, recover: bool) -> Effect:
     command = Creation.model_validate(command)
     scope = hub.scope
     if (
@@ -514,12 +615,12 @@ async def create(hub: Hub, command: Creation) -> Effect:
         or command.desired.end > scope.window.end
     ):
         raise NotPermittedError("wrong_scope")
-    adapter = hub.adapter
-    if not isinstance(adapter, CreationAdapter):
-        raise MissingCapabilityError("no_create")
-    async with hub.transaction("create") as tx:
-        if await tx.get("EFFECT", command.ref):
-            raise WorkError("already_admitted")
+    async with hub.transaction("status" if recover else "create") as tx:
+        if prior := await _previous(hub, tx, command, recover):
+            return prior
+        adapter = hub.adapter
+        if not isinstance(adapter, CreationAdapter):
+            raise MissingCapabilityError("no_create")
         profile, approval = _creation(hub, tx, command)
         attempt = CreationAttempt(
             command=command,
@@ -530,18 +631,20 @@ async def create(hub: Hub, command: Creation) -> Effect:
             started=tx.at,
             deduplicate_until=tx.at + timedelta(seconds=profile.lifetime_seconds),
         )
-        tx.save(None, "EFFECT", command.ref, Effect(attempt=attempt))
+        original = Effect(attempt=attempt)
+        tx.save(None, "EFFECT", command.ref, original)
+
+        def check(at: datetime) -> None:
+            if not attempt.started <= at < attempt.deduplicate_until or _creation(
+                hub, replace(tx, at=at), command
+            ) != (profile, approval):
+                raise NotPermittedError("stopped")
+
+        tx.protect(check)
     async with hub.transaction("create") as tx:
-        pending = await _load(tx, hub, command.ref)
-        if (
-            pending.attempt != attempt
-            or pending.stopped
-            or pending.quarantined
-            or pending.state != "possible"
-            or tx.at >= attempt.deduplicate_until
-            or _creation(hub, tx, command) != (profile, approval)
-        ):
-            raise NotPermittedError("stopped")
+        _unexposed(await _load(tx, hub, command.ref), original, tx.at)
+        check(tx.at)
+        tx.protect(check)
         mirror = await load_mirror(hub, tx)
         await save_mirror(tx, mirror.model_copy(update={"signal": mirror.signal + 1}))
     try:
@@ -608,14 +711,20 @@ async def cancel_pending(hub: Hub, key: UUID) -> Effect:
             key,
             prior.model_copy(update={"cancellation": cancel}),
         )
+
+        def check(at: datetime) -> None:
+            if not attempt.started <= at < attempt.deduplicate_until or _cancel_basis(
+                hub, replace(tx, at=at), prior, command
+            ) != (profile, approval):
+                raise NotPermittedError("stale_cancellation")
+
+        tx.protect(check)
     async with hub.transaction("cancel") as tx:
         pending = await _load(tx, hub, key)
-        if (
-            pending.cancellation != cancel
-            or tx.at >= attempt.deduplicate_until
-            or _cancel_basis(hub, tx, pending, command) != (profile, approval)
-        ):
+        if pending != prior.model_copy(update={"cancellation": cancel}):
             raise NotPermittedError("stale_cancellation")
+        check(tx.at)
+        tx.protect(check)
     try:
         receipt = CancelReceipt.model_validate(await adapter.cancel(attempt))
     except TimeoutError, ConnectionError, PermanentFormatError, ValidationError:
@@ -636,3 +745,50 @@ async def cancel_pending(hub: Hub, key: UUID) -> Effect:
         )
         tx.save(await tx.get("EFFECT", key), "EFFECT", key, updated)
         return updated
+
+
+async def return_basis(
+    hub: Hub, key: UUID, *, sources: tuple[Hub, ...], deadline: datetime
+) -> tuple[UUID, Window]:
+    """Resolve the old interval only while the applied placement is still current."""
+    async with hub.transaction("status") as tx:
+        hub.resolve("status", tx.at, "operation_proof")
+        hub.resolve("sync", tx.at, "checkpoint", "predecessor")
+        prior = await _load(tx, hub, key)
+        attempt = prior.attempt
+        if not (
+            isinstance(attempt, Attempt)
+            and prior.resolved
+            and prior.state == "applied"
+            and prior.operation
+            and prior.revision
+        ):
+            raise WorkError("no_proven_placement")
+        mirror = await load_mirror(hub, tx)
+        if not mirror.view or mirror.due(tx.at):
+            raise WorkError("reread_required")
+        matching = [item for item in mirror.view.items if item.target == attempt.command.target]
+        if (
+            len(matching) != 1
+            or matching[0].revision != prior.revision
+            or matching[0].slot != attempt.command.desired
+        ):
+            raise WorkError("reread_required")
+        for source in sources:
+            if source is not hub:
+                await source.ensure_open(replace(tx, connection=source.scope.link.connection))
+
+        def protect(at: datetime) -> None:
+            if at >= deadline:
+                raise WorkError("expired_plan")
+            for source in sources:
+                if source.policy.current(source.fence.owner, source.fence.epoch) != source.fence:
+                    raise WorkError("unproven_history")
+                source.resolve("busy", at, "observed_busy", "bounded_free_if_complete")
+            hub.resolve("sync", at, "checkpoint", "predecessor")
+            hub.resolve("status", at, "operation_proof")
+            if mirror.due(at) or at >= min(attempt.before.start, attempt.command.desired.start):
+                raise WorkError("reread_required")
+
+        tx.protect(protect)
+        return prior.revision, attempt.before
