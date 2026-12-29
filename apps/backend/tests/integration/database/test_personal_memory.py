@@ -13495,3 +13495,50 @@ async def test_recovery_checks_all_lineages_before_reusing_any_branch(
     async with _physical_copy(s) as replica, replica.session_factory.begin() as db:
         with pytest.raises(MemoryConflictError):
             await recover_cut(db, s.ctx, client, independent=trusted)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_interleaved_corrections_preserve_mixed_receipt_and_retraction(
+    scene: Scenario, language: Literal["it", "en"]
+) -> None:
+    s = scene
+    chat = uuid7()
+    target = activity(s, "Litografia")
+    parent = await _save_time(s, "Per Litografia preferisco 45 minuti", chat)
+    before = await view(s, at=datetime.now(UTC))
+    text = (
+        "In ufficio pranzo alle 12. Anzi, in ufficio pranzo alle 13.10. A casa pranzo alle 12. "
+        "Rettifica: a casa pranzo alle 12:30. Per la stessa attività preferisco 28 minuti. "
+        "Di solito mi alzo alle 7"
+        if language == "it"
+        else "I usually get up at 7 am. For the previous activity I prefer 28 minutes. "
+        "At home I have lunch at noon. Actually, at home I have lunch at 12:30 pm. "
+        "At the office I have lunch at noon. Correction: at the office I have lunch at 1:10 pm"
+    )
+    query = ChatSend(
+        id=chat, request=uuid7(), head=parent, parent=parent, question=text, language=language
+    )
+    tip = None
+    for _ in range(2):
+        async with s.factory.begin() as db:
+            response, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+            assert response.turn
+            assert job is None
+            assert not response.timeline_changed
+            assert not tip or response.turn == tip
+            tip = response.turn
+        after = await view(s, at=datetime.now(UTC))
+        assert after.generation == before.generation + 1
+        (entry,) = after.entries
+        assert entry.target == target
+        assert entry.fields[0].minutes == 28
+        assert after.declarations
+        assert sorted((h.condition, h.minute) for h in after.declarations.items) == [
+            ("home", 750),
+            ("office", 790),
+            ("usual", 420),
+        ]
+    await _save_time(s, "Anzi, non salvare questo", chat, tip)
+    restored = await view(s, at=datetime.now(UTC))
+    assert restored.entries == before.entries
+    assert not restored.declarations or not restored.declarations.items

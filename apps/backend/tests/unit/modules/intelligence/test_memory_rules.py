@@ -3155,3 +3155,93 @@ def test_reordered_reference_anchors_repeated_predicates_at_distinct_positions(t
         assert not ordered_evidence(turn, tuple(f for f in fields if f.role != role))
     assert not ordered_evidence(turn, tuple(replace(f, scope="base") for f in fields))
     assert not ordered_evidence(turn, tuple(reversed(fields)))
+
+
+@pytest.mark.parametrize(
+    ("declarations", "revisions", "preference"),
+    [
+        (
+            ("A casa pranzo alle 12", "In ufficio pranzo alle 13", "Ogni domenica ceno alle 19"),
+            (
+                "Anzi, a casa pranzo alle 12.15",
+                "Rettifica: in ufficio pranzo alle 13:15",
+                "Mi correggo, ogni domenica ceno alle 19:15",
+            ),
+            "Per Cartone e Legno preferisco 47 minuti",
+        ),
+        (
+            (
+                "At home I have lunch at noon",
+                "At the office I have lunch at 1 pm",
+                "Every Sunday I eat dinner at 7 pm",
+            ),
+            (
+                "Actually, at home I have lunch at 12:15 pm",
+                "Correction: at the office I have lunch at 1:15 pm",
+                "I mean every Sunday I eat dinner at 7:15 pm",
+            ),
+            "For Linen and Silk I prefer 47 minutes",
+        ),
+    ],
+)
+def test_interleaved_corrections_require_all_and_only_preceding_sources(
+    declarations: tuple[str, ...], revisions: tuple[str, ...], preference: str
+) -> None:
+    from itertools import permutations
+
+    words = declarations + revisions
+    for order in permutations(range(len(words))):
+        raw = ". ".join(words[idx] for idx in order)
+        valid = all(order.index(i) < order.index(i + 3) for i in range(3))
+        times = habits.bundle(raw)
+        if not valid:
+            assert not times or not times.values, raw
+            continue
+        assert times, raw
+        assert not times.conflict, raw
+        assert {v.condition: v.minute for v in times.values} == {
+            "home": 735,
+            "office": 795,
+            "sunday": 1155,
+        }
+        for message in (preference + ". " + raw, raw + ". " + preference):
+            mixed = habits.combined(message)
+            assert mixed, message
+            assert mixed.times.values == times.values, message
+            assert len(mixed.times.corrections) == 3
+            for change in mixed.times.corrections:
+                item = mixed.times.items[change.antecedent]
+                i = declarations.index(message[item.start : item.end])
+                assert message[change.parts[0].start : change.parts[-1].end] == revisions[i]
+                assert item.end < change.parts[0].start
+
+
+def test_interleaved_corrections_do_not_widen_a_subject_or_drop_a_restriction() -> None:
+    first = "In ufficio pranzo alle 12"
+    correction = "Anzi, in ufficio pranzo alle 13"
+    last = "Di solito mi alzo alle 7"
+    for separator in (". ", "; ", "\n", "! "):
+        raw = separator.join((first, correction, last))
+        result = habits.bundle(raw)
+        assert result
+        assert [v.minute for v in result.values] == [780, 420]
+        assert result.correction
+        assert result.correction.antecedent == 0
+    for tail in (
+        first,
+        correction,
+        last + " se posso",
+        "Non salvare questo",
+        "Mia madre pranza alle 14",
+        "«" + last + "»",
+    ):
+        invalid = habits.bundle(". ".join((first, correction, last, tail)))
+        assert not invalid or not invalid.values
+    assert not habits.bundle(
+        ". ".join((first, "Anzi, a casa pranzo alle 13", "A casa pranzo alle 12"))
+    )
+    conflict = habits.bundle(". ".join((first, "Anzi, alle 13", last)))
+    assert not conflict or not conflict.values
+    assert not habits.combined(
+        ". ".join((first, "Per Carta preferisco 30 minuti", correction, last))
+    )

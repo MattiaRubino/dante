@@ -260,6 +260,39 @@ def _positions(items: tuple[Clause, ...]) -> dict[tuple[Habit, Situation], int |
     return positions
 
 
+_SENTENCE = re.compile(r"[;!\n]|\.(?!\d)")
+
+
+def _collect(text: str, cues: list[re.Match[str]]) -> tuple[Bundle, list[int]] | None:
+    """Identify all originals before resolving any link, including duplicates."""
+    first = _statements(text[: cues[0].start()].rstrip(" \t,;"))
+    if not first or first.conflict:
+        return None
+    originals = list(first.items)
+    ends: list[int] = []
+    for position, cue in enumerate(cues):
+        boundary = cues[position + 1].start() if position + 1 < len(cues) else len(text)
+        separators = " .!\t\r\n,;" if position + 1 < len(cues) else " .!\t\r\n"
+        end = boundary
+        while end > cue.end() and text[end - 1] in separators:
+            end -= 1
+        # A comma or conjunction can still qualify the correction. Only
+        # a new sentence can introduce an independent group after it.
+        split = _SENTENCE.search(text, cue.end(), end)
+        if split:
+            following = _statements(text[split.end() : end])
+            if not following:
+                return None
+            originals.extend(_shift(following, split.end()).items)
+            end = split.start()
+            while end > cue.end() and text[end - 1].isspace():
+                end -= 1
+        if end <= cue.end():
+            return None
+        ends.append(end)
+    return _group(originals), ends
+
+
 def bundle(text: str) -> Bundle | None:
     """Bind each revision to a distinct original, independent of order."""
     if "?" in text:
@@ -267,21 +300,17 @@ def bundle(text: str) -> Bundle | None:
     cues = list(_CORRECTION.finditer(text))
     if not cues:
         return _statements(text)
-    original = _statements(text[: cues[0].start()].rstrip(" \t,;"))
-    if not original or original.conflict or len(cues) > len(original.items):
+    collected = _collect(text, cues)
+    if not collected:
+        return None
+    original, ends = collected
+    if original.conflict or len(cues) > len(original.items):
         return None
     positions = _positions(original.items)
     changes: dict[int, Correction] = {}
     revised = list(original.items)
-    for position, cue in enumerate(cues):
-        boundary = cues[position + 1].start() if position + 1 < len(cues) else len(text)
+    for cue, end in zip(cues, ends, strict=True):
         start = cue.end()
-        end = boundary
-        separators = " .!\t\r\n,;" if position + 1 < len(cues) else " .!\t\r\n"
-        while end > start and text[end - 1] in separators:
-            end -= 1
-        if start >= end:
-            return None
         clock = _LANGUAGE.clock_only(text, start, end)
         minute: int | None
         parts: tuple[language.Part, ...]
@@ -304,6 +333,8 @@ def bundle(text: str) -> Bundle | None:
             parts = stated.parts
             minute = stated.value.minute
         target = original.items[idx]
+        if target.end > cue.start():
+            return None
         reading = _LANGUAGE.read(text, target.start, target.end)
         if not reading:
             return None
