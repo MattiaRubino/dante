@@ -550,6 +550,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 
 [Richieste miste](registro.md#atti-misti) · G17 propone i ruoli con le coordinate originali. G18 verifica la partizione e i letterali in `memory.admission` e `memory.claims`. La chat conserva separati il comando, la prova della preferenza e l’effetto dell’esclusione. [Orari rettificati](registro.md#rettifiche-orari) · `memory.habits` conserva la relazione con la proposizione corretta fino alla verifica del titolare. [Direttive residue](registro.md#direttive-residue) · La regia esclude il trasferimento generico quando l’interpretazione della parte personale è incompleta. Il [controllo del titolo](registro.md#preferenza-nel-titolo) usa lo stesso predicato del percorso mascherato.
 
+[Dichiarazioni congiunte](registro.md#dichiarazioni-congiunte) · Home passa i riferimenti di orari e preferenza a memory.owner. La ricevuta comune vincola il ripensamento alle versioni adottate dal turno. Il risolutore ordinario seleziona il valore precedente ancora valido.
+
 **G05 e G18** · [Ritiro delle viste](registro.md#ritiro-viste). La chat risolve la scelta prima di superare il piano. Il processo di pulizia verifica scadenze e sessioni per superficie. La prova autonoma di T2 non è una ricevuta interattiva.
 
 [Limite preventivo](registro.md#limite-prossimo) · G17 riconosce l’istruzione in `turn_policy`. Home applica in `service.admit` il limite della testa e lo conserva in `presentation.Record`. G18 lo applica in `memory.owner` e `period_choices`. `week.permits_learning` ferma l’iscrizione. Il canale protetto legge il limite insieme allo stato e la chat web distingue il completamento silenzioso dal fallimento.
