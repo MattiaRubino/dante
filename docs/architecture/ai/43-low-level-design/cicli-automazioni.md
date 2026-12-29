@@ -63,6 +63,8 @@ Il profilo dichiara gli ingressi indipendenti ammessi, le regole stabili, i tipi
 
 **Prima della pubblicazione.** Espandere soltanto enumerazioni finite. Rifiutare destinatari ignoti, identità ambigue, archi riflessivi e componenti fortemente connesse con più di un vertice, incluse connessioni fra moduli. È sufficiente anche un ordinamento topologico completo dopo il controllo delle identità. Validare l’insieme effettivo, comprese le estensioni locali. Pubblicare la revisione intera o mantenere quella valida precedente. Una revoca ha effetto indipendente dalla riuscita della nuova configurazione. Il controllo statico non copre servizi esterni e lavori già avviati.
 
+Nel [profilo locale](../../../workstreams/44-implementation-plan/produttori.md#conteggi), `RuleBook` risolve entrambi gli estremi degli archi e gli ingressi prima della verifica del grafo. Pubblica in memoria solo revisioni crescenti validate integralmente. L’autorità corrente è esterna al profilo. La regola installata per le notifiche private resta `watch` v1 senza archi opzionali. Per una pubblicazione, il comando iniziale identifica la radice, l’incarico il produttore e la scheda il fatto. Rileggerli insieme alla verifica nativa, alla catena di revisioni e ai permessi di esposizione. La decisione interna non crea permessi di esecuzione. Soltanto la prova isolata usa un destinatario sintetico e una casella PostgreSQL dedicata.
+
 **Durante l’esecuzione.** La revisione fissata all’ammissione e quella corrente devono entrambe consentire il passaggio. Per i limiti applicare il vincolo più restrittivo senza azzerare il consumo. Se non sono confrontabili, sospendere l’espansione. Una revisione più permissiva non riapre decisioni chiuse.
 
 ```text

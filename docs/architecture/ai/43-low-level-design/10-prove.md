@@ -39,6 +39,8 @@ Esempio ridotto, successivo alla risoluzione di due ore aggiuntive, qui per la s
 
 Il piano completo aggiunge autorizzazione, termine e budget del server. Se la versione cambia durante la lettura, invalidare il gruppo dipendente e i risultati downstream. Una citazione storica può restare corretta mentre la proposta corrente diventa invalida.
 
+**Edizione adottata nel lettore interno.** Per ciascuna fonte vincolata il titolare specifica una sola adozione nel bisogno autorizzato. Comprende identità della decisione e dell’edizione, inizio incluso, eventuale fine esclusa, istante di registrazione e riferimenti obbligatori. La revisione tecnica della raccolta resta separata. Il lettore verifica l’edizione prima dell’accesso, il bisogno completo a ogni pagina e la decisione alla chiusura. Una nuova pubblicazione non sostituisce un’adozione. Se la fonte non è chiusa o manca un riferimento obbligatorio applicabile, nessun fatto di quella lettura alimenta altre iniziative. Un’altra fonte non può supplire a questa mancanza. Il [riscontro del candidato](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi) distingue questa capacità interna dall’adozione in un piano reale e dall’importazione documentale.
+
 <a id="c10-02"></a>
 
 ## C10-02 · Traduzione verso le fonti e chiusura

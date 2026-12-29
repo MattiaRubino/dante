@@ -396,6 +396,8 @@ RECENT=24 e MAX_SIGNALS=48, selezione, citazioni e impronte con ricontrollo. Un 
 
 Registro SearchFamilyRegistry, garanzie e controllo di eleggibilità. Ricerca conversazioni separata. In Home, `C/retrieval.py` compone `SearchApplication` per R1 nel solo ramo privato. Verifica prima la richiesta invariata e poi l’intero gruppo di riferimenti. `I/application/conversation.py` deduplica prima del limite e conserva le rettifiche. `I/application/source_pages.py` ed `evidence.py` distinguono pagine acquisite, fonti chiuse e permesso di contare.
 
+**[Edizioni e rettifiche](registro.md#ripresa-incarichi).** `I/application/evidence.py` separa l’adozione del titolare dalla revisione tecnica della raccolta. `source_pages.py` blocca la lettura incompleta prima che una rettifica mancante possa generare iniziative. Da collegare ai programmi adottati.
+
 Per la [lettura congiunta](registro.md#letture-perimetro), `integrations/availability.py` collega piano H08, lettura H17 e decisione circoscritta sulla fascia. Non abilita connettori remoti. In `C/adaptation.py` la stima descrittiva rivalida la concessione e la popolazione prima di consultare le registrazioni. La consegna richiede una nuova lettura.
 
 **Intervento** — Registrare solo fonti ammesse, conservare identità e garanzie delle famiglie, paginazione e risoluzione proprietaria. Integrare nel piano di prova senza attribuire facoltà di comando.
@@ -634,9 +636,9 @@ Scelta numerata e fatti di esecuzione non provano libertà o presentazione di tu
 
 [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B05](blocchi.md#b05) · [B07](blocchi.md#b07)
 
-**Perimetro** — `Confine futuro incarichi, C/ledger.py e platform/email/outbox.py come confronti`
+**Perimetro** — `modules/watches/{commands,queue,worker,receipts,recovery,runtime}.py` e `I/application/automation.py`. L’outbox email appartiene alla piattaforma email.
 
-Nessun servizio di monitoraggio autonomo identificato. L’outbox email appartiene alla piattaforma email.
+**[Ripresa degli incarichi](registro.md#ripresa-incarichi).** Il worker interrompe la lettura alla prima scadenza applicabile. La coda ricostruisce la provenienza di una scheda da ricevute e verifica nativa. Il profilo installato vieta ogni nuova attivazione da una pubblicazione.
 
 **Intervento** — T1 ammissione, T2 presa con scadenza, T3 verifica e unica card privata nella transazione, T4 stop/revisione. Termine esclusivo, lacune e inventario indipendente dalla chat.
 
@@ -699,6 +701,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 **Perimetro** — `C/actions.py, changes.py, calendar_changes.py, series_changes.py, recording_changes.py, plan_changes.py, temporal_gateway.py, week.py, T/personal_plan.py, personal_changes.py`
 
 **[Conferma e fuso](registro.md#versioni-presentate).** `C/service.py` trasmette l’opzione risolta sul riscontro. `C/actions.py` separa la risposta informativa sul cambio di fuso dal comando. `C/week.py` verifica nuovamente la versione e la posizione. `C/series_windows.py` riusa il calcolo civile del produttore con la stessa impronta di `C/change_basis.py`.
+
+**[Riconsegna della conferma](registro.md#ripresa-incarichi).** `T/plan_admission.py` distingue conferma interattiva e sola rilettura di una decisione. `C/move_receipt.py` condivide la presa non bloccante fra turno e recupero nel pannello privato.
 
 [Ambiti della preferenza](registro.md#ambiti-personali) · `C/series_preference.py` compone i due ingressi. `C/presentation.py` lega la domanda di ambito alla sessione e l’anteprima alla dichiarazione. `memory/admission.py` separa le clausole. `memory/owner.py` verifica il ramo, il passo applicato, la ricorrenza e la revisione personale anche nella ripresa. `memory/targets.py` distingue le chiavi native per inventario, paginazione e proposta. `C/week.py` risale dall’occorrenza alla routine. `C/history.py` legge il risultato. Vedi anche la [prima integrazione per Activity](registro.md#preferenza-serie).
 

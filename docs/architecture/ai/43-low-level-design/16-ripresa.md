@@ -75,6 +75,8 @@ Nel [percorso locale](../../../workstreams/44-implementation-plan/registro.md#ri
 
 **Tra le transazioni.** Una richiesta di rinnovo confronta occorrenza, revisione, generazione, proprietario, durata residua e scadenza assoluta. Se la presa è già scaduta, il rinnovo non la rianima. Il worker interrompe il lavoro cancellabile. Un recuperatore classifica lo stato prima di rimettere in coda. Una lettura scaduta si può rifare se ammessa. Un’uscita possibilmente avvenuta richiede riconciliazione.
 
+Nel [monitoraggio locale](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi) il worker misura il tempo residuo a partire da prima dell’ultima lettura dell’orologio PostgreSQL di T2. La latenza del commit consuma parte di questo tempo. Allo scadere interrompe la lettura cancellabile, scarta anche un valore restituito nonostante la cancellazione e lascia che il proprietario stabilisca se riprendere la stessa verifica o chiudere l’incarico. Il timer monotono locale può solo interrompere. Per avanzare vale la verifica transazionale di T3.
+
 **T3, rientro.** Accettare il risultato tecnico solo se coincidono le seguenti guardie. Una mancata corrispondenza impedisce l’avanzamento. Una ricevuta esterna tardiva attendibile va comunque correlata al tentativo come fatto da riconciliare, senza attribuire al vecchio worker il diritto di pubblicare.
 
 ```text
