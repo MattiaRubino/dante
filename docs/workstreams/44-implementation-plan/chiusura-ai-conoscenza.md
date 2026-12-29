@@ -189,6 +189,8 @@ Per le [preferenze in prima persona](registro.md#preferenze-personali) confronta
 
 Per le [richieste miste](registro.md#atti-misti) confrontare entrambi gli ordini di agenda e preferenza, congiunzioni nel nome, [posizioni originali](registro.md#ancore-atti), limite prima, fra e dopo le parti. Verificare che un [riferimento indiretto](registro.md#riferimenti-misti) non selezioni un omonimo letterale e che il titolo non assorba un’altra richiesta. Ripetere la [rettifica di orario](registro.md#rettifiche-orari) con più antecedenti, poi modificare una sola voce nel Profilo e ritirare il messaggio. Controllare chiamate, effetti e ricevute separatamente. La [prova di costo](registro.md#costo-partizione) distingue il numero di invocazioni locali dalla latenza di rete.
 
+Per la [ripresa fra turni](registro.md#riferimenti-misti) provare il rinvio con un omonimo letterale presente, poi cambiare la base nel Profilo e ripetere su un altro ramo. Verificare anche la lettura per titolo, la proposta di cancellazione e il ripensamento. Tenere separati il rinvio alla preferenza adottata e la ricevuta della serie appena creata.
+
 Per [orari e preferenza nello stesso messaggio](registro.md#dichiarazioni-congiunte) provare il ritiro immediato con e senza una preferenza anteriore ancora valida, anche dopo una modifica intermedia nel Profilo. Proteggere le revisioni successive.
 
 Per C08-09 verificare il [ritiro delle viste](registro.md#ritiro-viste) anche su copia ripristinata prima della riapertura. Le prove sul database attivo non attestano la custodia delle copie né il ritiro dei lettori precedenti in esercizio.
