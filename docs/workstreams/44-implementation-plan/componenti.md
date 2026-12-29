@@ -814,6 +814,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 **G03 e G29 · [Conseguenze prima della conferma](registro.md#ripresa-incarichi).** `modules/integrations/preparation.py` riusa il piano di disponibilità e restituisce una sola osservazione per la condizione priva di guardia. `effects.py` e `modules/intelligence/application/connector_boundary.py` esigono un metodo senza inviti anche all’invio. Il profilo rimane simulato.
 
+**G03, G16 e G23 · [Serie, preferenze e ritorno](registro.md#ripresa-incarichi).** La decisione locale di `turn_policy.py` invia il controllo collettivo a `C/series_scope.py` tramite lettura privata. Le eccezioni provengono da Temporal. `C/week.py` limita la preferenza confermata all’ordinamento nel perimetro della richiesta. `C/actions.py` e `C/occurrence_move.py` ricostruiscono l’inversa di una singola istanza e riusano la conferma. `C/move_receipt.py` recupera gli avvisi per lotti senza ripetere il movimento.
+
 Identità del turno locale, proposta e ricevuta testuale sul turno. Cancellazione azzera timeline_action. Recovery PostgreSQL non classifica gli effetti nel tratto perduto.
 
 **Intervento** — Busta attestata dal server, epoca, clausola, ricezione, chiave di conseguenza, generazione, uscita e riscontro indipendenti. Interdire vecchi esecutori e riaprire selettivamente.

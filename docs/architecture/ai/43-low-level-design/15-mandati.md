@@ -52,6 +52,8 @@ Esempio sintetico della proiezione già risolta, non formato che il modello può
 
 Il riferimento a un’occorrenza è richiesto solo se esiste davvero. Un’attività singola non genera identificativi di serie artificiali. Per una ricorrenza mappare l’ambito secondo [occurrence_edit_scope](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/temporal/occurrence_edit_scope.py#L74-L130). `only_this` protegge il modello della serie. `this_and_following` e `from_next` richiedono inventario autorevole delle istanze materializzate interessate e rappresentazione separata del modello futuro. Se esistono esclusioni protette, confrontare con il risultato promesso. Non applicare un sottoinsieme quando l’utente esige tutte le occorrenze.
 
+**Applicazione in Home · [AC15-05](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi).** Risolvere il nome della serie con il tipo e l’eventuale inizio nel perimetro del titolare. Usare l’ordine delle istanze generate nella ricorrenza, anche per quelle saltate o con una diversa collocazione. Una data di partenza inclusa può essere protetta. Computarla una volta sola. Una data esclusa non contribuisce ai conteggi. Per tutte le prossime partire dalla prima coordinata futura. Senza identità o ordine univoco astenersi. Con protezioni indicare i conteggi per motivo e le altre istanze materializzate, mantenendo intatto il modello futuro. Questo controllo può solo rifiutare la richiesta indivisibile. Un esito privo di eccezioni non autorizza una modifica collettiva.
+
 <a id="c15-03"></a>
 
 ## C15-03 · Proposta e conferma della versione mostrata
@@ -138,5 +140,7 @@ Nel [profilo di prova](../../../workstreams/44-implementation-plan/registro.md#r
 | Precedente posizione occupata al momento dell'annullamento | Preservare il nuovo impegno e proporre alternative se richiesto. Evitare di liberare automaticamente la vecchia fascia. |
 
 Ogni inversa richiede bersaglio attuale, facoltà specifica, verifica delle conseguenze e nuova ricevuta collegata. La correzione di una regola di memoria, il ritiro di una proposta e il ripristino del calendario hanno proprietari diversi. Una richiesta generica «annulla» con più effetti plausibili torna alla risoluzione di H06.
+
+**Ritorno di una singola occorrenza · [scelta per Home](../../../frontend/home/chat.md#spostare-una-sola-occorrenza).** Legare la richiesta al turno appena applicato sul ramo attivo, alla proposta originale e alla ricevuta con la stessa impronta. Escludere le decisioni composte. Verificare identità, sessione, fuso, revisione, regola, occorrenza, collocazione risultante e disponibilità dell’intero intervallo precedente. Se libero, mostrare la nuova anteprima e attendere la decisione esplicita. Alla conferma ripetere la verifica sullo stato corrente. Conservare entrambe le ricevute collegate dalla catena dei turni e dalla transizione di stato della stessa collocazione. L’autorizzazione alla notifica precedente non si trasferisce.
 
 **Raccordo con H19–H22.** Per la differenza fra sessione interattiva e mandato autonomo consultare [C20-01](20-accesso.md#c20-01) e [C20-06](20-accesso.md#c20-06).
