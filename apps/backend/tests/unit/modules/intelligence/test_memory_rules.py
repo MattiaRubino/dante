@@ -2946,6 +2946,7 @@ def test_independent_clock_corrections_never_cross_a_preference_or_duplicate_sub
         "I prefer 28 minutes for it",
         "Per la stessa serie preferisco 28 minuti",
         "Per la routine di prima preferisco la mattina",
+        "Per la routine   di prima preferisco la mattina",
         "Preferisco 28 minuti per lo stesso evento ricorrente",
         "For the same series I prefer mornings",
         "I prefer evenings for the previous routine",
@@ -3031,3 +3032,126 @@ def test_joint_reference_requires_context_and_preserves_every_original_span(
             ". For it I prefer 11 minutes",
         ):
             assert not habits.combined(text.strip().removesuffix(".") + extra, has_parent=True)
+
+
+@pytest.mark.parametrize("it", [True, False])
+def test_reordered_reference_requires_all_source_roles_in_any_order(it: bool) -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.memory.admission import referenced_choice
+
+    target = "la stessa attività" if it else "the previous routine"
+    intro = ("riguardo a " if it else "as for ") + target
+    fields = (
+        ("preferisco", "la mattina", "35 minuti", "questa settimana")
+        if it
+        else ("I prefer", "mornings", "35 minutes", "this week")
+    )
+    for tokens in permutations((intro, *fields)):
+        text = ", ".join(tokens)
+        turn = replace(source(text), locale="it" if it else "en")
+        assert not build(turn), text
+        assert not ActivityClaim.from_source(turn)
+        claim = referenced_choice(text, source=turn)
+        assert claim, text
+        assert claim.title == target
+        assert claim.minutes == 35
+        assert claim.period == "morning"
+        assert claim.weekly
+        assert not referenced_choice(text, source=replace(turn, revision=5))
+        assert not referenced_choice(text, source=source(text, external=True))
+        assert not referenced_choice(text + (" se possibile" if it else " if possible"))
+
+
+@pytest.mark.parametrize(
+    ("text", "weekly"),
+    [
+        (
+            "Riguardo a quella, preferisco 47 minuti la sera. Anzi, 31 minuti. Mi correggo, la mattina",
+            False,
+        ),
+        (
+            "I prefer to spend 47 minutes on the same activity in the evening. Actually, mornings. I mean, 31 minutes",
+            False,
+        ),
+        (
+            "Quanto a quella, preferisco la sera per 47 minuti. Questa settimana preferisco la mattina per 31 minuti",
+            True,
+        ),
+        (
+            "As for that one, I prefer 47 minutes in the evening. This week I prefer mornings for 31 minutes",
+            True,
+        ),
+    ],
+)
+def test_reordered_reference_proves_the_original_corrections_and_exceptions(
+    text: str, weekly: bool
+) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.memory.admission import referenced_choice
+
+    original = source(text)
+    assert not build(original)
+    claim = referenced_choice(text, source=original)
+    assert claim
+    assert claim.minutes == (47 if weekly else 31)
+    assert claim.period == ("evening" if weekly else "morning")
+    assert claim.exception == ("morning" if weekly else None)
+    assert claim.exception_minutes == (31 if weekly else None)
+    changed = text.replace("31", "63")
+    assert not referenced_choice(changed, source=original)
+    assert not referenced_choice(text, source=replace(original, segments=original.segments[:-1]))
+    for suffix in (
+        ". Mi correggo, 25 minuti",
+        ". I mean, 42 minutes",
+        ". If I can",
+        ". Non salvarlo",
+    ):
+        assert not referenced_choice(text + suffix)
+    joint = habits.combined("In ufficio pranzo alle 12. " + text, has_parent=True)
+    assert joint
+    assert joint.preference.memory == text
+    assert joint.preference.choice == claim
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Riguardo a quella, preferisco 47 minuti la sera, ma questa settimana preferisco la mattina per 31 minuti",
+        "As for that one, I prefer 47 minutes in the evening, but this week I prefer mornings for 31 minutes",
+    ],
+)
+def test_reordered_reference_anchors_repeated_predicates_at_distinct_positions(text: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.memory.admission import referenced_choice
+
+    turn = source(text)
+    assert len(turn.segments) == 1
+    assert not build(turn)
+    choice = referenced_choice(text, source=turn)
+    assert choice
+    assert choice.minutes == 47
+    assert choice.period == "evening"
+    assert choice.exception_minutes == 31
+    assert choice.exception == "morning"
+    assert not referenced_choice(text.replace("31", "42"), source=turn)
+    assert not referenced_choice(text + ". I mean, 17 minutes")
+    from dante.modules.intelligence.application.preference_parts import preference
+    from dante.modules.memory.claims import ordered_evidence
+
+    parsed = preference(text, 0, None, text.startswith("Riguardo"), allow_reference=True)
+    assert parsed
+    fields = tuple(parsed[0])
+    assert ordered_evidence(turn, fields)
+    first, second = [field for field in fields if field.role == "attitude"]
+    assert first.literal == second.literal
+    assert first.start < second.start
+    for start in (first.start, second.start - 1, second.start + 1):
+        changed = tuple(replace(f, start=start) if f is second else f for f in fields)
+        assert not ordered_evidence(turn, changed)
+    assert not ordered_evidence(source(text, external=True), fields)
+    for role in ("target", "attitude", "validity"):
+        assert not ordered_evidence(turn, tuple(f for f in fields if f.role != role))
+    assert not ordered_evidence(turn, tuple(replace(f, scope="base") for f in fields))
+    assert not ordered_evidence(turn, tuple(reversed(fields)))

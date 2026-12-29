@@ -145,6 +145,11 @@ _SERIES_POINTER = re.compile(
 )
 
 
+REFERENCE_HINT = re.compile(
+    rf"(?<!\w)(?:{_POINTING.pattern}|{_SERIES_POINTER.pattern})(?!\w)", re.I
+)
+
+
 def indirect_subject(title: str) -> bool:
     normalized = " ".join(title.split())
     return bool(_POINTING.fullmatch(normalized) or _SERIES_POINTER.fullmatch(normalized))

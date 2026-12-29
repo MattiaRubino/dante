@@ -13315,3 +13315,58 @@ async def test_joint_reference_retains_valid_preference_when_hours_conflict(
     assert current.declarations == original.declarations
     await _save_time(s, "Anzi, non salvare questo", chat, tip)
     assert (await view(s, at=datetime.now(UTC))).entries == original.entries
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+@pytest.mark.parametrize("it", [False, True])
+async def test_reordered_reference_preserves_links_through_home(
+    scene: Scenario, mixed: bool, it: bool
+) -> None:
+    s = scene
+    chat = uuid7()
+    target = activity(s, "Intarsio")
+    activity(s, "la stessa attività" if it else "the previous activity")
+    parent = await _save_time(s, "Per Intarsio preferisco 53 minuti", chat)
+    before = await view(s, at=datetime.now(UTC))
+    statement = (
+        "Riguardo alla stessa attività, preferisco 47 minuti la sera. Anzi, 31 minuti. Mi correggo, la mattina"
+        if it
+        else "As for the previous activity, I prefer 47 minutes in the evening. This week I prefer mornings for 31 minutes"
+    )
+    if mixed and not it:
+        statement = statement.replace(". This week", ", but this week")
+    if mixed:
+        statement = (
+            "Di solito mi sveglio alle 7. " + statement
+            if it
+            else statement + ". I normally go to bed at 11 pm"
+        )
+    query = ChatSend(
+        id=chat,
+        parent=parent,
+        head=parent,
+        request=uuid7(),
+        question=statement,
+        language="it" if it else "en",
+    )
+    async with s.factory.begin() as db:
+        response, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+        assert job is None
+        assert not response.timeline_changed
+        assert response.turn
+        row = await db.get(Turn, response.turn)
+        assert row
+        assert row.charge == row.reserved == 0
+    after = await view(s, at=datetime.now(UTC))
+    assert after.generation == before.generation + 1
+    (entry,) = after.entries
+    assert entry.target == target
+    expected = {(not it, 31, None), (not it, None, "morning")}
+    if not it:
+        expected.update({(False, 47, None), (False, None, "evening")})
+    assert {(f.weekly, f.minutes, f.period) for f in entry.fields} == expected
+    assert bool(after.declarations and after.declarations.items) == mixed
+    await _save_time(s, "Anzi, non salvare questo", chat, response.turn)
+    restored = await view(s, at=datetime.now(UTC))
+    assert restored.entries == before.entries
+    assert not restored.declarations or not restored.declarations.items

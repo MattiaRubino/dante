@@ -49,6 +49,12 @@ _TOKEN = re.compile(
     r"(?=$|[, :])",
     re.I,
 )
+# Contracted Italian prepositions are allowed only before a proved
+# pointer. They cannot silently remove part of a literal activity name.
+_CONTRACTED_POINTER = re.compile(
+    rf"(?:riguardo|in merito|quanto) (?:alla|allo|al) (?P<target>{_TITLE})(?=,|$| (?:{_ATTITUDE})\b)",
+    re.I,
+)
 _DELIMITER = re.compile(r"(?:, *| +)")
 _CONNECTOR = re.compile(r"(?:e|and|per|for) ", re.I)
 _CORRECTION = re.compile(rf"(?P<directive>{_REVISION})(?:[,:]? +)", re.I)
@@ -129,7 +135,9 @@ def _unsafe_target(literal: str) -> bool:
 _FRONTED = re.compile(rf" (?:(?P<period>{_PERIOD})|(?P<duration>{_AMOUNT}))$", re.I)
 
 
-def _target(match: re.Match[str], offset: int, fields: dict[str, Field]) -> Field | None:
+def _target(
+    match: re.Match[str], offset: int, fields: dict[str, Field], *, allow_reference: bool
+) -> Field | None:
     """Bind preceding modifiers only on a target that introduces a declaration."""
     text, literal = match.string, match["target"]
     location = offset + match.start("target")
@@ -161,7 +169,9 @@ def _target(match: re.Match[str], offset: int, fields: dict[str, Field]) -> Fiel
             return None
         fields["validity"] = Field("validity", "base", location + when.start(), when[0])
         literal = literal[: when.start()].rstrip()
-    if _unsafe_target(literal):
+    if allow_reference and forms.indirect_subject(literal):
+        return Field("target", "base", location, literal)
+    if match.re is _CONTRACTED_POINTER or _unsafe_target(literal):
         return None
     return Field("target", "base", location, literal)
 
@@ -182,7 +192,9 @@ def _constituent(text: str, pos: int, previous: str) -> re.Match[str] | None:
     return m
 
 
-def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
+def _scan(
+    text: str, offset: int, scope: str, *, allow_reference: bool = False
+) -> dict[str, Field] | None:
     pos = 0
     fields: dict[str, Field] = {}
     if scope == "weekly":
@@ -206,7 +218,9 @@ def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
         pos = intro.end()
     previous = ""
     while pos < len(text):
-        m = _constituent(text, pos, previous)
+        m = _CONTRACTED_POINTER.match(text, pos) if allow_reference else None
+        if not m:
+            m = _constituent(text, pos, previous)
         if not m or not m.lastgroup:
             return None
         # A construction may have several roles. Apply the same cardinality
@@ -221,7 +235,7 @@ def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
             if role == "duration" and not _valid_duration(value):
                 return None
             if role == "target":
-                target = _target(m, offset, fields)
+                target = _target(m, offset, fields, allow_reference=allow_reference)
                 if not target:
                     return None
                 fields[role] = target
@@ -245,13 +259,13 @@ def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
 
 
 def preference(
-    text: str, start: int, tail: tuple[str, int] | None, it: bool
+    text: str, start: int, tail: tuple[str, int] | None, it: bool, *, allow_reference: bool = False
 ) -> tuple[list[Field], str] | None:
     if len(text) > 350:
         return None
     compact = _compact(text)
     secondary = (_compact(tail[0]), tail[1]) if tail else None
-    parsed = _parse(compact, start, secondary, it)
+    parsed = _parse(compact, start, secondary, it, allow_reference=allow_reference)
     if not parsed or (compact == text and secondary == tail):
         return parsed
     # Keep offsets in the original statement, including any correction after a
@@ -292,7 +306,7 @@ def _coordinated_week(text: str) -> re.Match[str] | None:
 
 
 def _parse(
-    text: str, start: int, tail: tuple[str, int] | None, it: bool
+    text: str, start: int, tail: tuple[str, int] | None, it: bool, *, allow_reference: bool = False
 ) -> tuple[list[Field], str] | None:
     # Preserve the original boundaries of every correction. A weekly exception
     # still requires its own complete declaration and cannot share this path.
@@ -319,7 +333,7 @@ def _parse(
         and forms.native_match(" ".join(text.casefold().replace("\u2019", "'").split()))
     ):
         return None
-    base = _scan(text, start, "base")
+    base = _scan(text, start, "base", allow_reference=allow_reference)
     if not base or "target" not in base:
         return None
     fields = sorted(base.values(), key=lambda field: field.start)

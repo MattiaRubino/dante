@@ -2,12 +2,16 @@
 
 import re
 from graphlib import CycleError, TopologicalSorter
-from typing import Literal, Self
+from typing import TYPE_CHECKING, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dante.modules.intelligence.application.turn_graph import Intake, Mode, Segment
 from dante.modules.intelligence.application.turn_graph import direct_source as direct_source
+
+if TYPE_CHECKING:
+    from dante.modules.intelligence.application.preference_parts import Field as SourceField
+
 
 type Role = Literal[
     "directive",
@@ -186,3 +190,80 @@ def preference_profile(
     except ValueError:
         return None
     return result if result.grounded(turn) else None
+
+
+def ordered_evidence(turn: Intake, fields: tuple[SourceField, ...]) -> bool:
+    """Bind the parsed roles to their original segments, never to a reordered sentence."""
+    if not direct_source(turn):
+        return False
+    # Unlike a standalone quote, each local role has a verified absolute
+    # position. Identical predicates in different clauses can coexist.
+    grouped: dict[str, list[Anchor]] = {}
+    seen: set[str] = set()
+    last = 0
+    try:
+        for field in fields:
+            segment = next(
+                (s for s in turn.segments if s.start <= field.start < s.start + len(s.text)), None
+            )
+            if (
+                not segment
+                or type(field.start) is not int
+                or field.start < last
+                or not field.literal.strip()
+            ):
+                return False
+            pos = field.start - segment.start
+            if not segment.text.startswith(field.literal, pos):
+                return False
+            seen.add(segment.ref)
+            last = field.start + len(field.literal)
+            grouped.setdefault(field.scope, []).append(
+                Anchor.model_validate(
+                    {"segment": segment.ref, "role": field.role, "quote": field.literal}
+                )
+            )
+        if "base" not in grouped or len(seen) != len(turn.segments):
+            return False
+        claims = []
+        links = []
+        for scope, anchors in grouped.items():
+            roles = {a.role for a in anchors}
+            if len(roles) != len(anchors) or not roles.intersection({"duration", "period"}):
+                return False
+            if scope == "base":
+                if not {"target", "attitude"} <= roles:
+                    return False
+            elif scope == "weekly":
+                if not {"validity", "attitude"} <= roles or "target" in roles:
+                    return False
+            elif "directive" not in roles or "target" in roles or "validity" in roles:
+                return False
+            directive = next((a.quote.casefold() for a in anchors if a.role == "directive"), None)
+            corrects = scope not in {"base", "weekly"}
+            claims.append(
+                Claim(
+                    local=scope,
+                    kind="preference",
+                    act="correct"
+                    if corrects or directive in {"correggi", "aggiorna", "update"}
+                    else "remember"
+                    if directive
+                    else "declare",
+                    anchors=tuple(anchors),
+                )
+            )
+            if scope != "base":
+                links.append(
+                    Link.model_validate(
+                        {
+                            "from": scope,
+                            "to": "base",
+                            "relation": "corrects" if corrects else "exception_to",
+                        }
+                    )
+                )
+        Profile(profile="memory_claim_v1", claims=tuple(claims), links=tuple(links))
+    except ValueError:
+        return False
+    return True

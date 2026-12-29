@@ -20,6 +20,8 @@ Se Dante ha appena salvato una preferenza per una sola attività o serie, puoi r
 
 Nello stesso messaggio puoi anche indicare gli orari abituali. Se Dante riesce a verificare solo l’orario, può salvarlo separatamente. Se ritiri subito il messaggio, Dante ripristina i dati precedenti ancora disponibili e conserva eventuali modifiche successive fatte nel Profilo.
 
+Puoi anche indicare una regola e un’eccezione per la stessa attività in una sola frase. Per esempio, «Per la stessa attività preferisco 45 minuti la sera, ma questa settimana preferisco 30 minuti la mattina». Finita la settimana tornano a valere i 45 minuti e la fascia serale.
+
 Puoi scrivere «Non memorizzare quello che sto per dirti» come messaggio a sé. Dante esegue il comando in silenzio. Il messaggio successivo nella stessa chat resta nella cronologia, escluso dalla conoscenza personale, dalle deduzioni e dalle sintesi. Se contiene anche una domanda o una richiesta indipendente per il calendario, Dante può comunque risponderti o mostrarti l’anteprima. Dal messaggio seguente valgono di nuovo le regole ordinarie. Un turno completato in silenzio mostra soltanto il messaggio della persona. Un errore o un’interruzione mantiene la segnalazione prevista.
 
 <a id="presentazione-piani"></a>

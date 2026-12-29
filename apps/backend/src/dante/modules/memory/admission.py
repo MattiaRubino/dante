@@ -20,6 +20,7 @@ from .claims import (
     Profile,
     direct_source,
     locate,
+    ordered_evidence,
     preference_profile,
     primary_evidence,
     weekly_evidence,
@@ -220,9 +221,19 @@ def referenced_choice(text: str, *, source: Intake | None = None) -> Choice | No
     """Linguistic candidate only. Require every original role before binding."""
     if not forms.PREFERENCE_HINT.search(text):
         return None
+    if len(text) > 350 or not forms.REFERENCE_HINT.search(" ".join(text.split())):
+        return None
     parsed = _parse(text, reference=True)
     if not parsed:
-        return None
+        if _QUOTED.search(text):
+            return None
+        raw = text.strip().removesuffix(".").rstrip()
+        part = _personal_clause(raw, len(text) - len(text.lstrip()), has_parent=True)
+        if not part or not forms.indirect_subject(part[1].title):
+            return None
+        if source and (source.text != text or not ordered_evidence(source, part[2])):
+            return None
+        return part[1]
     choice, base, extra = parsed
     if source and (source.text != text or not preference_profile(source, base, extra)):
         return None
@@ -482,7 +493,11 @@ def _personal_clause(
                 anchors.append(preference_parts.Field(role, scope, start + hit.start(), hit[0]))
         return raw, choice, tuple(sorted(anchors, key=lambda x: x.start))
     parsed = preference_parts.preference(
-        base, offset, tail, not re.search(r"\b(?:remember|prefer|preference)\b", base, re.I)
+        base,
+        offset,
+        tail,
+        not re.search(r"\b(?:remember|prefer|preference)\b", base, re.I),
+        allow_reference=has_parent,
     )
     if not parsed:
         return None
@@ -493,10 +508,13 @@ def _personal_clause(
         if field.start < last or raw[field.start - offset : end - offset] != field.literal:
             return None
         last = end
-    result = _parse(canonical)
+    relative = has_parent and any(
+        f.role == "target" and forms.indirect_subject(f.literal) for f in fields
+    )
+    result = _parse(canonical, reference=relative)
     if not result:
         return None
-    return canonical, result[0], tuple(fields)
+    return (raw if relative else canonical), result[0], tuple(fields)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
