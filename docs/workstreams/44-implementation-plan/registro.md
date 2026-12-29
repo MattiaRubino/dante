@@ -699,10 +699,12 @@ La base iniziale era di 46 residui. Nei sei gruppi sono stati verificati V46, C0
 | Ambito | ID ancora aperti | Prossima prova o dipendenza |
 | --- | --- | --- |
 | Altri consumatori | C08-09 | Dopo il [recupero in quarantena](#viste-ripristino) verificare inventario, custodia e scadenza effettiva delle copie operative H19. |
-| Ammissione | C09-02 K16 | Dopo [orari e preferenze](#dichiarazioni-congiunte) e [confronto interno delle misure](#misure-home), verificare la continuazione del chiarimento sul totale, le formulazioni libere e i riferimenti fra parti. |
+| Ammissione | C09-02 K16 | Dopo [orari e preferenze](#dichiarazioni-congiunte) e [chiarimento sulle misure in Home](#misure-home), verificare la continuazione del chiarimento sul totale, le formulazioni libere e i riferimenti fra parti. |
 | Transizione | C09-08 | Dopo il [controllo del fermo](#fermo-lettori) locale, verificare al rilascio il ritiro effettivo delle istanze intermedie e delle code esterne. |
 | Ripristino operativo | C08-12 C09-17 AC09-50 | H19/H20/H24 richiedono custodia indipendente, ricostruzione verificata e riapertura controllata con revoca concorrente. Le copie locali provano il comportamento del lettore e della riconciliazione. |
 | Funzioni rinviate | AC09-09 AC09-12 AC09-29 AC09-43 AC09-44 PK112 PK115 | Riprendere le prove di importazione documentale, chat temporanea, filtro di stato e selezione multipla solo se verranno attivate le rispettive funzioni. Restano valide le prove locali già distinte nelle singole righe. |
+
+**Prova congiunta sul candidato 374955a34.** Dalla directory apps/backend, `.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_migrations.py tests/integration/database/test_personal_memory.py tests/integration/database/test_adaptation_sources.py -k "home_release_requires or combined_declaration or preference_only_retraction or restored_display or restored_quotation or restored_branch or named_day_total or two_native_observations or prospective_memory_limit or recovered_search_uses"` · 27 PASS su PostgreSQL isolato, 368 deselezionati (temp/pg87.log). Verificati insieme il [ripensamento](#dichiarazioni-congiunte), la [copia fisica](#viste-ripristino), il [fermo del lettore](#fermo-lettori) e la [domanda sul totale](#misure-home). Nessuna convalida globale B14 o di rilascio. La selezione si sovrappone alle prove precedenti.
 
 <a id="regole-civili"></a>
 
