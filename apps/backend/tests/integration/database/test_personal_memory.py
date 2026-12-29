@@ -11949,6 +11949,40 @@ async def test_recovery_requires_every_retained_receipt_key_even_without_pending
                 assert await manifest(db, s.ctx) == trusted.manifest
                 assert (await locked(db, s.ctx)).memory_paused
 
+        # A new database session follows attestation. The stored rows can
+        # stay identical while the new reader loses one historical format.
+        from dante.modules.chat.retrieval import verify_restored_branch
+
+        for versions in ((3, 2), (3, 1), (3, 2, 1)):
+            replica.session_factory.configure(info={RECEIPT_KEYS: _ring(2, 1)})
+            decisions: list[int] = []
+
+            async def accept(
+                epoch: int,
+                client: UUID,
+                expected: Checkpoint,
+                keys: tuple[int, ...] = versions,
+                calls: list[int] = decisions,
+            ) -> bool:
+                assert (epoch, client, expected) == (3, s.chat, trusted)
+                calls.append(epoch)
+                replica.session_factory.configure(info={RECEIPT_KEYS: _ring(*keys)})
+                return True
+
+            attempt = verify_restored_branch(
+                replica.session_factory, s.ctx, s.chat, independent=trusted, epoch=3, attest=accept
+            )
+            if len(versions) == 3:
+                cut = await attempt
+                assert cut.client == s.chat
+            else:
+                with pytest.raises(MemoryConflictError):
+                    await attempt
+            assert decisions == [3]
+            async with replica.session_factory.begin() as db:
+                assert await manifest(db, s.ctx) == trusted.manifest
+                assert (await locked(db, s.ctx)).memory_paused
+
 
 @pytest.mark.parametrize("damage", ["head", "format", "field", "generation"])
 async def test_reconstruction_checks_receipt_lineage_even_while_paused(

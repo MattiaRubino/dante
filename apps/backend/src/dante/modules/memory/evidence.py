@@ -239,10 +239,16 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
     A generation alone cannot distinguish a partial import mixing old fields or
     support links with a current account header. Never include conversation text.
     """
-    return await _manifest(db, ctx, verify_history=False)
+    return await _manifest(db, ctx, mode="snapshot")
 
 
-async def _manifest(db: AsyncSession, ctx: DanteContext, *, verify_history: bool) -> str:
+async def _manifest(
+    db: AsyncSession, ctx: DanteContext, *, mode: Literal["snapshot", "rebuild", "recheck"]
+) -> str:
+    # Parent links are bound by the exact manifest already checked at
+    # rebuild. Receipt readers depend on the *current* session, not on
+    # stored rows, so check them again in the existing ordered scan.
+    verify_history = mode != "snapshot"
     owner = await locked(db, ctx)
     account, person = owner.account_ref, owner.self_person_ref
     digest = sha256()
@@ -306,7 +312,7 @@ async def _manifest(db: AsyncSession, ctx: DanteContext, *, verify_history: bool
     async for row in turns:
         feed("chat_turn", *row[:-1], bytes(row[-1]).hex())
         count += 1
-    if verify_history and count:
+    if mode == "rebuild" and count:
         # One parent per turn, unique within its chat. Descending from every
         # root visits each reachable node exactly once. A detached cycle is
         # unreachable, even if the primary checkpoint includes that cycle.
@@ -389,7 +395,11 @@ def _local_handles(account: UUID, person: UUID) -> tuple[ColumnElement[bool], ..
 
 async def verify_quarantine(db: AsyncSession, ctx: DanteContext, expected: Checkpoint) -> None:
     """Compare again under the owner lock. Do not repair a changed copy here."""
-    if await manifest(db, ctx) != expected.manifest:
+    if (
+        expected.status != "COMMITTED"
+        or (expected.account, expected.person) != (ctx.principal.account_ref, ctx.self_person_ref)
+        or await _manifest(db, ctx, mode="recheck") != expected.manifest
+    ):
         raise MemoryConflictError
     # Neither disposable work nor local handles are part of the durable
     # manifest. Their presence now signals a broken quarantine.
@@ -433,7 +443,7 @@ async def rebuild(
     ):
         raise MemoryConflictError
     account, person = owner.account_ref, owner.self_person_ref
-    if independent.manifest != await _manifest(db, ctx, verify_history=True):
+    if independent.manifest != await _manifest(db, ctx, mode="rebuild"):
         raise MemoryConflictError
     # A pause suppresses projection, never verification. Generation one
     # alone may contain migrated fields without a corresponding command.
