@@ -894,7 +894,7 @@ async def test_partial_day_and_live_session_cannot_reuse_apparently_free_slot(
     assert await current_series() == original
 
 
-@pytest.mark.parametrize("case", ["commit", "alternative", "session", "rollback"])
+@pytest.mark.parametrize("case", ["commit", "alternative", "during", "session", "rollback"])
 async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
     scene: Scenario, case: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -905,7 +905,7 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
     await seed(s)
     third = NEXT + timedelta(days=1)
     start = datetime.combine(third, time(10))
-    await TemporalAuthoringApplication(s.factory).create_event(
+    meeting = await TemporalAuthoringApplication(s.factory).create_event(
         self_person_ref=s.ctx.self_person_ref,
         operation_id="study:third",
         title="Riunione",
@@ -998,7 +998,35 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
         question="Confermo piano 1",
         presentation_ref=display.event_ref,
     )
+    if case == "during":
+        from dante.modules.temporal import week_solver
+        from dante.modules.temporal.schedule import TemporalScheduleApplication
+
+        # The worker is deliberately stopped after acquiring the old input.
+        # Release a separate day using a second real transaction.
+        loop = asyncio.get_running_loop()
+        check = week_solver.necessity
+        proved: list[str] = []
+
+        async def release_other_day() -> None:
+            assert meeting.schedule
+            await TemporalScheduleApplication(s.factory).unschedule(
+                self_person_ref=actor,
+                operation_id="plan:concurrent-release",
+                schedule_ref=meeting.schedule.schedule_ref,
+                expected_material_state_ref=meeting.schedule.material_state_ref,
+            )
+
+        def during(*args: Any, **kwargs: Any) -> str:
+            asyncio.run_coroutine_threadsafe(release_other_day(), loop).result(timeout=10)
+            status = check(*args, **kwargs)
+            proved.append(status)
+            return status
+
+        monkeypatch.setattr(week_solver, "necessity", during)
     result = await send(choice, changed=case == "commit")
+    if case == "during":
+        assert proved == ["necessary"]
     async with s.factory.begin() as db:
         current = await personal_day(db, s.ctx, DAY)
         other_day = await personal_day(db, s.ctx, NEXT)
@@ -1032,7 +1060,7 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
             assert current.occupied == initial.occupied
             assert result.answer
             assert "Nessuna modifica" in result.answer
-    if case == "alternative":
+    if case in {"alternative", "during"}:
         new = await send(
             proposal.model_copy(
                 update={"request": uuid4(), "head": result.turn_ref, "parent": result.turn_ref}
@@ -2303,3 +2331,180 @@ async def test_series_rechecks_materialized_horizon_and_facts_before_replacement
             assert fresh.materialized_window.end_date_exclusive == DAY + timedelta(days=5)
             assert len(fresh.reconciliation.superseded_occurrence_refs) == 5
             assert len(fresh.reconciliation.new_coordinates) == 5
+
+
+@pytest.mark.parametrize("mode", ["positive", "negative", "simulation"])
+async def test_whole_week_requires_every_identity_even_when_busy_union_agrees(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    s = scene
+    # Neither of two overlapping events is a selected destination.
+    for i in range(2):
+        start = datetime.combine(NEXT, time(16))
+        await TemporalAuthoringApplication(s.factory).create_event(
+            self_person_ref=s.ctx.self_person_ref,
+            operation_id=f"coverage:{i}",
+            title=f"Evento {i}",
+            placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(hours=1), ZONE),
+        )
+    from dante.modules.chat.timeline_checks import window as original
+
+    omitted = False
+
+    async def partial(*args: Any, **kwargs: Any) -> Any:
+        nonlocal omitted
+        rows = await original(*args, **kwargs)
+        if args[2] == NEXT:
+            assert len(rows) == 2
+            omitted = True
+            return rows[:1]
+        return rows
+
+    monkeypatch.setattr(week, "window", partial)
+    question = (
+        f"Simulate plan from {DAY} for 2 days from 09 to 10: Workshop 45 minutes"
+        if mode == "simulation"
+        else f"Organizza dal {DAY} per 2 giorni dalle 9 alle 10: Teatro {130 if mode == 'negative' else 45} minuti"
+    )
+    q = ChatSend(id=uuid7(), request=uuid7(), question=question)
+    async with s.factory.begin() as db:
+        result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert not result.timeline_changed
+        assert job is None
+        assert result.turn
+        row = await db.get(ChatTurnRow, result.turn)
+        assert row
+        assert omitted
+        assert row.answer
+        assert "verificare il piano" in row.answer or "verify this plan" in row.answer
+        assert row.timeline_action is None
+
+
+@pytest.mark.parametrize("extra", [False, True])
+async def test_whole_week_readback_rejects_an_extra_native_effect_inside_savepoint(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, extra: bool
+) -> None:
+    from tests.integration.database.chat_delivery_support import display_plan
+
+    s = scene
+    surface = uuid7()
+    q = ChatSend(
+        id=uuid7(),
+        request=uuid7(),
+        question=f"Organizza dal {DAY} per 3 giorni dalle 9 alle 12: Teatro 35 minuti, evento Mostra 50 minuti dopo 1",
+    )
+    async with s.factory.begin() as db:
+        preview, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx, surface=surface)
+        assert job is None
+        assert preview.turn
+    display = await display_plan(s.factory, s.ctx, q.id, surface)
+    original = changes.commit
+    wrote = False
+
+    async def commit(run: Any, bundle: Any, turn: UUID) -> Any:
+        nonlocal wrote
+        applied = await original(run, bundle, turn)
+        assert len(applied.effects) == 2
+        if extra:
+            start = datetime.combine(NEXT, time(19))
+            await TemporalAuthoringApplication(run.factory).create_event(
+                self_person_ref=run.actor,
+                operation_id="coverage:unrequested",
+                title="Fuori piano",
+                placement=NamedZoneLocalIntervalPlacement(
+                    start, start + timedelta(minutes=30), ZONE
+                ),
+            )
+        wrote = True
+        return applied
+
+    monkeypatch.setattr(changes, "commit", commit)
+    choice = ChatSend(
+        id=q.id,
+        request=uuid7(),
+        head=preview.turn,
+        parent=preview.turn,
+        question="Confermo piano 1",
+        presentation_ref=display.event_ref,
+    )
+    async with s.factory.begin() as db:
+        result, job = await admit(
+            db, s.ctx.principal, choice, 3600, identity=s.ctx, surface=surface
+        )
+        assert job is None
+        assert wrote
+        assert result.timeline_changed is not extra
+    async with s.factory.begin() as db:
+        assert await admit(db, s.ctx.principal, choice, 3600, identity=s.ctx, surface=surface) == (
+            result,
+            None,
+        )
+        from dante.modules.temporal.availability import Occupation
+
+        blocks: list[Occupation] = []
+        for i in range(3):
+            current = await personal_day(db, s.ctx, DAY + timedelta(days=i))
+            assert current
+            blocks.extend(current.occupied)
+        assert len(blocks) == (0 if extra else 2)
+        assert sorted(b.interval.end - b.interval.start for b in blocks) == (
+            [] if extra else [timedelta(minutes=35), timedelta(minutes=50)]
+        )
+
+
+async def test_weekly_home_keeps_clock_change_out_of_the_minute_grid(scene: Scenario) -> None:
+    s = scene
+    for month in (3, 10):
+        last = date(DAY.year + 1, month, 31)
+        change = last - timedelta(days=(last.weekday() + 1) % 7)
+        for start, days in ((change, 1), (change - timedelta(days=2), 3)):
+            q = ChatSend(
+                id=uuid7(),
+                request=uuid7(),
+                question=f"Organizza dal {start} per {days} giorni dalle 02:15 alle 02:45: Attività Ceramica 30 minuti",
+            )
+            async with s.factory.begin() as db:
+                result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+                assert job is None
+                assert not result.timeline_changed
+                assert result.turn
+                row = await db.get(ChatTurnRow, result.turn)
+                assert row
+                assert row.answer
+                assert "cambio d'ora" in row.answer
+                assert row.timeline_action is None
+                day = await personal_day(db, s.ctx, change)
+                assert day
+                assert not day.occupied
+
+
+async def test_weekly_preview_reads_one_native_inventory_for_all_creations(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.temporal import availability
+    from dante.modules.temporal.availability_sources import placements
+
+    s = scene
+    reads = 0
+
+    async def counted(*args: Any, **kwargs: Any) -> Any:
+        nonlocal reads
+        reads += 1
+        return await placements(*args, **kwargs)
+
+    monkeypatch.setattr(availability, "placements", counted)
+    tasks = ", ".join(f"Studio {i} 15 minuti" for i in range(10))
+    q = ChatSend(
+        id=uuid7(), request=uuid7(), question=f"Organizza il {DAY} dalle 9 alle 12: {tasks}"
+    )
+    async with s.factory.begin() as db:
+        result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert not result.timeline_changed
+        assert job is None
+        assert result.turn
+        row = await db.get(ChatTurnRow, result.turn)
+        assert row
+        assert row.timeline_action, row.answer
+        proposal = week.Proposal.model_validate_json(row.timeline_action)
+        assert len(proposal.choices[0].bundle.steps) == 10
+        assert reads == 1

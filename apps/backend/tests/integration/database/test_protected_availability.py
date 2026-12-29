@@ -810,3 +810,105 @@ async def test_explicit_skips_cover_only_exact_owned_calendar_candidates(
     assert (await calendar.read()).status == Status.NO_WINDOW
     async with calendar.factory.begin() as db:
         assert not await verify(db, calendar.ctx, proof, until=DEADLINE)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("day", "hours"), [(date(2027, 3, 28), 23), (date(2027, 10, 31), 25), (date(2027, 6, 9), 24)]
+)
+async def test_civil_range_has_one_protected_inventory_and_includes_carry_in(
+    calendar: Calendar, monkeypatch: pytest.MonkeyPatch, day: date, hours: int
+) -> None:
+    from dante.platform.time import local_day_utc_bounds
+
+    start, _ = local_day_utc_bounds(day, ZONE)
+    last = day + timedelta(days=6)
+    _, end = local_day_utc_bounds(last, ZONE)
+    await calendar.create(start - 40 * MIN)
+    await calendar.create(start - MIN)
+    await calendar.create(end - MIN)
+    await calendar.create(end)
+    calls = 0
+    from dante.modules.temporal.availability_sources import placements as original
+
+    async def read(*args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(availability, "placements", read)
+    async with calendar.factory.begin() as db:
+        result = await availability.personal_period(db, calendar.ctx, day, 7)
+        assert result
+        assert calls == 1
+        assert result.request.span == Window(start, end)
+        assert end - start == timedelta(hours=hours + 6 * 24)
+        assert {o.interval.start for o in result.occupied} == {start - MIN, end - MIN}
+        assert len({o.subject for o in result.occupied}) == 2
+        for invalid in (False, 0, -1, 100000):
+            with pytest.raises(ValueError, match="invalid civil horizon"):
+                await availability.personal_period(db, calendar.ctx, day, invalid)
+        assert calls == 1
+
+
+@pytest.mark.parametrize(
+    ("zone", "left", "right", "minutes"),
+    [
+        ("Europe/Rome", "2027-10-31T02:15:00+02:00", "2027-10-31T02:45:00+01:00", 90),
+        ("America/New_York", "2027-11-07T01:10:00-04:00", "2027-11-07T01:55:00-05:00", 105),
+        ("Australia/Lord_Howe", "2027-04-04T01:35:00+11:00", "2027-04-04T01:55:00+10:30", 50),
+    ],
+)
+def test_each_repeated_boundary_needs_an_offset_before_counting_elapsed_minutes(
+    zone: str, left: str, right: str, minutes: int
+) -> None:
+    start, end = map(datetime.fromisoformat, (left, right))
+    request = Question.civil(start, end, zone, minutes)
+    assert request.span.end - request.span.start == minutes * MIN
+    assert first_window(request, ()) == request.span
+    for a, b in (
+        (start.replace(tzinfo=None), end),
+        (start, end.replace(tzinfo=None)),
+        (start.replace(tzinfo=None), end.replace(tzinfo=None)),
+    ):
+        with pytest.raises(AmbiguousLocalTimeError):
+            Question.civil(a, b, zone, minutes)
+    with pytest.raises(ValueError, match="invalid_duration"):
+        Question.civil(start, end, zone, minutes + 1)
+
+
+@pytest.mark.asyncio
+async def test_real_dual_zone_placement_spans_both_passages_in_the_owner_inventory(
+    calendar: Calendar,
+) -> None:
+    start = datetime.fromisoformat("2027-10-31T02:15+02:00")
+    end = datetime.fromisoformat("2027-10-31T02:45+01:00")
+    slot = NamedZoneLocalIntervalPlacement(
+        start.replace(tzinfo=None),
+        end.astimezone(UTC).replace(tzinfo=None),
+        ZONE,
+        disambiguation="earlier",
+        end_zone_id="UTC",
+    )
+    placed = await TemporalActivityApplication(calendar.factory).create_activity_with_schedule(
+        self_person_ref=calendar.ctx.self_person_ref,
+        life_area_ref=calendar.area,
+        operation_id="calendar:fold-crossing",
+        title="Trasferimento",
+        placement=slot,
+    )
+    proof = await calendar.read(Question.civil(start, end, ZONE, 90))
+    assert proof.status == Status.NO_WINDOW
+    assert proof.basis
+    async with calendar.factory.begin() as db:
+        horizon = await availability.personal_period(
+            db, calendar.ctx, start.date() - timedelta(days=1), 3
+        )
+        assert horizon
+        assert horizon.occupied == proof.basis.occupied
+        (actual,) = horizon.occupied
+        assert actual.schedule == placed.schedule.schedule_ref
+        assert actual.subject == placed.activity.activity_ref
+        assert (actual.origin, actual.destination) == (ZONE, "UTC")
+        assert actual.interval == Window(start, end)
+        assert actual.interval.end - actual.interval.start == 90 * MIN

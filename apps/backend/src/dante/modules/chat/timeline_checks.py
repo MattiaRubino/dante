@@ -81,9 +81,27 @@ async def protect_slot(
     proof = await availability.personal_day(db, ctx, start.date())
     if proof is None:
         raise personal_plan.ProtectedPlanError
+    check_coverage(proof, ctx, start, end, skip)
+
+
+def check_coverage(
+    proof: availability.Basis, ctx: DanteContext, start: datetime, end: datetime, skip: UUID | None
+) -> None:
+    """Check one placement against the authorized, locked calendar slice."""
     zone = ctx.effective_zone_id
+    if (
+        proof.account != ctx.principal.account_ref
+        or proof.session != ctx.principal.auth_session_ref
+        or proof.display_zone != zone
+        or proof.request.zone != zone
+        or len(proof.roots) != 1
+        or proof.roots[0].person != ctx.self_person_ref
+    ):
+        raise personal_plan.ProtectedPlanError
     left = resolve_local_time(start, zone)
     right = resolve_local_time(end, zone)
+    if not proof.request.span.start <= left < right <= proof.request.span.end:
+        raise personal_plan.ProtectedPlanError
     if any(
         b.schedule != skip and left < b.interval.end and right > b.interval.start
         for b in proof.occupied

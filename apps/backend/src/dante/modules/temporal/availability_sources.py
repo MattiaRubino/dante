@@ -55,7 +55,7 @@ WITH activities AS MATERIALIZED (
       CROSS JOIN LATERAL dante.get_self_occurrence(:actor,a.native_ref) o
      WHERE NOT o.skipped
 )
-SELECT s.schedule_ref, c.material_state_ref, o.occurrence_ref, r.role_code,
+SELECT s.schedule_ref, c.material_state_ref, o.subject, o.occurrence_ref, r.role_code,
        p.temporal_form_code AS form,
        lower(d.date_span) AS first_day, upper(d.date_span) AS after_day,
        l.starts_local_at AS floating_start, l.ends_local_at AS floating_end,

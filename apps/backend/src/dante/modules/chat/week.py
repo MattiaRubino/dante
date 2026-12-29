@@ -107,6 +107,8 @@ class Snapshot:
     release: UUID | None
     root: Root | None = None
     instance: personal_plan.Source | None = None
+    floor: int = 0
+    inventory: tuple[tuple[UUID, UUID, int, int, int], ...] = ()
 
 
 def clock(n: int) -> str:
@@ -275,6 +277,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
     release = None
     origin = None
     sources: dict[int, UUID] = {}
+    inventory: list[tuple[UUID, UUID, int, int, int]] = []
     instance = None
     duration = 0
     for d in range(request.days):
@@ -333,7 +336,15 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
             origin = d * ws.DAY + source.start.hour * 60 + source.start.minute
             duration = int((source.end - source.start).total_seconds() // 60)
             evidence.append([source.revision])
-        occupied = tuple(busy(rows, day, run.zone, skip))
+        intervals = []
+        for entry in rows:
+            (span,) = busy([entry], day, run.zone, None)
+            if isinstance(entry, cal.TimelineExpectedOccurrenceItem):
+                raise personal_plan.ProtectedPlanError
+            inventory.append((entry.schedule_ref, entry.placement_material_state_ref, d, *span))
+            if entry.schedule_ref != skip:
+                intervals.append(span)
+        occupied = tuple(sorted(intervals))
         if sum(b - a for a, b in ws.union(occupied)) > request.limit:
             raise RefusalError(
                 f"Il {day} supera già il limite giornaliero. Verifica gli impegni esistenti.",
@@ -374,6 +385,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
     ws.validate(week)
     require(root == await read_root(run.db, run.actor))
     stamp = sha256(repr(("week/v2", root, request, week, evidence)).encode()).hexdigest()
+    floor = 0
     if request.first == now.date():
         floor = now.hour * 60 + now.minute + 1
         lo, hi = request.window
@@ -389,59 +401,198 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
         conditional = ("week/conditional-v1", request.protected_move, stamp, week, release)
         basis = ("week/instance-v1", conditional, instance) if instance else conditional
         stamp = sha256(repr(basis).encode()).hexdigest()
-    return Snapshot(request, week, stamp, release, root, instance)
+    snap = Snapshot(request, week, stamp, release, root, instance, floor, tuple(sorted(inventory)))
+    require(_clauses(snap))
+    return snap
 
 
-async def protect_conditional_space(run: Run, snap: Snapshot) -> None:
-    """Verify all days, including alternatives outside the selected destination.
+def _clauses(snap: Snapshot) -> bool:
+    """Compare solver inputs to the original typed request, before interpreting a result.
 
-    The optimizer uses the Home projection. The protected calendar must agree
-    before its negative fixed-target result can be used to authorize a move.
+    Work identities are positional within the immutable proposal. Only the
+    first day's elapsed prefix may narrow the user's global window.
     """
-    target = snap.request.protected_move
-    if target is None:
-        return
-    job = snap.week.jobs[target]
-    if job.original is None or snap.release is None:
+    request, week = snap.request, snap.week
+    if (
+        week.requires_simulation
+        or len(week.jobs) != len(request.items)
+        or len(week.days) != request.days
+        or (week.gap, week.limit, week.rest, week.focus_limit, week.free_days)
+        != (request.gap, request.limit, request.rest, request.focus, request.free)
+    ):
+        return False
+    occupied: list[list[ws.Span]] = [[] for _ in week.days]
+    for schedule, _, offset, left, right in snap.inventory:
+        if not 0 <= offset < request.days:
+            return False
+        if schedule != snap.release:
+            occupied[offset].append((left, right))
+    for d, day in enumerate(week.days):
+        if tuple(sorted(occupied[d])) != day.occupied:
+            return False
+        lo, hi = request.window
+        if d == 0:
+            lo = max(lo, snap.floor)
+        if day.window != (lo, hi) or day.focus_used:
+            return False
+    for item, job in zip(request.items, week.jobs, strict=True):
+        if (
+            item.optional != job.priority
+            or item.only != job.only
+            or item.prefer != job.prefer
+            or item.after != job.after
+            or item.focused != job.focused
+            or job.recovery != (title_key(item.title) if item.recovery else "")
+            or (item.minutes and job.minutes != item.minutes)
+            or (item.source is None) != (job.original is None)
+        ):
+            return False
+        if item.source is not None and (
+            job.original is None
+            or request.first + timedelta(days=job.original // ws.DAY) != item.source
+        ):
+            return False
+        if item.single_instance:
+            if job.original is None or job.allowed != (job.original // ws.DAY,):
+                return False
+        elif item.due is not None:
+            if job.allowed != tuple(range(item.due + 1)):
+                return False
+        elif job.allowed is not None:
+            return False
+    return True
+
+
+async def protect_space(run: Run, snap: Snapshot) -> availability.Basis:
+    """Match every schedule and placement revision, even on unselected days."""
+    proof = await availability.personal_period(
+        run.db, run.ctx, snap.request.first, snap.request.days
+    )
+    if proof is None or proof.roots != (snap.root,):
         raise personal_plan.ProtectedPlanError
     minute = timedelta(minutes=1)
-    original_seen = False
-    for offset, day in enumerate(snap.week.days):
-        date = snap.request.first + timedelta(days=offset)
-        proof = await availability.personal_day(run.db, run.ctx, date)
-        if proof is None or proof.roots != (snap.root,):
-            raise personal_plan.ProtectedPlanError
-        left, right = local_day_utc_bounds(date, run.zone)
-        occupied = []
-        for block in proof.occupied:
-            start = max(block.interval.start, left) - left
-            end = min(block.interval.end, right) - left
-            require(not start % minute and not end % minute)
-            a, b = start // minute, end // minute
-            if block.schedule == snap.release:
+    start, stop = proof.request.span.start, proof.request.span.end
+    require(stop - start == timedelta(days=snap.request.days))
+    seen: set[UUID] = set()
+    actual: list[tuple[UUID, UUID, int, int, int]] = []
+    for block in proof.occupied:
+        require(block.schedule not in seen)
+        seen.add(block.schedule)
+        left = max(block.interval.start, start) - start
+        right = min(block.interval.end, stop) - start
+        if snap.request.protected_move is not None:
+            require(not left % minute and not right % minute)
+        first = left // minute
+        last = -(-right // minute)
+        if block.schedule == snap.release:
+            job = unique([j for j in snap.week.jobs if j.original is not None])
+            require(
+                first == job.original
+                and last - first == job.minutes
+                and block.interval.start == start + first * minute
+                and block.interval.end == start + last * minute
+                and block.origin == block.destination == run.zone
+            )
+            if snap.instance:
                 require(
-                    not original_seen
-                    and offset * ws.DAY + a == job.original
-                    and b - a == job.minutes
+                    block.occurrence == snap.instance.occurrence
+                    and block.state == snap.instance.state
+                    and block.subject == snap.instance.activity
                 )
-                if snap.instance:
-                    require(
-                        block.occurrence == snap.instance.occurrence
-                        and block.state == snap.instance.state
-                        and block.origin == block.destination == run.zone
-                    )
-                else:
-                    require(block.occurrence is None)
-                original_seen = True
             else:
-                occupied.append((a, b))
-        require(ws.union(tuple(occupied)) == ws.union(day.occupied))
-    require(original_seen)
+                require(block.occurrence is None)
+        actual.extend(
+            (
+                block.schedule,
+                block.state,
+                day,
+                max(0, first - day * ws.DAY),
+                min(ws.DAY, last - day * ws.DAY),
+            )
+            for day in range(first // ws.DAY, (last - 1) // ws.DAY + 1)
+        )
+    require(
+        (snap.release is None or snap.release in seen) and tuple(sorted(actual)) == snap.inventory
+    )
+    return proof
+
+
+async def _verify_effects(
+    run: Run,
+    snap: Snapshot,
+    before: availability.Basis,
+    bundle: Bundle,
+    turn: UUID,
+    *,
+    reviewed: Bundle,
+    moved: Step | None = None,
+) -> None:
+    """Inside the Home savepoint, require the exact delta on the full horizon."""
+    require(
+        bundle.state == "applied"
+        and bundle.steps == reviewed.steps
+        and bundle.revision == reviewed.revision + 1
+        and bundle.owner == reviewed.owner
+        and bundle.actor == reviewed.actor
+        and bundle.session == reviewed.session
+        and bundle.zone == reviewed.zone
+        and changes.complete_effects(bundle, turn)
+    )
+    after = await availability.personal_period(
+        run.db, run.ctx, snap.request.first, snap.request.days
+    )
+    if after is None:
+        raise personal_plan.ProtectedPlanError
+    require(
+        after.request == before.request
+        and after.access_revision == before.access_revision
+        and after.roots[0].epoch == before.roots[0].epoch
+    )
+    old = {b.schedule: b for b in before.occupied}
+    current = {b.schedule: b for b in after.occupied}
+    require(len(current) == len(after.occupied) and old.keys() <= current.keys())
+    subjects = [
+        (step, effect.subject) for step, effect in zip(bundle.steps, bundle.effects, strict=True)
+    ]
+    if moved:
+        if not moved.subject:
+            raise personal_plan.ProtectedPlanError
+        subjects.insert(0, (moved, moved.subject))
+    additions = {b.subject: b for key, b in current.items() if key not in old}
+    require(len(additions) == len(current) - len(old))
+    for step, subject in subjects:
+        if step.slot is None:
+            raise personal_plan.ProtectedPlanError
+        left, right = step.slot
+        expected = availability.Window(
+            resolve_local_time(left, run.zone), resolve_local_time(right, run.zone)
+        )
+        if step.change.kind == "move":
+            if step.schedule is None or step.schedule != snap.release or step.schedule not in old:
+                raise personal_plan.ProtectedPlanError
+            prior = old.pop(step.schedule)
+            block = current[step.schedule]
+            require(
+                prior.subject == subject
+                and prior.occurrence == block.occurrence
+                and prior.state != block.state
+            )
+        else:
+            require(step.change.kind == "create" and subject in additions)
+            block = additions.pop(subject)
+            require(block.occurrence is None)
+        require(
+            block.subject == subject
+            and block.interval == expected
+            and block.origin == block.destination == run.zone
+        )
+    require(not additions and all(current[key] == value for key, value in old.items()))
+    run.check_transaction()
 
 
 def commands(snap: Snapshot, option: ws.Option) -> tuple[Change, ...]:
     # The current Home receipt cannot bind site, capacity or preparation revisions.
-    require(not snap.week.requires_simulation)
+    require(_clauses(snap))
     result: list[Change] = []
     for item, job, start in zip(snap.request.items, snap.week.jobs, option.starts, strict=True):
         if start is None or start == job.original:
@@ -553,6 +704,8 @@ def verified_options(
     """
     if snap.week.requires_simulation or not options or len(options) > 2 or revision < 1:
         raise ValueError("invalid preview")
+    if not _clauses(snap):
+        raise ValueError("unverified planning clause")
     by_ref = {}
     candidates = []
     for position, option in enumerate(options):
@@ -748,8 +901,14 @@ async def preview(
     # A writer may have committed while search ran without a lock.
     # Discard even a negative answer if the optimistic basis has changed.
     require(await read_root(run.db, run.actor) == snap.root)
+    preview_calendar = None
     if result.status in {"optimal", "impossible"}:
-        await protect_conditional_space(run, snap)
+        preview_calendar = await protect_space(run, snap)
+        if monotonic() >= deadline:
+            return run.say(
+                "Tempo di verifica esaurito. Nessuna modifica.",
+                "Verification timed out. No changes.",
+            ), None
     if result.status == "impossible":
         needed = sum(j.minutes for j in snap.week.jobs if j.priority is None)
         available = sum(
@@ -812,13 +971,17 @@ async def preview(
             )
             remaining = steps[1:]
         bundle = await changes.preview(
-            replace(run, releasing=release), remaining, revision, reviewed_move=reviewed
+            replace(run, releasing=release),
+            remaining,
+            revision,
+            reviewed_move=reviewed,
+            preview_calendar=preview_calendar,
         )
         choices.append(Choice(starts=opt.starts, bundle=bundle, instance=instance))
         if steps and not req.simulate:
             prompts.append(run.say(f"«Confermo piano {n}»", f"“Confirm plan {n}”"))
     require(await read_root(run.db, run.actor) == snap.root)
-    if monotonic() > deadline:
+    if monotonic() >= deadline:
         return run.say(
             "Tempo di verifica esaurito. Nessuna modifica.", "Verification timed out. No changes."
         ), None
@@ -935,7 +1098,7 @@ async def confirm(
     snap = await snapshot(run, req)
     if proposal.stamp != snap.stamp:
         await _reject_changed(run, choice, snap.root)
-    await protect_conditional_space(run, snap)
+    before = await protect_space(run, snap)
     # Verify the exact selected slots. A fresh optimization could silently replace them.
     option = ws.audit(snap.week, choice.starts)
     if proposal.equivalent:
@@ -976,7 +1139,8 @@ async def confirm(
         )
         tail = bundle.model_copy(update={"steps": bundle.steps[1:]})
         creations = await changes.commit(run, tail, turn)
-        require(accepted.operation == f"chat:{turn}" and changes.complete_effects(creations, turn))
+        require(accepted.operation == f"chat:{turn}")
+        await _verify_effects(run, snap, before, creations, turn, reviewed=tail, moved=expected)
         await require_interactive(run.db, run.ctx, idle, lock=True)
         return (
             run.say(
@@ -990,6 +1154,8 @@ async def confirm(
         )
     require(choice.instance is None)
     result = await changes.commit(run, bundle, turn)
+    await _verify_effects(run, snap, before, result, turn, reviewed=bundle)
+    await require_interactive(run.db, run.ctx, idle, lock=True)
     return run.say(
         f"Timeline aggiornata · Piano {index + 1}", f"Timeline updated · Plan {index + 1}"
     ) + "\n\n" + changes.details(result), result

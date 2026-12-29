@@ -1,6 +1,6 @@
 """Owner-only continuous availability. An observation never reserves time."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
@@ -90,6 +90,9 @@ class Occupation:
     interval: Window
     origin: str
     destination: str
+    # Owner-side reconciliation only. Keep personal identifiers out of repr
+    # and preserve fingerprints stored by existing availability consumers.
+    subject: UUID = field(repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,7 +256,13 @@ def _block(row: RowMapping, request: Question) -> Occupation | None:
     if row.role_code == "planned":
         raise IncompleteError("planned_capacity")
     return Occupation(
-        row.schedule_ref, row.material_state_ref, row.occurrence_ref, interval, origin, destination
+        row.schedule_ref,
+        row.material_state_ref,
+        row.occurrence_ref,
+        interval,
+        origin,
+        destination,
+        row.subject,
     )
 
 
@@ -406,7 +415,16 @@ async def _assess(
 
 
 async def personal_day(db: AsyncSession, ctx: DanteContext, day: date) -> Basis | None:
-    """Interactive Home uses the authenticated session expiry, never a watch mandate."""
+    return await personal_period(db, ctx, day, 1)
+
+
+async def personal_period(
+    db: AsyncSession, ctx: DanteContext, first: date, days: int
+) -> Basis | None:
+    """One protected inventory for an entire civil horizon, including carry-in."""
+    if type(days) is not int or not 1 <= days <= MAX_TIMELINE_WINDOW_DAYS:
+        raise ValueError("invalid civil horizon")
+    # Interactive Home uses the authenticated session expiry, never a watch mandate.
     end = await db.scalar(
         text(
             "SELECT expires_at FROM dante.auth_session WHERE account_ref=:account AND auth_session_ref=:session AND revoked_at IS NULL"
@@ -416,7 +434,9 @@ async def personal_day(db: AsyncSession, ctx: DanteContext, day: date) -> Basis 
     if end is None:
         return None
     zone = ctx.effective_zone_id
-    start, stop = local_day_utc_bounds(day, zone)
+    start, stop = local_day_utc_bounds(first, zone)
+    if days > 1:
+        _, stop = local_day_utc_bounds(first + timedelta(days=days - 1), zone)
     request = Question(Window(start, stop), 1, zone)
     result = await assess(db, ctx, request, until=end)
     return result.basis if result.supports(ctx, request, until=end) else None

@@ -9,6 +9,7 @@ from dante.modules.temporal import personal_changes as native
 from dante.modules.temporal import personal_plan, schedule
 from dante.modules.temporal.activity import TemporalActivityApplication
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
+from dante.modules.temporal.availability import Basis
 from dante.modules.temporal.event import TemporalEventApplication
 from dante.modules.temporal.placement_lock import PlacementLockApplication
 from dante.modules.temporal.schedule_reminder import ScheduleReminderApplication
@@ -16,7 +17,14 @@ from dante.platform.titles import title_key
 
 from .change_basis import Run, Step, require, unique
 from .preferences import literal
-from .timeline_checks import RefusalError, busy, protect_slot, validate_clock, window
+from .timeline_checks import (
+    RefusalError,
+    busy,
+    check_coverage,
+    protect_slot,
+    validate_clock,
+    window,
+)
 
 
 def interval(start: datetime, end: datetime) -> str:
@@ -54,7 +62,7 @@ async def verify(run: Run, ref: UUID, title: str, start: datetime, end: datetime
     )
 
 
-async def place(run: Run, c: Change) -> Step:
+async def place(run: Run, c: Change, *, preview_calendar: Basis | None = None) -> Step:
     activity = TemporalActivityApplication(run.factory)
     events = TemporalEventApplication(run.factory)
     actor = run.actor
@@ -85,9 +93,16 @@ async def place(run: Run, c: Change) -> Step:
     start = datetime.combine(c.day, time.min) + timedelta(minutes=c.minute)
     end = start + timedelta(minutes=c.minutes)
     # Only a joint preview may rely on a preceding move. At commit the move must already exist.
-    slot = await check_free(
-        run, start, end, run.releasing if not op and c.kind == "create" else None
-    )
+    if preview_calendar is None:
+        slot = await check_free(
+            run, start, end, run.releasing if not op and c.kind == "create" else None
+        )
+    else:
+        # The weekly owner has already reconciled every Timeline row under
+        # this guard. Never carry the projection into native dispatch.
+        require(c.kind == "create" and op is None and run.expected is None and run.dispatch is None)
+        slot = validate_clock(start, end, run.zone, run.now)
+        check_coverage(preview_calendar, run.ctx, start, end, run.releasing)
     ref = None
     basis: object = None
     correct_title = c.title

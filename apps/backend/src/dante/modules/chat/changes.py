@@ -5,13 +5,14 @@ from uuid import UUID, uuid5
 
 from dante.modules.intelligence.application.change_intent import Change
 from dante.modules.memory import targets
+from dante.modules.temporal.availability import Basis
 from dante.modules.temporal.availability_guard import lock_roots
 from dante.modules.temporal.personal_plan import ProtectedPlanError
 from dante.modules.temporal.schedule import undo_schedule_unschedule_in_session
 from dante.platform.database.references import ScopedRecordRef
 from dante.platform.titles import title_key
 
-from .calendar_changes import check_free, entry, interval, verify
+from .calendar_changes import check_free, entry, interval, place, verify
 from .change_basis import Bundle, Dispatch, Run, Step, basis_stamp, require
 from .effect_catalog import Attempt, Effect, Producer, contract
 from .plan_changes import dependency
@@ -79,7 +80,12 @@ async def _series_basis(run: Run, steps: tuple[Step, ...]) -> str | None:
 
 
 async def preview(
-    run: Run, items: tuple[Change, ...], revision: int, *, reviewed_move: Step | None = None
+    run: Run,
+    items: tuple[Change, ...],
+    revision: int,
+    *,
+    reviewed_move: Step | None = None,
+    preview_calendar: Basis | None = None,
 ) -> Bundle:
     steps: list[Step] = []
     if reviewed_move is not None:
@@ -98,7 +104,11 @@ async def preview(
                 and steps[0].schedule == run.releasing
                 and item.kind == "create"
             )
-        current = await process(run, item)
+        if preview_calendar is not None and item.kind == "create":
+            require(run.releasing is None or bool(steps))
+            current = await place(run, item, preview_calendar=preview_calendar)
+        else:
+            current = await process(run, item)
         for previous in steps:
             if current.change == previous.change or (
                 current.subject and current.subject == previous.subject

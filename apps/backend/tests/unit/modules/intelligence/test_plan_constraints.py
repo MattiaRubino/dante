@@ -531,3 +531,48 @@ def test_dependency_expansion_obeys_recovery_and_never_relaxes_real_constraints(
     late = repair_changed(w, frozenset({0}), complete=True, seconds=1e-10)
     assert late.status == "unknown"
     assert not late.explored
+
+
+def test_weekly_compilation_cannot_weaken_a_clause_even_if_a_solution_survives() -> None:
+    req = parse(
+        "Plan from tomorrow for 2 days from 9 to 12: Studio 30 minutes, Lab 45 minutes optional priority 3 only 9-11 after 1 focus nonconsecutive by 2027-01-02, gap 5 minutes, rest 15 minutes, max 120 minutes per day, focus 2 per day",
+        date(2027, 1, 1),
+    )
+    first = ws.Job(30)
+    second = ws.Job(
+        45, priority=3, only=(540, 660), after=0, focused=True, recovery="lab", allowed=(0,)
+    )
+    plan = ws.Week(
+        (ws.Day(req.window),) * 2, (first, second), gap=5, rest=15, limit=120, focus_limit=2
+    )
+    snap = Snapshot(req, plan, "baseline", None)
+    starts = (540, 580)
+    item = ws.audit(plan, starts)
+    assert verified_options(snap, (item,), uuid7(), 1) == (item,)
+    for other in (
+        replace(plan, gap=0),
+        replace(plan, rest=0),
+        replace(plan, limit=300),
+        replace(plan, focus_limit=10),
+        replace(plan, days=(ws.Day((480, 720)), plan.days[1])),
+        replace(plan, days=(plan.days[0], ws.Day(req.window, ((720, 780),)))),
+        *(
+            replace(plan, jobs=(first, changed_job))
+            for changed_job in (
+                replace(second, priority=2),
+                replace(second, only=(0, 1440)),
+                replace(second, minutes=40),
+                replace(second, after=None),
+                replace(second, focused=False),
+                replace(second, recovery=""),
+                replace(second, allowed=None),
+                replace(second, prefer=(540, 600)),
+            )
+        ),
+    ):
+        changed = replace(snap, week=other)
+        candidate = ws.audit(other, starts)
+        with pytest.raises(ValueError, match="clause"):
+            verified_options(changed, (candidate,), uuid7(), 1)
+        with pytest.raises(ProtectedPlanError):
+            commands(changed, candidate)
