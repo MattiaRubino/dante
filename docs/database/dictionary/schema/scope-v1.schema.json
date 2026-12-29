@@ -237,7 +237,8 @@
               "AI-PREFERENCE-TARGETS",
               "AI-MEMORY-COPIES",
               "AI-PERIOD-WORK",
-              "AI-PLAN-RECEIPT"
+              "AI-PLAN-RECEIPT",
+              "AI-DELEGATION"
             ]
           }
         },
@@ -586,7 +587,8 @@
                   "AI-PREFERENCE-TARGETS",
                   "AI-MEMORY-COPIES",
                   "AI-PERIOD-WORK",
-                  "AI-PLAN-RECEIPT"
+                  "AI-PLAN-RECEIPT",
+                  "AI-DELEGATION"
                 ]
               }
             }

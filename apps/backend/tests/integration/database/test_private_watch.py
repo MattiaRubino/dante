@@ -2762,3 +2762,80 @@ async def test_publication_rechecks_authority_after_last_sql_wait(
         access.settings = ENABLED
         assert await finish(home.factory, access, claim, sample, access.calendar) == "PUBLISHED"
         assert await counts(home) == (1, 1, 1)
+
+
+async def test_runtime_publication_event_rejects_reentry_after_commit_and_on_redelivery(
+    home: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.watches.queue import PublicationBus, Published
+
+    s = home
+    middle = await prepare(s)
+    access = Access(s)
+    receipt = await access.panel.confirm(*await offer(s))
+    await open_slot(s, middle)
+    s.at = BASE + 15 * MIN
+    bus = PublicationBus(frozenset({"watch", "unregistered"}))
+    runtime = WatchRuntime(access, (s.fence,), publications=bus)
+
+    def counters() -> tuple[int, ...]:
+        with s.admin() as conn:
+            row = conn.execute("""SELECT (SELECT count(*) FROM dante.chat_attempt),
+                (SELECT count(*) FROM dante.private_watch),(SELECT count(*) FROM dante.watch_check),
+                (SELECT count(*) FROM dante.watch_consumption),(SELECT count(*) FROM dante.watch_publication)""").fetchone()
+            assert row
+            return tuple(row)
+
+    assert counters() == (0, 1, 1, 1, 0)
+    delivered = asyncio.Event()
+    real_emit = PublicationBus.emit
+
+    async def observe(*args: Any, **kwargs: Any) -> Any:
+        result = await real_emit(*args, **kwargs)
+        delivered.set()
+        return result
+
+    monkeypatch.setattr(PublicationBus, "emit", observe)
+    async with runtime.running(s.factory):
+        async with asyncio.timeout(12):
+            await delivered.wait()
+        assert bus.decisions == {"RULE_REENTRY": 1, "EDGE_DENIED": 1}
+    card = (await access.panel.read(receipt.watch)).card
+    assert card
+    event = Published(receipt.watch, card.ref)
+    await s.factory.kw["bind"].dispose()
+    results = await asyncio.gather(*(bus.emit(s.factory, access, s.fence, event) for _ in range(3)))
+    assert all(r.recipient is None for group in results for r in group)
+    assert bus.decisions == {"RULE_REENTRY": 4, "EDGE_DENIED": 4}
+    access.settings = replace(ENABLED, expose=False)
+    with pytest.raises(WorkError, match="unproven_publication"):
+        await bus.emit(s.factory, access, s.fence, event)
+    assert counters() == (0, 1, 1, 1, 1)
+    assert await counts(s) == (1, 1, 1)
+
+
+async def test_withheld_post_commit_event_never_reopens_a_finished_check(
+    home: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.watches.queue import PublicationBus
+
+    middle = await prepare(home)
+    access = Access(home)
+    await access.panel.confirm(*await offer(home))
+    await open_slot(home, middle)
+    home.at = BASE + 15 * MIN
+    bus = PublicationBus(frozenset({"watch"}))
+    runner = await Worker.start(home.factory, access, home.fence)
+    original = PublicationBus.emit
+
+    async def revoke(*args: Any, **kwargs: Any) -> Any:
+        assert await counts(home) == (1, 1, 1)
+        access.settings = replace(ENABLED, expose=False)
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(PublicationBus, "emit", revoke)
+    assert await runner.run_once(MIN, access.calendar, bus=bus) == "PUBLISHED"
+    assert bus.decisions == {"WITHHELD": 1}
+    assert await runner.run_once(MIN, access.calendar, bus=bus) is None
+    assert await counts(home) == (1, 1, 1)

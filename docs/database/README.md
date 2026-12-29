@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261229_238` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261230_239` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -12,6 +12,12 @@
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
+
+## Private delegation ledger
+
+[Revision 239](../../apps/backend/migrations/versions/20261230_239_delegation_record.py) adds [delegation_record](dictionary/tables/delegation_record.json) and its [mapping](../../apps/backend/src/dante/platform/database/mappings/delegation.py). Candidate topology `277|5|283|222|583|494|694`. The table starts empty. Existing appointments, preferences, watches and connection grants confer no delegation. Runtime can read and insert rows and update only the payload, timestamp and version. Install the schema and compatible readers before enabling any issuer. Keep earlier workers away from delegated connector effects, including the optional mandate reference and proven unsent outcome. No downgrade.
+
+[Enforcement](../../apps/backend/src/dante/modules/integrations/delegation.py) checks the independent issuer within the owner and history boundary. A local action, its members and all civil balances commit together. An external reservation shares the attempt transaction. Preserve it until proven unsent or reconciled with a correlated terminal outcome, even after revocation. Restore the ledger, owner state and connector journal together. Internal consistency cannot prove the absence of newer operations outside a backup. Keep outputs closed without independent continuity. See [migration and recovery checks](../../apps/backend/tests/integration/database/test_delegation_quota.py) and [connector evidence](../../apps/backend/tests/integration/database/test_connector_recovery.py).
 
 ## Governed plan receipts
 

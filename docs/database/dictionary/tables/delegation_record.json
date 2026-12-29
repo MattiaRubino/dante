@@ -1,0 +1,350 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.delegation_record",
+    "type": "table",
+    "schema": "dante",
+    "name": "delegation_record",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Independent delegation revision, civil budget, action and leaf identities. Pending external actions remain charged until a correlated decision.",
+  "classification": {
+    "persistence_role": "delegation_record",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/15-mandati.md",
+      "docs/architecture/ai/43-low-level-design/16-ripresa.md",
+      "docs/architecture/ai/43-low-level-design/17-connettori.md"
+    ],
+    "domain_concepts": [
+      "Actor",
+      "Authority",
+      "Consent",
+      "Decision",
+      "Evidence"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-DELEGATION",
+    "alembic_revision": "20261230_239",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.delegation",
+      "symbol": "DelegationRecordRow"
+    },
+    "runtime_acl_stage": "AI-DELEGATION"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account.",
+        "semantic_type": null,
+        "value_contract": "Private delegation v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Bound self person.",
+        "semantic_type": null,
+        "value_contract": "Private delegation v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "kind",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Grant head, civil balance, action receipt or member identity.",
+        "semantic_type": null,
+        "value_contract": "Private delegation v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "entry_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable reference of the mandate, budget period, operation or member.",
+        "semantic_type": null,
+        "value_contract": "Private delegation v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "mandate_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original delegation identity, independent of revision and worker.",
+        "semantic_type": null,
+        "value_contract": "Private delegation v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "history_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Independent history that owns recovery.",
+        "semantic_type": null,
+        "value_contract": "Private delegation v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "version_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Revision of this aggregate under the owner lock.",
+        "semantic_type": null,
+        "value_contract": "Private delegation v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "recorded_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Immutable time of first registration.",
+        "semantic_type": null,
+        "value_contract": "Private delegation v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "changed_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Last effective journal change.",
+        "semantic_type": null,
+        "value_contract": "Private delegation v1, validated by the owning service and physical constraints."
+      },
+      {
+        "name": "payload",
+        "postgres_type": "jsonb",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Versioned terms, counts or bounded provenance. No credentials, dialogue or natural-language instructions.",
+        "semantic_type": null,
+        "value_contract": "Private delegation v1, validated by the owning service and physical constraints."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_delegation_record",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "kind",
+        "entry_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_delegation_record_context",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_delegation_record_revision",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "version_ref"
+        ],
+        "reason": "One identity per scope.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_delegation_record_kind",
+        "expression_contract": "(kind = 'GRANT' AND entry_ref = mandate_ref) OR (kind IN ('BALANCE', 'USE', 'MEMBER') AND entry_ref <> mandate_ref)",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_delegation_record_time",
+        "expression_contract": "changed_at >= recorded_at",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_delegation_record_body",
+        "expression_contract": "jsonb_typeof(payload) = 'object' AND payload ? 'format' AND payload->>'format' IS NOT DISTINCT FROM '1' AND octet_length(payload::text) <= 1048576",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_delegation_record",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "kind",
+          "entry_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_delegation_record_revision",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "version_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Independent delegation revision, civil budget, action and leaf identities. Pending external actions remain charged until a correlated decision.",
+    "chronology": "Revisions never reset balances. A terminal result settles the original period once.",
+    "immutability_policy": "Stable identity and ownership. Only named operational columns can change."
+  },
+  "lifecycle": {
+    "retention": "Preserve recovery evidence through replay, dispute and backup horizons.",
+    "redaction": "No message content, prompt, credential or generated output.",
+    "retirement_tombstone": null,
+    "delete_behavior": "No cascading deletion from dialogue or direct runtime removal."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "changed_at",
+          "version_ref",
+          "payload"
+        ],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Independent delegation revision, civil budget, action and leaf identities. Pending external actions remain charged until a correlated decision."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_delegation_quota.py",
+      "apps/backend/tests/integration/database/test_connector_recovery.py"
+    ],
+    "staged_evidence": []
+  }
+}

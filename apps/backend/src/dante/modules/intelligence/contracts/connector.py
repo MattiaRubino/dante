@@ -8,6 +8,7 @@ from pydantic import (
     AwareDatetime,
     BaseModel,
     ConfigDict,
+    Field,
     PositiveInt,
     field_validator,
     model_validator,
@@ -101,6 +102,7 @@ class Grant(Record):
     recipient: UUID
     purpose: UUID
     expires: AwareDatetime
+    mandate: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     operations: frozenset[Verb]
     fields: frozenset[str]
     version: PositiveInt = 1

@@ -7,6 +7,7 @@ from typing import Literal, Protocol
 from uuid import UUID, uuid7
 
 from sqlalchemy import or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
@@ -23,7 +24,7 @@ from dante.platform.database.mappings.watches import (
 )
 
 from .authority import Authority, Fence, Policy, WorkError, authorized, guard, lock_owner
-from .queue import Signal, position, reserve, root
+from .queue import PublicationBus, Published, Signal, position, reserve, root
 from .receipts import Proof, load_proofs
 from .recovery import preflight
 
@@ -313,9 +314,12 @@ async def finish(
     claim: Claim,
     observation: Observation,
     protection: Protection,
+    *,
+    bus: PublicationBus | None = None,
 ) -> str:
     """An old worker cannot advance even when it still has a valid computation."""
     f = claim.fence
+    event: Published | None = None
     async with factory.begin() as db:
         epoch, w, c = await held(db, authority, claim, closing=True)
         proof: bool | Final = "EXPIRED"
@@ -389,13 +393,14 @@ async def finish(
             if at >= min(w.deadline, claim.until):
                 raise WorkError("expired_claim")
             _permit_card(authority, claim, mandate, at)
+            event = Published(w.watch_ref, uuid7())
             db.add(
                 Publication(
                     account_ref=mandate.recipient.account,
                     self_person_ref=mandate.recipient.person,
                     watch_ref=w.watch_ref,
                     check_ref=c.check_ref,
-                    card_ref=uuid7(),
+                    card_ref=event.card,
                     window_start=start,
                     window_end=end,
                     decided_at=at,
@@ -416,7 +421,15 @@ async def finish(
                     w.failure = "CAPACITY"
                     await cancel_pending(db, w)
             # After the last grid instant only the deadline sweep may expire it.
-        return w.state
+        state = w.state
+    # The card and receipt are already durable. Delivery can neither replay
+    # the observation nor retract it, even if a listener lost visibility.
+    if event is not None and bus is not None and isinstance(authority, Policy):
+        try:
+            await bus.emit(factory, authority, f, event)
+        except WorkError, SQLAlchemyError:
+            bus.decisions["WITHHELD"] += 1
+    return state
 
 
 class Verifier(Protection, Protocol):
@@ -442,7 +455,9 @@ class Worker:
             await preflight(db, authority, f)
         return cls(factory, authority, f, uuid7())
 
-    async def run_once(self, lease: timedelta, verifier: Verifier) -> str | None:
+    async def run_once(
+        self, lease: timedelta, verifier: Verifier, *, bus: PublicationBus | None = None
+    ) -> str | None:
         acquired = await _claim(self.factory, self.authority, self.fence, self.identity, lease)
         if acquired is None:
             return None
@@ -461,4 +476,4 @@ class Worker:
         # Even a verifier that suppressed cancellation cannot advance T3.
         if timer.expired() or clock() >= deadline:
             raise WorkError("expired_claim")
-        return await finish(self.factory, self.authority, held, result, verifier)
+        return await finish(self.factory, self.authority, held, result, verifier, bus=bus)

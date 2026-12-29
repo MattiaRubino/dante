@@ -9,10 +9,12 @@ from datetime import timedelta
 from uuid import UUID, uuid7
 
 import pytest
+from tests.integration.database.delegation_support import Issuance
 from tests.integration.database.watch_support import BASE, MIN, Scenario
 from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.integrations.availability import SlotPlan, observe_slot
+from dante.modules.integrations.delegation import inspect_ledger, install
 from dante.modules.integrations.effects import (
     compare_conflict,
     dispatch,
@@ -38,6 +40,13 @@ from dante.modules.intelligence.application.connector_boundary import (
     MissingCapabilityError,
     NotPermittedError,
     offline_profiles,
+)
+from dante.modules.intelligence.application.delegation import (
+    DelegationDeniedError,
+    Instruction,
+    Leaf,
+    Target,
+    Terms,
 )
 from dante.modules.intelligence.contracts.connector import (
     Attempt,
@@ -2065,3 +2074,152 @@ async def test_remote_return_requires_live_receipt_and_independent_slot_read(
     assert await inspect_effect(p.hub, key) == applied
     assert len(p.sent) == 1
     assert not p.cancellations
+
+
+class DelegatedCalendar(Offline):
+    def __init__(self, s: Scenario, *, creating: bool):
+        super().__init__(s)
+        self.extend()
+        self.allow_create = True
+        c = self.creation if creating else self.command
+        target = Target(
+            family="calendar.create" if creating else "calendar.patch",
+            channel=self.hub.scope.link.connection,
+            subject=c.target.object_id,
+            recipient=self.grant.recipient,
+            indirect=False,
+        )
+        self.issuer = Issuance(s, target)
+        self.issuer.live = self.issuer.live.model_copy(
+            update={"purpose": self.grant.purpose, "zone": "Pacific/Tarawa"}
+        )
+        self.grant = self.grant.model_copy(update={"mandate": self.issuer.live.ref})
+        self.hub = replace(self.hub, grant=self.grant)
+        self.action = self.issuer.issue(
+            Leaf(ref=c.ref, target=target, placement=c.desired, units=1)
+        ).model_copy(update={"command": c.ref})
+
+    def terms(self, fence: Fence, mandate: UUID) -> Terms | None:
+        return self.issuer.terms(fence, mandate)
+
+    def visible(self, fence: Fence, mandate: UUID) -> bool:
+        return self.issuer.visible(fence, mandate)
+
+    def permits(self, fence: Fence, action: Instruction) -> bool:
+        return self.issuer.permits(fence, action)
+
+    def instruction(self, fence: Fence, command: Command | Creation) -> Instruction | None:
+        return self.action if self.action.command == command.ref and fence == self.s.fence else None
+
+
+@pytest.mark.parametrize("creating", [False, True])
+@pytest.mark.parametrize("terminal", ["applied", "rejected", "conflict"])
+async def test_delegated_remote_uncertainty_survives_revocation_and_civil_rollover(
+    scene: Scenario, creating: bool, terminal: str
+) -> None:
+    p = DelegatedCalendar(scene, creating=creating)
+    issuer = p.issuer
+    command = p.creation if creating else p.command
+    await install(scene.factory, p, scene.fence, issuer.live)
+    await synchronize(p.hub)
+    p.timeout = True
+    pending = await submit(p.hub, command)
+    assert pending.state == "possible"
+    assert issuer.balances() == [(1, 0), (1, 0)]
+    assert await submit(p.hub, command) == pending
+    observed = p.proof().model_copy(
+        update={"result": "observed", "revision": None, "observed": NEXT}
+    )
+    await receive(p.hub, observed)
+    assert issuer.balances() == [(1, 0), (1, 0)]
+    await install(scene.factory, p, scene.fence, issuer.revise(state="revoked"))
+    scene.at += 65 * MIN
+    await scene.factory.kw["bind"].dispose()
+    inventory = await inspect_ledger(scene.factory, p, scene.fence, issuer.live.ref)
+    assert inventory.pending == 1
+    assert inventory.oldest_pending == 65 * MIN
+    assert issuer.balances() == [(1, 0), (1, 0)]
+    proof = p.proof().model_copy(
+        update={"result": terminal, "revision": p.version if terminal == "applied" else None}
+    )
+    p.valid = False
+    with pytest.raises(WorkError, match="invalid_proof"):
+        await receive(p.hub, proof)
+    assert issuer.balances() == [(1, 0), (1, 0)]
+    p.valid = True
+    results = await asyncio.gather(receive(p.hub, proof), receive(replace(p.hub), proof))
+    assert results[0] == results[1]
+    assert results[0].state == terminal
+    assert issuer.balances() == [(0, int(terminal == "applied"))] * 2
+    final = await inspect_ledger(scene.factory, p, scene.fence, issuer.live.ref)
+    assert final.pending == 0
+    assert final.oldest_pending is None
+    assert len(p.sent) == 1
+
+
+async def test_delegated_calendar_must_match_the_actual_destination_before_admission(
+    scene: Scenario,
+) -> None:
+    p = DelegatedCalendar(scene, creating=True)
+    await install(scene.factory, p, scene.fence, p.issuer.live)
+    original = p.action
+    leaf = original.leaves[0]
+    for wrong in (
+        leaf.model_copy(update={"placement": SLOT}),
+        leaf.model_copy(update={"units": 2}),
+        leaf.model_copy(update={"target": leaf.target.model_copy(update={"recipient": uuid7()})}),
+    ):
+        p.action = original.model_copy(update={"leaves": (wrong,)})
+        with pytest.raises(DelegationDeniedError, match="consequence_mismatch"):
+            await submit(p.hub, p.creation)
+    assert not p.sent
+    assert not p.issuer.balances()
+    p.action = original
+    assert (await submit(p.hub, p.creation)).state == "accepted"
+    p.creation = p.creation.model_copy(update={"ref": uuid7()})
+    p.action = original.model_copy(
+        update={
+            "command": p.creation.ref,
+            "leaves": (leaf.model_copy(update={"ref": p.creation.ref}),),
+        }
+    )
+    with pytest.raises(DelegationDeniedError, match="quota_exhausted"):
+        await submit(p.hub, p.creation)
+    assert p.issuer.balances() == [(1, 0), (1, 0)]
+    assert len(p.sent) == 1
+
+
+@pytest.mark.parametrize("creating", [False, True])
+async def test_delegated_veto_before_adapter_releases_only_the_unsent_action(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, creating: bool
+) -> None:
+    p = DelegatedCalendar(scene, creating=creating)
+    await install(scene.factory, p, scene.fence, p.issuer.live)
+    await synchronize(p.hub)
+    command = p.creation if creating else p.command
+    transaction = Hub.transaction
+    intercepted = False
+
+    @asynccontextmanager
+    async def intervening(hub: Hub, verb: Verb | None) -> AsyncIterator[Transaction]:
+        nonlocal intercepted
+        async with transaction(hub, verb) as tx:
+            yield tx
+        if verb == "status" and not intercepted:
+            intercepted = True
+            assert p.issuer.balances() == [(1, 0), (1, 0)]
+            p.issuer.allowed = False
+
+    monkeypatch.setattr(Hub, "transaction", intervening)
+    with pytest.raises(DelegationDeniedError, match="stale_authority"):
+        await submit(p.hub, command)
+    assert intercepted
+    assert not p.sent
+    assert p.issuer.balances() == [(0, 0), (0, 0)]
+    p.issuer.allowed = True
+    terminal = await submit(p.hub, command)
+    assert terminal.not_sent
+    assert terminal.stopped
+    assert await poll(p.hub, command.ref) == terminal
+    assert p.polls == 0
+    assert not p.sent

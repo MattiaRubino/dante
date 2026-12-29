@@ -133,21 +133,22 @@
       "AI-PREFERENCE-TARGETS",
       "AI-MEMORY-COPIES",
       "AI-PERIOD-WORK",
-      "AI-PLAN-RECEIPT"
+      "AI-PLAN-RECEIPT",
+      "AI-DELEGATION"
     ],
     "standalone_entries": {
-      "tables": 276,
+      "tables": 277,
       "views": 5,
       "routines": 283,
-      "total": 564
+      "total": 565
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 581
+      "physical_indexes": 583
     },
     "constraints": {
-      "foreign_keys": 493,
-      "check_constraints": 691
+      "foreign_keys": 494,
+      "check_constraints": 694
     }
   },
   "technical_foundation": {

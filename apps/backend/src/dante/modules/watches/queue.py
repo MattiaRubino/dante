@@ -1,11 +1,12 @@
 """One local consumer for a private watch. The check itself is the durable due item."""
 
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID, uuid7
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.modules.intelligence.application.automation import (
     Budget,
@@ -232,3 +233,41 @@ async def publication_origin(
         authorized=True,
     )
     return PublicationOrigin(card, history, at)
+
+
+@dataclass(frozen=True, slots=True)
+class Published:
+    """Only immutable references cross the local event boundary."""
+
+    watch: UUID
+    card: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationBus:
+    """Local post-commit routing. No installed downstream actions in this profile.
+
+    Subscription names come from the host, never from a published card. No
+    references enter the counters. Re-delivery always reloads the producer.
+    """
+
+    targets: frozenset[str]
+    decisions: Counter[str] = field(default_factory=Counter, init=False, compare=False, repr=False)
+
+    async def emit(
+        self,
+        factory: async_sessionmaker[AsyncSession],
+        policy: Policy,
+        fence: Fence,
+        event: Published,
+    ) -> tuple[PublicationReview, ...]:
+        if not self.targets:
+            return ()
+        async with factory.begin() as db:
+            origin = await publication_origin(db, policy, fence, event.watch, event.card)
+            results = tuple(origin.review(target) for target in sorted(self.targets))
+            if any(r.recipient is not None for r in results):
+                # A new edge requires its own admission, authority and durable consumer.
+                raise WorkError("unqualified_consumer")
+        self.decisions.update(r.reason for r in results)
+        return results

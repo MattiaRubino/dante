@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .authority import Fence, Owner, WorkError
 from .availability import Calendar, Policy, Profile
+from .queue import PublicationBus
 from .suggestions import Suggestions
 from .worker import Worker
 
@@ -25,6 +26,7 @@ class WatchRuntime:
     grants: tuple[Fence, ...]
     suggestions: Suggestions | None = None
     interests: Suggestions | None = None
+    publications: PublicationBus | None = None
     _ready: set[Fence] = field(default_factory=set, init=False)
 
     async def source_changed(
@@ -55,7 +57,9 @@ class WatchRuntime:
                 started.set()
                 while self.current(fence.owner, fence.epoch) == fence:
                     try:
-                        result = await worker.run_once(timedelta(seconds=45), verifier)
+                        result = await worker.run_once(
+                            timedelta(seconds=45), verifier, bus=self.publications
+                        )
                     except WorkError as exc:
                         if str(exc) not in {"lost_claim", "expired_claim", "unavailable"}:
                             raise

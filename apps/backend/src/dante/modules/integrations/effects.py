@@ -1,5 +1,7 @@
 """One possible exposure per command. Poll and callback converge on the same row."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Literal, Protocol, Self, runtime_checkable
@@ -12,6 +14,7 @@ from dante.modules.intelligence.application.connector_boundary import (
     NeedsReconnectError,
     NotPermittedError,
 )
+from dante.modules.intelligence.application.delegation import DelegationDeniedError
 from dante.modules.intelligence.contracts.connector import (
     Attempt,
     CancelAttempt,
@@ -34,6 +37,7 @@ from dante.modules.intelligence.ports.connector import (
 )
 from dante.modules.watches.authority import Fence, WorkError
 
+from . import delegation
 from .journal import Hub, Transaction, decode
 from .mirror import Mirror, load_mirror, save_mirror
 
@@ -72,6 +76,7 @@ class Cancellation(Record):
 class Effect(Record):
     format: Literal[1] = 1
     attempt: Attempt | CreationAttempt
+    mandate: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     cancellation: Cancellation | None = Field(default=None, exclude_if=lambda value: value is None)
     # Earlier receipts remain readable, but cannot prove today's route.
     verification: VerificationBasis | None = None
@@ -86,10 +91,18 @@ class Effect(Record):
         default=None, exclude_if=lambda value: value is None
     )
     stopped: bool = False
+    not_sent: bool = Field(default=False, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def check_attempt_scope(self) -> Self:
         original = self.attempt
+        if self.not_sent and (
+            not self.stopped
+            or self.state != "rejected"
+            or self.operation is not None
+            or self.mandate is None
+        ):
+            raise ValueError("invalid_local_refusal")
         expected = "create" if isinstance(original, CreationAttempt) else "patch"
         if original.profile.verb != expected:
             raise ValueError("invalid_attempt_profile")
@@ -124,6 +137,8 @@ class Effect(Record):
             a.correlation,
         ):
             raise WorkError("uncorrelated")
+        if self.not_sent:
+            raise WorkError("no_exposure")
         if self.quarantined:
             # Only a malformed response can be superseded by a terminal
             # callback. Contradictory terminal proofs stay quarantined.
@@ -339,6 +354,14 @@ async def _record_proof(
         ):
             result = result.model_copy(update={"verification": None})
         if result != prior:
+            if prior.mandate and not prior.resolved and result.resolved:
+                await delegation.reconcile(
+                    tx,
+                    prior.mandate,
+                    proof.command,
+                    proof.correlation,
+                    applied=result.state == "applied",
+                )
             if result.state in {"applied", "conflict"} or result.quarantined:
                 mirror = await load_mirror(hub, tx)
                 if mirror.view:
@@ -510,6 +533,43 @@ def _unexposed(pending: Effect, original: Effect, at: datetime) -> None:
         raise NotPermittedError("stopped")
 
 
+@asynccontextmanager
+async def _before_send(hub: Hub, original: Effect) -> AsyncIterator[Transaction]:
+    """Only this execution knows it has not yet invoked the adapter.
+
+    Never infer that fact on restart. A lost commit, cancellation, or even
+    a racing observation requires conservative reconciliation instead.
+    """
+    attempt = original.attempt
+    command = attempt.command
+    try:
+        async with hub.transaction(attempt.profile.verb) as tx:
+            _unexposed(await _load(tx, hub, command.ref), original, tx.at)
+            await delegation.reserve(hub, tx, command, attempt.correlation, initial=False)
+            yield tx
+    except (
+        NotPermittedError,
+        MissingCapabilityError,
+        NeedsReconnectError,
+        DelegationDeniedError,
+        WorkError,
+    ):
+        if original.mandate is not None:
+            async with hub.transaction(None) as local:
+                current = await _load(local, hub, command.ref)
+                if current.model_copy(update={"stopped": False}) == original:
+                    await delegation.reconcile(
+                        local, original.mandate, command.ref, attempt.correlation, applied=False
+                    )
+                    refused = current.model_copy(
+                        update={"stopped": True, "not_sent": True, "state": "rejected"}
+                    )
+                    local.save(
+                        await local.get("EFFECT", command.ref), "EFFECT", command.ref, refused
+                    )
+        raise
+
+
 async def submit(hub: Hub, command: Command | Creation) -> Effect:
     """Recover an existing decision with read authority, or admit once under the same lock."""
     if isinstance(command, Command):
@@ -560,12 +620,12 @@ async def _dispatch(hub: Hub, command: Command, *, recover: bool) -> Effect:
             admission=admission,
             deduplicate_until=tx.at + timedelta(seconds=p.lifetime_seconds),
         )
-        original = Effect(attempt=attempt, verification=verification)
+        await delegation.reserve(hub, tx, command, attempt.correlation, initial=True)
+        original = Effect(attempt=attempt, mandate=hub.grant.mandate, verification=verification)
         tx.save(None, "EFFECT", command.ref, original)
         tx.protect(lambda at: _live_patch(hub, tx, at, attempt, mirror, verification))
 
-    async with hub.transaction("patch") as tx:
-        _unexposed(await _load(tx, hub, command.ref), original, tx.at)
+    async with _before_send(hub, original) as tx:
         mirror, current = await _basis(hub, tx, command)
         if current != attempt.before:
             raise WorkError("reread_required")
@@ -631,7 +691,8 @@ async def _create(hub: Hub, command: Creation, *, recover: bool) -> Effect:
             started=tx.at,
             deduplicate_until=tx.at + timedelta(seconds=profile.lifetime_seconds),
         )
-        original = Effect(attempt=attempt)
+        await delegation.reserve(hub, tx, command, attempt.correlation, initial=True)
+        original = Effect(attempt=attempt, mandate=hub.grant.mandate)
         tx.save(None, "EFFECT", command.ref, original)
 
         def check(at: datetime) -> None:
@@ -641,8 +702,7 @@ async def _create(hub: Hub, command: Creation, *, recover: bool) -> Effect:
                 raise NotPermittedError("stopped")
 
         tx.protect(check)
-    async with hub.transaction("create") as tx:
-        _unexposed(await _load(tx, hub, command.ref), original, tx.at)
+    async with _before_send(hub, original) as tx:
         check(tx.at)
         tx.protect(check)
         mirror = await load_mirror(hub, tx)
