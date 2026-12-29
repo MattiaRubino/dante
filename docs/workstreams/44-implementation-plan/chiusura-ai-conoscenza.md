@@ -137,7 +137,7 @@ Per l’[interpretazione personale](registro.md#regia-significato) variare ordin
 
 Per le [misure in Home](registro.md#misure-home) distinguere l’estrazione, il confronto di sola lettura e l’eventuale decisione sull’identità dell’episodio. Verificare che un totale parziale non diventi un totale unico e che una traduzione non aggiunga osservazioni.
 
-Nella prova della domanda sul totale passare da service.admit. Variare titolo, data, lingua, unità, stato della registrazione e numero di obiettivi compatibili. Controllare il reinvio della stessa richiesta. Considerare la risposta al chiarimento una prova distinta.
+Nella prova della domanda sul totale passare da service.admit. Variare titolo, data, lingua, unità, stato della registrazione e numero di obiettivi compatibili. Controllare il reinvio della stessa richiesta. Verificare il passaggio da service.admit a history.window sia con relazione espressa subito sia con scelta al turno successivo. Correggere la fonte prima e dopo la scelta, aggiungere un secondo obiettivo e spostare la risposta in cronologia. Controllare anche il ritiro della sessione su una connessione indipendente fra inventario e risposta. Non estendere l’esito a richieste senza voce o giorno verificabili.
 
 Per il [profilo di disponibilità](registro.md#regia-significato) verificare il contratto di forma C07-02 separatamente dalla semantica C07-03. Variare ordine e presenza dei vincoli, ripetere i divieti, ritirare il solo avviso. Allineare l’orologio di pubblicazione a quello delle osservazioni. Provare sia la finestra libera sia l’agenda occupata, distinguendo la lettura ignota da ciascuna. Una sola proposta ammessa non costituisce conferma del monitoraggio.
 
