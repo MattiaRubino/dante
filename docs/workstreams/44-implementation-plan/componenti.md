@@ -238,7 +238,7 @@ WorkContract con UUIDv7, scadenza, relazione e sola lettura. Effetto limitato a 
 
 **Perimetro** — `01–02, C/actions.py, C/change_basis.py`
 
-Verifiche distribuite per operazione e conferma. Manca una decisione unitaria per conseguenze espanse, canale e destinatario.
+[Autorità e conseguenze](registro.md#autorita-effetti) · [mandate.py](../../../apps/backend/src/dante/modules/intelligence/application/mandate.py) decide sulle conseguenze private di una singola occorrenza e di un controllo su incarico. La versione, il destinatario e la dipendenza dell’eventuale ricevuta fanno parte della decisione. L’adattatore verifica anche la base completa del proprietario. Una simulazione o un’iniziativa non concede questi diritti. [Prove del contratto](../../../apps/backend/tests/unit/modules/intelligence/test_mandate.py). Per gli altri comandi rimangono i controlli dei singoli proprietari. Mancano deleghe generali con budget per periodo ed esecuzione autonoma su più oggetti.
 
 **Intervento** — Distinguere autorità dell’attore, livello A–D, oggetto, finalità, versione, divieti e facoltà residue. Ricontrollare prima del commit, dell’uscita e della presentazione.
 
@@ -706,6 +706,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 **[Conferma e fuso](registro.md#versioni-presentate).** `C/service.py` trasmette l’opzione risolta sul riscontro. `C/actions.py` separa la risposta informativa sul cambio di fuso dal comando. `C/week.py` verifica nuovamente la versione e la posizione. `C/series_windows.py` riusa il calcolo civile del produttore con la stessa impronta di `C/change_basis.py`.
 
 **[Riconsegna della conferma](registro.md#ripresa-incarichi).** `T/plan_admission.py` distingue conferma interattiva e sola rilettura di una decisione. `C/move_receipt.py` condivide la presa non bloccante fra turno e recupero nel pannello privato.
+
+**[Decisione H15](registro.md#autorita-effetti).** `C/occurrence_move.py` confronta l’offerta corrente con quella persistita e ricontrolla la sessione e il primo inizio dopo la scrittura della ricevuta. `watches/worker.py` verifica il permesso di pubblicare prima e dopo l’ultima scrittura. `integrations/effects.py` separa il recupero con accesso corrente dal primo tentativo. `integrations/preparation.py` limita il ritorno condizionato alla lettura.
 
 [Ambiti della preferenza](registro.md#ambiti-personali) · `C/series_preference.py` compone i due ingressi. `C/presentation.py` lega la domanda di ambito alla sessione e l’anteprima alla dichiarazione. `memory/admission.py` separa le clausole. `memory/owner.py` verifica il ramo, il passo applicato, la ricorrenza e la revisione personale anche nella ripresa. `memory/targets.py` distingue le chiavi native per inventario, paginazione e proposta. `C/week.py` risale dall’occorrenza alla routine. `C/history.py` legge il risultato. Vedi anche la [prima integrazione per Activity](registro.md#preferenza-serie).
 

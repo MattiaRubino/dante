@@ -20,6 +20,8 @@
 
 Il permesso effettivo è l’intersezione delle facoltà pertinenti. Richiedere la presenza di ogni dato obbligatorio per l'operazione. Un attributo assente non rende falsa una proibizione e quindi lecito il comando. Se la decisione è indeterminata, bloccare l’effetto e restituire un motivo divulgabile. Il confine di policy esistente emette ALLOW o DENY. Le richieste di chiarimento e rilettura sono esiti della regia, separati dal verdetto.
 
+**[Profilo privato nel candidato](../../../workstreams/44-implementation-plan/registro.md#autorita-effetti).** Il [controllo comune](../../../../apps/backend/src/dante/modules/intelligence/application/mandate.py) ammette lo spostamento puntuale con eventuale richiesta di ricevuta dipendente e la pubblicazione privata su incarico. I produttori costruiscono il perimetro dalla sessione interattiva o dalla presa e dal mandato persistito. Per uno spostamento confrontare l’intera offerta, comprese le coordinate prima e dopo. Per un avviso esigere la facoltà corrente sullo specifico incarico anche dopo la scrittura e prima di concludere la transazione. La sola presa o la sola lettura della scheda non bastano. Nessuna delega a terzi discende da questo controllo.
+
 <a id="c15-02"></a>
 
 ## C15-02 · Espansione delle conseguenze
@@ -142,5 +144,7 @@ Nel [profilo di prova](../../../workstreams/44-implementation-plan/registro.md#r
 Ogni inversa richiede bersaglio attuale, facoltà specifica, verifica delle conseguenze e nuova ricevuta collegata. La correzione di una regola di memoria, il ritiro di una proposta e il ripristino del calendario hanno proprietari diversi. Una richiesta generica «annulla» con più effetti plausibili torna alla risoluzione di H06.
 
 **Ritorno di una singola occorrenza · [scelta per Home](../../../frontend/home/chat.md#spostare-una-sola-occorrenza).** Legare la richiesta al turno appena applicato sul ramo attivo, alla proposta originale e alla ricevuta con la stessa impronta. Escludere le decisioni composte. Verificare identità, sessione, fuso, revisione, regola, occorrenza, collocazione risultante e disponibilità dell’intero intervallo precedente. Se libero, mostrare la nuova anteprima e attendere la decisione esplicita. Alla conferma ripetere la verifica sullo stato corrente. Conservare entrambe le ricevute collegate dalla catena dei turni e dalla transizione di stato della stessa collocazione. L’autorizzazione alla notifica precedente non si trasferisce.
+
+**Ritorno su calendario di prova.** Richiedere l’esito applicato, il bersaglio e la stessa revisione nella vista corrente. Confrontare l’intervallo precedente con quello del nuovo piano di lettura autorizzato. Ripetere la verifica sul proprietario e sulle fonti dopo la lettura. Anche a fascia osservata libera, il [profilo senza protezione della raccolta](17-connettori.md#c17-05) restituisce soltanto un’osservazione. Uno stop locale ha facoltà propria e non invia una cancellazione remota.
 
 **Raccordo con H19–H22.** Per la differenza fra sessione interattiva e mandato autonomo consultare [C20-01](20-accesso.md#c20-01) e [C20-06](20-accesso.md#c20-06).
