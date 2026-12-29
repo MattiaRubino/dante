@@ -1054,6 +1054,18 @@ async def _recheck_adjacent_weeks(scene: Scenario, source: UUID, refs: list[Nati
             assert plan.proposal.witness
             assert plan.proposal.witness.active == 120 - actual
             assert plan.proposal.witness.problem.method == request.cohort.method
+            if not actual:
+                from dante.modules.chat.recording_plan import decide_simulation
+
+                async def unresolved(original: SimulationGrant = grant) -> SimulationGrant:
+                    return replace(original, mode="unspecified")
+
+                equivalent = await decide_simulation(
+                    scene.factory, scene.ctx, unresolved, seconds=3
+                )
+                assert isinstance(equivalent, Simulation)
+                assert equivalent.proposal.witness
+                assert equivalent.proposal.witness.active == grant.target.total
 
     async with scene.factory.begin() as db:
         initial = await recordings(db, scene.ctx, around)
@@ -5913,3 +5925,114 @@ async def test_monthly_proof_never_publishes_an_incomplete_set_or_repeats_the_re
         monkeypatch.setattr(session_proof._Projection, "execute", degrade)
         assert await read(work) is None
         assert reads == 2
+
+
+async def test_exact_dose_distinguishes_total_addition_and_unresolved_intent(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.recording_plan import DoseQuestion, decide_simulation
+
+    s = scene
+    ref = await create(s, "measure:dose")
+    grant = await _simulation_permit(s, _closed_window(review(s, ref), ref))
+    session = SessionApplication(s.factory)
+    attempt = await session.write_editor(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="m:dose",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=START + 40 * MIN,
+        pause_ranges=[],
+    )
+
+    async def live() -> SimulationGrant:
+        return current
+
+    for total in (37, 40, 83, 120):
+        current = replace(grant, target=replace(grant.target, total=total))
+
+        residual = await simulate(s.factory, s.ctx, live, seconds=3)
+        if total > 40:
+            assert residual
+            assert residual.proposal.witness
+            assert residual.proposal.witness.active == total - 40
+        else:
+            assert residual is None
+        current = replace(current, mode="additional")
+        added = await simulate(s.factory, s.ctx, live, seconds=3)
+        assert added
+        assert added.proposal.witness
+        assert added.proposal.witness.active == total
+        assert added.proposal.witness.occupied == total + 10
+        current = replace(current, mode="unspecified")
+        assert await decide_simulation(s.factory, s.ctx, live, seconds=3) == DoseQuestion(
+            current.decision
+        )
+        assert await simulate(s.factory, s.ctx, live, seconds=3) is None
+    from typing import Any
+
+    invalid: Any = "unknown"
+    with pytest.raises(ValueError, match="authority"):
+        replace(grant, mode=invalid)
+    from dante.modules.temporal.availability import Window
+    from dante.modules.temporal.course_plan import LoadLimit, Neighborhood, Sitting
+
+    start = grant.target.slots[0].start
+    slots = tuple(Window(start + i * 7 * DAY, start + i * 7 * DAY + 60 * MIN) for i in range(3))
+    frozen = tuple(
+        Sitting(i, slots[i].start, slots[i].start + 5 * MIN, slots[i].start + duration * MIN)
+        for i, duration in ((1, 35), (2, 25))
+    )
+    current = replace(
+        grant,
+        neighborhood=Neighborhood(frozen=frozen),
+        target=replace(
+            grant.target,
+            slots=slots,
+            minimum=10,
+            maximum=50,
+            preparation=5,
+            limits=(LoadLimit(frozenset({0, 1}), 60, 60), LoadLimit(frozenset({0}), 50, 45)),
+        ),
+    )
+    expanded = await simulate(s.factory, s.ctx, live, seconds=3)
+    assert expanded
+    assert expanded.proposal.restricted_to == Neighborhood(frozen=(frozen[1],))
+    assert expanded.proposal.witness
+    assert expanded.proposal.witness.active == 80
+    assert expanded.proposal.witness.sittings[-1] == frozen[1]
+    assert not expanded.proposal.proven
+    seq = iter((grant, replace(grant, mode="additional")))
+
+    async def switched() -> SimulationGrant:
+        return next(seq)
+
+    assert await simulate(s.factory, s.ctx, switched, seconds=3) is None
+    calls = 0
+
+    async def corrected() -> SimulationGrant:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            await session.write_editor(
+                self_person_ref=s.ctx.self_person_ref,
+                operation_id="m:dose-correction",
+                activity_ref=ref,
+                planned_schedule_ref=None,
+                session_ref=attempt.session_ref,
+                expected_material_state_ref=attempt.timing_material_state_ref,
+                started_at=START,
+                ended_at=START + 55 * MIN,
+                pause_ranges=[],
+            )
+        return replace(grant, mode="additional")
+
+    unchanged = await simulate(s.factory, s.ctx, corrected, seconds=3)
+    assert unchanged
+    assert unchanged.reopened
+    assert unchanged.proposal.witness
+    assert unchanged.proposal.witness.active == 120
+    assert calls == 3

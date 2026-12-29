@@ -6,6 +6,7 @@ This is a read-only finite model. A solver outcome never authorizes adoption.
 from bisect import bisect_left
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
+from itertools import chain
 from math import ulp
 from time import monotonic
 from typing import Literal
@@ -35,10 +36,11 @@ class Fixed:
 
 @dataclass(frozen=True, slots=True)
 class LoadLimit:
-    """One active-minute ceiling over the supplied slots, even across weeks."""
+    """Bounds on residual active work in a group of slots, even across weeks."""
 
     slots: frozenset[int]
     maximum: int
+    minimum: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +96,9 @@ class Problem:
             if (
                 not cap.slots
                 or type(cap.maximum) is not int
-                or cap.maximum < 0
+                or type(cap.minimum) is not int
+                or not isinstance(cap.slots, frozenset)
+                or not 0 <= cap.minimum <= cap.maximum
                 or any(type(i) is not int or not 0 <= i < len(self.slots) for i in cap.slots)
             ):
                 raise ValueError("invalid load limit")
@@ -168,6 +172,61 @@ def capacity(problem: Problem) -> Capacity:
 
 
 @dataclass(frozen=True, slots=True)
+class Horizon:
+    """Necessary conditions for a single method. Never a placement witness."""
+
+    upper: int
+    # For each group, bound active minutes inside and outside it separately.
+    groups: tuple[tuple[int, int], ...]
+    inconsistent: bool
+
+
+def horizon(problem: Problem, *, deadline: float | None = None) -> Horizon:
+    """Aggregate across civil dates without treating duplicate slots as extra days.
+
+    A required minimum in S must be attainable within S. At most the
+    authorized maximum plus capacity outside S can contribute globally.
+    Taking a minimum across cuts does not double-subtract overlapping limits.
+    """
+    zone = ZoneInfo(problem.zone)
+    fixed = {s.sitting.start.astimezone(zone).date(): s.sitting for s in problem.fixed}
+    available = []
+    for i, slot in enumerate(problem.slots):
+        if i in problem.prohibited:
+            continue
+        day = slot.start.astimezone(zone).date()
+        if pin := fixed.get(day):
+            if pin.slot != i:
+                continue
+            minutes = (pin.end - pin.active_at) // MINUTE
+        else:
+            minutes = min(problem.maximum, (slot.end - slot.start) // MINUTE - problem.preparation)
+        if minutes >= problem.minimum:
+            available.append((i, day, minutes))
+
+    def bound(members: frozenset[int] | None, inside: bool = True) -> int:
+        best: dict[date, int] = {}
+        for index, day, value in available:
+            if members is None or (index in members) == inside:
+                best[day] = max(best.get(day, 0), value)
+        return sum(sorted(best.values(), reverse=True)[: problem.exact_count])
+
+    upper = bound(None)
+    inconsistent = False
+    groups = []
+    for limit in problem.limits:
+        if deadline is not None and monotonic() >= deadline:
+            raise TimeoutError
+        upto = bound(limit.slots)
+        outside = bound(limit.slots, False)
+        groups.append((upto, outside))
+        upper = min(upper, limit.maximum + outside)
+        if upto < limit.minimum or problem.total < limit.minimum:
+            inconsistent = True
+    return Horizon(upper, tuple(groups), inconsistent or upper < problem.total)
+
+
+@dataclass(frozen=True, slots=True)
 class Witness:
     problem: Problem
     sittings: tuple[Sitting, ...]
@@ -183,6 +242,7 @@ class Result:
     proven: tuple[str, ...] = ()
     first_verified_seconds: float | None = field(default=None, compare=False)
     excluded_days: frozenset[frozenset[date]] = frozenset()
+    restricted_to: Neighborhood | None = None
 
 
 def verify(problem: Problem, rows: tuple[Sitting, ...]) -> Witness:
@@ -220,7 +280,10 @@ def verify(problem: Problem, rows: tuple[Sitting, ...]) -> Witness:
     if any(by_slot.get(h.sitting.slot) != h.sitting for h in problem.fixed):
         raise ValueError("fixed sitting changed")
     for cap in problem.limits:
-        if sum((s.end - s.active_at) // MINUTE for s in rows if s.slot in cap.slots) > cap.maximum:
+        actual = sum((s.end - s.active_at) // MINUTE for s in rows if s.slot in cap.slots)
+        if actual < cap.minimum:
+            raise ValueError("missing required active work")
+        if actual > cap.maximum:
             raise ValueError("shared load exceeded")
     if active != problem.total or (
         problem.exact_count is not None and len(rows) != problem.exact_count
@@ -267,20 +330,92 @@ class Repair:
     neighborhood: Neighborhood
     local: Result
     joint: Result | None
+    expansions: tuple[Result, ...] = ()
 
     @property
     def result(self) -> Result:
-        return self.joint or self.local
+        return self.joint or (self.expansions[-1] if self.expansions else self.local)
+
+
+def _expand(
+    problem: Problem, initial: Neighborhood, *, deadline: float | None = None
+) -> tuple[Neighborhood, ...]:
+    """Release connected layers of temporary pins. A grid is a different
+    restriction: remove it in the joint pass, never treat it as a new calendar.
+    """
+    if len(initial.frozen) < 2:
+        return ()
+    zone = ZoneInfo(problem.zone)
+    by_day: dict[date, set[int]] = {}
+    for i, slot in enumerate(problem.slots):
+        by_day.setdefault(slot.start.astimezone(zone).date(), set()).add(i)
+    links = [set[int]() for _ in problem.slots]
+    for group in chain(by_day.values(), (limit.slots for limit in problem.limits)):
+        if deadline is not None and monotonic() >= deadline:
+            return ()
+        for i in group:
+            links[i].update(group)
+    frozen = {row.slot for row in initial.frozen}
+    open_slots = set(range(len(links))) - frozen - problem.prohibited
+    steps = []
+    while frozen:
+        release = {neighbor for i in open_slots for neighbor in links[i]} & frozen
+        if not release or release == frozen:
+            break
+        frozen.difference_update(release)
+        open_slots = release
+        steps.append(replace(initial, frozen=tuple(s for s in initial.frozen if s.slot in frozen)))
+    return tuple(steps)
+
+
+def verified_return(problem: Problem, candidate: Result, initial: Neighborhood | None) -> bool:
+    """Check a primary simulation at the consuming boundary, not a variant."""
+    witness = candidate.witness
+    scope = candidate.restricted_to
+    if (
+        candidate.status not in ("feasible", "optimal")
+        or witness is None
+        or candidate.excluded_days
+        or witness.problem != problem
+        or candidate.proven not in ((), ("peak",), ("peak", "sittings"))
+        or (candidate.status == "optimal") != (len(candidate.proven) == 2)
+        or (candidate.proven and (not problem.complete or scope is not None))
+    ):
+        return False
+    try:
+        if verify(problem, witness.sittings) != witness:
+            return False
+        if scope is not None:
+            if initial is None or (scope != initial and scope not in _expand(problem, initial)):
+                return False
+            pins = _pins(problem, scope.frozen)
+            if any(row not in witness.sittings for row in pins.values()):
+                return False
+            if scope.starts is not None and any(
+                s.slot not in pins and s.start not in scope.starts for s in witness.sittings
+            ):
+                return False
+    except ValueError:
+        return False
+    return True
 
 
 def repair(problem: Problem, neighborhood: Neighborhood, *, seconds: float) -> Repair:
     """Seek feasibility, relaxing only temporary restrictions within one deadline."""
     deadline = _deadline(seconds)
     local = _search(problem, deadline, local=neighborhood)
-    joint = None
-    if local.status == "unknown" and monotonic() < deadline.end:
-        joint = _search(problem, deadline)
-    return Repair(neighborhood, local, joint)
+    if local.status != "unknown" or monotonic() >= deadline.end:
+        return Repair(neighborhood, local, None)
+    expanded: list[Result] = []
+    for step in _expand(problem, neighborhood, deadline=deadline.end):
+        if monotonic() >= deadline.end:
+            return Repair(neighborhood, local, None, tuple(expanded))
+        outcome = _search(problem, deadline, local=step)
+        expanded.append(outcome)
+        if outcome.status != "unknown":
+            return Repair(neighborhood, local, None, tuple(expanded))
+    joint = _search(problem, deadline) if monotonic() < deadline.end else None
+    return Repair(neighborhood, local, joint, tuple(expanded))
 
 
 @dataclass(frozen=True, slots=True)
@@ -311,8 +446,19 @@ def _search(
         grid = sorted(set(local.starts))
     if monotonic() >= deadline.end:
         return Result("unknown")
-    if local is None and capacity(problem).impossible:
-        return Result("impossible")
+    if local is None and problem.complete:
+        try:
+            insufficient = (
+                horizon(problem, deadline=deadline.end).inconsistent
+                if problem.fixed or problem.limits
+                else capacity(problem).impossible
+            )
+        except TimeoutError:
+            return Result("unknown")
+        if monotonic() >= deadline.end:
+            return Result("unknown")
+        if insufficient:
+            return Result("impossible")
     complete = problem.complete and local is None
     starts = []
     m = cp.CpModel()
@@ -351,7 +497,13 @@ def _search(
     for group in days.values():
         m.add_at_most_one(group)
     for cap in problem.limits:
-        m.add(sum(values[i] for i in sorted(cap.slots)) <= min(cap.maximum, problem.total))
+        if monotonic() >= deadline.end:
+            return Result("unknown")
+        if cap.minimum > problem.total:
+            return Result("impossible" if complete else "unknown")
+        m.add_linear_constraint(
+            sum(values[i] for i in sorted(cap.slots)), cap.minimum, min(cap.maximum, problem.total)
+        )
     for dates in exclude:
         # Either skip a previously used date or choose a new one.
         m.add(
@@ -413,7 +565,9 @@ def _search(
         if first_verified is None:
             first_verified = verified_at - deadline.start
         if local is not None:
-            return Result("feasible", witness, first_verified_seconds=first_verified)
+            return Result(
+                "feasible", witness, first_verified_seconds=first_verified, restricted_to=local
+            )
         cost = witness.peak if label == "peak" else len(rows)
         if (
             status != cp.OPTIMAL

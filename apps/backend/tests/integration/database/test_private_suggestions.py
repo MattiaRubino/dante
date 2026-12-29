@@ -1230,3 +1230,122 @@ async def test_visit_after_three_days_only_sees_current_identified_opportunities
     assert await source.panel.unread() == 0
     async with s.factory.begin() as db:
         assert await get(db, s.fence.owner, "PANEL", expired.opportunity.key) is None
+
+
+async def test_conflicting_constraint_aliases_withhold_publication_in_either_order(
+    source: Source,
+) -> None:
+    from dante.modules.temporal.course_plan import Fixed, LoadLimit, Sitting
+
+    s = source.scene
+    svc = source.service()
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    first, second = source.pages
+    base = source.course
+    problem = base.problem
+    slot = problem.slots[0]
+    hold = Fixed(Sitting(0, slot.start, slot.start + 10 * MIN, slot.end), "protected")
+    for revised in (
+        replace(problem, limits=(LoadLimit(frozenset({0, 1}), 119),)),
+        replace(problem, fixed=(hold,)),
+        replace(problem, calendar=uuid7()),
+        replace(problem, revision=uuid7()),
+        replace(problem, complete=False),
+    ):
+        other = replace(base, problem=revised, cause_ref=uuid7())
+        for a, b in ((base, other), (other, base)):
+            for grouped in (False, True):
+                source.pages[first] = Snapshot(first, (a, b) if grouped else (a,))
+                source.pages[second] = Snapshot(second, () if grouped else (b,))
+                assert not (await svc.visit(source.panel)).cards
+    async with s.factory.begin() as db:
+        assert not await get(db, s.fence.owner, "PANEL", base.opportunity.key)
+    assert not svc.source.counts[Signal.PUBLISHED]
+    source.pages[first] = Snapshot(first, (base,))
+    source.pages[second] = Snapshot(second, (replace(base, cause_ref=uuid7()),))
+    (card,) = (await svc.visit(source.panel)).cards
+    assert card.windows == problem.slots
+    assert svc.source.counts[Signal.PUBLISHED] == 1
+    assert await source.panel.unread() == 0
+
+
+@pytest.mark.parametrize("phase", ["queue", "solve"])
+async def test_whole_batch_deadline_includes_queue_and_late_verification(
+    source: Source, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    import threading
+
+    from dante.modules.watches import opportunities
+
+    calling_thread = threading.current_thread()
+
+    clock = 0.0
+    count = 0
+    original = opportunities.prepare
+
+    def now() -> float:
+        nonlocal clock
+        if phase == "queue" and clock == 0 and threading.current_thread() is not calling_thread:
+            clock = 1.0
+        return clock
+
+    def slow(row: Candidate, seconds: float) -> Proof | None:
+        nonlocal clock, count
+        count += 1
+        assert seconds == 0.5
+        result = original(row, seconds)
+        clock = 1.0
+        return result
+
+    svc = source.service()
+    owner = source.scene.fence.owner
+    items = (source.course, replace(source.course, target=uuid7()))
+    with monkeypatch.context() as patch:
+        patch.setattr(opportunities, "monotonic", now)
+        patch.setattr(opportunities, "prepare", slow)
+        assert not await svc.source.compute(owner, items, source.policy)
+        assert count == (0 if phase == "queue" else 1)
+    assert len(await svc.source.compute(owner, items, source.policy)) == 2
+
+
+async def test_two_catalogs_and_an_independent_surface_share_one_logical_interruption(
+    source: Source,
+) -> None:
+    # Only the internal reservation seam is exercised. No avatar or transport.
+    svc = source.service()
+    s = source.scene
+    panel = source.panel
+    await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    async with s.factory.begin() as db:
+        topic = await get(db, panel.owner, "TOPIC", COURSES)
+        assert topic
+        version = topic.version_ref
+    limits = Limits(uuid7(), COURSES, 60 * MIN, MIN, 5, 5)
+    item = source.course.opportunity
+    views = (
+        item,
+        replace(item, cause_ref=uuid7()),
+        replace(item, cause_ref=uuid7(), origin=Origin.REVIEW),
+    )
+    assert {v.key for v in views} == {item.key}
+
+    async def request(index: int) -> Route:
+        candidate = views[index]
+        grant = Permission(limits, version, candidate, True)
+        return (await reserve(source.panel, candidate, lambda: grant)).route
+
+    actions = await asyncio.gather(*(request(i) for i in range(len(views))))
+    assert actions.count(Route.INTERRUPT) == 1
+    assert actions.count(Route.DROP) == 2
+    async with s.factory.begin() as db:
+        slot = await get(db, panel.owner, "SLOT", item.key)
+        assert slot
+        revision = slot.version_ref
+    await reconcile(panel, item.key, revision, "UNKNOWN")
+    for i in reversed(range(len(views))):
+        assert await request(i) is Route.DROP
+    (card,) = (await svc.visit(panel)).cards
+    assert card.ref == item.key
+    assert not await panel.unread()
+    assert svc.source.counts[Signal.PUBLISHED] == 1
+    assert (await source.service().visit(source.panel)).cards == (card,)

@@ -47,8 +47,16 @@ def _cost(w: ws.Week, candidate: ws.Option) -> tuple[int, ...]:
     )
 
 
-def _trial(w: ws.Week, passes: tuple[frozenset[int], ...], complete: bool, seconds: float) -> Trial:
-    begin = monotonic()
+def _trial(
+    w: ws.Week,
+    passes: tuple[frozenset[int], ...],
+    complete: bool,
+    seconds: float,
+    *,
+    begin: float | None = None,
+) -> Trial:
+    if begin is None:
+        begin = monotonic()
     deadline = begin + seconds
     checked = []
     best = None
@@ -130,3 +138,69 @@ def compare_repairs(
         _trial(w, (*neighborhoods, full), complete, seconds),
         _trial(w, (full,), complete, seconds),
     )
+
+
+def _frontiers(w: ws.Week, changed: frozenset[int]) -> tuple[frozenset[int], ...]:
+    """Grow the affected region one edge at a time. This graph controls only
+    search order, never feasibility, permission or a proof of independence.
+    """
+    if (
+        not isinstance(changed, frozenset)
+        or not changed
+        or any(type(i) is not int or not 0 <= i < len(w.jobs) for i in changed)
+    ):
+        raise ValueError("Invalid change set")
+    # Include the released day as well as possible destinations. Even
+    # non-overlapping jobs share daily peak, rest and free-day constraints.
+    days = []
+    for job in w.jobs:
+        eligible = {
+            d
+            for d, day in enumerate(w.days)
+            if (job.allowed is None or d in job.allowed)
+            and max(day.window[0], job.only[0]) + job.duration <= min(day.window[1], job.only[1])
+        }
+        if job.original is not None:
+            eligible.add(job.original // ws.DAY)
+        days.append(eligible)
+    neighbors = [set[int]() for _ in w.jobs]
+    for i, job in enumerate(w.jobs):
+        for j in range(i):
+            other = w.jobs[j]
+            if (
+                job.after == j
+                or days[i] & days[j]
+                or w.route is not None
+                or (job.priority is not None and job.priority == other.priority)
+                or (
+                    job.recovery
+                    and job.recovery == other.recovery
+                    and any(abs(a - b) <= 1 for a in days[i] for b in days[j])
+                )
+                or any(r.demand[i] and r.demand[j] for r in w.resources)
+            ):
+                neighbors[i].add(j)
+                neighbors[j].add(i)
+    active = set(changed)
+    frontier = set(changed)
+    original = {i for i, job in enumerate(w.jobs) if job.original is not None}
+    passes: list[frozenset[int]] = []
+    while frontier:
+        frozen = frozenset(original - active)
+        if not frozen:
+            break
+        if not passes or passes[-1] != frozen:
+            passes.append(frozen)
+        frontier = {j for i in frontier for j in neighbors[i]} - active
+        active.update(frontier)
+    # The global objective can still couple otherwise disconnected components.
+    return (*passes, frozenset())
+
+
+def repair_changed(w: ws.Week, changed: frozenset[int], *, complete: bool, seconds: float) -> Trial:
+    """One budget covers validation, graph construction, expansion and final proof."""
+    begin = monotonic()
+    if type(complete) is not bool or isinstance(seconds, bool) or not 0 < seconds <= 3:
+        raise ValueError("Invalid repair budget")
+    ws.validate(w)
+    return _trial(w, _frontiers(w, changed), complete, seconds, begin=begin)

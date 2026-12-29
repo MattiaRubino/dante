@@ -644,3 +644,135 @@ def test_method_revision_controls_all_feasible_sittings(
                 replace(pair, coherent=True, readings=readings).bind(p, "simulate_only", now)
                 is None
             )
+
+
+def test_aggregate_cuts_never_remove_a_feasible_distribution_across_weeks() -> None:
+    from itertools import product
+
+    # Two alternatives on the first date, followed by two weekly milestones.
+    at = problem().slots[1].start
+    slots = tuple(
+        Window(at + offset * MIN, at + (offset + 5) * MIN)
+        for offset in (0, 15, 7 * 1440, 14 * 1440)
+    )
+    p = replace(problem(), slots=slots, prohibited=frozenset(), minimum=2, maximum=4, preparation=1)
+    fixed = split.Sitting(1, slots[1].start, slots[1].start + MIN, slots[1].start + 3 * MIN)
+    for total, required, allowed, pin in product(range(2, 14), (0, 3, 7), (4, 7), (False, True)):
+        limits = (
+            split.LoadLimit(frozenset({0, 1, 2}), 8, required),
+            split.LoadLimit(frozenset({2, 3}), allowed),
+        )
+        work = replace(
+            p, total=total, limits=limits, fixed=(split.Fixed(fixed, "owner"),) if pin else ()
+        )
+        candidates = [
+            values
+            for values in product((0, 2, 3, 4), repeat=4)
+            if sum(values) == total
+            and (not pin or values[1] == 2)
+            and not (values[0] and values[1])
+            and required <= sum(values[:3]) <= 8
+            and sum(values[2:]) <= allowed
+        ]
+        cut = split.horizon(work)
+        result = solve(work, seconds=1)
+        if candidates:
+            assert not cut.inconsistent
+            assert cut.upper >= total
+            assert result.witness
+            assert result.status == "optimal"
+            assert result.witness.peak == min(map(max, candidates))
+            assert result.witness == verify(work, result.witness.sittings)
+        else:
+            assert result.status == "impossible"
+            assert solve(replace(work, complete=False), seconds=1).status == "unknown"
+    # Enough minutes in aggregate, but the daily minimum rules out one minute.
+    granular = replace(p, total=1)
+    assert not split.horizon(granular).inconsistent
+    assert solve(granular, seconds=1).status == "impossible"
+    with pytest.raises(ValueError, match="load limit"):
+        replace(p, limits=(split.LoadLimit(frozenset({0}), 1, 2),))
+
+
+def test_required_active_work_cannot_be_replaced_by_preparation_or_later_work() -> None:
+    p = replace(problem(), total=60, exact_count=1)
+    one = solve(p, seconds=1)
+    assert one.witness
+    first = one.witness.sittings[0]
+    assert first.slot == 1
+    deadline = replace(p, limits=(split.LoadLimit(frozenset({1}), 70, 61),))
+    with pytest.raises(ValueError, match="missing required"):
+        verify(deadline, (first,))
+    assert solve(deadline, seconds=1).status == "impossible"
+    # A shifted milestone forces a real change, even at the same dose and peak.
+    other = replace(
+        problem(),
+        prohibited=frozenset(),
+        exact_count=1,
+        total=60,
+        limits=(split.LoadLimit(frozenset({0}), 60, 60),),
+    )
+    candidate = split.repair(other, split.Neighborhood(frozen=(first,)), seconds=1)
+    assert candidate.local.status == "unknown"
+    assert candidate.result.witness
+    assert candidate.result.witness.sittings[0].slot == 0
+
+
+def test_repair_expands_across_milestones_without_breaking_remaining_pins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = problem()
+    slots = tuple(
+        Window(
+            base.slots[1].start + timedelta(days=7 * i), base.slots[1].end + timedelta(days=7 * i)
+        )
+        for i in range(3)
+    )
+    plan = replace(
+        base,
+        slots=slots,
+        prohibited=frozenset(),
+        minimum=10,
+        maximum=50,
+        total=80,
+        preparation=5,
+        limits=(
+            split.LoadLimit(frozenset({0, 1}), 60, 60),
+            split.LoadLimit(frozenset({0}), 50, 45),
+        ),
+    )
+    a = split.Sitting(1, slots[1].start, slots[1].start + 5 * MIN, slots[1].start + 35 * MIN)
+    b = split.Sitting(2, slots[2].start + MIN, slots[2].start + 6 * MIN, slots[2].start + 26 * MIN)
+    initial = split.Neighborhood(frozen=(a, b))
+    run = split.repair(plan, initial, seconds=1)
+    assert run.local.status == "unknown"
+    assert run.joint is None
+    (step,) = run.expansions
+    assert step.restricted_to == split.Neighborhood(frozen=(b,))
+    assert step.witness
+    assert step.witness.sittings[-1] == b
+    assert a not in step.witness.sittings
+    assert not step.proven
+    assert split.verified_return(plan, step, initial)
+    assert not split.verified_return(plan, step, None)
+    assert not split.verified_return(replace(plan, revision=uuid7()), step, initial)
+    for wrong in (
+        replace(step, proven=("peak",)),
+        replace(step, status="impossible"),
+        replace(step, restricted_to=initial),
+        replace(step, restricted_to=split.Neighborhood(starts=())),
+        replace(step, excluded_days=frozenset({frozenset()})),
+        replace(step, witness=replace(step.witness, active=90)),
+    ):
+        assert not split.verified_return(plan, wrong, initial)
+    # A true protection on the connected day cannot be dropped during expansion.
+    protected = replace(plan, fixed=(split.Fixed(a, "protected"),))
+    assert (
+        split.repair(protected, split.Neighborhood(frozen=(b,)), seconds=1).result.status
+        == "impossible"
+    )
+
+    # Expiry while aggregating an otherwise contradictory model is inconclusive.
+    clock = iter((0.0, 0.0, 1.0))
+    monkeypatch.setattr(split, "monotonic", lambda: next(clock))
+    assert solve(protected, seconds=1).status == "unknown"

@@ -475,3 +475,59 @@ def test_deadline_inside_transfer_compilation_discards_partial_model(
         ws.prove_bound(w, ws.audit(w, (10, 15)), claim="unique", complete=True, seconds=1).status
         == "unknown"
     )
+
+
+def test_changed_job_reopens_only_linked_layers_before_global_proof() -> None:
+    from dante.modules.temporal.week_repair import repair_changed
+
+    days = (ws.Day((480, 600)),) * 5
+    jobs = (
+        ws.Job(30, original=480, allowed=(0,)),
+        ws.Job(30, original=1920, allowed=(1,), after=0),
+        ws.Job(30, original=3360, allowed=(2,)),
+        ws.Job(30, original=4800, allowed=(3,)),
+        ws.Job(30, original=6240, allowed=(4,)),
+        ws.Job(30, only=(480, 510), allowed=(0,)),
+    )
+    resources = (Resource("place", 1, (0, 1, 1, 0, 0, 0)),)
+    plan = ws.Week(days, jobs, resources=resources)
+    seed = frozenset({5})
+    trial = repair_changed(plan, seed, complete=True, seconds=1)
+    assert trial.explored == tuple(
+        map(frozenset, ((0, 1, 2, 3, 4), (1, 2, 3, 4), (2, 3, 4), (3, 4), ()))
+    )
+    assert trial.option == ws.audit(plan, (510, 1920, 3360, 4800, 6240, 480))
+    assert trial.status == "optimal"
+    partial = repair_changed(plan, seed, complete=False, seconds=1)
+    assert partial.status == "feasible"
+    assert not partial.proven
+    disconnected = repair_changed(replace(plan, resources=()), seed, complete=True, seconds=1)
+    assert disconnected.explored == (*trial.explored[:3], frozenset())
+    assert disconnected.option == trial.option
+    changed = replace(plan, route=itinerary(("A",) * 6, ()))
+    assert repair_changed(changed, seed, complete=True, seconds=1).explored == (
+        trial.explored[0],
+        frozenset(),
+    )
+    for bad in (frozenset(), frozenset({-1}), frozenset({6})):
+        with pytest.raises(ValueError, match="change set"):
+            repair_changed(plan, bad, complete=True, seconds=1)
+
+
+def test_dependency_expansion_obeys_recovery_and_never_relaxes_real_constraints() -> None:
+    from dante.modules.temporal.week_repair import repair_changed
+
+    days = (ws.Day((0, 60)),) * 4
+    first = ws.Job(30, original=0, allowed=(0,), recovery="team")
+    second = ws.Job(30, original=1440, allowed=(1, 2), recovery="team")
+    last = ws.Job(30, original=4320, allowed=(3,))
+    w = ws.Week(days, (first, second, last))
+    result = repair_changed(w, frozenset({0}), complete=True, seconds=1)
+    assert result.explored == (frozenset({1, 2}), frozenset({2}), frozenset())
+    assert result.option == ws.audit(w, (0, 2880, 4320))
+    fixed = replace(w, jobs=(first, replace(second, allowed=(1,)), last))
+    assert repair_changed(fixed, frozenset({0}), complete=True, seconds=1).status == "impossible"
+    assert repair_changed(fixed, frozenset({0}), complete=False, seconds=1).status == "unknown"
+    late = repair_changed(w, frozenset({0}), complete=True, seconds=1e-10)
+    assert late.status == "unknown"
+    assert not late.explored

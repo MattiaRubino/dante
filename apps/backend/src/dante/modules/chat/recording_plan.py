@@ -25,7 +25,14 @@ from dante.modules.intelligence.application.turn_graph import (
     RevisionState,
     State,
 )
-from dante.modules.temporal.course_plan import Neighborhood, Problem, Result, repair, solve, verify
+from dante.modules.temporal.course_plan import (
+    Neighborhood,
+    Problem,
+    Result,
+    repair,
+    solve,
+    verified_return,
+)
 
 from .access import private_read
 from .adaptation import Description, RecordingGrant, describe_recordings
@@ -45,12 +52,15 @@ class SimulationGrant:
     method_evidence: MethodEvidence | None = None
     selection: ProgramRequest | None = None
     program: UUID | None = None
+    # Existing issuers certify a total, never an interpretation of raw text.
+    mode: Literal["total", "additional", "unspecified"] = "total"
 
     def __post_init__(self) -> None:
         cohort = self.recordings.request.cohort
         if (
             not isinstance(self.decision, UUID)
             or not isinstance(self.algorithm, UUID)
+            or self.mode not in ("total", "additional", "unspecified")
             or self.decision == self.recordings.decision
             or self.target.owner != cohort.subject
             or self.target.method != cohort.method
@@ -67,7 +77,14 @@ class Simulation:
     kind: Literal["simulation"] = field(default="simulation", init=False)
 
 
-def _problem(grant: SimulationGrant, view: Description) -> Problem | None:
+@dataclass(frozen=True, slots=True, repr=False)
+class DoseQuestion:
+    """Ask the issuer for total vs additional. Carries no personal measurements."""
+
+    decision: UUID
+
+
+def _problem(grant: SimulationGrant, view: Description) -> Problem | DoseQuestion | None:
     """Only proven active minutes reduce an exact target. Never round a dose."""
     sample = view.result
     proof = view.request.population
@@ -80,19 +97,24 @@ def _problem(grant: SimulationGrant, view: Description) -> Problem | None:
         or sample.excluded
         or sample.interrupted
         or sample.active.denominator != 1
-        or sample.active >= grant.target.total
+        or sample.active < 0
     ):
         return None
+    if grant.mode == "unspecified" and sample.active:
+        return DoseQuestion(grant.decision)
     remaining = Bounds(sample.active, sample.active).remaining(
-        Fraction(grant.target.total), additional=False
+        Fraction(grant.target.total), additional=grant.mode == "additional"
     )
+    if remaining.low == 0:
+        return None
     # Bind the derived problem to the authorized goal, calendar, method,
     # inventory, recording revisions and generation, even for an equal dose.
     revision = uuid5(
         grant.decision,
         repr(
             (
-                "active-residual/v1",
+                "active-dose/v2",
+                grant.mode,
                 (
                     grant.program,
                     grant.selection.work,
@@ -269,7 +291,8 @@ async def recompute_month(
                 replace(grant.target, revision=revision, total=grant.target.total - active),
             )
 
-    return await _run(factory, current, seconds)
+    result = await _run(factory, current, seconds)
+    return result if isinstance(result, Simulation) else None
 
 
 async def simulate(
@@ -279,6 +302,18 @@ async def simulate(
     *,
     seconds: float,
 ) -> Simulation | None:
+    """A proposal-only caller cannot resolve a question on the user's behalf."""
+    decision = await decide_simulation(factory, ctx, authorize, seconds=seconds)
+    return decision if isinstance(decision, Simulation) else None
+
+
+async def decide_simulation(
+    factory: async_sessionmaker[AsyncSession],
+    ctx: DanteContext,
+    authorize: Callable[[], Awaitable[SimulationGrant | None]],
+    *,
+    seconds: float,
+) -> Simulation | DoseQuestion | None:
     """Refresh superseded work only under the same live simulation decision.
 
     Owner reads end before CP-SAT starts. A changed grant terminates the work.
@@ -287,7 +322,7 @@ async def simulate(
 
     async def current(
         db: AsyncSession, original: SimulationGrant | None, deadline: float
-    ) -> tuple[SimulationGrant, datetime, Problem] | None:
+    ) -> tuple[SimulationGrant, datetime, Problem | DoseQuestion] | None:
         grant = await authorize()
         if (
             not isinstance(grant, SimulationGrant)
@@ -318,15 +353,18 @@ async def simulate(
 
 async def _run[G: (MonthlyGoal, SimulationGrant)](
     factory: async_sessionmaker[AsyncSession],
-    read: Callable[[AsyncSession, G | None, float], Awaitable[tuple[G, datetime, Problem] | None]],
+    read: Callable[
+        [AsyncSession, G | None, float],
+        Awaitable[tuple[G, datetime, Problem | DoseQuestion] | None],
+    ],
     seconds: float,
-) -> Simulation | None:
+) -> Simulation | DoseQuestion | None:
     if isinstance(seconds, bool) or not 0 < seconds <= 3:
         raise ValueError("invalid simulation budget")
     deadline = monotonic() + seconds
     original = None
     previous_read = None
-    pending: Problem | None = None
+    pending: Problem | DoseQuestion | None = None
     candidate: Result | None = None
     reopened = False
     while monotonic() < deadline:
@@ -340,11 +378,16 @@ async def _run[G: (MonthlyGoal, SimulationGrant)](
                     return None
                 original = grant
                 previous_read = as_of
+                if isinstance(current, DoseQuestion):
+                    if pending == current:
+                        return current
+                    pending = current
+                    candidate = None
+                    continue
                 if current == pending and candidate is not None:
-                    witness = candidate.witness
+                    restriction = grant.neighborhood if isinstance(grant, SimulationGrant) else None
                     if (
-                        witness is None
-                        or verify(current, witness.sittings) != witness
+                        not verified_return(current, candidate, restriction)
                         or monotonic() >= deadline
                     ):
                         return None

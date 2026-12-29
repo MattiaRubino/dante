@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from functools import cached_property
+from time import monotonic
 from uuid import UUID, uuid5
 
 from dante.modules.chat.plan_method import MethodEvidence
@@ -105,6 +106,7 @@ class Catalog:
         if (
             self.until.utcoffset() is None
             or (self.memory_generation is not None and self.memory_generation < 1)
+            or type(self.seconds) is bool
             or not 0 < self.seconds <= 3
             or not 1 <= self.per_source <= self.batch <= 32
             or len(self.sources) > 32
@@ -172,6 +174,16 @@ def prepare(record: Candidate, seconds: float) -> Proof | None:
     return verify(record.problem, result.witness.sittings)
 
 
+def _prepare_before(row: Candidate, budget: float, deadline: float) -> Proof | None:
+    # Executor queue time is charged to the same decision. Do not start a
+    # search after expiry and do not deliver a late verification.
+    remaining = min(budget, deadline - monotonic())
+    if remaining <= 0:
+        return None
+    proof = prepare(row, remaining)
+    return proof if monotonic() < deadline else None
+
+
 @dataclass(slots=True)
 class Coordinator:
     """Host port. Both callbacks read immutable local snapshots without network I/O."""
@@ -213,13 +225,15 @@ class Coordinator:
         batch = []
         # A method is resolved only within this snapshot. Never let a bare alias,
         # missing note or different adoption win by discovery order.
-        bindings: dict[UUID, UUID | None] = {}
+        # Aliases must attest the same effective problem. Presentation identity
+        # deliberately omits technical revisions and cannot authorize planning.
+        bindings: dict[UUID, tuple[Problem, bool]] = {}
         disputed: set[UUID] = set()
         resolved: dict[int, Course | None] = {}
         for page in pages:
             source = page.source
             unique: dict[tuple[UUID, UUID], Candidate] = {}
-            local: dict[UUID, UUID | None] = {}
+            local: dict[UUID, tuple[Problem, bool]] = {}
             blocked: set[UUID] = set()
             for record in page.records:
                 if (
@@ -243,7 +257,7 @@ class Coordinator:
                     continue
                 if isinstance(record, Course):
                     target = record.opportunity.key
-                    binding = None
+                    adopted = record.method_evidence is not None
                     if record.method_evidence is not None:
                         identity = id(record)
                         if identity not in resolved:
@@ -261,7 +275,7 @@ class Coordinator:
                             self.counts[Signal.BLOCKED] += 1
                             continue
                         record = bound
-                        binding = bound.problem.revision
+                    binding = record.problem, adopted
                     if local.setdefault(target, binding) != binding:
                         blocked.add(target)
                 if not _renderable(record):
@@ -308,8 +322,15 @@ class Coordinator:
         self._running.add(owner)
         try:
             results = []
+            deadline = monotonic() + policy.seconds
             for row in rows:
-                proof = await asyncio.to_thread(prepare, row, policy.seconds / len(rows))
+                if monotonic() >= deadline:
+                    return ()
+                proof = await asyncio.to_thread(
+                    _prepare_before, row, policy.seconds / len(rows), deadline
+                )
+                if monotonic() >= deadline:
+                    return ()
                 if proof:
                     results.append((row, proof))
             return tuple(results)
