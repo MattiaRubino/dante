@@ -4,6 +4,8 @@
 
 **Decisione tecnica per il progetto.** Nel monolite PostgreSQL è sufficiente un commit locale quando i proprietari compongono le operazioni nella stessa sessione. Se una conseguenza differibile deve sopravvivere al commit, il proprietario che conclude la prima scrittura registra contestualmente il lavoro da svolgere. Per H05 il pannello è locale. Evitare di aggiungere un broker, un secondo motore di workflow o una consegna asincrona per pubblicare la card in quel caso.
 
+**[Evento dopo il commit](../../../workstreams/44-implementation-plan/registro.md#quote-delega).** Se il servizio configura il controllo locale degli eventi, passano solo i riferimenti dell’incarico e della scheda già pubblicata. Il destinatario rilegge l’origine e la visibilità corrente. Un ritorno alla stessa regola o un passaggio privo di autorizzazione non apre lavoro. Il controllo è facoltativo, senza garanzia di consegna. Perdita dell’evento o riconsegna non cambiano la pubblicazione. Nel profilo attivo l’evento non abilita alcuna azione ulteriore.
+
 <a id="comandi"></a>
 
 ## Ingresso, versione e risposte

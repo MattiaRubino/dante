@@ -238,7 +238,7 @@ WorkContract con UUIDv7, scadenza, relazione e sola lettura. Effetto limitato a 
 
 **Perimetro** — `01–02, C/actions.py, C/change_basis.py`
 
-[Autorità e conseguenze](registro.md#autorita-effetti) · [mandate.py](../../../apps/backend/src/dante/modules/intelligence/application/mandate.py) decide sulle conseguenze private di una singola occorrenza e di un controllo su incarico. La versione, il destinatario e la dipendenza dell’eventuale ricevuta fanno parte della decisione. L’adattatore verifica anche la base completa del proprietario. Una simulazione o un’iniziativa non concede questi diritti. [Prove del contratto](../../../apps/backend/tests/unit/modules/intelligence/test_mandate.py). Per gli altri comandi rimangono i controlli dei singoli proprietari. Mancano deleghe generali con budget per periodo ed esecuzione autonoma su più oggetti.
+[Autorità e conseguenze](registro.md#autorita-effetti) · [mandate.py](../../../apps/backend/src/dante/modules/intelligence/application/mandate.py) decide sulle conseguenze private di una singola occorrenza e di un controllo su incarico. La versione, il destinatario e la dipendenza dell’eventuale ricevuta fanno parte della decisione. L’adattatore verifica anche la base completa del proprietario. Una simulazione o un’iniziativa non concede questi diritti. [Prove del contratto](../../../apps/backend/tests/unit/modules/intelligence/test_mandate.py). Per gli altri comandi rimangono i controlli dei singoli proprietari. [Delega a risultato](registro.md#quote-delega) · [regole](../../../apps/backend/src/dante/modules/intelligence/application/delegation.py) e [registro transazionale](../../../apps/backend/src/dante/modules/integrations/delegation.py) coprono effetti congiunti, quote e segnali espliciti del servizio. La disponibilità del motore non introduce un emittente in Home.
 
 **Intervento** — Distinguere autorità dell’attore, livello A–D, oggetto, finalità, versione, divieti e facoltà residue. Ricontrollare prima del commit, dell’uscita e della presentazione.
 
@@ -809,6 +809,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 ## 25 · Ricevute autonome, epoche e barriera · NEW
 
+[Quote e ripresa](registro.md#quote-delega) · Il registro delle deleghe partecipa al commit locale o alla prenotazione del connettore. La diagnosi su richiesta confronta le ricevute con saldi e appartenenze sotto la barriera del titolare. L’attestazione fuori host rimane aperta.
+
 [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B01](blocchi.md#b01) · [B05](blocchi.md#b05)
 
 **Perimetro** — `C/service.py prior, history.py change, ledger.py, infrastruttura recovery`
@@ -856,6 +858,8 @@ Tracce e protezioni di piattaforma, limiti locali, lock e riserve. Nessun invent
 <a id="g27"></a>
 
 ## 27 · Registro operazioni e controllo dei cicli · NEW
+
+[V32](registro.md#quote-delega) · `watches/runtime.py` passa al worker il canale locale configurato dal servizio. Dopo il commit della scheda, `watches/queue.py` ricostruisce il produttore per ogni consegna. Il ritorno alla stessa regola è rifiutato, senza nuovi lavori o invocazioni.
 
 [Letture private](registro.md#regia-operazioni) · `I/application/private_read.py` classifica nove letture. `C/temporal_gateway.py` ammette cinque operazioni giornaliere. `C/ask.py` consuma soltanto il risultato verificato. Per le modifiche della Timeline vedere [effetti e recupero](registro.md#effetti-agenda).
 
