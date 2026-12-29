@@ -3831,6 +3831,22 @@ def test_fronted_modifiers_keep_the_named_or_referenced_subject_and_source(
                     assert raw[f.start : f.start + len(f.literal)] == f.literal
                 masked = projection.payload("route")
                 assert not any(token in masked for token in (title, when, length, period))
+                segments = json.loads(masked)["segments"]
+                anchors = [
+                    {"segment": s["segment"], "role": piece.role, "quote": s["text"]}
+                    for piece, s in zip(projection.pieces, segments, strict=True)
+                ]
+                claim = {"local": "p", "act": "declare", "kind": "preference"}
+                doc = {"profile": projection.profile, "links": []}
+                proposal = dict(doc, claims=[dict(claim, anchors=anchors[::-1])])
+                result = projection.verify(uuid7(), "route", json.dumps(proposal), 10)
+                bound = result.for_owner(turn.bind_new_turn(turn.branch, 2))
+                assert ActivityClaim.from_source(bound) == expected
+                for index in range(len(anchors)):
+                    partial = anchors[:index] + anchors[index + 1 :]
+                    bad = dict(doc, claims=[dict(claim, anchors=partial)])
+                    with pytest.raises(ProposalError):
+                        projection.verify(uuid7(), "route", json.dumps(bad), 10)
 
                 indirect = raw.replace(title, pointer, 1)
                 ref = source(indirect)
