@@ -63,6 +63,8 @@ Il diagramma riguarda una conseguenza elementare osservabile. Un esito composto 
 
 Lo stato composto specifica obblighi conclusi, in attesa, non eseguiti e incerti. Un incarico fermato può avere un tentativo esterno ancora da riconciliare. Un effetto già applicato e poi compensato rimane nella storia come applicato, con una seconda operazione collegata.
 
+Nel [percorso locale](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi), recuperare il monitoraggio con il riferimento originario dal centro globale. La conversazione aperta non conferisce autorità sull’incarico. Per il connettore distinguere la registrazione del tentativo (`possible`) dalla presa in carico tracciata (`accepted`). Entrambe escludono un secondo invio. La presa in carico non prova applicazione o consegna.
+
 <a id="c16-03"></a>
 
 ## C16-03 · Ammissione, prenotazione e scadenza della presa

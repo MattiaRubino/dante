@@ -26,28 +26,28 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato fino al [riesame della Tappa 1](#riesame-tappa-uno), schema candidato `20261228_237`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno) e la [ripresa degli incarichi della Tappa 2](#ripresa-incarichi), schema candidato `20261228_237`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 50 | 0 | 117 | 13 | 0 |
-| [Scenari AC](#profili) | 484 | 292 | 0 | 90 | 102 | 0 |
+| [Scenari AC](#profili) | 484 | 296 | 0 | 88 | 100 | 0 |
 | [Varianti V](#varianti) | 50 | 24 | 0 | 22 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **366** | **2** | **236** | **119** | **0** |
+| **Chat AI** | **723** | **370** | **2** | **234** | **117** | **0** |
 | [Contratti K](#contratti-k) | 48 | 44 | 0 | 4 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **177** | **0** | **5** | **1** | **0** |
-| **Totale** | **906** | **543** | **2** | **241** | **120** | **0** |
+| **Totale** | **906** | **547** | **2** | **239** | **118** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 235 | 0 | 10 | 2 | 0 | 12 |
-| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 84 | 0 | 38 | 17 | 0 | 55 |
+| 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 88 | 0 | 36 | 15 | 0 | 51 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 127 | 0 | 46 | 6 | 0 | 52 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 95 | 0 | 108 | 66 | 0 | 174 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 2 | 2 | 39 | 29 | 0 | 70 |
-| **Totale** | **723** | **183** | **906** | **543** | **2** | **241** | **120** | **0** | **363** |
+| **Totale** | **723** | **183** | **906** | **547** | **2** | **239** | **118** | **0** | **359** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -1179,6 +1179,23 @@ Otto chiamate, costo stimato complessivo 0,0012698 USD incluso il tentativo scar
 **Controlli dalla radice.** PASS `python3 tooling/check-test-file-names.py && python3 tooling/testing/verify_test_integrity.py && cd apps/backend && .venv/bin/ruff check --output-format concise src/dante/modules/watches/{authority,worker,receipts,panel,recovery}.py tests/integration/database/test_{private_watch,durable_work}.py src/dante/modules/intelligence/application/turn_policy.py src/dante/modules/chat/projection.py tests/unit/modules/intelligence/test_interpretation_contract.py src/dante/modules/intelligence/application/turn_results.py tests/unit/modules/intelligence/test_turn_results.py src/dante/modules/watches/{mandates,commands}.py src/dante/modules/chat/availability.py && .venv/bin/ruff format --check src/dante/modules/watches/{authority,worker,receipts,panel,recovery}.py tests/integration/database/test_{private_watch,durable_work}.py src/dante/modules/intelligence/application/turn_policy.py src/dante/modules/chat/projection.py tests/unit/modules/intelligence/test_interpretation_contract.py src/dante/modules/intelligence/application/turn_results.py tests/unit/modules/intelligence/test_turn_results.py src/dante/modules/watches/{mandates,commands}.py src/dante/modules/chat/availability.py && MYPYPATH=src .venv/bin/mypy && cd ../.. && git diff --check`. 596 nomi, 598 registrati su 598 rilevati, 476 ancora senza revisione manuale. Ruff su 15 file e mypy su 752. Nessun cambio di schema, API o client generato. In caso di discordanza fermare la ripresa sul perimetro interessato, conservare le prove e rileggere il primario. Nessuna riparazione automatica né riemissione di incarichi.
 
 **Registro.** PASS ricalcolo del 44 su 906 chiavi. AI 326/723, conoscenza personale 174/183 e 174/181 attivi, totale 500/906. Tappa 1 a 201/247, di cui 164/205 AI e 37/42 personali. Esclusi PK112/115, 201/245 attivi e 44 residui. E2E e B14 NOT_RUN per decisione dell’utente. Nessun PASS globale.
+
+<a id="ripresa-incarichi"></a>
+
+### Tappa 2 · ripresa degli incarichi e tentativi esterni
+
+**Base ff380f72a, prove in 6d76adbe9.** Criteri iniziali in [Notifiche](#centro-notifiche) e [integrazioni](#esito-b13). I due percorsi di [C16-02](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-02) hanno registri indipendenti. Nessun nuovo destinatario abilitato.
+
+- **AC16-02, AC16-04.** [Prova di recupero HTTP](../../../apps/backend/tests/integration/database/test_private_watch.py) sulle route effettive di Chat e Notifiche, con tre istanze ASGI, sessione di prova, identità iniettata e PostgreSQL. Il turno concluso espone la proposta. Solo la conferma crea l’incarico. Dopo la chiusura del client, aprire un’altra chat dello stesso titolare non vi copia l’incarico. La clausola abbinata all’altra chat ottiene 404. La chiave originale ritrova una sola ricevuta in Notifiche. Dopo la variazione dello spazio disponibile il worker pubblica una volta sola. Nuova conferma, esito originale e centro globale ritrovano lo stesso riferimento. Il conteggio cambia soltanto all’apertura dell’avviso. Le regressioni verificano anche il rifiuto a un secondo account e la sopravvivenza dopo logout. Nessuna estensione del contesto fra chat.
+- **AC16-05, AC16-06.** [Prova del connettore](../../../apps/backend/tests/integration/database/test_connector_recovery.py) con PostgreSQL e sostituto locale. Cancellazione del compito dopo la registrazione e prima o dopo la trasmissione simulata. Una nuova sessione ritrova lo stesso tentativo possibile. Né lo scadere della finestra né la mancanza di riscontro riaprono il comando. Un esito tardivo correlato può risolverlo. Per la presa in carico tracciata, il primo controllo scade, il secondo è ancora pendente e il terzo conferma l’applicazione o il rifiuto. Ogni lettura usa la stessa coppia di identificativi. Una vecchia accettazione non sovrascrive l’esito. Una sola trasmissione e nessuna attestazione di consegna.
+
+**Riproduzione.** Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov`. I casi mirati sono inclusi nelle rispettive regressioni.
+
+- `tests/integration/database/test_private_watch.py -k watch_outlives_http` · 1 PASS, 91 esclusi (`temp/api132.log`). Dopo la separazione delle asserzioni richiesta da Ruff, `tests/integration/database/test_private_watch.py tests/integration/database/test_durable_work.py -k "watch_outlives_http or foreign_account or stopping_generation or publication_replaces or autonomous_server or competing_deadlines or replay_after_stop or next_day_retry or visibility_rechecked or deleted_unconfirmed or chat_deletion_preserves or lost_publication_acknowledgement or commit_boundary_and_replay or two_workers_expiry or generation_handoff or offline_expiry or worker_starts_only or reissues_an_old_offer or panel_rejects_crossed or swapped_offer"` · 29 PASS, 87 esclusi (`temp/watch132.log`).
+- `tests/integration/database/test_connector_recovery.py -k "interrupted_dispatch or accepted_operation"` · 4 PASS, 25 esclusi (`temp/api133.log`). Su 6d76adbe9, `tests/integration/database/test_connector_recovery.py tests/unit/modules/intelligence/test_connector_boundary.py` · 35 PASS (`temp/conn133.log`).
+- Nomi 596, registro strutturale 598/598 con 475 UNREVIEWED preesistenti, Ruff e formato su undici file, mypy su 762 sorgenti e differenze PASS (`temp/qa133.log`). Prove applicative in processo. Trasporto di rete, processo remoto, credenziali reali, E2E e B14 globale NOT_RUN.
+
+**Limiti.** Quattro scenari verificati. Conservare C16-01 e C16-02 aperti nel riesame complessivo. Verificare anche la separazione fra richiesta nativa, decisione e seguito nel caso AC16-13, e la perdita di una conferma di commit sui diversi titolari. Non trasporre al servizio remoto le prove del sostituto.
 
 <a id="regia-garanzie"></a>
 
@@ -4648,19 +4665,19 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C16-01 · Identità e vincoli di unicità](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-01) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. [Decisioni concorrenti](#decisione-occorrenza) · Distinta la nuova volontà dal replay sullo stesso ramo Home. Resta il recupero fra conversazioni. |
-| [C16-02 · Macchine a stati separate](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-02) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
+| [C16-01 · Identità e vincoli di unicità](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-01) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). [Ripresa](#ripresa-incarichi) · HTTP e protocollo locale del connettore. Completare il riesame delle chiavi distinte per richiesta nativa, decisione e seguito. [Decisioni concorrenti](#decisione-occorrenza) · Distinta la nuova volontà dal replay sullo stesso ramo Home. Resta il recupero fra conversazioni. |
+| [C16-02 · Macchine a stati separate](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-02) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). [Ripresa](#ripresa-incarichi) · HTTP e protocollo locale del connettore. Restano i riscontri dopo commit incerto sui diversi titolari. |
 | [C16-03 · Ammissione, prenotazione e scadenza della presa](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-03) | [G20](componenti.md#g20) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
 | [C16-04 · Transazione della modifica e seguito](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-04) | [G23](componenti.md#g23) | IN PROGRESS | [B11](#esito-b11) · e1 ed eventuale obbligo e2 in un unico commit. [Serie native](#serie-native) con ripristino dopo errore nella seconda finestra. [B07](#centro-notifiche) resta distinto. Nessuna promessa composta per proposte accettabili altrove. |
 | [C16-05 · Uscite, consumatori e ordine](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-05) | [G20](componenti.md#g20) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
 | [C16-06 · Recupero per punto di interruzione](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-06) | [G16](componenti.md#g16) | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
 | [C16-07 · Cambio di versione, ripristino e diagnosi](../../architecture/ai/43-low-level-design/16-ripresa.md#c16-07) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
 | [AC16-01](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | VERIFIED | [B05](#esito-b05) · Stessa chiave e durata diversa, conflitto. |
-| [AC16-02](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
+| [AC16-02](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | VERIFIED | [Ripresa](#ripresa-incarichi) · Riferimento originale nella seconda chat attraverso il centro globale e controllo del titolare. |
 | [AC16-03](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-01 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Dopo due spostamenti il replay ritrova il primo turno. La stessa domanda con chiave e testa nuove propone dalla seconda posizione. |
-| [AC16-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | IN PROGRESS | [B05](#esito-b05) · Epoca, busta server, revisioni e presa su PostgreSQL. Disponibilità [B06](#esito-b06) e percorso locale [B07](#centro-notifiche). Resta l’esercizio integrato. |
-| [AC16-05](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | TODO | — |
-| [AC16-06](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | TODO | — |
+| [AC16-04](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | VERIFIED | [Ripresa](#ripresa-incarichi) · Richieste HTTP terminate, incarico recuperato e una sola pubblicazione. |
+| [AC16-05](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | VERIFIED | [Ripresa](#ripresa-incarichi) · Interruzione prima e dopo la trasmissione simulata, nessuna ripetizione. |
+| [AC16-06](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-02 | VERIFIED | [Ripresa](#ripresa-incarichi) · Letture per identità fino all’esito positivo o negativo sul sostituto. |
 | [AC16-07](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-03 | VERIFIED | [B05](#esito-b05) · Prima del commit nessun lavoro. Ripetizione sul primario, una prenotazione. |
 | [AC16-08](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-03 | VERIFIED | [B05](#esito-b05) · Presa scaduta, stesso controllo e generazione incrementata. Scrittura tardiva rifiutata. |
 | [AC16-09](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | C16-03 | VERIFIED | [Decisioni concorrenti](#decisione-occorrenza) · Alla scadenza e oltre, sia la coda sia il completamento chiudono con EXPIRED. Nessuna presa residua o pubblicazione. Esito leggibile. |
