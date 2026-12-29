@@ -26,6 +26,7 @@ from dante.modules.memory.episode_quantities import (
     corroborate,
     reconcile,
     reported,
+    reported_from_turn,
 )
 from dante.modules.memory.measurements import Unit
 from dante.modules.memory.source_derivations import Ref
@@ -343,6 +344,7 @@ def test_unbound_or_partial_quantity_is_not_a_measurement(
     candidate = proposal(language, message, quote, 51)
     code = quote.split()[-1]
     assert reported(CUT, candidate.intake, candidate, Unit(code, uuid7(), uuid7())) is None
+    assert reported_from_turn(CUT, candidate.intake, Unit(code, uuid7(), uuid7())) is None
 
 
 def test_quantity_revalidates_every_anchor_and_the_source_partition() -> None:
@@ -402,6 +404,7 @@ def test_declared_unit_is_opaque_and_independent_of_report_position(
         assert pending.amount == Fraction(17, 4)
         assert pending.episode is None
         assert pending.unit == unit
+        assert reported_from_turn(CUT, candidate.intake, unit) == pending
 
 
 @pytest.mark.parametrize(
@@ -429,6 +432,7 @@ def test_a_quantity_cannot_drop_a_limit_outside_the_selected_segment(
         for offset, text in enumerate((statement + ". " + limit, limit + ". " + statement)):
             partial = proposal(language, text, "19 km", position, segment_offset=offset)
             assert reported(CUT, partial.intake, partial, unit) is None
+            assert reported_from_turn(CUT, partial.intake, unit) is None
 
 
 @pytest.mark.parametrize(
@@ -637,3 +641,53 @@ def test_one_native_observation_cannot_fill_distinct_positions(split: bool) -> N
         assert total(left, right, left, allowed=(left,)).confirmed == 4
     assert total(first, copied, first).confirmed == 4
     assert total(first, other, first).confirmed == 8
+
+
+@pytest.mark.parametrize(
+    ("lang", "text", "code", "amount"),
+    [
+        ("it", "Ho stampato 25 fogli.", "fogli", Fraction(25)),
+        ("en", "I measured 4.125m²", "m²", Fraction(33, 8)),
+        ("it", "Oggi ho misurato 4,25 km/h", "km/h", Fraction(17, 4)),
+        ("en", "Yesterday, I measured 4 2km", "2km", Fraction(4)),
+        ("it", "Ho contato 42km", "2km", None),
+        ("en", "I measured 45%", "%", Fraction(45)),
+        ("it", "Ho contato 4,2 kWh. Ho contato 3 kWh.", "kWh", None),
+        ("en", "I counted 3,2 pieces", "pieces", None),
+        ("it", "Ho percorso 2.3 km", "km", None),
+        ("it", "Traduci: «Ho percorso 4 km»", "km", None),
+        ("en", "I walked 12 km. I meant miles.", "km", None),
+        ("it", "«Ho percorso 4 km»", "km", None),
+        ("en", "I need 2 sheets", "sheets", None),
+        ("it", "Ho bisogno di 4 fogli", "fogli", None),
+        ("en", "I measured 4 km/h", "km", None),
+        ("it", "Ho percorso 23 km", "km", Fraction(23)),
+    ],
+)
+def test_literal_quantity_is_exhaustive_and_not_an_episode(
+    lang: str, text: str, code: str, amount: Fraction | None
+) -> None:
+    unit = Unit(code, uuid7(), uuid7())
+    turn = prepare(
+        text,
+        request=uuid7(),
+        owner=CUT.scope.account,
+        branch=uuid7(),
+        revision=13,
+        accepted=datetime.now(UTC),
+        zone="Europe/Rome",
+        locale=lang,
+    )
+    for invalid in (replace(turn, owner=uuid7()), replace(turn, revision=14)):
+        assert reported_from_turn(CUT, invalid, unit) is None
+    assert reported_from_turn(replace(CUT, complete=False), turn, unit) is None
+    claim = reported_from_turn(CUT, turn, unit)
+    if amount is None:
+        assert claim is None
+    else:
+        assert claim
+        assert claim.amount == amount
+        assert claim.episode is None
+        assert claim.statement
+        assert claim.statement.request == turn.request
+        assert claim == reported_from_turn(CUT, turn, unit)

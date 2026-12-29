@@ -3683,24 +3683,128 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
     assert await actual(0) == revised
     assert await actual(1) == second
 
-    # Exercise the current Home boundary separately from the structured adapter.
-    # No provider is called. A dialogue reservation is not a recording command.
+    # Rebuild the literal from the live Home work, without a fixture candidate.
+    from dante.modules.chat.quantity_reports import compare_quantity
     from dante.modules.intelligence.adapters.outbound.model import home
 
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
     monkeypatch.setattr(home, "credential", lambda: "unused")
-    for question in ("Ho corso altri 3,2 km", "I ran another 3.2 km", "Ho raccolto altri 3,2 kg"):
+    from collections.abc import Callable
+
+    def current_check(allowed: bool) -> Callable[[Cut], bool]:
+        return lambda _: allowed
+
+    reports: tuple[tuple[str, Literal["it", "en"], bool], ...] = (
+        ("Ho corso altri 3,2 km", "it", True),
+        ("I ran another 3.2 km", "en", True),
+        ("Ho raccolto altri 3,2 kg", "it", False),
+        ("Traduci: ieri ho corso 3,2 km", "it", False),
+        ("I did not run 3.2 km", "en", False),
+        ("Ho corso 3,2 km. Anzi erano 4 km.", "it", False),
+    )
+    for question, language, eligible in reports:
         async with s.factory.begin() as db:
             receipt, job = await admit(
                 db,
                 s.ctx.principal,
-                ChatSend(id=uuid7(), request=uuid7(), question=question),
+                ChatSend(id=uuid7(), request=uuid7(), question=question, language=language),
                 3600,
                 identity=s.ctx,
             )
             assert receipt.turn
             assert job is not None
             await db.flush()
+            work_cut = replace(cut, scope=replace(scope, work=job.turn))
+            measurements = []
+            for i in range(2):
+                measure = await objective_quantity(
+                    db,
+                    s.ctx,
+                    work_cut.scope,
+                    "activity",
+                    activities[i],
+                    targets[i],
+                    unit,
+                    idle=3600,
+                )
+                assert measure
+                measurements.append(native(work_cut, measure))
+            observations = tuple(measurements)
+            inventory = frozenset(r.origin for r in observations)
+            for _ in range(2):
+                comparison = await compare_quantity(
+                    db,
+                    s.ctx,
+                    job,
+                    work_cut,
+                    unit,
+                    observations,
+                    expected=inventory,
+                    current=work_cut.__eq__,
+                    limit=3,
+                )
+                if eligible:
+                    assert comparison
+                    assert not comparison.complete
+                    assert comparison.confirmed == Fraction(32, 5)
+                    assert len(comparison.pending) == 1
+                    assert len(comparison.evidence) == 2
+                else:
+                    assert comparison is None
+            for work, basis, allowed in (
+                (job, cut, True),
+                (job, work_cut, False),
+                (replace(job, request_version=b"changed"), work_cut, True),
+                (
+                    job,
+                    replace(
+                        work_cut, scope=replace(work_cut.scope, generation=scope.generation + 1)
+                    ),
+                    True,
+                ),
+            ):
+                with pytest.raises(PermissionError):
+                    await compare_quantity(
+                        db,
+                        s.ctx,
+                        work,
+                        basis,
+                        unit,
+                        observations,
+                        expected=inventory,
+                        current=current_check(allowed),
+                        limit=3,
+                    )
+            if eligible:
+                decisions = iter([True, True, True, False])
+
+                def withdrawn(_: Cut, checks: Iterator[bool] = decisions) -> bool:
+                    return next(checks)
+
+                with pytest.raises(PermissionError):
+                    await compare_quantity(
+                        db,
+                        s.ctx,
+                        job,
+                        work_cut,
+                        unit,
+                        observations,
+                        expected=inventory,
+                        current=withdrawn,
+                        limit=3,
+                    )
+                with pytest.raises(ValueError, match="quantity budget"):
+                    await compare_quantity(
+                        db,
+                        s.ctx,
+                        job,
+                        work_cut,
+                        unit,
+                        observations,
+                        expected=inventory,
+                        current=work_cut.__eq__,
+                        limit=2,
+                    )
             assert await db.scalar(text("SELECT count(*) FROM dante.observation")) == baseline[0]
             assert await db.scalar(text("SELECT count(*) FROM dante.memory_receipt")) == baseline[1]
             await db.rollback()

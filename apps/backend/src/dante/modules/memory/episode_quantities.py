@@ -12,7 +12,7 @@ from fractions import Fraction
 from hashlib import sha256
 from uuid import UUID
 
-from dante.modules.intelligence.application.interpretation import Candidate
+from dante.modules.intelligence.application.interpretation import Anchor, Candidate
 from dante.modules.intelligence.application.interpretation_profiles import Profile
 from dante.modules.intelligence.application.turn_graph import (
     Intake,
@@ -117,7 +117,7 @@ _NOT_ASSERTED = re.compile(
     r"\b(?:non|mai|forse|circa|quasi|almeno|massimo|oltre|se|oppure|o|domani|vorrei|dovrei|"
     r"avrei|fosse|potrei|voglio|intenzione|detto|letto|esempio|disse|dice|secondo|prima di|not|never|\w+n['\u2019]t|"
     r"maybe|perhaps|about|around|almost|at least|at most|over|under|if|unless|or|tomorrow|"
-    r"would|could|might|should|will|intend|want|plan|expect|example|says|said|suppose|per hour|per second)\b",
+    r"would|could|might|should|will|intend|want|need|require|prefer|wish|plan|expect|example|says|said|suppose|per hour|per second)\b",
     re.I,
 )
 _DAY = r"(?:ieri|oggi|yesterday|today)"
@@ -206,6 +206,38 @@ def _literal_source(turn: Intake, candidate: Candidate, label: str) -> tuple[str
     return value.quote, source.ref
 
 
+_NUMBER = re.compile(r"[0-9]{1,30}(?:[.,][0-9]{1,18})?")
+
+
+def reported_from_turn(cut: Cut, turn: Intake, unit: Unit) -> Reading | None:
+    """Locate a single literal for a server-selected unit. Never choose an episode."""
+    if not cut.complete or cut.scope.account != turn.owner:
+        return None
+    found: Anchor | None = None
+    for segment in turn.segments:
+        if segment.mode is not Mode.DIRECT:
+            continue
+        # The predicate must not contain digits. Read the entire number first
+        # so a unit starting with a digit cannot consume part of that number.
+        start = next((i for i, char in enumerate(segment.text) if char.isdecimal()), None)
+        if start is None:
+            continue
+        value = _NUMBER.match(segment.text, start)
+        if found is not None or not value:
+            return None
+        offset = value.end()
+        while offset < len(segment.text) and segment.text[offset] in " \t":
+            offset += 1
+        if not segment.text.startswith(unit.code, offset):
+            return None
+        literal = segment.text[start : offset + len(unit.code)]
+        found = Anchor(segment.ref, segment.start + start, literal, "value", "measure")
+    if found is None:
+        return None
+    candidate = Candidate(turn, Profile.MEMORY, (found,), (("measure", "episode", "report"),))
+    return reported(cut, turn, candidate, unit)
+
+
 def reported(cut: Cut, turn: Intake, candidate: Candidate, unit: Unit) -> Reading | None:
     """Recheck a single anchored literal. No inferred subject, episode or recording."""
     if (
@@ -227,8 +259,11 @@ def reported(cut: Cut, turn: Intake, candidate: Candidate, unit: Unit) -> Readin
     literal, segment = bound
     if not literal.endswith(unit.code):
         return None
-    number = literal[: -len(unit.code)].strip()
-    if not re.fullmatch(r"[0-9]{1,30}(?:[.,][0-9]{1,18})?", number):
+    prefix = literal[: -len(unit.code)]
+    if unit.code[0].isdecimal() and not prefix[-1:].isspace():
+        return None
+    number = prefix.strip()
+    if not _NUMBER.fullmatch(number):
         return None
     if ("," in number and turn.locale != "it") or ("." in number and turn.locale != "en"):
         return None
