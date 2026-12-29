@@ -558,6 +558,8 @@ Per le [rettifiche alternate](registro.md#rettifiche-orari) memory.habits.bundle
 
 Per le [righe autonome](registro.md#dichiarazioni-congiunte) memory.habits.combined consente la separazione su righe diverse soltanto tra parti autonome. Il controllo negativo delle citazioni rimane comune. Le coordinate e le riletture usano la fonte intatta.
 
+La [regia dei qualificatori](registro.md#preferenze-personali) conserva i ruoli contigui per il percorso mascherato e i rinvii locali. Per la [misura riferita](registro.md#misure-home) anche il confronto privato passa da interpret_report prima di ammettere un incremento in attesa.
+
 [Richieste miste](registro.md#atti-misti) · G17 propone i ruoli con le coordinate originali. G18 verifica la partizione e i letterali in `memory.admission` e `memory.claims`. La chat conserva separati il comando, la prova della preferenza e l’effetto dell’esclusione. [Orari rettificati](registro.md#rettifiche-orari) · `memory.habits` conserva la relazione con la proposizione corretta fino alla verifica del titolare. [Direttive residue](registro.md#direttive-residue) · La regia esclude il trasferimento generico quando l’interpretazione della parte personale è incompleta. Il [controllo del titolo](registro.md#preferenza-nel-titolo) usa lo stesso predicato del percorso mascherato.
 
 [Dichiarazioni congiunte](registro.md#dichiarazioni-congiunte) · Home passa i riferimenti di orari e preferenza a memory.owner. La ricevuta comune vincola il ripensamento alle versioni adottate dal turno. Il risolutore ordinario seleziona il valore precedente ancora valido.
