@@ -3317,3 +3317,46 @@ def test_multiline_personal_groups_never_join_fragments_or_change_calendar_autho
         START,
         "Europe/Rome",
     )
+
+
+@pytest.mark.parametrize("separator", ["\n", "\r\n", ".\n", ";\r\n", "!\n", "\n  \n\t"])
+@pytest.mark.parametrize("english", [True, False])
+def test_multiline_personal_groups_after_a_correction_preserve_positions(
+    separator: str,
+    english: bool,
+) -> None:
+    first, correction, following, preference = (
+        (
+            "At the office I have lunch at noon",
+            "Correction: at the office I have lunch at 1:15 pm",
+            "At home I have lunch at 12:45 pm",
+            "For Thread I prefer 39 minutes",
+        )
+        if english
+        else (
+            "In ufficio pranzo alle 12",
+            "Mi correggo: in ufficio pranzo alle 13.15",
+            "A casa pranzo alle 12:45",
+            "Per Vetro preferisco 39 minuti",
+        )
+    )
+    clocks = first + ". " + correction + separator + following
+    text = clocks + "\n" + preference
+    if "!" in separator:
+        # The clock grammar allows exclamation marks. Joint preference
+        # admission deliberately refuses them anywhere in the message.
+        times = habits.bundle(clocks)
+        assert times
+        assert {v.condition: v.minute for v in times.values} == {"office": 795, "home": 765}
+        assert not habits.combined(text)
+        return
+    result = habits.combined(text)
+    assert result
+    assert {v.condition: v.minute for v in result.times.values} == {"office": 795, "home": 765}
+    assert [text[i.start : i.end] for i in result.times.items] == [first, following]
+    (change,) = result.times.corrections
+    assert change.antecedent == 0
+    assert text[slice(*result.preference.span)] == preference
+    assert not habits.combined(
+        text.replace(following, "if possible" if english else "se possibile")
+    )

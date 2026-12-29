@@ -13594,3 +13594,61 @@ async def test_multiline_personal_groups_share_one_revision_and_respect_veto(
     )
     await _save_time(s, explicit + "\n" + veto, uuid7())
     assert await view(s, at=datetime.now(UTC)) == restored
+
+
+async def test_mixed_personal_recovery_preserves_values_without_restoring_their_deleted_chat(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.retrieval import recover_cut
+
+    s = scene
+    client, surviving = uuid7(), uuid7()
+    target = activity(s, "Rilegatura")
+    first = await _save_time(s, "Per Rilegatura preferisco 47 minuti", client)
+    message = (
+        "In ufficio pranzo alle 12. Mi correggo: in ufficio pranzo alle 13:15.\n"
+        "A casa pranzo alle 12:45.\nPer la stessa attività preferisco 39 minuti"
+    )
+    source = await _save_time(s, message, client, first)
+    tip = await _save_time(s, "A che ora pranzo in ufficio?", surviving)
+    assert "13:15" in await _office_question(s)
+    trusted = await _original_checkpoint(s)
+    async with _physical_copy(s) as old:
+        await _change_origin(s, client, "delete")
+        detached = await _original_checkpoint(s)
+        assert trusted.manifest != detached.manifest
+        async with old.session_factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await recover_cut(db, s.ctx, surviving, independent=detached)
+
+    async with s.factory.begin() as db:
+        for ref in (first, source):
+            row = await db.get(Turn, ref)
+            assert row
+            assert row.question == ""
+            assert row.answer is None
+    profile = await view(s, at=datetime.now(UTC))
+    (entry,) = profile.entries
+    assert entry.target == target
+    assert entry.fields[0].minutes == 39
+    assert not entry.fields[0].source_available
+    assert profile.declarations
+    assert {(h.condition, h.minute, h.source) for h in profile.declarations.items} == {
+        ("office", 795, ""),
+        ("home", 765, ""),
+    }
+    async with _physical_copy(s) as fresh:
+        async with fresh.session_factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await recover_cut(db, s.ctx, client, independent=detached)
+            cut = await recover_cut(db, s.ctx, surviving, independent=detached)
+            assert cut.tip == tip
+        async with fresh.session_factory.begin() as db:
+            assert await manifest(db, s.ctx) == detached.manifest
+    assert "13:15" in await _office_question(s)
+    await _edit_lunch(s, None)
+    assert "13:15" not in await _office_question(s)
+    remaining = await view(s, at=datetime.now(UTC))
+    assert remaining.entries == profile.entries
+    assert remaining.declarations
+    assert [(h.condition, h.minute) for h in remaining.declarations.items] == [("home", 765)]

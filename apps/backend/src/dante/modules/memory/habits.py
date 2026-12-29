@@ -228,8 +228,9 @@ def combined(text: str, *, has_parent: bool = False) -> Combined | None:
 
 # Keep clock punctuation, introductory commas and the explicit home exception.
 # Offsets always refer to the unnormalized message.
+_SENTENCE = re.compile(r"(?:[;!]|\r?\n|\.(?!\d))\s*")
 _JOIN = re.compile(
-    r"(?P<sentence>[;!]|\r?\n|\.(?!\d))\s*|"
+    rf"(?P<sentence>{_SENTENCE.pattern})|"
     r"(?P<comma>,)(?!\s*(?:a casa dipende|at home it depends)\b)\s*(?:(?:e|and)\s+)?|"
     r"\b(?:e|and)\s+",
     re.I,
@@ -260,9 +261,6 @@ def _positions(items: tuple[Clause, ...]) -> dict[tuple[Habit, Situation], int |
         key = item.value.habit, item.value.condition
         positions[key] = None if key in positions else idx
     return positions
-
-
-_SENTENCE = re.compile(r"[;!]|\r?\n|\.(?!\d)")
 
 
 def _collect(text: str, cues: list[re.Match[str]]) -> tuple[Bundle, list[int]] | None:
