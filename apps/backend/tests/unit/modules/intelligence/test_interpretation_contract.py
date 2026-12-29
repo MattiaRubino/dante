@@ -3695,3 +3695,83 @@ def test_unresolved_memory_directives_restrict_only_direct_speech(language: str)
         "Preferisco la proposta 1",
     ):
         assert not restricted(replace(intake(ordinary), locale=language)), ordinary
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("validity", [False, True])
+def test_separate_corrections_require_disjoint_dimensions_and_the_same_base(
+    language: str, validity: bool
+) -> None:
+    from itertools import permutations, product
+
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim
+
+    it = language == "it"
+    prefix = ("Questa settimana " if it else "This week ") if validity else ""
+    first = prefix + (
+        "Per Stampa 3D preferisco 47 minuti la sera"
+        if it
+        else "For Printmaking I prefer 47 minutes in the evening"
+    )
+    fixes = (
+        ("Anzi,  venticinque minuti", "Mi correggo, la mattina")
+        if it
+        else ("Actually,  twenty-five minutes", "I mean, in the morning")
+    )
+    for (a, b), (gap1, gap2) in product(permutations(fixes), product((". ", ", ", "; "), repeat=2)):
+        text = first + gap1 + a + gap2 + b
+        turn = replace(intake(text), locale=language)
+        p = build(turn)
+        assert p, text
+        assert p.profile is Profile.MEMORY
+        wire = p.payload("route")
+        assert "47" not in wire
+        assert "Stampa" not in wire
+        assert "Printmaking" not in wire
+        assert wire.count("[correction]") == 2
+        groups: dict[str, list[dict[str, str]]] = {}
+        for item, exposed in zip(p.pieces, json.loads(wire)["segments"], strict=True):
+            assert text[item.start : item.start + len(item.literal)] == item.literal
+            groups.setdefault(item.scope, []).append(
+                {"segment": exposed["segment"], "role": item.role, "quote": exposed["text"]}
+            )
+        assert len(groups) == 3
+        claims = [
+            {
+                "local": k,
+                "kind": "preference",
+                "act": "declare" if k == "base" else "correct",
+                "anchors": v,
+            }
+            for k, v in groups.items()
+        ]
+        links = [{"from": k, "to": "base", "relation": "corrects"} for k in groups if k != "base"]
+        doc = {"profile": p.profile, "claims": claims[::-1], "links": links[::-1]}
+        proof = p.verify(uuid7(), "route", json.dumps(doc), 10)
+        result = ActivityClaim.from_source(proof.for_owner(turn.bind_new_turn(turn.branch, 2)))
+        assert result
+        assert len(result.fields) == 2
+        assert all(field.weekly == validity for field in result.fields)
+        assert {field.dimension: field.minutes or field.period for field in result.fields} == {
+            "minutes": 25,
+            "period": "morning",
+        }
+        for broken in (
+            links[:1],
+            [links[0], links[0]],
+            [links[0], dict(links[1], to=links[0]["from"])],
+            [links[0], dict(links[1], relation="exception_to")],
+        ):
+            with pytest.raises(ProposalError):
+                p.verify(uuid7(), "route", json.dumps(dict(doc, links=broken)), 10)
+    for conflict in (
+        fixes[0],
+        "Anzi, 10 minuti" if it else "Actually, 10 minutes",
+        fixes[1] + (" se posso" if it else " if possible"),
+        fixes[1] + (" per Danza" if it else " for Cycling"),
+        "Questa settimana preferisco la mattina" if it else "This week I prefer mornings",
+    ):
+        t = replace(intake(f"{first}. {fixes[0]}. {conflict}"), locale=language)
+        assert not build(t)
+        assert restricted(t)

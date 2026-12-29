@@ -817,6 +817,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                 "lost-condition",
                 "wrong-revision",
                 "lost-revision",
+                "separate-revision",
+                "separate-revision-en",
+                "separate-wrong-revision",
+                "separate-lost-revision-en",
                 "no-link",
                 "transferred",
                 "demoted",
@@ -1305,6 +1309,8 @@ async def test_structured_delivery(
     language = "en" if case.endswith("-en") else "it"
     en = language == "en"
     case = case.removesuffix("-en")
+    separate = case.startswith("separate-")
+    case = case.removeprefix("separate-")
     terminal = case.split("-")[1] if case.startswith("terminal-") else None
     if terminal:
         case = case.split("-")[2]
@@ -1540,7 +1546,14 @@ async def test_structured_delivery(
             if en and revising
             else "target period attitude duration"
         )
-        if revising:
+        if separate:
+            query += (
+                ". Actually, I prefer 30 minutes. I mean, in the morning"
+                if en
+                else ", anzi, preferisco 30 minuti. Mi correggo, la mattina"
+            )
+            roles += " directive attitude duration directive period"
+        elif revising:
             query += (
                 ". Actually, I prefer 30 minutes in the morning"
                 if en
@@ -1999,7 +2012,42 @@ async def test_structured_delivery(
         if case == "revoked":
             monkeypatch.delenv("DANTE_UAT_INTERPRETATION_ROUTES")
         obj: dict[str, object] = {"profile": kind}
-        if linked or revising:
+        if separate:
+            assert text.count("[correction]") == 2
+            assert "Mi correggo" not in text
+            assert "I mean" not in text
+            updates = [
+                {
+                    "from": "when",
+                    "to": "length" if case == "wrong-revision" else "base",
+                    "relation": "corrects",
+                },
+                {"from": "length", "to": "base", "relation": "corrects"},
+            ]
+            obj.update(
+                claims=[
+                    {
+                        "local": "length",
+                        "kind": "preference",
+                        "act": "correct",
+                        "anchors": anchors[4:7],
+                    },
+                    {
+                        "local": "base",
+                        "kind": "preference",
+                        "act": "declare",
+                        "anchors": anchors[:4],
+                    },
+                    {
+                        "local": "when",
+                        "kind": "preference",
+                        "act": "correct",
+                        "anchors": anchors[7:],
+                    },
+                ],
+                links=updates[1:] if case == "lost-revision" else updates,
+            )
+        elif linked or revising:
             cut = 5 if case == "misbound" or instructed else 4
             if case == "shift-week":
                 # Keep every quote but attach the trailing validity to the base.

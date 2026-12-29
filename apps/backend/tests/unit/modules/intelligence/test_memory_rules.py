@@ -2451,7 +2451,7 @@ def test_prospective_memory_limit_requires_a_standalone_direct_instruction(comma
 
 @pytest.mark.parametrize("english", [True, False])
 @pytest.mark.parametrize("recurring", [True, False])
-@pytest.mark.parametrize("secondary", ["plain", "correct", "week"])
+@pytest.mark.parametrize("secondary", ["plain", "correct", "week", "separate"])
 def test_mixed_inventory_preserves_each_source_and_only_the_final_values(
     english: bool,
     recurring: bool,
@@ -2482,7 +2482,8 @@ def test_mixed_inventory_preserves_each_source_and_only_the_final_values(
         if english
         else ", ma questa settimana preferisco la mattina"
     )
-    tail = {"week": week, "correct": correction, "plain": ""}[secondary]
+    separate = correction + (". I mean, in the morning" if english else ". Mi correggo, la mattina")
+    tail = {"week": week, "correct": correction, "plain": "", "separate": separate}[secondary]
     for prefix in ("", order):
         memory = (prefix + base + tail).replace(" ", " \t")
         for join in (
@@ -2509,8 +2510,12 @@ def test_mixed_inventory_preserves_each_source_and_only_the_final_values(
                 actual = ActivityClaim.from_source(source(pair.memory))
                 assert actual
                 assert actual.title == name.casefold()
-                assert actual.fields[0].minutes == (20 if secondary == "correct" else 45)
-                assert actual.fields[1].period == "evening"
+                assert actual.fields[0].minutes == (
+                    20 if secondary in {"correct", "separate"} else 45
+                )
+                assert actual.fields[1].period == (
+                    "morning" if secondary == "separate" else "evening"
+                )
                 assert len(actual.fields) == 2 + int(secondary == "week")
                 if secondary == "week":
                     assert actual.fields[-1].weekly
@@ -2823,3 +2828,23 @@ def test_combined_declaration_does_not_run_preference_parsers_without_a_clock_an
     for noise in ("and " * 1900, "remember and " * 580):
         assert habits.combined(noise + "Remember that for Design I prefer 45 minutes") is None
     check.assert_not_called()
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_preference_and_habit_corrections_never_share_an_antecedent(reverse: bool) -> None:
+    first = "Per Modellismo preferisco 45 minuti la sera. Anzi, 30 minuti. Mi correggo, la mattina"
+    last = "In ufficio pranzo alle 13, anzi alle 12"
+    message = ". ".join([last, first] if reverse else [first, last])
+    pair = habits.combined(message)
+    assert pair
+    assert message[slice(*pair.preference.span)] == first
+    assert pair.times.correction
+    assert [v.minute for v in pair.times.values] == [720]
+    assert [message[p.start : p.end] for p in pair.times.correction.parts] == ["anzi", "alle 12"]
+    assert [a.literal for a in pair.preference.anchors if a.role == "directive"] == [
+        "Anzi",
+        "Mi correggo",
+    ]
+    for field in pair.preference.anchors:
+        assert message[field.start : field.start + len(field.literal)] == field.literal
+    assert not habits.combined(message.replace("Mi correggo, la mattina", "Mi correggo, 15 minuti"))

@@ -162,7 +162,8 @@ class Verified:
         # A directive binds only its own claim, never a linked exception.
         acts = {
             x.scope: "correct"
-            if x.scope == "revision" or x.literal.casefold() in {"correggi", "aggiorna", "update"}
+            if preference_parts.is_revision(x.scope)
+            or x.literal.casefold() in {"correggi", "aggiorna", "update"}
             else "remember"
             for x in p.pieces
             if x.role == "directive"
@@ -176,12 +177,12 @@ class Verified:
             or len(set(labels.values())) != len(labels)
         ):
             raise ProposalError("claim")
-        links = tuple(
-            (labels[scope], labels["base"], relation)
-            for scope, relation in (("weekly", "exception_to"), ("revision", "corrects"))
-            if scope in labels
-        )
-        if c.relations != links:
+        links = {
+            (label, labels["base"], "exception_to" if scope == "weekly" else "corrects")
+            for scope, label in labels.items()
+            if scope == "weekly" or preference_parts.is_revision(scope)
+        }
+        if len(c.relations) != len(links) or set(c.relations) != links:
             raise ProposalError("relation")
 
     def for_owner(self, source: Intake) -> Intake:
@@ -312,13 +313,14 @@ def _question(text: str, start: int, *, interrogative: bool) -> list[Piece]:
 def _preference(
     text: str, start: int, tail: list[Segment], it: bool
 ) -> tuple[list[Piece], str] | None:
-    if len(tail) > 1:
-        return None
     secondary = None
     if tail:
-        s = tail[0]
-        clause = s.text.strip(" \t\r\n.!;")
-        secondary = clause, s.start + s.text.find(clause)
+        # Keep punctuation and original offsets between independent revisions.
+        raw = "".join(segment.text for segment in tail)
+        clause = raw.strip(" \t\r\n.!;")
+        if not clause:
+            return None
+        secondary = clause, tail[0].start + raw.find(clause)
     parsed = preference_parts.preference(text, start, secondary, it)
     if not parsed:
         return None
@@ -326,7 +328,7 @@ def _preference(
     pieces = []
     for field in fields:
         role = field.role
-        if role == "directive" and field.scope == "revision":
+        if role == "directive" and preference_parts.is_revision(field.scope):
             public = "[correction]"
         elif role == "validity" and field.scope == "base":
             public = "[validity]"

@@ -5880,14 +5880,21 @@ async def test_mixed_personal_revisions_and_calendar_preview_have_independent_re
         if it
         else f"Remember that I prefer to spend 45 minutes on {title} in the evening"
     )
-    for clause, minutes, override in (
-        (", anzi 25 minuti" if it else ", actually 25 minutes", 25, False),
+    for clause, minutes, expected_period in (
+        (", anzi 25 minuti" if it else ", actually 25 minutes", 25, "evening"),
+        (
+            ". Anzi, 27 minuti. Mi correggo, il pomeriggio"
+            if it
+            else ". Actually, 27 minutes. I mean, in the afternoon",
+            27,
+            "afternoon",
+        ),
         (
             ", ma questa settimana preferisco la mattina"
             if it
             else ", but this week I prefer mornings",
             45,
-            True,
+            "morning",
         ),
     ):
         personal = base + clause
@@ -5912,7 +5919,7 @@ async def test_mixed_personal_revisions_and_calendar_preview_have_independent_re
         assert entry.target == target
         assert {(field.minutes, field.period) for field in entry.fields if field.effective} == {
             (minutes, None),
-            (None, "morning" if override else "evening"),
+            (None, expected_period),
         }
         async with scene.factory.begin() as db:
             again, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
@@ -12498,8 +12505,9 @@ async def test_prospective_memory_limit_protects_both_preference_levels_once(
 
 @pytest.mark.parametrize("language", ["it", "en"])
 @pytest.mark.parametrize("reverse", [True, False])
+@pytest.mark.parametrize("corrected", [True, False])
 async def test_combined_declaration_replays_and_withdraws_only_unchanged_fields(
-    scene: Scenario, language: Literal["it", "en"], reverse: bool
+    scene: Scenario, language: Literal["it", "en"], reverse: bool, corrected: bool
 ) -> None:
     s = scene
     it = language == "it"
@@ -12515,6 +12523,12 @@ async def test_combined_declaration_replays_and_withdraws_only_unchanged_fields(
         if it
         else f"For {title} I prefer 47 minutes in the evening"
     )
+    if corrected:
+        preference = (
+            f"Per {title} preferisco 25 minuti la mattina. Anzi, 47 minuti. Mi correggo, la sera"
+            if it
+            else f"For {title} I prefer mornings for 25 minutes. Actually, in the evening. I mean, 47 minutes"
+        )
     message = ". ".join((times, preference) if reverse else (preference, times))
     q = ChatSend(id=uuid7(), request=uuid7(), question=message, language=language)
     before = await view(s, at=datetime.now(UTC))
@@ -12546,6 +12560,10 @@ async def test_combined_declaration_replays_and_withdraws_only_unchanged_fields(
     assert len(saved.declarations.items) == 2
     assert saved.entries[0].target == ref
     assert len(saved.entries[0].fields) == 2
+    assert {f.dimension: f.minutes or f.period for f in saved.entries[0].fields} == {
+        "minutes": 47,
+        "period": "evening",
+    }
     assert await send(q) == tip
     assert await view(s, at=datetime.now(UTC)) == saved
     if reverse:

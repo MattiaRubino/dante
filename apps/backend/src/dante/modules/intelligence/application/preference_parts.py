@@ -53,12 +53,18 @@ _DELIMITER = re.compile(r"(?:, *| +)")
 _CONNECTOR = re.compile(r"(?:e|and|per|for) ", re.I)
 _CORRECTION = re.compile(rf"(?P<directive>{_REVISION})(?:[,:]? +)", re.I)
 _WEEKLY = forms.weekly_exceptions(rf"(?P<duration>{_AMOUNT})", rf"(?P<period>{_PERIOD})")
-_INLINE = re.compile(rf", +(?=(?:{_REVISION})\b)", re.I)
 _COORDINATION = re.compile(
     rf", *(?=(?:{forms.WEEK}|{_ATTITUDE}|{forms.CONTRAST})\b)| +(?={forms.CONTRAST}\b)",
     re.I,
 )
 _DIMENSIONS = {"duration", "period"}
+# A single base provides at most one independent antecedent per dimension.
+_REVISION_SCOPES = tuple("revision" if i == 0 else f"revision_{i}" for i in range(len(_DIMENSIONS)))
+_REVISION_GAP = re.compile(rf"(?:[,.;] +|[\r\n]+ *)(?=(?:{_REVISION})\b)", re.I)
+
+
+def is_revision(scope: str) -> bool:
+    return scope in _REVISION_SCOPES
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -191,7 +197,7 @@ def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
                     return None
                 fields[role] = Field(role, scope, offset + match.start(role), value)
         return fields
-    if scope == "revision":
+    if is_revision(scope):
         intro = _CORRECTION.match(text)
         if not intro or not intro.lastgroup:
             return None
@@ -231,7 +237,9 @@ def _scan(text: str, offset: int, scope: str) -> dict[str, Field] | None:
         if not gap or gap.end() == len(text):
             return None
         pos = gap.end()
-    if not _DIMENSIONS.intersection(fields) or ("attitude" not in fields and scope != "revision"):
+    if not _DIMENSIONS.intersection(fields) or (
+        "attitude" not in fields and not is_revision(scope)
+    ):
         return None
     return fields
 
@@ -286,12 +294,24 @@ def _coordinated_week(text: str) -> re.Match[str] | None:
 def _parse(
     text: str, start: int, tail: tuple[str, int] | None, it: bool
 ) -> tuple[list[Field], str] | None:
-    inline = _INLINE.search(text) or _coordinated_week(text)
+    # Preserve the original boundaries of every correction. A weekly exception
+    # still requires its own complete declaration and cannot share this path.
+    inline = _REVISION_GAP.search(text) or _coordinated_week(text)
+    clauses = []
     if inline:
-        if tail:
-            return None
-        tail = text[inline.end() :], start + inline.end()
+        clauses.append((text[inline.end() :], start + inline.end()))
         text = text[: inline.start()]
+    if tail:
+        clauses.append(tail)
+    revisions = []
+    for clause, offset in clauses:
+        pos = 0
+        for gap in _REVISION_GAP.finditer(clause):
+            revisions.append((clause[pos : gap.start()], offset + pos))
+            pos = gap.end()
+        revisions.append((clause[pos:], offset + pos))
+    if len(revisions) > len(_DIMENSIONS):
+        return None
     if (
         not inline
         and _NATIVE.match(text)
@@ -304,19 +324,23 @@ def _parse(
         return None
     fields = sorted(base.values(), key=lambda field: field.start)
     weekly = ""
-    if tail:
-        clause, position = tail
-        scope = "revision" if _CORRECTION.match(clause) else "weekly"
+    remaining = _DIMENSIONS.intersection(base)
+    for index, (clause, position) in enumerate(revisions):
+        scope = _REVISION_SCOPES[index] if _CORRECTION.match(clause) else "weekly"
         extra = _scan(clause, position, scope)
-        if not extra or not _DIMENSIONS.intersection(extra).issubset(base):
+        if not extra:
             return None
+        changed = _DIMENSIONS.intersection(extra)
+        if not changed or not changed.issubset(remaining):
+            return None
+        remaining.difference_update(changed)
         fields.extend(extra.values())
         if scope == "weekly":
-            if "validity" in base:
+            if "validity" in base or len(revisions) != 1:
                 return None
             weekly = ". " + clause
         else:
-            for role in _DIMENSIONS.intersection(extra):
+            for role in changed:
                 base[role] = extra[role]
 
     def value(role: str) -> str:
