@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKeyConstraint,
@@ -55,3 +56,32 @@ class AttentionEntryRow(Base):
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     use_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resume_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AttentionProgressRow(Base):
+    """Last contiguous, source-certified cut. No mandate or delivery information."""
+
+    __tablename__ = "attention_progress"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref"],
+            [
+                "dante.account_application_context.account_ref",
+                "dante.account_application_context.self_person_ref",
+            ],
+            name="fk_attention_progress_context",
+        ),
+        CheckConstraint("kind IN ('PERIOD', 'TRANSITION')", name="kind"),
+        CheckConstraint("through_position > 0", name="position"),
+    )
+
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    stream_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    topic_ref: Mapped[UUID]
+    history_ref: Mapped[UUID]
+    through_position: Mapped[int] = mapped_column(BigInteger)
+    boundary_ref: Mapped[UUID]
+    batch_ref: Mapped[UUID]
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

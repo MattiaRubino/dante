@@ -1411,3 +1411,179 @@ async def test_period_reservation_checks_repeated_time_and_does_not_repeat_after
         await reserve(panel, other, lambda: Permission(limits, version, other, True))
     ).route is Route.DROP
     assert not await panel.unread()
+
+
+async def test_transition_progress_recovers_only_a_contiguous_authorized_prefix(
+    source: Source,
+) -> None:
+    from dante.modules.intelligence.application.attention import CoverageFact, StateChange
+    from dante.modules.watches import progress as p
+
+    s = source.scene
+    panel = source.panel
+    await source.service().switch(panel, None, frozenset(Origin), source.policy.revision)
+    async with s.factory.begin() as db:
+        topic = await get(db, panel.owner, "TOPIC", COURSES)
+        assert topic
+        stream = p.Stream("TRANSITION", uuid7(), COURSES, topic.version_ref, Origin.DISCOVERY)
+    epoch = uuid7()
+
+    def change(n: int, value: bool) -> StateChange:
+        at = BASE - (6 - n) * MIN
+        return StateChange(epoch, n, CoverageFact(stream.ref, at, at, at, value))
+
+    first, a, b, c, d, e = (
+        change(i, v) for i, v in enumerate((False, True, True, False, True, False))
+    )
+    batch = p.Snapshot(
+        s.fence, stream, uuid7(), BASE + MIN, 4, 3, p.Transitions(first, (c, a, b, a)), True
+    )
+    with pytest.raises(WorkError, match="unproven_history"):
+        await p.observe(panel, stream, lambda *_: replace(batch, bootstrap=False))
+    for other in (
+        replace(batch, limit=3),
+        replace(batch, expires=BASE),
+        replace(batch, history=p.Transitions(first, (b, c))),
+        replace(batch, history=p.Transitions(first, (a, b, c, change(1, False)))),
+        replace(batch, fence=replace(s.fence, history=uuid7())),
+    ):
+        with pytest.raises(WorkError):
+            await p.observe(panel, stream, lambda *_, data=other: data)
+    results = await asyncio.gather(
+        *(p.observe(source.panel, stream, lambda *_: batch) for _ in range(3))
+    )
+    assert sorted(result.replay for result in results) == [False, True, True]
+    assert all(result.entries == (a,) for result in results)
+    assert all(result.through == 3 for result in results)
+    reordered = replace(batch, history=p.Transitions(first, (a, b, c)))
+    assert (await p.observe(source.panel, stream, lambda *_: reordered)).replay
+    conflict = replace(batch, history=p.Transitions(first, (a, change(2, False), c)))
+    with pytest.raises(WorkError, match="conflicting_history"):
+        await p.observe(panel, stream, lambda *_: conflict)
+
+    following = replace(
+        batch, revision=uuid7(), bootstrap=False, through=5, history=p.Transitions(c, (e, d))
+    )
+    for wrong in (change(3, True), replace(c, epoch=uuid7())):
+        mismatch = replace(
+            following,
+            history=p.Transitions(
+                wrong, (replace(d, epoch=wrong.epoch), replace(e, epoch=wrong.epoch))
+            ),
+        )
+        with pytest.raises(WorkError, match="incomplete_history"):
+            await p.observe(panel, stream, lambda *_, data=mismatch: data)
+    responses = iter((following, None))
+    with pytest.raises(WorkError, match="not_permitted"):
+        await p.observe(panel, stream, lambda *_: next(responses))
+
+    def resume(fence: Fence, requested: p.Stream, position: int | None) -> p.Snapshot:
+        assert requested == stream
+        assert position == 3
+        assert fence == s.fence
+        return following
+
+    resumed = await p.observe(source.panel, stream, resume)
+    assert not resumed.replay
+    assert resumed.entries == (d,)
+    assert resumed.through == 5
+    with pytest.raises(WorkError, match="incomplete_history"):
+        await p.observe(source.panel, stream, lambda *_: batch)
+    source.enabled = False
+    with pytest.raises(WorkError, match="not_permitted"):
+        await p.observe(panel, stream, lambda *_: pytest.fail("read without permission"))
+    assert not await panel.unread()
+
+
+async def test_period_progress_survives_restart_and_reuses_one_reservation(source: Source) -> None:
+    from dante.modules.intelligence.application.attention import CivilPeriod, PeriodCursor
+    from dante.modules.watches import progress as p
+
+    panel = source.panel
+    s = source.scene
+    raw = source.course.opportunity
+    svc = source.service()
+    await svc.switch(panel, None, frozenset({raw.origin}), source.policy.revision)
+    async with s.factory.begin() as db:
+        topic = await get(db, panel.owner, "TOPIC", COURSES)
+        assert topic
+        stream = p.Stream("PERIOD", raw.target, COURSES, topic.version_ref, raw.origin)
+    rule = uuid7()
+    init = PeriodCursor(panel.owner.person, raw.target, COURSES, 7, BASE - 60 * MIN, rule, "UTC")
+    a = CivilPeriod(8, init.boundary, BASE - 30 * MIN, rule, "UTC", raw)
+    b = CivilPeriod(9, a.end, BASE, uuid7(), "Europe/Rome", raw, (rule, "UTC"))
+    batch = p.Snapshot(s.fence, stream, uuid7(), BASE + MIN, 3, 8, p.Periods(init, (a,)), True)
+    for wrong in (
+        replace(a, start=a.start + MIN),
+        replace(a, candidate=replace(raw, origin=Origin.VISIT)),
+        replace(a, candidate=replace(raw, recipient=uuid7())),
+    ):
+        altered = replace(batch, history=p.Periods(init, (wrong,)))
+        with pytest.raises(WorkError):
+            await p.observe(panel, stream, lambda *_, data=altered: data)
+
+    # Discard the first result as if the response were lost after commit.
+    await p.observe(panel, stream, lambda *_: batch)
+    replayed = await p.observe(source.panel, stream, lambda *_: batch)
+    assert replayed.replay
+    (item,) = replayed.candidates
+    assert not replayed.entries
+    limits = Limits(uuid7(), COURSES, 60 * MIN, MIN, 3, 3)
+    grant = Permission(limits, stream.version, item, True)
+    for invalid in (None, replace(batch, revision=uuid7()), replace(batch, limit=0)):
+        blocked = await p.reserve_period(
+            panel, stream, item, lambda *_, answer=invalid: answer, lambda: grant
+        )
+        assert blocked.route is Route.DROP
+    s.at = raw.deadline
+    late_decision = await p.reserve_period(
+        panel,
+        stream,
+        item,
+        lambda *_: pytest.fail("expired contact must not access the source"),
+        lambda: grant,
+    )
+    assert late_decision.route is Route.DROP
+    s.at = BASE
+    revoked = iter((batch, None))
+    blocked = await p.reserve_period(panel, stream, item, lambda *_: next(revoked), lambda: grant)
+    assert blocked.route is Route.DROP
+    async with s.factory.begin() as db:
+        assert not await get(db, panel.owner, "SLOT", item.key)
+    results = await asyncio.gather(
+        *(
+            p.reserve_period(source.panel, stream, item, lambda *_: batch, lambda: grant)
+            for _ in range(2)
+        )
+    )
+    assert {d.route for d in results} == {Route.INTERRUPT, Route.DROP}
+    cursor = replace(init, through=8, boundary=a.end)
+    next_batch = replace(
+        batch, revision=uuid7(), through=9, bootstrap=False, history=p.Periods(cursor, (b,))
+    )
+    conflict = replace(cursor, boundary=a.end - MIN)
+    shifted = replace(
+        next_batch, history=p.Periods(conflict, (replace(b, start=conflict.boundary),))
+    )
+    with pytest.raises(WorkError, match="incomplete_history"):
+        await p.observe(panel, stream, lambda *_: shifted)
+    changes = iter((next_batch, replace(next_batch, revision=uuid7())))
+    with pytest.raises(WorkError, match="changed_history"):
+        await p.observe(panel, stream, lambda *_: next(changes))
+    result = await p.observe(source.panel, stream, lambda *_: next_batch)
+    assert not result.replay
+    assert result.through == 9
+    assert result.candidates[0].key != item.key
+    async with s.factory.begin() as db:
+        slot = await get(db, panel.owner, "SLOT", item.key)
+        assert slot
+        old_revision = slot.version_ref
+    await reconcile(panel, item.key, old_revision, "RELEASED")
+    stale = await p.reserve_period(panel, stream, item, lambda *_: batch, lambda: grant)
+    assert stale.route is Route.DROP
+    s.at = raw.deadline
+    late = replace(next_batch, expires=s.at + MIN)
+    repeated = await p.observe(source.panel, stream, lambda *_: late)
+    assert repeated.replay
+    assert repeated.candidates == ()
+    assert not await panel.unread()

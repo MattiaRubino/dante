@@ -352,3 +352,30 @@ def test_periods_follow_the_owner_cursor_across_rule_changes_and_repeated_hours(
         periodic_digest(replace(cursor, boundary=gap), 9, (replace(first, start=gap),), boundary)
         is None
     )
+
+
+def test_instant_observation_does_not_interpolate_between_samples_or_folds() -> None:
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.intelligence.application.attention import CoverageFact, observed_at
+
+    first = datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo("Europe/Rome"))
+    second = first.replace(fold=1)
+    known = second.astimezone(UTC) + MIN
+    sample = CoverageFact(ITEM.key, first, first, first, True)
+    later = CoverageFact(ITEM.key, second, second, known, False)
+    span = CoverageFact(ITEM.key, first, second, second, True)
+    assert observed_at(ITEM.key, second, second, (sample, later, span)) is None
+    assert observed_at(ITEM.key, second, known, (sample, later, span)) is False
+    assert observed_at(ITEM.key, first, known, (span, sample, later)) is True
+    between = known - 30 * MIN
+    assert observed_at(ITEM.key, between, known, (sample, later)) is None
+    assert observed_at(ITEM.key, between, known, (span,)) is True
+    assert observed_at(ITEM.key, known, first, (span,)) is None
+    for opposite in (False, None):
+        other = replace(sample, value=opposite)
+        assert observed_at(ITEM.key, first, known, (sample, other)) is None
+        assert observed_at(ITEM.key, first, known, (other, span)) is None
+        assert (
+            observed_at(ITEM.key, first, known, (replace(other, condition=uuid7()), sample)) is True
+        )

@@ -406,6 +406,25 @@ class CoverageFact:
             raise ValueError("invalid observation")
 
 
+def observed_at(
+    condition: UUID, instant: datetime, known: datetime, facts: Iterable[CoverageFact]
+) -> bool | None:
+    """Only direct evidence for this instant. No interpolation between samples."""
+    instant, known = absolute_time(instant), absolute_time(known)
+    if instant > known:
+        return None
+    outcome = None
+    for fact in facts:
+        if fact.condition != condition or fact.received > known:
+            continue
+        if not (fact.start <= instant < fact.end or fact.start == instant == fact.end):
+            continue
+        if fact.value is None or (outcome is not None and outcome != fact.value):
+            return None
+        outcome = fact.value
+    return outcome
+
+
 def sustained(
     condition: UUID, start: datetime, end: datetime, known: datetime, facts: Iterable[CoverageFact]
 ) -> bool | None:

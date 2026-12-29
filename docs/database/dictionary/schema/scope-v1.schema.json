@@ -238,7 +238,8 @@
               "AI-MEMORY-COPIES",
               "AI-PERIOD-WORK",
               "AI-PLAN-RECEIPT",
-              "AI-DELEGATION"
+              "AI-DELEGATION",
+              "AI-ATTENTION-PROGRESS"
             ]
           }
         },
@@ -588,7 +589,8 @@
                   "AI-MEMORY-COPIES",
                   "AI-PERIOD-WORK",
                   "AI-PLAN-RECEIPT",
-                  "AI-DELEGATION"
+                  "AI-DELEGATION",
+                  "AI-ATTENTION-PROGRESS"
                 ]
               }
             }

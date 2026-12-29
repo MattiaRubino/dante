@@ -134,21 +134,22 @@
       "AI-MEMORY-COPIES",
       "AI-PERIOD-WORK",
       "AI-PLAN-RECEIPT",
-      "AI-DELEGATION"
+      "AI-DELEGATION",
+      "AI-ATTENTION-PROGRESS"
     ],
     "standalone_entries": {
-      "tables": 277,
+      "tables": 278,
       "views": 5,
       "routines": 283,
-      "total": 565
+      "total": 566
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 583
+      "physical_indexes": 584
     },
     "constraints": {
-      "foreign_keys": 494,
-      "check_constraints": 694
+      "foreign_keys": 495,
+      "check_constraints": 696
     }
   },
   "technical_foundation": {

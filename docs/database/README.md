@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261230_239` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261231_240` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -12,6 +12,12 @@
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
+
+## Private observation progress
+
+[Revision 240](../../apps/backend/migrations/versions/20261231_240_attention_progress.py) adds [attention_progress](dictionary/tables/attention_progress.json) and its [mapping](../../apps/backend/src/dante/platform/database/mappings/attention.py). Candidate topology `278|5|283|222|584|495|696`. Upgrade before enabling the [local reader](../../apps/backend/src/dante/modules/watches/progress.py). The table starts empty. Existing samples, publications and attention slots provide no initial history. The runtime can select and insert, and update only the position, boundary, batch and timestamp. Owner, stream, topic and history are immutable.
+
+One row per account, person, kind and stream records the last verified contiguous position. The independent issuer supplies the initial boundary, bounded observations, their revision and the next cut. Recheck under the account lock after writing. Do not retain source payloads. A matching replay consumes no new position. Verify eligibility and budget separately, including on replay. A position proves neither notification nor delivery. Restore with owner history and attention receipts, and block on missing independent authority. To stop, disable the injected reader and keep the cursor. Forward revisions only.
 
 ## Private delegation ledger
 

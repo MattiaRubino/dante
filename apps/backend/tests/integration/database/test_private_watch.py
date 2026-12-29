@@ -2863,3 +2863,46 @@ async def test_sampling_reports_only_the_current_window_after_a_transient_gap(
     assert (result.card is None) == reoccupied
     assert await counts(home) == (1, int(not reoccupied), int(not reoccupied))
     assert await access.panel.unread() == int(not reoccupied)
+
+
+@pytest.mark.parametrize("opened", [False, True])
+async def test_hidden_card_never_rearms_a_watch_after_a_deadline_change(
+    home: Scenario, opened: bool
+) -> None:
+    access = Access(home)
+    middle = await prepare(home)
+    query, clause = await offer(home)
+    receipt = await access.panel.confirm(query, clause)
+    await open_slot(home, middle)
+    home.at += 15 * MIN
+    claim = await home.acquire()
+    assert claim
+    sample = await access.calendar.observe(claim)
+    assert await finish(home.factory, access, claim, sample, access.calendar) == "PUBLISHED"
+    initial = await access.panel.read(receipt.watch)
+    assert initial.card
+    if opened:
+        await access.panel.opened(receipt.watch, initial.card.ref)
+    access.settings = replace(ENABLED, expose=False)
+    (hidden,) = await access.panel.inventory(section="notifications")
+    assert hidden.card is None
+    assert hidden.state == "PUBLISHED"
+    assert await access.panel.unread() == 0
+    key = uuid7()
+    action = Control(receipt.watch, receipt.revision, BASE + 90 * MIN)
+    with pytest.raises(WorkError, match="unavailable"):
+        await access.panel.control(key, action)
+    access.settings = ENABLED
+    with pytest.raises(WorkError, match="terminal"):
+        await access.panel.control(key, action)
+    home.at += 15 * MIN
+    assert not await home.acquire()
+    assert not await access.panel.inventory(active=True)
+    visible = await access.panel.read(receipt.watch)
+    assert visible.card
+    assert visible.card.ref == initial.card.ref
+    assert visible.revision == initial.revision
+    assert visible.deadline == initial.deadline
+    assert (visible.card.opened is not None) == opened
+    assert await access.panel.unread() == int(not opened)
+    assert await counts(home) == (1, 1, 1)

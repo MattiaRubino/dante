@@ -1,6 +1,6 @@
 """Serialized, private attention receipts. There is deliberately no sending adapter."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -20,7 +20,7 @@ from dante.modules.intelligence.application.attention import (
 from dante.platform.database.mappings.attention import AttentionEntryRow as Entry
 
 from . import authority
-from .authority import Owner, WorkError
+from .authority import Fence, Owner, WorkError
 from .panel import Panel
 
 
@@ -69,7 +69,11 @@ class Permission:
 
 
 async def reserve(
-    panel: Panel, item: Opportunity, current: Callable[[], Permission | None]
+    panel: Panel,
+    item: Opportunity,
+    current: Callable[[], Permission | None],
+    *,
+    verify_source: Callable[[AsyncSession, Fence, datetime], Awaitable[bool]] | None = None,
 ) -> Decision:
     # Take the same account lock as topic changes and dismissals before inspecting
     # either dimension. A release must have positive proof of non-dispatch.
@@ -94,6 +98,8 @@ async def reserve(
             or permitted.basis_ref != topic.version_ref
             or card is not None
         ):
+            return Decision(Route.DROP, "not_permitted")
+        if verify_source and not await verify_source(db, fence, until):
             return Decision(Route.DROP, "not_permitted")
         limits = grant.limits
         at = await authority.now(db)
@@ -149,6 +155,9 @@ async def reserve(
                     item.deadline,
                 )
             await db.flush()
+            if verify_source and not await verify_source(db, fence, until):
+                await db.rollback()
+                return Decision(Route.DROP, "revoked")
             checked = await authority.now(db)
             latest = panel.policy.profile(fence, None)
             if (

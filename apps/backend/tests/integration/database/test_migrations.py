@@ -15,7 +15,7 @@ pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261230_239"
+_CURRENT_HEAD = "20261231_240"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -451,6 +451,52 @@ def test_weekday_upgrade_keeps_prior_values_and_rejects_unknown_conditions(
         assert len(conn.execute(query).fetchall()) == 10
 
 
+def test_attention_progress_upgrade_preserves_existing_receipts(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    command.upgrade(alembic_config, "20261230_239")
+    db = provisioned_database
+    credentials = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    account, slot, topic = uuid7(), uuid7(), uuid7()
+    with psycopg.connect(**credentials) as conn:
+        conn.execute(
+            "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
+            (account,),
+        )
+        person = conn.execute(
+            "SELECT self_person_ref FROM dante.ensure_account_application_context(%s,%s)",
+            (account, uuid7()),
+        ).fetchone()
+        assert person
+        conn.execute(
+            """INSERT INTO dante.attention_entry(account_ref,self_person_ref,kind,entry_ref,topic_ref,version_ref,state,basis_ref,recorded_at,changed_at,use_before)
+            VALUES(%s,%s,'SLOT',%s,%s,%s,'UNKNOWN',%s,now(),now(),now()+interval '1 hour')""",
+            (account, person[0], slot, topic, uuid7(), uuid7()),
+        )
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**credentials) as conn:
+        assert conn.execute("SELECT entry_ref,state FROM dante.attention_entry").fetchall() == [
+            (slot, "UNKNOWN")
+        ]
+        assert conn.execute("SELECT count(*) FROM dante.attention_progress").fetchone() == (0,)
+        query = "INSERT INTO dante.attention_progress VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,now())"
+        args = account, person[0], "PERIOD", uuid7(), topic, uuid7(), 1, uuid7(), uuid7()
+        conn.execute(query, args)
+        with pytest.raises(psycopg.errors.UniqueViolation), conn.transaction():
+            conn.execute(query, args)
+        for pos, bad, error in (
+            (1, uuid7(), psycopg.errors.ForeignKeyViolation),
+            (2, "SAMPLE", psycopg.errors.CheckViolation),
+            (6, 0, psycopg.errors.CheckViolation),
+        ):
+            altered: list[Any] = list(args)
+            altered[pos] = bad
+            with pytest.raises(error), conn.transaction():
+                conn.execute(query, altered)
+
+
 def test_current_repository_head_refuses_downgrade_by_design(
     provisioned_database: Any,
     alembic_config: Config,
@@ -461,9 +507,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(
-        RuntimeError, match="Preserve delegation balances and unresolved reservations"
-    ):
+    with pytest.raises(RuntimeError, match="Preserve verified observation cursors"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
@@ -488,6 +532,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20261228_236", "Preserve shared habit origins"),
         ("20261228_237", "Preserve period review leases"),
         ("20261229_238", "Preserve governed plan receipts"),
+        ("20261230_239", "Preserve delegation balances and unresolved reservations"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(
