@@ -63,9 +63,10 @@ def _outcome_enabled(request: Request) -> bool:
 def _advertise_outcome(request: Request, response: Response) -> None:
     if _outcome_enabled(request):
         response.headers["X-Dante-Chat-Outcome"] = "1"
+        response.headers["X-Dante-Move-Current"] = "1"
 
 
-@router.post("/outcome", operation_id="chatTurnOutcome")
+@router.post("/outcome", operation_id="chatTurnOutcome", response_model_exclude_unset=True)
 async def read_outcome(q: ChatOutcomeQuery, request: Request, ctx: Context) -> ChatOutcomeV1:
     if not _outcome_enabled(request):
         raise problem("missing", 404)
@@ -77,6 +78,7 @@ async def read_outcome(q: ChatOutcomeQuery, request: Request, ctx: Context) -> C
                 ctx.principal.account_ref,
                 q,
                 person=ctx.self_person_ref,
+                viewer_zone=ctx.effective_zone_id,
                 authority=getattr(request.app.state, "watch_authority", None),
             )
 

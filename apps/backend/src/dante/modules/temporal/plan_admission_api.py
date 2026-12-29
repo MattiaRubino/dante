@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_mutating_dante_context
+from dante.modules.temporal.placement_read import PlacementWindow
 from dante.modules.temporal.plan_admission import (
     AdmissionResult,
     PlanAdmissionApplication,
@@ -56,6 +57,7 @@ class PlanAdmissionResponse(BaseModel):
     proposal_ref: UUID | None
     placement_material_state_ref: UUID | None
     replayed: bool
+    current: PlacementWindow | None
 
 
 def _application(request: Request) -> PlanAdmissionApplication:
@@ -87,6 +89,7 @@ def _result(value: AdmissionResult) -> PlanAdmissionResponse:
         proposal_ref=value.proposal_ref,
         placement_material_state_ref=value.placement_state_ref,
         replayed=value.replayed,
+        current=value.current,
     )
 
 

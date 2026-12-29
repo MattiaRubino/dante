@@ -1,6 +1,9 @@
 """C24 private work recovery. A restored epoch has no automatic path back to OPEN."""
 
+import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from hashlib import sha256
 from uuid import UUID
 
 from sqlalchemy import select, text, update
@@ -9,8 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.platform.database.mappings.watches import PrivateWatchRow as Watch
 from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
 
+from . import authority as clock
 from .authority import Authority, Fence, Owner, WorkError, authorized, guard, lock_owner
-from .receipts import load_proofs
+from .receipts import Proof, load_proofs
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +62,31 @@ async def preflight(db: AsyncSession, authority: Authority, f: Fence) -> int:
     epoch = await guard(db, f)
     await lock_owner(db, f.owner)
     await authorized(db, authority, f, epoch)
+    await _check_balance(db, f.owner, f.epoch)
+    # Bounded batches under the owner lock. Do not retain a server cursor
+    # while the same connection revalidates the commands and publications.
+    cursor = None
+    count = 0
+    while True:
+        query = select(Watch.watch_ref).where(
+            Watch.account_ref == f.owner.account,
+            Watch.self_person_ref == f.owner.person,
+            Watch.epoch == f.epoch,
+        )
+        if cursor is not None:
+            query = query.where(Watch.watch_ref > cursor)
+        refs = (await db.scalars(query.order_by(Watch.watch_ref).limit(64))).all()
+        at = await authorized(db, authority, f, epoch)
+        await load_proofs(db, f.owner, dict.fromkeys(refs, f.epoch), at)
+        count += len(refs)
+        if len(refs) < 64:
+            break
+        cursor = refs[-1]
+    await authorized(db, authority, f, epoch)
+    return count
+
+
+async def _check_balance(db: AsyncSession, owner: Owner, epoch: int) -> None:
     # Group separately: joining deliveries directly to jobs would count a
     # convergent job more than once. One reservation decision must own each job.
     invalid = await db.scalar(
@@ -82,28 +111,180 @@ async def preflight(db: AsyncSession, authority: Authority, f: Fence) -> int:
             )
         )
     """),
-        {"account": f.owner.account, "person": f.owner.person, "epoch": f.epoch},
+        {"account": owner.account, "person": owner.person, "epoch": epoch},
     )
     if invalid is not False:
         raise WorkError("unbalanced_reservations")
-    # Bounded batches under the owner lock. Do not retain a server cursor
-    # while the same connection revalidates the commands and publications.
-    cursor = None
-    count = 0
+
+
+def _digest(*values: object) -> str:
+    return sha256(json.dumps(values, separators=(",", ":"), default=str).encode()).hexdigest()
+
+
+@dataclass(frozen=True, slots=True)
+class _Entry:
+    watch: UUID
+    revisions: tuple[str, ...]
+    state: str
+    card: UUID | None
+    publication: str | None
+    opened: datetime | None
+
+    @classmethod
+    def from_proof(cls, proof: Proof) -> _Entry:
+        w, card = proof.watch, proof.card
+        revisions = tuple(
+            _digest(
+                c.envelope_ref,
+                c.turn_ref,
+                c.request_ref,
+                c.clause_ref,
+                c.intent,
+                c.issued_at.astimezone(UTC),
+                c.expires_at.astimezone(UTC),
+                r.decision,
+                r.recorded_at.astimezone(UTC),
+                r.deadline.astimezone(UTC),
+            )
+            for r, c in zip(proof.revisions, proof.commands, strict=True)
+        )
+        return cls(
+            w.watch_ref,
+            revisions,
+            w.state,
+            card.card_ref if card else None,
+            _digest(
+                card.check_ref,
+                card.decided_at.astimezone(UTC),
+                card.window_start.astimezone(UTC),
+                card.window_end.astimezone(UTC),
+            )
+            if card
+            else None,
+            w.opened_at.astimezone(UTC) if w.opened_at else None,
+        )
+
+    def extends(self, previous: _Entry) -> bool:
+        if self.revisions[: len(previous.revisions)] != previous.revisions:
+            return False
+        if previous.state == "ACTIVE":
+            return True
+        return (
+            self.state == previous.state
+            and self.revisions == previous.revisions
+            and self.card == previous.card
+            and self.publication == previous.publication
+            and (previous.opened is None or self.opened == previous.opened)
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class IsolatedCut:
+    """Canonical evidence from a sealed private channel. Never an issuance grant."""
+
+    owner: Owner
+    history: UUID
+    epoch: int
+    generation: int
+    entries: tuple[_Entry, ...]
+
+    @property
+    def digest(self) -> str:
+        return _digest(
+            "watch-cut-v1",
+            *self.owner.key,
+            self.history,
+            self.epoch,
+            self.generation,
+            [
+                (e.watch, e.revisions, e.state, e.card, e.publication, e.opened)
+                for e in self.entries
+            ],
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Attestation:
+    """Host-verified final head and exclusive replacement authority, outside both copies."""
+
+    digest: str
+    continuity: Continuity
+
+
+@dataclass(frozen=True, slots=True)
+class Reconciliation:
+    """Historical dispositions only. No command, new lease or reactivation capability."""
+
+    withdrawn: tuple[UUID, ...]
+    published: tuple[tuple[UUID, UUID, datetime | None], ...]
+    unresolved: tuple[UUID, ...]
+    closed: tuple[UUID, ...]
+
+
+async def read_isolated(db: AsyncSession, owner: Owner, epoch: int) -> IsolatedCut:
+    """Reconstruct only from canonical, already isolated rows, never from chat text."""
+    root = await db.get(
+        Epoch, (*owner.key, epoch), with_for_update={"read": True}, populate_existing=True
+    )
+    if not root or root.state != "ISOLATED" or root.format_version != 1:
+        raise WorkError("isolation_required")
+    await lock_owner(db, owner)
+    await _check_balance(db, owner, epoch)
+    entries: list[_Entry] = []
     while True:
         query = select(Watch.watch_ref).where(
-            Watch.account_ref == f.owner.account,
-            Watch.self_person_ref == f.owner.person,
-            Watch.epoch == f.epoch,
+            Watch.account_ref == owner.account,
+            Watch.self_person_ref == owner.person,
+            Watch.epoch == epoch,
         )
-        if cursor is not None:
-            query = query.where(Watch.watch_ref > cursor)
+        if entries:
+            query = query.where(Watch.watch_ref > entries[-1].watch)
         refs = (await db.scalars(query.order_by(Watch.watch_ref).limit(64))).all()
-        at = await authorized(db, authority, f, epoch)
-        await load_proofs(db, f.owner, dict.fromkeys(refs, f.epoch), at)
-        count += len(refs)
+        proofs = await load_proofs(db, owner, dict.fromkeys(refs, epoch), await clock.now(db))
+        entries.extend(_Entry.from_proof(proofs[ref]) for ref in refs)
         if len(refs) < 64:
-            break
-        cursor = refs[-1]
-    await authorized(db, authority, f, epoch)
-    return count
+            return IsolatedCut(owner, root.history_ref, epoch, root.generation, tuple(entries))
+
+
+async def reconcile(
+    db: AsyncSession,
+    owner: Owner,
+    epoch: int,
+    final: IsolatedCut,
+    witness: Attestation | None,
+) -> Reconciliation:
+    """Compare a restored copy with independently covered evidence up to fencing.
+
+    A complete final inventory is required even for a missing suffix. Prior
+    withdrawals must survive. Never reissue work present only in the final cut.
+    """
+    if witness is None or witness.digest != final.digest:
+        raise WorkError("unproven_history")
+    grant = witness.continuity.grant
+    if (
+        witness.continuity.current(owner, grant.epoch) != grant
+        or grant.epoch <= epoch
+        or grant.generation <= final.generation
+        or grant.history == final.history
+        or grant.version != 1
+    ):
+        raise WorkError("unproven_history")
+    copy = await read_isolated(db, owner, epoch)
+    if grant.valid_until <= await clock.now(db):
+        raise WorkError("unproven_history")
+    latest = {e.watch: e for e in final.entries}
+    if (
+        final.owner != owner
+        or final.history != copy.history
+        or final.epoch != epoch
+        or final.generation < copy.generation
+        or len(latest) != len(final.entries)
+        or any(e.watch not in latest or not latest[e.watch].extends(e) for e in copy.entries)
+    ):
+        raise WorkError("divergent_history")
+    return Reconciliation(
+        withdrawn=tuple(e.watch for e in final.entries if e.state in ("STOPPED", "REVOKED")),
+        published=tuple((e.watch, e.card, e.opened) for e in final.entries if e.card is not None),
+        unresolved=tuple(e.watch for e in final.entries if e.state == "ACTIVE"),
+        closed=tuple(e.watch for e in final.entries if e.state in ("FAILED", "EXPIRED")),
+    )

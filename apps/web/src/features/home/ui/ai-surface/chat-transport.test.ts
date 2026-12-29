@@ -475,14 +475,19 @@ describe('private receipt recovery', () => {
     parts: [],
     sync: ['timeline'],
   };
-  function offered(body: unknown, status = 200) {
+  function offered(body: unknown, status = 200, moves = false) {
     const first = fixture();
     first.turns.shift();
     first.older = true;
     const { api, fetcher, expire } = transport({});
     fetcher
       .mockResolvedValueOnce(
-        Response.json(first, { headers: { 'X-Dante-Chat-Outcome': '1' } }),
+        Response.json(first, {
+          headers: {
+            'X-Dante-Chat-Outcome': '1',
+            ...(moves ? { 'X-Dante-Move-Current': '1' } : {}),
+          },
+        }),
       )
       .mockResolvedValueOnce(Response.json(body, { status }));
     return { api, fetcher, expire };
@@ -647,7 +652,43 @@ describe('private receipt recovery', () => {
     as_of: created,
     reason: 'incomplete',
   };
+  const current = {
+    start: created,
+    end: '2026-01-08T16:00:00Z',
+    zone: 'Europe/Rome',
+  };
+  const committed = {
+    kind: 'move',
+    result: 'committed',
+    evidence_ref: null,
+    clause: turn,
+    as_of: created,
+    current,
+  };
+  it('negotiates the current placement separately from a committed move', async () => {
+    const { api, fetcher } = offered(
+      { ...outcome, parts: [committed] },
+      200,
+      true,
+    );
+    const anchor = fixture();
+    anchor.turns[0]!.request = request;
+    fetcher.mockResolvedValueOnce(Response.json(anchor));
+    expect(await api.recover({ id, request }, signal)).toMatchObject({
+      turn,
+      placements: [{ clause: turn, current }],
+    });
+    const body = fetcher.mock.calls[1]?.[1]?.body;
+    expect(JSON.parse(typeof body === 'string' ? body : '')).toEqual({
+      id,
+      request,
+      include_current: true,
+    });
+  });
   it.each([
+    { parts: [{ ...committed, result: 'uncertain' }] },
+    { parts: [{ ...committed, current: { ...current, zone: 'not/a-zone' } }] },
+    { parts: [{ ...committed, current: { ...current, end: created } }] },
     { version: 2 },
     { id: head },
     { request: head },

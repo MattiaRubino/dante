@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from dante.modules.temporal.placement_read import PlacementWindow
 from dante.platform.http.problem import ProblemError
 from dante.platform.time import validate_iana_timezone
 
@@ -147,6 +148,7 @@ class ChatReceipt(BaseModel):
 class ChatOutcomeQuery(Input):
     id: UUID
     request: UUID
+    include_current: bool = Field(default=False, strict=True)
 
 
 class _Projection(BaseModel):
@@ -215,6 +217,13 @@ class MovePart(BasePart):
     kind: Literal["move"]
     result: Literal["preview", "awaiting_confirmation", "committed", "rejected", "uncertain"]
     evidence_ref: UUID | None
+    current: PlacementWindow | None = None
+
+    @model_validator(mode="after")
+    def verified(self) -> Self:
+        if self.current is not None and self.result != "committed":
+            raise ValueError("Current placement requires a committed move")
+        return self
 
 
 class MemoryPart(BasePart):

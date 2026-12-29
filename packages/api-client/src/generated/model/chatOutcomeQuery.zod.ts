@@ -6,8 +6,13 @@
  */
 import * as zod from 'zod/mini';
 
+export const chatOutcomeQueryIncludeCurrentDefault = false;
 export const ChatOutcomeQuery = /*#__PURE__*/ zod.object({
   id: /*#__PURE__*/ zod.uuid(),
+  include_current: /*#__PURE__*/ zod._default(
+    /*#__PURE__*/ zod.boolean(),
+    chatOutcomeQueryIncludeCurrentDefault,
+  ),
   request: /*#__PURE__*/ zod.uuid(),
 });
 

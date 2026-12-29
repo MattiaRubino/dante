@@ -280,6 +280,7 @@ async def outcome(
     q: ChatOutcomeQuery,
     *,
     person: UUID | None = None,
+    viewer_zone: str | None = None,
     authority: Authority | None = None,
 ) -> ChatOutcomeV1:
     """No recovery worker, dispatch, prompt reconstruction or read acknowledgement."""
@@ -380,10 +381,17 @@ async def outcome(
                 )
             )
         elif isinstance(action, occurrence_move.Applied):
-            committed = None
+            committed = current = None
             if parent and action.operation == f"chat:{turn}":
-                committed = await move_receipt.committed_at(
-                    db, owner, person, turn, parent, action.placement
+                committed, current = await move_receipt.committed_move(
+                    db,
+                    owner,
+                    person,
+                    turn,
+                    parent,
+                    action.placement,
+                    include_current=q.include_current,
+                    viewer_zone=viewer_zone,
                 )
             parts.append(
                 MovePart(
@@ -391,6 +399,7 @@ async def outcome(
                     clause=turn,
                     as_of=committed or finished,
                     result="committed" if committed else "uncertain",
+                    **({"current": current} if q.include_current else {}),
                     evidence_ref=None,
                 )
             )

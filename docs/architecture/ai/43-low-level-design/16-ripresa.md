@@ -139,11 +139,15 @@ Per errori temporanei sicuramente ripetibili usare ritardo esponenziale limitato
 
 **Passaggio di generazione del connettore.** Dopo una risposta tardiva a invio, consultazione di stato o callback, la generazione precedente non può ottenere il risultato né avanzare il lavoro. Il titolare corrente può acquisire la prova in una transazione distinta solo con generazione superiore attestata, stessa persona, account, storia, epoca, versione, concessione, destinazione e correlazione del tentativo. Ripetere autenticazione e controlli sulla connessione e sullo stato corrente. Conservare lo stop. Nessun nuovo invio, nessuna attestazione di consegna o autorizzazione al riuso tecnico dalla sola prova tardiva. [Verifiche locali](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi).
 
+**Successore di una modifica.** Per [Home](chat-home.md#api) e per il passo nativo, identificare la modifica tramite ricevuta e leggere a parte la collocazione della stessa Schedule sull’attività del titolare. Vincolare anche l’occorrenza quando prevista. Conservare la prova storica se l’intervallo non è più risolvibile. Una coppia di orari locali senza fuso ha bisogno del fuso attuale verificato e di due istanti univoci. Il replay del piano mantiene il riferimento dello stato prodotto anche quando `current` rappresenta uno stato successivo. Nessuna riscrittura o nuova notifica.
+
 <a id="c16-07"></a>
 
 ## C16-07 · Cambio di versione, ripristino e diagnosi
 
 Una versione in ingresso dichiara formati leggibili, scrivibili e trasformabili, tipi di effetto e livelli di garanzia. Distribuire prima lettori compatibili, poi abilitare i nuovi produttori. Impedire che vecchi worker prenotino formati che non riconoscono. Una migrazione conserva riferimenti, consumi, termini ed effetti incerti e deve poter distinguere versione già convertita. Un ritorno di versione che perderebbe nuove promesse deve lasciare un esecutore compatibile oppure bloccare la migrazione prima dell’attivazione.
+
+**Destinatario privato.** Nel formato 1 di [watch_command](../../../database/dictionary/tables/watch_command.json) il destinatario è implicito nella coppia immutabile account e persona del comando di creazione. Convertire in una destinazione esplicita in lettura soltanto dopo aver verificato la catena di revisioni, gli intenti e l’epoca. Ripetere alla pubblicazione anche dopo una presa valida. Conservare l’originale, senza riscrivere consumi, termini o identità. Un formato ignoto o una catena incompleta bloccano la pubblicazione. Questa regola non fornisce un destinatario predefinito ad altre famiglie.
 
 Dopo ripristino, tenere chiuse le uscite. Stabilire una nuova epoca che escluda i worker precedenti e riallineare stop, mandati, controlli H09, ricevute, frontiere di sincronizzazione e tentativi forse partiti dopo la copia recuperata. Un contatore ripristinato dal medesimo backup non basta a distinguere due epoche. Se manca una prova indipendente, isolare le operazioni esposte nel periodo dubbio. Riaprire per famiglia quando la dipendenza è dimostrabile. Il protocollo fisico è una dipendenza H19 e H24.
 

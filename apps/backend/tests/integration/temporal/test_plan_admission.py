@@ -204,6 +204,19 @@ async def test_b12_c_direct_pending_confirmation_and_stale_review(
         assert current.placement is not None
         assert current.placement.material_state_ref == accepted.placement_state_ref
 
+        # Re-read the earlier direct command after a distinct confirmed operation.
+        historical = await admission.request(self_ref=alice, review=direct_review)
+        assert historical.replayed
+        assert historical.placement_state_ref == result.placement_state_ref
+        assert historical.current is not None
+        assert (historical.current.start, historical.current.end) == (
+            pending_review.starts_at,
+            pending_review.ends_at,
+        )
+        assert historical.current.start != direct_review.starts_at
+        assert pending.current is None
+        assert (await search.search(**args)).placement == current.placement
+
         stale_policy_review = _review(await search.search(**args), str(uuid7()))
         stale_policy_proposal = await admission.request(self_ref=alice, review=stale_policy_review)
         assert stale_policy_proposal.proposal_ref is not None

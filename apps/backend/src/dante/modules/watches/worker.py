@@ -22,6 +22,7 @@ from dante.platform.database.mappings.watches import (
 
 from .authority import Authority, Fence, WorkError, authorized, guard, lock_owner
 from .queue import Signal, position, reserve, root
+from .receipts import load_proofs
 from .recovery import preflight
 
 
@@ -316,14 +317,17 @@ async def finish(
                 or (end - start).total_seconds() < w.duration_seconds
             ):
                 raise WorkError("outside_mandate")
+            # Reconstruct the approved private destination even for an already
+            # leased job. A failed read rolls back the observation and any gap.
+            mandate = (await load_proofs(db, f.owner, {w.watch_ref: f.epoch}, at))[w.watch_ref]
             # Recovery of a skipped position can itself have waited on SQL.
             at = await authorized(db, authority, f, epoch)
             if at >= min(w.deadline, claim.until):
                 raise WorkError("expired_claim")
             db.add(
                 Publication(
-                    account_ref=w.account_ref,
-                    self_person_ref=w.self_person_ref,
+                    account_ref=mandate.recipient.account,
+                    self_person_ref=mandate.recipient.person,
                     watch_ref=w.watch_ref,
                     check_ref=c.check_ref,
                     card_ref=uuid7(),

@@ -14,6 +14,7 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.elements import TextClause
 
+from dante.modules.temporal.placement_read import PlacementWindow, current_placement
 from dante.modules.temporal.plan_candidate import PlanCandidateApplication, PlanCandidateView
 from dante.modules.temporal.plan_conflict import PlanConflictStateError
 from dante.platform.database.references import NativeRef
@@ -61,6 +62,7 @@ class AdmissionResult:
     proposal_ref: UUID | None
     placement_state_ref: UUID | None
     replayed: bool
+    current: PlacementWindow | None = None
 
 
 class DecisionFollowUp(Protocol):
@@ -223,7 +225,12 @@ class PlanAdmissionApplication:
                     decision.fingerprint,
                     replay=result["replayed"],
                 )
-            return dict(result)
+            row = dict(result)
+            if result["placement_material_state_ref"] is not None:
+                row["current"] = await current_placement(
+                    db, cast(UUID, params["self_ref"]), result["schedule_ref"]
+                )
+            return row
 
         ready_to_commit = False
         try:
@@ -350,6 +357,7 @@ class PlanAdmissionApplication:
             if row["placement_material_state_ref"]
             else None,
             replayed=bool(row["replayed"]),
+            current=cast(PlacementWindow | None, row.get("current")),
         )
 
     async def accept(
@@ -369,4 +377,5 @@ class PlanAdmissionApplication:
             proposal_ref=proposal_ref,
             placement_state_ref=UUID(str(row["placement_material_state_ref"])),
             replayed=bool(row["replayed"]),
+            current=cast(PlacementWindow | None, row.get("current")),
         )

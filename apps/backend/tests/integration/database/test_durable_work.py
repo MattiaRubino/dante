@@ -451,6 +451,13 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
         original = await s.acquire()
         assert original
         assert await finish(s.factory, s, original, s.window(), s) == "PUBLISHED"
+        from dante.modules.watches.panel import Panel
+
+        panel = Panel(s.factory, Exposure(s, original.watch), s.ctx, 3600)
+        item = await panel.read(original.watch)
+        assert item.card
+        opened = await panel.opened(original.watch, item.card.ref)
+        assert await panel.unread() == 0
         async with restored.session_factory.begin() as db:
             assert (
                 await db.scalar(
@@ -483,6 +490,96 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
                 await lookup(db, trusted, s.fence.owner, key)
             assert await db.scalar(select(func.sum(Check.generation))) == 0
             assert await db.scalar(select(func.count()).select_from(Publication)) == 0
+
+        # The independent head is a host substitute. The old and final cuts
+        # are read from different real PostgreSQL databases, both fenced.
+        from dante.modules.watches import recovery
+
+        with s.admin() as conn:
+            conn.execute("UPDATE dante.watch_epoch SET state='ISOLATED',generation=generation+1")
+        async with s.factory.begin() as db:
+            final = await recovery.read_isolated(db, s.fence.owner, s.fence.epoch)
+            assert final == await recovery.read_isolated(db, s.fence.owner, s.fence.epoch)
+        async with restored.session_factory.begin() as db:
+            earlier = await recovery.read_isolated(db, s.fence.owner, s.fence.epoch)
+            assert earlier != final
+            witness = recovery.Attestation(
+                final.digest,
+                replace(
+                    trusted,
+                    grant=replace(
+                        s.fence,
+                        generation=final.generation + 1,
+                        epoch=s.fence.epoch + 1,
+                        history=uuid7(),
+                    ),
+                ),
+            )
+            for invalid in (
+                None,
+                replace(witness, digest=earlier.digest),
+                replace(witness, continuity=trusted),
+                replace(
+                    witness,
+                    continuity=replace(
+                        witness.continuity,
+                        grant=replace(witness.continuity.grant, valid_until=s.at),
+                    ),
+                ),
+                replace(
+                    witness,
+                    continuity=replace(
+                        witness.continuity, grant=replace(witness.continuity.grant, version=2)
+                    ),
+                ),
+                replace(
+                    witness,
+                    continuity=replace(
+                        witness.continuity,
+                        grant=replace(witness.continuity.grant, owner=Owner(uuid7(), uuid7())),
+                    ),
+                ),
+                replace(witness, continuity=replace(witness.continuity, outputs_complete=False)),
+                replace(
+                    witness, continuity=replace(witness.continuity, revocations_complete=False)
+                ),
+            ):
+                with pytest.raises(WorkError, match="unproven_history"):
+                    await recovery.reconcile(db, s.fence.owner, s.fence.epoch, final, invalid)
+            for damaged in (
+                replace(final, entries=final.entries[:1]),
+                replace(final, history=uuid7()),
+                replace(final, entries=final.entries + final.entries),
+                replace(
+                    final,
+                    entries=(
+                        replace(final.entries[0], revisions=("divergent",)),
+                        *final.entries[1:],
+                    ),
+                ),
+            ):
+                with pytest.raises(WorkError, match="unproven_history"):
+                    await recovery.reconcile(db, s.fence.owner, s.fence.epoch, damaged, witness)
+                with pytest.raises(WorkError, match="divergent_history"):
+                    await recovery.reconcile(
+                        db,
+                        s.fence.owner,
+                        s.fence.epoch,
+                        damaged,
+                        replace(witness, digest=damaged.digest),
+                    )
+            report = await recovery.reconcile(db, s.fence.owner, s.fence.epoch, final, witness)
+            assert report.withdrawn == (other.watch,)
+            assert report.published == ((original.watch, item.card.ref, opened),)
+            assert not report.unresolved
+            assert await db.scalar(select(func.count()).select_from(Publication)) == 0
+        await restored.engine.dispose()
+        async with restored.session_factory.begin() as db:
+            assert (
+                await recovery.reconcile(db, s.fence.owner, s.fence.epoch, final, witness) == report
+            )
+        with pytest.raises(WorkError, match="isolated"):
+            await claim(restored.session_factory, trusted, s.fence, uuid7(), MIN)
     finally:
         await restored.dispose()
         await operator.dispose()
@@ -837,3 +934,55 @@ async def test_retired_commands_cannot_return_after_physical_receipt_removal(
     async with s.factory.begin() as db:
         assert await db.scalar(select(func.count()).select_from(Revision)) == 1
         assert await db.scalar(select(func.count()).select_from(Check)) == 1
+
+
+@pytest.mark.asyncio
+async def test_private_recipient_requires_the_original_mandate_even_after_claim(
+    scene: Scenario,
+) -> None:
+    """A running worker must not route a legacy obligation by current session alone."""
+    from dante.modules.watches.receipts import load_proofs
+
+    s = scene
+    key = await s.envelope()
+    initial = await s.submit(key)
+    revision = Control(initial.watch, 1, SPEC.deadline - MIN)
+    await s.submit(await s.envelope(revision), revision)
+    s.at += 15 * MIN
+    claimed = await s.acquire()
+    assert claimed
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET format_version=2")
+    with pytest.raises(WorkError, match="stale_generation"):
+        await finish(s.factory, s, claimed, s.window(), s)
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET format_version=1")
+        original = conn.execute(
+            "SELECT intent FROM dante.watch_command WHERE envelope_ref=%s", (key,)
+        ).fetchone()
+        assert original
+        conn.execute(
+            "UPDATE dante.watch_command SET intent=repeat('0',64) WHERE envelope_ref=%s", (key,)
+        )
+    with pytest.raises(WorkError, match="unproven_watch"):
+        await finish(s.factory, s, claimed, s.window(), s)
+    with s.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.watch_publication").fetchone() == (0,)
+        assert conn.execute(
+            "SELECT state FROM dante.watch_check WHERE check_ref=%s", (claimed.check,)
+        ).fetchone() == ("HELD",)
+        conn.execute(
+            "UPDATE dante.watch_command SET intent=%s WHERE envelope_ref=%s", (original[0], key)
+        )
+    async with s.factory.begin() as db:
+        proof = (await load_proofs(db, s.fence.owner, {initial.watch: s.fence.epoch}, s.at))[
+            initial.watch
+        ]
+        assert proof.recipient == s.fence.owner
+        assert proof.watch.revision == 2
+        assert proof.watch.deadline == revision.deadline
+    assert await finish(s.factory, s, claimed, s.window(), s) == "PUBLISHED"
+    async with s.factory.begin() as db:
+        (card,) = (await db.scalars(select(Publication))).all()
+        assert (card.account_ref, card.self_person_ref) == s.fence.owner.key
+        assert await preflight(db, s, s.fence) == 1

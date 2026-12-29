@@ -58,6 +58,8 @@ Il [runbook esistente](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa39
 - Verificare interpreti e contratti della versione attuale prima di affidare il lavoro all’esecutore. Riabilitare per stadi [C24-07](24-recupero.md#c24-07). Per ogni stadio registrare capacità, ambito, generazione, cursori, insiemi isolati, prove, decisione, titolare e validità. In caso di nuova lacuna invalidare anche le concessioni dipendenti.
 - Ripartire da controlli e letture ammesse, poi operazioni native, conciliazione limitata e infine uscite specifiche. Ricalcolare scadenze e minimi di risorsa. Saltare occasioni scadute mantenendo il buco storico. Una ripresa senza capacità residua per lo stop non è ammissibile.
 
+**Confronto degli incarichi privati isolati.** [Il lettore](../../../../apps/backend/src/dante/modules/watches/recovery.py) ammette una fotografia finale completa della famiglia già isolata con attestazione separata della testa, controllo esclusivo, nuova storia, epoca e generazione superiori. Confronta il prefisso delle revisioni per incarico, stop, pubblicazione e prima apertura. Una voce attiva resta da chiarire. Il rapporto non ricrea card, non contiene testo, non emette comandi e non abilita la riapertura. La sola impronta calcolata dalla copia non attesta la copertura. [La prova locale](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi) sostituisce l’attestatore e non qualifica il registro fuori host.
+
 <a id="obiettivi"></a>
 
 ## Perdita, tempo e conservazione

@@ -5209,6 +5209,11 @@
             "title": "Id",
             "type": "string"
           },
+          "include_current": {
+            "default": false,
+            "title": "Include Current",
+            "type": "boolean"
+          },
           "request": {
             "format": "uuid",
             "title": "Request",
@@ -10884,6 +10889,16 @@
             "title": "Clause",
             "type": "string"
           },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacementWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "evidence_ref": {
             "anyOf": [
               {
@@ -13884,9 +13899,41 @@
         "title": "PlacementLockResponse",
         "type": "object"
       },
+      "PlacementWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": ["start", "end", "zone"],
+        "title": "PlacementWindow",
+        "type": "object"
+      },
       "PlanAdmissionResponse": {
         "additionalProperties": false,
         "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacementWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kind": {
             "enum": ["committed", "pending_confirmation"],
             "title": "Kind",
@@ -13931,7 +13978,8 @@
           "schedule_ref",
           "proposal_ref",
           "placement_material_state_ref",
-          "replayed"
+          "replayed",
+          "current"
         ],
         "title": "PlanAdmissionResponse",
         "type": "object"

@@ -148,6 +148,20 @@ it.each([
   ['confirm', { ...applied, placement_material_state_ref: null }],
   ['confirm', { ...applied, placement_material_state_ref: 'unknown' }],
   ['confirm', { ...applied, replayed: 1 }],
+  [
+    'confirm',
+    {
+      ...applied,
+      current: { start: selected.endsAt, end: selected.startsAt, zone: 'UTC' },
+    },
+  ],
+  [
+    'request',
+    {
+      ...pending,
+      current: { start: selected.startsAt, end: selected.endsAt, zone: 'UTC' },
+    },
+  ],
 ] as const)(
   'rejects a mismatched %s receipt %j without refreshing planning or timeline',
   async (phase, response) => {
@@ -182,4 +196,24 @@ it('never turns an incomplete confirmation or an unreviewed interval into a new 
     ).rejects.toThrow();
   }
   expect(requests).toEqual([]);
+});
+
+it('keeps the current placement separate from a replayed commitment', async () => {
+  const current = {
+    start: '2027-03-05T13:00:00Z',
+    end: '2027-03-05T13:45:00Z',
+    zone: 'UTC',
+  };
+  const { source, requests } = transport({
+    ...applied,
+    replayed: true,
+    current,
+  });
+  expect(
+    await source.confirm(plan, step, result, selected, proposal),
+  ).toMatchObject({ current, replayed: true });
+  expect(requests).toHaveLength(1);
+  expect(JSON.parse(requests[0]!.body)).toMatchObject({
+    starts_at: selected.startsAt,
+  });
 });

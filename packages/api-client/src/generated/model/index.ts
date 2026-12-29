@@ -348,6 +348,7 @@ export * from './placePlanningTrayItemResponse.zod';
 export * from './placementBasisResponse.zod';
 export * from './placementLockRequest.zod';
 export * from './placementLockResponse.zod';
+export * from './placementWindow.zod';
 export * from './planAdmissionResponse.zod';
 export * from './planCandidateResponse.zod';
 export * from './planDependencyHistoryResponse.zod';

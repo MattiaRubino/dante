@@ -1,3 +1,5 @@
+import type { PlacementWindow } from '@dante/api-client';
+import { isPlacementWindow } from './placement-window';
 import { createWebFetch } from '../../platform/api/web-fetch';
 import {
   invalidateTemporalPlanningRead,
@@ -16,6 +18,7 @@ export type Admission = Readonly<{
   kind: 'committed' | 'pending_confirmation';
   proposalRef: string | null;
   replayed: boolean;
+  current?: PlacementWindow;
 }>;
 
 function record(value: unknown): Record<string, unknown> {
@@ -41,6 +44,8 @@ function parse(
   if (
     (row.kind !== 'committed' && row.kind !== 'pending_confirmation') ||
     typeof row.replayed !== 'boolean' ||
+    (row.current != null &&
+      (row.kind !== 'committed' || !isPlacementWindow(row.current))) ||
     row.schedule_ref !== result.scheduleRef ||
     (row.proposal_ref !== null && !isReference(row.proposal_ref)) ||
     (row.kind === 'pending_confirmation'
@@ -61,6 +66,7 @@ function parse(
     kind: row.kind,
     proposalRef: row.proposal_ref,
     replayed: row.replayed,
+    ...(row.current ? { current: row.current } : {}),
   });
 }
 

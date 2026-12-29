@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID, uuid4, uuid7
+from zoneinfo import ZoneInfo
 
 import pytest
 from alembic import command
@@ -509,6 +510,25 @@ async def test_same_question_after_intervening_move_uses_current_state(
             result = await client.post("chat/send", json=request.model_dump(mode="json"))
             assert result.status_code == 200
             assert result.json()["turn"] == str(turn)
+        # A previous-generation client requires the original closed projection.
+        original_key = {"id": str(chat), "request": str(approval.request)}
+        old = await client.post("chat/outcome", json=original_key)
+        assert old.status_code == 200
+        (historic,) = old.json()["parts"]
+        assert historic["result"] == "committed"
+        assert "current" not in historic
+        reread = await client.post("chat/outcome", json={**original_key, "include_current": True})
+        assert reread.status_code == 200
+        (part,) = reread.json()["parts"]
+        current = part.pop("current")
+        assert part == historic
+        assert current is not None
+        assert current["zone"] == scene.ctx.effective_zone_id
+        zone = ZoneInfo(current["zone"])
+        assert (
+            datetime.fromisoformat(current["start"]).astimezone(zone).strftime("%H:%M") == "14:25"
+        )
+        assert datetime.fromisoformat(current["end"]) > datetime.fromisoformat(current["start"])
         _, again, changed = await send(command, latest)
         assert not changed
         assert again != first
@@ -1195,10 +1215,16 @@ async def test_real_home_confirmation_control_and_optional_receipt(
                 assert part.evidence_ref is None
                 assert result.sync == (["timeline", "plan"] if changed else [])
                 if changed:
-                    other = await read_outcome(db, account, query, person=uuid4())
+                    other = await read_outcome(
+                        db,
+                        account,
+                        query.model_copy(update={"include_current": True}),
+                        person=uuid4(),
+                    )
                     (unproved,) = other.parts
                     assert isinstance(unproved, MovePart)
                     assert unproved.result == "uncertain"
+                    assert unproved.current is None
                     assert await receipt.unread(db, s.ctx, 3600) == 0
             else:
                 assert not result.parts

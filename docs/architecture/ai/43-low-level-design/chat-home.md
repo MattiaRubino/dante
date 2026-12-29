@@ -49,7 +49,7 @@ Conservare [i quattro POST del candidato](https://github.com/MattiaRubino/dante/
 Usare modelli Pydantic chiusi e unioni discriminate per risposta, schema OpenAPI generato e validazione del client. Campi obbligatori, null esplicito solo dove indicato. UUID opachi, istanti RFC 3339 con offset, tempo civile con zona IANA quando pertinente, interi positivi per versioni. Non coinvolgere il validatore ridotto degli output LLM per i DTO del servizio.
 
 ```text
-ChatOutcomeQuery = {id: UUID, request: UUID}
+ChatOutcomeQuery = {id: UUID, request: UUID, include_current?: boolean}
 ChatOutcomeV1 = {version: 1, id: UUID, request: UUID, turn: UUID,
   turn_state: TurnState, parts: OutcomePart[], sync: SyncHint[]}
 TurnState = running | completed | stopped | refused | failed | unknown
@@ -64,7 +64,8 @@ WatchPart = BasePart + {kind: watch, admission: NOT_REQUESTED | CONDITION_FALSE 
 WatchView = {ref: UUID, revision: positive, state: ACTIVE | STOPPED | EXPIRED |
   FAILED | REVOKED | PUBLISHED, deadline: Instant, card_ref: UUID | null}
 MovePart = BasePart + {kind: move, result: preview | awaiting_confirmation |
-  committed | rejected | uncertain, evidence_ref: UUID | null}
+  committed | rejected | uncertain, evidence_ref: UUID | null,
+  current?: Interval | null}
 MemoryPart = BasePart + {kind: memory, result: candidate | adopted |
   corrected | suspended | withdrawn, controlled_ref: UUID | null}
 LimitPart = BasePart + {kind: limit, reason: incomplete | unsupported |
@@ -77,6 +78,8 @@ PresentationV1 = {id: UUID, turn: UUID, view: UUID, revision: positive,
 2. Una sola combinazione `(clause,kind)` per risposta nel profilo iniziale. Se una clausola contiene più effetti dello stesso tipo scomporla in clausole stabili prima della persistenza. Ordine di richiesta, poi tipo stabilito dal profilo. Nessun nome di tabella, ID esterno, token o dato di costo privato viene esposto per comodità.
 3. WINDOW richiede entrambi gli estremi in ordine crescente. Ogni altro esito ha window nullo. ACCEPTED indica ammissione storica attestata. Il current può essere nullo se non è più visibile. Solo PUBLISHED consente card_ref e solo se consultabile. Accesso storico ritirato comporta omissione o limite senza rivelare la fonte.
 4. Committed richiede una prova nativa risolta sul server. L’evidence_ref è un riferimento pubblico opaco opzionale, non il testo dell’operazione nativa. SyncHint sollecita una rilettura autorizzata. Non modifica dati. L’assenza di suggerimenti di sincronizzazione non prova l’assenza di effetti.
+
+   **Orario corrente.** Se la risposta alla lettura della pagina dichiara `X-Dante-Move-Current: 1`, il lettore può richiedere `include_current: true`. Senza la richiesta esplicita omettere il campo per i lettori precedenti. Solo una modifica attestata può restituire un intervallo. La ricevuta indica il successo storico e il suo istante. `current` è la lettura separata della collocazione autorizzata, anche dopo un successore. Nessun ripristino dell’orario originario. L’assenza del valore non prova un annullamento. [Prova di regressione](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi).
 5. Con turno non concluso restituire solo fatti indipendenti già esponibili. Il testo arriva esclusivamente da chatWindow. Se il ramo non è più visibile, eliminare la proiezione anche se la risposta arriva dopo il cambio.
 6. Verificare PresentationV1 sul manifesto emesso per quella superficie, destinatario, ramo e pagina. Accettare solo opzioni uniche e ordine autorizzato. Deduplicare sull’evento nella vista. Conflitto se una stessa chiave descrive altro contenuto. Scadenza, revoca o assenza di prova impediscono l’interpretazione ordinale dipendente e l’uso in E2. Un lettore senza riscontro continua a mostrare il testo consentito.
 

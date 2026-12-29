@@ -810,6 +810,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 **G23, G25, G27 e G29 · [Decisione e riconciliazione](registro.md#ripresa-incarichi).** `modules/temporal/plan_admission.py` accoglie il partecipante solo in accettazione. `C/move_receipt.py PlanNotice` verifica la sessione e scrive nella stessa transazione. La [238](../../database/README.md#governed-plan-receipts) distingue l’operazione sul passo di piano da quella su una singola occorrenza. La scelta resta interna al motore. `modules/integrations/effects.py` separa l’errore permanente di formato dal conflitto fra prove e riconcilia i riscontri tardivi con autorità attuale. `modules/intelligence/ports/connector.py` espone l’errore tipizzato dell’adattatore. Nessun nuovo profilo esterno attivo.
 
+**[Rilettura e isolamento](registro.md#ripresa-incarichi).** G16 e G23 utilizzano `modules/temporal/placement_read.py` per l’intervallo corrente distinto dalla ricevuta di Home e del piano. In G25, `modules/watches/receipts.py` e `worker.py` verificano il destinatario originale anche prima della pubblicazione. `recovery.py` confronta fotografie isolate con la testa indipendente della famiglia. Nessuna riabilitazione automatica.
+
 Identità del turno locale, proposta e ricevuta testuale sul turno. Cancellazione azzera timeline_action. Recovery PostgreSQL non classifica gli effetti nel tratto perduto.
 
 **Intervento** — Busta attestata dal server, epoca, clausola, ricezione, chiave di conseguenza, generazione, uscita e riscontro indipendenti. Interdire vecchi esecutori e riaprire selettivamente.

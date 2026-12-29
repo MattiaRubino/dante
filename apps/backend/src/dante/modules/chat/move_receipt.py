@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.temporal.personal_plan import ProtectedPlanError, Source
+from dante.modules.temporal.placement_read import PlacementWindow, current_placement
 from dante.modules.temporal.plan_admission import PlanAdmissionBlockedError, ReviewedMove
 from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow as Row
 from dante.platform.database.references import NativeRef
@@ -57,25 +58,41 @@ async def lookup(db: AsyncSession, ctx: DanteContext, turn: UUID, intent: str) -
     return _evidence(row)
 
 
-async def committed_at(
+async def committed_move(
     db: AsyncSession,
     owner: UUID,
     person: UUID,
     turn: UUID,
     proposal: UUID,
     placement: UUID,
-) -> datetime | None:
-    """Read e1 only. A later placement or notice cannot change this historical fact."""
-    committed: datetime | None = await db.scalar(
-        select(Row.committed_at).where(
-            Row.account_ref == owner,
-            Row.self_person_ref == person,
-            Row.operation_id == f"chat:{turn}",
-            Row.proposal_ref == proposal,
-            Row.result_state == placement,
+    *,
+    include_current: bool,
+    viewer_zone: str | None,
+) -> tuple[datetime | None, PlacementWindow | None]:
+    """Resolve e1 before consulting the independently readable current placement."""
+    receipt = (
+        await db.execute(
+            select(Row.committed_at, Row.schedule_ref, Row.occurrence_ref).where(
+                Row.account_ref == owner,
+                Row.self_person_ref == person,
+                Row.operation_id == f"chat:{turn}",
+                Row.proposal_ref == proposal,
+                Row.result_state == placement,
+            )
         )
-    )
-    return committed
+    ).one_or_none()
+    if receipt is None:
+        return None, None
+    current = None
+    if include_current and receipt.occurrence_ref is not None:
+        current = await current_placement(
+            db,
+            person,
+            receipt.schedule_ref,
+            occurrence=receipt.occurrence_ref,
+            viewer_zone=viewer_zone,
+        )
+    return receipt.committed_at, current
 
 
 async def record(

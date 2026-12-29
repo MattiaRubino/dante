@@ -17,6 +17,7 @@ import {
   type ChatQuery,
 } from '@dante/api-client';
 import { createWebFetch } from '../../../../platform/api/web-fetch';
+import { isPlacementWindow } from '../../../temporal/placement-window';
 import type { ChatSession } from './surface-types';
 
 export class ChatFault extends Error {}
@@ -177,18 +178,15 @@ function projection(q: ChatOutcomeQuery, raw: unknown) {
       const interval = part.window;
       if ((part.result === 'WINDOW') !== !!interval)
         throw new ChatFault('conflict');
-      if (interval) {
-        if (
-          !(Date.parse(interval.start) < Date.parse(interval.end)) ||
-          /^[+-]/.test(interval.zone)
-        )
-          throw new ChatFault('conflict');
-        try {
-          new Intl.DateTimeFormat('en', { timeZone: interval.zone });
-        } catch {
-          throw new ChatFault('conflict');
-        }
-      }
+      if (interval && !isPlacementWindow(interval))
+        throw new ChatFault('conflict');
+    }
+    if (
+      part.kind === 'move' &&
+      part.current &&
+      (part.result !== 'committed' || !isPlacementWindow(part.current))
+    ) {
+      throw new ChatFault('conflict');
     }
     if (
       part.kind === 'watch' &&
@@ -265,6 +263,7 @@ export function remote(
     return {
       page,
       enabled: response.headers.get('X-Dante-Chat-Outcome') === '1',
+      includeCurrent: response.headers.get('X-Dante-Move-Current') === '1',
     };
   }
   return {
@@ -289,7 +288,10 @@ export function remote(
     page: async (q: ChatWindow, signal: AbortSignal) =>
       (await windowRead(q, signal)).page,
     recover: async ({ id, request }: ChatOutcomeQuery, signal: AbortSignal) => {
-      const { page, enabled } = await windowRead({ id }, signal);
+      const { page, enabled, includeCurrent } = await windowRead(
+        { id },
+        signal,
+      );
       const match = page.turns.find((t) => t.request === request);
       const legacy = match
         ? { turn: match.id, branch: undefined, sync: ['timeline', 'plan'] }
@@ -299,7 +301,9 @@ export function remote(
       try {
         body = (
           await chatTurnOutcome(
-            { id, request },
+            includeCurrent
+              ? { id, request, include_current: true }
+              : { id, request },
             { signal },
             transport('outcome'),
           )
@@ -313,7 +317,12 @@ export function remote(
           throw e;
         return legacy;
       }
-      const { turn, sync } = projection({ id, request }, body);
+      const { turn, sync, parts } = projection({ id, request }, body);
+      const placements = parts.flatMap((part) =>
+        part.kind === 'move' && part.current
+          ? [{ clause: part.clause, current: part.current }]
+          : [],
+      );
       if (match && match.id !== turn) throw new ChatFault('conflict');
       if (!match) {
         const { page: anchored } = await windowRead(
@@ -323,7 +332,12 @@ export function remote(
         if (!anchored.turns.some((t) => t.id === turn && t.request === request))
           throw new ChatFault('conflict');
       }
-      return { turn, branch: match ? undefined : turn, sync };
+      return {
+        turn,
+        branch: match ? undefined : turn,
+        sync,
+        ...(placements.length ? { placements } : {}),
+      };
     },
     change: async (q: ChatChange) =>
       ChatReceipt.parse((await chatChange(q, {}, transport('change'))).data),

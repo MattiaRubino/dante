@@ -77,6 +77,8 @@ class Proof:
     revisions: tuple[Revision, ...]
     card: Publication | None
     observation: Check | None
+    recipient: Owner
+    commands: tuple[Command, ...]
 
 
 def _original(w: Watch, revision: Revision) -> Mandate:
@@ -144,13 +146,22 @@ async def load_proofs(
         .order_by(Revision.watch_ref, Revision.revision)
         .execution_options(populate_existing=True)
     )
+    # watch-v1 has no free-standing destination. Only its immutable CREATE
+    # binding, corroborated by every revision, can supply a private recipient.
+    commands: dict[UUID, list[Command]] = {ref: [] for ref in epochs}
     origins: dict[UUID, UUID] = {}
     for revision, command in rows:
         chain = history[revision.watch_ref]
         previous = chain[-1] if chain else None
         watch = watches[revision.watch_ref]
+        recipient = Owner(command.account_ref, command.self_person_ref)
+        issued = commands[revision.watch_ref]
+        issued.append(command)
+        origin = issued[0]
         if (
-            command.epoch != epochs[revision.watch_ref]
+            recipient != owner
+            or (origin.account_ref, origin.self_person_ref) != recipient.key
+            or command.epoch != epochs[revision.watch_ref]
             or origins.setdefault(revision.watch_ref, command.turn_ref) != command.turn_ref
             or (revision.revision == 1) != (revision.decision == "ACCEPTED")
             or revision.revision != len(chain) + 1
@@ -215,7 +226,16 @@ async def load_proofs(
             or (w.opened_at is not None and not card.decided_at <= w.opened_at <= at)
         ):
             raise WorkError("unproven_publication")
-        result[w.watch_ref] = Proof(w, tuple(chain), card, observation)
+        lineage = tuple(commands[w.watch_ref])
+        first = lineage[0]
+        result[w.watch_ref] = Proof(
+            w,
+            tuple(chain),
+            card,
+            observation,
+            Owner(first.account_ref, first.self_person_ref),
+            lineage,
+        )
     return result
 
 

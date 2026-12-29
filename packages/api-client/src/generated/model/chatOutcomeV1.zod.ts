@@ -77,6 +77,16 @@ export const ChatOutcomeV1 = /*#__PURE__*/ zod.object({
       /*#__PURE__*/ zod.object({
         as_of: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
         clause: /*#__PURE__*/ zod.uuid(),
+        current: /*#__PURE__*/ zod.optional(
+          /*#__PURE__*/ zod.union([
+            /*#__PURE__*/ zod.object({
+              end: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+              start: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+              zone: /*#__PURE__*/ zod.string(),
+            }),
+            /*#__PURE__*/ zod.null(),
+          ]),
+        ),
         evidence_ref: /*#__PURE__*/ zod.union([
           /*#__PURE__*/ zod.uuid(),
           /*#__PURE__*/ zod.null(),

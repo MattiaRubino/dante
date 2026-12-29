@@ -1272,6 +1272,8 @@ AC16-01 era già verificato. Regressione con `test_commit_boundary_and_replay_pr
 
 **Controlli sul candidato.** 2.885 prove backend e 89 web riuscite nelle selezioni finali. Ruff e formattazione sui 14 file Python modificati, mypy su 763 file, nomenclatura su 597 file e corrispondenza strutturale 599/599 (`qa155.log`). Restano 475 voci UNREVIEWED nel registro dei test. `bash -n infra/uat/databases.sh` riuscito. Nessuna chiamata a fornitori esterni, nessuna distribuzione della 238, nessuna esecuzione E2E o B14. La migrazione va coordinata con i lettori aggiornati prima dell’uso in ambiente condiviso.
 
+**Prima delle prove su 50242f70a · AC16-18/19/20.** La ricevuta del turno restituisce il successo, il piano restituisce l’identità storica. Verificare su entrambi, dopo una seconda modifica, l’intervallo attuale autorizzato distinto dal primo esito, senza applicare di nuovo il comando. Conservare il protocollo Home dei lettori precedenti. Il ripristino isola la copia ma la prova non ricostruisce stop e pubblicazione. Esercitare anche apertura dal pannello prima del ripristino, lacune e conflitti nella prova indipendente, riavvio ed esclusione della vecchia epoca. Il formato privato 1 non ha campo destinatario autonomo. Provare la ricostruzione dalla catena del comando originario, fermare l’uscita se manca la prova e non trasferire mai la consegna all’utente della sessione corrente. Nessuna riapertura di produzione o nuovo canale.
+
 <a id="regia-garanzie"></a>
 
 ### Blocco A · requisiti e consegna al modello

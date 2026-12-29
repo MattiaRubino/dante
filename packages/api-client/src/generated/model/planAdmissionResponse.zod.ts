@@ -7,6 +7,14 @@
 import * as zod from 'zod/mini';
 
 export const PlanAdmissionResponse = /*#__PURE__*/ zod.object({
+  current: /*#__PURE__*/ zod.union([
+    /*#__PURE__*/ zod.object({
+      end: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+      start: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
+      zone: /*#__PURE__*/ zod.string(),
+    }),
+    /*#__PURE__*/ zod.null(),
+  ]),
   kind: /*#__PURE__*/ zod.enum(['committed', 'pending_confirmation']),
   placement_material_state_ref: /*#__PURE__*/ zod.union([
     /*#__PURE__*/ zod.uuid(),
