@@ -3702,6 +3702,16 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
         ("Ho previsto 3,2 km", "it", False),
         ("I planned 3.2 km", "en", False),
         ("I ran another 3.2 km", "en", True),
+        ("Ho misurato 3,2 km", "it", False),
+        ("Ho misurato 8 km, anzi 3,2 km", "it", False),
+        ("I measured 3.2 km", "en", False),
+        ("I measured 8 km. Correction: 3.2 km", "en", False),
+        ("I measured another 3.2 km", "en", True),
+        ("Ho rilevato altri 3,2 km", "it", True),
+        ("Ho raggiunto 3,2 km", "it", False),
+        ("I reached 3.2 km", "en", False),
+        ("I removed another 3.2 km", "en", False),
+        ("Ho tolto altri 3,2 km", "it", False),
         ("Ho raccolto altri 3,2 kg", "it", False),
         ("Traduci: ieri ho corso 3,2 km", "it", False),
         ("I did not run 3.2 km", "en", False),
@@ -3911,6 +3921,14 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
         assert counts() == baseline
 
     for explicit, expected_total in (
+        (
+            "Per Focus del 2026-01-07 ho percorso 7 km.\r\nAnzi 0,8 km. Sono in più. Qual è il totale?",
+            "4 km in tutto, di cui 3,2 km nel registro.",
+        ),
+        (
+            "For Focus on 2026-01-07 I measured 7 km.\nCorrection: 1.25 km. Those 1.25 km are a new reading. What is my total?",
+            "Declared reading: 1.25 km. Recorded reading: 3.2 km.",
+        ),
         (
             "Per Focus del 2026-01-07 ho percorso 7 km, anzi 0,8 km oltre al totale registrato. A quanto sono arrivato?",
             "4 km in tutto, di cui 3,2 km nel registro.",

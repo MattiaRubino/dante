@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.application.quantity_language import CORRECTION, REPORT_BREAK
+from dante.modules.intelligence.application.quantity_language import REPORT_BREAK
 from dante.modules.intelligence.application.turn_graph import (
     Intake,
     direct_metadata,
@@ -31,7 +31,6 @@ from dante.modules.memory.episode_quantities import (
     native,
     reconcile,
     report_codes,
-    reported_from_turn,
 )
 from dante.modules.memory.measurements import Mode, Unit, objective_quantity
 from dante.modules.memory.source_derivations import Ref
@@ -130,11 +129,10 @@ async def compare_quantity(
             zone=row.view_zone_id or ctx.effective_zone_id,
             locale=row.request_language,
         )
-        if CORRECTION.search(turn.text):
-            scalar = interpret_report(cut, turn, unit)
-            report = scalar.contribution if scalar else None
-        else:
-            report = reported_from_turn(cut, turn, unit)
+        # A literal proves a quantity, not an additive contribution. Use
+        # the same role check as the total question, with or without a revision.
+        scalar = interpret_report(cut, turn, unit)
+        report = scalar.contribution if scalar else None
         if not report:
             return None
         if report.origin in expected:

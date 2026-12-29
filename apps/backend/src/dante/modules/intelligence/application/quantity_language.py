@@ -6,8 +6,11 @@ from enum import StrEnum
 # Only an adjacent, explicit replacement of the number. The owner checks
 # both literals, their units and the scope of the whole statement.
 _REVISION = r"(?:anzi|mi correggo|rettifica|correzione|intendevo|correction|i meant|i mean)\b(?:[ \t]*[:,])?[ \t]+(?=[0-9])"
-CORRECTION = re.compile(rf"[,.;\n][ \t]*{_REVISION}", re.I)
-REPORT_BREAK = re.compile(rf"(?:[;!\n]|\.(?=\s))(?![ \t]*{_REVISION})", re.I)
+# Match the same adjacent revision in a standalone report and inside a
+# total request. A line ending never supplies an omitted marker or unit.
+_FOLLOWING_REVISION = rf"[ \t\r\n]*{_REVISION}"
+CORRECTION = re.compile(rf"[,.;\n]{_FOLLOWING_REVISION}", re.I)
+REPORT_BREAK = re.compile(rf"!|(?:[;\n]|\.(?=\s))(?!{_FOLLOWING_REVISION})", re.I)
 
 
 class Role(StrEnum):
@@ -73,13 +76,14 @@ def scalar_role(prefix: str, *, action: str | None) -> Role | None:
     verb = action.casefold() if action else ""
     if NON_OBSERVATION.fullmatch(verb):
         return None
+    # “Another” can qualify a reduction as well as an increase.
+    if verb in {"tolto", "rimosso", "sottratto", "perso", "removed", "lost", "subtracted"}:
+        return Role.UNSPECIFIED
     if _CHANGE.fullmatch(clean) or (action and _CHANGE.fullmatch(clean.split(" ")[-1])):
         return Role.CHANGE
     if not action:
         return None
     perfect = clean.startswith(("i have ", "i've "))
-    if verb in {"tolto", "rimosso", "sottratto", "perso", "removed", "lost", "subtracted"}:
-        return Role.UNSPECIFIED
     if _REPORTING.fullmatch(verb) or not (perfect or _COMPLETED.fullmatch(verb)):
         return Role.UNSPECIFIED
     return Role.CHANGE

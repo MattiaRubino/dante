@@ -998,6 +998,8 @@ def test_pronoun_requires_one_whole_earlier_quantity(extra: str, relation: str |
         ("it", "Ho misurato", "unknown"),
         ("it", "Ho tolto", "unknown"),
         ("en", "I removed", "unknown"),
+        ("it", "Ho tolto altri", "unknown"),
+        ("en", "I removed another", "unknown"),
         ("it", "Ho previsto altri", None),
         ("en", "I expected another", None),
         ("en", "I recorded", "unknown"),
@@ -1176,3 +1178,71 @@ def test_quantity_correction_rejects_unbound_replacements(text: str) -> None:
         locale="en",
     )
     assert interpret_report(CUT, turn, Unit("kg", uuid7(), uuid7())) is None
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("gap", ["\n", ".\n", ";\r\n", ",\r\n", ". \n \n\t"])
+def test_corrected_quantity_keeps_one_role_across_complete_lines(language: str, gap: str) -> None:
+    from itertools import permutations
+
+    from dante.modules.chat.quantity_reports import total_request
+    from dante.modules.memory.episode_quantities import interpret_report, report_codes
+
+    now = datetime(2026, 1, 8, tzinfo=UTC)
+    it = language == "it"
+    scope, ask, correction = (
+        ("Per Orto 7 di ieri", "Qual è il totale?", "Correzione: ")
+        if it
+        else ("For Orchard 7 yesterday", "What is my total?", "Correction: ")
+    )
+    for lead, role in (
+        ("Ho raccolto" if it else "I picked", "increment"),
+        ("Ho misurato" if it else "I measured", None),
+        ("Sono a" if it else "I am at", "position"),
+        ("Il display indica" if it else "The display reads", "counter"),
+    ):
+        for code in ("kg", "2km", "m²"):
+            unit = Unit(code, uuid7(), uuid7())
+            old = "13 " + code
+            new = ("2,05 " if it else "2.05 ") + code
+            statement = lead + " " + old + gap + correction + new
+            for order in permutations((scope, statement, ask)):
+                message = "\n".join(order)
+                turn = prepare(
+                    message,
+                    request=uuid7(),
+                    owner=CUT.scope.account,
+                    branch=uuid7(),
+                    revision=2,
+                    accepted=now,
+                    zone="Europe/Rome",
+                    locale=language,
+                )
+                found = total_request(turn, now.date())
+                assert found, message
+                assert message[found.start : found.end] == statement
+            source = prepare(
+                statement,
+                request=uuid7(),
+                owner=CUT.scope.account,
+                branch=uuid7(),
+                revision=2,
+                accepted=now,
+                zone="Europe/Rome",
+                locale=language,
+            )
+            assert report_codes(source, {code, "s"}) == {code}
+            scalar = interpret_report(CUT, source, unit)
+            assert scalar
+            assert scalar.amount == Fraction(41, 20)
+            assert (scalar.mode.value if scalar.mode else None) == role
+            if role == "increment":
+                assert scalar.contribution
+                assert scalar.contribution.statement
+                anchors = scalar.contribution.statement.anchors
+                assert [statement[start : start + size] for _, _, start, size in anchors] == [
+                    old,
+                    new,
+                ]
+            else:
+                assert scalar.contribution is None
