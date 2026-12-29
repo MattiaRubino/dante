@@ -189,6 +189,58 @@ async def _claim(hub: Hub, force: bool) -> Position | None:
         )
 
 
+def _ordered_changes(
+    changes: tuple[Change, ...],
+    items: dict[External, Change],
+    seen: set[tuple[External, UUID]],
+    *,
+    baseline: bool,
+) -> list[Change]:
+    """Resolve opaque predecessor chains before emitting any facts, in linear time."""
+    unique: dict[tuple[External, UUID], Change] = {}
+    for c in changes:
+        if unique.setdefault((c.target, c.revision), c) != c:
+            raise WorkError("contradictory_change")
+
+    successors: dict[tuple[External, UUID | None], Change] = {}
+    heads: dict[External, UUID | None] = {}
+    targets: list[External] = []
+    for identity, c in unique.items():
+        prior = items.get(c.target)
+        if identity in seen:
+            if (
+                prior
+                and prior.revision == c.revision
+                and (prior.state, prior.slot) != (c.state, c.slot)
+            ):
+                raise WorkError("revision_conflict")
+            continue
+        edge = (c.target, c.previous)
+        if edge in successors:
+            raise WorkError("unproven_order")
+        successors[edge] = c
+        targets.append(c.target)
+        if not baseline:
+            heads[c.target] = prior.revision if prior else None
+        elif c.previous is None or (c.target, c.previous) not in unique:
+            # A full snapshot can begin after an unavailable historical revision.
+            if c.target in heads:
+                raise WorkError("unproven_order")
+            heads[c.target] = c.previous
+
+    # Preserve the interleaving between resources. Consume each edge once.
+    ordered: list[Change] = []
+    for target in targets:
+        if target not in heads:
+            raise WorkError("unproven_order")
+        change = successors.pop((target, heads[target]), None)
+        if change is None:
+            raise WorkError("unproven_order")
+        ordered.append(change)
+        heads[target] = change.revision
+    return ordered
+
+
 async def _publish(
     hub: Hub,
     tx: Transaction,
@@ -202,29 +254,13 @@ async def _publish(
     seen = set(m.seen)
     invalidated: set[Window] = set()
     facts: list[Fact] = []
-    changes_by_key: dict[tuple[External, UUID], Change] = {}
-    for c in changes:
-        identity = (c.target, c.revision)
-        if changes_by_key.setdefault(identity, c) != c:
-            raise WorkError("contradictory_change")
-    for c in changes_by_key.values():
+    for c in _ordered_changes(changes, items, seen, baseline=m.view is None):
         prior = items.get(c.target)
-        key = c.target, c.revision
-        if key in seen:
-            if (
-                prior
-                and prior.revision == c.revision
-                and (prior.state, prior.slot) != (c.state, c.slot)
-            ):
-                raise WorkError("revision_conflict")
-            continue
-        if (m.view or prior) and c.previous != (prior.revision if prior else None):
-            raise WorkError("unproven_order")
         if prior and prior.slot:
             invalidated.add(prior.slot)
         if c.slot:
             invalidated.add(c.slot)
-        seen.add(key)
+        seen.add((c.target, c.revision))
         items[c.target] = c
         if m.view and (prior is None or (prior.state, prior.slot) != (c.state, c.slot)):
             cause = Cause.UNKNOWN

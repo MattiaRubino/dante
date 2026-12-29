@@ -1132,3 +1132,108 @@ async def test_accepted_operation_is_polled_by_identity_until_a_correlated_outco
     assert (await verified_path(p.hub, key) is not None) == success
     assert checks == [(pending.attempt.correlation, p.operation)] * 3
     assert p.sent == [pending.attempt]
+
+
+@pytest.mark.parametrize("initial", [True, False])
+async def test_correction_before_its_predecessor_converges_across_pages(
+    provider: Offline, initial: bool
+) -> None:
+    p = provider
+    if not initial:
+        await synchronize(p.hub)
+    # Opaque identifiers deliberately run counter to the causal order.
+    earlier = Change(
+        target=p.event.target,
+        revision=UUID(int=99),
+        previous=p.event.revision,
+        slot=NEXT,
+        origin="independent",
+    )
+    correction = Change(
+        target=p.event.target,
+        revision=UUID(int=1),
+        previous=earlier.revision,
+        state="cancelled",
+        origin="independent",
+    )
+    separate = Change(
+        target=External(scope=p.hub.scope, object_id=uuid7()),
+        revision=correction.revision,
+        slot=SLOT,
+        origin="independent",
+    )
+    cursor, terminal = uuid7(), uuid7()
+    p.fetch = lambda pos: Page(position=pos, changes=(correction, separate), more=cursor)
+    assert await synchronize(p.hub, force=True) == ()
+    assert await current(p.hub) is None
+    p.fetch = lambda pos: Page(
+        position=pos, changes=(earlier, correction, p.event), checkpoint=terminal
+    )
+    facts = await synchronize(replace(p.hub))
+    assert p.requests[-1].continuation == cursor
+    if initial:
+        assert not facts
+    else:
+        assert [f.change for f in facts if f.change.target == p.event.target] == [
+            earlier,
+            correction,
+        ]
+        assert [f.change for f in facts if f.change.target == separate.target] == [separate]
+        assert all(f.cause == Cause.EXTERNAL_CHANGE for f in facts)
+    view = await current(p.hub)
+    assert view
+    assert view.checkpoint == terminal
+    assert set(view.items) == {correction, separate}
+    assert view.invalidated == (SLOT, NEXT)
+    p.fetch = lambda pos: Page(position=pos, changes=(earlier, p.event), checkpoint=uuid7())
+    assert await synchronize(p.hub, force=True) == ()
+    after = await current(p.hub)
+    assert after
+    assert after.items == view.items
+    assert after.invalidated == ()
+
+
+@pytest.mark.parametrize(
+    ("initial", "defect"),
+    [
+        (False, "fork"),
+        (False, "cycle"),
+        (False, "gap"),
+        (False, "self"),
+        (True, "cycle"),
+        (True, "fork"),
+        (True, "roots"),
+        (True, "self"),
+    ],
+)
+async def test_ambiguous_revision_chain_requires_new_baseline(
+    provider: Offline, initial: bool, defect: str
+) -> None:
+    p = provider
+    if not initial:
+        await synchronize(p.hub)
+    first, second = uuid7(), uuid7()
+    prior = {
+        "fork": p.event.revision,
+        "cycle": second,
+        "gap": uuid7(),
+        "self": first,
+        "roots": uuid7(),
+    }
+    a = Change(target=p.event.target, revision=first, previous=prior[defect], slot=NEXT)
+    b = Change(
+        target=p.event.target,
+        revision=second,
+        previous=p.event.revision if defect in {"fork", "roots"} else first,
+        state="outside",
+    )
+    p.fetch = lambda pos: Page(position=pos, changes=(a, b), checkpoint=uuid7())
+    with pytest.raises(WorkError, match="unproven_order"):
+        await synchronize(p.hub, force=True)
+    assert await current(p.hub) is None
+    p.fetch = lambda pos: Page(position=pos, changes=(p.event,), checkpoint=uuid7())
+    assert await synchronize(p.hub) == ()
+    assert p.requests[-1].base is None
+    restored = await current(p.hub)
+    assert restored
+    assert restored.items == (p.event,)

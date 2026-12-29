@@ -1209,6 +1209,8 @@ Otto chiamate, costo stimato complessivo 0,0012698 USD incluso il tentativo scar
 
 **Controllo delle identità su 3254cb01c.** Dopo la contesa rileggere le chiavi e la proposta sul primario, contare gli stati. Su Home incrociare due conversazioni dello stesso titolare sulla stessa occorrenza. Nessun trasferimento della prova né secondo seguito.
 
+**Prima del riordino su 15dd1b5ce.** AC16-15, V43 e C17-03. Distinguere una revisione già vista da una rettifica ricevuta prima del proprio predecessore nella medesima generazione. Provare la prima lettura e il delta, più pagine, replay e risorse indipendenti. Nessuna promozione con cicli, biforcazioni o predecessore mancante nel delta. PostgreSQL di prova, connettore simulato.
+
 <a id="regia-garanzie"></a>
 
 ### Blocco A · requisiti e consegna al modello
