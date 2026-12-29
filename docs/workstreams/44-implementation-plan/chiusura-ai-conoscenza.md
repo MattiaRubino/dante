@@ -179,7 +179,11 @@ Nel [passaggio dei lettori](registro.md#passaggio-lettori) esercitare anche i pi
 
 Il [controllo del fermo](registro.md#fermo-lettori) del lanciatore locale è ripetuto prima dell’attivazione. Registrare a parte le verifiche di rilascio sugli altri consumatori. Non usare db-update per una transizione incompatibile.
 
+Per [la compatibilità del lettore](registro.md#fermo-lettori) confrontare anche un’immagine precedente e quella corrente con dati sintetici. Verificare l’avvio ordinario e il percorso di sostituzione. Tenere distinta la prova offline dalla dismissione dei consumatori in esercizio.
+
 Interrompere anche il percorso dopo l’avvio della migrazione e prima della selezione dell’immagine. Ripetere i controlli in un nuovo processo con lo stesso stato persistente. Nel recupero modificare la copia anche durante il riscontro esterno e verificare sia il ramo richiesto sia i controlli di un’altra chat dello stesso proprietario.
+
+Esercitare il [controllo della quarantena](registro.md#viste-ripristino) con lavoro differito, preparazioni ed esportazioni ricreati durante l’attesa. Verificare anche la discendenza di un ramo secondario a parità di manifesto e il ritiro dei soli riferimenti locali.
 
 Per il [limite preventivo](registro.md#limite-prossimo) verificare il silenzio in Home e la stessa richiesta prima sotto esclusione, poi senza. Esercitare anche ripetizioni, modifica, chat indipendente, agenda, fonte protetta, sintesi successiva e ingresso nell’apprendimento.
 
@@ -192,6 +196,8 @@ Per le [richieste miste](registro.md#atti-misti) confrontare entrambi gli ordini
 Per la [ripresa fra turni](registro.md#riferimenti-misti) provare il rinvio con un omonimo letterale presente, poi cambiare la base nel Profilo e ripetere su un altro ramo. Verificare anche la lettura per titolo, la proposta di cancellazione e il ripensamento. Cambiare lingua fra due turni e verificare sia un tipo compatibile sia uno incompatibile. Tenere separati il rinvio alla preferenza adottata e la ricevuta della serie appena creata.
 
 Per i [rinvii riordinati](registro.md#riferimenti-misti) variare anche la posizione della durata, della fascia e della validità. Ripetere lo stesso verbo nella regola e nell’eccezione settimanale. Verificare che ogni ruolo provenga da una posizione distinta e che il ritiro ripristini la preferenza precedente anche in presenza di un orario abituale.
+
+Per gli [orari con rettifiche alternate](registro.md#rettifiche-orari) spostare ogni correzione anche prima dell’originale e verificare che rimanga priva di effetto. Ripetere dopo avere aggiunto una dichiarazione con lo stesso bersaglio.
 
 Per la [rettifica di quantità](registro.md#misure-home) ripetere il valore nuovo e quello superato in due richieste distinte. Controllare che la verifica della fonte avvenga anche in cronologia e che il registro delle osservazioni resti invariato.
 

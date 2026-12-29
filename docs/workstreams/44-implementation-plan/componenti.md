@@ -554,6 +554,8 @@ Per gli [orari con rinvio di preferenza](registro.md#riferimenti-misti), persona
 
 Nei [rinvii con parti in ordine variabile](registro.md#riferimenti-misti), preference_parts conserva le posizioni nel testo originale. memory.claims.ordered_evidence verifica segmenti, ruoli e legami fra dichiarazione, rettifiche ed eccezione prima della risoluzione del soggetto. Le citazioni prive di posizione continuano a richiedere un riscontro univoco.
 
+Per le [rettifiche alternate](registro.md#rettifiche-orari) memory.habits.bundle raccoglie tutte le dichiarazioni originali e verifica anteriorità e unicità di ogni bersaglio. Lo stesso metodo si applica al gruppo autonomo e alle parti che accompagnano una preferenza.
+
 [Richieste miste](registro.md#atti-misti) · G17 propone i ruoli con le coordinate originali. G18 verifica la partizione e i letterali in `memory.admission` e `memory.claims`. La chat conserva separati il comando, la prova della preferenza e l’effetto dell’esclusione. [Orari rettificati](registro.md#rettifiche-orari) · `memory.habits` conserva la relazione con la proposizione corretta fino alla verifica del titolare. [Direttive residue](registro.md#direttive-residue) · La regia esclude il trasferimento generico quando l’interpretazione della parte personale è incompleta. Il [controllo del titolo](registro.md#preferenza-nel-titolo) usa lo stesso predicato del percorso mascherato.
 
 [Dichiarazioni congiunte](registro.md#dichiarazioni-congiunte) · Home passa i riferimenti di orari e preferenza a memory.owner. La ricevuta comune vincola il ripensamento alle versioni adottate dal turno. Il risolutore ordinario seleziona il valore precedente ancora valido.
@@ -717,6 +719,10 @@ Per le [quantità riferite](registro.md#regia-significato) `memory/episode_quant
 [Confronto Home](registro.md#misure-home) · chat.quantity_reports.compare_quantity riceve l’inventario corrente e la scala dal titolare. Controlla il lavoro e l’origine prima di invocare memory.episode_quantities. Il confronto non sceglie obiettivi e lascia il racconto separato.
 
 Per il [recupero in quarantena](registro.md#viste-ripristino), chat.retrieval.verify_restored_branch controlla il ramo e il manifesto locale anche dopo il riscontro esterno, in una nuova transazione. Per la [transizione](registro.md#fermo-lettori), infra/uat/databases.sh conserva il blocco dell’avvio ordinario prima di iniziare la migrazione. tooling/uat.sh richiede una nuova procedura coordinata fino alla verifica dei metadati.
+
+Nel [recupero comune](registro.md#viste-ripristino) memory.evidence.rebuild verifica anche le discendenze, elimina riferimenti locali e incarichi e conserva gli obblighi esterni. Dopo il riscontro indipendente verify_quarantine rifiuta modifiche al manifesto e nuovi riferimenti o incarichi prima della verifica del ramo.
+
+Per il [lettore locale](registro.md#fermo-lettori), tooling/uat.sh invoca require_home_reader da infra/uat/databases.sh. Il codice in infra/uat/check_home_reader.py usa il grafo e il consumatore installati nell’immagine selezionata.
 
 Per il chiarimento sul totale, service.admit chiama direttamente quantity_reports.clarify_total. ReadOperation.OBJECTIVES autorizza una lettura privata distinta dalla finestra di giornata. Il confronto rilegge l’inventario e limita la scala al singolo obiettivo e alla versione esaminata. Il turno non genera incarichi o adozioni.
 
