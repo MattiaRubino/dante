@@ -245,6 +245,8 @@ Usare questo messaggio solo se ogni affermazione è verificata e le schede esist
 
 Per il recupero del ramo Home ripetere il confronto del manifesto locale dopo la decisione indipendente. Anche un cambio di isolamento a parità di generazione può invalidare la copia. Vedere [C19-08](../../ai/43-low-level-design/19-persistenza.md#c19-08).
 
+La capacità del lettore di verificare le ricevute va controllata sia prima della ricostruzione sia al rientro dalla decisione indipendente, anche con memoria sospesa. Se manca una versione necessaria, mantenere la quarantena anche a manifesto invariato. Una rotazione che conserva tutte le versioni necessarie resta ammissibile.
+
 Prima di ricostruire gli indici verificare la raggiungibilità di tutti i turni della persona partendo dalle radici delle rispettive conversazioni. Il vincolo di genitore unico rende la visita discendente finita anche in presenza di un ciclo separato. Richiedere la stessa cardinalità dei turni del manifesto, inclusi rami secondari e turni ritirati. Questo controllo strutturale non autorizza la lettura di un ramo ritirato.
 
 Entrambi gli ingressi di recupero eliminano i riferimenti locali di preparazione ed esportazione e gli incarichi di verifica delle scelte prima di restituire la proiezione, anche in pausa. Gli obblighi esterni rimangono nel manifesto. Al ritorno dalla decisione indipendente verificare anche l’assenza di riferimenti locali e di incarichi ricomparsi. Se la quarantena è cambiata, interrompere il recupero e richiedere un nuovo passaggio completo. [Prove del recupero](../../../workstreams/44-implementation-plan/registro.md#viste-ripristino).

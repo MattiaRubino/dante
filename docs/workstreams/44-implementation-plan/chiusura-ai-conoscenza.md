@@ -185,6 +185,8 @@ Interrompere anche il percorso dopo l’avvio della migrazione e prima della sel
 
 Esercitare il [controllo della quarantena](registro.md#viste-ripristino) con lavoro differito, preparazioni ed esportazioni ricreati durante l’attesa. Verificare anche la discendenza di un ramo secondario a parità di manifesto e il ritiro dei soli riferimenti locali.
 
+Ripetere a manifesto invariato con memoria sospesa. Durante il riscontro indipendente togliere a turno al lettore ciascuna versione necessaria per le ricevute e verificare il blocco della ripresa. Come controllo positivo ruotare la configurazione conservando tutte le versioni richieste. Ripetere la verifica operativa con la custodia indipendente prevista dal rilascio.
+
 Per il [limite preventivo](registro.md#limite-prossimo) verificare il silenzio in Home e la stessa richiesta prima sotto esclusione, poi senza. Esercitare anche ripetizioni, modifica, chat indipendente, agenda, fonte protetta, sintesi successiva e ingresso nell’apprendimento.
 
 Per le [stime mirate](registro.md#stime-mirate) confrontare inventario, dettaglio e adozione. Ritirare la prova senza cambiare revisione del Profilo e verificare che una ricomparsa non riapra la vecchia conferma. Contare le letture di titoli e regole sotto soglia e i testimoni proiettati per un altro bersaglio.
