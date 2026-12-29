@@ -2189,3 +2189,117 @@ async def test_move_cannot_cross_the_earliest_placement_while_recording_the_rece
         current = await personal_day(db, scene.ctx, DAY)
         assert current
         assert current.occupied[0].state == plan.source.state
+
+
+@pytest.mark.parametrize("change", ["record", "extend"])
+async def test_series_rechecks_materialized_horizon_and_facts_before_replacement(
+    scene: Scenario,
+    change: str,
+) -> None:
+    from tests.integration.database.watch_support import materialize_routine
+
+    from dante.modules.chat import series_scope
+    from dante.modules.chat.timeline_checks import window as timeline
+    from dante.modules.temporal.application import TimelineNamedZoneLocalActivityItem
+    from dante.modules.temporal.recurring_series_edit import (
+        RecurringSeriesEditApplication,
+        RecurringSeriesEditConflictError,
+    )
+    from dante.modules.temporal.routine_occurrence_materialization import (
+        RoutineOccurrenceMaterializationApplication,
+    )
+
+    s = scene
+    actor = s.ctx.self_person_ref
+    await materialize_routine(
+        s,
+        DAY,
+        "Atelier",
+        ZONE,
+        count=7,
+        materialized_days=2,
+        template={
+            "version": 1,
+            "placement_protected": False,
+            "placement_kind": "timed",
+            "root_window": {"start_offset_minutes": 0, "duration_minutes": 70},
+            "session_capture_mode": "record_and_live",
+            "child_guard_mode": "none",
+            "reality_mode": "manual",
+            "objectives": [],
+            "activity_intervals": [],
+            "planned_slices": [],
+            "children": [],
+        },
+    )
+    async with s.factory.begin() as db:
+        initial = await personal_day(db, s.ctx, DAY)
+        assert initial
+        anchor = initial.occupied[0].occurrence
+        assert anchor
+        (later,) = await timeline(db, s.ctx, NEXT)
+        assert isinstance(later, TimelineNamedZoneLocalActivityItem)
+        successor = await personal_day(db, s.ctx, NEXT)
+        assert successor
+        second = successor.occupied[0].occurrence
+        assert second
+        assert await series_scope.blocked(db, s.ctx, anchor, "this_and_following") is None
+    series = RecurringSeriesEditApplication(s.factory)
+    source = await series.source(self_person_ref=actor, selected_occurrence_ref=anchor)
+    assert source.remaining_including_selected == 7
+    draft: dict[str, Any] = {
+        "self_person_ref": actor,
+        "selected_occurrence_ref": anchor,
+        "requested_scope": "this_and_following",
+        "expected_revision": source.edit_revision,
+        "expected_state_ref": source.recurrence_state_ref,
+        "effective_zone_id": ZONE,
+        "proposed_recurrence": replace(source.recurrence, wall_times=(time(14),)),
+        "proposed_structure": source.structure_snapshot,
+        "profile_patch": None,
+    }
+    original = await series.preview(**draft)
+    assert original.materialized_window.start_date == DAY
+    assert original.materialized_window.end_date_exclusive == NEXT + timedelta(days=1)
+    assert set(original.reconciliation.superseded_occurrence_refs) == {anchor, second}
+    assert [c.generated_date for c in original.reconciliation.new_coordinates] == [DAY, NEXT]
+    if change == "record":
+        await SessionApplication(s.factory).start(
+            self_person_ref=actor,
+            subject_kind="activity",
+            subject_native_ref=NativeRef(later.activity_ref),
+            operation_id="planning:live",
+        )
+    else:
+        await RoutineOccurrenceMaterializationApplication(s.factory).checkpoint_window(
+            self_person_ref=actor,
+            operation_id="planning:more",
+            start_date=NEXT + timedelta(days=1),
+            end_date_exclusive=DAY + timedelta(days=5),
+            effective_zone_id=ZONE,
+        )
+    with pytest.raises(RecurringSeriesEditConflictError):
+        await series.accept(
+            **draft, expected_fingerprint=original.fingerprint, operation_id="planning:stale"
+        )
+    assert await series.source(self_person_ref=actor, selected_occurrence_ref=anchor) == source
+    fresh = await series.preview(**draft)
+    assert fresh.fingerprint != original.fingerprint
+    async with s.factory.begin() as db:
+        current = await personal_day(db, s.ctx, NEXT)
+        first = await personal_day(db, s.ctx, DAY)
+        assert first
+        assert first.occupied == initial.occupied
+        assert current
+        assert current.occupied == successor.occupied
+        assert not await db.scalar(select(PlanMoveReceiptRow))
+        if change == "record":
+            assert await series_scope.blocked(
+                db, s.ctx, anchor, "this_and_following"
+            ) == series_scope.Blocked(1, registration=1)
+            assert fresh.reconciliation.protected_occurrence_refs == (second,)
+            assert fresh.reconciliation.superseded_occurrence_refs == (anchor,)
+        else:
+            assert fresh.materialized_window.end_date_exclusive == DAY + timedelta(days=5)
+            assert len(fresh.reconciliation.superseded_occurrence_refs) == 5
+            assert len(fresh.reconciliation.new_coordinates) == 5

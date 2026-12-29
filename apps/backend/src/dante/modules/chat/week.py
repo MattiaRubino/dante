@@ -440,6 +440,8 @@ async def protect_conditional_space(run: Run, snap: Snapshot) -> None:
 
 
 def commands(snap: Snapshot, option: ws.Option) -> tuple[Change, ...]:
+    # The current Home receipt cannot bind site, capacity or preparation revisions.
+    require(not snap.week.requires_simulation)
     result: list[Change] = []
     for item, job, start in zip(snap.request.items, snap.week.jobs, option.starts, strict=True):
         if start is None or start == job.original:
@@ -549,7 +551,7 @@ def verified_options(
     Current solver variants trade off different costs. No equivalence or
     display acknowledgement is inferred from a solver index or a confirmation.
     """
-    if not options or len(options) > 2 or revision < 1:
+    if snap.week.requires_simulation or not options or len(options) > 2 or revision < 1:
         raise ValueError("invalid preview")
     by_ref = {}
     candidates = []

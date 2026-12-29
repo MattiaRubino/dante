@@ -1,0 +1,477 @@
+"""Cross-check finite planning against independent minute schedules and owner boundaries."""
+
+from dataclasses import replace
+from datetime import date
+from itertools import permutations, product
+from uuid import uuid7
+
+import pytest
+
+from dante.modules.chat.week import Snapshot, commands, verified_options
+from dante.modules.intelligence.application.week_intent import parse
+from dante.modules.temporal import week_solver as ws
+from dante.modules.temporal.personal_plan import ProtectedPlanError
+from dante.modules.temporal.plan_constraints import (
+    CivilOccupancy,
+    Itinerary,
+    Reservation,
+    Resource,
+    Stop,
+    Transfer,
+)
+
+
+def itinerary(sites: tuple[str, ...], fixed: tuple[Stop, ...], *legs: Transfer) -> Itinerary:
+    # Each unspecified pair in this fixture is a known zero-minute walk.
+    pairs = {(a, b) for a, b in permutations((*sites, *(s.site for s in fixed)), 2)}
+    costs = {(leg.origin, leg.destination): leg for leg in legs}
+    return Itinerary(
+        "route/1",
+        sites,
+        fixed,
+        tuple(costs.get((a, b), Transfer(a, b, ((-500, 0),))) for a, b in sorted(pairs)),
+    )
+
+
+@pytest.mark.parametrize("start", [0, 607, 960, 1319])
+@pytest.mark.parametrize(
+    ("minutes", "buffer", "fits"), [(0, 0, True), (25, 5, True), (25, 6, False), (40, 0, False)]
+)
+def test_transfer_to_real_neighbor_includes_buffer(
+    start: int, minutes: int, buffer: int, fits: bool
+) -> None:
+    end = start + 60
+    stop = Stop(end + 30, end + 60, "B")
+    route = itinerary(("A",), (stop,), Transfer("A", "B", ((0, minutes),), buffer))
+    w = ws.Week((ws.Day((start, end), ((stop.start, stop.end),)),), (ws.Job(60),), route=route)
+    if fits:
+        assert ws.solve(w).options == (ws.audit(w, (start,)),)
+    else:
+        assert ws.solve(w).status == "impossible"
+        with pytest.raises(ValueError, match="transfer"):
+            ws.audit(w, (start,))
+
+
+def test_absent_optional_stop_changes_the_actual_transfer_pair() -> None:
+    route = itinerary(
+        ("A", "B", "C"),
+        (),
+        Transfer("A", "C", ((0, 40),)),
+        Transfer("A", "B", ((0, 5),)),
+        Transfer("B", "C", ((0, 5),)),
+    )
+    jobs = (
+        ws.Job(20, only=(0, 20)),
+        ws.Job(10, priority=1, only=(25, 35)),
+        ws.Job(20, only=(40, 60)),
+    )
+    w = ws.Week((ws.Day((0, 60)),), jobs, route=route)
+    assert ws.solve(w).options == (ws.audit(w, (0, 25, 40)),)
+    with pytest.raises(ValueError, match="transfer"):
+        ws.audit(w, (0, None, 40))
+    assert (
+        ws.solve(replace(w, jobs=(jobs[0], replace(jobs[1], allowed=()), jobs[2]))).status
+        == "impossible"
+    )
+
+
+def test_departure_threshold_and_edge_neighbors_across_days() -> None:
+    route = itinerary(
+        ("A", "B"),
+        (Stop(-40, -20, "X"), Stop(2880, 2890, "Y")),
+        Transfer("X", "A", ((-20, 20),)),
+        Transfer("A", "B", ((-20, 80), (1440, 3))),
+        Transfer("B", "Y", ((-20, 1417),)),
+    )
+    w = ws.Week(
+        (ws.Day((1400, 1440)), ws.Day((0, 40))),
+        (ws.Job(20, allowed=(0,)), ws.Job(20, allowed=(1,))),
+        route=route,
+    )
+    assert ws.solve(w).options == (ws.audit(w, (1420, 1443)),)
+    for proposal in ((1419, 1443), (1420, 1442), (1420, 1444)):
+        with pytest.raises(ValueError, match="transfer"):
+            ws.audit(w, proposal)
+    with pytest.raises(ValueError, match="transfer inventory"):
+        ws.solve(replace(w, route=replace(route, transfers=route.transfers[:-1])))
+    with pytest.raises(ValueError, match="departure bands"):
+        ws.solve(
+            replace(
+                w,
+                route=replace(
+                    route,
+                    transfers=(replace(route.transfers[0], bands=((0, 1),)), *route.transfers[1:]),
+                ),
+            )
+        )
+    with pytest.raises(ValueError, match="Unmatched"):
+        ws.solve(replace(w, days=(ws.Day((1400, 1440), ((1, 10),)), w.days[1])))
+
+
+def test_adjacency_requires_transfer_only_if_requested() -> None:
+    jobs = (ws.Job(10, only=(1010, 1020)), ws.Job(10, only=(1020, 1030)))
+    w = ws.Week((ws.Day((1010, 1030)),), jobs)
+    assert ws.solve(w).status == "optimal"
+    route = itinerary(("A", "B"), (), Transfer("A", "B", ((0, 15),)))
+    assert ws.solve(replace(w, route=route)).status == "impossible"
+
+
+def test_optional_preparation_and_dependency_exist_only_for_present_jobs() -> None:
+    jobs = (ws.Job(25, preparation=5), ws.Job(15, preparation=5, after=0, priority=1))
+    w = ws.Week((ws.Day((540, 589)),), jobs)
+    (only,) = ws.solve(w).options
+    assert only.starts == (540, None)
+    assert only.loads == (30,)
+    assert only.free == (19,)
+    assert only.preparations == ((0, 540, 545),)
+    assert not only.dependencies
+    for stale in (
+        replace(only, dependencies=((0, 1),)),
+        replace(only, preparations=(*only.preparations, (1, 570, 575))),
+    ):
+        with pytest.raises(ValueError, match="invalid witness"):
+            ws.compare(w, stale, complete=True, seconds=1)
+    extended = replace(w, days=(ws.Day((540, 590)),))
+    (both,) = ws.solve(extended).options
+    assert both.starts == (540, 570)
+    assert both.dependencies == ((0, 1),)
+    assert both.loads == (50,)
+    assert both.preparations == ((0, 540, 545), (1, 570, 575))
+    with pytest.raises(ValueError, match="Unverified schedule"):
+        ws.audit(extended, (540, 565))
+
+
+def test_parallel_resource_limits_intersect_and_respect_earlier_reservations() -> None:
+    rooms = Resource(
+        "room", 4, (2, 0), (Reservation(-30, 20, 1), Reservation(-1, 15, 2), Reservation(15, 30, 1))
+    )
+    seats = Resource("seat", 1, (1, 0), (Reservation(0, 16, 1),))
+    w = ws.Week(
+        (ws.Day((0, 26)),), (ws.Job(8, preparation=2), ws.Job(10)), resources=(rooms, seats)
+    )
+    assert ws.solve(w).options == (ws.audit(w, (16, 0)),)
+    with pytest.raises(ValueError, match="capacity"):
+        ws.audit(w, (15, 0))
+    assert ws.solve(replace(w, resources=(rooms,))).options == (
+        ws.audit(replace(w, resources=(rooms,)), (15, 0)),
+    )
+    assert (
+        ws.solve(replace(w, resources=(replace(rooms, capacity=3), seats))).status == "impossible"
+    )
+    for invalid in (
+        replace(rooms, capacity=2),
+        replace(rooms, demand=(1,)),
+        replace(rooms, demand=(-1, 0)),
+    ):
+        with pytest.raises(ValueError, match="resource"):
+            ws.solve(replace(w, resources=(invalid,)))
+
+
+def test_nonblocking_civil_label_keeps_clock_occupancy_and_missing_policy_is_invalid() -> None:
+    day = ws.Day((0, 60), ((0, 15),), civil=(CivilOccupancy("confirmed", False),))
+    w = ws.Week((day,), (ws.Job(45),))
+    assert ws.solve(w).options == (ws.audit(w, (15,)),)
+    assert ws.solve(replace(w, days=(replace(day, civil=()),))).options == ws.solve(w).options
+    busy = replace(day, civil=(*day.civil, CivilOccupancy("other", True)))
+    assert ws.solve(replace(w, days=(busy,))).status == "impossible"
+    with pytest.raises(ValueError, match="civil occupancy"):
+        ws.solve(replace(w, days=(replace(day, civil=(CivilOccupancy("", False),)),)))
+
+
+def test_exact_signature_includes_identity_and_absence_and_proofs_require_complete_scope() -> None:
+    jobs = (ws.Job(30), ws.Job(30))
+    w = ws.Week((ws.Day((0, 60)),), jobs)
+    first = ws.audit(w, (0, 30))
+    other = ws.prove_bound(w, first, claim="unique", complete=True, seconds=1)
+    assert other.alternative == ws.audit(w, (30, 0))
+    one = replace(w, jobs=(jobs[0], replace(jobs[1], after=0)))
+    for complete, seconds, status in [
+        (True, 1, "necessary"),
+        (False, 1, "unknown"),
+        (True, 1e-10, "unknown"),
+    ]:
+        result = ws.prove_bound(
+            one, ws.audit(one, (0, 30)), claim="unique", complete=complete, seconds=seconds
+        )
+        assert result.status == status
+    optional = replace(w, jobs=(ws.Job(60, priority=1),), route=itinerary(("A",), ()))
+    assert ws.prove_bound(
+        optional, ws.audit(optional, (0,)), claim="unique", complete=True, seconds=1
+    ).alternative == ws.audit(optional, (None,))
+    assert ws.prove_bound(
+        optional, ws.audit(optional, (None,)), claim="unique", complete=True, seconds=1
+    ).alternative == ws.audit(optional, (0,))
+
+
+def test_minimum_changes_does_not_identify_which_calendar_entry_must_move() -> None:
+    w = ws.Week(
+        (ws.Day((0, 90)),),
+        (ws.Job(30, original=0), ws.Job(30, original=30), ws.Job(30, only=(0, 60))),
+    )
+    two = ws.audit(w, (30, 60, 0))
+    result = ws.prove_bound(w, two, claim="minimum_moves", complete=False, seconds=1)
+    assert result.alternative
+    assert result.alternative.moves == 1
+    best = result.alternative
+    assert (
+        ws.prove_bound(w, best, claim="minimum_moves", complete=True, seconds=1).status
+        == "necessary"
+    )
+    for i in range(2):
+        assert ws.necessity(w, best, i, complete=True, seconds=1) == "avoidable"
+
+
+def test_extended_simulation_cannot_become_a_home_command() -> None:
+    req = parse(
+        "Organizza da domani per 2 giorni dalle 9 alle 12: Ceramica 45 minuti", date(2027, 1, 1)
+    )
+    day = ws.Day(req.window)
+    w = ws.Week((day, day), (ws.Job(45, preparation=10),))
+    snap = Snapshot(req, w, "snapshot", None)
+    option = ws.audit(w, (540,))
+    with pytest.raises(ValueError, match="invalid preview"):
+        verified_options(snap, (option,), uuid7(), 1)
+    with pytest.raises(ProtectedPlanError):
+        commands(snap, option)
+
+
+def test_complete_minute_enumeration_varies_route_capacity_and_preparation_together() -> None:
+    for size, prep, travel, cut in product((4, 6, 8), (0, 1), (0, 2), (0, 3)):
+        schedule = itinerary(
+            ("A", "B"), (), Transfer("A", "B", ((0, travel),)), Transfer("B", "A", ((0, 1),))
+        )
+        demand = Resource("asset", 1, (1, 0), (Reservation(-1, cut, 1),))
+        w = ws.Week(
+            (ws.Day((0, size)),),
+            (ws.Job(2, preparation=prep), ws.Job(2)),
+            resources=(demand,),
+            route=schedule,
+        )
+        feasible = [
+            (x, y)
+            for x in range(cut, size - 1 - prep)
+            for y in range(size - 1)
+            if x + 2 + prep + travel <= y or y + 3 <= x
+        ]
+        result = ws.solve(w)
+        if feasible:
+            assert result.options[0].starts in feasible
+            assert sum(t for t in result.options[0].starts if t is not None) == min(
+                map(sum, feasible)
+            )
+        else:
+            assert result.status == "impossible"
+
+
+def test_schedule_repair_trials_keep_real_protections_and_count_false_negatives() -> None:
+    """Replay with pytest --log-cli-level=INFO for per-case metrics. Oracle does not call CP-SAT."""
+    import json
+    import logging
+
+    from dante.modules.temporal.week_repair import compare_repairs
+
+    trials = []
+    for size, delay, pinned in product(range(8, 13), (0, 1, 2), (False, True)):
+        # A protected preparation at the left edge, a second existing job at
+        # minute 3, then a requirement for precisely its former slot. The
+        # adjacent day has an exception and a lower-priority dependent task.
+        jobs = (
+            ws.Job(
+                2, preparation=1, original=0, only=(0, 3) if pinned else (0, size), allowed=(0,)
+            ),
+            ws.Job(3, original=3, allowed=(0,)),
+            ws.Job(3, only=(3, 6), allowed=(0,)),
+            ws.Job(2, after=2, priority=4, allowed=(1,)),
+        )
+        room = Resource("shared", 1, (0, 1, 0, 1), (Reservation(6, 6 + delay, 1),) if delay else ())
+        w = ws.Week((ws.Day((0, size)), ws.Day((0, 5), ((0, 3),))), jobs, resources=(room,))
+        # Count alternatives and minimize moved identities, displacement and
+        # last-resort tie-break. All optimal plans include the fourth task.
+        oracle = [
+            (int(x != 0) + int(y != 3), abs(x) + abs(y - 3), x + y)
+            for x in range(size - 2)
+            for y in range(size - 2)
+            if (not pinned or x == 0)
+            and (x == 0 or x >= 6)
+            and (y == 0 or y >= 6 + delay)
+            and abs(x - y) >= 3
+        ]
+        result = compare_repairs(w, (frozenset({0, 1}), frozenset({0})), complete=True, seconds=1)
+        assert result.local.status == "unknown"
+        assert not result.local.proven
+        assert result.progressive.explored == (frozenset({0, 1}), frozenset({0}), frozenset())
+        assert result.direct.explored == (frozenset(),)
+        for label, trial in (
+            ("local", result.local),
+            ("progressive", result.progressive),
+            ("direct", result.direct),
+        ):
+            witness = trial.option
+            trials.append(
+                {
+                    "strategy": label,
+                    "rank_complete_solutions": len(oracle),
+                    "size": size,
+                    "delay": delay,
+                    "pinned": pinned,
+                    "status": trial.status,
+                    "false_impossible": bool(oracle) and trial.status == "impossible",
+                    "moves": witness.moves if witness else None,
+                    "shift": witness.shift if witness else None,
+                    "first": trial.first_verified_seconds,
+                    "levels": len(trial.proven),
+                }
+            )
+            if label == "local":
+                continue
+            if not oracle:
+                assert trial.status == "impossible"
+                assert not witness
+                continue
+            assert trial.status == "optimal"
+            assert trial.first_verified_seconds is not None
+            assert 0 <= trial.first_verified_seconds < result.seconds
+            assert trial.proven == ("rank:4", "moves", "shift", "missed", "peak", "empty", "starts")
+            assert witness
+            assert witness == ws.audit(w, witness.starts)
+            assert witness.starts[2:] == (3, 1443)
+            assert witness.covered == (1,)
+            assert (
+                witness.moves,
+                witness.shift,
+                sum(n for n in witness.starts[:2] if n is not None),
+            ) == min(oracle)
+            if pinned:
+                assert witness.starts[0] == 0
+                assert witness.preparations == ((0, 0, 1),)
+    assert not any(t["false_impossible"] for t in trials)
+    logging.getLogger(__name__).info("weekly comparison %s", json.dumps(trials))
+
+
+def test_counterexample_to_a_required_move_after_reopening_only_the_other_job() -> None:
+    from dante.modules.temporal.week_repair import compare_repairs
+
+    jobs = (ws.Job(30, original=480), ws.Job(30, original=510), ws.Job(30, only=(480, 540)))
+    w = ws.Week((ws.Day((480, 570)),), jobs)
+    frozen = (frozenset({0, 1}), frozenset({0}))
+    restricted = compare_repairs(w, frozen, complete=True, seconds=1)
+    assert restricted.local.status == "unknown"
+    proposed = ws.audit(w, (540, 510, 480))
+    disproof = ws.compare(w, proposed, target=0, complete=True, seconds=1)
+    assert disproof.status == "avoidable"
+    assert disproof.alternative == ws.audit(w, (480, 540, 510))
+    protected = replace(w, jobs=(replace(jobs[0], only=(480, 510)), *jobs[1:]))
+    guarded = compare_repairs(protected, frozen, complete=True, seconds=1)
+    assert guarded.local.status == "unknown"
+    assert guarded.progressive.option == guarded.direct.option == disproof.alternative
+    for invalid in ((), frozen[::-1], (frozenset({2}),), frozen * 2):
+        with pytest.raises(ValueError, match="Invalid"):
+            compare_repairs(w, invalid, complete=True, seconds=1)
+
+
+def test_limited_repairs_do_not_upgrade_local_coverage_or_reset_the_clock() -> None:
+    from dante.modules.temporal.week_repair import compare_repairs
+
+    w = ws.Week((ws.Day((1, 61)),), (ws.Job(30, original=1), ws.Job(30)))
+    bounds = (frozenset({0}),)
+    answer = compare_repairs(w, bounds, complete=False, seconds=1)
+    for trial in (answer.local, answer.progressive, answer.direct):
+        assert trial.status == "feasible"
+        assert trial.option == ws.audit(w, (1, 31))
+        assert not trial.proven
+    impossible = replace(w, days=(ws.Day((1, 60)),))
+    for plan, seconds in ((impossible, 1), (w, 1e-10)):
+        trial_set = compare_repairs(plan, bounds, complete=False, seconds=seconds)
+        for trial in (trial_set.local, trial_set.progressive, trial_set.direct):
+            assert trial.status == "unknown"
+            assert trial.option is None
+            assert not trial.proven
+
+
+def test_weekly_comparison_with_shared_calendar_and_ten_interdependent_jobs() -> None:
+    """Seven civil days. Only one of the baseline appointments must change."""
+    import json
+    import logging
+
+    from dante.modules.temporal.week_repair import compare_repairs
+
+    for blocked_day, initial, travel in product((1, 3, 5), (510, 627), (0, 9)):
+        days = tuple(
+            ws.Day(
+                (initial, initial + 150),
+                ((initial + 90, initial + 110),) if d == blocked_day else (),
+            )
+            for d in range(7)
+        )
+        fixed = Stop(blocked_day * ws.DAY + initial + 90, blocked_day * ws.DAY + initial + 110, "E")
+        baseline = tuple(
+            ws.Job(25, original=d * ws.DAY + initial, allowed=(d,), preparation=5) for d in range(7)
+        )
+        jobs = (
+            *baseline,
+            ws.Job(30, allowed=(blocked_day,), only=(initial, initial + 30)),
+            ws.Job(30, after=7, allowed=(blocked_day + 1,), priority=7),
+            ws.Job(25, after=8, allowed=(6,), priority=1),
+        )
+        route = itinerary(
+            (*("B",) * 7, "A", "B", "B"), (fixed,), Transfer("A", "B", ((0, travel),))
+        )
+        start = fixed.start - 60
+        w = ws.Week(
+            days,
+            jobs,
+            route=route,
+            resources=(
+                Resource(
+                    "trainer",
+                    2,
+                    (1,) * 10,
+                    (Reservation(start, start + 4, 2), Reservation(start + 4, start + 60, 1)),
+                ),
+            ),
+        )
+        locked = frozenset(range(7))
+        result = compare_repairs(w, (locked, locked - {blocked_day}), complete=True, seconds=2)
+        assert result.local.status == "unknown"
+        for label, trial in (("progressive", result.progressive), ("direct", result.direct)):
+            assert trial.status == "optimal"
+            chosen = trial.option
+            assert chosen
+            assert chosen == ws.audit(w, chosen.starts)
+            assert chosen.covered == (1, 1)
+            assert chosen.moves == 1
+            # Earliest free minute after the new task, the reservation and the trip.
+            assert chosen.shift == 30 + max(4, travel)
+            assert chosen.starts[blocked_day] == start + max(4, travel)
+            assert chosen.starts[7] == start - 30
+            assert len(chosen.preparations) == 7
+            assert ws.necessity(w, chosen, blocked_day, complete=True, seconds=1) == "necessary"
+            logging.getLogger(__name__).info(
+                "full week %s",
+                json.dumps(
+                    {
+                        "strategy": label,
+                        "first": trial.first_verified_seconds,
+                        "moves": chosen.moves,
+                        "shift": chosen.shift,
+                        "levels": len(trial.proven),
+                        "day": blocked_day,
+                        "start": initial,
+                        "travel": travel,
+                    }
+                ),
+            )
+
+
+def test_deadline_inside_transfer_compilation_discards_partial_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.temporal import plan_constraints
+
+    w = ws.Week((ws.Day((10, 20)),), (ws.Job(5), ws.Job(5)), route=itinerary(("A", "B"), ()))
+    monkeypatch.setattr(plan_constraints, "monotonic", lambda: float("inf"))
+    assert ws.solve(w).status == "timeout"
+    assert (
+        ws.prove_bound(w, ws.audit(w, (10, 15)), claim="unique", complete=True, seconds=1).status
+        == "unknown"
+    )

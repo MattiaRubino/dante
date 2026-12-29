@@ -211,7 +211,14 @@ def retire_stopped_watch(s: Scenario, ref: UUID) -> None:
 
 
 async def materialize_routine(
-    s: Scenario, day: date, title: str, zone: str, *, count: int = 2
+    s: Scenario,
+    day: date,
+    title: str,
+    zone: str,
+    *,
+    count: int = 2,
+    materialized_days: int | None = None,
+    template: dict[str, object] | None = None,
 ) -> UUID:
     actor = s.ctx.self_person_ref
     routine = await RecurringAuthoringApplication(s.factory).create_routine(
@@ -245,13 +252,16 @@ async def materialize_routine(
         routine_ref=routine.source_ref,
         duration_minutes=70,
         reminder_lead_minutes=None,
-        activity_template={"version": 1, "session_capture_mode": "record_and_live"},
+        activity_template=template
+        if template is not None
+        else {"version": 1, "session_capture_mode": "record_and_live"},
     )
     await RoutineOccurrenceMaterializationApplication(s.factory).checkpoint_window(
         self_person_ref=actor,
         operation_id="study:two",
         start_date=day,
-        end_date_exclusive=day + timedelta(days=count),
+        end_date_exclusive=day
+        + timedelta(days=count if materialized_days is None else materialized_days),
         effective_zone_id=zone,
     )
 

@@ -106,6 +106,8 @@ class RecurringSeriesPrepared:
     replacement_recurrence: CalendarRecurrence
     scope: RecurrenceEditScopePlan
     reconciliation: SeriesReconciliation
+    # Provenance of the inventory only. Later dates are governed by the template.
+    materialized_window: SeriesReconciliationWindow
     fingerprint: str
     source_fingerprint: str
     protected_occurrences: tuple[tuple[UUID, ProtectionReason, datetime], ...]
@@ -1467,6 +1469,7 @@ class RecurringSeriesEditApplication:
             replacement_recurrence=replacement,
             scope=scope,
             reconciliation=reconciliation,
+            materialized_window=window,
             fingerprint=fingerprint,
             source_fingerprint=preview.source_preview_fingerprint,
             protected_occurrences=protected_detail,

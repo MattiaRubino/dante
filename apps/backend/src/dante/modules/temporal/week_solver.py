@@ -13,6 +13,15 @@ from typing import Literal
 
 from ortools.sat.python import cp_model as cp
 
+from .plan_constraints import (
+    CivilOccupancy,
+    Itinerary,
+    Resource,
+    check_constraints,
+    constrain,
+    validate_constraints,
+)
+
 Span = tuple[int, int]
 DAY = 1440
 Status = Literal["optimal", "impossible", "timeout", "invalid"]
@@ -33,12 +42,24 @@ class Job:
     forbidden: tuple[Span, ...] = field(default=(), repr=False)
     preferred_starts: tuple[Span | None, ...] = field(default=(), repr=False)
 
+    preparation: int = field(default=0, repr=False)
+
+    @property
+    def duration(self) -> int:
+        """Start means start of occupancy. Preparation is never active work."""
+        return self.preparation + self.minutes
+
 
 @dataclass(frozen=True)
 class Day:
     window: Span
     occupied: tuple[Span, ...] = ()
     focus_used: int = 0
+    civil: tuple[CivilOccupancy, ...] = field(default=(), repr=False)
+
+    @property
+    def busy(self) -> tuple[Span, ...]:
+        return ((0, DAY),) if any(rule.blocking for rule in self.civil) else self.occupied
 
 
 @dataclass(frozen=True)
@@ -50,6 +71,17 @@ class Week:
     rest: int = 0
     focus_limit: int = 10
     free_days: int = 0
+    resources: tuple[Resource, ...] = field(default=(), repr=False)
+    route: Itinerary | None = field(default=None, repr=False)
+
+    @property
+    def requires_simulation(self) -> bool:
+        return bool(
+            self.resources
+            or self.route
+            or any(j.preparation for j in self.jobs)
+            or any(day.civil for day in self.days)
+        )
 
 
 @dataclass(frozen=True)
@@ -61,6 +93,8 @@ class Option:
     shift: int
     missed: int
     covered: tuple[int, ...]
+    preparations: tuple[tuple[int, int, int], ...] = ()
+    dependencies: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -73,7 +107,7 @@ class Result:
 def union(spans: tuple[Span, ...]) -> tuple[Span, ...]:
     result: list[Span] = []
     for left, right in sorted(spans):
-        if not 0 <= left < right <= DAY:
+        if type(left) is not int or type(right) is not int or not 0 <= left < right <= DAY:
             raise ValueError("Invalid civil interval")
         if result and result[-1][1] >= left:
             left, previous = result.pop()
@@ -84,7 +118,8 @@ def union(spans: tuple[Span, ...]) -> tuple[Span, ...]:
 
 def validate(w: Week) -> None:
     if not (
-        1 <= len(w.days) <= 7
+        all(type(n) is int for n in (w.gap, w.limit, w.rest, w.focus_limit, w.free_days))
+        and 1 <= len(w.days) <= 7
         and 1 <= len(w.jobs) <= 10
         and 0 <= w.gap < DAY
         and 0 < w.limit <= DAY
@@ -96,7 +131,15 @@ def validate(w: Week) -> None:
     for day in w.days:
         union((day.window,))
         union(day.occupied)
-        if day.focus_used < 0 or len(day.occupied) > 256:
+        if any(not c.revision or type(c.blocking) is not bool for c in day.civil) or len(
+            {c.revision for c in day.civil}
+        ) != len(day.civil):
+            raise ValueError("Invalid civil occupancy")
+        if (
+            type(day.focus_used) is not int
+            or not 0 <= day.focus_used <= 2**31 - 1
+            or len(day.occupied) > 256
+        ):
             raise ValueError("Invalid coverage")
     for i, job in enumerate(w.jobs):
         union((job.only,))
@@ -108,8 +151,24 @@ def validate(w: Week) -> None:
                 union((preferred,))
         if job.prefer is not None:
             union((job.prefer,))
-        if not (1 <= job.minutes < DAY) or (
-            job.allowed is not None and any(not 0 <= d < len(w.days) for d in job.allowed)
+        if (
+            type(job.minutes) is not int
+            or type(job.preparation) is not int
+            or type(job.focused) is not bool
+            or any(
+                type(n) is not int
+                for n in (
+                    job.original,
+                    job.after,
+                    job.priority,
+                )
+                if n is not None
+            )
+            or not 0 <= job.preparation <= DAY
+            or not (1 <= job.minutes < DAY)
+        ) or (
+            job.allowed is not None
+            and any(type(d) is not int or not 0 <= d < len(w.days) for d in job.allowed)
         ):
             raise ValueError("Invalid job")
         if job.priority is not None and (not 1 <= job.priority <= 10 or job.original is not None):
@@ -118,6 +177,7 @@ def validate(w: Week) -> None:
             raise ValueError("Outside scope")
         if job.after is not None and not 0 <= job.after < i:
             raise ValueError("Expected topological order")
+    validate_constraints(w, DAY)
 
 
 def ranks(w: Week) -> list[int]:
@@ -133,7 +193,7 @@ def audit(w: Week, starts: tuple[int | None, ...]) -> Option:
     """Independent sweep. Never trust a solver status in place of this check."""
     validate(w)
     check(len(starts) == len(w.jobs))
-    used = [list(union(day.occupied)) for day in w.days]
+    used = [list(union(day.busy)) for day in w.days]
     focus = [d.focus_used for d in w.days]
     recovery: dict[str, list[int]] = {}
     moves = shift = missed = 0
@@ -146,7 +206,7 @@ def audit(w: Week, starts: tuple[int | None, ...]) -> Option:
         d, a = divmod(start, DAY)
         check(0 <= d < len(w.days))
         day = w.days[d]
-        b = a + job.minutes
+        b = a + job.duration
         check(day.window[0] <= a < b <= day.window[1] and job.only[0] <= a < b <= job.only[1])
         check(job.allowed is None or d in job.allowed)
         check(all(b <= left or right <= a for left, right in job.forbidden))
@@ -154,7 +214,7 @@ def audit(w: Week, starts: tuple[int | None, ...]) -> Option:
         used[d].append((a, b))
         if job.after is not None:
             before = starts[job.after]
-            check(before is not None and before + w.jobs[job.after].minutes <= start)
+            check(before is not None and before + w.jobs[job.after].duration <= start)
         if job.recovery:
             previous = recovery.setdefault(job.recovery, [])
             check(all(abs(d - e) > 1 for e in previous))
@@ -185,7 +245,28 @@ def audit(w: Week, starts: tuple[int | None, ...]) -> Option:
         sum(n == day.window[1] - day.window[0] for n, day in zip(free, w.days, strict=True))
         >= w.free_days
     )
-    return Option(starts, tuple(loads), tuple(free), moves, shift, missed, tuple(hits.values()))
+    check_constraints(w, starts)
+    preparations = tuple(
+        (i, t, t + w.jobs[i].preparation)
+        for i, t in enumerate(starts)
+        if t is not None and w.jobs[i].preparation
+    )
+    dependencies = tuple(
+        (job.after, i)
+        for i, job in enumerate(w.jobs)
+        if starts[i] is not None and job.after is not None
+    )
+    return Option(
+        starts,
+        tuple(loads),
+        tuple(free),
+        moves,
+        shift,
+        missed,
+        tuple(hits.values()),
+        preparations,
+        dependencies,
+    )
 
 
 def _also_balanced(w: Week, optimum: Option) -> bool:
@@ -200,18 +281,25 @@ def _also_balanced(w: Week, optimum: Option) -> bool:
     """
     if len(w.days) != 1 or optimum.missed:
         return False
-    minimum = sum(b - a for a, b in union(w.days[0].occupied))
-    minimum += sum(job.minutes for job in w.jobs if job.priority is None)
+    minimum = sum(b - a for a, b in union(w.days[0].busy))
+    minimum += sum(job.duration for job in w.jobs if job.priority is None)
     for rank, count in zip(ranks(w), optimum.covered, strict=True):
-        durations = sorted(job.minutes for job in w.jobs if job.priority == rank)
+        durations = sorted(job.duration for job in w.jobs if job.priority == rank)
         minimum += sum(durations[:count])
     return optimum.loads == (minimum,)
 
 
 def solve(w: Week, *, seconds: float = 1.5) -> Result:
-    if not 0 < seconds <= 3:
+    return _solve(w, _deadline(seconds))
+
+
+def _deadline(seconds: float) -> float:
+    if isinstance(seconds, bool) or not 0 < seconds <= 3:
         raise ValueError("Invalid time budget")
-    deadline = monotonic() + seconds
+    return monotonic() + seconds
+
+
+def _solve(w: Week, deadline: float) -> Result:
     validate(w)
     primary = search(w, deadline, False)
     if not primary.options:
@@ -245,14 +333,15 @@ def solve_if_needed(w: Week, target: int, *, seconds: float) -> Result:
     Only an infeasible fixed problem opens the second search. Both searches
     share one budget. The caller must attest coverage before using the result.
     """
+    deadline = _deadline(seconds)
     validate(w)
-    if not 0 < seconds <= 3 or type(target) is not int or not 0 <= target < len(w.jobs):
+    if type(target) is not int or not 0 <= target < len(w.jobs):
         raise ValueError("Invalid conditional search")
     job = w.jobs[target]
     if job.original is None:
         raise ValueError("Missing original placement")
     d, start = divmod(job.original, DAY)
-    end = start + job.minutes
+    end = start + job.duration
     day = w.days[d]
     # A destination filter that omits the original slot cannot prove that
     # moving it is necessary. Keep this case outside the bounded profile.
@@ -264,13 +353,12 @@ def solve_if_needed(w: Week, target: int, *, seconds: float) -> Result:
         return Result("invalid")
     fixed = replace(job, allowed=(d,), only=(start, end))
     pinned = replace(w, jobs=(*w.jobs[:target], fixed, *w.jobs[target + 1 :]))
-    deadline = monotonic() + seconds
-    result = solve(pinned, seconds=seconds)
+    result = _solve(pinned, deadline)
     if result.status == "impossible":
         remaining = deadline - monotonic()
         if remaining <= 0:
             return Result("timeout")
-        moving = solve(w, seconds=remaining)
+        moving = _solve(w, deadline)
         for option in moving.options:
             check(option.starts[target] != job.original)
         return moving
@@ -303,7 +391,7 @@ def compare(
         type(target) is not int or not 0 <= target < len(w.jobs) or w.jobs[target].original is None
     ):
         raise ValueError("invalid target")
-    deadline = monotonic() + seconds
+    deadline = _deadline(seconds)
     if audit(w, option.starts) != option:
         raise ValueError("invalid witness")
     if option.moves == 0 or (
@@ -331,6 +419,40 @@ def compare(
     return Counterfactual("necessary" if complete and result.status == "impossible" else "unknown")
 
 
+def prove_bound(
+    w: Week,
+    option: Option,
+    *,
+    claim: Literal["minimum_moves", "unique"],
+    complete: bool,
+    seconds: float,
+) -> Counterfactual:
+    """Minimum counts moved existing identities. Uniqueness compares the full
+    vector of starts by job, never just the score or the set of occupied days.
+    """
+    if (
+        claim not in ("minimum_moves", "unique")
+        or type(complete) is not bool
+        or not 0 < seconds <= 3
+    ):
+        raise ValueError("invalid comparison")
+    deadline = _deadline(seconds)
+    if audit(w, option.starts) != option:
+        raise ValueError("invalid witness")
+    result = search(
+        w,
+        deadline,
+        False,
+        different=option if claim == "unique" else None,
+        fewer_than=option.moves if claim == "minimum_moves" else None,
+    )
+    if result.options:
+        other = result.options[0]
+        check(other.starts != option.starts if claim == "unique" else other.moves < option.moves)
+        return Counterfactual("avoidable", other)
+    return Counterfactual("necessary" if complete and result.status == "impossible" else "unknown")
+
+
 def necessity(
     w: Week, option: Option, target: int, *, complete: bool, seconds: float
 ) -> Literal["avoidable", "necessary", "unknown"]:
@@ -343,8 +465,13 @@ def search(
     balance_first: bool,
     *,
     pins: frozenset[int] = frozenset(),
+    frozen: frozenset[int] = frozenset(),
     exclude: tuple[int, int] | None = None,
+    different: Option | None = None,
+    fewer_than: int | None = None,
 ) -> Result:
+    if monotonic() >= deadline:
+        return Result("timeout")
     m = cp.CpModel()
     starts = []
     present = []
@@ -357,27 +484,36 @@ def search(
     # referenced job cannot be swapped, even if its own constraints coincide.
     referenced = {task.after for task in w.jobs if task.after is not None}
     equivalent: dict[Job, int] = {}
+    occupancy = tuple(union(day.busy) for day in w.days)
     for i, j in enumerate(w.jobs):
+        if monotonic() >= deadline:
+            return Result("timeout")
         x = m.new_int_var(0, len(w.days) * DAY - 1, f"start{i}")
         starts.append(x)
         active = m.new_bool_var(f"active{i}")
         present.append(active)
-        if i not in referenced and j.original is None:
+        if (
+            i not in referenced
+            and j.original is None
+            and not w.resources
+            and w.route is None
+            and different is None
+        ):
             if j in equivalent:
                 prev = equivalent[j]
                 m.add_implication(active, present[prev])
-                m.add(x >= starts[prev] + j.minutes).only_enforce_if(active)
+                m.add(x >= starts[prev] + j.duration).only_enforce_if(active)
             equivalent[j] = i
         if j.priority is None:
             m.add(active == 1)
         m.add(x == 0).only_enforce_if(~active)
         if j.after is not None:
             m.add_implication(active, present[j.after])
-            m.add(x >= starts[j.after] + w.jobs[j.after].minutes).only_enforce_if(active)
+            m.add(x >= starts[j.after] + w.jobs[j.after].duration).only_enforce_if(active)
         if j.original is not None:
             if exclude and exclude[0] == i:
                 m.add(x != exclude[1])
-            if i in pins:
+            if i in pins or i in frozen:
                 m.add(x == j.original)
             delta = m.new_int_var(0, len(w.days) * DAY, "")
             m.add_abs_equality(delta, x - j.original)
@@ -387,24 +523,28 @@ def search(
             moves.append(moved)
             shifts.append(delta)
         choices = []
+        forbidden = union(j.forbidden)
         for d, day in enumerate(w.days):
+            if monotonic() >= deadline:
+                return Result("timeout")
             on = m.new_bool_var("")
             by_day[d].append(on)
             choices.append(on)
             if j.allowed is not None and d not in j.allowed:
                 m.add(on == 0)
+                continue
             m.add(x >= d * DAY + max(day.window[0], j.only[0])).only_enforce_if(on)
-            m.add(x + j.minutes <= d * DAY + min(day.window[1], j.only[1])).only_enforce_if(on)
+            m.add(x + j.duration <= d * DAY + min(day.window[1], j.only[1])).only_enforce_if(on)
             intervals[d].append(
-                m.new_optional_fixed_size_interval_var(x, j.minutes + w.gap, on, "")
+                m.new_optional_fixed_size_interval_var(x, j.duration + w.gap, on, "")
             )
-            for left, right in union(day.occupied):
+            for left, right in occupancy[d]:
                 earlier = m.new_bool_var("")
-                m.add(x + j.minutes + w.gap <= d * DAY + left).only_enforce_if([on, earlier])
+                m.add(x + j.duration + w.gap <= d * DAY + left).only_enforce_if([on, earlier])
                 m.add(x >= d * DAY + right + w.gap).only_enforce_if([on, ~earlier])
-            for left, right in union(j.forbidden):
+            for left, right in forbidden:
                 earlier = m.new_bool_var("")
-                m.add(x + j.minutes <= d * DAY + left).only_enforce_if([on, earlier])
+                m.add(x + j.duration <= d * DAY + left).only_enforce_if([on, earlier])
                 m.add(x >= d * DAY + right).only_enforce_if([on, ~earlier])
             preferred = j.prefer or (j.preferred_starts[d] if j.preferred_starts else None)
             if preferred:
@@ -412,19 +552,21 @@ def search(
                 m.add(miss <= on)
                 m.add(x >= d * DAY + preferred[0]).only_enforce_if([on, ~miss])
                 # Explicit windows contain the whole job. A remembered preference concerns its start.
-                m.add(x + (j.minutes if j.prefer else 1) <= d * DAY + preferred[1]).only_enforce_if(
-                    [on, ~miss]
-                )
+                m.add(
+                    x + (j.duration if j.prefer else 1) <= d * DAY + preferred[1]
+                ).only_enforce_if([on, ~miss])
                 misses.append(miss)
         m.add(sum(choices) == active)
+    if not constrain(m, w, starts, present, deadline=deadline, day_minutes=DAY):
+        return Result("timeout")
     peak = m.new_int_var(0, w.limit, "peak")
     empty = []
     for d, day in enumerate(w.days):
         on_day = by_day[d]
-        fixed = union(day.occupied)
+        fixed = occupancy[d]
         m.add_no_overlap(intervals[d])
         m.add(
-            sum(j.minutes * on_day[i] for i, j in enumerate(w.jobs)) + sum(b - a for a, b in fixed)
+            sum(j.duration * on_day[i] for i, j in enumerate(w.jobs)) + sum(b - a for a, b in fixed)
             <= peak
         )
         m.add(
@@ -451,7 +593,7 @@ def search(
             rest = m.new_int_var(d * DAY + lo, d * DAY + hi, "")
             m.add(rest + w.rest <= d * DAY + hi)
             real = [
-                m.new_optional_fixed_size_interval_var(starts[i], j.minutes, on_day[i], "")
+                m.new_optional_fixed_size_interval_var(starts[i], j.duration, on_day[i], "")
                 for i, j in enumerate(w.jobs)
             ]
             real.extend(m.new_fixed_size_interval_var(d * DAY + a, b - a, "") for a, b in fixed)
@@ -469,14 +611,30 @@ def search(
         )
     objectives.extend(flexible)
     objectives.append(sum(starts))
-    if pins or exclude:
+    if different is not None:
+        # Exact identity-based signature, including the absence of an optional job.
+        same: list[cp.LiteralT] = []
+        for i, value in enumerate(different.starts):
+            if value is None:
+                same.append(~present[i])
+            else:
+                equal = m.new_bool_var("")
+                m.add(starts[i] == value).only_enforce_if(equal)
+                m.add(starts[i] != value).only_enforce_if([present[i], ~equal])
+                m.add_implication(equal, present[i])
+                same.append(equal)
+        m.add_bool_or([~literal for literal in same])
+    if fewer_than is not None:
+        m.add(sum(moves) < fewer_than)
+    if pins or exclude or different is not None or fewer_than is not None:
         # A feasibility certificate needs no preference optimization.
-        objectives = [present[exclude[0] if exclude else min(pins)]]
+        objectives = [m.new_constant(0)]
     solver = cp.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = 0
     solver.parameters.absolute_gap_limit = 0
     solver.parameters.relative_gap_limit = 0
+    proven_level = False
     for target in objectives:
         if isinstance(target, int):
             continue
@@ -486,10 +644,10 @@ def search(
         m.minimize(target)
         solver.parameters.max_time_in_seconds = remaining
         status = solver.solve(m)
-        if monotonic() > deadline or status in (cp.UNKNOWN, cp.FEASIBLE):
+        if monotonic() >= deadline or status in (cp.UNKNOWN, cp.FEASIBLE):
             return Result("timeout")
         if status == cp.INFEASIBLE:
-            return Result("impossible")
+            return Result("invalid" if proven_level else "impossible")
         if status != cp.OPTIMAL:
             return Result("invalid")
         # Integral objectives are small. CP-SAT can expose a one-ULP
@@ -499,7 +657,16 @@ def search(
         if not abs(solver.best_objective_bound - cost) <= ulp(cost):
             return Result("invalid")
         m.add(target == cost)
+        proven_level = True
     values = tuple(
         solver.value(x) if solver.value(p) else None for x, p in zip(starts, present, strict=True)
     )
-    return Result("optimal", (audit(w, values),))
+    try:
+        checked = audit(w, values)
+    except ValueError:
+        return Result("invalid")
+    if any(checked.starts[i] != w.jobs[i].original for i in frozen):
+        return Result("invalid")
+    if monotonic() >= deadline:
+        return Result("timeout")
+    return Result("optimal", (checked,))
