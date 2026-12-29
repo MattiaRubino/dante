@@ -2,10 +2,10 @@
 
 from dataclasses import replace
 from datetime import timedelta
-from typing import Literal
-from uuid import UUID, uuid7
+from typing import Literal, Protocol, Self, runtime_checkable
+from uuid import UUID, uuid5, uuid7
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, model_validator
 
 from dante.modules.intelligence.application.connector_boundary import (
     MissingCapabilityError,
@@ -14,15 +14,25 @@ from dante.modules.intelligence.application.connector_boundary import (
 )
 from dante.modules.intelligence.contracts.connector import (
     Attempt,
+    CancelAttempt,
+    CancelReceipt,
+    CancelRequest,
     Change,
     Command,
+    Creation,
+    CreationAttempt,
+    Grant,
     Profile,
     Proof,
     Record,
     Window,
 )
-from dante.modules.intelligence.ports.connector import PermanentFormatError
-from dante.modules.watches.authority import WorkError
+from dante.modules.intelligence.ports.connector import (
+    CancellationAdapter,
+    CreationAdapter,
+    PermanentFormatError,
+)
+from dante.modules.watches.authority import Fence, WorkError
 
 from .journal import Hub, Transaction, decode
 from .mirror import load_mirror, save_mirror
@@ -47,9 +57,22 @@ class VerificationBasis(Record):
         )
 
 
+@runtime_checkable
+class LifecyclePolicy(Protocol):
+    def approved_operation(
+        self, fence: Fence, grant: Grant, command: Creation | CancelRequest
+    ) -> UUID | None: ...
+
+
+class Cancellation(Record):
+    attempt: CancelAttempt
+    received: bool = False
+
+
 class Effect(Record):
     format: Literal[1] = 1
-    attempt: Attempt
+    attempt: Attempt | CreationAttempt
+    cancellation: Cancellation | None = Field(default=None, exclude_if=lambda value: value is None)
     # Earlier receipts remain readable, but cannot prove today's route.
     verification: VerificationBasis | None = None
     state: Literal["possible", "accepted", "applied", "conflict", "rejected"] = "possible"
@@ -59,10 +82,35 @@ class Effect(Record):
     delivered: bool | None = None
     checks: int = 0
     quarantined: bool = False
-    format_failure: Literal["patch", "status"] | None = Field(
+    format_failure: Literal["patch", "status", "create"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
     stopped: bool = False
+
+    @model_validator(mode="after")
+    def check_attempt_scope(self) -> Self:
+        original = self.attempt
+        expected = "create" if isinstance(original, CreationAttempt) else "patch"
+        if original.profile.verb != expected:
+            raise ValueError("invalid_attempt_profile")
+        if self.cancellation is not None:
+            a = self.cancellation.attempt
+            c = a.command
+            if (
+                not self.stopped
+                or a.profile.verb != "cancel"
+                or a.grant != original.grant
+                or a.admission == original.admission
+                or a.correlation == original.correlation
+                or (a.profile.recipient, a.profile.purpose)
+                != (original.profile.recipient, original.profile.purpose)
+                or c.original != original.command.ref
+                or c.target != original.command.target
+                or c.operation != self.operation
+                or c.ref != uuid5(c.original, f"cancel/v1:{c.operation}")
+            ):
+                raise ValueError("invalid_cancellation_scope")
+        return self
 
     @property
     def resolved(self) -> bool:
@@ -90,7 +138,10 @@ class Effect(Record):
             return self
         if (
             (self.operation is not None and proof.operation != self.operation)
-            or (proof.delivered is not None and not a.command.invitation)
+            or (
+                proof.delivered is not None
+                and (not isinstance(a, Attempt) or not a.command.invitation)
+            )
             or (
                 self.delivered is not None
                 and proof.delivered is not None
@@ -129,7 +180,8 @@ class TechnicalEvidence(Record):
 def _verified(tx: Transaction, hub: Hub, effect: Effect, key: UUID) -> TechnicalEvidence | None:
     attempt = effect.attempt
     if (
-        not effect.resolved
+        not isinstance(attempt, Attempt)
+        or not effect.resolved
         or effect.state != "applied"
         or not effect.revision
         or not effect.operation
@@ -164,7 +216,10 @@ def _verified(tx: Transaction, hub: Hub, effect: Effect, key: UUID) -> Technical
 async def verified_path(hub: Hub, key: UUID) -> TechnicalEvidence | None:
     """Reconstruct only from the authenticated service journal at the current cut."""
     async with hub.transaction("status") as tx:
-        return _verified(tx, hub, await _load(tx, hub, key), key)
+        effect = await _load(tx, hub, key)
+        # Keep the causal evidence for echo suppression, but do not promote
+        # a stopped operation as a verified path for subsequent work.
+        return None if effect.stopped else _verified(tx, hub, effect, key)
 
 
 async def correlated(tx: Transaction, change: Change, hub: Hub) -> bool:
@@ -271,7 +326,9 @@ async def _record_proof(
         return result
 
 
-async def _format_failure(hub: Hub, attempt: Attempt, phase: Literal["patch", "status"]) -> Effect:
+async def _format_failure(
+    hub: Hub, attempt: Attempt | CreationAttempt, phase: Literal["patch", "status", "create"]
+) -> Effect:
     """Isolate an undecodable response, preserving any racing terminal evidence."""
     key = attempt.command.ref
     async with hub.transaction("status") as tx:
@@ -326,7 +383,11 @@ async def compare_conflict(hub: Hub, key: UUID) -> Comparison | None:
     async with hub.transaction("sync") as tx:
         hub.resolve("status", tx.at, "operation_proof")
         effect = await _load(tx, hub, key)
-        if effect.state != "conflict" or effect.quarantined:
+        if (
+            effect.state != "conflict"
+            or effect.quarantined
+            or not isinstance(effect.attempt, Attempt)
+        ):
             raise WorkError("no_conflict")
         mirror = await load_mirror(hub, tx)
         if mirror.due(tx.at) or not mirror.view:
@@ -424,3 +485,154 @@ async def dispatch(hub: Hub, command: Command) -> Effect:
     except TimeoutError, ConnectionError:
         return await inspect_effect(hub, command.ref)
     return await _receive(hub, proof, command.ref)
+
+
+def _approval(hub: Hub, command: Creation | CancelRequest) -> UUID:
+    if isinstance(hub.policy, LifecyclePolicy):
+        decision = hub.policy.approved_operation(hub.fence, hub.grant, command)
+        if isinstance(decision, UUID):
+            return decision
+    raise NotPermittedError("approval_required")
+
+
+def _creation(hub: Hub, tx: Transaction, command: Creation) -> tuple[Profile, UUID]:
+    profile = hub.resolve("create", tx.at, "create_only", "stable_identity", "no_invitations")
+    hub.resolve("status", tx.at, "operation_proof")
+    if tx.at >= command.expires:
+        raise NotPermittedError("expired_command")
+    return profile, _approval(hub, command)
+
+
+async def create(hub: Hub, command: Creation) -> Effect:
+    """Opt-in, synthetic create-only contract. Never PATCH or infer a free slot."""
+    command = Creation.model_validate(command)
+    scope = hub.scope
+    if (
+        command.target.scope != scope
+        or command.target.original_start is not None
+        or command.desired.start < scope.window.start
+        or command.desired.end > scope.window.end
+    ):
+        raise NotPermittedError("wrong_scope")
+    adapter = hub.adapter
+    if not isinstance(adapter, CreationAdapter):
+        raise MissingCapabilityError("no_create")
+    async with hub.transaction("create") as tx:
+        if await tx.get("EFFECT", command.ref):
+            raise WorkError("already_admitted")
+        profile, approval = _creation(hub, tx, command)
+        attempt = CreationAttempt(
+            command=command,
+            correlation=uuid7(),
+            grant=hub.grant.ref,
+            admission=approval,
+            profile=profile,
+            started=tx.at,
+            deduplicate_until=tx.at + timedelta(seconds=profile.lifetime_seconds),
+        )
+        tx.save(None, "EFFECT", command.ref, Effect(attempt=attempt))
+    async with hub.transaction("create") as tx:
+        pending = await _load(tx, hub, command.ref)
+        if (
+            pending.attempt != attempt
+            or pending.stopped
+            or pending.quarantined
+            or pending.state != "possible"
+            or tx.at >= attempt.deduplicate_until
+            or _creation(hub, tx, command) != (profile, approval)
+        ):
+            raise NotPermittedError("stopped")
+        mirror = await load_mirror(hub, tx)
+        await save_mirror(tx, mirror.model_copy(update={"signal": mirror.signal + 1}))
+    try:
+        proof = Proof.model_validate(await adapter.create(attempt))
+    except PermanentFormatError, ValidationError:
+        return await _format_failure(hub, attempt, "create")
+    except TimeoutError, ConnectionError:
+        return await inspect_effect(hub, command.ref)
+    return await _receive(hub, proof, command.ref)
+
+
+def _cancel_basis(
+    hub: Hub, tx: Transaction, prior: Effect, request: CancelRequest
+) -> tuple[Profile, UUID]:
+    profile = hub.resolve("cancel", tx.at, "single_operation", "receipt_only")
+    hub.resolve("status", tx.at, "operation_proof")
+    if (
+        not prior.stopped
+        or prior.state != "accepted"
+        or prior.quarantined
+        or prior.operation != request.operation
+        or prior.attempt.command.target != request.target
+        or prior.attempt.command.ref != request.original
+    ):
+        raise WorkError("not_pending_stop")
+    approval = _approval(hub, request)
+    if approval == prior.attempt.admission:
+        raise NotPermittedError("approval_required")
+    return profile, approval
+
+
+async def cancel_pending(hub: Hub, key: UUID) -> Effect:
+    """An independently approved request for one operation, never an undo."""
+    adapter = hub.adapter
+    if not isinstance(adapter, CancellationAdapter):
+        raise MissingCapabilityError("no_cancel")
+    async with hub.transaction("cancel") as tx:
+        hub.resolve("status", tx.at, "operation_proof")
+        prior = await _load(tx, hub, key)
+        if prior.cancellation:
+            return prior
+        if prior.operation is None:
+            raise WorkError("not_pending_stop")
+        command = CancelRequest(
+            ref=uuid5(key, f"cancel/v1:{prior.operation}"),
+            original=key,
+            operation=prior.operation,
+            target=prior.attempt.command.target,
+        )
+        profile, approval = _cancel_basis(hub, tx, prior, command)
+        attempt = CancelAttempt(
+            command=command,
+            correlation=uuid7(),
+            grant=hub.grant.ref,
+            admission=approval,
+            profile=profile,
+            started=tx.at,
+            deduplicate_until=tx.at + timedelta(seconds=profile.lifetime_seconds),
+        )
+        cancel = Cancellation(attempt=attempt)
+        tx.save(
+            await tx.get("EFFECT", key),
+            "EFFECT",
+            key,
+            prior.model_copy(update={"cancellation": cancel}),
+        )
+    async with hub.transaction("cancel") as tx:
+        pending = await _load(tx, hub, key)
+        if (
+            pending.cancellation != cancel
+            or tx.at >= attempt.deduplicate_until
+            or _cancel_basis(hub, tx, pending, command) != (profile, approval)
+        ):
+            raise NotPermittedError("stale_cancellation")
+    try:
+        receipt = CancelReceipt.model_validate(await adapter.cancel(attempt))
+    except TimeoutError, ConnectionError, PermanentFormatError, ValidationError:
+        return await inspect_effect(hub, key)
+    if adapter.authentic_receipt(receipt) is not True or (
+        receipt.command,
+        receipt.operation,
+        receipt.correlation,
+    ) != (command.ref, command.operation, attempt.correlation):
+        raise WorkError("invalid_proof")
+    async with hub.transaction("status") as tx:
+        hub.resolve("status", tx.at, "operation_proof")
+        current = await _load(tx, hub, key)
+        if current.cancellation != cancel or current.operation != command.operation:
+            raise WorkError("stale_attempt")
+        updated = current.model_copy(
+            update={"cancellation": cancel.model_copy(update={"received": True})}
+        )
+        tx.save(await tx.get("EFFECT", key), "EFFECT", key, updated)
+        return updated

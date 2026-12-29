@@ -257,8 +257,10 @@ async def test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_deliver
                 await capture(db, other, key, chat, ids[-1])
             assert not (await library(db, other, ChatQuery(within=key, query="fotocamera"))).items
             cut = await capture(db, owner, key, chat, ids[-1])
-            assert await candidates(db, cut, "B2-17", 24) == [ids[1]]
             assert set(await candidates(db, cut, "fotocamera", 24)) == {ids[1], ids[2]}
+            started = monotonic()
+            hits = await candidates(db, cut, "B2-17", 24)
+            assert hits == [ids[1]]
             q = ChatSend(
                 id=key,
                 request=uuid4(),
@@ -283,6 +285,32 @@ async def test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_deliver
             assert not plan.bundle.complete
             assert ids[1] in plan.bundle.support
             assert ids[35] in plan.bundle.counter
+            from tooling.ai_lab.retrieval import Trace, Verdict, diagnose
+
+            universe = frozenset(ids)
+            group = frozenset({ids[1], ids[35]})
+            selected = frozenset(plan.selection.refs)
+            trace = Trace(
+                need=work,
+                anchors=frozenset({ids[1]}),
+                required=group,
+                available=universe,
+                permitted=universe,
+                indexed=universe,
+                candidates=frozenset(hits),
+                expanded=frozenset(row.turn_ref for row in branch.rows),
+                ranked=plan.bundle.support | plan.bundle.counter,
+                context=selected,
+                exposed=frozenset(),
+                verdict=Verdict.NOT_RUN,
+                cost=0,
+                elapsed_ns=int((monotonic() - started) * 1e9),
+            )
+            report = diagnose((trace,))
+            assert report.recall == 1
+            assert not report.losses
+            assert report.cost_per_valid is None
+            assert not report.compare_candidates
             assert ids[2] not in plan.selection.refs
             assert plan.bundle.count() is None
             assert all("secret" not in p.assistant for p in plan.history)

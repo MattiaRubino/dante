@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 
@@ -692,3 +692,51 @@ def test_missing_adopted_challenge_cannot_seed_independent_work(reason: str) -> 
     assert not snapshot.independent
     assert not snapshot.reading.facts
     assert Gap.CHALLENGE in snapshot.reading.source.gaps
+
+
+def test_equal_authority_deadlines_need_disjoint_current_evidence() -> None:
+    from dante.modules.intelligence.application.evidence import Deadline, deadline_conflict
+
+    a, b = uuid7(), uuid7()
+    need = replace(
+        scope().need,
+        sources=frozenset({a, b}),
+        predicate=Predicate.REPORTED_DEADLINE,
+        purpose="explain_deadline",
+    )
+
+    def report(source: UUID, item: Deadline) -> Reading:
+        return Reading(
+            need, SourceSlice(source, b"cut", Guarantee.EXACT, Guarantee.EXACT, True), (item,)
+        )
+
+    left = Deadline(uuid7(), uuid7(), Effect.REPORTED_DEADLINE, NOW - DAY, NOW, due=NOW + DAY)
+    right = replace(left, ref=uuid7(), root=uuid7(), due=NOW + 3 * DAY)
+    x, y = report(a, left), report(b, right)
+
+    def assess(*rows: Reading) -> object:
+        return deadline_conflict(need, rows, coherent=True)
+
+    for rows in [(x, y), (y, x, x)]:
+        assert assess(*rows) == (left.due, right.due)
+        assert deadline_conflict(need, rows, coherent=False) is None
+    fixed = replace(right, ref=uuid7(), due=left.due, replaces=frozenset({right.ref}))
+    assert assess(x, replace(y, facts=(right, fixed))) is None
+    assert assess(x, replace(y, facts=(right, replace(fixed, recorded=NOW + DAY)))) == (
+        left.due,
+        right.due,
+    )
+    for bad in (
+        replace(y, facts=()),
+        report(b, replace(right, root=left.root)),
+        report(b, replace(right, due=left.due)),
+        report(b, replace(right, due=NOW.date())),
+        report(b, replace(right, effective=NOW + DAY)),
+        replace(y, source=replace(y.source, exhausted=False)),
+        replace(y, need=replace(need, owner=uuid7())),
+        report(b, replace(right, requires=frozenset({uuid7()}))),
+        report(b, replace(right, replaces=frozenset({left.ref}))),
+    ):
+        assert assess(x, bad) is None
+    with pytest.raises(ValueError, match="unscoped_deadline"):
+        replace(right, due=NOW.replace(tzinfo=None))

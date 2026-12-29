@@ -1,11 +1,14 @@
 """One call per admitted operation. No implicit retries, endpoint overrides or login tokens."""
 
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 from uuid import UUID
 
 from dante.modules.intelligence.contracts.connector import (
     Attempt,
     Busy,
+    CancelAttempt,
+    CancelReceipt,
+    CreationAttempt,
     Link,
     Page,
     Position,
@@ -32,3 +35,14 @@ class CalendarAdapter(Protocol):
     def authentic(self, message: Signal | Proof) -> bool:
         """Local verification including producer, channel or operation binding."""
         ...
+
+
+@runtime_checkable
+class CreationAdapter(Protocol):
+    async def create(self, attempt: CreationAttempt) -> Proof: ...
+
+
+@runtime_checkable
+class CancellationAdapter(Protocol):
+    async def cancel(self, attempt: CancelAttempt) -> CancelReceipt: ...
+    def authentic_receipt(self, message: CancelReceipt) -> bool: ...

@@ -777,3 +777,69 @@ def test_retrieval_ties_are_not_broken_by_document_order() -> None:
     assert cosine([1, 0], [0, 1]) == 0
     with pytest.raises(ValueError, match="invalid"):
         rank([float("nan")], 0)
+
+
+def test_retrieval_diagnostics_count_whole_groups_and_first_loss_only() -> None:
+    from dataclasses import replace
+    from fractions import Fraction
+
+    from tooling.ai_lab.retrieval import Loss, Trace, Verdict, compare_traces, diagnose
+
+    primary, challenge = uuid7(), uuid7()
+    seed = frozenset({primary})
+    group = seed | {challenge}
+    good = Trace(
+        uuid7(),
+        seed,
+        group,
+        group,
+        group,
+        group,
+        seed,
+        group,
+        group,
+        group,
+        group,
+        Verdict.VALID,
+        20,
+        7,
+    )
+    empty = replace(good, verdict=Verdict.ABSTAIN, exposed=frozenset(), context=frozenset())
+    cases: tuple[tuple[Trace, Loss | None], ...] = (
+        (good, None),
+        (replace(empty, need=uuid7(), available=seed), Loss.SOURCE),
+        (replace(empty, need=uuid7(), permitted=seed), Loss.EXCLUDED),
+        (replace(empty, need=uuid7(), indexed=seed), Loss.STALE),
+        (replace(empty, need=uuid7(), candidates=frozenset()), Loss.CANDIDATE),
+        (replace(empty, need=uuid7(), expanded=seed), Loss.GROUP),
+        (replace(empty, need=uuid7(), ranked=seed), Loss.RANK),
+        (replace(empty, need=uuid7(), context=seed), Loss.CONTEXT),
+        (replace(good, need=uuid7(), verdict=Verdict.FALSE_ABSOLUTE), Loss.GENERATION),
+    )
+    for sample, loss in cases:
+        assert sample.loss is loss
+    rows = tuple(sample for sample, _ in cases)
+    stats = diagnose(rows)
+    assert stats.available == 7
+    assert stats.recovered == 3
+    assert stats.recall == Fraction(3, 7)
+    assert stats.cost_per_valid == 180
+    assert stats.elapsed_ns == 63
+    assert stats.due_abstentions == 7
+    assert stats.forbidden == 0
+    assert stats.false_absolutes == 1
+    assert stats.losses == dict.fromkeys(Loss, 1)
+    assert stats.compare_candidates
+    assert str(primary) not in repr(stats)
+    assert str(good.need) not in repr(stats)
+    assert not diagnose((cases[-2][0],)).compare_candidates
+    violation = replace(good, permitted=seed)
+    assert diagnose((violation,)).forbidden == 1
+    assert diagnose((violation,)).cost_per_valid is None
+    assert diagnose((violation,)).recall is None
+    assert compare_traces(rows, rows[::-1]) == (stats, stats)
+    for wrong in ((violation,), (replace(good, need=uuid7()),), (replace(good, required=seed),)):
+        with pytest.raises(ValueError, match="unpaired"):
+            compare_traces((good,), wrong)
+    with pytest.raises(ValueError, match="duplicate"):
+        diagnose((good, good))

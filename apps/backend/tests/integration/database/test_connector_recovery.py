@@ -1,6 +1,7 @@
 """Real PostgreSQL recovery. Only the provider, independent grants and clock are synthetic."""
 
 import asyncio
+import json
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import timedelta
@@ -39,9 +40,14 @@ from dante.modules.intelligence.application.connector_boundary import (
 from dante.modules.intelligence.contracts.connector import (
     Attempt,
     Busy,
+    CancelAttempt,
+    CancelReceipt,
+    CancelRequest,
     Change,
     Channel,
     Command,
+    Creation,
+    CreationAttempt,
     External,
     Grant,
     Link,
@@ -107,7 +113,20 @@ class Offline:
         self.active = True
         self.valid = True
         self.timeout = False
-        self.sent: list[Attempt] = []
+        self.sent: list[Attempt | CreationAttempt] = []
+        self.creation = Creation(
+            ref=uuid7(),
+            target=External(scope=scope, object_id=uuid7()),
+            desired=NEXT,
+            expires=BASE + 30 * MIN,
+        )
+        self.operation_approval = uuid7()
+        self.cancellation_approval = uuid7()
+        self.cancellations: list[CancelAttempt] = []
+        self.allow_cancel = False
+        self.allow_create = False
+        self.cancel_mode = "late"
+        self.reject = False
         self.polls = 0
         self.requests: list[Position] = []
         self.fetch: Callable[[Position], Page] = lambda pos: Page(
@@ -146,15 +165,73 @@ class Offline:
     def stage(self, change: Change) -> None:
         self.fetch = lambda pos: Page(position=pos, changes=(change,), checkpoint=uuid7())
 
+    def extend(self) -> None:
+        profiles = offline_profiles(
+            self.grant.recipient,
+            self.grant.purpose,
+            lifetime_seconds=60,
+            max_pages=4,
+            max_changes=24,
+            max_checks=3,
+            lifecycle=True,
+        )
+        self.grant = self.grant.model_copy(
+            update={
+                "operations": frozenset(p.verb for p in profiles),
+                "fields": frozenset(f for p in profiles for f in p.fields),
+            }
+        )
+        self.hub = replace(self.hub, grant=self.grant, inventory=Inventory(profiles))
+
+    def approved_operation(
+        self, fence: Fence, grant: Grant, command: Creation | CancelRequest
+    ) -> UUID | None:
+        if isinstance(command, Creation):
+            return (
+                self.operation_approval if self.allow_create and command == self.creation else None
+            )
+        return (
+            self.cancellation_approval
+            if self.allow_cancel and command.operation == self.operation
+            else None
+        )
+
+    async def create(self, attempt: CreationAttempt) -> Proof:
+        self.sent.append(attempt)
+        assert (await inspect_effect(self.hub, attempt.command.ref)).attempt == attempt
+        if self.timeout:
+            raise TimeoutError
+        return self.proof().model_copy(update={"result": "accepted", "revision": None})
+
+    async def cancel(self, attempt: CancelAttempt) -> CancelReceipt:
+        self.cancellations.append(attempt)
+        prior = await inspect_effect(self.hub, attempt.command.original)
+        assert prior.cancellation
+        assert prior.cancellation.attempt == attempt
+        if self.cancel_mode == "early":
+            await receive(self.hub, self.proof())
+        if self.cancel_mode == "timeout":
+            raise TimeoutError
+        if self.cancel_mode == "revoked":
+            self.active = False
+        return CancelReceipt(
+            command=attempt.command.ref,
+            operation=self.operation,
+            correlation=uuid7() if self.cancel_mode == "wrong" else attempt.correlation,
+        )
+
+    def authentic_receipt(self, message: CancelReceipt) -> bool:
+        return self.valid
+
     def proof(self) -> Proof:
         a = self.sent[0]
         return Proof(
             target=a.command.target,
             correlation=a.correlation,
             command=a.command.ref,
-            result="applied",
+            result="rejected" if self.reject else "applied",
             operation=self.operation,
-            revision=self.version,
+            revision=None if self.reject else self.version,
         )
 
     async def patch(self, attempt: Attempt) -> Proof:
@@ -568,6 +645,7 @@ async def test_version_failure_does_not_replace_precondition_or_authorize_put(
     with pytest.raises(WorkError, match="already_admitted"):
         await dispatch(p.hub, p.command.model_copy(update={"basis": uuid7()}))
     assert len(p.sent) == 1
+    assert isinstance(p.sent[0], Attempt)
     assert p.sent[0].command.basis == p.event.revision
 
 
@@ -1587,3 +1665,162 @@ async def test_commit_loss_at_connector_admission_never_repeats_a_possible_send(
         with pytest.raises(WorkError, match="already_admitted"):
             await dispatch(restarted, p.command)
         assert p.sent == [admitted.attempt]
+
+
+@pytest.mark.parametrize("terminal", ["applied", "rejected"])
+async def test_private_creation_survives_timeout_without_retransmission(
+    provider: Offline, terminal: str
+) -> None:
+    from dante.modules.integrations.effects import create
+
+    p = provider
+    command = p.creation
+    with pytest.raises(NotPermittedError):
+        await create(p.hub, command)
+    p.extend()
+    with pytest.raises(NotPermittedError):
+        await create(p.hub, command)
+    p.allow_create = True
+    with pytest.raises(NotPermittedError):
+        await create(p.hub, command.model_copy(update={"target": p.event.target}))
+    pending = await create(p.hub, command)
+    assert pending.state == "accepted"
+    assert pending.operation == p.operation
+    assert pending.revision is None
+    assert await verified_path(p.hub, command.ref) is None
+    p.timeout = True
+    resumed = replace(p.hub)
+    assert await poll(resumed, command.ref) == pending.model_copy(update={"checks": 1})
+    with pytest.raises(WorkError, match="already_admitted"):
+        await create(resumed, command)
+    p.timeout = False
+    p.reject = terminal == "rejected"
+    final = await poll(resumed, command.ref)
+    assert final.resolved
+    assert final.state == terminal
+    assert final.revision == (None if p.reject else p.version)
+    assert await poll(resumed, command.ref) == final
+    assert await receive(resumed, p.proof()) == final
+    assert len(p.sent) == 1
+    assert p.polls == 2
+    assert await verified_path(resumed, command.ref) is None
+
+
+@pytest.mark.parametrize("order", ["early", "late", "timeout", "wrong", "revoked"])
+async def test_cancellation_receipt_does_not_replace_original_result(
+    provider: Offline, order: str
+) -> None:
+    from dante.modules.integrations.effects import cancel_pending
+
+    p = provider
+    p.extend()
+    await synchronize(p.hub)
+    pending = await dispatch(p.hub, p.command)
+    key = p.command.ref
+    p.allow_cancel = True
+    with pytest.raises(WorkError, match="not_pending_stop"):
+        await cancel_pending(p.hub, key)
+    await stop(p.hub, key)
+    assert not p.cancellations
+    p.allow_cancel = False
+    with pytest.raises(NotPermittedError):
+        await cancel_pending(p.hub, key)
+    p.allow_cancel = True
+    p.cancel_mode = order
+    if order == "revoked":
+        with pytest.raises(NotPermittedError):
+            await cancel_pending(p.hub, key)
+        p.active = True
+    elif order == "wrong":
+        with pytest.raises(WorkError, match="invalid_proof"):
+            await cancel_pending(p.hub, key)
+    else:
+        state = await cancel_pending(p.hub, key)
+        assert state.stopped
+        assert state.state == ("applied" if order == "early" else "accepted")
+    final = await receive(replace(p.hub), p.proof())
+    assert final.state == "applied"
+    assert final.stopped
+    assert final.revision == p.version
+    assert final.attempt == pending.attempt
+    assert final.cancellation
+    assert final.cancellation.received == (order in ("early", "late"))
+    from pydantic import ValidationError
+
+    altered = final.model_dump(mode="json")
+    altered["cancellation"]["attempt"]["command"]["operation"] = str(uuid7())
+    with pytest.raises(ValidationError, match="invalid_cancellation_scope"):
+        type(final).model_validate_json(json.dumps(altered))
+    assert final.cancellation.attempt.command.original == key
+    assert final.cancellation.attempt.command.operation == pending.operation
+    assert final.cancellation.attempt.correlation != pending.attempt.correlation
+    assert final.cancellation.attempt.admission != pending.attempt.admission
+    assert await verified_path(p.hub, key) is None
+    assert await cancel_pending(replace(p.hub), key) == final
+    assert await poll(p.hub, key) == final
+    assert len(p.cancellations) == 1
+    assert len(p.sent) == 1
+
+
+@pytest.mark.parametrize("operation", ["create", "cancel"])
+async def test_cancel_pending_concurrent_creation_recovery_is_scoped(
+    provider: Offline, operation: str
+) -> None:
+    from dante.modules.integrations.effects import cancel_pending, create
+
+    p = provider
+    p.extend()
+    p.allow_create = p.allow_cancel = True
+    key = p.creation.ref
+    before = replace(
+        p.hub,
+        inventory=Inventory(
+            tuple(
+                profile.model_copy(update={"guarantees": frozenset()})
+                if profile.verb == operation
+                else profile
+                for profile in p.hub.inventory.profiles
+            )
+        ),
+    )
+    if operation == "create":
+        with pytest.raises(MissingCapabilityError):
+            await create(before, p.creation)
+    p.timeout = True
+    first, second = await asyncio.gather(
+        create(p.hub, p.creation), create(replace(p.hub), p.creation), return_exceptions=True
+    )
+    assert sum(isinstance(r, WorkError) for r in (first, second)) == 1
+    assert len(p.sent) == 1
+    possible = await inspect_effect(p.hub, key)
+    assert possible.state == "possible"
+    assert possible.operation is None
+    await stop(p.hub, key)
+    with pytest.raises(WorkError, match="not_pending_stop"):
+        await cancel_pending(p.hub, key)
+    p.timeout = False
+    accepted = await receive(
+        p.hub, p.proof().model_copy(update={"result": "accepted", "revision": None})
+    )
+    assert accepted.stopped
+    if operation == "cancel":
+        with pytest.raises(MissingCapabilityError):
+            await cancel_pending(before, key)
+    p.cancellation_approval = p.operation_approval
+    with pytest.raises(NotPermittedError):
+        await cancel_pending(p.hub, key)
+    p.cancellation_approval = uuid7()
+    assert not p.cancellations
+    await asyncio.gather(cancel_pending(p.hub, key), cancel_pending(replace(p.hub), key))
+    assert len(p.cancellations) == 1
+    await p.s.factory.kw["bind"].dispose()
+    recovered = await inspect_effect(replace(p.hub), key)
+    assert recovered.cancellation
+    assert recovered.cancellation.received
+    assert recovered.state == "accepted"
+    final = await poll(p.hub, key)
+    assert final.stopped
+    assert final.state == "applied"
+    assert final.cancellation == recovered.cancellation
+    assert len(p.sent) == 1
+    assert await verified_path(p.hub, key) is None

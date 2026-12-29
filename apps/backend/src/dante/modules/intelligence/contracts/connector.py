@@ -23,11 +23,24 @@ class Record(BaseModel):
         revalidate_instances="always",
     )
 
-    @field_validator("start", "end", "observed", "expires", "deadline", check_fields=False)
+    @field_validator(
+        "start",
+        "end",
+        "observed",
+        "expires",
+        "deadline",
+        "started",
+        "deduplicate_until",
+        check_fields=False,
+    )
     @classmethod
     def absolute(cls, value: object) -> object:
         # Never compare the two folds of a local hour as equal.
-        return value.astimezone(UTC) if isinstance(value, datetime) else value
+        if isinstance(value, datetime):
+            if value.utcoffset() is None:
+                raise ValueError("missing_timezone")
+            return value.astimezone(UTC)
+        return value
 
 
 class Window(Record):
@@ -60,7 +73,7 @@ class Scope(Record):
     id_format: Literal["stable"] = "stable"
 
 
-Verb = Literal["busy", "sync", "patch", "status"]
+Verb = Literal["busy", "sync", "patch", "status", "create", "cancel"]
 Mode = Literal["canonical_import", "mirror", "live_read", "projection", "action"]
 
 
@@ -166,15 +179,50 @@ class Command(Record):
     require_free: bool = False
 
 
-class Attempt(Record):
-    command: Command
-    before: Window
+class Creation(Record):
+    """Create-only, immutable destination ID. No attendees, recurrence or updates."""
+
+    ref: UUID
+    target: External
+    desired: Window
+    expires: AwareDatetime
+
+
+class CancelRequest(Record):
+    ref: UUID
+    original: UUID
+    operation: UUID
+    target: External
+
+
+class _Admission(Record):
     correlation: UUID
     grant: UUID
     admission: UUID
     profile: Profile
     started: AwareDatetime
     deduplicate_until: AwareDatetime
+
+
+class Attempt(_Admission):
+    command: Command
+    before: Window
+
+
+class CreationAttempt(_Admission):
+    command: Creation
+
+
+class CancelAttempt(_Admission):
+    command: CancelRequest
+
+
+class CancelReceipt(Record):
+    """Acknowledgment of receipt only. Never confirms an operation was cancelled."""
+
+    command: UUID
+    operation: UUID
+    correlation: UUID
 
 
 class Proof(Record):

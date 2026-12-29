@@ -32,6 +32,7 @@ from .access import private_read
 from .adaptation import Description, RecordingGrant, describe_recordings
 from .facts import month_bounds
 from .plan_method import MethodEvidence
+from .programs import ProgramMatch, ProgramRequest, resolve
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -42,6 +43,8 @@ class SimulationGrant:
     target: Problem
     neighborhood: Neighborhood | None = None
     method_evidence: MethodEvidence | None = None
+    selection: ProgramRequest | None = None
+    program: UUID | None = None
 
     def __post_init__(self) -> None:
         cohort = self.recordings.request.cohort
@@ -90,6 +93,16 @@ def _problem(grant: SimulationGrant, view: Description) -> Problem | None:
         repr(
             (
                 "active-residual/v1",
+                (
+                    grant.program,
+                    grant.selection.work,
+                    grant.selection.source.source,
+                    grant.selection.source.revision,
+                    grant.selection.head,
+                    grant.selection.revision,
+                )
+                if grant.selection
+                else None,
                 grant.algorithm,
                 grant.target,
                 grant.neighborhood,
@@ -279,6 +292,15 @@ async def simulate(
             or monotonic() >= deadline
             or grant.target.owner != ctx.self_person_ref
         ):
+            return None
+        selection = grant.selection
+        if selection is not None:
+            if grant.program is None or grant.method_evidence is None:
+                return None
+            match = await resolve(db, ctx, selection, idle=grant.recordings.idle_seconds)
+            if match != ProgramMatch(grant.program, grant.target.method):
+                return None
+        elif grant.program is not None:
             return None
         grant = _bind_method(grant, datetime.now(UTC))
         if grant is None or (original is not None and grant != original):

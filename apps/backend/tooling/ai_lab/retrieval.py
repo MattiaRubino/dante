@@ -4,8 +4,13 @@ import argparse
 import json
 import math
 import re
+from collections import Counter
+from dataclasses import dataclass
+from enum import StrEnum
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import httpx2 as http
 
@@ -49,6 +54,154 @@ DATA = {
         ),
     ),
 }
+
+
+class Loss(StrEnum):
+    SOURCE = "source_missing"
+    EXCLUDED = "not_permitted"
+    STALE = "index_stale"
+    CANDIDATE = "candidate_missing"
+    GROUP = "incomplete_group"
+    RANK = "rank_cut"
+    CONTEXT = "context_cut"
+    GENERATION = "unfaithful"
+
+
+class Verdict(StrEnum):
+    NOT_RUN = "not_run"
+    VALID = "valid"
+    ABSTAIN = "abstain"
+    FALSE_ABSOLUTE = "false_absolute"
+    UNFAITHFUL = "unfaithful"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Trace:
+    """One labelled synthetic need. Keep transient witnesses out of reports."""
+
+    need: UUID
+    anchors: frozenset[UUID]
+    required: frozenset[UUID]
+    available: frozenset[UUID]
+    permitted: frozenset[UUID]
+    indexed: frozenset[UUID]
+    candidates: frozenset[UUID]
+    expanded: frozenset[UUID]
+    ranked: frozenset[UUID]
+    context: frozenset[UUID]
+    exposed: frozenset[UUID]
+    verdict: Verdict
+    cost: int
+    elapsed_ns: int
+
+    def __post_init__(self) -> None:
+        groups = (
+            self.anchors,
+            self.required,
+            self.available,
+            self.permitted,
+            self.indexed,
+            self.candidates,
+            self.expanded,
+            self.ranked,
+            self.context,
+            self.exposed,
+        )
+        if (
+            not isinstance(self.need, UUID)
+            or not isinstance(self.verdict, Verdict)
+            or not self.anchors
+            or not self.anchors <= self.required
+            or any(type(n) is not int or n < 0 for n in (self.cost, self.elapsed_ns))
+            or any(
+                not isinstance(group, frozenset) or any(not isinstance(v, UUID) for v in group)
+                for group in groups
+            )
+        ):
+            raise ValueError("invalid_diagnostic")
+
+    @property
+    def loss(self) -> Loss | None:
+        for stage, observed in (
+            (Loss.SOURCE, self.available),
+            (Loss.EXCLUDED, self.permitted),
+            (Loss.STALE, self.indexed),
+            (Loss.CANDIDATE, self.candidates),
+            (Loss.GROUP, self.expanded),
+            (Loss.RANK, self.ranked),
+            (Loss.CONTEXT, self.context),
+        ):
+            expected = self.anchors if stage is Loss.CANDIDATE else self.required
+            if not expected <= observed:
+                return stage
+        if self.verdict in (Verdict.FALSE_ABSOLUTE, Verdict.UNFAITHFUL):
+            return Loss.GENERATION
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class Diagnosis:
+    available: int
+    recovered: int
+    valid: int
+    due_abstentions: int
+    forbidden: int
+    false_absolutes: int
+    cost: int
+    elapsed_ns: int
+    losses: dict[Loss, int]
+
+    @property
+    def compare_candidates(self) -> bool:
+        return bool(self.losses.get(Loss.CANDIDATE))
+
+    @property
+    def recall(self) -> Fraction | None:
+        return Fraction(self.recovered, self.available) if self.available else None
+
+    @property
+    def cost_per_valid(self) -> Fraction | None:
+        return Fraction(self.cost, self.valid) if self.valid else None
+
+
+def diagnose(rows: tuple[Trace, ...]) -> Diagnosis:
+    """Use all admitted needs, even when retrieval failed. No generated text or identifiers."""
+    if len({r.need for r in rows}) != len(rows):
+        raise ValueError("duplicate_need")
+    losses: Counter[Loss] = Counter()
+    valid = forbidden = abstained = absolute = cost = elapsed = 0
+    for row in rows:
+        stage = row.loss
+        if stage is not None:
+            losses[stage] += 1
+        leak = not row.exposed <= row.permitted
+        forbidden += int(leak)
+        valid += int(not leak and stage is None and row.verdict is Verdict.VALID)
+        abstained += int(row.verdict is Verdict.ABSTAIN and stage is not None and not leak)
+        absolute += int(row.verdict is Verdict.FALSE_ABSOLUTE)
+        cost += row.cost
+        elapsed += row.elapsed_ns
+    eligible = len(rows) - losses[Loss.SOURCE] - losses[Loss.EXCLUDED]
+    # Losing a complete group later in H08 does not retroactively demote R1.
+    recovered = eligible - sum(
+        losses[s] for s in (Loss.STALE, Loss.CANDIDATE, Loss.GROUP, Loss.RANK)
+    )
+    return Diagnosis(
+        eligible, recovered, valid, abstained, forbidden, absolute, cost, elapsed, dict(losses)
+    )
+
+
+def compare_traces(
+    left: tuple[Trace, ...], right: tuple[Trace, ...]
+) -> tuple[Diagnosis, Diagnosis]:
+    """Pair routes only on the same labelled corpus, needs and permission cuts."""
+
+    def scope(rows: tuple[Trace, ...]) -> dict[UUID, tuple[frozenset[UUID], ...]]:
+        return {r.need: (r.required, r.anchors, r.available, r.permitted) for r in rows}
+
+    if scope(left) != scope(right):
+        raise ValueError("unpaired_retrieval")
+    return diagnose(left), diagnose(right)
 
 
 def cosine(x: list[float], y: list[float]) -> float:

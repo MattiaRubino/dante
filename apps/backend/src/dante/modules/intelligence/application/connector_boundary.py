@@ -24,9 +24,11 @@ class NotPermittedError(ValueError): ...
 class NeedsReconnectError(ValueError): ...
 
 
-# Reference translator v1 owns remote placement only. No PUT, creation, native writes,
+# Reference translator v1 owns remote placement only. No PUT, native writes,
 # invitation, history, atomic free-slot guard, arbitrary tool or URL capability.
 _SHAPES: dict[Verb, tuple[Mode, str, str]] = {
+    "create": ("action", "identity slot correlation", "create_only stable_identity no_invitations"),
+    "cancel": ("action", "operation correlation", "single_operation receipt_only"),
     "busy": (
         "live_read",
         "busy_intervals per_calendar_status observed_at",
@@ -54,6 +56,7 @@ def offline_profiles(
     max_checks: int,
     max_pages: int,
     max_changes: int,
+    lifecycle: bool = False,
 ) -> tuple[Profile, ...]:
     """Build synthetic capabilities for explicit injection, never registered on startup."""
     return tuple(
@@ -70,6 +73,7 @@ def offline_profiles(
             max_changes=max_changes,
         )
         for verb, (mode, fields, claims) in _SHAPES.items()
+        if lifecycle is True or verb not in {"create", "cancel"}
     )
 
 

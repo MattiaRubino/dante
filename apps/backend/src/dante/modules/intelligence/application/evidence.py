@@ -1,7 +1,7 @@
 """Request-local proof groups. Discovery, completeness and presentation are separate."""
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from graphlib import CycleError, TopologicalSorter
 from typing import override
@@ -159,6 +159,7 @@ def plan_for_dialogue(
 
 
 class Predicate(StrEnum):
+    REPORTED_DEADLINE = "reported_deadline"
     METHOD = "method"
     PURCHASE = "purchase"
     POSSESSION = "possession"
@@ -166,6 +167,7 @@ class Predicate(StrEnum):
 
 
 class Effect(StrEnum):
+    REPORTED_DEADLINE = "reported_deadline"
     METHOD = "method"
     PURCHASE = "purchase"
     HOLDS = "holds"
@@ -278,6 +280,25 @@ class Fact:
             raise ValueError("unversioned fact")
         object.__setattr__(self, "effective", self.effective.astimezone(UTC))
         object.__setattr__(self, "recorded", self.recorded.astimezone(UTC))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True, repr=False)
+class Deadline(Fact):
+    """What one source reports, never a resolved deadline or a command."""
+
+    due: date
+
+    @override
+    def __post_init__(self) -> None:
+        Fact.__post_init__(self)
+        if self.effect is not Effect.REPORTED_DEADLINE:
+            raise ValueError("invalid_deadline")
+        if isinstance(self.due, datetime):
+            if self.due.utcoffset() is None:
+                raise ValueError("unscoped_deadline")
+            object.__setattr__(self, "due", self.due.astimezone(UTC))
+        elif type(self.due) is not date:
+            raise ValueError("invalid_deadline")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, repr=False)
@@ -412,6 +433,7 @@ def resolve_facts(
     negative = set()
     confirms = {
         Predicate.METHOD: Effect.METHOD,
+        Predicate.REPORTED_DEADLINE: Effect.REPORTED_DEADLINE,
         Predicate.PURCHASE: Effect.PURCHASE,
         Predicate.POSSESSION: Effect.HOLDS,
         Predicate.OCCUPIED: Effect.OCCUPIED,
@@ -458,3 +480,43 @@ def resolve_facts(
         for ref, f in facts.items()
         if ref not in superseded and f.effect is confirms[need.predicate]
     )
+
+
+def deadline_conflict(
+    need: Need, readings: tuple[Reading, ...], *, coherent: bool
+) -> tuple[date, ...] | None:
+    """Compare reports in a single owner-authorized peer group, not their ranks."""
+    if need.predicate is not Predicate.REPORTED_DEADLINE or len(need.sources) < 2:
+        return None
+    bundle, live = resolve_facts(need, readings, coherent=coherent)
+    if not live:
+        return None
+    # Each source must still attest a live value. A retraction from one
+    # authority cannot rewrite a different authority's report.
+    refs = {f.ref for f in live}
+    slices = {s.source: s for s in bundle.sources}
+    by_source: dict[UUID, dict[UUID, date]] = {}
+    origins: dict[UUID, date] = {}
+    for r in readings:
+        key = r.source.source
+        if key in by_source or r.need != need or slices.get(key) != r.source:
+            continue
+        reports: dict[UUID, date] = {}
+        by_source[key] = reports
+        local = {f.ref for f in r.facts}
+        for f in r.facts:
+            if f.recorded > need.known or f.effective > need.at:
+                continue
+            if not f.replaces <= local:
+                return None
+            if f.ref not in refs:
+                continue
+            if not isinstance(f, Deadline) or origins.setdefault(f.root, f.due) != f.due:
+                return None
+            reports[f.root] = f.due
+        if len(set(reports.values())) != 1:
+            return None
+    values = set(origins.values())
+    if by_source.keys() != need.sources or len(values) < 2 or len({type(d) for d in values}) != 1:
+        return None
+    return tuple(sorted(values))

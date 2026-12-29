@@ -5536,3 +5536,293 @@ async def test_real_residual_uses_only_adopted_method_and_stops_on_lost_exceptio
         assert conn.execute(
             "SELECT count(*) FROM dante.schedule_revision_operation"
         ).fetchone() == (0,)
+
+
+async def test_program_selection_rechecks_active_branch_and_local_day(scene: Scenario) -> None:
+    from tests.integration.database.method_support import adopted_method
+
+    from dante.modules.chat.programs import (
+        Clarify,
+        ProgramChoice,
+        ProgramMatch,
+        ProgramRequest,
+        resolve,
+    )
+    from dante.modules.intelligence.application.evidence import SourceSlice
+    from dante.modules.intelligence.contracts.context import InformationGuarantee as Guarantee
+
+    s = scene
+    ref = await create(s, "measure:branch")
+    await SessionApplication(s.factory).write_editor(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="m:program",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[],
+    )
+    grant = await _simulation_permit(s, _closed_window(review(s, ref), ref))
+    p = grant.target
+    method = adopted_method(p, "simulate_only", START, minimum=30, maximum=60, preparation=11)
+    first, sibling, tip = uuid7(), uuid7(), uuid7()
+    with s.admin() as db:
+        branch = db.execute(
+            "SELECT chat_ref,head_ref FROM dante.chat_conversation WHERE client_ref=%s", (s.chat,)
+        ).fetchone()
+        assert branch
+        chat, root = branch
+        # The instant Sunday night in UTC is Monday in Rome.
+        for key, parent, at in [
+            (first, root, "2026-10-25 00:30+00"),
+            (sibling, root, "2026-10-25 23:15+00"),
+            (tip, first, "2026-10-25 23:45+00"),
+        ]:
+            db.execute(
+                """INSERT INTO dante.chat_turn
+            (turn_ref,chat_ref,request_ref,parent_ref,question,answer,status,model,reserved,charge,created_at,finished_at)
+            VALUES (%s,%s,%s,%s,'private','private','completed','fixture',0,0,%s,%s)""",
+                (key, chat, uuid7(), parent, at, at),
+            )
+        changed_row = db.execute(
+            "UPDATE dante.chat_conversation SET head_ref=%s, revision=revision+1 WHERE chat_ref=%s RETURNING revision",
+            (tip, chat),
+        ).fetchone()
+        assert changed_row
+        revision = changed_row[0]
+    chosen = ProgramChoice(tip, uuid7(), p.method, "Officina Δ")
+    other = ProgramChoice(first, uuid7(), uuid7(), "Officina Δ")
+    hidden = replace(other, turn=sibling)
+    source = SourceSlice(uuid7(), b"inventory", Guarantee.EXACT, Guarantee.EXACT, True)
+    monday = datetime(2026, 10, 26, tzinfo=UTC).date()
+    q = ProgramRequest(
+        uuid7(),
+        s.ctx.self_person_ref,
+        s.ctx.principal.auth_session_ref,
+        s.chat,
+        tip,
+        revision,
+        p.zone,
+        "  OFFICINA   Δ ",
+        frozenset({monday}),
+        source,
+        (other, hidden, chosen, chosen),
+    )
+
+    async def lookup(req: ProgramRequest) -> ProgramMatch | Clarify | None:
+        async with s.factory.begin() as db:
+            return await resolve(db, s.ctx, req, idle=3600)
+
+    match = ProgramMatch(chosen.program, p.method)
+    assert await lookup(q) == match
+    # A quoted occurrence of the same words is not a second choice.
+    with s.admin() as db:
+        db.execute("UPDATE dante.chat_turn SET quotation='quoted' WHERE turn_ref=%s", (first,))
+    assert await lookup(replace(q, days=None)) == match
+    with s.admin() as db:
+        db.execute("UPDATE dante.chat_turn SET quotation=NULL WHERE turn_ref=%s", (first,))
+    assert await lookup(replace(q, choices=tuple(reversed(q.choices)))) == match
+    assert await lookup(replace(q, days=frozenset({monday - DAY}))) == ProgramMatch(
+        other.program, other.method
+    )
+    assert isinstance(await lookup(replace(q, days=None)), Clarify)
+    assert isinstance(await lookup(replace(q, choices=(chosen, replace(other, turn=tip)))), Clarify)
+    assert await lookup(replace(q, choices=(chosen, replace(chosen, method=uuid7())))) is None
+    for bad in (
+        replace(q, owner=uuid7()),
+        replace(q, session=uuid7()),
+        replace(q, client=uuid7()),
+        replace(q, head=sibling),
+        replace(q, revision=revision + 1),
+        replace(q, zone="UTC"),
+        replace(q, days=frozenset()),
+        replace(q, title="Officina"),
+        replace(q, source=replace(source, exhausted=False)),
+        replace(q, choices=(hidden,)),
+    ):
+        assert await lookup(bad) is None
+    selected = replace(grant, method_evidence=method, selection=q, program=chosen.program)
+
+    async def authorize() -> SimulationGrant:
+        return selected
+
+    result = await simulate(s.factory, s.ctx, authorize, seconds=3)
+    assert result
+    assert result.proposal.witness
+    assert result.proposal.witness.occupied == 71
+    for bad_grant in (
+        replace(selected, program=other.program),
+        replace(selected, selection=replace(q, days=None)),
+        replace(selected, selection=replace(q, days=frozenset({monday - DAY}))),
+    ):
+
+        async def changed(item: SimulationGrant = bad_grant) -> SimulationGrant:
+            return item
+
+        assert await simulate(s.factory, s.ctx, changed, seconds=3) is None
+    calls = 0
+
+    async def switch_branch() -> SimulationGrant:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            with s.admin() as db:
+                db.execute(
+                    "UPDATE dante.chat_conversation SET head_ref=%s,revision=revision+1 WHERE chat_ref=%s",
+                    (sibling, chat),
+                )
+        return selected
+
+    assert await simulate(s.factory, s.ctx, switch_branch, seconds=3) is None
+    assert calls == 2
+    assert await lookup(q) is None
+    assert await lookup(replace(q, head=sibling, revision=revision + 1)) == ProgramMatch(
+        other.program, other.method
+    )
+
+
+async def test_program_deadline_redaction_rechecks_authority_before_delivery(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.programs import (
+        DeadlineGrant,
+        ProgramChoice,
+        ProgramRequest,
+        explain_deadline,
+    )
+    from dante.modules.intelligence.application.evidence import (
+        Deadline,
+        Effect,
+        Need,
+        Predicate,
+        Reading,
+        SourceSlice,
+    )
+    from dante.modules.intelligence.contracts.context import InformationGuarantee as Guarantee
+
+    s = scene
+    with s.admin() as db:
+        state = db.execute(
+            "SELECT head_ref,revision FROM dante.chat_conversation WHERE client_ref=%s", (s.chat,)
+        ).fetchone()
+        assert state
+        head, rev = state
+    choice = ProgramChoice(head, uuid7(), uuid7(), "Maratona")
+    cut = SourceSlice(uuid7(), b"inventory", Guarantee.EXACT, Guarantee.EXACT, True)
+    request = ProgramRequest(
+        uuid7(),
+        s.ctx.self_person_ref,
+        s.ctx.principal.auth_session_ref,
+        s.chat,
+        head,
+        rev,
+        s.ctx.effective_zone_id,
+        "Maratona",
+        None,
+        cut,
+        (choice,),
+    )
+    refs = frozenset({uuid7(), uuid7(), uuid7()})
+    need = Need(
+        request.work,
+        request.owner,
+        choice.program,
+        "explain_deadline",
+        refs,
+        START,
+        START,
+        Predicate.REPORTED_DEADLINE,
+    )
+
+    def reading(source: UUID, offset: int) -> Reading:
+        return Reading(
+            need,
+            replace(cut, source=source),
+            (
+                Deadline(
+                    uuid7(),
+                    uuid7(),
+                    Effect.REPORTED_DEADLINE,
+                    START,
+                    START,
+                    due=(START + offset * DAY).date(),
+                ),
+            ),
+        )
+
+    rows = tuple(reading(key, i) for i, key in enumerate(sorted(refs)))
+    grant = DeadlineGrant(
+        uuid7(), request.session, cut, need, rows, refs, True, refs, True, datetime.now(UTC) + DAY
+    )
+
+    async def publish(
+        first: DeadlineGrant, second: DeadlineGrant | None, it: bool = True
+    ) -> str | None:
+        pending = iter((first, second))
+
+        async def live() -> DeadlineGrant | None:
+            return next(pending)
+
+        return await explain_deadline(s.factory, s.ctx, request, live, idle=3600, it=it)
+
+    for it in (True, False):
+        base = (
+            "Le fonti non concordano sulla scadenza."
+            if it
+            else "The sources disagree on the deadline."
+        )
+        assert (
+            await publish(grant, replace(grant, readings=rows[::-1]), it)
+            == base + " 2026-01-07 · 2026-01-08 · 2026-01-09"
+        )
+        for visible in (frozenset(), refs - {rows[-1].source.source}):
+            masked = replace(grant, visible=visible)
+            assert await publish(masked, masked, it) == base
+            assert await publish(grant, masked, it) is None
+        ambiguous = replace(request, choices=(choice, replace(choice, program=uuid7())))
+
+        async def forbidden() -> DeadlineGrant:
+            raise AssertionError("no deadline read before disambiguation")
+
+        message = await explain_deadline(s.factory, s.ctx, ambiguous, forbidden, idle=3600, it=it)
+        assert message == (
+            "Quale programma intendi? Indicami un dettaglio per distinguerlo."
+            if it
+            else "Which program do you mean? Give me a detail to tell them apart."
+        )
+
+    def at_instant(row: Reading, instant: datetime) -> Reading:
+        fact = row.facts[0]
+        assert isinstance(fact, Deadline)
+        return replace(row, facts=(replace(fact, due=instant),))
+
+    instants = tuple(
+        at_instant(row, datetime(2026, 10, 25, i, 30, tzinfo=UTC)) for i, row in enumerate(rows)
+    )
+    exact = replace(grant, readings=instants)
+    timed = await publish(exact, exact)
+    assert timed
+    assert "02:30:00+02:00" in timed
+    assert "02:30:00+01:00" in timed
+    assert await publish(grant, exact) is None
+    for lost in (
+        None,
+        replace(grant, session=uuid7()),
+        replace(grant, decision=uuid7()),
+        replace(grant, expires=START),
+        replace(grant, allow_conflict=False),
+        replace(grant, inventory=replace(cut, revision=b"changed")),
+        replace(grant, peers=refs - {rows[0].source.source}),
+        replace(grant, readings=rows[1:]),
+        replace(grant, coherent=False),
+        replace(grant, need=replace(need, subject=uuid7())),
+    ):
+        assert await publish(grant, lost) is None
+        if lost is not None and lost.decision == grant.decision:
+            assert await publish(lost, lost) is None
+    with s.admin() as db:
+        assert db.execute(
+            "SELECT head_ref,revision FROM dante.chat_conversation WHERE client_ref=%s", (s.chat,)
+        ).fetchone() == (head, rev)
