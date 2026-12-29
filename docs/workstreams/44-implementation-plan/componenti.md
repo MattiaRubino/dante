@@ -710,6 +710,8 @@ Per le [quantità riferite](registro.md#regia-significato) `memory/episode_quant
 
 [Confronto Home](registro.md#misure-home) · chat.quantity_reports.compare_quantity riceve l’inventario corrente e la scala dal titolare. Controlla il lavoro e l’origine prima di invocare memory.episode_quantities. Il confronto non sceglie obiettivi e lascia il racconto separato.
 
+Per il [recupero in quarantena](registro.md#viste-ripristino), chat.retrieval.verify_restored_branch controlla il ramo e il manifesto locale anche dopo il riscontro esterno, in una nuova transazione. Per la [transizione](registro.md#fermo-lettori), infra/uat/databases.sh conserva il blocco dell’avvio ordinario prima di iniziare la migrazione. tooling/uat.sh richiede una nuova procedura coordinata fino alla verifica dei metadati.
+
 Per il chiarimento sul totale, service.admit chiama direttamente quantity_reports.clarify_total. ReadOperation.OBJECTIVES autorizza una lettura privata distinta dalla finestra di giornata. Il confronto rilegge l’inventario e limita la scala al singolo obiettivo e alla versione esaminata. Il turno non genera incarichi o adozioni.
 
 Per il calcolo espresso direttamente o dopo chiarimento, history.window verifica la testa attiva sotto il blocco già acquisito da history.owned. I permessi di cronologia, giornata e obiettivi e la sessione si verificano separatamente. quantity_reports.project_total ricostruisce la richiesta originale e la relazione con il totale, rilegge l’inventario e confronta la base al momento della visualizzazione. La proiezione privata usa aritmetica esatta. Alla cronologia resta la richiesta di ricontrollo.

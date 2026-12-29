@@ -179,6 +179,8 @@ Nel [passaggio dei lettori](registro.md#passaggio-lettori) esercitare anche i pi
 
 Il [controllo del fermo](registro.md#fermo-lettori) del lanciatore locale è ripetuto prima dell’attivazione. Registrare a parte le verifiche di rilascio sugli altri consumatori. Non usare db-update per una transizione incompatibile.
 
+Interrompere anche il percorso dopo l’avvio della migrazione e prima della selezione dell’immagine. Ripetere i controlli in un nuovo processo con lo stesso stato persistente. Nel recupero modificare la copia anche durante il riscontro esterno e verificare sia il ramo richiesto sia i controlli di un’altra chat dello stesso proprietario.
+
 Per il [limite preventivo](registro.md#limite-prossimo) verificare il silenzio in Home e la stessa richiesta prima sotto esclusione, poi senza. Esercitare anche ripetizioni, modifica, chat indipendente, agenda, fonte protetta, sintesi successiva e ingresso nell’apprendimento.
 
 Per le [stime mirate](registro.md#stime-mirate) confrontare inventario, dettaglio e adozione. Ritirare la prova senza cambiare revisione del Profilo e verificare che una ricomparsa non riapra la vecchia conferma. Contare le letture di titoli e regole sotto soglia e i testimoni proiettati per un altro bersaglio.
