@@ -115,6 +115,23 @@ class Busy(Record):
     complete: bool
 
 
+class BusySegment(Record):
+    """Full intersections inside the parent window, never clipped at a cut."""
+
+    revision: UUID
+    answer: Busy
+    # Independent boundary inventory at the start, not inferred from answer.
+    incoming: tuple[Window, ...]
+
+
+class SegmentedBusy(Record):
+    """One offline translator reply. Never implies permission for follow-up calls."""
+
+    partial: Busy
+    revision: UUID
+    segments: tuple[BusySegment, ...]
+
+
 class External(Record):
     scope: Scope
     object_id: UUID

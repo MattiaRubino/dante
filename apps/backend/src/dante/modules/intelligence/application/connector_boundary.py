@@ -10,6 +10,7 @@ from dante.modules.intelligence.contracts.connector import (
     Mode,
     Profile,
     Scope,
+    SegmentedBusy,
     Verb,
     Window,
 )
@@ -57,6 +58,7 @@ def offline_profiles(
     max_pages: int,
     max_changes: int,
     lifecycle: bool = False,
+    segmented: bool = False,
 ) -> tuple[Profile, ...]:
     """Build synthetic capabilities for explicit injection, never registered on startup."""
     return tuple(
@@ -66,7 +68,8 @@ def offline_profiles(
             recipient=recipient,
             purpose=purpose,
             fields=frozenset(fields.split()),
-            guarantees=frozenset(claims.split()),
+            guarantees=frozenset(claims.split())
+            | ({"split_intersections"} if segmented and verb == "busy" else set()),
             lifetime_seconds=lifetime_seconds,
             max_checks=max_checks,
             max_pages=max_pages,
@@ -92,7 +95,9 @@ class Inventory:
                 (p.protocol, p.translator, p.version) != (1, 1, 1)
                 or p.mode != mode
                 or p.fields != frozenset(fields.split())
-                or not p.guarantees <= frozenset(claims.split())
+                or not p.guarantees
+                <= frozenset(claims.split())
+                | ({"split_intersections"} if p.verb == "busy" else set())
             ):
                 raise MissingCapabilityError("unqualified_profile")
 
@@ -145,6 +150,57 @@ class Coverage:
         if any(b.start < slot.end and slot.start < b.end for b in self.busy):
             return False
         return None if self.missing else True
+
+
+def reconcile_segments(bundle: SegmentedBusy) -> Busy:
+    """Reconcile a validated, bounded reply. Never turn partial into empty/free."""
+    parent = bundle.partial
+    if parent.complete:
+        raise ValueError("expected_overflow")
+    window = parent.scope.window
+    cursor = window.start
+    crossing: set[Window] = set()
+    merged: set[Window] = set()
+    for part in sorted(bundle.segments, key=lambda p: p.answer.scope.window.start):
+        a = part.answer
+        span = a.scope.window
+        if (
+            part.revision != bundle.revision
+            or not a.complete
+            or a.observed != parent.observed
+            or a.scope != parent.scope.model_copy(update={"window": span})
+            or span.start != cursor
+            or span.end > window.end
+            or set(part.incoming) != crossing
+        ):
+            return parent
+        left: set[Window] = set()
+        right: set[Window] = set()
+        for busy in a.intervals:
+            if (
+                busy.start < window.start
+                or busy.end > window.end
+                or busy.end <= span.start
+                or busy.start >= span.end
+            ):
+                return parent
+            if busy.start < span.start:
+                left.add(busy)
+            if busy.end > span.end:
+                right.add(busy)
+            merged.add(busy)
+        if left != crossing:
+            return parent
+        crossing = right
+        cursor = span.end
+    if cursor != window.end or not merged.issuperset(parent.intervals):
+        return parent
+    return Busy(
+        scope=parent.scope,
+        observed=parent.observed,
+        intervals=tuple(sorted(merged, key=lambda w: (w.start, w.end))),
+        complete=True,
+    )
 
 
 def availability(

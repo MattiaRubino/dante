@@ -13,14 +13,17 @@ from dante.modules.intelligence.application.connector_boundary import (
     NotPermittedError,
     availability,
     offline_profiles,
+    reconcile_segments,
 )
 from dante.modules.intelligence.contracts.connector import (
     Busy,
+    BusySegment,
     External,
     Grant,
     Link,
     Profile,
     Scope,
+    SegmentedBusy,
     Window,
 )
 
@@ -246,3 +249,93 @@ def test_calendar_context_rebuilds_every_requirement_for_the_private_consumer() 
     for update in variants:
         with pytest.raises(WorkError, match="stale_plan"):
             ctx.release((answer,), AT, AT, decision.model_copy(update=update))
+
+
+@pytest.mark.parametrize("cut", [1, 30, 59, 60, 90, 119])
+def test_segmented_calendar_requires_every_crossing_on_both_sides(cut: int) -> None:
+    scope = source()
+    partial = Busy(scope=scope, observed=AT, intervals=(SLOT,), complete=False)
+    version = uuid7()
+    pivot = AT + cut * MIN
+    spans = (SLOT, LATER, WINDOW)
+    crossing = tuple(w for w in spans if w.start < pivot < w.end)
+
+    def piece(start: datetime, end: datetime, incoming: tuple[Window, ...]) -> BusySegment:
+        sub = scope.model_copy(update={"window": Window(start=start, end=end)})
+        busy = tuple(w for w in spans if w.start < end and start < w.end)
+        return BusySegment(
+            revision=version,
+            incoming=incoming,
+            answer=Busy(scope=sub, observed=AT, intervals=busy, complete=True),
+        )
+
+    a, b = piece(AT, pivot, ()), piece(pivot, WINDOW.end, crossing)
+
+    def join(*parts: BusySegment) -> Busy:
+        bundle = SegmentedBusy(partial=partial, revision=version, segments=parts)
+        return reconcile_segments(bundle)
+
+    complete = join(b, a)
+    assert complete.complete
+    assert complete.scope == scope
+    assert complete.observed == AT
+    assert set(complete.intervals) == set(spans)
+    assert len(complete.intervals) == len(spans)
+    for parts in (
+        (),
+        (a,),
+        (b,),
+        (a, a, b),
+        (a, b, b),
+        (a, b.model_copy(update={"incoming": ()})),
+        (a, b.model_copy(update={"revision": uuid7()})),
+    ):
+        assert join(*parts) == partial
+
+    def change(segment: BusySegment, **fields: object) -> BusySegment:
+        return segment.model_copy(update={"answer": segment.answer.model_copy(update=fields)})
+
+    for part in (
+        change(b, complete=False),
+        change(b, observed=AT + MIN),
+        change(b, scope=b.answer.scope.model_copy(update={"filters": uuid7()})),
+        change(b, scope=b.answer.scope.model_copy(update={"collection": uuid7()})),
+        change(b, scope=b.answer.scope.model_copy(update={"link": source().link})),
+        change(b, intervals=(*b.answer.intervals, Window(start=AT - MIN, end=WINDOW.end))),
+    ):
+        assert join(a, part) == partial
+    left = change(a, intervals=tuple(w for w in a.answer.intervals if w != WINDOW))
+    right = change(b, intervals=tuple(w for w in b.answer.intervals if w != WINDOW))
+    assert join(left, b) == join(a, right) == join(left, right) == partial
+    assert (
+        join(
+            change(left, intervals=(*left.answer.intervals, a.answer.scope.window)),
+            change(right, intervals=(*right.answer.intervals, b.answer.scope.window)),
+        )
+        == partial
+    )
+    if 1 < cut < 119:
+        for delta in (-MIN, MIN):
+            assert join(a, piece(pivot + delta, WINDOW.end, crossing)) == partial
+
+
+def test_segmented_calendar_never_loses_parent_or_invents_a_shorter_occupation() -> None:
+    partial = Busy(scope=source(), observed=AT, intervals=(SLOT,), complete=False)
+    version = uuid7()
+    parts = []
+    for offset in range(0, 120, 20):
+        sub = Window(start=AT + offset * MIN, end=AT + (offset + 20) * MIN)
+        child = partial.scope.model_copy(update={"window": sub})
+        parts.append(
+            BusySegment(
+                revision=version,
+                incoming=(WINDOW,) if offset else (),
+                answer=Busy(scope=child, observed=AT, intervals=(WINDOW,), complete=True),
+            )
+        )
+    bundle = SegmentedBusy(partial=partial, revision=version, segments=tuple(parts))
+    assert reconcile_segments(bundle) == partial
+    empty_parent = partial.model_copy(update={"intervals": ()})
+    result = reconcile_segments(bundle.model_copy(update={"partial": empty_parent}))
+    assert result.complete
+    assert result.intervals == (WINDOW,)

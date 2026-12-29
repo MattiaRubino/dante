@@ -253,18 +253,20 @@ async def observe_slot(
         answers = []
         remaining = context.plan.resource_constraints.max_fragments
         octets = context.plan.resource_constraints.max_bytes
+
+        def charge(intervals: int, size: int) -> None:
+            nonlocal remaining, octets
+            remaining -= intervals
+            octets -= size
+            if remaining < 0 or octets < 0:
+                raise WorkError("coverage_budget")
+
         async with asyncio.timeout((plan.deadline - start).total_seconds()):
             for hub in hubs:
                 try:
-                    answer = await read_busy(hub, check=check)
+                    answer = await read_busy(hub, check=check, charge=charge)
                 except TimeoutError, ConnectionError:
                     continue
-                remaining -= len(answer.intervals)
-                if remaining < 0:
-                    return SlotObservation()
-                octets -= len(answer.model_dump_json().encode())
-                if octets < 0:
-                    return SlotObservation()
                 answers.append(answer)
             at = await _cut(context, hubs, current)
             return context.release(tuple(answers), start, at, current())

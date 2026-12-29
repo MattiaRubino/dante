@@ -8,6 +8,7 @@ from uuid import UUID, uuid7
 from pydantic import AwareDatetime
 
 from dante.modules.intelligence.application.automation import Cause
+from dante.modules.intelligence.application.connector_boundary import reconcile_segments
 from dante.modules.intelligence.contracts.connector import (
     Busy,
     Change,
@@ -16,6 +17,7 @@ from dante.modules.intelligence.contracts.connector import (
     Page,
     Position,
     Record,
+    SegmentedBusy,
     Signal,
     Window,
 )
@@ -123,18 +125,45 @@ async def signal(hub: Hub, message: Signal) -> bool:
     return True
 
 
-async def read_busy(hub: Hub, *, check: Callable[[datetime], None] | None = None) -> Busy:
+async def read_busy(
+    hub: Hub,
+    *,
+    check: Callable[[datetime], None] | None = None,
+    charge: Callable[[int, int], None] | None = None,
+) -> Busy:
     async with hub.transaction("busy") as tx:
-        hub.resolve("busy", tx.at, "observed_busy", "bounded_free_if_complete")
+        profile = hub.resolve("busy", tx.at, "observed_busy", "bounded_free_if_complete")
         start = tx.at
         if check:
             check(start)
-    answer = Busy.model_validate(await hub.adapter.busy(hub.scope))
+    raw = await hub.adapter.busy(hub.scope)
+    if isinstance(raw, SegmentedBusy):
+        if "split_intersections" not in profile.guarantees:
+            raise WorkError("invalid_coverage")
+        bundle = SegmentedBusy.model_validate(raw)
+        count = len(bundle.partial.intervals) + sum(
+            len(p.answer.intervals) + len(p.incoming) for p in bundle.segments
+        )
+        if (
+            1 + len(bundle.segments) > profile.max_pages
+            or bundle.partial.complete
+            or bundle.partial.scope != hub.scope
+            or count > profile.max_changes
+        ):
+            raise WorkError("invalid_coverage")
+        if charge:
+            charge(count, len(bundle.model_dump_json().encode()))
+        answer = reconcile_segments(bundle)
+    else:
+        answer = Busy.model_validate(raw)
+        if charge:
+            charge(len(answer.intervals), len(answer.model_dump_json().encode()))
     async with hub.transaction("busy") as tx:
         if check:
             check(tx.at)
         if (
-            answer.scope != hub.scope
+            hub.resolve("busy", tx.at, "observed_busy", "bounded_free_if_complete") != profile
+            or answer.scope != hub.scope
             or not start <= answer.observed <= tx.at
             or any(
                 slot.start < hub.scope.window.start or slot.end > hub.scope.window.end

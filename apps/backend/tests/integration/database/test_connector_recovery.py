@@ -51,6 +51,7 @@ from dante.modules.intelligence.application.delegation import (
 from dante.modules.intelligence.contracts.connector import (
     Attempt,
     Busy,
+    BusySegment,
     CancelAttempt,
     CancelReceipt,
     CancelRequest,
@@ -66,6 +67,7 @@ from dante.modules.intelligence.contracts.connector import (
     Position,
     Proof,
     Scope,
+    SegmentedBusy,
     Signal,
     Verb,
     Window,
@@ -2223,3 +2225,166 @@ async def test_delegated_veto_before_adapter_releases_only_the_unsent_action(
     assert await poll(p.hub, command.ref) == terminal
     assert p.polls == 0
     assert not p.sent
+
+
+async def test_segmented_calendar_blocks_conditional_command_on_lost_crossing(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.integrations.preparation import ProposalOnly, prepare_remote_effect
+
+    a, b = provider, Offline(provider.s)
+    plan = calendars(a, b)
+    command = a.command.model_copy(update={"require_free": True})
+    scope = b.hub.scope
+    revision = uuid7()
+    pivot = BASE + 75 * MIN
+    parent = Busy(scope=scope, observed=BASE, intervals=(), complete=False)
+
+    def partition(present: bool, missing: bool) -> SegmentedBusy:
+        parts = []
+        for start, end in ((BASE, pivot), (pivot, WINDOW.end)):
+            child = scope.model_copy(update={"window": Window(start=start, end=end)})
+            parts.append(
+                BusySegment(
+                    revision=revision,
+                    incoming=(NEXT,) if present and start == pivot else (),
+                    answer=Busy(
+                        scope=child,
+                        observed=BASE,
+                        complete=True,
+                        intervals=(NEXT,) if present and not missing else (),
+                    ),
+                )
+            )
+        return SegmentedBusy(partial=parent, revision=revision, segments=tuple(parts))
+
+    calls = []
+    reply = partition(False, False)
+
+    async def remote(requested: Scope) -> SegmentedBusy:
+        calls.append(requested)
+        b.before_return()
+        return reply
+
+    monkeypatch.setattr(b, "busy", remote)
+
+    async def review(decision: SlotPlan, expected: bool | None) -> None:
+        count = len(calls)
+        result = await prepare_remote_effect(
+            a.hub, command, condition=decision, sources=(a.hub, b.hub), current=issued(decision)
+        )
+        assert isinstance(result, ProposalOnly)
+        assert result.observation.free is expected
+        assert result.observation.observed == (None if expected is None else BASE)
+        assert calls[count:] == [scope]
+        assert not a.sent
+        assert not b.sent
+
+    await review(plan, None)
+
+    def qualify(pages: int, changes: int) -> None:
+        b.hub = replace(
+            b.hub,
+            inventory=Inventory(
+                offline_profiles(
+                    b.grant.recipient,
+                    b.grant.purpose,
+                    lifetime_seconds=60,
+                    max_pages=pages,
+                    max_changes=changes,
+                    max_checks=3,
+                    segmented=True,
+                )
+            ),
+        )
+
+    qualify(4, 24)
+    await review(plan, True)
+    reply = partition(True, True)
+    await review(plan, None)
+    with pytest.raises(MissingCapabilityError):
+        await dispatch(a.hub, command)
+    async with a.hub.transaction("status") as tx:
+        assert await tx.get("EFFECT", command.ref) is None
+    reply = partition(True, False)
+    await review(plan, False)
+    await review(plan.model_copy(update={"max_intervals": 3}), None)
+    await review(plan.model_copy(update={"max_bytes": len(reply.model_dump_json().encode())}), None)
+    qualify(2, 24)
+    await review(plan, None)
+    qualify(4, 2)
+    await review(plan, None)
+    qualify(4, 24)
+    b.before_return = b.revoke
+    await review(plan, None)
+    assert not a.sent
+    assert not b.sent
+
+
+@pytest.mark.parametrize("operation", ["patch", "create"])
+async def test_live_key_cannot_authorize_first_execution_after_withdrawal(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+    operation: str,
+) -> None:
+    from dante.modules.integrations.effects import create
+
+    p = provider
+    p.extend()
+    p.allow_create = True
+    await synchronize(p.hub)
+    command = p.command if operation == "patch" else p.creation
+    seen: list[Attempt | CreationAttempt] = []
+    executed: list[UUID] = []
+
+    async def recipient(attempt: Attempt | CreationAttempt) -> Proof:
+        # The first delivery registered the key only. Retrying under the same
+        # key could still cause the first execution.
+        seen.append(attempt)
+        if len(seen) == 1:
+            raise TimeoutError
+        executed.append(attempt.correlation)
+        raise AssertionError("unexpected execution")
+
+    monkeypatch.setattr(p, operation, recipient)
+    pending = await submit(p.hub, command)
+    assert pending.state == "possible"
+    assert seen == [pending.attempt]
+    p.s.at += timedelta(seconds=1)
+    assert p.s.at < pending.attempt.deduplicate_until
+    assert p.s.at < command.expires
+
+    checks: list[UUID] = []
+
+    async def status(key: UUID, operation_id: UUID | None) -> Proof:
+        assert key == seen[0].correlation
+        assert operation_id is None
+        checks.append(key)
+        raise TimeoutError
+
+    monkeypatch.setattr(p, "status", status)
+    p.grant = p.grant.model_copy(update={"operations": frozenset({"status"})})
+    reader = replace(p.hub, grant=p.grant)
+    with pytest.raises(NotPermittedError):
+        await submit(p.hub, command)
+    recovered = await asyncio.gather(*(submit(replace(reader), command) for _ in range(3)))
+    assert recovered == [pending] * 3
+    if isinstance(command, Command):
+        with pytest.raises(NotPermittedError):
+            await dispatch(reader, command)
+    else:
+        with pytest.raises(NotPermittedError):
+            await create(reader, command)
+    observed = await poll(reader, command.ref)
+    assert observed == pending.model_copy(update={"checks": 1})
+    assert not observed.resolved
+    assert await submit(reader, command) == observed
+    p.revoke()
+    with pytest.raises(NotPermittedError):
+        await poll(reader, command.ref)
+    with pytest.raises(NotPermittedError):
+        await submit(reader, command)
+    assert checks == [pending.attempt.correlation]
+    assert seen == [pending.attempt]
+    assert executed == []
