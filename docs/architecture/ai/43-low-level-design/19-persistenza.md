@@ -157,6 +157,8 @@ Per una scelta equivalente già ammessa in T2 la prova separata sul turno della 
 
 Dopo il riscontro esterno controllare che il ramo locale sia ancora quello verificato e che il manifesto dell’intero proprietario sia invariato, inclusi i controlli sulle altre chat. Un cambiamento locale durante l’attesa lascia la copia in quarantena. Questo controllo non sostituisce la serializzazione delle revoche presso l’autorità indipendente.
 
+Per il controllo comune con il Profilo applicare [C09-17](../../personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md#c09-17) prima di percorrere gli antenati. Al rientro dalla verifica esterna controllare prima il manifesto e lo stato locale escluso dal manifesto, poi la versione del ramo. Il riscontro su una copia che ha ripreso lavori o preparazioni non è utilizzabile.
+
 **Confronto delle quantità.** Nello stato di presentazione del turno, quantity_basis identifica la base di un chiarimento e quantity_reply il confronto da ripetere sull’ultima risposta. Sono UUID facoltativi omessi se assenti. La base vincola identità, generazione, sessione, turno, testo e istante d’origine, fuso, soggetto, obiettivo, osservazione, revisione, valore e unità. Per la risposta breve verificare anche la coppia di turni e il testo della scelta. Sono controlli di corrispondenza privati, privi di autorità. Rileggere sempre i dati alla fonte dopo aver verificato gli accessi. Conservare come risposta di cronologia solo la richiesta di ricontrollo. Il messaggio originale mantiene la quantità detta dall’utente. Il rilascio coordinato richiede il ritiro dei lettori incompatibili come per gli altri campi facoltativi.
 
 <a id="c19-09"></a>

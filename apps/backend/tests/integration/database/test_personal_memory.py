@@ -13370,3 +13370,128 @@ async def test_reordered_reference_preserves_links_through_home(
     restored = await view(s, at=datetime.now(UTC))
     assert restored.entries == before.entries
     assert not restored.declarations or not restored.declarations.items
+
+
+async def test_recovery_discards_local_handles_without_erasing_external_duties(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.retrieval import recover_cut
+    from dante.modules.memory import cleanup as copies
+    from dante.platform.database.mappings.chat import MemoryCopyRow as Copy
+
+    s = scene
+    client = uuid7()
+    tip = await _save_time(s, "Di solito mi sveglio alle 7", client)
+    trusted = await _original_checkpoint(s)
+    async with s.factory.begin() as db:
+        handles = {
+            surface: await copies.register(
+                db,
+                (trusted.account, trusted.person),
+                trusted.generation,
+                surface,
+                trusted.person,
+                uuid7(),
+                BASE + DAY,
+                BASE,
+            )
+            for surface in copies.Surface
+        }
+    latest = await _original_checkpoint(s)
+    assert latest.manifest != trusted.manifest
+    query = select(Copy.copy_ref).where(Copy.account_ref == trusted.account)
+    async with _physical_copy(s) as replica:
+        async with replica.session_factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await recover_cut(db, s.ctx, client, independent=trusted)
+            assert set(await db.scalars(query)) == {h.ref for h in handles.values()}
+        for _ in range(2):
+            async with replica.session_factory.begin() as db:
+                cut = await recover_cut(db, s.ctx, client, independent=latest)
+                assert cut.tip == tip
+            async with replica.session_factory.begin() as db:
+                assert list(await db.scalars(query)) == [handles[copies.Surface.EXTERNAL].ref]
+    async with s.factory.begin() as db:
+        assert set(await db.scalars(query)) == {h.ref for h in handles.values()}
+
+
+@pytest.mark.parametrize("kind", ["PREPARATION", "EXPORT", "WORK"])
+async def test_recovery_blocks_reintroduced_local_state(scene: Scenario, kind: str) -> None:
+    from dante.modules.chat.retrieval import verify_restored_branch
+    from dante.modules.memory import cleanup as copies
+    from dante.platform.database.mappings.chat import MemoryPeriodWorkRow as Work
+
+    s = scene
+    client = uuid7()
+    tip = await _save_time(s, "In ufficio pranzo alle 12", client)
+    trusted = await _original_checkpoint(s)
+    async with _physical_copy(s) as replica:
+
+        async def change_copy(epoch: int, branch: UUID, expected: Checkpoint) -> bool:
+            assert (epoch, branch, expected) == (7, client, trusted)
+            async with replica.session_factory.begin() as db:
+                if kind == "WORK":
+                    row = await db.get(Turn, tip)
+                    assert row
+                    db.add(
+                        Work(
+                            turn_ref=tip,
+                            chat_ref=row.chat_ref,
+                            account_ref=trusted.account,
+                            self_person_ref=trusted.person,
+                            generation=trusted.generation,
+                            method=1,
+                            event_ref=uuid7(),
+                            created_at=BASE,
+                            expires_at=BASE + 90 * DAY,
+                            due_at=BASE,
+                            attempts=0,
+                        )
+                    )
+                else:
+                    await copies.register(
+                        db,
+                        (trusted.account, trusted.person),
+                        trusted.generation,
+                        copies.Surface(kind),
+                        trusted.person,
+                        uuid7(),
+                        BASE + DAY,
+                        BASE,
+                    )
+            async with replica.session_factory.begin() as db:
+                assert await manifest(db, s.ctx) == trusted.manifest
+            return True
+
+        with pytest.raises(MemoryConflictError):
+            await verify_restored_branch(
+                replica.session_factory,
+                s.ctx,
+                client,
+                independent=trusted,
+                epoch=7,
+                attest=change_copy,
+            )
+
+
+@pytest.mark.parametrize("cycle", [1, 2])
+async def test_recovery_checks_all_lineages_before_reusing_any_branch(
+    scene: Scenario, cycle: int
+) -> None:
+    from dante.modules.chat.retrieval import recover_cut
+
+    s = scene
+    client, other = uuid7(), uuid7()
+    await _save_time(s, "A casa mi sveglio alle 7", client)
+    first = await _save_time(s, "In ufficio pranzo alle 12", other)
+    last = await _save_time(s, "In ufficio pranzo alle 13", other, first)
+    # A faithfully copied invalid sibling must not become searchable later.
+    with s.admin() as conn:
+        conn.execute(
+            "UPDATE dante.chat_turn SET parent_ref=%s WHERE turn_ref=%s",
+            (first if cycle == 1 else last, first),
+        )
+    trusted = await _original_checkpoint(s)
+    async with _physical_copy(s) as replica, replica.session_factory.begin() as db:
+        with pytest.raises(MemoryConflictError):
+            await recover_cut(db, s.ctx, client, independent=trusted)

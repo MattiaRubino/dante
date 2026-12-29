@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.conversation import identifiers, query_terms
-from dante.modules.memory.evidence import Checkpoint, manifest, rebuild
+from dante.modules.memory.evidence import Checkpoint, rebuild, verify_quarantine
 from dante.modules.memory.owner import MemoryConflictError
 from dante.modules.search.application import SearchApplication, SearchFamilyRegistry
 from dante.modules.search.contracts import (
@@ -211,7 +211,8 @@ async def verify_restored_branch(
     # exclusive quarantine having held while the local locks were released.
     # A change in another conversation can withdraw a source of this one.
     async with factory.begin() as db:
-        if not await cut.current(db, cut.chat) or await manifest(db, ctx) != independent.manifest:
+        await verify_quarantine(db, ctx, independent)
+        if not await cut.current(db, cut.chat):
             raise MemoryConflictError
     return cut
 

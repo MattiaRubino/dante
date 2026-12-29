@@ -16,6 +16,7 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, text, true, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.sql import ColumnElement
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.dispatch import Task
@@ -301,8 +302,31 @@ async def _manifest(db: AsyncSession, ctx: DanteContext, *, verify_history: bool
         """),
         {"owner": account},
     )
+    count = 0
     async for row in turns:
         feed("chat_turn", *row[:-1], bytes(row[-1]).hex())
+        count += 1
+    if verify_history and count:
+        # One parent per turn, unique within its chat. Descending from every
+        # root visits each reachable node exactly once. A detached cycle is
+        # unreachable, even if the primary checkpoint includes that cycle.
+        rooted = await db.scalar(
+            text("""
+            WITH RECURSIVE tree(chat_ref, turn_ref) AS (
+                SELECT t.chat_ref, t.turn_ref
+                FROM dante.chat_conversation c JOIN dante.chat_turn t USING(chat_ref)
+                WHERE c.account_ref=:owner AND t.parent_ref IS NULL
+                UNION ALL
+                SELECT t.chat_ref, t.turn_ref
+                FROM tree p JOIN dante.chat_turn t
+                  ON t.chat_ref=p.chat_ref AND t.parent_ref=p.turn_ref
+            )
+            SELECT count(*) FROM tree
+            """),
+            {"owner": account},
+        )
+        if rooted != count:
+            raise MemoryConflictError
     # The migration baseline has no receipt. Later generations form a
     # contiguous sequence. Check it during the existing ordered scan.
     generation = 1
@@ -353,6 +377,30 @@ async def _manifest(db: AsyncSession, ctx: DanteContext, *, verify_history: bool
     async for obligation in obligations:
         feed("memory_copy", *obligation)
     return digest.hexdigest()
+
+
+def _local_handles(account: UUID, person: UUID) -> tuple[ColumnElement[bool], ...]:
+    return (
+        MemoryCopyRow.account_ref == account,
+        MemoryCopyRow.self_person_ref == person,
+        MemoryCopyRow.surface.in_(("EXPORT", "PREPARATION")),
+    )
+
+
+async def verify_quarantine(db: AsyncSession, ctx: DanteContext, expected: Checkpoint) -> None:
+    """Compare again under the owner lock. Do not repair a changed copy here."""
+    if await manifest(db, ctx) != expected.manifest:
+        raise MemoryConflictError
+    # Neither disposable work nor local handles are part of the durable
+    # manifest. Their presence now signals a broken quarantine.
+    handles = select(MemoryCopyRow.copy_ref).where(
+        *_local_handles(ctx.principal.account_ref, ctx.self_person_ref)
+    )
+    work = select(MemoryPeriodWorkRow.turn_ref).where(
+        MemoryPeriodWorkRow.account_ref == ctx.principal.account_ref
+    )
+    if await db.scalar(select(handles.exists() | work.exists())) is not False:
+        raise MemoryConflictError
 
 
 async def rebuild(
@@ -409,7 +457,9 @@ async def rebuild(
     )
     if orphan is not None:
         raise MemoryConflictError
-    # Assignment tokens and derived checks do not survive an isolated restore.
+    # No local package or assignment survives either restore entry point.
+    # Preserve external obligations verified by the independent manifest.
+    await db.execute(delete(MemoryCopyRow).where(*_local_handles(account, person)))
     await db.execute(delete(MemoryPeriodWorkRow).where(MemoryPeriodWorkRow.account_ref == account))
     if owner.memory_paused:
         return frozenset()

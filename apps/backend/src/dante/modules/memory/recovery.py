@@ -10,11 +10,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
-from dante.platform.database.mappings.chat import MemoryCopyRow
 
 from . import health_permission, owner
 from .evidence import Checkpoint, manifest, rebuild
@@ -119,14 +117,6 @@ async def reconcile(
         # Verify the full final projection, including the absence of omitted
         # records and all scope revisions. A mismatch rolls back the savepoint.
         projection = await rebuild(db, ctx, now=now, independent=trusted.latest)
-        # No preparation or download locator can cross a physical restore.
-        await db.execute(
-            delete(MemoryCopyRow).where(
-                MemoryCopyRow.account_ref == current.account_ref,
-                MemoryCopyRow.self_person_ref == current.self_person_ref,
-                MemoryCopyRow.surface.in_(("EXPORT", "PREPARATION")),
-            )
-        )
         if authority() != trusted:
             raise MemoryConflictError
         return projection
