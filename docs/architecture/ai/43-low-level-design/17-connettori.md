@@ -38,6 +38,8 @@ Esempio deliberatamente ristretto. I valori rappresentano la politica proposta p
 
 Scegliere una forma più limitata solo quando continua a rispondere alla domanda. Una vista di occupazione priva di dettagli può bastare per «quando sono libero?» e risultare insufficiente per «quale appuntamento posso spostare?». Se una proprietà necessaria è sconosciuta, considerarla indisponibile per quella garanzia.
 
+**[Profilo sintetico segmentato](../../../workstreams/44-implementation-plan/registro.md#piano-intero).** La garanzia opzionale `split_intersections` richiede un inventario indipendente degli impegni già in corso a ogni confine interno. Il traduttore deve riportare nei segmenti tutte le intersezioni con gli estremi originari entro la finestra padre. Un impegno che termina o comincia al taglio appartiene a un solo lato. Confrontare i due lati con l’inventario, verificare la partizione esatta e mantenere tutti gli impegni già attestati. Se manca un riscontro o cambiano ambito, filtri, istante o versione, la fonte resta incompleta. Il [motore](../../../../apps/backend/src/dante/modules/intelligence/application/connector_boundary.py) tratta un solo risultato composto. La disponibilità osservata non conferisce una facoltà di scrittura. Non sono attivati adattatori di rete.
+
 <a id="c17-02"></a>
 
 ## C17-02 · Identità, provenienza e campi

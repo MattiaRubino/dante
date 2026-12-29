@@ -671,6 +671,8 @@ Per le [letture mirate](registro.md#consuntivo-routine) `C/facts.py` e `C/activi
 
 La [rilettura delle serie](registro.md#serie-ricostruzione) entra nell’inventario dalla routine attiva anche senza attività. Per due omonime il lettore confronta in un lotto gli inizi della storia nativa e il canale riusa la scelta per data e ora. Una singola lettura degli esiti distingue l’intera attività dalle parti. La verifica di disponibilità in `T/availability_sources.py` consulta i salti di eventi e routine in un solo lotto quando restano coordinate scoperte. Il lettore rifiuta prove incomplete o superate.
 
+[Inventario del periodo](registro.md#piano-intero) · `T/availability.py` costruisce una sola base protetta fra le due mezzanotti civili del periodo, compresi gli impegni già iniziati. `T/availability_sources.py` mantiene l’identità del soggetto accanto a posizione, revisione e occorrenza. La giornata singola usa il medesimo percorso.
+
 Letture giornaliere e di sessione, controlli locali su orari e occupazioni. La modalità joined_serializable verifica isolamento del padre. Non dimostra copertura di ogni scrittore.
 
 **Intervento** — Assess del dominio con WINDOW, NO_WINDOW, UNKNOWN, DENIED. Radice per persona, appartenenza, base ed epoca. Proteggere tutti gli scrittori equivalenti prima di promettere disponibilità.
@@ -694,6 +696,8 @@ Il [modello a sedute](../../../apps/backend/src/dante/modules/temporal/course_pl
 Per il [confronto settimanale](registro.md#vincoli-piani) `T/week_solver.py` ricostruisce anche le preparazioni e le precedenze. `T/plan_constraints.py` verifica le capacità e le transizioni fra presenze consecutive. `T/week_repair.py` confronta i fissaggi temporanei senza rimuovere le protezioni. Solo simulazione con questi nuovi dati. Il collegamento alla conferma richiede fonti operative e rilettura protetta.
 
 [Dipendenze](registro.md#basi-piani) · `T/week_repair.py` ricava le espansioni dal cambiamento. `T/course_plan.py` applica minimi e massimi su gruppi di date anche sovrapposti, conserva l’ambito del testimone e distingue i limiti necessari dalla verifica puntuale.
+
+[Clausole settimanali](registro.md#piano-intero) · `C/week.py` confronta il problema compilato con la richiesta tipizzata e l’inventario distinto per posizione prima di utilizzare il risultato. Una soluzione ancora fattibile dopo la perdita di una clausola resta inutilizzabile.
 
 Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e carico. Il solver settimanale distingue ottimo, infattibilità e ricerca incompleta.
 
@@ -722,6 +726,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 La [finestra nativa della serie](registro.md#vincoli-piani) è parte della preparazione in `T/recurring_series_edit.py`. Un nuovo fatto o una nuova occorrenza può cambiare l’insieme da riconciliare anche con una regola invariata. In `C/week.py` il percorso Home respinge un piano che dipende da input riservati alla simulazione.
 
 Prima della [restituzione H12](registro.md#basi-piani) `C/recording_plan.py` rilegge l’incarico e invoca `verified_return` sul problema corrente. Una variante scartata o una prova locale presentata come globale impedisce l’uscita.
+
+[Conferma settimanale](registro.md#piano-intero) · `C/changes.py`, `C/calendar_changes.py` e `C/timeline_checks.py` condividono la base solo fra creazioni della stessa anteprima. `C/week.py` rilegge l’intero periodo alla conferma e dopo l’ultima scrittura, ancora entro la transazione. Una divergenza annulla il gruppo.
 
 [Ambiti della preferenza](registro.md#ambiti-personali) · `C/series_preference.py` compone i due ingressi. `C/presentation.py` lega la domanda di ambito alla sessione e l’anteprima alla dichiarazione. `memory/admission.py` separa le clausole. `memory/owner.py` verifica il ramo, il passo applicato, la ricorrenza e la revisione personale anche nella ripresa. `memory/targets.py` distingue le chiavi native per inventario, paginazione e proposta. `C/week.py` risale dall’occorrenza alla routine. `C/history.py` legge il risultato. Vedi anche la [prima integrazione per Activity](registro.md#preferenza-serie).
 
@@ -928,6 +934,8 @@ G28 · [Ricalcolo e ritiro](registro.md#ritiro-suggerimenti). [Suggestions.revie
 **Perimetro** — `Confine Integration Hub, I/ports/provider_adapter.py, auth/provider_flow.py`
 
 Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizzazione di un calendario o mandato di scrittura esterno.
+
+[Disponibilità segmentata](registro.md#piano-intero) · `I/contracts/connector.py` e `I/ports/connector.py` ammettono una risposta composta del traduttore sintetico. `I/application/connector_boundary.py` verifica la partizione. `modules/integrations/synchronization.py` richiede la garanzia opzionale e ricontrolla la concessione. `modules/integrations/availability.py` addebita intervalli e byte prima della deduplicazione. Nessuna chiamata in più o capacità di prenotazione.
 
 **Intervento** — Profilo per operazione, cursore e generazione, prova di indipendenza, versioni, esito ambiguo e riconciliazione. Futuri Mondi attraverso lo stesso registro.
 
