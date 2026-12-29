@@ -1353,3 +1353,82 @@ async def test_upgrade_preserves_move_and_recovers_only_the_authorized_follow_up
             assert conn.execute(
                 "SELECT (SELECT count(*) FROM dante.chat_attempt),(SELECT count(*) FROM dante.private_watch),(SELECT count(*) FROM dante.attention_entry)"
             ).fetchone() == (0, 0, 0)
+
+
+@pytest.mark.parametrize("committed", [True, False])
+@pytest.mark.parametrize("notify", [True, False])
+async def test_http_move_recovers_only_a_committed_decision_after_connection_loss(
+    scene: Scenario, committed: bool, notify: bool
+) -> None:
+    from types import SimpleNamespace
+
+    import httpx2
+    from fastapi import FastAPI
+    from sqlalchemy.ext.asyncio import AsyncEngine
+    from tests.integration.commit_support import lost_commit
+
+    from dante.context.dependencies import require_mutating_dante_context
+    from dante.modules.chat import api
+    from dante.platform.config.settings import Environment
+    from dante.platform.http.problem import install_problem_handlers
+
+    s = scene
+    await seed(s)
+    async with s.factory() as session:
+        engine = session.bind
+        assert isinstance(engine, AsyncEngine)
+    app = FastAPI()
+    install_problem_handlers(app)
+    app.include_router(api.router)
+    app.dependency_overrides[require_mutating_dante_context] = lambda: s.ctx
+    app.state.settings = SimpleNamespace(env=Environment.LOCAL)
+    app.state.database_runtime = SimpleNamespace(session_factory=s.factory)
+    app.state.auth_runtime = SimpleNamespace(service=SimpleNamespace(session_idle_seconds=3600))
+    # Enable private move receipts without admitting any autonomous monitors.
+    app.state.watch_authority = SimpleNamespace(current=lambda owner, epoch: None)
+    transport = httpx2.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx2.AsyncClient(transport=transport, base_url="https://dante.test/api/v1/") as c:
+        msg = f"Sposta solo Inglese del {DAY} alle 11:30"
+        if notify:
+            msg += ", mandami una notifica"
+        query = {"id": str(uuid7()), "request": str(uuid7()), "question": msg}
+        preview = await c.post("chat/send", json=query)
+        assert preview.status_code == 200
+        head = preview.json()["turn"]
+        decision = dict(query, request=str(uuid7()), question="Confermo", parent=head, head=head)
+        with lost_commit(engine, "INSERT INTO dante.plan_move_receipt", committed=committed):
+            response = await c.post("chat/send", json=decision)
+        if committed:
+            assert response.status_code == 200
+            assert response.json()["timeline_changed"]
+        else:
+            assert response.status_code >= 500
+        with s.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*) FROM dante.schedule_revision_operation"
+            ).fetchone() == (int(committed),)
+            assert conn.execute("SELECT count(*) FROM dante.plan_move_receipt").fetchone() == (
+                int(committed),
+            )
+        async with s.factory.begin() as db:
+            assert await receipt.unread(db, s.ctx, 3600) == int(committed and notify)
+
+        # Only an explicit resend by the caller may consume a still untouched offer.
+        again = await c.post("chat/send", json=decision)
+        assert again.status_code == 200
+        assert again.json()["timeline_changed"]
+        if committed:
+            assert again.json() == response.json()
+        changed = await c.post("chat/send", json=dict(decision, question="No"))
+        assert changed.status_code == 409
+        replay = await c.post("chat/send", json=decision)
+        assert replay.json() == again.json()
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation"
+        ).fetchone() == (1,)
+        assert conn.execute(
+            "SELECT operation_id,notice_state FROM dante.plan_move_receipt"
+        ).fetchall() == [("chat:" + again.json()["turn"], "PUBLISHED" if notify else "NONE")]
+    async with s.factory.begin() as db:
+        assert await receipt.unread(db, s.ctx, 3600) == int(notify)

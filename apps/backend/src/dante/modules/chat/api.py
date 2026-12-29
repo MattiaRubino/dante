@@ -14,6 +14,8 @@ from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.memory.owner import chat_result
 from dante.modules.watches.api import for_owner
 from dante.platform.config.settings import Environment
+from dante.platform.database.runtime import commit_outcome_unknown
+from dante.platform.http.problem import ProblemError
 
 from . import presentation
 from .access import private_read, require_interactive
@@ -147,11 +149,23 @@ async def send(
     idle = get_auth_service(request).session_idle_seconds
     # The second transaction can only read a committed receipt. Retrying
     # admission could execute a different or previously uncommitted command.
+    uncertain: DBAPIError | None = None
+    job = None
     for recovery in (False, True):
+        ready_to_commit = False
         try:
             async with factory.begin() as db:
                 if recovery:
-                    receipt, job = await replay_committed(db, ctx, q, idle), None
+                    receipt = await replay_committed(db, ctx, q, idle)
+                    # No new work on replay. A not-yet-dispatched original job
+                    # survives only a proven commit of its own running turn.
+                    if (
+                        uncertain is None
+                        or receipt.state != "running"
+                        or job is None
+                        or job.turn != receipt.turn
+                    ):
+                        job = None
                 else:
                     receipt, job = await admit(
                         db,
@@ -172,8 +186,19 @@ async def send(
                         db, ctx.principal.account_ref, ctx.self_person_ref, receipt.turn
                     )
                 )
+                ready_to_commit = True
             break
+        except ProblemError as exc:
+            if uncertain is not None and exc.code == "chat.conflict":
+                # Missing proof after a disconnect is not a definitive refusal.
+                raise uncertain from None
+            raise
         except DBAPIError as exc:
+            if uncertain is not None:
+                raise
+            if not recovery and ready_to_commit and commit_outcome_unknown(exc):
+                uncertain = exc
+                continue
             if getattr(exc.orig, "sqlstate", None) not in {"40001", "40P01"}:
                 raise
             if recovery:

@@ -17,6 +17,7 @@ from sqlalchemy.sql.elements import TextClause
 from dante.modules.temporal.plan_candidate import PlanCandidateApplication, PlanCandidateView
 from dante.modules.temporal.plan_conflict import PlanConflictStateError
 from dante.platform.database.references import NativeRef
+from dante.platform.database.runtime import commit_outcome_unknown
 
 
 class PlanAdmissionStaleError(RuntimeError):
@@ -166,13 +167,24 @@ class PlanAdmissionApplication:
         self._candidates = PlanCandidateApplication(session_factory)
 
     async def _execute(self, sql: TextClause, values: dict[str, object]) -> dict[str, object]:
+        ready_to_commit = False
         try:
             async with self._session_factory() as session, session.begin():
                 result = (await session.execute(sql, values)).mappings().one_or_none()
                 if result is None:
                     raise PlanAdmissionNotFoundError("Reviewed pending move unavailable.")
+                ready_to_commit = True
                 return dict(result)
         except DBAPIError as exc:
+            if ready_to_commit and commit_outcome_unknown(exc):
+                if values["replay_only"]:
+                    raise
+                # A fresh transaction may prove this exact phase. An empty
+                # result is not proof of rollback and must not reopen admission.
+                try:
+                    return await self._execute(sql, {**values, "replay_only": True})
+                except _MissingReceiptError:
+                    raise exc from None
             raise _error(exc) from exc
         except SQLAlchemyError as exc:
             raise PlanAdmissionStaleError("Move transaction could not complete safely.") from exc

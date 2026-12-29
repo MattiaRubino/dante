@@ -1,11 +1,13 @@
 """Fast contract tests for the CP3 SQLAlchemy runtime boundary."""
 
+import pytest
 from pydantic import SecretStr
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.pool import AsyncAdaptedQueuePool
 
 from dante.platform.config.database import DatabaseSettings
-from dante.platform.database.runtime import create_database_runtime
+from dante.platform.database.runtime import commit_outcome_unknown, create_database_runtime
 
 
 def _settings() -> DatabaseSettings:
@@ -73,3 +75,26 @@ def test_process_services_are_local_to_each_session() -> None:
         assert runtime.session_factory().info["service"] is service
     finally:
         runtime.engine.sync_engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("state", "invalidated", "unknown"),
+    [
+        ("08007", False, True),
+        ("40003", False, True),
+        (None, True, True),
+        (None, False, False),
+        ("23505", False, False),
+        ("40001", False, False),
+        ("40P01", False, False),
+        ("42501", False, False),
+    ],
+)
+def test_commit_reconciliation_requires_an_unresolved_outcome(
+    state: str | None, invalidated: bool, unknown: bool
+) -> None:
+    class DriverError(Exception):
+        sqlstate = state
+
+    error = DBAPIError(None, None, DriverError(), connection_invalidated=invalidated)
+    assert commit_outcome_unknown(error) is unknown

@@ -1199,6 +1199,8 @@ Otto chiamate, costo stimato complessivo 0,0012698 USD incluso il tentativo scar
 
 **Prima delle prove su 9442cb950 pulito.** Tappa 2 · C15-03/05, C16-01/02/04, AC15-14, AC16-13. Richiesta e accettazione del singolo passo di un piano. Verificare che l’accettazione riguardi esattamente la richiesta registrata, anche fra alternative tutte valide, e che una modifica concorrente fra lettura della ricevuta e controllo del piano non nasconda un esito già confermato. Nessun movimento anticipato o ripetuto. Ricontrollare separatamente il seguito opzionale di Home e le risposte perse al commit. Nessun cambio di UI, schema o permessi.
 
+**Prima dei guasti su 73b1cb5e1.** Esercitare la perdita del riscontro del commit con chiusura del collegamento reale ai due lati del commit. Una sola ricerca della ricevuta sul primario, nessuna nuova ammissione automatica. Incrociare conferma di Home e avviso facoltativo, richiesta diretta, proposta e accettazione di Plan. Se il primo tentativo non si è concluso verificare separatamente il reinvio esplicito.
+
 <a id="regia-garanzie"></a>
 
 ### Blocco A · requisiti e consegna al modello

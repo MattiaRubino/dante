@@ -11,6 +11,7 @@ from tests.integration.database.chat_delivery_support import (
     DIALOGUE_PROBES,
     STRUCTURED_PROBES,
     clients,
+    clients_with_engine,
     lose_response,
     replay_dialogue,
 )
@@ -4085,3 +4086,74 @@ async def test_unresolved_request_in_edited_or_quoted_turn_stays_private(
                 assert not await db.scalar(
                     select(ChatAttemptRow).where(ChatAttemptRow.turn_ref == receipt.turn)
                 )
+
+
+@pytest.mark.parametrize("probe", ["color", "quote-en"])
+async def test_committed_dialogue_survives_disconnect_with_one_authorized_dispatch(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, probe: str
+) -> None:
+    from tests.integration.commit_support import lost_commit
+
+    query, answer, language = DIALOGUE_PROBES[probe]
+    calls: list[ChatRequest] = []
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet)
+        return home.parse_response(
+            {
+                "model": packet.model,
+                "service_tier": "default",
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": answer}],
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 60,
+                    "output_tokens": 30,
+                    "total_tokens": 90,
+                    "input_tokens_details": {"cached_tokens": 0},
+                    "output_tokens_details": {"reasoning_tokens": 2},
+                },
+            },
+            packet.model,
+        )
+
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setattr(home, "exchange", exchange)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    async with clients_with_engine(scene) as (client, other, engine):
+        memory = ChatSend(id=uuid7(), request=uuid7(), question="In ufficio pranzo alle 12")
+        with lost_commit(engine, "INSERT INTO dante.chat_turn", committed=True):
+            stored = await client.post("chat/send", json=memory.model_dump(mode="json"))
+        assert stored.status_code == 200
+        assert stored.headers.get("X-Dante-Chat-Sync") == "memory"
+        assert not calls
+        saved = await profile(other)
+        assert saved.declarations
+        assert [x.minute for x in saved.declarations.items] == [720]
+
+        message = ChatSend(id=uuid7(), request=uuid7(), question=query, language=language)
+        body = message.model_dump(mode="json")
+        with lost_commit(engine, "INSERT INTO dante.chat_turn", committed=True):
+            sent = await client.post("chat/send", json=body)
+        assert sent.status_code == 200
+        assert sent.json()["state"] == "running"
+        assert len(calls) == 1
+        replay = await client.post("chat/send", json=body)
+        assert replay.json()["turn"] == sent.json()["turn"]
+        assert replay.json()["state"] == "completed"
+        assert len(calls) == 1
+        async with scene.factory.begin() as db:
+            (turn,) = await db.scalars(
+                select(ChatTurnRow).where(ChatTurnRow.request_ref == message.request)
+            )
+            (attempt,) = await db.scalars(
+                select(ChatAttemptRow).where(ChatAttemptRow.turn_ref == turn.turn_ref)
+            )
+            assert turn.answer == answer
+            assert attempt.outcome == "completed"
+            assert 0 < attempt.charge == turn.charge <= turn.reserved

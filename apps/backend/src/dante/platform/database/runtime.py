@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from time import perf_counter
 
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -21,6 +21,14 @@ from dante.platform.observability.metrics import DatabaseTelemetry
 
 _RUNTIME_IDENTITY = "dante_runtime"
 _TRUSTED_SEARCH_PATH = "pg_catalog,dante,pg_temp"
+
+
+def commit_outcome_unknown(error: DBAPIError) -> bool:
+    """For failures at transaction exit only. Never grants permission to retry a write."""
+    return error.connection_invalidated or getattr(error.orig, "sqlstate", None) in {
+        "08007",  # transaction_resolution_unknown
+        "40003",  # statement_completion_unknown
+    }
 
 
 @dataclass(frozen=True, slots=True)

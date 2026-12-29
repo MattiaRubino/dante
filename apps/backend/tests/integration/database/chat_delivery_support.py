@@ -11,7 +11,7 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from tests.integration.database.watch_support import Scenario
 
 from dante.auth.sessions import (
@@ -190,6 +190,14 @@ async def display_plan(
 
 @asynccontextmanager
 async def clients(s: Scenario) -> AsyncIterator[tuple[httpx2.AsyncClient, httpx2.AsyncClient]]:
+    async with clients_with_engine(s) as (a, b, _):
+        yield a, b
+
+
+@asynccontextmanager
+async def clients_with_engine(
+    s: Scenario,
+) -> AsyncIterator[tuple[httpx2.AsyncClient, httpx2.AsyncClient, AsyncEngine]]:
     pepper_id = "test-password-v1"
     auth = AuthSettings(
         signin_rate_capacity=100,
@@ -252,7 +260,7 @@ async def clients(s: Scenario) -> AsyncIterator[tuple[httpx2.AsyncClient, httpx2
             assert bootstrap.json()["auth_session_ref"] == str(session)
             actor.headers[CSRF_HEADER_NAME] = bootstrap.json()["csrf_token"]
         assert a.headers[CSRF_HEADER_NAME] != b.headers[CSRF_HEADER_NAME]
-        yield a, b
+        yield a, b, app.state.database_runtime.engine
 
 
 async def lose_response(client: httpx2.AsyncClient, path: str, body: dict[str, object]) -> None:

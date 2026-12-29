@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, TypedDict
@@ -33,7 +35,7 @@ from dante.modules.temporal.temporal_constraint import (
     TemporalConstraintApplication,
 )
 from dante.platform.database.references import NativeRef, new_native_ref
-from dante.platform.database.runtime import create_database_runtime
+from dante.platform.database.runtime import DatabaseRuntime, create_database_runtime
 
 pytestmark = pytest.mark.postgres
 
@@ -236,11 +238,10 @@ async def test_b12_c_direct_pending_confirmation_and_stale_review(
         await runtime.engine.dispose()
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("phase", ["substitute", "request", "accept"])
-async def test_review_binds_the_selected_interval_and_recovers_racing_decisions(
-    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, phase: str
-) -> None:
+@asynccontextmanager
+async def _reviewable(
+    migrated_database: Any, *, direct: bool
+) -> AsyncIterator[tuple[DatabaseRuntime, _SearchArgs]]:
     actor = _seed_self_person(migrated_database)
     runtime = create_database_runtime(migrated_database.runtime_settings())
     factory = runtime.session_factory
@@ -270,9 +271,7 @@ async def test_review_binds_the_selected_interval_and_recovers_racing_decisions(
             self_person_ref=actor,
             operation_id=str(uuid7()),
             schedule_ref=item.schedule.schedule_ref,
-            rule=MovementPolicyRule(
-                "automatic", "direct" if phase == "request" else "confirmation_required"
-            ),
+            rule=MovementPolicyRule("automatic", "direct" if direct else "confirmation_required"),
         )
         args: _SearchArgs = {
             "self_person_ref": actor,
@@ -280,6 +279,19 @@ async def test_review_binds_the_selected_interval_and_recovers_racing_decisions(
             "step_ref": step,
             "expected_state_ref": plan.state_ref,
         }
+        yield runtime, args
+    finally:
+        await runtime.engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("phase", ["substitute", "request", "accept"])
+async def test_review_binds_the_selected_interval_and_recovers_racing_decisions(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    async with _reviewable(migrated_database, direct=phase == "request") as (runtime, args):
+        actor = args["self_person_ref"]
+        factory = runtime.session_factory
         search = PlanCandidateApplication(factory)
         view = await search.search(**args)
         review = _review(view, str(uuid7()))
@@ -333,5 +345,65 @@ async def test_review_binds_the_selected_interval_and_recovers_racing_decisions(
         assert final
         assert final.material_state_ref == won.placement_state_ref
         assert (final.starts_at, final.ends_at) == (review.starts_at, review.ends_at)
-    finally:
-        await runtime.engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("phase", ["direct", "proposal", "decision"])
+@pytest.mark.parametrize("committed", [True, False])
+async def test_lost_commit_reconciles_only_the_requested_phase(
+    migrated_database: Any, phase: str, committed: bool
+) -> None:
+    from sqlalchemy.exc import DBAPIError
+    from tests.integration.commit_support import lost_commit
+
+    async with _reviewable(migrated_database, direct=phase == "direct") as (runtime, args):
+        actor = args["self_person_ref"]
+        search = PlanCandidateApplication(runtime.session_factory)
+        before = await search.search(**args)
+        review = _review(before, str(uuid7()))
+        original = PlanAdmissionApplication(runtime.session_factory)
+        proposal = None
+        statement = "dante.request_self_plan_candidate_move("
+        if phase == "decision":
+            proposal = (await original.request(self_ref=actor, review=review)).proposal_ref
+            assert proposal is not None
+            statement = "dante.accept_self_plan_candidate_move("
+
+        async def submit() -> AdmissionResult:
+            app = PlanAdmissionApplication(runtime.session_factory)
+            if proposal is None:
+                return await app.request(self_ref=actor, review=review)
+            return await app.accept(self_ref=actor, review=review, proposal_ref=proposal)
+
+        recovered = None
+        with lost_commit(runtime.engine, statement, committed=committed):
+            if committed:
+                recovered = await submit()
+                assert recovered.replayed
+            else:
+                with pytest.raises(DBAPIError) as lost:
+                    await submit()
+                assert lost.value.connection_invalidated
+        observed = (await search.search(**args)).placement
+        if not committed or phase == "proposal":
+            assert observed == before.placement
+        else:
+            assert observed is not None
+            assert recovered is not None
+            assert observed.material_state_ref == recovered.placement_state_ref
+        explicit = await submit()
+        assert explicit.replayed is committed
+        if recovered:
+            assert explicit == recovered
+        assert await submit() == replace(explicit, replayed=True)
+        if phase == "proposal":
+            assert explicit.kind == "pending_confirmation"
+            assert explicit.proposal_ref is not None
+            assert explicit.placement_state_ref is None
+            assert (await search.search(**args)).placement == before.placement
+        else:
+            assert explicit.kind == "committed"
+            assert explicit.proposal_ref == proposal
+            current = (await search.search(**args)).placement
+            assert current is not None
+            assert current.material_state_ref == explicit.placement_state_ref
