@@ -1,5 +1,6 @@
 """Short claim and conclusion transactions. Computation runs between commits."""
 
+import asyncio
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol
@@ -119,6 +120,18 @@ async def claim(
     lease: timedelta,
 ) -> Claim | None:
     """Scan persisted due work after process loss. Never infer a job from a turn."""
+    acquired = await _claim(factory, authority, f, worker, lease)
+    return acquired[0] if acquired else None
+
+
+async def _claim(
+    factory: async_sessionmaker[AsyncSession],
+    authority: Authority,
+    f: Fence,
+    worker: UUID,
+    lease: timedelta,
+) -> tuple[Claim, float] | None:
+    """Pair the durable lease with a local cancellation deadline, never a grant."""
     if lease <= timedelta():
         raise WorkError("invalid_lease")
     async with factory.begin() as db:
@@ -191,6 +204,9 @@ async def claim(
         if pair is None:
             return None
         w, c = pair
+        # Start before the database clock sample. Network and commit latency
+        # consume the local budget instead of extending the observation.
+        started = asyncio.get_running_loop().time()
         at = await authorized(db, authority, f, epoch)
         if at >= w.deadline:
             w.state = "EXPIRED"
@@ -200,7 +216,8 @@ async def claim(
         c.worker_ref = worker
         c.lease_until = min(w.deadline, epoch.ends_at, f.valid_until, at + lease)
         c.state = "HELD"
-        return Claim(f, w.watch_ref, w.revision, c.check_ref, c.generation, worker, c.lease_until)
+        token = Claim(f, w.watch_ref, w.revision, c.check_ref, c.generation, worker, c.lease_until)
+        return token, started + (token.until - at).total_seconds()
 
 
 async def held(
@@ -377,8 +394,22 @@ class Worker:
         return cls(factory, authority, f, uuid7())
 
     async def run_once(self, lease: timedelta, verifier: Verifier) -> str | None:
-        held = await claim(self.factory, self.authority, self.fence, self.identity, lease)
-        if held is None:
+        acquired = await _claim(self.factory, self.authority, self.fence, self.identity, lease)
+        if acquired is None:
             return None
-        result = await verifier.observe(held)
+        held, deadline = acquired
+        clock = asyncio.get_running_loop().time
+        if clock() >= deadline:
+            raise WorkError("expired_claim")
+        timer = asyncio.timeout_at(deadline)
+        try:
+            async with timer:
+                result = await verifier.observe(held)
+        except TimeoutError as error:
+            if not timer.expired():
+                raise
+            raise WorkError("expired_claim") from error
+        # Even a verifier that suppressed cancellation cannot advance T3.
+        if timer.expired() or clock() >= deadline:
+            raise WorkError("expired_claim")
         return await finish(self.factory, self.authority, held, result, verifier)

@@ -26,6 +26,7 @@ from dante.modules.temporal.plan_admission import (
     AdmissionResult,
     PlanAdmissionApplication,
     PlanAdmissionBlockedError,
+    PlanAdmissionNotFoundError,
     PlanAdmissionReuseError,
     PlanAdmissionStaleError,
     ReviewedMove,
@@ -824,3 +825,95 @@ async def test_current_placement_requires_visible_unique_instants_and_a_live_sch
             assert value.zone == "Europe/Rome"
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("with_notice", [False, True])
+async def test_queued_acceptance_only_recovers_exact_decision(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, with_notice: bool
+) -> None:
+    async with (
+        owner_scene(migrated_database, monkeypatch) as s,
+        _reviewable(migrated_database, direct=False, owner=s.ctx.self_person_ref) as (
+            runtime,
+            args,
+        ),
+    ):
+        actor = args["self_person_ref"]
+        service = PlanAdmissionApplication(runtime.session_factory)
+        search = PlanCandidateApplication(runtime.session_factory)
+        review = _review(await search.search(**args), str(uuid7()))
+        request = await service.request(self_ref=actor, review=review)
+        proposal = request.proposal_ref
+        assert proposal is not None
+        notice = move_receipt.PlanNotice(s.ctx, 3600, "deferred", "local")
+        terms = notice if with_notice else None
+        queue: asyncio.Queue[tuple[ReviewedMove, UUID]] = asyncio.Queue()
+        for _ in range(3):
+            queue.put_nowait((review, proposal))
+
+        async def receive() -> AdmissionResult:
+            original, ref = queue.get_nowait()
+            consumer = PlanAdmissionApplication(runtime.session_factory)
+            return await consumer.replay_acceptance(
+                self_ref=actor, review=original, proposal_ref=ref, follow_up=terms
+            )
+
+        with pytest.raises(PlanAdmissionNotFoundError):
+            await receive()
+        assert await service.request(self_ref=actor, review=review) == replace(
+            request, replayed=True
+        )
+        accepted = await service.accept(
+            self_ref=actor, review=review, proposal_ref=proposal, follow_up=terms
+        )
+        assert not accepted.replayed
+        assert await receive() == replace(accepted, replayed=True)
+        with pytest.raises(PlanAdmissionReuseError):
+            await service.replay_acceptance(
+                self_ref=actor,
+                review=review,
+                proposal_ref=proposal,
+                follow_up=None if with_notice else notice,
+            )
+        with pytest.raises(PlanAdmissionNotFoundError):
+            await service.replay_acceptance(
+                self_ref=actor, review=review, proposal_ref=uuid7(), follow_up=terms
+            )
+        with pytest.raises(PlanAdmissionStaleError):
+            await service.request(self_ref=actor, review=replace(review, operation_id=str(uuid7())))
+        fresh = _review(await search.search(**args), str(uuid7()))
+        assert fresh.schedule_ref == review.schedule_ref
+        assert fresh.schedule_state_ref == accepted.placement_state_ref
+        pending = await service.request(self_ref=actor, review=fresh)
+        assert pending.proposal_ref is not None
+        assert pending.proposal_ref != proposal
+        latest = await service.accept(
+            self_ref=actor, review=fresh, proposal_ref=pending.proposal_ref
+        )
+        assert not latest.replayed
+        assert latest.current is not None
+        assert latest.current.start == fresh.starts_at
+        assert latest.current.start != review.starts_at
+        historical = await receive()
+        assert historical == replace(accepted, replayed=True, current=latest.current)
+        assert len(await move_receipt.recover(s.factory, s.ctx, 3600)) == int(with_notice)
+        assert await move_receipt.recover(s.factory, s.ctx, 3600) == ()
+        with s.admin() as conn:
+            assert conn.execute(
+                """SELECT q.operation_id,a.operation_id,a.resulting_placement_material_state_ref
+                   FROM dante.schedule_move_request_operation q
+                   JOIN dante.schedule_move_accept_operation a USING (proposal_ref,self_person_ref)
+                   WHERE q.self_person_ref=%s ORDER BY q.operation_id""",
+                (actor,),
+            ).fetchall() == [
+                (
+                    "b12c:" + command.operation_id,
+                    "b12c-confirm:" + command.operation_id,
+                    result.placement_state_ref,
+                )
+                for command, result in ((review, accepted), (fresh, latest))
+            ]
+            assert conn.execute(
+                "SELECT proposal_ref,notice_state FROM dante.plan_move_receipt"
+            ).fetchall() == ([(proposal, "PUBLISHED")] if with_notice else [])

@@ -2607,3 +2607,110 @@ async def test_move_receipt_stays_bound_to_the_deciding_conversation(
         ).fetchall() == [
             ("chat:" + winner.json()["turn"], "PUBLISHED" if first_wants_notice else "NONE")
         ]
+
+
+@pytest.mark.parametrize("delivery", ["queue", "ui", "race"])
+async def test_same_acceptance_from_chat_and_pending_queue(home: Scenario, delivery: str) -> None:
+    from sqlalchemy import event
+    from tests.integration.commit_support import lost_commit
+    from tests.integration.database.watch_support import materialize_routine
+
+    from dante.modules.chat import move_receipt
+    from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow as Receipt
+
+    s = home
+    day = max(datetime.now(UTC).date(), s.at.date()) + timedelta(days=2)
+    await materialize_routine(s, day, "Quartetto", SPEC.zone)
+
+    async def preview(time: str, *, notify: bool = False) -> dict[str, str]:
+        message = f"Sposta solo Quartetto del {day} alle {time}"
+        query = {
+            "id": str(uuid7()),
+            "request": str(uuid7()),
+            "question": message + (", mandami una notifica" if notify else ""),
+        }
+        async with monitor_client(s) as client:
+            response = await client.post("chat/send", json=query)
+            assert response.status_code == 200
+            assert not response.json()["timeline_changed"]
+            head = response.json()["turn"]
+            return dict(query, parent=head, head=head, question="Confermo", request=str(uuid7()))
+
+    first = await preview("11:30", notify=True)
+    stale = await preview("14:25")
+    engine = s.factory.kw["bind"]
+    async with monitor_client(s) as client:
+        with lost_commit(engine, "UPDATE dante.plan_move_receipt", committed=False):
+            winner = await client.post("chat/send", json=first)
+        assert winner.status_code == 200
+        assert winner.json()["timeline_changed"]
+
+    async def again() -> None:
+        async with monitor_client(s) as client:
+            assert (await client.post("chat/send", json=first)).json() == winner.json()
+
+    async def recover() -> int:
+        return len(await move_receipt.recover(s.factory, s.ctx, IDLE))
+
+    reads: list[str] = []
+
+    def observe(_conn: Any, _cursor: Any, statement: str, *args: Any) -> None:
+        if "FROM dante.plan_move_receipt" in statement:
+            reads.append(statement)
+
+    async with s.factory.begin() as writer:
+        held = (await writer.scalars(select(Receipt).with_for_update())).one()
+        assert held.notice_state == "PENDING"
+        assert held.operation_id == "chat:" + winner.json()["turn"]
+        basis = (held.proposal_ref, held.intent_fingerprint, held.due_before, held.result_state)
+        event.listen(engine.sync_engine, "before_cursor_execute", observe)
+        try:
+            await again()
+            assert await recover() == 0
+        finally:
+            event.remove(engine.sync_engine, "before_cursor_execute", observe)
+        assert len(reads) == 2
+        assert all("FOR UPDATE SKIP LOCKED" in sql for sql in reads)
+
+    if delivery == "queue":
+        assert await recover() == 1
+        await again()
+    elif delivery == "ui":
+        await again()
+    else:
+        await asyncio.gather(again(), recover())
+    assert await recover() == 0
+    async with monitor_client(s) as client:
+        assert (await client.post("notifications/badge")).json() == {"unread": 1}
+        rejected = await client.post("chat/send", json=stale)
+        assert rejected.status_code == 200
+        assert not rejected.json()["timeline_changed"]
+        next_move = await client.post("chat/send", json=await preview("15:10"))
+        assert next_move.status_code == 200
+        assert next_move.json()["timeline_changed"]
+    await again()
+    assert await recover() == 0
+    async with s.factory.begin() as db:
+        original, latest = (await db.scalars(select(Receipt).order_by(Receipt.starts_at))).all()
+        assert (
+            original.proposal_ref,
+            original.intent_fingerprint,
+            original.due_before,
+            original.result_state,
+        ) == basis
+        assert original.notice_state == "PUBLISHED"
+        assert original.published_at is not None
+        assert original.due_before is not None
+        assert original.published_at < original.due_before
+        assert latest.operation_id == "chat:" + next_move.json()["turn"]
+        assert latest.proposal_ref != original.proposal_ref
+        assert latest.occurrence_ref == original.occurrence_ref
+        assert latest.schedule_ref == original.schedule_ref
+        assert latest.prior_state == original.result_state
+        assert latest.notice_state == "NONE"
+        (card,) = await move_receipt.cards(db, s.ctx, IDLE)
+        assert card.ref == original.card_ref
+    with s.admin() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation"
+        ).fetchone() == (2,)

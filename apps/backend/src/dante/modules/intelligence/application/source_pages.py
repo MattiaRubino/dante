@@ -43,6 +43,7 @@ class Scope:
     guarantee: Guarantee = Guarantee.BOUNDED_COMPLETE
     count: bool = False
     interpretation: Interpretation | None = None
+    edition: UUID | None = None
 
     def valid(self) -> bool:
         return (
@@ -54,6 +55,7 @@ class Scope:
             and bool(self.order.strip())
             and isinstance(self.collection, UUID)
             and self.collection in self.need.sources
+            and self.need.accepts(self.collection, self.edition)
             and type(self.generation) is int
             and self.generation > 0
             and type(self.policy) is int
@@ -121,6 +123,7 @@ def scan(
             Guarantee.BEST_EFFORT,
             False,
             frozenset({reason}),
+            edition=scope.edition,
         )
         return Snapshot(Reading(scope.need, source, ()), frozenset())
 
@@ -209,8 +212,12 @@ def scan(
                 scope.guarantee,
                 True,
                 allow_count=scope.count,
+                edition=scope.edition,
             )
             reading = Reading(scope.need, source, tuple(item.fact for item in live))
+            adoption = scope.need.adoption(scope.collection)
+            if adoption and not reading.covers_adoption(adoption):
+                return blocked(Gap.CHALLENGE)
             independent = frozenset(
                 item.fact.root for item in live if item.origin == Origin.INDEPENDENT
             )

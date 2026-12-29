@@ -208,13 +208,14 @@ class PlanAdmissionApplication:
             result = (await db.execute(sql, params)).mappings().one_or_none()
             if result is None:
                 return None
+            if params["replay_only"] and not result["replayed"]:
+                raise PlanAdmissionStaleError("Expected an existing receipt.")
             if decision:
                 if (
                     result["proposal_ref"] != decision.proposal
                     or result["schedule_ref"] != decision.review.schedule_ref
                     or result["previous_placement_material_state_ref"]
                     != decision.review.schedule_state_ref
-                    or (params["replay_only"] and not result["replayed"])
                 ):
                     raise PlanAdmissionStaleError("Unexpected decision receipt.")
                 await decision.participant.complete(
@@ -290,6 +291,8 @@ class PlanAdmissionApplication:
         review: ReviewedMove,
         proposal_ref: UUID | None,
         follow_up: DecisionFollowUp | None,
+        *,
+        receipt_only: bool = False,
     ) -> dict[str, object]:
         decision = None
         if follow_up is not None:
@@ -327,7 +330,8 @@ class PlanAdmissionApplication:
         try:
             return await self._execute(statement, values, decision)
         except _MissingReceiptError:
-            pass
+            if receipt_only:
+                raise PlanAdmissionNotFoundError("No matching acceptance receipt.") from None
         try:
             current = await self._current(self_ref, review)
         except (PlanAdmissionStaleError, PlanConflictStateError) as changed:
@@ -368,9 +372,33 @@ class PlanAdmissionApplication:
         proposal_ref: UUID,
         follow_up: DecisionFollowUp | None = None,
     ) -> AdmissionResult:
+        return await self._accept(self_ref, review, proposal_ref, follow_up, receipt_only=False)
+
+    async def replay_acceptance(
+        self,
+        *,
+        self_ref: NativeRef,
+        review: ReviewedMove,
+        proposal_ref: UUID,
+        follow_up: DecisionFollowUp | None = None,
+    ) -> AdmissionResult:
+        """Internal redelivery. A pending proposal is never authority to move it."""
+        return await self._accept(self_ref, review, proposal_ref, follow_up, receipt_only=True)
+
+    async def _accept(
+        self,
+        self_ref: NativeRef,
+        review: ReviewedMove,
+        proposal_ref: UUID,
+        follow_up: DecisionFollowUp | None,
+        *,
+        receipt_only: bool,
+    ) -> AdmissionResult:
         if not isinstance(proposal_ref, UUID):
             raise PlanAdmissionNotFoundError("Reviewed pending move unavailable.")
-        row = await self._admit(self_ref, review, proposal_ref, follow_up)
+        row = await self._admit(
+            self_ref, review, proposal_ref, follow_up, receipt_only=receipt_only
+        )
         return AdmissionResult(
             kind="committed",
             schedule_ref=UUID(str(row["schedule_ref"])),

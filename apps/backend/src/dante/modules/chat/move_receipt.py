@@ -272,18 +272,8 @@ async def publish_requested(
     Never surface a failure of e2 as a failed move or retry the native command.
     """
     try:
-        async with asyncio.timeout(2), factory.begin() as db:
-            await require_interactive(db, ctx, idle, lock=True)
-            operation = await db.scalar(
-                select(Row.operation_id).where(
-                    Row.account_ref == ctx.principal.account_ref,
-                    Row.self_person_ref == ctx.self_person_ref,
-                    Row.operation_id == f"chat:{turn}",
-                    Row.notice_state == "PENDING",
-                )
-            )
-            if operation:
-                await settle(db, ctx, idle, operation)
+        async with asyncio.timeout(2):
+            await _deliver(factory, ctx, idle, operation=f"chat:{turn}")
     except TimeoutError, SQLAlchemyError, ProblemError, ProtectedPlanError:
         logging.getLogger(__name__).warning("chat.move.notice.deferred")
 
@@ -294,34 +284,45 @@ async def recover(
     """Recover committed local obligations on authenticated reentry, without reading chat.
     A fresh transaction cannot see e1 before commit. No delivery over external channels.
     """
+    return await _deliver(factory, ctx, idle, operation=None)
+
+
+async def _deliver(
+    factory: async_sessionmaker[AsyncSession],
+    ctx: DanteContext,
+    idle: int,
+    *,
+    operation: str | None,
+) -> tuple[Evidence, ...]:
+    """Only panel recovery may consume other turns. Neither path waits for another publisher."""
     async with factory.begin() as db:
         await require_interactive(db, ctx, idle, lock=True)
         # Lock and project the bounded batch once. Different workers skip rows
         # already in flight. All deadlines use one post-lock database instant.
-        rows = (
-            await db.scalars(
-                select(Row)
-                .options(
-                    load_only(
-                        Row.operation_id,
-                        Row.result_state,
-                        Row.notice_state,
-                        Row.committed_at,
-                        Row.due_before,
-                        Row.card_ref,
-                        raiseload=True,
-                    )
+        pending = (
+            select(Row)
+            .options(
+                load_only(
+                    Row.operation_id,
+                    Row.result_state,
+                    Row.notice_state,
+                    Row.committed_at,
+                    Row.due_before,
+                    Row.card_ref,
+                    raiseload=True,
                 )
-                .where(
-                    Row.account_ref == ctx.principal.account_ref,
-                    Row.self_person_ref == ctx.self_person_ref,
-                    Row.notice_state == "PENDING",
-                )
-                .order_by(Row.due_before, Row.operation_id)
-                .limit(25)
-                .with_for_update(skip_locked=True)
             )
-        ).all()
+            .where(
+                Row.account_ref == ctx.principal.account_ref,
+                Row.self_person_ref == ctx.self_person_ref,
+                Row.notice_state == "PENDING",
+            )
+        )
+        if operation is None:
+            pending = pending.order_by(Row.due_before, Row.operation_id).limit(25)
+        else:
+            pending = pending.where(Row.operation_id == operation)
+        rows = (await db.scalars(pending.with_for_update(skip_locked=True))).all()
         if not rows:
             return ()
         await require_interactive(db, ctx, idle, lock=True)

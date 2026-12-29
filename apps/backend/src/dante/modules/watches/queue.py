@@ -7,6 +7,14 @@ from uuid import UUID, uuid7
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.modules.intelligence.application.automation import (
+    Budget,
+    Cause,
+    History,
+    Node,
+    Rules,
+    assess,
+)
 from dante.platform.database.mappings.watches import (
     PrivateWatchRow as Watch,
 )
@@ -17,7 +25,8 @@ from dante.platform.database.mappings.watches import (
     WatchConsumptionRow as Consumption,
 )
 
-from .authority import Authority, Fence, Owner, WorkError, authorized, guard, lock_owner
+from .authority import Authority, Fence, Owner, Policy, WorkError, authorized, guard, lock_owner
+from .receipts import load_proofs
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,3 +157,78 @@ async def consume(
     if w.epoch != f.epoch or at >= w.deadline:
         raise WorkError("stale_mandate")
     return await reserve(db, w, s, live)
+
+
+# The native grid is a continuation, never an optional child rule.
+# One producer and one private effect. Native observations are separately
+# metered by the watch owner, not additional cross-rule activations.
+_PUBLISHED = Budget(1, 0, 1, 1, 1, 0, 0, 0, 0)
+PUBLICATION_RULES = Rules(
+    1,
+    frozenset({"watch"}),
+    (),
+    frozenset({(Cause.USER_COMMAND, "watch")}),
+    frozenset(),
+    _PUBLISHED,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationReview:
+    reason: str
+    recipient: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationOrigin:
+    event: UUID
+    history: History
+    checked_at: datetime
+
+    def review(self, target: str) -> PublicationReview:
+        """Installed profile v1 has no dispatch capability."""
+        return review_publication(self, target, pinned=PUBLICATION_RULES, current=PUBLICATION_RULES)
+
+
+def review_publication(
+    origin: PublicationOrigin, target: str, *, pinned: Rules, current: Rules
+) -> PublicationReview:
+    """Pure review of a one-effect local recipient. No queue or mandate mutation."""
+    reason = assess(
+        pinned,
+        current,
+        origin.history,
+        target,
+        "published",
+        Budget(1, 1, 1, 1, 1, 0, 0, 0, 0),
+        origin.checked_at,
+    )
+    return PublicationReview(reason, pinned.canonical(target) if reason == "ELIGIBLE" else None)
+
+
+async def publication_origin(
+    db: AsyncSession,
+    policy: Policy,
+    f: Fence,
+    watch: UUID,
+    card: UUID,
+) -> PublicationOrigin:
+    """Resolve the actual producer inside a guarded transaction, ignoring transport identity."""
+    epoch = await guard(db, f)
+    await lock_owner(db, f.owner)
+    at = await authorized(db, policy, f, epoch)
+    proof = (await load_proofs(db, f.owner, {watch: f.epoch}, at))[watch]
+    at = await authorized(db, policy, f, epoch)
+    if not proof.card or proof.card.card_ref != card or not policy.profile(f, watch).can_show_card:
+        raise WorkError("unproven_publication")
+    root_ref = proof.commands[0].envelope_ref
+    history = History(
+        root_ref,
+        Cause.USER_COMMAND,
+        (Node(root_ref, watch, None, "watch", "command"),),
+        _PUBLISHED,
+        min(proof.watch.deadline, epoch.ends_at, f.valid_until),
+        proven=True,
+        authorized=True,
+    )
+    return PublicationOrigin(card, history, at)

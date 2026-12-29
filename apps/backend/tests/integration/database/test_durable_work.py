@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import replace
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4, uuid7
 
@@ -986,3 +987,160 @@ async def test_private_recipient_requires_the_original_mandate_even_after_claim(
         (card,) = (await db.scalars(select(Publication))).all()
         assert (card.account_ref, card.self_person_ref) == s.fence.owner.key
         assert await preflight(db, s, s.fence) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("winner", ["deadline", "stop", "publication"])
+async def test_cancellable_observation_respects_lease_then_recovers_once(
+    scene: Scenario, winner: str
+) -> None:
+    s = scene
+    key = await s.envelope()
+    accepted = await s.submit(key)
+    budget = timedelta(milliseconds=500)
+    expired = winner == "deadline"
+    s.at = SPEC.deadline - budget if expired else BASE + 15 * MIN
+    observed: list[Claim] = []
+    cancelled = asyncio.Event()
+
+    class Stalled:
+        async def observe(self, current: Claim) -> Observation:
+            observed.append(current)
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+            raise AssertionError
+
+        async def verify(self, db: AsyncSession, current: Claim, observation: Observation) -> bool:
+            raise AssertionError("A cancelled observation has no result")
+
+    runner = await Worker.start(s.factory, s, s.fence)
+    async with asyncio.timeout(5):
+        with pytest.raises(WorkError, match="expired_claim"):
+            await runner.run_once(MIN if expired else budget, Stalled())
+    assert cancelled.is_set()
+    (old,) = observed
+    assert old.until == s.at + budget
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Check.state)) == "HELD"
+        assert await db.scalar(select(Check.observed_at)) is None
+        assert await db.scalar(select(Publication.card_ref)) is None
+    s.at = old.until
+    with pytest.raises(WorkError, match="expired_claim"):
+        await renew(s.factory, s, old, MIN)
+    await Worker.start(s.factory, s, s.fence)
+    recovered = await s.acquire()
+    if expired:
+        assert recovered is None
+        assert (await s.submit(key)).current == "EXPIRED"
+    else:
+        assert recovered
+        assert recovered.check == old.check
+        assert recovered.generation == old.generation + 1
+        with pytest.raises(WorkError, match="lost_claim"):
+            await finish(s.factory, s, old, s.window(), s)
+        stop = Control(accepted.watch, 1)
+        stop_key = await s.envelope(stop)
+        if winner == "stop":
+            assert (await s.submit(stop_key, stop)).current == "STOPPED"
+            with pytest.raises(WorkError, match="lost_claim"):
+                await finish(s.factory, s, recovered, s.window(), s)
+        else:
+            assert await finish(s.factory, s, recovered, s.window(), s) == "PUBLISHED"
+            assert (await s.submit(stop_key, stop)).original == "ALREADY_TERMINAL"
+    assert await s.acquire() is None
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(func.count()).select_from(Check)) == 1
+        assert await db.scalar(select(func.count()).select_from(Publication)) == int(
+            winner == "publication"
+        )
+        assert (await db.execute(select(Watch.exams, Watch.nodes, Watch.units))).one() == (1, 1, 1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("synthetic", [False, True])
+async def test_publication_delivery_reloads_lineage_before_routing(
+    scene: Scenario, synthetic: bool
+) -> None:
+    from dante.modules.intelligence.application.automation import Budget, RuleBook
+    from dante.modules.watches import queue
+
+    s = scene
+    key = await s.envelope()
+    accepted = await s.submit(key)
+    s.at += 15 * MIN
+    lease = await s.acquire()
+    assert lease
+    assert await finish(s.factory, s, lease, s.window(), s) == "PUBLISHED"
+    policy = Exposure(s, accepted.watch)
+    async with s.factory.begin() as db:
+        card = (await lookup(db, policy, s.fence.owner, key)).card
+        assert card
+    # The source and its consumption counters are real. Only the two
+    # prospective destinations and their inbox are test-local.
+    rules = queue.PUBLICATION_RULES
+    if synthetic:
+        rules = RuleBook().publish(
+            revision=2,
+            rules=rules.rules | {"B", "C"},
+            aliases=(("alternate", "C"),),
+            ingress=rules.ingress,
+            edges=frozenset({("watch", "published", "C")}),
+            maximum=Budget(3, 3, 6, 8, 4, 0, 0, 0, 0),
+        )
+    with s.admin() as conn:
+        conn.execute("""CREATE TABLE dante.test_publication_inbox(
+            origin uuid, producer uuid, event uuid, target text,
+            PRIMARY KEY(origin,producer,event,target))""")
+        conn.execute("GRANT INSERT ON dante.test_publication_inbox TO dante_runtime")
+
+    async def deliver(target: str) -> str:
+        async with s.factory.begin() as db:
+            origin = await queue.publication_origin(db, policy, s.fence, accepted.watch, card)
+            assert origin.history.root == key
+            assert origin.history.chain[0].ref == accepted.watch
+            assert origin.event == card
+            decision = (
+                queue.review_publication(origin, target, pinned=rules, current=rules)
+                if synthetic
+                else origin.review(target)
+            )
+            if decision.recipient is not None:
+                await db.execute(
+                    text("""INSERT INTO dante.test_publication_inbox
+                    VALUES (:origin,:producer,:event,:target) ON CONFLICT DO NOTHING"""),
+                    {
+                        "origin": origin.history.root,
+                        "producer": origin.history.chain[0].ref,
+                        "event": origin.event,
+                        "target": decision.recipient,
+                    },
+                )
+            return decision.reason
+
+    await s.factory.kw["bind"].dispose()
+    assert await deliver("watch") == "RULE_REENTRY"
+    results = await asyncio.gather(*(deliver(t) for t in ("B", "C", "alternate", "B", "C")))
+    allowed = "ELIGIBLE" if synthetic else "EDGE_DENIED"
+    assert results == ["EDGE_DENIED", allowed, allowed, "EDGE_DENIED", allowed]
+    async with s.factory.begin() as db:
+        with pytest.raises(WorkError, match="unproven_publication"):
+            await queue.publication_origin(db, policy, s.fence, accepted.watch, uuid7())
+        with pytest.raises(WorkError, match="unproven_publication"):
+            await queue.publication_origin(db, Exposure(s, uuid7()), s.fence, accepted.watch, card)
+        with pytest.raises(WorkError, match="stale_generation"):
+            await queue.publication_origin(
+                db, policy, replace(s.fence, generation=2), accepted.watch, card
+            )
+    with s.admin() as conn:
+        assert conn.execute("SELECT * FROM dante.test_publication_inbox").fetchall() == (
+            [(key, accepted.watch, card, "C")] if synthetic else []
+        )
+        assert (
+            conn.execute("""SELECT (SELECT count(*) FROM dante.chat_attempt),
+            (SELECT count(*) FROM dante.watch_check),(SELECT count(*) FROM dante.watch_consumption),
+            (SELECT count(*) FROM dante.watch_publication),(SELECT count(*) FROM dante.private_watch)""").fetchone()
+            == (0, 1, 1, 1, 1)
+        )

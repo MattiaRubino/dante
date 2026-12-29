@@ -4,6 +4,7 @@ from dataclasses import dataclass, fields
 from datetime import datetime
 from enum import StrEnum
 from graphlib import CycleError, TopologicalSorter
+from threading import Lock
 from uuid import UUID
 
 
@@ -53,13 +54,22 @@ class Rules:
         return dict(self.aliases).get(name, name)
 
     def __post_init__(self) -> None:
+        if (
+            not isinstance(self.maximum, Budget)
+            or not isinstance(self.rules, frozenset)
+            or not isinstance(self.edges, frozenset)
+            or not isinstance(self.ingress, frozenset)
+            or not isinstance(self.aliases, tuple)
+            or any(not isinstance(pair, tuple) or len(pair) != 2 for pair in self.aliases)
+        ):
+            raise ValueError("invalid_profile")
         names = dict(self.aliases)
         if (
             type(self.revision) is not int
             or self.revision < 1
             or len(names) != len(self.aliases)
             or self.rules.intersection(names)
-            or any(not k.strip() for k in self.rules.union(names))
+            or any(not isinstance(k, str) or not k.strip() for k in self.rules.union(names))
             or not set(names.values()) <= self.rules
         ):
             raise ValueError("ambiguous_rule")
@@ -80,6 +90,49 @@ class Rules:
 
 
 CLOSED = Rules(1, frozenset(), (), frozenset(), frozenset(), Budget(0, 0, 0, 0, 0, 0, 0, 0, 0))
+
+
+class RuleBook:
+    """Atomic local composition. A policy snapshot contains no live authority."""
+
+    def __init__(self) -> None:
+        self._active = CLOSED
+        self._lock = Lock()
+
+    @property
+    def active(self) -> Rules:
+        with self._lock:
+            return self._active
+
+    def publish(
+        self,
+        *,
+        revision: int,
+        rules: frozenset[str],
+        aliases: tuple[tuple[str, str], ...],
+        ingress: frozenset[tuple[Cause, str]],
+        edges: frozenset[tuple[str, str, str]],
+        maximum: Budget,
+    ) -> Rules:
+        # Validate the combined graph before swapping. Resolve *both* endpoints
+        # so a module cannot hide a cycle behind a historical name.
+        names = dict(aliases)
+        candidate = Rules(
+            revision,
+            rules,
+            aliases,
+            frozenset((cause, names.get(rule, rule)) for cause, rule in ingress),
+            frozenset(
+                (names.get(source, source), fact, names.get(target, target))
+                for source, fact, target in edges
+            ),
+            maximum,
+        )
+        with self._lock:
+            if candidate.revision <= self._active.revision:
+                raise ValueError("stale_revision")
+            self._active = candidate
+        return candidate
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,9 +171,13 @@ def assess(
     estimate: Budget,
     now: datetime,
 ) -> str:
-    if not history.proven or not isinstance(history.cause, Cause) or history.cause is Cause.UNKNOWN:
+    if (
+        history.proven is not True
+        or not isinstance(history.cause, Cause)
+        or history.cause is Cause.UNKNOWN
+    ):
         return "CAUSE_UNPROVEN"
-    if not history.authorized:
+    if history.authorized is not True:
         return "AUTHORITY_CHANGED"
     if history.cause in (Cause.CONTINUATION, Cause.CONTROL):
         return "OWNER_ONLY"
@@ -176,7 +233,7 @@ def assess(
             return "EDGE_DENIED"
     if now >= history.deadline:
         return "DEADLINE"
-    if history.paused:
+    if history.paused is not False:
         return "SOURCE_PAUSED"
     if (
         estimate.depth != 1

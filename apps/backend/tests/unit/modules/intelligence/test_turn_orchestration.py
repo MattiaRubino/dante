@@ -1253,3 +1253,75 @@ def test_following_scope_is_a_read_only_assessment(
     assert route(turn) == "series_scope"
     assert route(turn, True) != "series_scope"
     assert route(make(question, external=True)) != "series_scope"
+
+
+@pytest.mark.parametrize("target", ["source", "legacy"])
+@pytest.mark.parametrize("direct", [True, False])
+def test_invalid_publication_keeps_last_rule_revision_without_reviving_authority(
+    target: str, direct: bool
+) -> None:
+    from dante.modules.intelligence.application.automation import RuleBook
+
+    limit = Budget(4, 3, 6, 9, 3, 1, 1, 10, 10)
+    book = RuleBook()
+    initial = book.publish(
+        revision=2,
+        rules=frozenset({"source", "reader", "panel"}),
+        aliases=(("legacy", "source"),),
+        ingress=frozenset({(Cause.USER_COMMAND, "source")}),
+        edges=frozenset({("source", "published", "reader"), ("reader", "completed", "panel")}),
+        maximum=limit,
+    )
+    root = uuid4()
+    history = History(
+        root,
+        Cause.USER_COMMAND,
+        (Node(root, uuid4(), None, "source", "request"),),
+        Budget(1, 0, 1, 1, 0, 0, 0, 0, 0),
+        NOW + timedelta(minutes=1),
+        True,
+        True,
+    )
+    cost = Budget(1, 1, 1, 1, 1, 0, 0, 0, 0)
+    assert assess(initial, book.active, history, "reader", "published", cost, NOW) == "ELIGIBLE"
+    with pytest.raises(ValueError, match="rule_cycle"):
+        book.publish(
+            revision=3,
+            rules=initial.rules,
+            aliases=initial.aliases,
+            ingress=initial.ingress,
+            edges=initial.edges | {("source" if direct else "panel", "feedback", target)},
+            maximum=limit,
+        )
+    assert book.active is initial
+    assert (
+        assess(
+            initial,
+            book.active,
+            replace(history, authorized=False),
+            "reader",
+            "published",
+            cost,
+            NOW,
+        )
+        == "AUTHORITY_CHANGED"
+    )
+    live = book.publish(
+        revision=3,
+        rules=initial.rules,
+        aliases=initial.aliases,
+        ingress=initial.ingress,
+        edges=frozenset(),
+        maximum=limit,
+    )
+    assert assess(initial, live, history, "reader", "published", cost, NOW) == "EDGE_DENIED"
+    with pytest.raises(ValueError, match="stale_revision"):
+        book.publish(
+            revision=2,
+            rules=initial.rules,
+            aliases=initial.aliases,
+            ingress=initial.ingress,
+            edges=initial.edges,
+            maximum=limit,
+        )
+    assert book.active is live

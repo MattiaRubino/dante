@@ -543,3 +543,152 @@ def test_scope_loss_during_page_checks_and_malformed_batches_release_nothing() -
         result = scan(invalid, fetch, Mock(return_value=invalid), max_pages=2, max_changes=2)
         assert not result.reading.source.closed
         fetch.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("predicate", "effect"),
+    [
+        (Predicate.PURCHASE, Effect.PURCHASE),
+        (Predicate.OCCUPIED, Effect.OCCUPIED),
+        (Predicate.POSSESSION, Effect.HOLDS),
+    ],
+)
+def test_adopted_edition_is_independent_of_publication_order_and_snapshot(
+    predicate: Predicate, effect: Effect
+) -> None:
+    from dante.modules.intelligence.application.evidence import Adoption
+
+    s = scope()
+    clause = fact(effect)
+    exception = replace(fact(effect), replaces=frozenset({clause.ref}))
+    newer = fact(effect)
+    binding = Adoption(
+        s.collection, uuid7(), uuid7(), NOW - DAY, NOW + DAY, NOW, frozenset({exception.ref})
+    )
+    need = replace(s.need, predicate=predicate, adoptions=(binding,))
+    source = SourceSlice(
+        s.collection,
+        b"cut",
+        Guarantee.EXACT,
+        Guarantee.EXACT,
+        True,
+        allow_count=True,
+        edition=binding.edition,
+    )
+    valid = Reading(need, source, (clause, exception))
+    published = Reading(need, replace(source, edition=uuid7()), (newer,))
+    for pair in ((valid, published), (published, valid)):
+        result = evaluate(need, pair)
+        assert result.complete
+        assert result.support == {exception.root}
+        assert result.required == {clause.ref, exception.ref}
+        assert result.sources == (source,)
+        assert result.count() == 1
+    for missing in (
+        (published,),
+        (replace(valid, facts=(clause,)),),
+        (replace(valid, source=replace(source, edition=None)),),
+        (replace(valid, facts=(clause, replace(exception, recorded=NOW + DAY))),),
+        (replace(valid, source=replace(source, exhausted=False)),),
+        (replace(valid, source=replace(source, gaps=frozenset({Gap.UNAVAILABLE}))),),
+    ):
+        result = evaluate(need, missing)
+        assert not result.complete
+        assert not result.support
+        assert result.count() is None
+    other = uuid7()
+    extended = replace(need, sources=need.sources | {other})
+    wrong = Reading(extended, replace(source, source=other, edition=None), (exception,))
+    result = evaluate(
+        extended, (replace(valid, need=extended, facts=(clause,)), wrong), coherent=True
+    )
+    assert Gap.CHALLENGE in result.unresolved
+    assert not result.support
+
+
+def test_adoption_is_bound_to_both_clocks_and_each_authorized_page() -> None:
+    from dante.modules.intelligence.application.evidence import Adoption
+
+    s = scope()
+    binding = Adoption(s.collection, uuid7(), uuid7(), NOW, NOW + DAY, NOW)
+    need = replace(s.need, adoptions=(binding,))
+    selected = replace(s, need=need, edition=binding.edition)
+    newer = replace(selected, need=replace(need, adoptions=(replace(binding, decision=uuid7()),)))
+    change = Change(fact(), Origin.INDEPENDENT, 1)
+    first = Page(selected, None, "next", (change,))
+    last = Page(selected, "next", None, ())
+    for invalid in (
+        replace(selected, edition=None),
+        replace(selected, edition=uuid7()),
+        replace(selected, need=replace(need, at=NOW + DAY)),
+        replace(selected, need=replace(need, at=NOW - DAY)),
+        replace(selected, need=replace(need, known=NOW - DAY)),
+    ):
+        blocked = scan(
+            invalid,
+            lambda _: pytest.fail("wrong edition"),
+            lambda: pytest.fail("invalid scope reached the owner"),
+            max_pages=2,
+            max_changes=2,
+        )
+        assert not blocked.reading.facts
+        assert not blocked.independent
+    with pytest.raises(ValueError, match="ambiguous_adoption"):
+        replace(need, adoptions=(binding, replace(binding, edition=uuid7())))
+    for updated in (False, True):
+
+        def fetch(cursor: str | None, changed: bool = updated) -> Page:
+            if cursor is None:
+                return first
+            return replace(last, scope=newer) if changed else last
+
+        snapshot = scan(selected, fetch, lambda: selected, max_pages=2, max_changes=2)
+        result = evaluate(need, (snapshot.reading,))
+        assert result.complete is not updated
+        assert snapshot.independent == (set() if updated else {change.fact.root})
+        assert result.support == snapshot.independent
+    assert not evaluate(
+        newer.need,
+        (
+            Reading(
+                need,
+                SourceSlice(
+                    s.collection,
+                    b"cut",
+                    Guarantee.EXACT,
+                    Guarantee.EXACT,
+                    True,
+                    edition=binding.edition,
+                ),
+                (change.fact,),
+            ),
+        ),
+    ).complete
+
+
+@pytest.mark.parametrize("reason", ["withdrawn", "missing", "later", "incomplete", "superseded"])
+def test_missing_adopted_challenge_cannot_seed_independent_work(reason: str) -> None:
+    from dante.modules.intelligence.application.evidence import Adoption
+
+    s = scope()
+    mandatory = fact()
+    decision = Adoption(s.collection, uuid7(), uuid7(), NOW, None, NOW, frozenset({mandatory.ref}))
+    plan = replace(s, need=replace(s.need, adoptions=(decision,)), edition=decision.edition)
+    changes = [Change(fact(), Origin.INDEPENDENT, 1)]
+    if reason != "missing":
+        if reason == "later":
+            mandatory = replace(mandatory, effective=NOW + DAY)
+        changes.append(Change(mandatory, Origin.INDEPENDENT, 1))
+    if reason == "withdrawn":
+        changes.append(Change(mandatory, Origin.INDEPENDENT, 2, withdrawn=True))
+    if reason == "superseded":
+        changes.append(
+            Change(replace(fact(), replaces=frozenset({mandatory.ref})), Origin.INDEPENDENT, 1)
+        )
+    if reason == "incomplete":
+        plan = replace(plan, guarantee=Guarantee.BEST_EFFORT)
+    page = Page(plan, None, None, tuple(changes))
+    snapshot = scan(plan, lambda _: page, lambda: plan, max_pages=1, max_changes=3)
+    assert not snapshot.independent
+    assert not snapshot.reading.facts
+    assert Gap.CHALLENGE in snapshot.reading.source.gaps

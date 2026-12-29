@@ -30,6 +30,7 @@ class SourceSlice:
     exhausted: bool
     gaps: frozenset[Gap] = frozenset()
     allow_count: bool = False
+    edition: UUID | None = None
 
     @property
     def valid(self) -> bool:
@@ -37,6 +38,7 @@ class SourceSlice:
         # otherwise compare equal to an authorization flag or enum.
         return (
             isinstance(self.source, UUID)
+            and (self.edition is None or isinstance(self.edition, UUID))
             and isinstance(self.revision, bytes)
             and bool(self.revision)
             and isinstance(self.achieved, InformationGuarantee)
@@ -170,6 +172,45 @@ class Effect(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class Adoption:
+    """One owner-selected edition. The decision and technical snapshot may change independently."""
+
+    source: UUID
+    edition: UUID
+    decision: UUID
+    starts: datetime
+    until: datetime | None
+    recorded: datetime
+    required: frozenset[UUID] = frozenset()
+
+    def __post_init__(self) -> None:
+        if (
+            not all(isinstance(v, UUID) for v in (self.source, self.edition, self.decision))
+            or not isinstance(self.required, frozenset)
+            or not all(isinstance(ref, UUID) for ref in self.required)
+        ):
+            raise ValueError("invalid_adoption")
+        for name in ("starts", "recorded", "until"):
+            instant = getattr(self, name)
+            if instant is None and name == "until":
+                continue
+            if not isinstance(instant, datetime) or instant.utcoffset() is None:
+                raise ValueError("invalid_adoption")
+            object.__setattr__(self, name, instant.astimezone(UTC))
+        if self.until is not None and self.until <= self.starts:
+            raise ValueError("invalid_adoption")
+
+    def applies(self, edition: UUID | None, at: datetime, known: datetime) -> bool:
+        return (
+            isinstance(edition, UUID)
+            and self.edition == edition
+            and self.recorded <= known
+            and self.starts <= at
+            and (self.until is None or at < self.until)
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Need:
     ref: UUID
     owner: UUID
@@ -179,6 +220,7 @@ class Need:
     at: datetime
     known: datetime
     predicate: Predicate
+    adoptions: tuple[Adoption, ...] = ()
 
     def __post_init__(self) -> None:
         if (
@@ -188,9 +230,24 @@ class Need:
             or self.known.utcoffset() is None
         ):
             raise ValueError("unscoped need")
+        if (
+            not isinstance(self.adoptions, tuple)
+            or any(
+                not isinstance(a, Adoption) or a.source not in self.sources for a in self.adoptions
+            )
+            or len({a.source for a in self.adoptions}) != len(self.adoptions)
+        ):
+            raise ValueError("ambiguous_adoption")
         # A civil clock may repeat. Equality, ordering and hashing must agree on instants.
         object.__setattr__(self, "at", self.at.astimezone(UTC))
         object.__setattr__(self, "known", self.known.astimezone(UTC))
+
+    def adoption(self, source: UUID) -> Adoption | None:
+        return next((a for a in self.adoptions if a.source == source), None)
+
+    def accepts(self, source: UUID, edition: UUID | None) -> bool:
+        binding = self.adoption(source)
+        return binding.applies(edition, self.at, self.known) if binding else edition is None
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,6 +278,22 @@ class Reading:
     source: SourceSlice
     facts: tuple[Fact, ...] = field(repr=False)
 
+    def covers_adoption(self, binding: Adoption) -> bool:
+        """A missing exception cannot be supplied by another source or a later edition."""
+        if (
+            binding.source != self.source.source
+            or not binding.applies(self.source.edition, self.need.at, self.need.known)
+            or not self.source.closed
+        ):
+            return False
+        missing = set(binding.required)
+        for fact in self.facts:
+            if fact.recorded <= self.need.known and fact.effective <= self.need.at:
+                if not binding.required.isdisjoint(fact.replaces):
+                    return False
+                missing.discard(fact.ref)
+        return not missing
+
 
 def evaluate(
     need: Need, readings: tuple[Reading, ...], *, coherent: bool = False
@@ -233,9 +306,17 @@ def evaluate(
     admitted: dict[UUID, Reading] = {}
     gaps = set()
     facts: dict[UUID, Fact] = {}
+    bindings = {a.source: a for a in need.adoptions}
     for reading in readings:
         scope = reading.source
         if reading.need != need or scope.source not in need.sources:
+            continue
+        binding = bindings.get(scope.source)
+        if binding is None:
+            if scope.edition is not None:
+                continue
+        elif not binding.applies(scope.edition, need.at, need.known):
+            # Other editions may be discoverable but cannot supply plan evidence.
             continue
         if not scope.valid:
             gaps.add(Gap.CONFLICT)
@@ -249,6 +330,9 @@ def evaluate(
         if not scope.revision or scope.gaps & {Gap.STALE, Gap.UNAVAILABLE}:
             gaps.add(Gap.STALE)
             continue
+        if binding and not reading.covers_adoption(binding):
+            gaps.add(Gap.CHALLENGE)
+            continue
         for fact in reading.facts:
             if fact.recorded > need.known or fact.effective > need.at:
                 continue
@@ -256,6 +340,8 @@ def evaluate(
                 gaps.add(Gap.CONFLICT)
     if not admitted or admitted.keys() != need.sources:
         gaps.add(Gap.INCOMPLETE)
+    if not bindings.keys() <= admitted.keys():
+        gaps.add(Gap.CHALLENGE)
     if len(admitted) > 1 and coherent is not True:
         gaps.add(Gap.STALE)
     superseded: set[UUID] = set()
