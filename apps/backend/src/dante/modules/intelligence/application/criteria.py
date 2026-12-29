@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from fractions import Fraction
+from heapq import heappop, heappush
 from itertools import pairwise
 from typing import Literal
 from uuid import UUID
@@ -345,9 +346,7 @@ def dominates(a: Alternative, b: Alternative) -> bool:
     return better
 
 
-def _precedes(a: Alternative, b: Alternative) -> bool:
-    if dominates(a, b):
-        return True
+def _priority(a: Alternative, b: Alternative) -> bool:
     for x, y in zip(a.costs, b.costs, strict=True):
         if x is None or y is None:
             return False
@@ -367,6 +366,41 @@ class Menu:
     unavailable: tuple[UUID, ...]
 
 
+def _exact_frontier(
+    full: list[Alternative], group: list[int], inferior: set[UUID]
+) -> list[int] | None:
+    """Linear Pareto scan after a stable sort for one or two exact costs.
+
+    For a distinct vector, every preceding vector has a smaller or equal
+    first cost. A previous last cost no greater therefore proves dominance.
+    Equal vectors share the same verdict, including ties on a dominated point.
+    """
+    if len(full[group[0]].costs) not in (1, 2):
+        return None
+    vectors: dict[int, tuple[Fraction, ...]] = {}
+    for i in group:
+        values = []
+        for cost in full[i].costs:
+            if cost is None or cost.low != cost.high:
+                return None
+            values.append(cost.low)
+        vectors[i] = tuple(values)
+    ranked = sorted(group, key=vectors.__getitem__)
+    best: Fraction | None = None
+    previous: tuple[Fraction, ...] | None = None
+    beaten = False
+    for i in ranked:
+        vector = vectors[i]
+        if vector != previous:
+            beaten = best is not None and best <= vector[-1]
+            if not beaten:
+                best = vector[-1]
+            previous = vector
+        if beaten:
+            inferior.add(full[i].ref)
+    return ranked
+
+
 def order(options: tuple[Alternative, ...]) -> Menu:
     """Stable linear extension. A presentation position is not a proof of preference."""
     if len({x.ref for x in options}) != len(options) or len({len(x.costs) for x in options}) > 1:
@@ -379,24 +413,48 @@ def order(options: tuple[Alternative, ...]) -> Menu:
     full = [x for x in stable if x.status == "verified" and not x.residual]
     # Compare only within the same goal and method. Calls for incomparable
     # decisions retain their owner order. Keep trade-offs for presentation.
-    blockers = {
-        x.ref: {
-            y.ref
-            for y in full
-            if y != x and x.signature == y.signature and x.signature is not None and _precedes(y, x)
-        }
-        for x in full
-    }
-    dominated = frozenset(x.ref for x in full if any(dominates(y, x) for y in full))
+    groups: dict[Equivalence, list[int]] = {}
+    for i, item in enumerate(full):
+        if item.signature is not None:
+            groups.setdefault(item.signature, []).append(i)
+    # Index the outgoing edges once. The stable rank in the original
+    # list resolves ties among currently available candidates.
+    incoming = [0] * len(full)
+    after: dict[int, list[int]] = {}
+    inferior: set[UUID] = set()
+    for group in groups.values():
+        if len(group) < 2 or all(full[i].costs == full[group[0]].costs for i in group):
+            continue
+        exact_order = _exact_frontier(full, group, inferior)
+        if exact_order is not None:
+            # Within a tie the stable order already settles presentation.
+            # Only adjacent dependencies are needed for merging classes.
+            for i, j in pairwise(exact_order):
+                after[i] = [j]
+                incoming[j] = 1
+            continue
+        for i in group:
+            for j in group:
+                if i == j:
+                    continue
+                stronger = dominates(full[i], full[j])
+                if stronger:
+                    inferior.add(full[j].ref)
+                if stronger or _priority(full[i], full[j]):
+                    after.setdefault(i, []).append(j)
+                    incoming[j] += 1
+    dominated = frozenset(inferior)
+    ready = [i for i, n in enumerate(incoming) if not n]
     ranked = []
-    while full:
-        first = next((x for x in full if not blockers[x.ref]), None)
-        if first is None:
-            raise ValueError("inconsistent priority order")
-        ranked.append(first)
-        full.remove(first)
-        for dependencies in blockers.values():
-            dependencies.discard(first.ref)
+    while ready:
+        i = heappop(ready)
+        ranked.append(full[i])
+        for j in after.get(i, []):
+            incoming[j] -= 1
+            if not incoming[j]:
+                heappush(ready, j)
+    if len(ranked) != len(full):
+        raise ValueError("inconsistent priority order")
     return Menu(
         tuple(ranked),
         dominated,
@@ -424,3 +482,158 @@ def comparable(options: tuple[Alternative, ...]) -> bool:
         )
         and len({x.feature for x in options}) == 2
     )
+
+
+@dataclass(frozen=True, slots=True)
+class CostAxis:
+    """Owner-approved conversion for one distinct compensable cost."""
+
+    dimension: UUID
+    anchor: Fraction
+    scale: Fraction
+    weight: Fraction
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.dimension, UUID)
+            or not self.dimension.int
+            or any(type(v) not in (int, Fraction) for v in (self.anchor, self.scale, self.weight))
+            or self.scale <= 0
+            or self.weight <= 0
+        ):
+            raise ValueError("invalid cost axis")
+
+
+def weighted(options: tuple[Alternative, ...], axes: tuple[CostAxis, ...]) -> Menu:
+    """One explicit trade-off class. Keep the original cost vectors in the returned view."""
+    if not axes or len({a.dimension for a in axes}) != len(axes):
+        raise ValueError("missing or repeated cost axis")
+
+    def score(item: Alternative) -> Bounds | None:
+        if len(axes) != len(item.costs):
+            raise ValueError("unbound cost dimension")
+        low = Fraction()
+        high: Fraction | None = Fraction()
+        for axis, cost in zip(axes, item.costs, strict=True):
+            if cost is None:
+                return None
+            factor = Fraction(axis.weight, axis.scale)
+            low += factor * (cost.low - axis.anchor)
+            high = (
+                None
+                if high is None or cost.high is None
+                else high + factor * (cost.high - axis.anchor)
+            )
+        return Bounds(low, high)
+
+    ranked = order(tuple(replace(o, costs=(score(o),)) for o in options))
+    original = {o.ref: o for o in options}
+    # A preference trade-off does not imply Pareto dominance.
+    return replace(
+        ranked,
+        verified=tuple(original[o.ref] for o in ranked.verified),
+        dominated=order(options).dominated,
+        conditional=tuple(original[o.ref] for o in ranked.conditional),
+        partial=tuple(original[o.ref] for o in ranked.partial),
+    )
+
+
+def break_even(
+    a: Alternative, b: Alternative, axes: tuple[CostAxis, ...], vary: UUID
+) -> Fraction | None:
+    """Threshold for a single hypothetical weight, never a learned preference."""
+    if (
+        a.signature is None
+        or a.signature != b.signature
+        or a.ref == b.ref
+        or any(o.status != "verified" or o.residual or len(o.costs) != len(axes) for o in (a, b))
+        or len({axis.dimension for axis in axes}) != len(axes)
+    ):
+        raise ValueError("incomparable alternatives")
+    slope = offset = Fraction()
+    for axis, x, y in zip(axes, a.costs, b.costs, strict=True):
+        if x is None or y is None or x.high != x.low or y.high != y.low:
+            return None
+        delta = Fraction(x.low - y.low, axis.scale)
+        if axis.dimension == vary:
+            slope = delta
+        else:
+            offset += axis.weight * delta
+    if not slope or -offset / slope < 0:
+        return None
+    return -offset / slope
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionView:
+    """Authorized internal projection. An adopted plan has its own identity."""
+
+    problem: UUID
+    revision: UUID
+    authority: UUID
+    known: datetime
+    until: datetime
+    alternatives: tuple[Alternative, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "known", utc(self.known))
+        object.__setattr__(self, "until", utc(self.until))
+        if self.known >= self.until or not all(
+            isinstance(v, UUID) and v.int for v in (self.problem, self.revision, self.authority)
+        ):
+            raise ValueError("invalid decision basis")
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationUpdate:
+    expired: UUID
+    revision: UUID
+    adopted: UUID
+    standing: Literal["superseded", "unchanged", "unverified"]
+    menu: Menu
+
+
+def reassess(
+    previous: DecisionView, current: DecisionView, adopted: UUID, chosen: UUID, now: datetime
+) -> EvaluationUpdate:
+    """Read-only re-evaluation of a stable option identity after the owner rechecks a plan."""
+    at = utc(now)
+    if (
+        previous.problem != current.problem
+        or previous.authority != current.authority
+        or previous.revision == current.revision
+        or not previous.known <= current.known <= at
+        or at >= min(previous.until, current.until)
+        or not isinstance(adopted, UUID)
+        or not adopted.int
+    ):
+        raise ValueError("stale decision basis")
+    old = order(previous.alternatives)
+    adopted_option = next((item for item in old.verified if item.ref == chosen), None)
+    if adopted_option is None:
+        raise ValueError("unverified adoption")
+    menu = order(current.alternatives)
+    candidate = next((x for x in menu.verified if x.ref == chosen), None)
+    standing: Literal["superseded", "unchanged", "unverified"] = "unverified"
+    if (
+        candidate is not None
+        and candidate.signature is not None
+        and candidate.signature == adopted_option.signature
+        and len(candidate.costs) == len(adopted_option.costs)
+    ):
+        rivals = [
+            x for x in menu.verified if x.ref != chosen and x.signature == candidate.signature
+        ]
+        if any(dominates(x, candidate) or _priority(x, candidate) for x in rivals):
+            standing = "superseded"
+        elif all(
+            dominates(candidate, x)
+            or _priority(candidate, x)
+            or (
+                x.costs == candidate.costs
+                and all(c is not None and c.low == c.high for c in x.costs)
+            )
+            for x in rivals
+        ):
+            standing = "unchanged"
+    return EvaluationUpdate(previous.revision, current.revision, adopted, standing, menu)

@@ -143,6 +143,32 @@ async def reserve(
                     limits.revision,
                     item.deadline,
                 )
+            await db.flush()
+            checked = await authority.now(db)
+            latest = panel.policy.profile(fence, None)
+            if (
+                checked < at
+                or checked >= until
+                or panel.policy.current(owner, fence.epoch) != fence
+                or current() != grant
+                or latest.revoked is not False
+                or latest.controls is not True
+                or latest.source != "AVAILABLE"
+            ):
+                await db.rollback()
+                return Decision(Route.DROP, "revoked")
+            final = interrupt(
+                item,
+                owner.person,
+                limits,
+                checked,
+                rows,
+                urgent=grant.urgent,
+                focus_until=grant.focus_until,
+            )
+            if final.route is not Route.INTERRUPT:
+                await db.rollback()
+                return final
         return decision
 
 

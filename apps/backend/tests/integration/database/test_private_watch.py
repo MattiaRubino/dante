@@ -2839,3 +2839,27 @@ async def test_withheld_post_commit_event_never_reopens_a_finished_check(
     assert bus.decisions == {"WITHHELD": 1}
     assert await runner.run_once(MIN, access.calendar, bus=bus) is None
     assert await counts(home) == (1, 1, 1)
+
+
+@pytest.mark.parametrize("reoccupied", [False, True])
+async def test_sampling_reports_only_the_current_window_after_a_transient_gap(
+    home: Scenario, reoccupied: bool
+) -> None:
+    access = Access(home)
+    middle = await prepare(home)
+    receipt = await access.panel.confirm(*await offer(home))
+    worker = await Worker.start(home.factory, access, home.fence)
+    home.at = BASE + 15 * MIN
+    assert await worker.run_once(MIN, access.calendar) == "ACTIVE"
+    home.at += MIN
+    await open_slot(home, middle)
+    assert await worker.run_once(MIN, access.calendar) is None
+    home.at += MIN
+    if reoccupied:
+        await block(home, 60, 75)
+    home.at = BASE + 30 * MIN
+    assert await worker.run_once(MIN, access.calendar) == ("ACTIVE" if reoccupied else "PUBLISHED")
+    result = await access.panel.read(receipt.watch)
+    assert (result.card is None) == reoccupied
+    assert await counts(home) == (1, int(not reoccupied), int(not reoccupied))
+    assert await access.panel.unread() == int(not reoccupied)

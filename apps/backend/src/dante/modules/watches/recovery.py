@@ -221,14 +221,43 @@ class Reconciliation:
     closed: tuple[UUID, ...]
 
 
-async def read_isolated(db: AsyncSession, owner: Owner, epoch: int) -> IsolatedCut:
-    """Reconstruct only from canonical, already isolated rows, never from chat text."""
+async def isolated_root(db: AsyncSession, owner: Owner, epoch: int) -> Epoch:
+    """Hold the same quarantine and owner locks for every recovery inventory."""
     root = await db.get(
         Epoch, (*owner.key, epoch), with_for_update={"read": True}, populate_existing=True
     )
     if not root or root.state != "ISOLATED" or root.format_version != 1:
         raise WorkError("isolation_required")
     await lock_owner(db, owner)
+    return root
+
+
+def require_attestation(
+    owner: Owner,
+    epoch: int,
+    history: UUID,
+    generation: int,
+    digest: str,
+    witness: Attestation | None,
+) -> Fence:
+    """The caller checks the returned deadline after the last blocking operation."""
+    if witness is None or witness.digest != digest:
+        raise WorkError("unproven_history")
+    grant = witness.continuity.grant
+    if (
+        witness.continuity.current(owner, grant.epoch) != grant
+        or grant.epoch <= epoch
+        or grant.generation <= generation
+        or grant.history == history
+        or grant.version != 1
+    ):
+        raise WorkError("unproven_history")
+    return grant
+
+
+async def read_isolated(db: AsyncSession, owner: Owner, epoch: int) -> IsolatedCut:
+    """Reconstruct only from canonical, already isolated rows, never from chat text."""
+    root = await isolated_root(db, owner, epoch)
     await _check_balance(db, owner, epoch)
     entries: list[_Entry] = []
     while True:
@@ -258,17 +287,9 @@ async def reconcile(
     A complete final inventory is required even for a missing suffix. Prior
     withdrawals must survive. Never reissue work present only in the final cut.
     """
-    if witness is None or witness.digest != final.digest:
-        raise WorkError("unproven_history")
-    grant = witness.continuity.grant
-    if (
-        witness.continuity.current(owner, grant.epoch) != grant
-        or grant.epoch <= epoch
-        or grant.generation <= final.generation
-        or grant.history == final.history
-        or grant.version != 1
-    ):
-        raise WorkError("unproven_history")
+    grant = require_attestation(
+        owner, epoch, final.history, final.generation, final.digest, witness
+    )
     copy = await read_isolated(db, owner, epoch)
     if grant.valid_until <= await clock.now(db):
         raise WorkError("unproven_history")

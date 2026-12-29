@@ -11,7 +11,12 @@ from functools import cached_property
 from uuid import UUID, uuid5
 
 from dante.modules.chat.plan_method import MethodEvidence
-from dante.modules.intelligence.application.attention import Opportunity, Origin, digest
+from dante.modules.intelligence.application.attention import (
+    DiscoveryBasis,
+    Opportunity,
+    Origin,
+    digest,
+)
 from dante.modules.intelligence.application.automation import Cause
 from dante.modules.temporal.course_plan import Problem, Witness, solve, verify
 
@@ -48,6 +53,7 @@ class Course:
     cause: Cause
     cause_ref: UUID
     method_evidence: MethodEvidence | None = field(default=None, repr=False)
+    discovery: DiscoveryBasis | None = field(default=None, repr=False)
 
     @cached_property
     def opportunity(self) -> Opportunity:
@@ -113,6 +119,7 @@ class Interest:
     opportunity: Opportunity
     title: str
     detail: str
+    discovery: DiscoveryBasis | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if self.opportunity.topic != INTERESTS or any(
@@ -218,6 +225,16 @@ class Coordinator:
                 if (
                     not isinstance(record.opportunity.cause_ref, UUID)
                     or record.opportunity.cause_ref in outputs
+                    or (
+                        record.discovery is not None
+                        and not record.discovery.direct(
+                            record.opportunity,
+                            policy.revision,
+                            policy.memory_generation,
+                            now,
+                            outputs,
+                        )
+                    )
                     or record.opportunity.topic != self.topic
                     or record.origin not in policy.origins
                     or not record.opportunity.eligible(f.owner.person, now)

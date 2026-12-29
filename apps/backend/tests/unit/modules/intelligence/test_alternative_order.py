@@ -213,3 +213,138 @@ def test_duration_comparison_exposes_abstention_on_difficult_units() -> None:
     ):
         with pytest.raises(ValueError, match=r"unpaired|duplicate|future"):
             compare_durations(reference, other)
+
+
+def test_sensitivity_uses_explicit_dimensions_without_calibrating_to_the_menu() -> None:
+    from dante.modules.intelligence.application.criteria import CostAxis, break_even, weighted
+
+    duration = CostAxis(uuid7(), Fraction(60), Fraction(1), Fraction(1))
+    evening = CostAxis(uuid7(), Fraction(0), Fraction(1), Fraction(1))
+    left = Alternative(uuid7(), S, (exact(140), exact(1)), 0)
+    right = Alternative(uuid7(), S, (exact(150), exact(0)), 1)
+    extreme = Alternative(uuid7(), S, (exact(10**8), exact(1)), 2)
+    axes = (duration, evening)
+    assert break_even(left, right, axes, evening.dimension) == 10
+    assert break_even(right, left, axes, duration.dimension) == Fraction(1, 10)
+    for penalty in (Fraction(99, 10), Fraction(10), Fraction(101, 10)):
+        custom = (duration, replace(evening, weight=penalty))
+        for options in ((right, left), (left, right, extreme)):
+            menu = weighted(options, custom)
+            assert menu.verified[:2] == ((left, right) if penalty <= 10 else (right, left))
+            assert not menu.dominated.intersection((left.ref, right.ref))
+    unknown = replace(left, costs=(exact(140), None))
+    assert break_even(unknown, right, axes, evening.dimension) is None
+    assert weighted((right, unknown), axes).verified == (unknown, right)
+    with pytest.raises(ValueError, match="repeated"):
+        weighted((left, right), (duration, duration))
+    with pytest.raises(ValueError, match="incomparable"):
+        break_even(left, replace(right, signature=None), axes, duration.dimension)
+
+
+def test_reassessment_preserves_adopted_identity_without_acting_on_a_new_winner() -> None:
+    from dante.modules.intelligence.application.criteria import DecisionView, reassess
+
+    chosen = Alternative(uuid7(), S, (exact(12),), 1)
+    other = Alternative(uuid7(), S, (exact(25),), 2)
+    original = DecisionView(uuid7(), uuid7(), uuid7(), NOW, NOW + DAY, (chosen, other))
+    plan = uuid7()
+    after = replace(
+        original,
+        revision=uuid7(),
+        known=NOW + DAY / 2,
+        alternatives=(other, replace(chosen, costs=(exact(31),))),
+    )
+    updated = reassess(original, after, plan, chosen.ref, after.known)
+    assert updated.menu.verified[0] == other
+    assert updated.standing == "superseded"
+    assert updated.adopted == plan
+    assert updated.expired == original.revision
+    assert original.alternatives == (chosen, other)
+    for replacement in (
+        (),
+        (other,),
+        (replace(chosen, status="excluded"),),
+        (replace(chosen, signature=replace(S, goal=uuid7())),),
+        (replace(chosen, costs=(None,)), other),
+    ):
+        result = reassess(
+            original, replace(after, alternatives=replacement), plan, chosen.ref, after.known
+        )
+        assert result.standing == "unverified"
+        assert result.adopted == plan
+    for wrong in (replace(after, problem=uuid7()), replace(after, authority=uuid7()), original):
+        with pytest.raises(ValueError, match="stale"):
+            reassess(original, wrong, plan, chosen.ref, after.known)
+    with pytest.raises(ValueError, match="stale"):
+        reassess(original, after, plan, chosen.ref, after.until)
+    with pytest.raises(ValueError, match="adoption"):
+        reassess(original, after, plan, uuid7(), after.known)
+
+
+def test_disjoint_equivalence_classes_skip_pair_comparisons(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.intelligence.application import criteria
+
+    def forbidden(*args: object) -> bool:
+        pytest.fail("unrelated goals must not enter the comparison graph")
+
+    monkeypatch.setattr(criteria, "dominates", forbidden)
+    items = tuple(
+        Alternative(uuid7(), replace(S, goal=uuid7()), (exact(i),), i) for i in range(1024)
+    )
+    assert order(items[::-1]).verified == items
+
+
+def test_stable_ranking_matches_independent_reference_across_mixed_classes() -> None:
+    from itertools import permutations
+
+    # Two independent goals, one unknown class, one genuine preference and a neutral tie.
+    second = replace(S, goal=uuid7())
+    items = (
+        Alternative(uuid7(), S, (exact(5),), 0),
+        Alternative(uuid7(), second, (exact(3),), 1),
+        Alternative(uuid7(), S, (exact(2),), 2),
+        Alternative(uuid7(), None, (exact(0),), 3),
+        Alternative(uuid7(), second, (exact(2),), 4),
+        Alternative(uuid7(), S, (exact(2),), 5),
+    )
+    for options in permutations(items):
+        result = order(options)
+        assert tuple(x.neutral for x in result.verified) == (2, 3, 4, 1, 5, 0)
+        assert result.dominated == {items[0].ref, items[1].ref}
+
+
+@pytest.mark.parametrize("dimensions", [1, 2])
+def test_exact_frontier_matches_pairwise_order_with_ties_and_distinct_goals(
+    dimensions: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from itertools import product
+
+    from dante.modules.intelligence.application import criteria
+
+    def general(*args: object) -> None:
+        return None
+
+    signatures = (S, replace(S, goal=uuid7()), replace(S, method=uuid7()), None)
+    samples: list[tuple[Alternative, ...]] = []
+    for seed in range(9):
+        source = tuple(
+            Alternative(
+                uuid7(), signature, tuple(exact(value) for value in values), (idx * 7 + seed) % 11
+            )
+            for idx, (signature, values) in enumerate(
+                product(signatures, product((-3, 0, 1, 1, 5), repeat=dimensions))
+            )
+        )
+        samples.extend((source, source[::-1]))
+    with monkeypatch.context() as patch:
+        patch.setattr(criteria, "_exact_frontier", general)
+        reference = [order(items) for items in samples]
+
+    def fail(*args: object) -> bool:
+        pytest.fail("exact two-axis ranking must not build the pairwise graph")
+
+    monkeypatch.setattr(criteria, "dominates", fail)
+    for items, expected in zip(samples, reference, strict=True):
+        assert order(items) == expected

@@ -459,6 +459,25 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
     await s.submit(key)
     s.origin = replace(s.origin, clause=uuid7())
     other = await s.submit(await s.envelope())
+    from tests.integration.database.delegation_support import Issuance
+
+    from dante.modules.integrations import delegation
+    from dante.modules.intelligence.application.delegation import Target
+
+    issuer = Issuance(
+        s,
+        Target(
+            family="allocate",
+            subject=uuid7(),
+            channel=uuid7(),
+            recipient=s.fence.owner.person,
+            indirect=False,
+        ),
+    )
+    await delegation.install(s.factory, issuer, s.fence, issuer.live)
+    async with s.factory.begin() as db:
+        with pytest.raises(WorkError, match="isolation_required"):
+            await delegation.isolated_head(db, s.fence.owner, s.fence.epoch)
     source = s.db
     assert source.name.startswith("dante_test_")
     replica = replace(source, name="dante_test_" + uuid4().hex)
@@ -480,6 +499,7 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
         replica.sqlalchemy_url(source.cluster.admin_user, source.cluster.admin_password)
     )
     try:
+        await delegation.install(s.factory, issuer, s.fence, issuer.revise(state="revoked"))
         stop = Control(other.watch, 1)
         await s.submit(await s.envelope(stop), stop)
         s.at += 15 * MIN
@@ -536,11 +556,15 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
         with s.admin() as conn:
             conn.execute("UPDATE dante.watch_epoch SET state='ISOLATED',generation=generation+1")
         async with s.factory.begin() as db:
+            head = await delegation.isolated_head(db, s.fence.owner, s.fence.epoch)
             final = await recovery.read_isolated(db, s.fence.owner, s.fence.epoch)
             assert final == await recovery.read_isolated(db, s.fence.owner, s.fence.epoch)
         async with restored.session_factory.begin() as db:
             earlier = await recovery.read_isolated(db, s.fence.owner, s.fence.epoch)
             assert earlier != final
+            stale = await delegation.isolated_head(db, s.fence.owner, s.fence.epoch)
+            assert stale.records == head.records == 1
+            assert stale.digest != head.digest
             witness = recovery.Attestation(
                 final.digest,
                 replace(
@@ -553,6 +577,17 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
                     ),
                 ),
             )
+            current = replace(witness, digest=head.digest)
+            for attestation in (None, current, witness):
+                with pytest.raises(WorkError, match="unproven_history"):
+                    await delegation.compare_isolated(db, s.fence.owner, s.fence.epoch, attestation)
+            async with s.factory.begin() as live:
+                assert (
+                    await delegation.compare_isolated(live, s.fence.owner, s.fence.epoch, current)
+                    == head
+                )
+                with pytest.raises(WorkError, match="unproven_history"):
+                    await delegation.compare_isolated(live, s.fence.owner, s.fence.epoch, witness)
             for invalid in (
                 None,
                 replace(witness, digest=earlier.digest),

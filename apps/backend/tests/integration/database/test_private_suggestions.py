@@ -1070,3 +1070,163 @@ async def test_adopted_method_fences_preparation_and_private_delivery(
     publish(missing, missing)
     assert not (await svc.visit(source.panel)).cards
     assert await source.panel.unread() == 0
+
+
+@pytest.mark.parametrize("early", [True, False])
+@pytest.mark.parametrize("reserve_slot", [True, False])
+async def test_panel_final_write_wait_uses_the_exclusive_deadline(
+    source: Source, early: bool, reserve_slot: bool
+) -> None:
+    from datetime import timedelta
+
+    svc = source.service()
+    s = source.scene
+    svc.source.topic = INTERESTS
+    item = Interest(replace(source.course.opportunity, topic=INTERESTS), "Sabato", "Parco")
+    source.pages = {k: Snapshot(k, (item,)) for k in source.pages}
+    await svc.switch(source.panel, None, frozenset({Origin.DISCOVERY}), source.policy.revision)
+    settings = await svc.preferences(source.panel)
+    assert settings.version
+    grant = Permission(
+        Limits(uuid7(), INTERESTS, 60 * MIN, MIN, 2, 1), settings.version, item.opportunity, True
+    )
+
+    async def publish() -> int:
+        if reserve_slot:
+            decision = await reserve(source.panel, item.opportunity, lambda: grant)
+            return int(decision.route is Route.INTERRUPT)
+        return len((await svc.visit(source.panel)).cards)
+
+    # SHARE permits the lookup and FOR UPDATE. It blocks the actual INSERT.
+    with s.admin() as blocker:
+        blocker.execute("LOCK TABLE dante.attention_entry IN SHARE MODE")
+        request = asyncio.create_task(publish())
+        async with asyncio.timeout(10):
+            while True:
+                waiting = blocker.execute("""SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation='dante.attention_entry'::regclass
+                    AND mode='RowExclusiveLock' AND NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))""").fetchone()
+                if waiting and waiting[0]:
+                    break
+                if request.done():
+                    pytest.fail(
+                        f"request finished before the protected write: {request.exception()}"
+                    )
+                await asyncio.sleep(0.01)
+        s.at = item.until - timedelta(microseconds=int(early))
+    assert await asyncio.wait_for(request, 5) == int(early)
+    assert svc.source.counts[Signal.PUBLISHED] == int(early and not reserve_slot)
+    async with s.factory.begin() as db:
+        assert (
+            await get(db, s.fence.owner, "SLOT" if reserve_slot else "PANEL", item.opportunity.key)
+            is not None
+        ) == early
+
+
+@pytest.mark.parametrize("topic", [COURSES, INTERESTS])
+async def test_declared_interest_requires_independent_proof_even_after_preparation(
+    source: Source, topic: UUID
+) -> None:
+    from dante.modules.intelligence.application.attention import (
+        DiscoveryBasis,
+        Mention,
+        MentionKind,
+    )
+
+    s = source.scene
+    svc = source.service()
+    svc.source.topic = topic
+    source.policy = replace(source.policy, memory_generation=1)
+    await svc.switch(source.panel, None, frozenset({Origin.DISCOVERY}), source.policy.revision)
+    original = source.course
+
+    def candidate(course: Course, proof: DiscoveryBasis | None) -> Candidate:
+        if topic == COURSES:
+            return replace(course, discovery=proof)
+        return Interest(replace(course.opportunity, topic=topic), "Laboratorio", "Materiali", proof)
+
+    def publish(row: Candidate) -> None:
+        source.pages = {k: Snapshot(k, (row, row)) for k in source.pages}
+
+    publish(candidate(original, None))
+    (previous,) = (await svc.visit(source.panel)).cards
+    course = replace(original, target=uuid7(), cause_ref=uuid7())
+    item = candidate(course, None).opportunity
+    root = uuid7()
+    direct = Mention(root, MentionKind.DECLARED)
+    evidence = DiscoveryBasis(
+        s.fence.owner.person,
+        item.key,
+        item.material,
+        source.policy.revision,
+        1,
+        BASE + 15 * MIN,
+        False,
+        False,
+        (direct, direct),
+    )
+    others = tuple(
+        Mention(uuid7(), kind) for kind in MentionKind if kind is not MentionKind.DECLARED
+    )
+    for proof in (
+        replace(evidence, mentions=others),
+        replace(evidence, suppressed=True),
+        replace(evidence, conflict=True),
+        replace(evidence, mentions=(replace(direct, ancestors=frozenset({previous.ref})),)),
+        replace(evidence, mentions=(replace(direct, ancestors=frozenset({previous.version})),)),
+        replace(evidence, mentions=(direct, replace(direct, generated=True))),
+        replace(evidence, policy=uuid7()),
+        replace(evidence, generation=2),
+        replace(evidence, person=uuid7()),
+    ):
+        publish(candidate(course, proof))
+        assert not (await svc.visit(source.panel)).cards
+    publish(candidate(course, evidence))
+    await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
+    assert s.fence.owner in svc._ready
+    publish(candidate(course, replace(evidence, suppressed=True)))
+    assert not (await svc.visit(source.panel)).cards
+    publish(candidate(course, evidence))
+    (card,) = (await svc.visit(source.panel)).cards
+    assert card.ref == item.key
+    assert card.deadline == evidence.until
+    s.at = evidence.until
+    assert not (await svc.visit(source.panel)).cards
+    assert svc.source.counts[Signal.PUBLISHED] == 2
+    assert await source.panel.unread() == 0
+
+
+async def test_visit_after_three_days_only_sees_current_identified_opportunities(
+    source: Source,
+) -> None:
+    s = source.scene
+    day = 1440 * MIN
+    s.fence = replace(s.fence, valid_until=BASE + 5 * day)
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET ends_at=%s", (s.fence.valid_until,))
+    svc = source.service()
+    svc.source.topic = INTERESTS
+    source.policy = replace(source.policy, until=BASE + 5 * day)
+    await svc.switch(source.panel, None, frozenset({Origin.VISIT}), source.policy.revision)
+    item = replace(
+        source.course.opportunity, topic=INTERESTS, origin=Origin.VISIT, cause=Cause.USER_COMMAND
+    )
+    expired = Interest(item, "Passato", "Giornata")
+    active = Interest(replace(item, target=uuid7(), deadline=BASE + 4 * day), "Spazio", "Musica")
+    source.pages = {
+        k: Snapshot(
+            k,
+            (expired, replace(active, opportunity=replace(active.opportunity, cause_ref=uuid7()))),
+        )
+        for k in source.pages
+    }
+    s.at = BASE + 3 * day
+    (first,) = (await svc.visit(source.panel)).cards
+    assert first.ref == active.opportunity.key
+    source.pages = {k: Snapshot(k, (replace(active, title="Spazio aperto"),)) for k in source.pages}
+    (corrected,) = (await svc.visit(source.panel)).cards
+    assert corrected.title == "Spazio aperto"
+    assert (first.ref, first.version) == (corrected.ref, corrected.version)
+    assert svc.source.counts[Signal.PUBLISHED] == 1
+    assert await source.panel.unread() == 0
+    async with s.factory.begin() as db:
+        assert await get(db, s.fence.owner, "PANEL", expired.opportunity.key) is None

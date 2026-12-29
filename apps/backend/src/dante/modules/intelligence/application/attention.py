@@ -9,7 +9,7 @@ from fractions import Fraction
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
-from dante.platform.time import resolve_local_time
+from dante.platform.time import covered_duration, resolve_local_time
 
 from .automation import Cause
 
@@ -49,10 +49,11 @@ class Opportunity:
 
     def eligible(self, person: UUID, now: datetime) -> bool:
         return (
-            any(self.origin is origin for origin in Origin)
+            now.utcoffset() is not None
+            and any(self.origin is origin for origin in Origin)
             and self.owner == self.recipient == person
             and self.deadline.utcoffset() is not None
-            and now < self.deadline
+            and now.astimezone(UTC) < self.deadline.astimezone(UTC)
             and type(self.benefit) is int
             and self.benefit > 0
             and self.cause
@@ -62,6 +63,105 @@ class Opportunity:
 
 def origin_permission(topic: UUID, origin: Origin) -> UUID:
     return uuid5(topic, origin.value)
+
+
+class MentionKind(StrEnum):
+    DECLARED = "declared"
+    FOR_SELF = "for_self"
+    FOR_OTHER = "for_other"
+    EXAMPLE = "example"
+    QUOTE = "quote"
+    SYSTEM = "system"
+    RELATION = "relation"
+
+
+@dataclass(frozen=True, slots=True)
+class Mention:
+    """Canonical source root, including the complete ancestry of copies."""
+
+    root: UUID
+    kind: MentionKind
+    ancestors: frozenset[UUID] = frozenset()
+    generated: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class DiscoveryBasis:
+    """Private, qualified owner projection. No inference or delivery privileges."""
+
+    person: UUID
+    occasion: UUID
+    material: UUID
+    policy: UUID
+    generation: int
+    until: datetime
+    suppressed: bool
+    conflict: bool
+    mentions: tuple[Mention, ...]
+
+    def __post_init__(self) -> None:
+        if (
+            self.until.utcoffset() is None
+            or type(self.generation) is not int
+            or self.generation < 1
+            or not self.mentions
+            or any(
+                not isinstance(m.kind, MentionKind)
+                or not all(isinstance(k, UUID) and k.int for k in (m.root, *m.ancestors))
+                for m in self.mentions
+            )
+        ):
+            raise ValueError("invalid discovery provenance")
+        object.__setattr__(self, "until", self.until.astimezone(UTC))
+
+    def references(self) -> Iterable[UUID]:
+        for m in self.mentions:
+            yield m.root
+            yield from m.ancestors
+
+    def direct(
+        self,
+        item: Opportunity,
+        policy: UUID,
+        generation: int | None,
+        now: datetime,
+        outputs: frozenset[UUID],
+    ) -> frozenset[UUID]:
+        # A self request can be relevant, but is not a declaration of interest.
+        # This profile does not admit exploratory hypotheses.
+        if (
+            item.origin is not Origin.DISCOVERY
+            or not item.eligible(self.person, now)
+            or self.occasion != item.key
+            or self.material != item.material
+            or self.policy != policy
+            or self.generation != generation
+            or now >= self.until
+            or self.suppressed is not False
+            or self.conflict is not False
+        ):
+            return frozenset()
+        direct: set[UUID] = set()
+        disallowed: set[UUID] = set()
+        for m in self.mentions:
+            if (
+                m.kind is not MentionKind.DECLARED
+                or m.generated is not False
+                or m.root in outputs
+                or not m.ancestors.isdisjoint(outputs)
+            ):
+                disallowed.add(m.root)
+            else:
+                direct.add(m.root)
+        # Owner projections carry transitive roots. A relabelled copy from
+        # a known prompted interaction cannot become independent evidence.
+        blocked = frozenset(disallowed)
+        disallowed.update(
+            m.root
+            for m in self.mentions
+            if m.root in m.ancestors or not m.ancestors.isdisjoint(blocked)
+        )
+        return frozenset(direct - disallowed)
 
 
 class Route(StrEnum):
@@ -174,12 +274,16 @@ def interrupt(
         or not policy.per_topic
     ):
         return Decision(Route.DROP, "not_permitted")
-    try:
-        quiet = policy.quiet.until(now) if policy.quiet else None
-    except ValueError, KeyError, OverflowError:
+    if focus_until is not None and focus_until.utcoffset() is None:
         return Decision(Route.DROP, "uncertain_time")
-    earliest = max(now, focus_until or now, quiet or now)
-    slots = sorted((at, topic) for topic, at in occupied)
+    now = now.astimezone(UTC)
+    earliest = max(now, focus_until.astimezone(UTC)) if focus_until else now
+    slots = []
+    for topic, at in occupied:
+        if at.utcoffset() is None:
+            return Decision(Route.DROP, "uncertain_time")
+        slots.append((at.astimezone(UTC), topic))
+    slots.sort()
     if slots:
         earliest = max(earliest, slots[-1][0] + policy.separation)
     for count, times in (
@@ -188,7 +292,14 @@ def interrupt(
     ):
         if len(times) >= count:
             earliest = max(earliest, times[-count] + policy.window)
-    if earliest >= item.deadline:
+    # Focus and slot limits can themselves push the first possible
+    # delivery into a quiet interval that was not active at admission.
+    if policy.quiet:
+        try:
+            earliest = policy.quiet.until(earliest) or earliest
+        except ValueError, KeyError, OverflowError:
+            return Decision(Route.DROP, "uncertain_time")
+    if earliest >= item.deadline.astimezone(UTC):
         return Decision(Route.DROP, "no_margin")
     if earliest > now:
         return Decision(Route.DEFER, "attention", earliest)
@@ -205,9 +316,9 @@ def digest(
         if not item.eligible(person, now):
             continue
         old = candidates.setdefault(item.key, item)
-        if (old.material, old.deadline, old.benefit) != (
+        if (old.material, old.deadline.astimezone(UTC), old.benefit) != (
             item.material,
-            item.deadline,
+            item.deadline.astimezone(UTC),
             item.benefit,
         ):
             uncertain.add(item.key)
@@ -246,3 +357,59 @@ def coverage(outcomes: Iterable[Evidence]) -> tuple[Fraction, Fraction, int] | N
     proven = counts[Evidence.TIMELY]
     unknown = counts[Evidence.UNKNOWN]
     return Fraction(proven, total), Fraction(proven + unknown, total), unknown
+
+
+@dataclass(frozen=True, slots=True)
+class CoverageFact:
+    """An authoritative interval [start,end), or a point observation when equal."""
+
+    condition: UUID
+    start: datetime
+    end: datetime
+    received: datetime
+    value: bool | None
+
+    def __post_init__(self) -> None:
+        for name in ("start", "end", "received"):
+            instant = getattr(self, name)
+            if instant.utcoffset() is None:
+                raise ValueError("unqualified clock")
+            object.__setattr__(self, name, instant.astimezone(UTC))
+        if (
+            self.start > self.end
+            or self.end > self.received
+            or (self.value is not None and type(self.value) is not bool)
+        ):
+            raise ValueError("invalid observation")
+
+
+def sustained(
+    condition: UUID, start: datetime, end: datetime, known: datetime, facts: Iterable[CoverageFact]
+) -> bool | None:
+    """Only proved intervals can establish continuous truth on a completed window."""
+    if any(t.utcoffset() is None for t in (start, end, known)):
+        raise ValueError("unqualified clock")
+    start, end, known = (t.astimezone(UTC) for t in (start, end, known))
+    if not start < end <= known:
+        raise ValueError("invalid observation period")
+    intervals = []
+    gap = counterexample = False
+    for fact in facts:
+        if fact.condition != condition or fact.received > known:
+            continue
+        if fact.start == fact.end:
+            if not start <= fact.start < end:
+                continue
+        elif fact.start >= end or fact.end <= start:
+            continue
+        if fact.value is False:
+            counterexample = True
+        elif fact.value is None:
+            gap = True
+        elif fact.start < fact.end:
+            intervals.append((max(start, fact.start), min(end, fact.end)))
+    if gap:
+        return None
+    if counterexample:
+        return False
+    return True if covered_duration(intervals) == end - start else None

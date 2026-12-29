@@ -122,12 +122,17 @@ async def panel_outputs(
     producers, aliases and topics. Absence of a receipt grants no authority.
     """
     refs = {
-        item.cause_ref
+        ref
         for row in candidates
         if (item := row.opportunity).topic == topic
         and item.owner == item.recipient == owner.person
         and item.origin in catalog.origins
         and isinstance(item.cause_ref, UUID)
+        for ref in (
+            (item.cause_ref,)
+            if row.discovery is None
+            else (item.cause_ref, *row.discovery.references())
+        )
     }
     blocked: set[UUID] = set()
     if refs:
@@ -573,6 +578,8 @@ class Suggestions:
                 if old and (old.state == "DISMISSED" or (old.resume_at and old.resume_at > now)):
                     continue
                 limit = min(item.deadline, catalog.until)
+                if row.discovery is not None:
+                    limit = min(limit, row.discovery.until)
                 if now >= limit:
                     continue
                 if isinstance(row, Interest):
@@ -620,6 +627,7 @@ class Suggestions:
                 raise WorkError("unavailable")
             cards = []
             created = 0
+            publishing: set[Candidate] = set()
             # No await between the final local snapshot and staging publication.
             # Only proven rows can survive, in the order of the current view.
             present = self._collect(db, f, catalog, now, gates, outputs)
@@ -661,6 +669,7 @@ class Suggestions:
                 ):
                     old.state, old.resume_at, old.changed_at = "SHOWN", None, now
                     old.basis_ref, old.version_ref, old.use_before = item.material, uuid7(), limit
+                publishing.add(row)
                 cards.append(
                     HomeSuggestion(
                         item.key,
@@ -673,6 +682,22 @@ class Suggestions:
                         row.detail if isinstance(row, Interest) else None,
                     )
                 )
+            # A blocked INSERT or UPDATE can outlive the last source check.
+            # The batch has no externally visible receipt until commit.
+            if cards and (db.new or db.dirty):
+                await db.flush()
+                at = await authority.now(db)
+                if (
+                    at < now
+                    or at >= until
+                    or any(at >= card.deadline for card in cards)
+                    or panel.policy.current(f.owner, f.epoch) != f
+                    or allowed(panel.policy, self.source, f, at) != base
+                    or not publishing.issubset(self._collect(db, f, catalog, at, gates, outputs))
+                ):
+                    await db.rollback()
+                    self.source.counts[Signal.RECHECK] += len(cards)
+                    return settings
         self.source.counts[Signal.RECHECK] += len(pending)
         self.source.counts[Signal.ELIGIBLE] += len(cards)
         self.source.counts[Signal.PUBLISHED] += created

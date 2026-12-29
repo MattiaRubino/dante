@@ -7,7 +7,8 @@ reservation is settled by its authenticated effect journal, not by elapsed time.
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from typing import Literal, Protocol, runtime_checkable
 from uuid import UUID, uuid7
 
@@ -25,8 +26,8 @@ from dante.modules.intelligence.application.delegation import (
     allocate,
 )
 from dante.modules.intelligence.contracts.connector import Command, Creation, Record
-from dante.modules.watches import authority
-from dante.modules.watches.authority import Authority, Fence
+from dante.modules.watches import authority, recovery
+from dante.modules.watches.authority import Authority, Fence, Owner, WorkError
 from dante.platform.database.mappings.delegation import DelegationRecordRow as Row
 
 from .journal import Hub, Transaction
@@ -449,3 +450,75 @@ async def inspect_ledger(
         if issuer.visible(f, mandate) is not True or issuer.terms(f, mandate) != terms:
             raise DelegationDeniedError("stale_authority")
         return Inventory(actions, pending, end - oldest if oldest else None)
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerCut:
+    digest: str
+    history: UUID
+    generation: int
+    records: int
+
+
+async def isolated_head(db: AsyncSession, owner: Owner, epoch: int) -> LedgerCut:
+    """Bind the entire private ledger, including missing grants, to the sealed epoch.
+
+    A digest alone neither proves completeness nor replaces per-mandate
+    accounting or reconciliation of the connector and its external effects.
+    """
+    root = await recovery.isolated_root(db, owner, epoch)
+    digest = sha256()
+
+    def include(*parts: object) -> None:
+        digest.update(
+            json.dumps(
+                parts, sort_keys=True, separators=(",", ":"), default=str, allow_nan=False
+            ).encode()
+        )
+        digest.update(b"\n")
+
+    include("delegation-cut-v1", *owner.key, epoch, root.history_ref, root.generation)
+    query = (
+        select(Row)
+        .where(Row.account_ref == owner.account, Row.self_person_ref == owner.person)
+        .order_by(Row.kind, Row.entry_ref)
+        .execution_options(yield_per=128, populate_existing=True)
+    )
+    records = 0
+    rows = await db.stream_scalars(query)
+    try:
+        async for row in rows:
+            if (
+                row.history_ref != root.history_ref
+                or type(row.payload.get("format")) is not int
+                or row.payload["format"] != 1
+            ):
+                raise WorkError("incompatible_history")
+            include(
+                row.kind,
+                row.entry_ref,
+                row.mandate_ref,
+                row.version_ref,
+                row.recorded_at.astimezone(UTC),
+                row.changed_at.astimezone(UTC),
+                row.payload,
+            )
+            records += 1
+    finally:
+        await rows.close()
+    return LedgerCut(digest.hexdigest(), root.history_ref, root.generation, records)
+
+
+async def compare_isolated(
+    db: AsyncSession, owner: Owner, epoch: int, witness: recovery.Attestation | None
+) -> LedgerCut:
+    """Require exact continuity. No suffix repair, quota release or activation."""
+    if witness is None:
+        raise WorkError("unproven_history")
+    head = await isolated_head(db, owner, epoch)
+    grant = recovery.require_attestation(
+        owner, epoch, head.history, head.generation, head.digest, witness
+    )
+    if grant.valid_until <= await authority.now(db):
+        raise WorkError("unproven_history")
+    return head

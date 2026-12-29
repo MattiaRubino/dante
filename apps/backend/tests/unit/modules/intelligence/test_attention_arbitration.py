@@ -137,3 +137,98 @@ def test_requested_deposit_is_independent_of_quiet_and_cannot_rearm() -> None:
     assert decision(False, False) is Route.RECHECK
     assert decision(True, True) is Route.DROP
     assert decision(True, False, AT + MIN) is Route.DROP
+
+
+def test_only_verified_intervals_prove_continuity_across_multiple_samples() -> None:
+    from dante.modules.intelligence.application.attention import CoverageFact, sustained
+
+    end = AT + 10 * MIN
+    left = CoverageFact(ITEM.key, AT, AT, AT, True)
+    right = CoverageFact(ITEM.key, end, end, end, True)
+    a = replace(left, end=AT + 6 * MIN, received=end)
+    b = replace(right, start=AT + 5 * MIN)
+
+    def check(*facts: CoverageFact) -> bool | None:
+        return sustained(ITEM.key, AT, end, end, (left, right, *facts))
+
+    assert check() is None
+    assert check(a, b, b) is True
+    assert check(a, replace(b, start=a.end + timedelta(microseconds=1))) is None
+    assert check(a, replace(b, received=end + MIN)) is None
+    assert check(a, replace(b, condition=uuid7())) is None
+    assert check(a, replace(b, value=None)) is None
+    assert check(a, replace(b, value=False)) is False
+    assert check(a, b, replace(right, value=False)) is True
+
+
+def test_five_focused_opportunities_recover_as_one_current_digest_with_no_automatic_send() -> None:
+    at = AT + 10 * MIN
+    items = [replace(ITEM, target=uuid7(), deadline=AT + n * MIN) for n in (1, 9, 10, 11, 30)]
+
+    def review(item: Opportunity, now: datetime) -> Route:
+        return interrupt(item, PERSON, LIMITS, now, [], urgent=True, focus_until=at).route
+
+    assert [review(i, AT) for i in items] == [Route.DROP] * 3 + [Route.DEFER] * 2
+    remaining = digest(items, PERSON, at)
+    assert remaining == tuple(items[3:])
+    assert not digest(items, PERSON, AT + 30 * MIN)
+    # Loss of visibility or revision agreement removes candidates on recheck.
+    assert not digest(
+        (
+            *items[:3],
+            replace(items[3], recipient=uuid7()),
+            items[4],
+            replace(items[4], material=uuid7()),
+        ),
+        PERSON,
+        at,
+    )
+
+
+def test_next_slot_inside_quiet_time_cannot_resurrect_a_late_contact() -> None:
+    policy = replace(LIMITS, quiet=Quiet(time(22), time(7), "Europe/Rome"))
+    now = AT - 90 * MIN
+    for focus, slots in ((AT, []), (None, [(ITEM.topic, now)])):
+        result = interrupt(ITEM, PERSON, policy, now, slots, urgent=True, focus_until=focus)
+        assert result.reason == "no_margin"
+        later = replace(ITEM, deadline=AT + 600 * MIN)
+        deferred = interrupt(later, PERSON, policy, now, slots, urgent=True, focus_until=focus)
+        assert deferred.retry == AT + 480 * MIN
+
+
+def test_repeated_civil_hour_does_not_change_absolute_eligibility() -> None:
+    from zoneinfo import ZoneInfo
+
+    earlier = datetime(2027, 10, 31, 2, 45, tzinfo=ZoneInfo("Europe/Rome"))
+    later = earlier.replace(fold=1, minute=15)
+    item = replace(ITEM, deadline=later)
+    assert item.eligible(PERSON, earlier)
+    assert not item.eligible(PERSON, later)
+    assert not digest(
+        (item, replace(item, deadline=later.replace(fold=0))), PERSON, earlier - MIN * 60
+    )
+
+
+def test_discovery_copies_share_their_material_root_and_cannot_amplify_a_generated_prompt() -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.attention import (
+        DiscoveryBasis,
+        Mention,
+        MentionKind,
+    )
+
+    policy = uuid7()
+    prompted = Mention(uuid7(), MentionKind.SYSTEM)
+    copy = Mention(uuid7(), MentionKind.DECLARED, frozenset({prompted.root}))
+    independent = Mention(uuid7(), MentionKind.DECLARED)
+    for mentions in permutations((prompted, copy, independent, independent)):
+        facts = DiscoveryBasis(
+            PERSON, ITEM.key, ITEM.material, policy, 2, AT + MIN, False, False, mentions
+        )
+        assert facts.direct(ITEM, policy, 2, AT, frozenset()) == frozenset({independent.root})
+        assert not facts.direct(ITEM, policy, 2, AT, frozenset({independent.root}))
+        assert not facts.direct(ITEM, policy, 2, AT + MIN, frozenset())
+        assert not facts.direct(replace(ITEM, material=uuid7()), policy, 2, AT, frozenset())
+        assert not facts.direct(replace(ITEM, period=uuid7()), policy, 2, AT, frozenset())
+        assert not facts.direct(ITEM, policy, None, AT, frozenset())
