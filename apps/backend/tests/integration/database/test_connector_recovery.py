@@ -1409,3 +1409,139 @@ async def test_late_proof_cannot_cross_authority_or_attempt_boundaries(
     resumed = replace(old, fence=current, grant=grant)
     assert (await inspect_effect(resumed, p.command.ref)).state == "accepted"
     assert len(p.sent) == 1
+
+
+async def test_private_patch_requires_explicit_silence_before_approval(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    weak = replace(
+        p.hub,
+        inventory=Inventory(
+            tuple(
+                profile.model_copy(update={"guarantees": profile.guarantees - {"no_invitations"}})
+                if profile.verb == "patch"
+                else profile
+                for profile in p.hub.inventory.profiles
+            )
+        ),
+    )
+    approvals: list[UUID] = []
+
+    def track(fence: Fence, grant: Grant, command: Command) -> UUID:
+        approvals.append(command.ref)
+        return p.admission
+
+    monkeypatch.setattr(p, "approved", track)
+    with pytest.raises(MissingCapabilityError):
+        await dispatch(weak, p.command)
+    from dante.modules.integrations.preparation import prepare_remote_effect
+
+    with pytest.raises(MissingCapabilityError):
+        await prepare_remote_effect(weak, p.command)
+    assert not approvals
+    assert not p.sent
+    async with p.hub.transaction("status") as tx:
+        assert await tx.get("EFFECT", p.command.ref) is None
+    review = await prepare_remote_effect(p.hub, p.command)
+    assert review == p.command
+    assert not approvals
+    assert not p.sent
+    await dispatch(p.hub, p.command)
+    assert len(p.sent) == 1
+
+
+async def test_conditional_patch_reports_only_the_scoped_observation(provider: Offline) -> None:
+    from dante.modules.integrations.preparation import ProposalOnly, prepare_remote_effect
+
+    p = provider
+    other = Offline(p.s)
+    plan = calendars(p, other)
+    hubs = (other.hub, p.hub)
+    reads: list[UUID] = []
+    p.before_return = lambda: reads.append(p.command.ref)
+    for slot, free in ((NEXT, True), (SLOT, False)):
+        command = p.command.model_copy(update={"require_free": True, "desired": slot})
+        decision = plan.model_copy(update={"slot": slot})
+        result = await prepare_remote_effect(
+            p.hub, command, condition=decision, sources=hubs, current=issued(decision)
+        )
+        assert isinstance(result, ProposalOnly)
+        assert result.limit == "unprotected_collection"
+        assert result.slot == slot
+        assert result.observation.free is free
+        assert result.observation.observed == p.s.at
+        with pytest.raises(MissingCapabilityError):
+            await dispatch(p.hub, command)
+    assert len(reads) == 2
+    for invalid in (
+        plan.model_copy(update={"slot": SLOT}),
+        plan.model_copy(update={"deadline": p.command.expires + MIN}),
+        plan.model_copy(update={"purpose": uuid7()}),
+        plan.model_copy(update={"grants": frozenset({other.grant})}),
+        plan.model_copy(update={"owner": (uuid7(), uuid7())}),
+    ):
+        with pytest.raises(NotPermittedError):
+            await prepare_remote_effect(
+                p.hub,
+                p.command.model_copy(update={"require_free": True}),
+                condition=invalid,
+                sources=hubs,
+                current=issued(invalid),
+            )
+    expired = plan.model_copy(update={"deadline": p.s.at})
+    unknown = await prepare_remote_effect(
+        p.hub,
+        p.command.model_copy(update={"require_free": True}),
+        condition=expired,
+        sources=hubs,
+        current=issued(expired),
+    )
+    assert isinstance(unknown, ProposalOnly)
+    assert unknown.observation.free is None
+    assert len(reads) == 2
+    # Another source loses authority during the final read.
+    p.before_return = other.revoke
+    conditional = p.command.model_copy(update={"require_free": True})
+    limited = await prepare_remote_effect(
+        p.hub, conditional, condition=plan, sources=hubs, current=issued(plan)
+    )
+    assert isinstance(limited, ProposalOnly)
+    assert limited.observation.free is None
+    assert limited.observation.observed is None
+    with pytest.raises(MissingCapabilityError):
+        await prepare_remote_effect(p.hub, conditional)
+    with pytest.raises(MissingCapabilityError):
+        await prepare_remote_effect(
+            p.hub, p.command, condition=plan, sources=hubs, current=issued(plan)
+        )
+    assert not p.sent
+    assert not other.sent
+    async with p.hub.transaction("status") as tx:
+        assert await tx.get("EFFECT", p.command.ref) is None
+
+
+async def test_busy_only_calendar_never_upgrades_a_read_to_a_private_change(
+    provider: Offline,
+) -> None:
+    from dante.modules.integrations.preparation import ProposalOnly, prepare_remote_effect
+
+    p = provider
+    p.grant = p.grant.model_copy(update={"operations": frozenset({"busy"})})
+    p.hub = replace(p.hub, grant=p.grant)
+    plan = calendars(p)
+    command = p.command.model_copy(update={"require_free": True})
+    limited = await prepare_remote_effect(
+        p.hub, command, condition=plan, sources=(p.hub,), current=issued(plan)
+    )
+    assert isinstance(limited, ProposalOnly)
+    assert limited.observation.free is True
+    assert limited.observation.observed == p.s.at
+    with pytest.raises(NotPermittedError):
+        await prepare_remote_effect(p.hub, p.command)
+    with pytest.raises(MissingCapabilityError):
+        await dispatch(p.hub, command)
+    with pytest.raises(NotPermittedError):
+        await dispatch(p.hub, p.command)
+    assert not p.sent

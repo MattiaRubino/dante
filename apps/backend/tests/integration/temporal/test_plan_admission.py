@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal, TypedDict
 from uuid import UUID, uuid7
 
@@ -747,3 +747,80 @@ async def test_native_receipt_checks_owner_and_session_before_decision_and_repla
             )
         with pytest.raises(ProblemError):
             await submit(notice)
+
+
+@pytest.mark.asyncio
+async def test_current_placement_requires_visible_unique_instants_and_a_live_schedule(
+    migrated_database: Any,
+) -> None:
+    from dante.modules.temporal.placement_read import current_placement
+    from dante.modules.temporal.schedule import (
+        FloatingLocalIntervalPlacement,
+        NamedZoneLocalIntervalPlacement,
+        TemporalScheduleApplication,
+    )
+
+    owner = _seed_self_person(migrated_database)
+    stranger = _seed_self_person(migrated_database)
+    area = ensure_test_life_area(migrated_database, owner)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    activities = TemporalActivityApplication(runtime.session_factory)
+    schedules = TemporalScheduleApplication(runtime.session_factory)
+    try:
+        # A floating gap or fold is not an instant until a viewer frame
+        # and a unique interpretation are both available.
+        for month, day in ((3, 29), (10, 25)):
+            wall = datetime.combine(date(2026, month, day), time(2, 15))
+            end = wall + timedelta(minutes=20)
+            item = await activities.create_activity_with_schedule(
+                self_person_ref=owner,
+                life_area_ref=area,
+                operation_id=str(uuid7()),
+                title="Recording",
+                placement=FloatingLocalIntervalPlacement(wall, end),
+            )
+            ref = item.schedule.schedule_ref
+            async with runtime.session_factory.begin() as db:
+                assert await current_placement(db, owner, ref) is None
+                assert await current_placement(db, owner, ref, viewer_zone="Europe/Rome") is None
+                assert await current_placement(db, stranger, ref, viewer_zone="UTC") is None
+                assert (
+                    await current_placement(db, owner, ref, occurrence=uuid7(), viewer_zone="UTC")
+                    is None
+                )
+                value = await current_placement(db, owner, ref, viewer_zone="UTC")
+                assert value
+                assert (value.start, value.end) == (
+                    wall.replace(tzinfo=UTC),
+                    end.replace(tzinfo=UTC),
+                )
+            await schedules.unschedule(
+                self_person_ref=owner,
+                operation_id=str(uuid7()),
+                schedule_ref=ref,
+                expected_material_state_ref=item.schedule.material_state_ref,
+            )
+            async with runtime.session_factory.begin() as db:
+                assert await current_placement(db, owner, ref, viewer_zone="UTC") is None
+        # An explicitly resolved second occurrence retains its chosen instant.
+        named = await activities.create_activity_with_schedule(
+            self_person_ref=owner,
+            life_area_ref=area,
+            operation_id=str(uuid7()),
+            title="Recording",
+            placement=NamedZoneLocalIntervalPlacement(
+                datetime.combine(date(2026, 10, 25), time(2, 15)),
+                datetime.combine(date(2026, 10, 25), time(2, 35)),
+                "Europe/Rome",
+                disambiguation="later",
+            ),
+        )
+        async with runtime.session_factory.begin() as db:
+            value = await current_placement(
+                db, owner, named.schedule.schedule_ref, viewer_zone="UTC"
+            )
+            assert value
+            assert value.start == datetime(2026, 10, 25, 1, 15, tzinfo=UTC)
+            assert value.zone == "Europe/Rome"
+    finally:
+        await runtime.dispose()

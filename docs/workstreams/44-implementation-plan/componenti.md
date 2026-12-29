@@ -812,6 +812,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 **[Rilettura e isolamento](registro.md#ripresa-incarichi).** G16 e G23 utilizzano `modules/temporal/placement_read.py` per l’intervallo corrente distinto dalla ricevuta di Home e del piano. In G25, `modules/watches/receipts.py` e `worker.py` verificano il destinatario originale anche prima della pubblicazione. `recovery.py` confronta fotografie isolate con la testa indipendente della famiglia. Nessuna riabilitazione automatica.
 
+**G03 e G29 · [Conseguenze prima della conferma](registro.md#ripresa-incarichi).** `modules/integrations/preparation.py` riusa il piano di disponibilità e restituisce una sola osservazione per la condizione priva di guardia. `effects.py` e `modules/intelligence/application/connector_boundary.py` esigono un metodo senza inviti anche all’invio. Il profilo rimane simulato.
+
 Identità del turno locale, proposta e ricevuta testuale sul turno. Cancellazione azzera timeline_action. Recovery PostgreSQL non classifica gli effetti nel tratto perduto.
 
 **Intervento** — Busta attestata dal server, epoca, clausola, ricezione, chiave di conseguenza, generazione, uscita e riscontro indipendenti. Interdire vecchi esecutori e riaprire selettivamente.

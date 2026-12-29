@@ -26,6 +26,8 @@ Il permesso effettivo è l’intersezione delle facoltà pertinenti. Richiedere 
 
 `describe_change(resolved_clause, current_basis, target_scope) → ChangeSet | Gap`. Percorso senza effetti di dominio. Per ciascuna foglia descrivere proprietario, azione, bersaglio prima/dopo, effetto indiretto, eventuale destinatario, guardie indispensabili, ulteriori attivazioni automatiche note, dipendenze, reversibilità e se il risultato è richiesto o accessorio. Rendere esplicito il perimetro indivisibile, anche per «tutto oppure niente». Una capacità ignota di avvisare invitati è un dato mancante per la clausola «non avvisare nessuno».
 
+**Modifica privata.** L’assenza di un comando di invito nella richiesta non dimostra l’assenza di inviti impliciti nel metodo. Prima della conferma esigere un metodo qualificato che li escluda. Ripetere il controllo all’ammissione e subito prima dell’uscita. Il [traduttore di calendario](17-connettori.md#c17-05) di prova non abilita metodi con effetti impliciti sconosciuti.
+
 Esempio sintetico della proiezione già risolta, non formato che il modello può autorizzare.
 
 ```json
@@ -119,6 +121,8 @@ Per `pending_confirmation` conservare il riferimento nativo e comunicare la nece
 La clausola «se è ancora libero» riguarda la decisione protetta del proprietario. Verificare anche nuovi inserimenti che non cambiano la revisione del bersaglio. Due strategie locali compatibili con C05-06 sono revisione dell’intervallo aggiornata e protetta da tutti gli scrittori pertinenti, oppure protocollo di serializzazione verificato per l'intero insieme di letture e scritture. H19 deve stabilire quale è sostenibile per ogni famiglia. Se la protezione manca, presentare una possibilità osservata con il suo limite. Non indebolire la richiesta in silenzio.
 
 «Solo se indispensabile» richiede la prova specifica di [C13-05](13-piani.md#c13-05) valida anche alla decisione. Una nuova alternativa libera può invalidare la necessità senza occupare il bersaglio. Il perimetro da proteggere comprende allora anche l’insieme delle alternative. Se è troppo ampio per la garanzia offerta, sospendere quel comando. Per un effetto remoto valutare la condizione che il destinatario sa imporre al momento pertinente secondo C17.
+
+Nel [profilo di prova](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi), la precondizione sulla versione dell’evento non copre gli altri inserimenti nella raccolta. Per una condizione di spazio libero restituire al motore solo l’intervallo richiesto, il riscontro temporale verificato se disponibile e il limite di protezione. Non offrire una conferma eseguibile. Se manca la copertura o viene meno un permesso, applicare le regole di lettura parziale senza estendere le facoltà.
 
 <a id="c15-07"></a>
 

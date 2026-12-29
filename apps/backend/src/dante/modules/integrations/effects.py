@@ -28,6 +28,11 @@ from .journal import Hub, Transaction, decode
 from .mirror import load_mirror, save_mirror
 
 
+def _private_patch(hub: Hub, tx: Transaction) -> Profile:
+    # Single-object concurrency control does not preclude notifying attendees.
+    return hub.resolve("patch", tx.at, "if_match", "single_object", "no_invitations")
+
+
 class VerificationBasis(Record):
     """Local only. The adapter receives the attempt, never this snapshot."""
 
@@ -136,7 +141,7 @@ def _verified(tx: Transaction, hub: Hub, effect: Effect, key: UUID) -> Technical
     ):
         return None
     try:
-        profile = hub.resolve("patch", tx.at, "if_match", "single_object")
+        profile = _private_patch(hub, tx)
         verification = VerificationBasis.capture(tx, hub)
     except NotPermittedError, MissingCapabilityError, NeedsReconnectError:
         return None
@@ -347,9 +352,8 @@ async def _basis(hub: Hub, tx: Transaction, command: Command) -> Window:
     raise WorkError("reread_required")
 
 
-async def dispatch(hub: Hub, command: Command) -> Effect:
-    """Only PATCH against the approved object version. No compound effect or retry."""
-    if command.invitation or command.require_free or command.replace_all:
+def check_patch_scope(hub: Hub, command: Command) -> None:
+    if command.invitation or command.replace_all:
         raise MissingCapabilityError("unprotected_consequence")
     window = hub.scope.window
     if (
@@ -358,8 +362,31 @@ async def dispatch(hub: Hub, command: Command) -> Effect:
         or command.desired.end > window.end
     ):
         raise NotPermittedError("wrong_scope")
+
+
+async def review_private_patch(hub: Hub, command: Command) -> Command:
+    """Never offer a method before checking all consequences. Does not confer authority."""
+    check_patch_scope(hub, command)
+    if command.require_free:
+        raise MissingCapabilityError("unprotected_consequence")
     async with hub.transaction("patch") as tx:
-        p = hub.resolve("patch", tx.at, "if_match", "single_object")
+        _private_patch(hub, tx)
+        VerificationBasis.capture(tx, hub)
+        if tx.at >= command.expires:
+            raise NotPermittedError("expired_command")
+        if await tx.get("EFFECT", command.ref):
+            raise WorkError("already_admitted")
+        await _basis(hub, tx, command)
+        return command
+
+
+async def dispatch(hub: Hub, command: Command) -> Effect:
+    """Only PATCH against the approved object version. No compound effect or retry."""
+    check_patch_scope(hub, command)
+    if command.require_free:
+        raise MissingCapabilityError("unprotected_consequence")
+    async with hub.transaction("patch") as tx:
+        p = _private_patch(hub, tx)
         verification = VerificationBasis.capture(tx, hub)
         if await tx.get("EFFECT", command.ref):
             raise WorkError("already_admitted")
@@ -380,7 +407,9 @@ async def dispatch(hub: Hub, command: Command) -> Effect:
     # Check the stop and independent authority again after durable admission.
     async with hub.transaction("patch") as tx:
         if (
-            (await _load(tx, hub, command.ref)).stopped
+            _private_patch(hub, tx) != attempt.profile
+            or VerificationBasis.capture(tx, hub) != verification
+            or (await _load(tx, hub, command.ref)).stopped
             or tx.at >= command.expires
             or hub.policy.approved(hub.fence, hub.grant, command) != admission
         ):

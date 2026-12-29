@@ -38,7 +38,11 @@ _SHAPES: dict[Verb, tuple[Mode, str, str]] = {
         "checkpoint predecessor independent correlation",
     ),
     "status": ("live_read", "correlation result revision slot", "operation_proof"),
-    "patch": ("action", "identity revision slot correlation", "if_match single_object"),
+    "patch": (
+        "action",
+        "identity revision slot correlation",
+        "if_match single_object no_invitations",
+    ),
 }
 
 
