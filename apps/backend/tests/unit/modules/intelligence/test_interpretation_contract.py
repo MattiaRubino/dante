@@ -3775,3 +3775,82 @@ def test_separate_corrections_require_disjoint_dimensions_and_the_same_base(
         t = replace(intake(f"{first}. {fixes[0]}. {conflict}"), locale=language)
         assert not build(t)
         assert restricted(t)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("kind", ["activity", "routine", "event"])
+def test_fronted_modifiers_keep_the_named_or_referenced_subject_and_source(
+    language: str, kind: str
+) -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.memory.admission import ActivityClaim, referenced_choice
+
+    it = language == "it"
+    title, pointer = {
+        "activity": ("Studio 3D", "la stessa attività" if it else "the previous activity"),
+        "routine": ("routine Uno", "la stessa routine" if it else "that routine"),
+        "event": (
+            "evento ricorrente Alba" if it else "recurring event Dawn",
+            "lo stesso evento ricorrente" if it else "the same recurring event",
+        ),
+    }[kind]
+    prefix = "Per " if it else "For "
+    attitude = "io preferisco" if it else "I prefer"
+    length = "un\u2019ora e mezza" if it else "one hour and a half"
+    period = "la mattina" if it else "in the morning"
+    when = "questa settimana" if it else "this week"
+
+    def source(text: str) -> Intake:
+        return replace(intake(text), locale=language)
+
+    canonical = f"{prefix}{title} {attitude} {length} {period} {when}"
+    expected = ActivityClaim.from_source(source(canonical))
+    assert expected
+    for order in permutations((when, length, period)):
+        for count in (1, 2):
+            before = " ".join(order[:count])
+            after = " ".join(order[count:])
+            for space in (" ", "  ", ", "):
+                raw = f"{prefix}{title} {before}{space}{attitude} {after}"
+                turn = source(raw)
+                assert restricted(turn)
+                projection = build(turn)
+                assert projection, raw
+                assert ActivityClaim.from_source(projection.native_intake()) == expected
+                proof = {f.role: f.literal for f in projection.pieces}
+                assert proof == {
+                    "target": title,
+                    "attitude": attitude,
+                    "validity": when,
+                    "period": period,
+                    "duration": length,
+                }
+                for f in projection.pieces:
+                    assert raw[f.start : f.start + len(f.literal)] == f.literal
+                masked = projection.payload("route")
+                assert not any(token in masked for token in (title, when, length, period))
+
+                indirect = raw.replace(title, pointer, 1)
+                ref = source(indirect)
+                assert not build(ref)
+                assert not ActivityClaim.from_source(ref)
+                choice = referenced_choice(indirect, source=ref)
+                assert choice, indirect
+                assert choice.title == pointer
+                assert choice.minutes == 90
+                assert choice.period == "morning"
+                assert choice.weekly
+                assert not referenced_choice(indirect, source=turn)
+            for problem in (
+                when,
+                length,
+                period,
+                "solo se posso" if it else "only if free",
+                "2h80min",
+                "10000 min",
+            ):
+                changed = raw.replace(title, title + " " + problem, 1)
+                assert not build(source(changed)), changed
+                assert not ActivityClaim.from_source(source(changed))

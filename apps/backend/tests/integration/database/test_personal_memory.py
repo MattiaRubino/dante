@@ -13652,3 +13652,52 @@ async def test_mixed_personal_recovery_preserves_values_without_restoring_their_
     assert remaining.entries == profile.entries
     assert remaining.declarations
     assert [(h.condition, h.minute) for h in remaining.declarations.items] == [("home", 765)]
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_fronted_modifiers_follow_only_the_live_parent_in_a_mixed_turn(
+    scene: Scenario, language: Literal["it", "en"]
+) -> None:
+    s = scene
+    chat = uuid7()
+    target = activity(s, "Metallo")
+    it = language == "it"
+    activity(s, "la stessa attività la mattina" if it else "the same activity in the morning")
+    parent = await _save_time(s, "Per Metallo preferisco 53 minuti", chat)
+    before = await view(s, at=datetime.now(UTC))
+    statement = (
+        "In ufficio pranzo alle 13.\nPer la stessa attività la mattina questa settimana preferisco 47 minuti.\nA casa pranzo alle 12"
+        if it
+        else "At the office I have lunch at 1 pm.\nFor the same activity in the morning this week I prefer 47 minutes.\nAt home I have lunch at noon"
+    )
+    query = ChatSend(
+        id=chat, parent=parent, head=parent, request=uuid7(), question=statement, language=language
+    )
+    tip = None
+    for _ in range(2):
+        async with s.factory.begin() as db:
+            response, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+            assert job is None
+            assert not response.timeline_changed
+            assert response.turn
+            if tip:
+                assert response.turn == tip
+            tip = response.turn
+        after = await view(s, at=datetime.now(UTC))
+        assert after.generation == before.generation + 1
+        (entry,) = after.entries
+        assert entry.target == target
+        assert {(f.weekly, f.minutes, f.period) for f in entry.fields} == {
+            (False, 53, None),
+            (True, 47, None),
+            (True, None, "morning"),
+        }
+        assert after.declarations
+        assert {(h.condition, h.minute) for h in after.declarations.items} == {
+            ("office", 780),
+            ("home", 720),
+        }
+    await _save_time(s, "Anzi, non salvare questo", chat, tip)
+    restored = await view(s, at=datetime.now(UTC))
+    assert restored.entries == before.entries
+    assert not restored.declarations or not restored.declarations.items

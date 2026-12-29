@@ -79,6 +79,12 @@ async def test_personal_predicate_routing_with_qualified_destination(
             if it
             else "Please do not store my postcode",
             "Tieni a mente il mio soprannome" if it else "Keep my nickname in memory",
+            "Per Incisione la sera questa settimana io preferisco la mattina"
+            if it
+            else "For Etching in the evening this week I prefer mornings",
+            "Per Incisione la sera questa settimana preferisco 47 minuti solo se non lavoro"
+            if it
+            else "For Etching in the evening this week I prefer 47 minutes only if free",
             "Per Incisione la sera io preferisco la mattina"
             if it
             else "For Etching in the evening I prefer mornings",
@@ -786,6 +792,8 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
             if paid and probe in STRUCTURED_PROBES
             else [
                 *STRUCTURED_PROBES,
+                "natural-modifiers",
+                "natural-modifiers-en",
                 "choice",
                 "choice-en",
                 "busy-unavailable-choice",
@@ -1439,7 +1447,8 @@ async def test_structured_delivery(
         ),
     }
     query, kind, roles = queries.get(case, queries["memory"])
-    adjacent_scope = case == "natural-scope"
+    two_modifiers = case == "natural-modifiers"
+    adjacent_scope = two_modifiers or case == "natural-scope"
     if adjacent_scope:
         case = "weekly"
     scoped = case in {"weekly", "future"}
@@ -1578,6 +1587,13 @@ async def test_structured_delivery(
         )
         kind = Profile.MOVE
         roles = "move one_occurrence target new_start"
+    elif two_modifiers:
+        query = (
+            f"For Ceramica in the evening {scope} I prefer three quarters of an hour"
+            if en
+            else f"Per Ceramica la sera {scope} preferisco tre quarti d'ora"
+        )
+        roles = "target period validity attitude duration"
     elif adjacent_scope:
         query = (
             f"For Ceramica {scope} I  prefer three quarters of an hour in the evening"
@@ -1845,7 +1861,7 @@ async def test_structured_delivery(
                 other_target = uuid7()
                 competing_title = (
                     f"Ceramica {scope}"
-                    if adjacent_scope
+                    if adjacent_scope and not two_modifiers
                     else "Ceramica in the evening"
                     if en
                     else "Ceramica la sera"
