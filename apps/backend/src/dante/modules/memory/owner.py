@@ -19,7 +19,7 @@ from sqlalchemy.orm import aliased, undefer
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.interpretation_profiles import Profile
-from dante.modules.intelligence.application.preference_language import activity_reference
+from dante.modules.intelligence.application.preference_language import compatible_reference
 from dante.modules.intelligence.application.turn_graph import Intake, accepted_at, prepare
 from dante.modules.temporal.availability_guard import lock_roots, read_root
 from dante.platform.config.receipts import RECEIPT_KEYS, ReceiptKeys
@@ -195,7 +195,7 @@ async def previous_preference(
     if len(keys) != 1:
         return None
     key = keys.pop()
-    if key[1] and activity_reference(choice.title):
+    if not compatible_reference(choice.title, key[1]):
         return None
     known = await targets.fields(db, owner, [key], source.accepted)
     active = layers(known, source.accepted, source.accepted)

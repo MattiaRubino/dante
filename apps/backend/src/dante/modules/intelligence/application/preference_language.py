@@ -133,12 +133,35 @@ _POINTING = re.compile(
 )
 
 
+_SERIES_NOUN = r"(?:serie|routine|evento ricorrente)"
+_SERIES_POINTER = re.compile(
+    r"(?:(?:la )?(?:stessa|precedente) (?:serie|routine)|"
+    r"(?:(?:lo )?stesso|(?:il )?precedente) evento ricorrente|"
+    rf"(?:la |il |l['\u2019])?{_SERIES_NOUN} (?:precedente|di prima)|"
+    r"quella (?:serie|routine)|quell['\u2019]evento ricorrente|"
+    r"(?:(?:the )?(?:same|previous)|that) (?:series|routine|recurring event)|"
+    r"(?:the )?(?:series|routine|recurring event) (?:above|before))",
+    re.I,
+)
+
+
 def indirect_subject(title: str) -> bool:
-    return _POINTING.fullmatch(" ".join(title.split())) is not None
+    normalized = " ".join(title.split())
+    return bool(_POINTING.fullmatch(normalized) or _SERIES_POINTER.fullmatch(normalized))
 
 
-def activity_reference(title: str) -> bool:
-    return indirect_subject(title) and bool(re.search(r"\b(?:activity|attivit[àa])\b", title, re.I))
+def compatible_reference(title: str, series: str | None) -> bool:
+    """Check the expressed type independently of the resolved object's name."""
+    normalized = " ".join(title.casefold().split())
+    if _SERIES_POINTER.fullmatch(normalized):
+        if "routine" in normalized:
+            return series == "routine"
+        if "event" in normalized:
+            return series == "event"
+        return series in ("routine", "event")
+    if not _POINTING.fullmatch(normalized):
+        return False
+    return series is None or not re.search(r"\b(?:activity|attivit[àa])\b", normalized)
 
 
 def unresolved_subject(title: str) -> bool:

@@ -13115,3 +13115,55 @@ async def test_indirect_controls_never_disclose_or_propose_erasing_a_namesake(
             assert "47" not in raw.answer
             assert raw.proposal_revision is None
     assert await view(s, at=datetime.now(UTC)) == before
+
+
+@pytest.mark.parametrize("kind", ["activity", "routine", "event"])
+async def test_typed_reference_requires_a_compatible_personal_subject(
+    scene: Scenario, kind: str
+) -> None:
+    s = scene
+    title = "Argilla"
+    names = {
+        "activity": ("Argilla", "la stessa attività", "the previous activity"),
+        "routine": ("la routine Argilla", "la stessa routine", "the previous routine"),
+        "event": (
+            "l'evento ricorrente Argilla",
+            "lo stesso evento ricorrente",
+            "the previous recurring event",
+        ),
+    }
+    ident = activity(s, title)
+    if kind != "activity":
+        ident = await _existing_series(s, event=kind == "event", title=title)
+    for _, italian, english in names.values():
+        activity(s, italian)
+        activity(s, english)
+    chat = uuid7()
+    parent = await _save_time(s, f"Per {names[kind][0]} preferisco 39 minuti", chat)
+    before = await view(s, at=datetime.now(UTC))
+    assert before.entries[0].target == ident
+    base_minutes = 39
+    for other, (_, italian, english) in names.items():
+        if other == kind:
+            continue
+        for question in (
+            f"Per {italian} preferisco 31 minuti",
+            f"For {english} I prefer 27 minutes",
+        ):
+            parent = await _save_time(s, question, chat, parent)
+            assert await view(s, at=datetime.now(UTC)) == before
+            base_minutes += 1
+            parent = await _save_time(
+                s, f"Per {names[kind][0]} preferisco {base_minutes} minuti", chat, parent
+            )
+            before = await view(s, at=datetime.now(UTC))
+    parent = await _save_time(s, f"Per {names[kind][1]} preferisco 25 minuti", chat, parent)
+    for noun, expected in ((names[kind][2], 25), ("the same series", 23)):
+        result = await view(s, at=datetime.now(UTC))
+        (item,) = result.entries
+        assert item.target == ident
+        assert [field.minutes for field in item.fields] == [expected]
+        parent = await _save_time(s, f"For {noun} I prefer {expected - 2} minutes", chat, parent)
+    (final,) = (await view(s, at=datetime.now(UTC))).entries
+    assert final.target == ident
+    assert [field.minutes for field in final.fields] == [23 if kind == "activity" else 21]

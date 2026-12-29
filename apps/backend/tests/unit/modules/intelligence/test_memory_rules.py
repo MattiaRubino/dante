@@ -2944,6 +2944,12 @@ def test_independent_clock_corrections_never_cross_a_preference_or_duplicate_sub
         "Preferisco 28 minuti per la stessa attività",
         "For the previous one I prefer evenings",
         "I prefer 28 minutes for it",
+        "Per la stessa serie preferisco 28 minuti",
+        "Per la routine di prima preferisco la mattina",
+        "Preferisco 28 minuti per lo stesso evento ricorrente",
+        "For the same series I prefer mornings",
+        "I prefer evenings for the previous routine",
+        "For the previous recurring event I prefer 28 minutes",
     ],
 )
 def test_reference_needs_an_owner_even_when_the_value_is_complete(text: str) -> None:
