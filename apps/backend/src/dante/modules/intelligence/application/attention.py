@@ -2,16 +2,29 @@
 
 from collections import Counter, defaultdict, deque
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, time, timedelta
 from enum import StrEnum
 from fractions import Fraction
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
-from dante.platform.time import covered_duration, resolve_local_time
+from dante.platform.time import (
+    covered_duration,
+    normalize_utc_instant,
+    resolve_local_time,
+    validate_iana_timezone,
+)
 
 from .automation import Cause
+
+
+def absolute_time(value: datetime) -> datetime:
+    """Normalize an instant and reject a nonexistent input wall time."""
+    instant = normalize_utc_instant(value)
+    if instant.astimezone(value.tzinfo) != value:
+        raise ValueError("nonexistent civil time")
+    return instant
 
 
 class Origin(StrEnum):
@@ -35,6 +48,12 @@ class Opportunity:
     cause_ref: UUID
     deadline: datetime
     benefit: int
+
+    def __post_init__(self) -> None:
+        # Same-zone datetime equality ignores fold. Authority snapshots must
+        # distinguish two grants with different absolute deadlines.
+        if self.deadline.utcoffset() is not None:
+            object.__setattr__(self, "deadline", absolute_time(self.deadline))
 
     @property
     def key(self) -> UUID:
@@ -195,6 +214,12 @@ def panel_decision(
     """Requested deposits never compete for the optional interruption pool."""
     if not authorized or dismissed:
         return Decision(Route.DROP, "suppressed")
+    try:
+        now, limit = absolute_time(now), absolute_time(limit)
+        if resume is not None:
+            resume = absolute_time(resume)
+    except ValueError, OverflowError:
+        return Decision(Route.DROP, "uncertain_time")
     if now >= limit:
         return Decision(Route.DROP, "expired")
     if one_shot and published:
@@ -372,9 +397,7 @@ class CoverageFact:
     def __post_init__(self) -> None:
         for name in ("start", "end", "received"):
             instant = getattr(self, name)
-            if instant.utcoffset() is None:
-                raise ValueError("unqualified clock")
-            object.__setattr__(self, name, instant.astimezone(UTC))
+            object.__setattr__(self, name, absolute_time(instant))
         if (
             self.start > self.end
             or self.end > self.received
@@ -387,9 +410,7 @@ def sustained(
     condition: UUID, start: datetime, end: datetime, known: datetime, facts: Iterable[CoverageFact]
 ) -> bool | None:
     """Only proved intervals can establish continuous truth on a completed window."""
-    if any(t.utcoffset() is None for t in (start, end, known)):
-        raise ValueError("unqualified clock")
-    start, end, known = (t.astimezone(UTC) for t in (start, end, known))
+    start, end, known = (absolute_time(t) for t in (start, end, known))
     if not start < end <= known:
         raise ValueError("invalid observation period")
     intervals = []
@@ -413,3 +434,147 @@ def sustained(
     if counterexample:
         return False
     return True if covered_duration(intervals) == end - start else None
+
+
+@dataclass(frozen=True, slots=True)
+class StateChange:
+    """One position in a certified transition log, never a polling sample."""
+
+    epoch: UUID
+    position: int
+    fact: CoverageFact
+
+
+def recovered_entries(
+    initial: StateChange, through: int, known: datetime, changes: Iterable[StateChange]
+) -> tuple[StateChange, ...] | None:
+    """Replay (initial, through] from one authoritative snapshot. None means incomplete.
+
+    Receipt order is immaterial. A corrected history requires a fresh snapshot,
+    never a last-writer-wins choice between conflicting positions.
+    """
+    if (
+        known.utcoffset() is None
+        or type(through) is not int
+        or type(initial.position) is not int
+        or not 0 <= initial.position <= through
+    ):
+        return None
+    known = absolute_time(known)
+    first = initial.fact
+    if first.start != first.end or first.received > known or first.value is None:
+        return None
+    positions: dict[int, StateChange] = {}
+    for change in changes:
+        fact = change.fact
+        if (
+            change.epoch != initial.epoch
+            or type(change.position) is not int
+            or not initial.position < change.position <= through
+            or fact.condition != first.condition
+            or fact.start != fact.end
+            or fact.received > known
+            or fact.value is None
+            or positions.setdefault(change.position, change) != change
+        ):
+            return None
+    if len(positions) != through - initial.position:
+        return None
+    previous = first
+    entries = []
+    for pos in range(initial.position + 1, through + 1):
+        row = positions[pos]
+        if row.fact.start < previous.start:
+            return None
+        if row.fact.value and not previous.value:
+            entries.append(row)
+        previous = row.fact
+    return tuple(entries)
+
+
+@dataclass(frozen=True, slots=True)
+class PeriodCursor:
+    """Owner-certified boundary before the first period under consideration."""
+
+    person: UUID
+    series: UUID
+    topic: UUID
+    through: int
+    boundary: datetime
+    rule: UUID
+    zone: str
+
+
+@dataclass(frozen=True, slots=True)
+class CivilPeriod:
+    """An assigned logical period. The source resolves the civil rule and its folds."""
+
+    position: int
+    start: datetime
+    end: datetime
+    rule: UUID
+    zone: str
+    candidate: Opportunity
+    replaces: tuple[UUID, str] | None = None
+
+
+def periodic_digest(
+    cursor: PeriodCursor, through: int, periods: Iterable[CivilPeriod], now: datetime
+) -> tuple[Opportunity, ...] | None:
+    """Qualify a closed sequence before normal arbitration. No scheduling or delivery.
+
+    The issuer owns the immutable ordinal, zone and explicit rule handover.
+    Material revisions and absolute instants must never mint a second logical slot.
+    """
+    if (
+        type(through) is not int
+        or type(cursor.through) is not int
+        or not 0 <= cursor.through <= through
+    ):
+        return None
+    previous = cursor.rule, cursor.zone
+    rows: dict[int, CivilPeriod] = {}
+    try:
+        now = absolute_time(now)
+        boundary = absolute_time(cursor.boundary)
+        validate_iana_timezone(cursor.zone)
+        if boundary > now:
+            return None
+        for period in periods:
+            item = period.candidate
+            if (
+                type(period.position) is not int
+                or not cursor.through < period.position <= through
+                or item.owner != cursor.person
+                or item.recipient != cursor.person
+                or item.target != cursor.series
+                or item.topic != cursor.topic
+            ):
+                return None
+            validate_iana_timezone(period.zone)
+            normalized = replace(
+                period,
+                start=absolute_time(period.start),
+                end=absolute_time(period.end),
+                candidate=replace(
+                    item,
+                    deadline=absolute_time(item.deadline),
+                    period=uuid5(cursor.series, f"civil-period:v1:{period.position}"),
+                ),
+            )
+            if rows.setdefault(period.position, normalized) != normalized:
+                return None
+    except ValueError, KeyError, OverflowError:
+        return None
+    if len(rows) != through - cursor.through:
+        return None
+    for pos in range(cursor.through + 1, through + 1):
+        row = rows.get(pos)
+        if row is None or row.start != boundary or not row.start < row.end <= now:
+            return None
+        current = row.rule, row.zone
+        if row.replaces != (previous if current != previous else None):
+            return None
+        previous = current
+        boundary = row.end
+    return digest((r.candidate for r in rows.values()), cursor.person, now)

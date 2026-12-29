@@ -14,6 +14,7 @@ from dante.modules.intelligence.application.attention import (
     Limits,
     Opportunity,
     Route,
+    absolute_time,
     interrupt,
 )
 from dante.platform.database.mappings.attention import AttentionEntryRow as Entry
@@ -61,6 +62,10 @@ class Permission:
     item: Opportunity
     urgent: bool
     focus_until: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if self.focus_until is not None and self.focus_until.utcoffset() is not None:
+            object.__setattr__(self, "focus_until", absolute_time(self.focus_until))
 
 
 async def reserve(

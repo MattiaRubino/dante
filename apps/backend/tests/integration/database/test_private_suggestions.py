@@ -1349,3 +1349,65 @@ async def test_two_catalogs_and_an_independent_surface_share_one_logical_interru
     assert not await panel.unread()
     assert svc.source.counts[Signal.PUBLISHED] == 1
     assert (await source.service().visit(source.panel)).cards == (card,)
+
+
+async def test_period_reservation_checks_repeated_time_and_does_not_repeat_after_rule_change(
+    source: Source,
+) -> None:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.intelligence.application.attention import (
+        CivilPeriod,
+        PeriodCursor,
+        periodic_digest,
+    )
+
+    svc = source.service()
+    s = source.scene
+    panel = source.panel
+    await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    async with s.factory.begin() as db:
+        topic = await get(db, panel.owner, "TOPIC", COURSES)
+        assert topic
+        version = topic.version_ref
+    limits = Limits(uuid7(), COURSES, 60 * MIN, MIN, 3, 3)
+    raw = source.course.opportunity
+    rule = uuid7()
+    cursor = PeriodCursor(panel.owner.person, raw.target, COURSES, 1, BASE - 60 * MIN, rule, "UTC")
+    row = CivilPeriod(2, cursor.boundary, BASE, rule, "UTC", raw)
+    items = periodic_digest(cursor, 2, (row,), BASE)
+    assert items
+    (item,) = items
+    first = datetime(2027, 10, 31, 2, 15, tzinfo=ZoneInfo("Europe/Rome"))
+    second = first.replace(fold=1)
+    future = replace(item, deadline=second)
+    grant = Permission(limits, version, future, True)
+    changed = replace(grant, item=replace(item, deadline=first))
+    assert (await reserve(panel, future, lambda: changed)).route is Route.DROP
+    before = first.replace(year=2021, day=31)
+    original = replace(grant, focus_until=before)
+    altered = replace(original, focus_until=before.replace(fold=1))
+    readings = iter((original, original, altered))
+    assert (await reserve(panel, future, lambda: next(readings))).route is Route.DROP
+    async with s.factory.begin() as db:
+        assert not await get(db, panel.owner, "SLOT", item.key)
+
+    assert (
+        await reserve(panel, item, lambda: Permission(limits, version, item, True))
+    ).route is Route.INTERRUPT
+    updated = replace(
+        row,
+        rule=uuid7(),
+        zone="Pacific/Auckland",
+        replaces=(rule, "UTC"),
+        candidate=replace(raw, material=uuid7()),
+    )
+    revised = periodic_digest(cursor, 2, (updated,), BASE)
+    assert revised
+    (other,) = revised
+    assert other.key == item.key
+    assert (
+        await reserve(panel, other, lambda: Permission(limits, version, other, True))
+    ).route is Route.DROP
+    assert not await panel.unread()
