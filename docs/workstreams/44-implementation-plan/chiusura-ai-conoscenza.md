@@ -276,6 +276,8 @@ Per le [decisioni concorrenti](registro.md#decisione-occorrenza) produrre due ri
 
 Per la [revisione dei piani](registro.md#ricerca-piani) ripetere il confronto con problemi piccoli enumerabili e con vincoli tra settimane. Verificare la correzione durante il calcolo e il ritiro del permesso prima della consegna. L’esito del motore interno non qualifica una nuova superficie Home.
 
+Per i [vincoli settimanali](registro.md#vincoli-piani) confrontare separatamente il tentativo locale, l’espansione e il problema congiunto. Controllare anche la necessità su bersaglio fermo, il minimo di spostamenti e l’unicità per identità. Nel comando nativo di serie cambiare l’inventario o registrare una sessione dopo l’anteprima. Ripetere la verifica prima di estendere il profilo Home a nuove fonti.
+
 Prima di ampliare il riconoscimento delle ricorrenze controllare [K45/K47](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md#serie-lunghe) e le [varianti PK123–127](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md#serie-lunghe). Il limite di 62 date locali del singolo checkpoint è distinto dal limite del parser.
 
 Per le [prove di consegna e di misura](registro.md#ritiro-finestre) distinguere l’interruzione finale attestata da una pausa, la somma per attività dal tempo personale e le finestre della decisione dalle date pianificate. Per [PK106](registro.md#prove-ripristino) mantenere la prova di ripristino del singolo spostamento e la rilettura della coppia originale anche a revisione personale invariata.

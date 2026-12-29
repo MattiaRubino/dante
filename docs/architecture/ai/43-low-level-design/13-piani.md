@@ -29,6 +29,8 @@ Nel [modello finito](../../../../apps/backend/src/dante/modules/temporal/course_
 
 Le proprietà valgono sulla proiezione delle soluzioni nella stessa semantica. Un vincolo rilassato più un altro ristretto non si compensano. Per provare un ottimo è possibile combinare un limite valido del rilassamento con una soluzione reale dello stesso valore, sullo stesso obiettivo.
 
+Nel [profilo settimanale](../../../../apps/backend/src/dante/modules/temporal/week_solver.py) l’inizio è quello dell’occupazione. La preparazione precede il lavoro attivo senza interruzione. Durata occupata, precedenze attive e intervalli di preparazione sono ricostruiti dal verificatore per le sole presenze. L’omissione di un lavoro facoltativo non lascia un intervallo o una dipendenza in vigore.
+
 <a id="c13-02"></a>
 
 ## C13-02 · Tempo e disponibilità
@@ -40,6 +42,12 @@ Convertire l'intervallo civile richiesto con il servizio temporale. Conservare f
 Per una risorsa indivisibile, includere occupazioni che intersecano il periodo anche se iniziate prima. Recuperare vicini utili oltre il bordo per riposo, viaggio e preparazione. Ordinare, unire gli intervalli bloccanti e sottrarli dalla disponibilità. Due intervalli adiacenti non si sovrappongono, ma un vincolo di transizione può renderli incompatibili. Se la durata occupata è fissa D, una finestra [a,b) ammette partenze da a fino a b−D incluso. Un intervallo non positivo è scartato con il motivo corretto. Per più risorse simultanee intersecare disponibilità. Per capacità maggiori di uno, sottrarre le quantità concorrenti e rispettare il picco istantaneo.
 
 Se il viaggio dipende dalla sequenza, calcolare la transizione fra predecessore e successore effettivi. Per i → j nella sequenza scelta imporre `start_j ≥ end_i + transfer(i,j,departure) + buffer(i,j)`. Un tragitto intermedio può cambiare sede. Non applicare a tutte le coppie un costo che ha significato soltanto per vicini. Se durata e partenza si influenzano, usare fasce conservative documentate o ricontrollare il tragitto sulla soluzione. Un fallimento della stima prudenziale non dimostra l'impossibilità con il viaggio reale.
+
+**Profilo settimanale interno.** Il [motore](../../../../apps/backend/src/dante/modules/temporal/week_solver.py) opera su giorni già risolti di 1.440 minuti esatti. Il proprietario fornisce per ogni data le regole di occupazione civili con revisione. Una voce non bloccante non consuma capacità e non libera altri impegni. Una voce senza politica non è una voce libera. Per una sorgente priva della regola rimane il rifiuto di disponibilità. Il profilo non converte un giorno di 23 o 25 ore in una giornata ordinaria.
+
+I [vincoli aggiuntivi](../../../../apps/backend/src/dante/modules/temporal/plan_constraints.py) esprimono le risorse con quantità intere per lavoro e prenotazioni semiaperte. Ogni domanda vale dalla preparazione alla fine del lavoro. Il controllo indipendente somma le variazioni contemporanee prima di verificare il picco. Nell’itinerario ogni occupazione puntuale fissa ha una sede e deve coincidere con il calendario. Includere i vicini pertinenti oltre i bordi. Per ogni coppia diretta possibile occorre una relazione di viaggio esplicita, anche per costo nullo. Si parte al termine dell’occupazione precedente. Ogni soglia inclusiva cambia il tempo di percorrenza fino alla successiva. Il modello impone un solo percorso cronologico, il verificatore ordina nuovamente le presenze e ricostruisce le transizioni. I lavori assenti non sono tappe.
+
+Il profilo finito ammette fino a sette giorni e dieci lavori. Per le simulazioni con dati aggiuntivi i limiti tecnici sono 32 risorse, 256 prenotazioni per risorsa, 32 tappe complessive e 32 fasce per relazione. Una base fuori perimetro non dimostra l’impossibilità. Le fonti estese non abilitano una nuova operazione in Home.
 
 <a id="c13-03"></a>
 
@@ -102,6 +110,8 @@ Fissare il risultato richiesto, il metodo o i metodi autorizzati, la finestra, g
 
 Un insieme di vincoli in conflitto fornisce una spiegazione sufficiente se verificata. Non identifica necessariamente la causa minima o il cambiamento meno oneroso. Nel [volantino R08](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#r08-casi), domenica termina alle 17 e il prossimo impegno inizia alle 17.30. Con viaggio di 40 minuti è incompatibile, con 25 restano cinque minuti. Per un margine necessario di dieci fallisce ancora. Se si potrebbe spostare l’impegno della domenica, il solo conflitto del sabato non rende indispensabile spostare proprio il sabato.
 
+Nel motore settimanale il minimo conta le identità esistenti che cambiano partenza. Cercare una soluzione con meno cambiamenti. Per l’unicità di collocazione escludere l’intero vettore per identità, inclusa l’assenza di un lavoro facoltativo. Disattivare le simmetrie che nasconderebbero lo scambio di due identità. Il confronto include tutti i piani fattibili, anche con una diversa copertura delle priorità facoltative. Un’alternativa verificata smentisce la tesi anche su una base parziale. Solo l’incompatibilità su una base completa, con testimone iniziale valido, la dimostra.
+
 <a id="c13-06"></a>
 
 ## C13-06 · Verifica indipendente e adozione
@@ -110,6 +120,8 @@ Il verificatore ricostruisce dal dominio un piano completo, includendo elementi 
 
 Per una serie risolvere l’ambito reale del comando del proprietario, compresi singola, questa e successive o dalla successiva quando supportato. Preservare occorrenze già registrate, eccezioni, legami di sostituzione, impegni in corso e finestre oltre il bordo. Un orizzonte materializzato finito non prova libertà per tutte le ricorrenze future. Se la revisione cambia sul secondo dispositivo, invalidare la parte dipendente e ricalcolare. Non trasferire una conferma puntuale a un diverso insieme di conseguenze.
 
+La [preparazione nativa](../../../../apps/backend/src/dante/modules/temporal/recurring_series_edit.py) conserva la finestra civile semiaperta che delimita la riconciliazione. La revisione del modello futuro resta distinta dal conteggio delle sostituzioni in quella finestra. L’accettazione ripete la preparazione sulla sorgente corrente. Una nuova registrazione o un ampliamento che altera gli effetti invalida la vecchia conferma. La chat non acquisisce un comando di modifica dell’intera serie.
+
 `PlanProposal` contiene riferimenti a base, metodo e problema, elenco di modifiche prima/dopo, lavoro non coperto, vincoli irrisolti, testimoni, livelli provati, perimetro, costo, scadenza e dipendenze di rilettura. È consultabile senza creare attività. L’adozione, se prevista, deve passare da H15–17 con verifica contro nuove occupazioni anche senza cambiamenti agli ID noti. Per una scrittura multipla separare il caso atomico locale, gli effetti in attesa di riconciliazione e il piano parzialmente applicato. Finché il proprietario non garantisce il comportamento richiesto, offrire solo la proposta.
 
 <a id="c13-07"></a>
@@ -117,5 +129,7 @@ Per una serie risolvere l’ambito reale del comando del proprietario, compresi 
 ## C13-07 · Confronto tecnico residuo
 
 Confrontare riparazione progressiva e ricerca congiunta sullo stesso motore, stessi dati, medesima granularità, obiettivo e budget complessivo. Fra casi piccoli includere esempi con conteggio e limiti dimostrabili a mano. Fra casi complessi includere eccezioni, giorni adiacenti e risorse condivise. Rilevare tempo alla prima soluzione verificata, spostamenti, false impossibilità, quote ignote e livelli provati. Se entrambi sbagliano nello stesso modo controllare prima la compilazione. Nessuna ulteriore piattaforma da confrontare senza un limite osservato.
+
+Il [confronto settimanale](../../../../apps/backend/src/dante/modules/temporal/week_repair.py) esegue tre ricerche indipendenti sulla stessa base. La prima mantiene i fissaggi locali. La seconda li libera per insiemi strettamente decrescenti fino alla ricerca completa. La terza parte direttamente dal problema congiunto. Ogni strategia dispone di un unico termine inclusivo di compilazione, ottimizzazione e verifica. Le restrizioni temporanee non modificano le protezioni effettive. Prima della prova completa una soluzione verificata resta fattibile e il fallimento locale resta inconcluso. Il [registro delle misure](../../../workstreams/44-implementation-plan/registro.md#vincoli-piani) distingue il confronto locale dal protocollo di qualificazione C25-07.
 
 **Raccordo con H19–H22.** Per la protezione delle fasce e delle alternative liberate durante la ricerca consultare [C19-04](19-persistenza.md#c19-04). Il calcolo esteso si svolge fuori dalla transazione di applicazione.

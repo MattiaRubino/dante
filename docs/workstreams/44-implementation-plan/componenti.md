@@ -687,6 +687,8 @@ Letture giornaliere e di sessione, controlli locali su orari e occupazioni. La m
 
 Il [modello a sedute](../../../apps/backend/src/dante/modules/temporal/course_plan.py) distingue vincoli permanenti, ricerca ristretta e congiunta, capacità massima per data civile e varianti su insiemi distinti di date. Il [confronto](registro.md#ricerca-piani) usa la stessa base e lo stesso limite temporale per ciascun metodo. L’anteprima settimanale in Home mantiene il proprio contratto.
 
+Per il [confronto settimanale](registro.md#vincoli-piani) `T/week_solver.py` ricostruisce anche le preparazioni e le precedenze. `T/plan_constraints.py` verifica le capacità e le transizioni fra presenze consecutive. `T/week_repair.py` confronta i fissaggi temporanei senza rimuovere le protezioni. Solo simulazione con questi nuovi dati. Il collegamento alla conferma richiede fonti operative e rilettura protetta.
+
 Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e carico. Il solver settimanale distingue ottimo, infattibilità e ricerca incompleta.
 
 **Intervento** — Conservare il nucleo deterministico nell’inviluppo verificato. Il problema completo, la prova con X fisso, il confronto di metodo e la verifica finale vanno imposti dal livello 23.
@@ -710,6 +712,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 **[Riconsegna della conferma](registro.md#ripresa-incarichi).** `T/plan_admission.py` distingue conferma interattiva e sola rilettura di una decisione. `C/move_receipt.py` condivide la presa non bloccante fra turno e recupero nel pannello privato.
 
 **[Decisione H15](registro.md#autorita-effetti).** `C/occurrence_move.py` confronta l’offerta corrente con quella persistita e ricontrolla la sessione e il primo inizio dopo la scrittura della ricevuta. `watches/worker.py` verifica il permesso di pubblicare prima e dopo l’ultima scrittura. `integrations/effects.py` separa il recupero con accesso corrente dal primo tentativo. `integrations/preparation.py` limita il ritorno condizionato alla lettura.
+
+La [finestra nativa della serie](registro.md#vincoli-piani) è parte della preparazione in `T/recurring_series_edit.py`. Un nuovo fatto o una nuova occorrenza può cambiare l’insieme da riconciliare anche con una regola invariata. In `C/week.py` il percorso Home respinge un piano che dipende da input riservati alla simulazione.
 
 [Ambiti della preferenza](registro.md#ambiti-personali) · `C/series_preference.py` compone i due ingressi. `C/presentation.py` lega la domanda di ambito alla sessione e l’anteprima alla dichiarazione. `memory/admission.py` separa le clausole. `memory/owner.py` verifica il ramo, il passo applicato, la ricorrenza e la revisione personale anche nella ripresa. `memory/targets.py` distingue le chiavi native per inventario, paginazione e proposta. `C/week.py` risale dall’occorrenza alla routine. `C/history.py` legge il risultato. Vedi anche la [prima integrazione per Activity](registro.md#preferenza-serie).
 
@@ -932,6 +936,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 **Perimetro** — `tooling/ai-evals/, apps/backend/tooling/ai_lab/, config/intelligence/lab/, tests, docs/development/test-case-registry.json`
 
 Fixture sintetiche, mock, routing, strumenti di costo, corpus e prove di confine. Qualificazione storica limitata alle rispettive versioni.
+
+Le [prove sul piano](../../../apps/backend/tests/unit/modules/intelligence/test_plan_constraints.py) confrontano i costi con l’enumerazione indipendente. Per i risultati del confronto e le [prove di accettazione delle serie](../../../apps/backend/tests/integration/database/test_occurrence_adoption.py) vedere [vincoli dei piani](registro.md#vincoli-piani).
 
 **Intervento** — Mantenere casi indipendenti e confronti ripetibili. Separare utilità, sicurezza, costo e latenza. Attestare composizione e scadenza, criteri per popolazione e decisione. Nessuna dipendenza di runtime dagli strumenti.
 
