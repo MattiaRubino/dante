@@ -5518,6 +5518,38 @@ async def test_real_residual_uses_only_adopted_method_and_stops_on_lost_exceptio
     assert all(v.end - v.active_at == 30 * MIN for v in witness.sittings)
     irrelevant = replace(selected, method_evidence=replace(method, readings=(active,)))
     assert await simulate_pair(selected, irrelevant) == result
+    # A peer may close its inventory without actually supplying its adopted terms.
+    peer = replace(
+        method.need.adoptions[0],
+        source=uuid7(),
+        edition=uuid7(),
+        decision=uuid7(),
+        required=frozenset(),
+    )
+    joined = replace(
+        method.need,
+        sources=method.need.sources | {peer.source},
+        adoptions=(*method.need.adoptions, peer),
+    )
+    empty = replace(
+        active,
+        need=joined,
+        source=replace(active.source, source=peer.source, edition=peer.edition),
+        facts=(),
+    )
+    absent = replace(
+        method, need=joined, coherent=True, readings=(replace(active, need=joined), empty)
+    )
+    blocked = replace(selected, method_evidence=absent)
+    assert await simulate_pair(blocked, blocked) is None
+    supplied = replace(
+        empty, facts=(replace(active.facts[-1], ref=uuid7(), root=uuid7(), replaces=frozenset()),)
+    )
+    complete = replace(
+        selected, method_evidence=replace(absent, readings=(supplied, replace(active, need=joined)))
+    )
+    assert await simulate_pair(complete, complete)
+    assert await simulate_pair(complete, blocked) is None
     assert await simulate_pair(unavailable, unavailable) is None
     for other in (updated, unavailable, replace(selected, method_evidence=None)):
         assert await simulate_pair(selected, other) is None
@@ -5826,3 +5858,58 @@ async def test_program_deadline_redaction_rechecks_authority_before_delivery(
         assert db.execute(
             "SELECT head_ref,revision FROM dante.chat_conversation WHERE client_ref=%s", (s.chat,)
         ).fetchone() == (head, rev)
+
+
+async def test_monthly_proof_never_publishes_an_incomplete_set_or_repeats_the_read(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from dante.context.contracts import DanteContext
+    from dante.modules.chat import session_proof
+    from dante.modules.chat.access import private_read
+    from dante.modules.intelligence.application.private_read import ReadOperation
+    from dante.modules.intelligence.contracts.context import InformationGuarantee
+    from dante.modules.intelligence.contracts.semantic_query import (
+        SemanticQueryOutcome,
+        SemanticQueryRequest,
+    )
+    from dante.modules.temporal.recorded_total import RecordedTotal, recorded_total
+
+    s = scene
+    work = uuid7()
+    reads = 0
+    original = recorded_total
+    project = session_proof._Projection.execute
+
+    async def observe(
+        db: AsyncSession, ctx: DanteContext, start: datetime, end: datetime
+    ) -> RecordedTotal | None:
+        nonlocal reads
+        reads += 1
+        return await original(db, ctx, start, end)
+
+    async def degrade(
+        self: session_proof._Projection, request: SemanticQueryRequest
+    ) -> SemanticQueryOutcome:
+        answer = await project(self, request)
+        if request.information_need.requirement == "open":
+            return replace(answer, achieved_guarantee=InformationGuarantee.BEST_EFFORT)
+        return answer
+
+    monkeypatch.setattr(session_proof, "recorded_total", observe)
+    async with (
+        s.factory.begin() as db,
+        private_read(db, s.ctx, 3600, work, ReadOperation.SESSIONS) as grant,
+    ):
+
+        async def read(ref: UUID) -> RecordedTotal | None:
+            return await session_proof.session_total(db, s.ctx, START, END, work=ref, access=grant)
+
+        assert await read(uuid7()) is None
+        assert reads == 0
+        assert await read(work) == RecordedTotal(timedelta(), 0, 0)
+        assert reads == 1
+        monkeypatch.setattr(session_proof._Projection, "execute", degrade)
+        assert await read(work) is None
+        assert reads == 2

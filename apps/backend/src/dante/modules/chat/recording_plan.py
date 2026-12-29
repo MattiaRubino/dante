@@ -26,13 +26,13 @@ from dante.modules.intelligence.application.turn_graph import (
     State,
 )
 from dante.modules.temporal.course_plan import Neighborhood, Problem, Result, repair, solve, verify
-from dante.modules.temporal.recorded_total import recorded_total
 
 from .access import private_read
 from .adaptation import Description, RecordingGrant, describe_recordings
 from .facts import month_bounds
 from .plan_method import MethodEvidence
 from .programs import ProgramMatch, ProgramRequest, resolve
+from .session_proof import session_total
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -233,12 +233,14 @@ async def recompute_month(
         ):
             return None
         left, right = month_bounds(month, grant.target.zone)
-        async with private_read(db, ctx, idle, grant.work, ReadOperation.SESSIONS):
+        async with private_read(db, ctx, idle, grant.work, ReadOperation.SESSIONS) as access:
             now = datetime.now(UTC)
             grant = _bind_method(grant, now)
             if grant is None or (original is not None and grant != original) or left >= now:
                 return None
-            total = await recorded_total(db, ctx, left, min(now, right))
+            total = await session_total(
+                db, ctx, left, min(now, right), work=grant.work, access=access
+            )
             if total is None or total.open_count:
                 return None
             active, fraction = divmod(total.active, timedelta(minutes=1))

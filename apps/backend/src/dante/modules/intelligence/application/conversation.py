@@ -247,6 +247,11 @@ _IDENTIFIER = re.compile(
 )
 
 
+def descriptive_terms(text: str) -> tuple[str, ...]:
+    """Rank the description separately from mandatory literal identifiers."""
+    return query_terms(_IDENTIFIER.sub(" ", text))
+
+
 def identifiers(text: str) -> frozenset[str]:
     return frozenset(code.lower() for code in _IDENTIFIER.findall(text))
 

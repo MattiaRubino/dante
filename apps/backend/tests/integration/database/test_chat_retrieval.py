@@ -550,3 +550,48 @@ async def test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinali
                 assert await retrieval.candidates(db, fresh, "neutral", 24)
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_exact_identifiers_rank_before_truncating_the_authorized_branch(
+    migrated_database: Any,
+) -> None:
+    from sqlalchemy import text
+
+    from dante.modules.chat.retrieval import candidates, capture
+    from dante.platform.database.runtime import create_database_runtime
+
+    owner = uuid7()
+    instance = migrated_database
+    creds = instance.connection_kwargs(instance.cluster.admin_user, instance.cluster.admin_password)
+    with psycopg.connect(**creds) as admin:
+        chat, key, ids = seed(
+            admin,
+            owner,
+            [
+                "Quarzo ZX-84",
+                "Quartz ZX-84",
+                "ZX-84 NX-93 Quartz Quarzo",
+                *["ZX-84"] * 21,
+                "Quartz Quarzo ZX-48",
+                "ZX-84-X Quarzo Quartz",
+                *["recent"] * 27,
+            ],
+        )
+        seed(admin, owner, ["Quartz ZX-84"])
+        seed(admin, uuid7(), ["Quarzo ZX-84"])
+    runtime = create_database_runtime(instance.runtime_settings())
+    try:
+        async with runtime.session_factory.begin() as db:
+            cut = await capture(db, owner, key, chat, ids[-1])
+            for mode in ("SET LOCAL enable_seqscan=off", "SET LOCAL enable_bitmapscan=off"):
+                await db.execute(text(mode))
+                for i, query in enumerate(("Quarzo zx-84", "ZX-84 quartz")):
+                    refs = await candidates(db, cut, query, 24)
+                    assert len(set(refs)) == 12
+                    assert refs[:2] == [ids[2], ids[i]]
+                    assert set(refs) <= set(ids[:24])
+                assert await candidates(db, cut, "ZX-84 NX-93", 24) == [ids[2]]
+                assert await candidates(db, cut, "ZX-84", 24) == ids[23:11:-1]
+    finally:
+        await runtime.dispose()

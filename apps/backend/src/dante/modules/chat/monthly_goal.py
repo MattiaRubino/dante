@@ -16,13 +16,13 @@ from dante.modules.intelligence.application.private_read import (
     ReadOperation,
 )
 from dante.modules.temporal.availability import Question, Window, assess
-from dante.modules.temporal.recorded_total import recorded_total
 from dante.platform.time import resolve_local_time
 
 from . import facts
 from .access import private_read
 from .availability import free_windows
 from .monthly_language import Band
+from .session_proof import session_total
 
 _MIN = timedelta(minutes=1)
 _DAY = timedelta(days=1)
@@ -218,7 +218,7 @@ async def project(
         left, right = facts.month_bounds(period, zone)
         if now <= left:
             return unavailable
-        total = await recorded_total(db, ctx, left, min(right, now))
+        total = await session_total(db, ctx, left, min(right, now), work=turn, access=access)
         if total is None:
             return unavailable
         header += facts.describe(period, zone, total, it) + "\n"

@@ -662,6 +662,8 @@ async def window(
                             facts.Question(ReadOperation.SESSIONS, month),
                             it,
                             datetime.now(UTC),
+                            work=head.turn_ref,
+                            access=grant,
                         )
     page = ChatPage(
         item=item(c, head.status),

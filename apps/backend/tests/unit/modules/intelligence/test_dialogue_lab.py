@@ -843,3 +843,93 @@ def test_retrieval_diagnostics_count_whole_groups_and_first_loss_only() -> None:
             compare_traces((good,), wrong)
     with pytest.raises(ValueError, match="duplicate"):
         diagnose((good, good))
+
+
+def test_fusion_counts_each_authorized_origin_once_and_keeps_corrections() -> None:
+    from dataclasses import replace
+    from fractions import Fraction
+    from itertools import permutations
+
+    from tooling.ai_lab.retrieval import BranchRanking, Corpus, Unit, fuse
+
+    a, b, note = (Unit(uuid7(), uuid7(), uuid7()) for _ in range(3))
+    corpus = Corpus(uuid7(), uuid7(), uuid7(), frozenset({a, b, note}))
+    dependencies = {a: frozenset({note})}
+    lexical = BranchRanking(corpus, "words", (a, a, a, a, b))
+    semantic = BranchRanking(corpus, "similarity", (b, a))
+    for batches in permutations((lexical, semantic, lexical)):
+        combined = fuse(
+            corpus,
+            batches,
+            dependencies,
+            weights={"words": 1, "similarity": 1, "absent": 2},
+            offset=2,
+        )
+        assert combined.missing == {"absent"}
+        assert combined.groups == ((a, frozenset({a, note})), (b, frozenset({b})))
+        assert combined.scores == (Fraction(7, 12),) * 2
+    assert (
+        fuse(
+            corpus,
+            (semantic, lexical),
+            dependencies,
+            weights={"words": 1, "similarity": 4},
+            offset=2,
+        ).groups[0][0]
+        == b
+    )
+    for invalid in (
+        replace(corpus, permission=uuid7()),
+        replace(corpus, version=uuid7()),
+        replace(corpus, query=uuid7()),
+    ):
+        with pytest.raises(ValueError, match="unpaired"):
+            fuse(
+                corpus,
+                (replace(lexical, corpus=invalid),),
+                dependencies,
+                weights={"words": 1},
+                offset=2,
+            )
+    for weights, offset in (({"words": -1}, 1), ({"words": 1}, 0)):
+        with pytest.raises(ValueError, match="policy"):
+            fuse(corpus, (lexical,), dependencies, weights=weights, offset=offset)
+    with pytest.raises(ValueError, match="dependency"):
+        fuse(
+            replace(corpus, allowed=frozenset({a, b})),
+            (),
+            dependencies,
+            weights={"words": 1},
+            offset=2,
+        )
+
+
+def test_embedding_batch_rejects_mismatched_metadata_or_invalid_vectors() -> None:
+    from typing import Any
+
+    from tooling.ai_lab.retrieval import measure
+
+    payload: list[dict[str, Any]] = [
+        {"index": 0, "embedding": [1, 2]},
+        {"index": 1, "embedding": [2, 1]},
+    ]
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json={"data": payload})
+
+    with httpx2.Client(
+        transport=httpx2.MockTransport(handle), base_url="http://localhost"
+    ) as client:
+        for field, value in (
+            ("embedding", [0, 0]),
+            ("embedding", [1]),
+            ("embedding", [True, 3]),
+            ("index", True),
+            ("model", "foreign"),
+            ("normalization", "foreign"),
+        ):
+            original = payload[1].copy()
+            payload[1][field] = value
+            with pytest.raises(ValueError, match="vector"):
+                measure(client, "embed", "en", corpus=(("d",), ("q",)))
+            payload[1] = original

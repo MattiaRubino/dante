@@ -229,7 +229,12 @@ class Need:
 
     def __post_init__(self) -> None:
         if (
-            not isinstance(self.predicate, Predicate)
+            not all(isinstance(v, UUID) for v in (self.ref, self.owner, self.subject))
+            or not isinstance(self.sources, frozenset)
+            or not self.sources
+            or not all(isinstance(v, UUID) for v in self.sources)
+            or not isinstance(self.predicate, Predicate)
+            or not isinstance(self.purpose, str)
             or not self.purpose.strip()
             or self.at.utcoffset() is None
             or self.known.utcoffset() is None
@@ -371,7 +376,19 @@ def resolve_facts(
     A sale challenges possession, not the historical purchase. The owner must
     attest a common cut before combining distinct sources into a closed claim.
     """
+    return _resolve(need, readings, coherent=coherent, through=through, compare_reports=False)
+
+
+def _resolve(
+    need: Need,
+    readings: tuple[Reading, ...],
+    *,
+    coherent: bool,
+    through: datetime | None,
+    compare_reports: bool,
+) -> tuple[EvidenceBundle, tuple[Fact, ...]]:
     admitted: dict[UUID, Reading] = {}
+    local_refs: dict[UUID, set[UUID]] = {}
     gaps = set()
     facts: dict[UUID, Fact] = {}
     bindings = {a.source: a for a in need.adoptions}
@@ -401,6 +418,12 @@ def resolve_facts(
         if binding and not reading.covers_adoption(binding):
             gaps.add(Gap.CHALLENGE)
             continue
+        if not isinstance(reading.facts, tuple) or not all(
+            isinstance(f, Fact) for f in reading.facts
+        ):
+            gaps.add(Gap.CHALLENGE)
+            continue
+        local = local_refs[scope.source] = set()
         for fact in reading.facts:
             if fact.recorded > need.known:
                 continue
@@ -409,6 +432,7 @@ def resolve_facts(
                     # A single valuation cannot govern both sides of a change.
                     gaps.add(Gap.CHALLENGE)
                 continue
+            local.add(fact.ref)
             if facts.setdefault(fact.ref, fact) != fact:
                 gaps.add(Gap.CONFLICT)
     if not admitted or admitted.keys() != need.sources:
@@ -422,6 +446,17 @@ def resolve_facts(
         if not fact.requires | fact.replaces <= facts.keys():
             gaps.add(Gap.CHALLENGE)
         superseded.update(fact.replaces)
+    if need.predicate in {Predicate.METHOD, Predicate.REPORTED_DEADLINE}:
+        # A complete owner report carries its own amendments. Another
+        # publisher cannot fill in a missing term or retract a peer's terms.
+        expected = MethodClause if need.predicate is Predicate.METHOD else Deadline
+        for refs in local_refs.values():
+            if not any(isinstance(facts[ref], expected) for ref in refs - superseded):
+                gaps.add(Gap.CHALLENGE)
+            for ref in refs:
+                item = facts[ref]
+                if not (item.requires | item.replaces) <= refs:
+                    gaps.add(Gap.CHALLENGE)
     if any(not a.required.isdisjoint(superseded) for a in need.adoptions):
         gaps.add(Gap.CHALLENGE)
     # Reject cycles and partial dependency chains before reducing by origin.
@@ -439,6 +474,7 @@ def resolve_facts(
         Predicate.OCCUPIED: Effect.OCCUPIED,
     }
     terms: MethodClause | None = None
+    due: date | None = None
     if need.predicate is Predicate.METHOD and (
         not need.adoptions or bindings.keys() != need.sources
     ):
@@ -452,6 +488,13 @@ def resolve_facts(
             elif terms is None:
                 terms = fact
             elif terms.limits != fact.limits:
+                gaps.add(Gap.CONFLICT)
+        if need.predicate is Predicate.REPORTED_DEADLINE and fact.effect is not Effect.CORRECTION:
+            if not isinstance(fact, Deadline):
+                gaps.add(Gap.CHALLENGE)
+            elif due is None:
+                due = fact.due
+            elif not compare_reports and fact.due != due:
                 gaps.add(Gap.CONFLICT)
         if fact.requires & superseded:
             gaps.add(Gap.CHALLENGE)
@@ -488,7 +531,7 @@ def deadline_conflict(
     """Compare reports in a single owner-authorized peer group, not their ranks."""
     if need.predicate is not Predicate.REPORTED_DEADLINE or len(need.sources) < 2:
         return None
-    bundle, live = resolve_facts(need, readings, coherent=coherent)
+    bundle, live = _resolve(need, readings, coherent=coherent, through=None, compare_reports=True)
     if not live:
         return None
     # Each source must still attest a live value. A retraction from one
@@ -503,12 +546,9 @@ def deadline_conflict(
             continue
         reports: dict[UUID, date] = {}
         by_source[key] = reports
-        local = {f.ref for f in r.facts}
         for f in r.facts:
             if f.recorded > need.known or f.effective > need.at:
                 continue
-            if not f.replaces <= local:
-                return None
             if f.ref not in refs:
                 continue
             if not isinstance(f, Deadline) or origins.setdefault(f.root, f.due) != f.due:

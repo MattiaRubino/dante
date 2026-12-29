@@ -204,8 +204,106 @@ def compare_traces(
     return diagnose(left), diagnose(right)
 
 
+@dataclass(frozen=True, order=True, slots=True)
+class Unit:
+    origin: UUID
+    version: UUID
+    passage: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class Corpus:
+    query: UUID
+    version: UUID
+    permission: UUID
+    allowed: frozenset[Unit]
+
+
+@dataclass(frozen=True, slots=True)
+class BranchRanking:
+    corpus: Corpus
+    branch: str
+    hits: tuple[Unit, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Fusion:
+    groups: tuple[tuple[Unit, frozenset[Unit]], ...]
+    scores: tuple[Fraction, ...]
+    missing: frozenset[str]
+    policy: tuple[int, int, tuple[tuple[str, int], ...]]
+
+
+def fuse(
+    corpus: Corpus,
+    batches: tuple[BranchRanking, ...],
+    dependencies: dict[Unit, frozenset[Unit]],
+    *,
+    weights: dict[str, int],
+    offset: int,
+) -> Fusion:
+    """Offline weighted reciprocal ranks. Unions precede any top-k cut.
+
+    A branch contributes the best distinct position across its variants.
+    A correction stays with its passage even if it did not appear in a list.
+    """
+    if (
+        type(offset) is not int
+        or offset < 1
+        or not weights
+        or any(type(w) is not int or w < 0 for w in weights.values())
+    ):
+        raise ValueError("invalid ranking policy")
+    for item, refs in dependencies.items():
+        if item not in corpus.allowed or not refs <= corpus.allowed:
+            raise ValueError("unavailable dependency")
+    ranks: dict[str, dict[Unit, int]] = {}
+    for batch in batches:
+        if batch.corpus != corpus or batch.branch not in weights:
+            raise ValueError("unpaired ranking")
+        best = ranks.setdefault(batch.branch, {})
+        for i, item in enumerate(dict.fromkeys(batch.hits), 1):
+            if item not in corpus.allowed:
+                raise ValueError("foreign item")
+            best[item] = min(best.get(item, i), i)
+    scores: dict[Unit, Fraction] = {}
+    for branch, positions in ranks.items():
+        if weights[branch]:
+            for item, position in positions.items():
+                scores[item] = scores.get(item, Fraction()) + Fraction(
+                    weights[branch], offset + position
+                )
+    groups = []
+    for item in sorted(scores, key=lambda u: (-scores[u], u)):
+        closed = {item}
+        pending = [item]
+        while pending:
+            for child in dependencies.get(pending.pop(), frozenset()):
+                if child not in closed:
+                    pending.append(child)
+                    closed.add(child)
+        groups.append((item, frozenset(closed)))
+    return Fusion(
+        tuple(groups),
+        tuple(scores[item] for item, _ in groups),
+        frozenset(weights.keys() - ranks.keys()),
+        (1, offset, tuple(sorted(weights.items()))),
+    )
+
+
+def _normalize(vector: list[float]) -> list[float]:
+    if not isinstance(vector, list) or any(
+        type(v) not in (int, float) or not math.isfinite(v) for v in vector
+    ):
+        raise ValueError("invalid vector")
+    norm = math.hypot(*vector)
+    if not norm or not math.isfinite(norm):
+        raise ValueError("invalid vector norm")
+    return [v / norm for v in vector]
+
+
 def cosine(x: list[float], y: list[float]) -> float:
-    return sum(a * b for a, b in zip(x, y, strict=True)) / (math.hypot(*x) * math.hypot(*y))
+    return math.sumprod(_normalize(x), _normalize(y))
 
 
 def rank(scores: list[float], index: int) -> dict[str, float]:
@@ -257,11 +355,23 @@ def measure(
             .raise_for_status()
             .json()
         )
-        ordered = sorted(response["data"], key=lambda r: r["index"])
+        data = response["data"]
+        normalization = response.get("normalization")
+        if response.get("model", model) != model or any(
+            type(row.get("index")) is not int
+            or row.get("model", model) != model
+            or row.get("normalization", normalization) != normalization
+            for row in data
+        ):
+            raise ValueError("incompatible vector metadata")
+        ordered = sorted(data, key=lambda r: r["index"])
         if [item["index"] for item in ordered] != list(range(len(docs) + len(queries))):
             raise ValueError("missing vector")
-        vectors = [item["embedding"] for item in ordered]
-        matrix = [[cosine(x, y) for y in vectors[: len(docs)]] for x in vectors[len(docs) :]]
+        vectors = [_normalize(item["embedding"]) for item in ordered]
+        if len({len(v) for v in vectors}) != 1:
+            raise ValueError("incompatible vector dimensions")
+        documents = vectors[: len(docs)]
+        matrix = [[math.sumprod(x, y) for y in documents] for x in vectors[len(docs) :]]
     return [rank(scores, i) for i, scores in enumerate(matrix)]
 
 

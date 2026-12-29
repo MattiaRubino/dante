@@ -8,7 +8,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.application.conversation import identifiers, query_terms
+from dante.modules.intelligence.application.conversation import (
+    descriptive_terms,
+    identifiers,
+    query_terms,
+)
 from dante.modules.memory.evidence import Checkpoint, rebuild, verify_quarantine
 from dante.modules.memory.owner import MemoryConflictError
 from dante.modules.search.application import SearchApplication, SearchFamilyRegistry
@@ -96,7 +100,10 @@ _CODES = text(
    AND t.read_zone IS NULL AND t.timeline_action IS NULL
    AND (SELECT value FROM stamp) = :expected
    AND regexp_split_to_array(lower(t.question || ' ' || t.answer),'[^a-z0-9_-]+') @> CAST(:codes AS text[])
- ORDER BY c.depth,t.turn_ref LIMIT :hits
+ ORDER BY CASE WHEN CAST(:terms AS text) = '' THEN 0
+   ELSE ts_rank(to_tsvector('pg_catalog.simple'::regconfig,t.question || ' ' || t.answer),
+                to_tsquery('pg_catalog.simple'::regconfig,:terms)) END DESC,
+   c.depth,t.turn_ref LIMIT :hits
 """
 )
 _LEXICAL = text(
@@ -181,6 +188,31 @@ async def _verify_restored_quotes(db: AsyncSession, cut: BranchCut) -> None:
         await rows.close()
 
 
+_GENERATION = text("""
+    SELECT i.indexrelid, c.relfilenode, pg_get_indexdef(i.indexrelid)
+      FROM pg_catalog.pg_index i
+      JOIN pg_catalog.pg_class c ON c.oid=i.indexrelid
+      JOIN pg_catalog.pg_am a ON a.oid=c.relam
+     WHERE i.indexrelid=to_regclass('dante.ix_chat_dialogue_lexical')
+       AND i.indrelid='dante.chat_turn'::regclass
+       AND i.indisvalid AND i.indisready AND i.indislive
+       AND a.amname='gin' AND i.indnkeyatts=1 AND i.indpred IS NOT NULL
+       AND pg_get_indexdef(i.indexrelid,1,true) =
+           $$to_tsvector('simple'::regconfig, (question || ' '::text) || answer)$$
+       AND pg_get_expr(i.indpred,i.indrelid,true) =
+           $$status = 'completed'::text AND model <> 'boundary'::text AND read_zone IS NULL AND timeline_action IS NULL$$
+""")
+
+
+async def _generation(db: AsyncSession) -> tuple[int, int, str]:
+    # Only in quarantine. A nonconcurrent rebuild can retain the OID while
+    # changing the file. Neither value is a durable authorization token.
+    row = (await db.execute(_GENERATION)).one_or_none()
+    if not row:
+        raise MemoryConflictError
+    return row[0], row[1], row[2]
+
+
 async def verify_restored_branch(
     factory: async_sessionmaker[AsyncSession],
     ctx: DanteContext,
@@ -201,6 +233,7 @@ async def verify_restored_branch(
         raise MemoryConflictError
     async with factory.begin() as db:
         cut = await recover_cut(db, ctx, client, independent=independent)
+        generation = await _generation(db)
     try:
         accepted = await attest(epoch, client, independent)
     except OSError:
@@ -212,7 +245,7 @@ async def verify_restored_branch(
     # A change in another conversation can withdraw a source of this one.
     async with factory.begin() as db:
         await verify_quarantine(db, ctx, independent)
-        if not await cut.current(db, cut.chat):
+        if not await cut.current(db, cut.chat) or generation != await _generation(db):
             raise MemoryConflictError
     return cut
 
@@ -316,7 +349,7 @@ class _PrivateReader:
         codes = identifiers(request.query)
         if len(codes) > 10:
             raise problem("length", 422)
-        terms = " | ".join(query_terms(request.query))
+        terms = " | ".join((descriptive_terms if codes else query_terms)(request.query))
         args = {
             **self.cut.params,
             "expected": self.cut.version,

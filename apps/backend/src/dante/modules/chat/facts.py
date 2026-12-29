@@ -4,17 +4,19 @@ import re
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.application.private_read import ReadOperation
+from dante.modules.intelligence.application.private_read import ReadDecision, ReadOperation
 from dante.modules.temporal.availability_guard import lock_roots
-from dante.modules.temporal.recorded_total import RecordedTotal, recorded_total
+from dante.modules.temporal.recorded_total import RecordedTotal
 from dante.platform.time import classify_local_time, local_day_utc_bounds
 from dante.platform.titles import title_key
 
+from .session_proof import session_total
 from .temporal_gateway import placement
 from .timeline_checks import window
 
@@ -161,7 +163,16 @@ def month_bounds(month: date, zone: str) -> tuple[datetime, datetime]:
     return local_day_utc_bounds(month, zone)[0], local_day_utc_bounds(following, zone)[0]
 
 
-async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now: datetime) -> str:
+async def answer(
+    db: AsyncSession,
+    ctx: DanteContext,
+    q: Question,
+    it: bool,
+    now: datetime,
+    *,
+    work: UUID,
+    access: ReadDecision,
+) -> str:
     zone = ctx.effective_zone_id
     if q.historical:
         return (
@@ -177,7 +188,7 @@ async def answer(db: AsyncSession, ctx: DanteContext, q: Question, it: bool, now
         left, right = month_bounds(q.day, zone)
         if left >= now:
             return "Il periodo non è ancora iniziato." if it else "That period has not started."
-        total = await recorded_total(db, ctx, left, min(right, now))
+        total = await session_total(db, ctx, left, min(right, now), work=work, access=access)
         if total is None:
             return (
                 "Non posso verificare tutto il periodo."

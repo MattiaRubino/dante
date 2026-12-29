@@ -1,4 +1,4 @@
-"""Private memory on disposable PostgreSQL. Only seeding uses the administrator."""
+"""Private memory on disposable PostgreSQL. Administrator for seeding and isolated database maintenance only."""
 
 import asyncio
 from collections.abc import AsyncIterator, Iterator
@@ -13784,3 +13784,57 @@ async def test_fronted_modifiers_follow_only_the_live_parent_in_a_mixed_turn(
     restored = await view(s, at=datetime.now(UTC))
     assert restored.entries == before.entries
     assert not restored.declarations or not restored.declarations.items
+
+
+async def test_quarantined_branch_requires_stable_search_generation(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import psycopg
+    from sqlalchemy import text as statement
+
+    from dante.modules.chat.retrieval import candidates, verify_restored_branch
+
+    s = scene
+    client = uuid7()
+    scripted_replies(monkeypatch, "Materiale basaltico adatto.")
+    query = ChatSend(id=client, request=uuid7(), question="Scrivi un esempio con un materiale.")
+    async with s.factory.begin() as db:
+        reply, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+        assert job
+        assert reply.turn
+        tip = reply.turn
+    await complete(s.factory, job)
+    trusted = await _original_checkpoint(s)
+    async with _physical_copy(s) as replica:
+        async with replica.session_factory.begin() as db:
+            name = await db.scalar(statement("SELECT current_database()"))
+        assert name
+        assert name.startswith("dante_test_")
+        assert name != s.db.name
+        source = s.db
+        admin = source.connection_kwargs(source.cluster.admin_user, source.cluster.admin_password)
+        admin["dbname"] = name
+        rotate = True
+
+        async def attest(epoch: int, branch: UUID, expected: Checkpoint) -> bool:
+            assert (epoch, branch, expected) == (7, client, trusted)
+            if rotate:
+                with psycopg.connect(**admin, autocommit=True) as conn:
+                    conn.execute("SET statement_timeout='15s'")
+                    conn.execute("REINDEX INDEX CONCURRENTLY dante.ix_chat_dialogue_lexical")
+            return trusted == await _original_checkpoint(s)
+
+        async def check() -> UUID:
+            cut = await verify_restored_branch(
+                replica.session_factory, s.ctx, client, independent=trusted, epoch=7, attest=attest
+            )
+            for mode in ("SET LOCAL enable_seqscan=off", "SET LOCAL enable_bitmapscan=off"):
+                async with replica.session_factory.begin() as db:
+                    await db.execute(statement(mode))
+                    assert await candidates(db, cut, "basaltico", 0) == [tip]
+            return cut.tip
+
+        with pytest.raises(MemoryConflictError):
+            await check()
+        rotate = False
+        assert await check() == tip

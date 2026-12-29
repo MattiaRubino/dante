@@ -2083,3 +2083,77 @@ async def test_protected_recurring_event_does_not_absorb_a_routine_with_the_same
                 assert "skipped" not in row.answer
                 if subject == "Atelier":
                     assert "Which series" in row.answer
+
+
+async def test_operator_view_cannot_consume_proposal_or_obtain_owners_receipt(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Supply the whole owner view at the command boundary, bypassing only discovery."""
+    from tests.integration.database.chat_delivery_support import clients
+
+    s = scene
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    await seed(s)
+    proposal = confirmation(s, f"Sposta solo Inglese del {DAY} alle 11:30")
+    async with s.factory.begin() as db:
+        preview, job = await admit(db, s.ctx.principal, proposal, 3600, identity=s.ctx)
+        assert not job
+        assert preview.turn
+    decision = ChatSend(
+        id=s.chat, parent=preview.turn, head=preview.turn, request=uuid7(), question="Confermo"
+    )
+    async with s.factory.begin() as db:
+        parent = await db.get(ChatTurnRow, preview.turn)
+        assert parent
+        assert parent.timeline_action
+        chat = await db.get(ChatConversationRow, parent.chat_ref)
+        assert chat
+        basis = resolve(chat.chat_ref, chat.revision, uuid7(), Operation.ACCEPT, decision, parent)
+        assert basis.permits(Operation.ACCEPT, parent)
+        original = move.Offer.model_validate_json(parent.timeline_action)
+        assert original.actor == s.ctx.self_person_ref
+        assert original.owner == s.ctx.principal.account_ref
+        assert original.revision == basis.revision
+        before = await personal_day(db, s.ctx, DAY)
+        db.expunge(parent)
+
+    async with owner_scene(s.db, monkeypatch) as operator:
+        assert operator.ctx.self_person_ref != original.actor
+        async with operator.factory.begin() as db:
+            with pytest.raises(ProtectedPlanError):
+                await confirm_instance(db, operator.ctx, decision, parent, basis, 3600)
+            assert not await db.scalar(select(PlanMoveReceiptRow))
+            assert not await db.scalar(
+                select(ChatTurnRow).where(ChatTurnRow.request_ref == decision.request)
+            )
+        async with clients(operator) as (client, _):
+
+            async def denied(route: str, body: dict[str, Any]) -> None:
+                copied = await client.post("chat/" + route, json=body)
+                absent = await client.post("chat/" + route, json=dict(body, id=str(uuid7())))
+                assert copied.status_code == absent.status_code == 404
+                assert copied.json()["code"] == absent.json()["code"]
+                assert str(preview.turn) not in copied.text
+                assert "11:30" not in copied.text
+
+            await denied("send", decision.model_dump(mode="json"))
+            await denied("outcome", {"id": str(s.chat), "request": str(proposal.request)})
+            async with s.factory.begin() as db:
+                assert await personal_day(db, s.ctx, DAY) == before
+            async with s.factory.begin() as db:
+                success, worker = await admit(db, s.ctx.principal, decision, 3600, identity=s.ctx)
+                assert not worker
+                assert success.turn
+                assert success.timeline_changed
+            await denied(
+                "outcome",
+                {"id": str(s.chat), "request": str(decision.request), "include_current": True},
+            )
+            async with operator.factory.begin() as db:
+                assert (
+                    await receipt.lookup(db, operator.ctx, success.turn, original.model_dump_json())
+                    is None
+                )
+                assert await receipt.unread(db, operator.ctx, 3600) == 0
+                assert len((await db.scalars(select(PlanMoveReceiptRow))).all()) == 1

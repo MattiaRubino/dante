@@ -740,3 +740,78 @@ def test_equal_authority_deadlines_need_disjoint_current_evidence() -> None:
         assert assess(x, bad) is None
     with pytest.raises(ValueError, match="unscoped_deadline"):
         replace(right, due=NOW.replace(tzinfo=None))
+
+
+@pytest.mark.parametrize("predicate", [Predicate.METHOD, Predicate.REPORTED_DEADLINE])
+def test_one_authority_cannot_supply_or_rewrite_another_authoritys_terms(
+    predicate: Predicate,
+) -> None:
+    from dante.modules.intelligence.application.evidence import (
+        Adoption,
+        Deadline,
+        MethodClause,
+        resolve_facts,
+    )
+
+    a, b = uuid7(), uuid7()
+    adoption = tuple(Adoption(key, uuid7(), uuid7(), NOW, None, NOW) for key in (a, b))
+    need = replace(scope().need, sources=frozenset({a, b}), predicate=predicate, adoptions=adoption)
+
+    def reading(i: int, *items: Fact) -> Reading:
+        owner = adoption[i]
+        return Reading(
+            need,
+            SourceSlice(
+                owner.source,
+                b"closed",
+                Guarantee.EXACT,
+                Guarantee.EXACT,
+                True,
+                edition=owner.edition,
+            ),
+            items,
+        )
+
+    left: Fact
+    conflicting: Fact
+    if predicate is Predicate.METHOD:
+        method = MethodClause(
+            uuid7(), uuid7(), Effect.METHOD, NOW, NOW, minimum=20, maximum=60, preparation=5
+        )
+        left = method
+        conflicting = replace(method, ref=uuid7(), root=uuid7(), maximum=50)
+    else:
+        deadline = Deadline(uuid7(), uuid7(), Effect.REPORTED_DEADLINE, NOW, NOW, due=NOW + DAY)
+        left = deadline
+        conflicting = replace(deadline, ref=uuid7(), root=uuid7(), due=NOW + 2 * DAY)
+    same = replace(left, ref=uuid7(), root=uuid7())
+    for second in (
+        reading(1),
+        reading(1, conflicting),
+        reading(1, replace(same, replaces=frozenset({left.ref}))),
+        reading(1, replace(same, requires=frozenset({left.ref}))),
+    ):
+        for pair in ((reading(0, left), second), (second, reading(0, left))):
+            bundle, terms = resolve_facts(need, pair, coherent=True)
+            assert not terms
+            assert not bundle.complete
+            assert not bundle.support
+    assert len(resolve_facts(need, (reading(0, left), reading(1, same)), coherent=True)[1]) == 2
+
+
+def test_unresolved_challenges_block_examples_and_reject_mutable_scope() -> None:
+    from dante.modules.intelligence.application.evidence import resolve_facts
+
+    s = scope()
+    stable = SourceSlice(s.collection, b"cut", Guarantee.EXACT, Guarantee.EXACT, True)
+    base = fact()
+    for gap in (Gap.CYCLE, Gap.CONFLICT, Gap.STALE, Gap.CHALLENGE):
+        second = replace(stable, gaps=frozenset({gap}))
+        bundle, live = resolve_facts(s.need, (Reading(s.need, second, (base,)),))
+        assert not bundle.support
+        assert not live
+        assert bundle.count() is None
+    with pytest.raises(ValueError, match="unscoped"):
+        replace(s.need, sources=set(s.need.sources))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="unscoped"):
+        replace(s.need, sources=frozenset())

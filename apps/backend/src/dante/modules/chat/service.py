@@ -1300,7 +1300,7 @@ async def admit(
                         )
                         goal = goal.model_copy(update={"pending": projected.prompt})
         elif fact:
-            async with private_read(db, view, idle, turn, fact.operation):
+            async with private_read(db, view, idle, turn, fact.operation) as access:
                 if fact.selection and offered_times:
                     if not parent or parent.turn_ref != c.head_ref:
                         raise problem("conflict")
@@ -1332,7 +1332,11 @@ async def admit(
                     recorded_month = fact.day
                     reply = Reply(activity_time.unavailable(q.language == "it"))
                 else:
-                    reply = Reply(await facts.answer(db, view, fact, q.language == "it", now))
+                    reply = Reply(
+                        await facts.answer(
+                            db, view, fact, q.language == "it", now, work=turn, access=access
+                        )
+                    )
         elif reading:
             if parent and parent.timeline_day:
                 kind = reading.kind
