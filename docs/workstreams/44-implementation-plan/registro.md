@@ -1201,6 +1201,8 @@ Otto chiamate, costo stimato complessivo 0,0012698 USD incluso il tentativo scar
 
 **Prima dei guasti su 73b1cb5e1.** Esercitare la perdita del riscontro del commit con chiusura del collegamento reale ai due lati del commit. Una sola ricerca della ricevuta sul primario, nessuna nuova ammissione automatica. Incrociare conferma di Home e avviso facoltativo, richiesta diretta, proposta e accettazione di Plan. Se il primo tentativo non si è concluso verificare separatamente il reinvio esplicito.
 
+**Prima delle prove web su ad242c90a.** AC15-14 e AC16-13. Per richieste dirette e con conferma confrontare riferimenti di Schedule, proposta, stato precedente e stato risultante, anche su replay. Una risposta incoerente non autorizza il messaggio di successo o l’aggiornamento delle viste. Se cambia la revisione del piano non riutilizzare i comandi relativi alla precedente. Nessuna modifica di testi, comandi o collocazione.
+
 <a id="regia-garanzie"></a>
 
 ### Blocco A · requisiti e consegna al modello

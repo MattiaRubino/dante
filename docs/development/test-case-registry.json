@@ -4597,6 +4597,14 @@
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
     {
+      "path": "apps/web/src/features/temporal/remote-plan-admission-data-source.test.ts",
+      "suite": "web-unit-component",
+      "contract_id": "AI-PLANNING",
+      "purpose": "Exercise request and confirmation with the real web data source, independent invalidation observers and synthetic HTTP replies.",
+      "invariant": "Pending proposals never invalidate planning. A committed result must match the reviewed schedule, phase, proposal and a new placement before either view refreshes.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/web/src/features/temporal/remote-plan-dependency-data-source.test.ts",
       "suite": "web-unit-component",
       "contract_id": "P-OTHER",

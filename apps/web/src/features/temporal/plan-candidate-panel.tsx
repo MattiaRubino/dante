@@ -160,19 +160,14 @@ export function PlanCandidatePanel({
   };
   const submit = (confirmation: boolean) => {
     if (pending || result === null || selected === null) return;
-    if (confirmation && admission?.proposalRef === null) return;
+    const proposal =
+      admission?.kind === 'pending_confirmation' ? admission.proposalRef : null;
+    if (confirmation ? !proposal : admission !== null) return;
     setPending(true);
     setError(null);
-    const action =
-      confirmation && admission?.proposalRef
-        ? admissionSource.confirm(
-            plan,
-            stepRef,
-            result,
-            selected,
-            admission.proposalRef,
-          )
-        : admissionSource.request(plan, stepRef, result, selected);
+    const action = proposal
+      ? admissionSource.confirm(plan, stepRef, result, selected, proposal)
+      : admissionSource.request(plan, stepRef, result, selected);
     void action
       .then(async (value) => {
         setAdmission(value);
@@ -298,7 +293,8 @@ export function PlanCandidatePanel({
                   {item.softViolations > 0
                     ? ` · ${item.softViolations} vincoli soft non soddisfatti`
                     : ''}
-                  {result.policyStateRef !== null &&
+                  {result.basisStatus === 'supported' &&
+                  result.policyStateRef !== null &&
                   result.movementPolicyStatus === 'automatic' &&
                   result.solverStatus === 'OPTIMAL' ? (
                     <button
