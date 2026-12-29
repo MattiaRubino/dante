@@ -12933,3 +12933,45 @@ async def test_restored_branch_requires_fresh_decision_after_local_commit(scene:
                 epoch=3,
                 attest=decide,
             )
+
+
+@pytest.mark.parametrize("with_preference", [False, True])
+async def test_independent_clock_revisions_persist_only_final_values_and_one_receipt(
+    scene: Scenario, with_preference: bool
+) -> None:
+    s = scene
+    chat = uuid7()
+    activity(s, "Chitarra")
+    question = (
+        "In ufficio pranzo alle 12. Anzi alle 13. Per Chitarra preferisco 32 minuti la sera. A casa mi sveglio alle 7, anzi alle 8"
+        if with_preference
+        else "A casa mi sveglio alle 7. In ufficio pranzo alle 12. Mi correggo: in ufficio pranzo alle 13. Anzi a casa mi sveglio alle 8"
+    )
+    q = ChatSend(id=chat, request=uuid7(), question=question)
+    before = await view(s)
+    for _ in range(2):
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+            assert job is None
+            assert result.turn
+            assert not result.timeline_changed
+            tip = result.turn
+        after = await view(s, at=datetime.now(UTC))
+        assert after.generation == before.generation + 1
+        assert after.declarations
+        assert {(d.habit, d.condition, d.minute) for d in after.declarations.items} == {
+            ("wake", "home", 480),
+            ("lunch", "office", 780),
+        }
+        assert bool(after.entries) == with_preference
+        with s.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*),count(DISTINCT revision) FROM dante.memory_habit_origin WHERE turn_ref=%s",
+                (tip,),
+            ).fetchone() == (2, 1)
+    await _edit_lunch(s, 805)
+    await _save_time(s, "Anzi, non salvare questo", chat, tip)
+    end = await view(s, at=datetime.now(UTC))
+    assert not end.entries
+    assert end.declarations
+    assert [(d.condition, d.minute) for d in end.declarations.items] == [("office", 805)]

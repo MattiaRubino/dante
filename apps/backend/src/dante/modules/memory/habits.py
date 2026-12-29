@@ -133,7 +133,12 @@ class Bundle:
     items: tuple[Clause, ...]
     values: tuple[Statement, ...]
     conflict: bool
-    correction: Correction | None = None
+    corrections: tuple[Correction, ...] = ()
+
+    @property
+    def correction(self) -> Correction | None:
+        """A single link only when there is exactly one correction."""
+        return self.corrections[0] if len(self.corrections) == 1 else None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -149,7 +154,6 @@ def _shift(values: Bundle, offset: int) -> Bundle:
     def shifted(parts: tuple[language.Part, ...]) -> tuple[language.Part, ...]:
         return tuple(replace(p, start=p.start + offset, end=p.end + offset) for p in parts)
 
-    change = values.correction
     return replace(
         values,
         items=tuple(
@@ -158,7 +162,9 @@ def _shift(values: Bundle, offset: int) -> Bundle:
             )
             for item in values.items
         ),
-        correction=replace(change, parts=shifted(change.parts)) if change else None,
+        corrections=tuple(
+            replace(change, parts=shifted(change.parts)) for change in values.corrections
+        ),
     )
 
 
@@ -175,7 +181,7 @@ def combined(text: str) -> Combined | None:
         if found:
             return None
         found = Combined(_shift(times, start), pref)
-    for pref in interior_preference(text, lambda prefix: _statements(prefix) is not None):
+    for pref in interior_preference(text, lambda prefix: bundle(prefix) is not None):
         if not pref.trailing:
             continue
         # Each side must stand alone. Preserve the original offsets when
@@ -185,33 +191,31 @@ def combined(text: str) -> Combined | None:
             continue
         if found:
             return None
-        prefix = _statements(text[: pref.remainder[1]])
+        prefix = bundle(text[: pref.remainder[1]])
         if not prefix:
             continue
         suffix = _shift(suffix, pref.trailing[0])
         items = (*prefix.items, *suffix.items)
-        if suffix.correction:
-            # The right-hand correction must have a unique antecedent
-            # even when the other side mentions the same habit.
-            index = len(prefix.items) + suffix.correction.antecedent
-            subject = items[index].value
-            if any(
-                (p.value.habit, p.value.condition) == (subject.habit, subject.condition)
-                for p in prefix.items
-            ):
-                return None
-            revised = next(
-                v
-                for v in suffix.values
-                if (v.habit, v.condition) == (subject.habit, subject.condition)
-            )
-            corrected = list(items)
-            corrected[index] = replace(items[index], value=revised)
-            merged = replace(
-                _group(corrected),
-                items=items,
-                correction=replace(suffix.correction, antecedent=index),
-            )
+        changes = prefix.corrections + tuple(
+            replace(change, antecedent=change.antecedent + len(prefix.items))
+            for change in suffix.corrections
+        )
+        if prefix.conflict or suffix.conflict:
+            merged = Bundle(items, (), True)
+        elif changes:
+            # The preference is a scope boundary. Never guess which side
+            # was corrected when the same subject occurs on both sides.
+            revised = list(items)
+            seen = _positions(items)
+            values = {(v.habit, v.condition): v for v in (*prefix.values, *suffix.values)}
+            for change in changes:
+                idx = change.antecedent
+                subject = items[idx].value
+                key = (subject.habit, subject.condition)
+                if seen[key] != idx:
+                    return None
+                revised[idx] = replace(items[idx], value=values[key])
+            merged = replace(_group(revised), items=items, corrections=changes)
         else:
             merged = _group(list(items))
         found = Combined(merged, pref)
@@ -245,56 +249,76 @@ def _fits_daily(daily: str | None, minute: int) -> bool:
     return daily not in {"ogni sera", "every evening"} or minute >= 1080
 
 
+def _positions(items: tuple[Clause, ...]) -> dict[tuple[Habit, Situation], int | None]:
+    """Ambiguity is retained even if identical values collapse for storage."""
+    positions: dict[tuple[Habit, Situation], int | None] = {}
+    for idx, item in enumerate(items):
+        key = item.value.habit, item.value.condition
+        positions[key] = None if key in positions else idx
+    return positions
+
+
 def bundle(text: str) -> Bundle | None:
-    """Bind one explicit revision to its source, never to the nearest clock."""
+    """Bind each revision to a distinct original, independent of order."""
     if "?" in text:
         return None
-    cue = _CORRECTION.search(text)
-    if not cue:
+    cues = list(_CORRECTION.finditer(text))
+    if not cues:
         return _statements(text)
-    if _CORRECTION.search(text, cue.end()):
+    original = _statements(text[: cues[0].start()].rstrip(" \t,;"))
+    if not original or original.conflict or len(cues) > len(original.items):
         return None
-    original = _statements(text[: cue.start()].rstrip(" \t,;"))
-    if not original or original.conflict:
-        return None
-    start, end = cue.end(), len(text.rstrip(" .!\t\r\n"))
-    clock = _LANGUAGE.clock_only(text, start, end)
-    parts: tuple[language.Part, ...]
-    minute: int | None = None
-    if clock:
-        if len(original.items) != 1:
-            return Bundle(original.items, (), True)
-        index = 0
-        parts = (language.Part("clock", start, end),)
-    else:
-        stated = _clause(text, start, end)
-        if not stated:
+    positions = _positions(original.items)
+    changes: dict[int, Correction] = {}
+    revised = list(original.items)
+    for position, cue in enumerate(cues):
+        boundary = cues[position + 1].start() if position + 1 < len(cues) else len(text)
+        start = cue.end()
+        end = boundary
+        separators = " .!\t\r\n,;" if position + 1 < len(cues) else " .!\t\r\n"
+        while end > start and text[end - 1] in separators:
+            end -= 1
+        if start >= end:
             return None
-        matches = [
-            i
-            for i, item in enumerate(original.items)
-            if (item.value.habit, item.value.condition, item.value.variable_home)
-            == (stated.value.habit, stated.value.condition, stated.value.variable_home)
-        ]
-        if len(matches) != 1:
+        clock = _LANGUAGE.clock_only(text, start, end)
+        minute: int | None
+        parts: tuple[language.Part, ...]
+        if clock:
+            if len(original.items) != 1:
+                return Bundle(original.items, (), True) if len(cues) == 1 else None
+            idx = 0
+            parts = (language.Part("clock", start, end),)
+            minute = None
+        else:
+            stated = _clause(text, start, end)
+            if not stated:
+                return None
+            index = positions.get((stated.value.habit, stated.value.condition))
+            if index is None or index in changes:
+                return None
+            idx = index
+            if original.items[idx].value.variable_home != stated.value.variable_home:
+                return None
+            parts = stated.parts
+            minute = stated.value.minute
+        target = original.items[idx]
+        reading = _LANGUAGE.read(text, target.start, target.end)
+        if not reading:
             return None
-        index, parts, minute = matches[0], stated.parts, stated.value.minute
-    target = original.items[index]
-    reading = _LANGUAGE.read(text, target.start, target.end)
-    if not reading:
-        return None
-    if clock:
-        minute = language.civil_time(
-            clock,
-            english=_english(reading.tokens["verb"]),
-            allow_bare=target.value.condition in {"home", "office"}
-            and target.value.habit == "lunch",
+        if clock:
+            minute = language.civil_time(
+                clock,
+                english=_english(reading.tokens["verb"]),
+                allow_bare=target.value.condition in {"home", "office"}
+                and target.value.habit == "lunch",
+            )
+        if minute is None or not _fits_daily(reading.tokens.get("daily"), minute):
+            return None
+        changes[idx] = Correction(
+            idx, (language.Part("revision", cue.start(), cue.end("cue")), *parts)
         )
-    if minute is None or not _fits_daily(reading.tokens.get("daily"), minute):
-        return None
-    revision = Correction(index, (language.Part("revision", cue.start(), cue.end("cue")), *parts))
-    values = tuple(replace(v, minute=minute) if v == target.value else v for v in original.values)
-    return Bundle(original.items, values, False, revision)
+        revised[idx] = replace(target, value=replace(target.value, minute=minute))
+    return replace(_group(revised), items=original.items, corrections=tuple(changes.values()))
 
 
 def _statements(text: str) -> Bundle | None:

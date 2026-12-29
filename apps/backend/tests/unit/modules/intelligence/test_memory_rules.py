@@ -2848,3 +2848,90 @@ def test_preference_and_habit_corrections_never_share_an_antecedent(reverse: boo
     for field in pair.preference.anchors:
         assert message[field.start : field.start + len(field.literal)] == field.literal
     assert not habits.combined(message.replace("Mi correggo, la mattina", "Mi correggo, 15 minuti"))
+
+
+@pytest.mark.parametrize(
+    ("clauses", "fixes", "pref"),
+    [
+        (
+            ("A casa pranzo alle 12", "In ufficio pranzo alle 13", "Ogni domenica ceno alle 19"),
+            (
+                "Anzi, a casa pranzo alle 12:15",
+                "Mi correggo: in ufficio pranzo alle 13:15",
+                "Rettifica, ogni domenica ceno alle 19:15",
+            ),
+            "Per Carta e Penna preferisco 47 minuti",
+        ),
+        (
+            (
+                "At home I have lunch at noon",
+                "At the office I have lunch at 1 pm",
+                "Every Sunday I eat dinner at 7 pm",
+            ),
+            (
+                "Actually, at home I have lunch at 12:15 pm",
+                "I mean at the office I have lunch at 1:15 pm",
+                "Correction: every Sunday I eat dinner at 7:15 pm",
+            ),
+            "For Paper and Pens I prefer 47 minutes",
+        ),
+    ],
+)
+def test_independent_clock_links_are_stable_across_order_and_family(
+    clauses: tuple[str, ...], fixes: tuple[str, ...], pref: str
+) -> None:
+    from itertools import permutations
+
+    for order in permutations(range(3)):
+        for edit in permutations(range(3)):
+            group = ". ".join([*(clauses[i] for i in order), *(fixes[i] for i in edit)])
+            for raw in (group, pref + ". " + group, group + ". " + pref):
+                if raw == group:
+                    result = habits.bundle(raw)
+                else:
+                    joint = habits.combined(raw)
+                    assert joint, raw
+                    assert raw[slice(*joint.preference.span)] == pref
+                    result = joint.times
+                assert result, raw
+                assert not result.conflict
+                assert {x.condition: x.minute for x in result.values} == {
+                    "office": 795,
+                    "home": 735,
+                    "sunday": 1155,
+                }
+                assert len(result.corrections) == 3
+                for correction, idx in zip(result.corrections, edit, strict=True):
+                    source = result.items[correction.antecedent]
+                    assert raw[source.start : source.end] == clauses[idx]
+                    parts = correction.parts
+                    assert raw[parts[0].start : parts[-1].end] == fixes[idx]
+                    assert source.value.minute == (720, 780, 1140)[idx]
+
+
+def test_independent_clock_corrections_never_cross_a_preference_or_duplicate_subject() -> None:
+    pref = "Per Vetro preferisco 30 minuti"
+    left = "A casa pranzo alle 13, anzi alle 14"
+    right = "Ogni domenica mi alzo alle 7, anzi alle 8"
+    raw = ". ".join((left, pref, right))
+    joint = habits.combined(raw)
+    assert joint
+    assert [v.minute for v in joint.times.values] == [840, 480]
+    assert [x.antecedent for x in joint.times.corrections] == [0, 1]
+    assert [raw[x.parts[1].start : x.parts[1].end] for x in joint.times.corrections] == [
+        "alle 14",
+        "alle 8",
+    ]
+    assert not habits.combined(". ".join((left, pref, left)))
+    base = "In ufficio pranzo alle 12. Ogni sera ceno alle 20. Anzi in ufficio pranzo alle 13. "
+    for tail in (
+        "Anzi alle 19",
+        "Mi correggo, ogni sera ceno alle 8",
+        "Anzi mia madre cena alle 20",
+        "Rettifica: in ufficio pranzo alle 14",
+        "Anzi a casa pranzo alle 14",
+        "Anzi ogni sera ceno alle 21 se posso",
+        "Anzi ogni sera ceno alle 21. Non salvare",
+    ):
+        parsed = habits.bundle(base + tail)
+        assert not parsed or not parsed.values, tail
