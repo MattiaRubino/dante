@@ -745,6 +745,7 @@ async def admit(
         route = "silent"
         personal_request = series = pair = None
     total = None
+    prior_quantity = quantity_basis = quantity_reply = None
     if (
         route == "dialogue"
         and intake
@@ -759,6 +760,24 @@ async def admit(
         total = quantity_reports.total_request(intake, day)
         if total:
             route = "objective_total"
+        elif (
+            existing
+            and q.parent
+            and existing.head_ref == q.parent
+            and quantity_reports.decision(q.question)
+        ):
+            raw_quantity = await db.scalar(
+                select(Turn.presentation_state).where(
+                    Turn.chat_ref == existing.chat_ref,
+                    Turn.turn_ref == q.parent,
+                    Turn.status == "completed",
+                    Turn.model == "boundary",
+                    Turn.timeline_action.is_(None),
+                )
+            )
+            prior_quantity = presentation.stored(raw_quantity).quantity_basis
+            if prior_quantity:
+                route = "objective_reply"
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify", "monthly_clarify"}
     conversational = route in {"discussion", "dialogue", "interpret"}
@@ -910,7 +929,14 @@ async def admit(
             shown = displayed_choice.position
 
     requested = Operation.DIALOGUE
-    if total or reason_for or goal_request or prior_goal or route == "availability":
+    if (
+        total
+        or prior_quantity
+        or reason_for
+        or goal_request
+        or prior_goal
+        or route == "availability"
+    ):
         requested = Operation.READ
     elif pair or series or detail:
         requested = Operation.PREFERENCE
@@ -1117,18 +1143,39 @@ async def admit(
                 private_read(db, view, idle, turn, ReadOperation.DAY),
                 private_read(db, view, idle, turn, ReadOperation.OBJECTIVES),
             ):
-                reply = Reply(
-                    await quantity_reports.clarify_total(
-                        db,
-                        view,
-                        intake,
-                        total,
-                        contributions.Scope(
-                            account, view.self_person_ref, owner.memory_generation, turn
-                        ),
-                        idle,
-                    )
+                checked_total = await quantity_reports.clarify_total(
+                    db,
+                    view,
+                    intake,
+                    total,
+                    contributions.Scope(
+                        account, view.self_person_ref, owner.memory_generation, turn
+                    ),
+                    idle,
                 )
+                if isinstance(checked_total, quantity_reports.Comparison):
+                    if total.relation or not checked_total.declared:
+                        quantity_reply = checked_total.basis
+                        reply = Reply(quantity_reports.recheck(q.language == "it"))
+                    else:
+                        quantity_basis = checked_total.basis
+                        reply = Reply(quantity_reports.prompt(q.language == "it"))
+                else:
+                    reply = Reply(checked_total)
+        elif prior_quantity and route == "objective_reply":
+            summary_excluded = True
+            reply = Reply(quantity_reports.recheck(q.language == "it"))
+            if (
+                parent
+                and parent.turn_ref == c.head_ref == q.parent == q.head
+                and parent.model == "boundary"
+                and parent.read_zone == view.effective_zone_id
+            ):
+                await db.refresh(parent, ["presentation_state"])
+                if presentation.stored(parent.presentation_state).quantity_basis == prior_quantity:
+                    quantity_reply = quantity_reports.reply_stamp(
+                        prior_quantity, parent.turn_ref, turn, q.question
+                    )
         elif title_query and route == "titles":
             async with private_read(db, view, idle, turn, ReadOperation.DAY):
                 reply = Reply(
@@ -1599,6 +1646,8 @@ async def admit(
         slot_proof=reply.slot_proof if reply else None,
         preference_proof=reply.preference_proof if reply else None,
         reason_for=reason_for,
+        quantity_basis=quantity_basis,
+        quantity_reply=quantity_reply,
         habit_basis=habit_basis,
         daily_generation=daily_generation,
         lists=plan.lists if isinstance(plan, ListQuestion) and view else None,

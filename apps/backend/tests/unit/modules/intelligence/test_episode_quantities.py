@@ -721,7 +721,26 @@ def test_literal_quantity_is_exhaustive_and_not_an_episode(
             "Per Nuoto di ieri ho fatto altre 20 vasche, quanto fa in totale?",
             "ho fatto altre 20 vasche",
         ),
-        ("it", "Per Nuoto di oggi ho fatto 20 vasche già registrate, quanto fa in totale?", None),
+        (
+            "it",
+            "Per Nuoto di ieri ho fatto 20 vasche già registrate, quanto fa in totale?",
+            "ho fatto 20 vasche",
+        ),
+        (
+            "it",
+            "Per Nuoto di ieri ho fatto 20 vasche già registrate ma forse no, quanto fa in totale?",
+            None,
+        ),
+        (
+            "en",
+            "For Training yesterday I ran 3 miles in addition to the recorded total, what is my total?",
+            "I ran 3 miles",
+        ),
+        (
+            "en",
+            "For Training yesterday I ran 3 miles in addition to the recorded total or less, what is my total?",
+            None,
+        ),
         (
             "en",
             "For Swimming yesterday I swam another 6 laps. What's the total?",
@@ -760,3 +779,50 @@ def test_total_separates_current_scope_without_losing_the_literal(
         assert query
         assert query.day.isoformat() == "2026-01-07"
         assert text[query.start : query.end] == statement
+
+
+@pytest.mark.parametrize(
+    ("message", "choice"),
+    [
+        ("  sono quelle già registrate. ", "recorded"),
+        ("Già registrati!", "recorded"),
+        ("They\u2019re already recorded.", "recorded"),
+        ("sono IN PIÙ", "additional"),
+        ("In addition", "additional"),
+        ("They're extra", "additional"),
+        ("sì", None),
+        ("Already recorded or additional?", None),
+        ("in più, registrale", None),
+        ("Non sono già registrati", None),
+        ("additional 20", None),
+        ("«in più»", None),
+    ],
+)
+def test_total_choice_is_an_explicit_standalone_answer(message: str, choice: str | None) -> None:
+    from dante.modules.chat.quantity_reports import decision
+
+    assert decision(message) == choice
+
+
+def test_total_preserves_exact_decimal_places_and_separates_the_native_share() -> None:
+    from dante.modules.chat.quantity_reports import Comparison, reply_stamp
+
+    comparison = Comparison(
+        uuid7(), Fraction("123456789012345678901234567890.0001"), Fraction("0.00009"), "kWh"
+    )
+    assert comparison.display("additional", True) == (
+        "123456789012345678901234567890,00019 kWh in tutto, di cui "
+        "123456789012345678901234567890,0001 kWh nel registro."
+    )
+    assert (
+        comparison.display("recorded", False)
+        == "Recorded total: 123456789012345678901234567890.0001 kWh."
+    )
+    assert replace(comparison, recorded=Fraction(0)).display("recorded", True) == (
+        "Ricontrolla il dato registrato prima di calcolare il totale."
+    )
+    parent, turn = uuid7(), uuid7()
+    stamp = reply_stamp(comparison.basis, parent, turn, "additional")
+    assert stamp != reply_stamp(comparison.basis, turn, parent, "additional")
+    assert stamp != reply_stamp(comparison.basis, parent, turn, "already recorded")
+    assert stamp != reply_stamp(uuid7(), parent, turn, "additional")

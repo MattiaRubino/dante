@@ -3814,6 +3814,7 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
     # This production route must not reserve a provider call or write a result.
     from dante.platform.database.mappings.chat import ChatTurnRow
 
+    linked_total_chat = None
     for message, locale, ambiguous in (
         ("Per Focus del 2026-01-07 ho percorso 3,2 km, a quanto sono arrivato?", "it", True),
         ("For Focus on 2026-01-08 I covered 3.2 km. What is my total?", "en", True),
@@ -3844,6 +3845,102 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
             replay, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
             assert replay.turn == receipt.turn
             assert job is None
+        if ambiguous:
+            additional = "altri" in message or "another" in message
+            if locale == "it":
+                choice = "In più" if additional else "Già registrate"
+            else:
+                choice = "Additional" if additional else "Already recorded"
+            follow = ChatSend(
+                id=query.id,
+                request=uuid7(),
+                head=receipt.turn,
+                parent=receipt.turn,
+                question=choice,
+                language=query.language,
+            )
+            async with s.factory.begin() as db:
+                reply, job = await admit(db, s.ctx.principal, follow, 3600, identity=s.ctx)
+                assert job is None
+                assert reply.turn
+                answer = await db.get(ChatTurnRow, reply.turn)
+                assert answer
+                assert answer.answer
+                assert "km" not in answer.answer
+                assert answer.model == "boundary"
+                assert answer.charge == answer.reserved == 0
+                assert answer.timeline_action is None
+            async with s.factory.begin() as db:
+                replay, job = await admit(db, s.ctx.principal, follow, 3600, identity=s.ctx)
+                assert replay.turn == reply.turn
+                assert job is None
+            displayed = (await time_window(s, query.id)).turns[-1].answer
+            assert displayed
+            assert ("3,2 km" if locale == "it" else "3.2 km") in displayed
+            assert (("6,4 km" if locale == "it" else "6.4 km") in displayed) is additional
+            if locale == "en" and additional:
+                linked_total_chat = query.id
+            if locale == "it" and additional:
+                # A separate question retires the calculation. The generic
+                # history answer contains neither the reading nor the sum.
+                next_request = ChatSend(
+                    id=query.id,
+                    request=uuid7(),
+                    head=reply.turn,
+                    parent=reply.turn,
+                    question="Per Focus del 2026-01-07 ho percorso 1 km già registrato. Qual è il totale?",
+                )
+                async with s.factory.begin() as db:
+                    next_receipt, job = await admit(
+                        db, s.ctx.principal, next_request, 3600, identity=s.ctx
+                    )
+                    assert job is None
+                    assert next_receipt.turn
+                fresh = await time_window(s, query.id)
+                assert fresh.turns[-1].answer == "Totale registrato: 3,2 km."
+                assert (
+                    fresh.turns[-2].answer
+                    == "Ricontrolla il dato registrato prima di calcolare il totale."
+                )
+                assert fresh.turns[-2].id == reply.turn
+        assert counts() == baseline
+
+    for explicit, expected_total in (
+        ("For Focus on 2026-01-07 I ran 0 km. What is my total?", "Recorded total: 3.2 km."),
+        (
+            "For Focus on 2026-01-07 I ran 0.75 km in addition to the recorded total. What is my total?",
+            "3.95 km in total, of which 3.2 km is recorded.",
+        ),
+        (
+            "For Focus on 2026-01-07 I ran 3.2 km already recorded. What is my total?",
+            "Recorded total: 3.2 km.",
+        ),
+        (
+            "For Focus on 2026-01-07 I ran 4 km already recorded. What is my total?",
+            "Please check the recorded value before calculating the total.",
+        ),
+        (
+            "Per Focus del 2026-01-07 ho percorso 0,38 km oltre a quanto già registrato. Qual è il totale?",
+            "3,58 km in tutto, di cui 3,2 km nel registro.",
+        ),
+    ):
+        direct_query = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question=explicit,
+            language="en" if explicit.startswith("For ") else "it",
+        )
+        async with s.factory.begin() as db:
+            direct_receipt, job = await admit(
+                db, s.ctx.principal, direct_query, 3600, identity=s.ctx
+            )
+            assert job is None
+            assert direct_receipt.turn
+            saved_direct = await db.get(ChatTurnRow, direct_receipt.turn)
+            assert saved_direct
+            assert saved_direct.answer
+            assert "km" not in saved_direct.answer
+        assert (await time_window(s, direct_query.id)).turns[-1].answer == expected_total
         assert counts() == baseline
 
     # A separate objective for the same episode supplies a fallback measurement.
@@ -3851,6 +3948,10 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
     targets.append(uuid7())
     activities.append(activities[1])
     alternate = await observe(2, "3.2")
+    assert linked_total_chat
+    assert (await time_window(s, linked_total_chat)).turns[-1].answer == (
+        "Please check the recorded value before calculating the total."
+    )
     assert alternate.observation != second.observation
     assert alternate.episode == second.episode != revised.episode
     after = counts()
@@ -4812,12 +4913,13 @@ async def test_named_day_total_reading_in_home_requires_a_single_measured_object
         subject = result.occurrences[0].occurrence_ref
 
     async def ask() -> str | None:
+        key = uuid7()
         async with s.factory.begin() as db:
             receipt, job = await admit(
                 db,
                 s.ctx.principal,
                 ChatSend(
-                    id=uuid7(),
+                    id=key,
                     request=uuid7(),
                     question="Ho letto 20 pagine per Lettura del 2026-01-07. A quanto sono arrivata?",
                 ),
@@ -4830,12 +4932,35 @@ async def test_named_day_total_reading_in_home_requires_a_single_measured_object
             assert row
             assert not row.timeline_action
             assert not row.charge
-            return row.answer
+            question = row.answer
+        if question == prompt:
+            async with s.factory.begin() as db:
+                reply, job = await admit(
+                    db,
+                    s.ctx.principal,
+                    ChatSend(
+                        id=key,
+                        request=uuid7(),
+                        head=receipt.turn,
+                        parent=receipt.turn,
+                        question="Sono in più.",
+                    ),
+                    3600,
+                    identity=s.ctx,
+                )
+                assert reply.turn
+                assert job is None
+            assert (await time_window(s, key)).turns[-1].answer == (
+                "40 pagine in tutto, di cui 20 pagine nel registro."
+            )
+            answered.append(key)
+        return question
 
+    answered: list[UUID] = []
     prompt = "Sono quelle già registrate o sono in più?"
     assert await ask() != prompt
     for i in range(2):
-        target = uuid7()
+        target, state = uuid7(), uuid7()
         params = {
             "actor": actor,
             "op": f"reading:define:{i}",
@@ -4861,9 +4986,48 @@ async def test_named_day_total_reading_in_home_requires_a_single_measured_object
             await db.execute(
                 text("""SELECT * FROM dante.record_self_temporal_objective_result(
               :actor,:op,repeat('b',64),:target,:observation,:state,NULL,20,NULL,NULL)"""),
-                {**params, "op": f"reading:record:{i}", "observation": uuid7(), "state": uuid7()},
+                {**params, "op": f"reading:record:{i}", "observation": uuid7(), "state": state},
             )
         assert (await ask() == prompt) is (i == 0)
+        if i == 0:
+            delayed = ChatSend(
+                id=uuid7(),
+                request=uuid7(),
+                question="Per Lettura del 2026-01-07 ho letto 10 pagine. Qual è il totale?",
+            )
+            async with s.factory.begin() as db:
+                original, job = await admit(db, s.ctx.principal, delayed, 3600, identity=s.ctx)
+                assert job is None
+                assert original.turn
+            assert (await time_window(s, delayed.id)).turns[-1].answer == prompt
+            async with s.factory.begin() as db:
+                await db.execute(
+                    text("""SELECT * FROM dante.correct_self_temporal_objective_result(
+                    :actor,'reading:correct',repeat('c',64),:target,:observation,:state,NULL,21,NULL,NULL,:expected)"""),
+                    {**params, "observation": uuid7(), "state": uuid7(), "expected": state},
+                )
+            async with s.factory.begin() as db:
+                late, job = await admit(
+                    db,
+                    s.ctx.principal,
+                    ChatSend(
+                        id=delayed.id,
+                        request=uuid7(),
+                        head=original.turn,
+                        parent=original.turn,
+                        question="In più",
+                    ),
+                    3600,
+                    identity=s.ctx,
+                )
+                assert job is None
+                assert late.turn
+            assert (await time_window(s, delayed.id)).turns[-1].answer == (
+                "Ricontrolla il dato registrato prima di calcolare il totale."
+            )
+            assert (await time_window(s, answered[0])).turns[-1].answer == (
+                "Ricontrolla il dato registrato prima di calcolare il totale."
+            )
     await TemporalAuthoringApplication(s.factory).create_event(
         self_person_ref=actor,
         operation_id="reading:homonym",

@@ -63,6 +63,9 @@ class Record(BaseModel):
     )
     slot_proof: SlotProof | None = Field(default=None, exclude_if=lambda value: value is None)
     reason_for: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+    # Private comparison tokens only. Neither amount nor unit is cached.
+    quantity_basis: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+    quantity_reply: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     period_review: UUID | None = None
     inference: UUID | None = None
     habit_basis: UUID | None = Field(default=None, exclude_if=lambda value: value is None)

@@ -37,6 +37,7 @@ from . import (
     presentation,
     presentation_retention,
     protected_content,
+    quantity_reports,
     series_reason,
     summaries,
     week,
@@ -552,7 +553,33 @@ async def window(
             await db.refresh(head, ["presentation_state"])
             binding = presentation.stored(head.presentation_state)
             scope, month = binding.activity_time, binding.recorded_month
-            if binding.reason_for and binding.reason_for == head.parent_ref == head.expected_head:
+            if (
+                binding.quantity_reply
+                and binding.summary_excluded
+                and not binding.memory_boundary
+                and head.parent_ref == head.expected_head
+                and not head.timeline_action
+            ):
+                async with (
+                    private_read(db, ctx, idle, head.turn_ref, ReadOperation.HISTORY),
+                    private_read(db, ctx, idle, head.turn_ref, ReadOperation.DAY),
+                    private_read(db, ctx, idle, head.turn_ref, ReadOperation.OBJECTIVES),
+                ):
+                    active = await db.scalar(
+                        select(Conversation.head_ref)
+                        .where(
+                            Conversation.account_ref == owner,
+                            Conversation.chat_ref == c.chat_ref,
+                            ~Conversation.archived,
+                            ~Conversation.deleted,
+                        )
+                        .with_for_update(read=True)
+                    )
+                    if active == head.turn_ref:
+                        brief = await quantity_reports.project_total(
+                            db, ctx, head, idle, binding.quantity_reply
+                        )
+            elif binding.reason_for and binding.reason_for == head.parent_ref == head.expected_head:
                 family = None
                 started = perf_counter()
                 async with private_read(db, ctx, idle, head.turn_ref, ReadOperation.HISTORY):
