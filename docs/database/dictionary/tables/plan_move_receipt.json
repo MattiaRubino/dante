@@ -8,7 +8,7 @@
     "name": "plan_move_receipt",
     "ownership_class": "dante_owned"
   },
-  "purpose": "One confirmed personal occurrence replan and its optional deferred private receipt. No new planning authority.",
+  "purpose": "One private receipt for a confirmed occurrence replan or an explicitly requested Plan Step decision notice. No new planning authority.",
   "classification": {
     "persistence_role": "plan_move_receipt",
     "canonicality": "technical",
@@ -54,7 +54,7 @@
         },
         "meaning": "Authenticated personal account.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "self_person_ref",
@@ -66,7 +66,7 @@
         },
         "meaning": "Bound self person and sole recipient.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "operation_id",
@@ -76,9 +76,9 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Textual acceptance identity passed to Activity replan.",
+        "meaning": "Home turn operation or plan-prefixed native proposal identity.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "native_operation",
@@ -88,9 +88,9 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Exact native schedule revision operation.",
+        "meaning": "Exact native schedule revision or Plan Step confirmation operation.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "proposal_ref",
@@ -102,7 +102,7 @@
         },
         "meaning": "Consumed proposal on the accepted branch.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "intent_fingerprint",
@@ -114,19 +114,19 @@
         },
         "meaning": "Canonical digest of the immutable reviewed action including notification terms.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "occurrence_ref",
         "postgres_type": "uuid",
-        "nullable": false,
+        "nullable": true,
         "default": {
           "kind": "none",
           "expression": null
         },
-        "meaning": "Single materialized occurrence retained as historical evidence.",
+        "meaning": "Materialized occurrence for Home. Absent only for a governed Plan Step receipt from revision 238.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "schedule_ref",
@@ -138,7 +138,7 @@
         },
         "meaning": "Single envelope addressed by the native operation.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "prior_state",
@@ -150,7 +150,7 @@
         },
         "meaning": "Expected placement material state.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "result_state",
@@ -162,7 +162,7 @@
         },
         "meaning": "Confirmed new placement material state.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "starts_at",
@@ -174,7 +174,7 @@
         },
         "meaning": "Confirmed occupied start including preparation.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "ends_at",
@@ -186,7 +186,7 @@
         },
         "meaning": "Confirmed occupied end.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "zone_id",
@@ -198,7 +198,7 @@
         },
         "meaning": "Reviewed civil display zone.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "committed_at",
@@ -210,7 +210,7 @@
         },
         "meaning": "Decision instant inside the e1 commit.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "notice_state",
@@ -222,7 +222,7 @@
         },
         "meaning": "Separate local publication lifecycle.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "due_before",
@@ -232,9 +232,9 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Exclusive limit for a requested deferred effect.",
+        "meaning": "Exclusive limit for the authorized publication.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "card_ref",
@@ -246,7 +246,7 @@
         },
         "meaning": "Stable identity of the published private receipt.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "published_at",
@@ -258,7 +258,7 @@
         },
         "meaning": "Local publication instant independent of viewing.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       },
       {
         "name": "opened_at",
@@ -270,7 +270,7 @@
         },
         "meaning": "First explicit opening by the owner.",
         "semantic_type": null,
-        "value_contract": "Single occurrence replan v1, validated by the owning service and physical constraints."
+        "value_contract": "Placement receipt, validated by the owning service and physical constraints."
       }
     ],
     "primary_key": {
@@ -382,6 +382,14 @@
         "enforced": true,
         "validated": true,
         "no_inherit": false
+      },
+      {
+        "name": "ck_plan_move_receipt_origin",
+        "expression_contract": "(occurrence_ref IS NOT NULL AND operation_id !~ '^plan:') OR (occurrence_ref IS NULL AND operation_id = 'plan:' || proposal_ref::text AND native_operation ~ '^b12c-confirm:[0-9a-f-]{36}$' AND notice_state <> 'NONE')",
+        "reason": "Keep a Schedule decision distinct from a materialized occurrence.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
       }
     ],
     "indexes": [
@@ -469,7 +477,7 @@
   },
   "state_history": {
     "material_state_behavior": null,
-    "current_binding": "One confirmed personal occurrence replan and its optional deferred private receipt. No new planning authority.",
+    "current_binding": "One private receipt for a confirmed occurrence replan or an explicitly requested Plan Step decision notice. No new planning authority.",
     "chronology": "Independent acceptance, publication and first opening times.",
     "immutability_policy": "Stable identity and ownership. Only named operational columns can change."
   },
@@ -510,11 +518,12 @@
   },
   "proof": {
     "obligations": [
-      "One confirmed personal occurrence replan and its optional deferred private receipt. No new planning authority."
+      "One private receipt for a confirmed occurrence replan or an explicitly requested Plan Step decision notice. No new planning authority."
     ],
     "test_refs": [
       "apps/backend/tests/integration/database/test_current_catalog.py",
-      "apps/backend/tests/integration/database/test_occurrence_adoption.py"
+      "apps/backend/tests/integration/database/test_occurrence_adoption.py",
+      "apps/backend/tests/integration/temporal/test_plan_admission.py"
     ],
     "staged_evidence": []
   }

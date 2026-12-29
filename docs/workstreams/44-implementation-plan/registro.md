@@ -26,7 +26,7 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno) e la [ripresa degli incarichi della Tappa 2](#ripresa-incarichi), schema candidato `20261228_237`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno) e la [ripresa degli incarichi della Tappa 2](#ripresa-incarichi), schema candidato `20261229_238`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -1242,6 +1242,8 @@ Otto chiamate, costo stimato complessivo 0,0012698 USD incluso il tentativo scar
 **Saldo.** Cinque righe ulteriori in Tappa 2 e due in Tappa 4. Ricalcolo 44 su 906 identificativi. Conoscenza personale invariata a 177/183, 177/181 escludendo solo le due funzioni del Profilo rinviate. Nessuna migrazione o variazione dei permessi di prodotto. OpenAI reale, provider remoto, replica fisica, E2E e B14 globale NOT_RUN in questo incremento.
 
 **Prima delle prove su ef1c752df.** AC16-16/17. Il percorso corrente affida direttamente a `receive` il riscontro del trasporto. Un formato permanentemente illeggibile non lascia un motivo nella riga e il cambio di generazione può perdere una prova firmata. Interrompere solo la verifica dell’effetto interessato, conservare un codice tecnico senza testo esterno, provare un altro destinatario e distinguere timeout e risposta non autenticata. Cambiare generazione durante invio o lettura, verificare la prova dal titolare attuale e il diniego al precedente. Non attraversare storia, epoca, account o connessione. AC16-12/13 richiedono separatamente una verifica preventiva della composizione e la continuità fra proposta nativa e obbligo di avviso. Il ramo nativo corrente non registra tale obbligo.
+
+**Prima della composizione nativa su be60efb79.** Scelta del proprietario per AC16-13, solo motore e prova sul database. Nessun comando UI, modifica del client o nuova rotta. Il titolare della proposta registra una richiesta nativa già persistente, senza promettere alcun avviso. Il nuovo profilo ammette la richiesta esplicita di ricevuta insieme alla decisione. Controllare prima della modifica che il pannello possa partecipare. Vincolare le condizioni alla chiave di accettazione, distinguere avviso indivisibile e differibile, riusare la pubblicazione privata esistente. Rifiutare consenso incompatibile e richieste di garanzia su pannello indipendente. Provare due conferme, errore della seconda scrittura, autenticazione, perdita del riscontro e rilettura. La 217 richiede un’Occurrence anche per un passo di piano che non ne ha. Estendere con revisione successiva alla 237, preservando le righe storiche.
 
 <a id="regia-garanzie"></a>
 

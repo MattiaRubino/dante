@@ -6,7 +6,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, cast
+from typing import Literal, Protocol, cast
 from uuid import UUID, uuid7
 
 from sqlalchemy import text
@@ -63,6 +63,33 @@ class AdmissionResult:
     replayed: bool
 
 
+class DecisionFollowUp(Protocol):
+    """Server-side participant in a single native acceptance transaction."""
+
+    def terms(self, owner: NativeRef) -> tuple[str, ...]: ...
+
+    async def authorize(self, db: AsyncSession) -> None: ...
+
+    async def complete(
+        self,
+        db: AsyncSession,
+        review: ReviewedMove,
+        proposal: UUID,
+        placement: UUID,
+        fingerprint: str,
+        *,
+        replay: bool,
+    ) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class _Decision:
+    participant: DecisionFollowUp
+    review: ReviewedMove
+    proposal: UUID
+    fingerprint: str
+
+
 _REQUEST = text("""
 SELECT * FROM dante.request_self_plan_candidate_move(
   :self_ref,:operation_id,:fingerprint,:plan_ref,:step_ref,:plan_state_ref,
@@ -93,8 +120,10 @@ CROSS JOIN LATERAL dante.accept_self_plan_candidate_move(
 """)
 
 
-def _fingerprint(review: ReviewedMove, proposal_ref: UUID | None = None) -> str:
-    payload = {
+def _fingerprint(
+    review: ReviewedMove, proposal_ref: UUID | None = None, terms: tuple[str, ...] | None = None
+) -> str:
+    payload: dict[str, object] = {
         "plan": str(review.plan_ref),
         "step": str(review.step_ref),
         "plan_state": str(review.plan_state_ref),
@@ -105,6 +134,8 @@ def _fingerprint(review: ReviewedMove, proposal_ref: UUID | None = None) -> str:
         "interval": [review.starts_at.isoformat(), review.ends_at.isoformat()],
         "proposal": str(proposal_ref) if proposal_ref else None,
     }
+    if terms is not None:
+        payload["follow_up"] = terms
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
@@ -166,15 +197,42 @@ class PlanAdmissionApplication:
         self._session_factory = session_factory
         self._candidates = PlanCandidateApplication(session_factory)
 
-    async def _execute(self, sql: TextClause, values: dict[str, object]) -> dict[str, object]:
+    async def _execute(
+        self, sql: TextClause, values: dict[str, object], decision: _Decision | None
+    ) -> dict[str, object]:
+        async def run(db: AsyncSession, params: dict[str, object]) -> dict[str, object] | None:
+            if decision:
+                await decision.participant.authorize(db)
+            result = (await db.execute(sql, params)).mappings().one_or_none()
+            if result is None:
+                return None
+            if decision:
+                if (
+                    result["proposal_ref"] != decision.proposal
+                    or result["schedule_ref"] != decision.review.schedule_ref
+                    or result["previous_placement_material_state_ref"]
+                    != decision.review.schedule_state_ref
+                    or (params["replay_only"] and not result["replayed"])
+                ):
+                    raise PlanAdmissionStaleError("Unexpected decision receipt.")
+                await decision.participant.complete(
+                    db,
+                    decision.review,
+                    decision.proposal,
+                    result["placement_material_state_ref"],
+                    decision.fingerprint,
+                    replay=result["replayed"],
+                )
+            return dict(result)
+
         ready_to_commit = False
         try:
             async with self._session_factory() as session, session.begin():
-                result = (await session.execute(sql, values)).mappings().one_or_none()
+                result = await run(session, values)
                 if result is None:
                     raise PlanAdmissionNotFoundError("Reviewed pending move unavailable.")
                 ready_to_commit = True
-                return dict(result)
+                return result
         except DBAPIError as exc:
             if ready_to_commit and commit_outcome_unknown(exc):
                 if values["replay_only"]:
@@ -184,10 +242,9 @@ class PlanAdmissionApplication:
                 try:
                     async with self._session_factory.begin() as probe:
                         if await writable_primary(probe):
-                            receipt = await probe.execute(sql, {**values, "replay_only": True})
-                            row = receipt.mappings().one_or_none()
+                            row = await run(probe, {**values, "replay_only": True})
                             if row is not None:
-                                return dict(row)
+                                return row
                 except SQLAlchemyError:
                     raise exc from None
                 raise
@@ -221,13 +278,27 @@ class PlanAdmissionApplication:
         return view
 
     async def _admit(
-        self, self_ref: NativeRef, review: ReviewedMove, proposal_ref: UUID | None
+        self,
+        self_ref: NativeRef,
+        review: ReviewedMove,
+        proposal_ref: UUID | None,
+        follow_up: DecisionFollowUp | None,
     ) -> dict[str, object]:
+        decision = None
+        if follow_up is not None:
+            # An independently acceptable proposal cannot promise a compound
+            # effect. Only an explicit decision can opt into this transaction.
+            if proposal_ref is None:
+                raise PlanAdmissionBlockedError("Follow-up requires an explicit decision.")
+            terms = follow_up.terms(self_ref)
+            decision = _Decision(
+                follow_up, review, proposal_ref, _fingerprint(review, proposal_ref, terms)
+            )
         statement = _REQUEST if proposal_ref is None else _ACCEPT
         values: dict[str, object] = {
             "self_ref": self_ref,
             "operation_id": review.operation_id,
-            "fingerprint": _fingerprint(review, proposal_ref),
+            "fingerprint": decision.fingerprint if decision else _fingerprint(review, proposal_ref),
             "plan_ref": review.plan_ref,
             "step_ref": review.step_ref,
             "plan_state_ref": review.plan_state_ref,
@@ -247,7 +318,7 @@ class PlanAdmissionApplication:
             values["request_fingerprint"] = _fingerprint(review)
 
         try:
-            return await self._execute(statement, values)
+            return await self._execute(statement, values, decision)
         except _MissingReceiptError:
             pass
         try:
@@ -256,15 +327,21 @@ class PlanAdmissionApplication:
             # Another caller may have committed between lookup and search.
             # Only a matching receipt can override the stale-basis result.
             try:
-                return await self._execute(statement, values)
+                return await self._execute(statement, values, decision)
             except _MissingReceiptError:
                 raise changed from None
         values["dependencies"], values["constraints"] = _basis(current)
         values["replay_only"] = False
-        return await self._execute(statement, values)
+        return await self._execute(statement, values, decision)
 
-    async def request(self, *, self_ref: NativeRef, review: ReviewedMove) -> AdmissionResult:
-        row = await self._admit(self_ref, review, None)
+    async def request(
+        self,
+        *,
+        self_ref: NativeRef,
+        review: ReviewedMove,
+        follow_up: DecisionFollowUp | None = None,
+    ) -> AdmissionResult:
+        row = await self._admit(self_ref, review, None, follow_up)
         return AdmissionResult(
             kind=cast(Literal["committed", "pending_confirmation"], str(row["result_kind"])),
             schedule_ref=UUID(str(row["schedule_ref"])),
@@ -281,10 +358,11 @@ class PlanAdmissionApplication:
         self_ref: NativeRef,
         review: ReviewedMove,
         proposal_ref: UUID,
+        follow_up: DecisionFollowUp | None = None,
     ) -> AdmissionResult:
         if not isinstance(proposal_ref, UUID):
             raise PlanAdmissionNotFoundError("Reviewed pending move unavailable.")
-        row = await self._admit(self_ref, review, proposal_ref)
+        row = await self._admit(self_ref, review, proposal_ref, follow_up)
         return AdmissionResult(
             kind="committed",
             schedule_ref=UUID(str(row["schedule_ref"])),

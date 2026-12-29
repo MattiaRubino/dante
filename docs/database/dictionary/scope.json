@@ -132,7 +132,8 @@
       "AI-CALENDAR-SKIPS",
       "AI-PREFERENCE-TARGETS",
       "AI-MEMORY-COPIES",
-      "AI-PERIOD-WORK"
+      "AI-PERIOD-WORK",
+      "AI-PLAN-RECEIPT"
     ],
     "standalone_entries": {
       "tables": 276,
@@ -146,7 +147,7 @@
     },
     "constraints": {
       "foreign_keys": 493,
-      "check_constraints": 690
+      "check_constraints": 691
     }
   },
   "technical_foundation": {

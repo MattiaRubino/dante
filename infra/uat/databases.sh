@@ -78,7 +78,7 @@ deployed = scripts.get_revision(sys.argv[1])
 if deployed is None or deployed.revision != sys.argv[1]:
     raise SystemExit("Unknown database revision.")
 pending = scripts.iterate_revisions("head", deployed.revision)
-if any(step.revision == "20261228_237" for step in pending):
+if any(step.revision == "20261229_238" for step in pending):
     raise SystemExit("Home requires a coordinated application update. Use tooling/uat.sh update.")
 PY
     )

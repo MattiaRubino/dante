@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261228_237` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20261229_238` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -13,9 +13,13 @@
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
 
+## Governed plan receipts
+
+[Revision 238](../../apps/backend/migrations/versions/20261229_238_plan_decision_receipt.py) extends [plan_move_receipt](dictionary/tables/plan_move_receipt.json). Candidate topology `276|5|283|222|581|493|691`. A confirmed Plan Step has no fabricated occurrence. Its private receipt uses `plan:<proposal>` and the original `b12c-confirm:<operation>` decision. The origin constraint keeps a materialized occurrence mandatory for existing Home records. No change to grants, opening rules or retention. The engine can register a local card or its deferred obligation at explicit acceptance. The initial request cannot promise either on behalf of another decision path. No new UI or API option. Require a coordinated upgrade before enabling writers. Preserve both kinds of receipt on recovery. There is no downgrade.
+
 ## Deferred period review
 
-[Revision 237](../../apps/backend/migrations/versions/20261228_237_period_review_work.py) adds [memory_period_work](dictionary/tables/memory_period_work.json) for the existing voluntary equivalent-plan choice. Candidate topology `276|5|283|222|581|493|690`. Upgrade before enabling new application instances. Earlier writers may omit the optimization. No historical enrollment or backfill is required. The source remains authoritative and readers can always verify it synchronously. An old binary cannot remove this forward revision. During isolated restore discard these disposable receipts before reopening work. See the [owner and worker contract](../architecture/personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md#lavoro-fasce).
+[Revision 237](../../apps/backend/migrations/versions/20261228_237_period_review_work.py) adds [memory_period_work](dictionary/tables/memory_period_work.json) for the existing voluntary equivalent-plan choice. Topology at revision 237 `276|5|283|222|581|493|690`. Upgrade before enabling new application instances. Earlier writers may omit the optimization. No historical enrollment or backfill is required. The source remains authoritative and readers can always verify it synchronously. An old binary cannot remove this forward revision. During isolated restore discard these disposable receipts before reopening work. See the [owner and worker contract](../architecture/personal-knowledge/46-personal-knowledge-lld/14-consolidamento-ritiro.md#lavoro-fasce).
 
 ## Private copy retirement
 
@@ -146,7 +150,7 @@ with its matching cluster identity and keys. PROD local keeps them under
 
 | Command from the repository root | Use |
 | --- | --- |
-| `bash tooling/uat.sh db-update` | Apply compatible database-only changes with the current application still serving. A pending Home memory transition through 237 requires the coordinated update. |
+| `bash tooling/uat.sh db-update` | Apply compatible database-only changes with the current application still serving. A pending Home or plan receipt transition through 238 requires the coordinated update. |
 | `bash tooling/uat.sh update` | Coordinate schema and application changes. Build first, then stop the application for migration and select the new release after verification. |
 | `bash tooling/uat.sh db-check` | Compare the repository head, both live revisions, cluster identities, volume names, schema-only dumps including ownership and grants, installed extension versions and absence of accounts in the reference. Both clusters must be running. |
 | `bash tooling/uat.sh backup` | Create an additional private DEV/UAT recovery archive. |
@@ -155,7 +159,7 @@ For a coordinated Home update the local launcher verifies the API is stopped and
 
 After the first successful drain, the launcher creates a durable `home-update.pending` directory under the locked local UAT state directory before provisioning. An interrupted update can leave the database ahead of the selected application image. While pending, the launcher blocks start, build, init, db-init, db-update and the runtime check. Status, stop, backup and db-check remain available. Resolve the cause and rerun `bash tooling/uat.sh update`. The launcher repeats both checks, verifies the selected metadata and flushes it before removing the empty marker. Never remove the marker by hand to start a previous release.
 
-The local launcher runs [the Home reader probe](../../infra/uat/check_home_reader.py) on the selected API image before init and start and on a new build before selection or coordinated migration. The probe reads synthetic records with the installed backend and verifies the migration graph includes revision 237. It uses standard input, a read-only container and no network, credentials or application database. Unknown fields, missing controls, unavailable images and unexpected output block activation. A stale selection can be replaced via the coordinated update. The probe covers the selected local reader only. Verify each other consumer independently.
+The local launcher runs [the Home reader probe](../../infra/uat/check_home_reader.py) on the selected API image before init and start and on a new build before selection or coordinated migration. The probe reads synthetic records with the installed backend and verifies the migration graph includes revision 238. It uses standard input, a read-only container and no network, credentials or application database. Unknown fields, missing controls, unavailable images and unexpected output block activation. A stale selection can be replaced via the coordinated update. The probe covers the selected local reader only. Verify each other consumer independently.
 
 Both update paths check a fresh database and a data-bearing upgrade on disposable
 PostgreSQL first. Before changing the DEV/UAT revision the launcher creates a

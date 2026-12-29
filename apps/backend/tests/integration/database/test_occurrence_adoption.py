@@ -1402,3 +1402,44 @@ async def test_http_move_recovers_only_a_committed_decision_after_connection_los
         ).fetchall() == [("chat:" + again.json()["turn"], "PUBLISHED" if notify else "NONE")]
     async with s.factory.begin() as db:
         assert await receipt.unread(db, s.ctx, 3600) == int(notify)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_indivisible_request_cannot_become_a_deferred_home_notice(
+    scene: Scenario, language: str
+) -> None:
+    s = scene
+    await seed(s)
+    if language == "it":
+        command = f"Sposta solo Inglese del {DAY} alle 11:30, mandami una notifica"
+        condition = " solo se puoi fare entrambe le cose insieme"
+    else:
+        command = f"Move only Inglese on {DAY} to 11:30, send me a notification"
+        condition = " only if you can do both together"
+
+    async def submit(question: str, available: bool) -> bool:
+        q = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question=question,
+            language="it" if language == "it" else "en",
+        )
+        async with s.factory.begin() as db:
+            result, job = await admit(
+                db, s.ctx.principal, q, 3600, identity=s.ctx, notices_available=available
+            )
+            assert not result.timeline_changed
+            assert not job
+            assert result.turn
+            row = await db.get(ChatTurnRow, result.turn)
+            assert row
+            return bool(row.timeline_action)
+
+    assert not await submit(command + condition, True)
+    assert not await submit(command, False)
+    assert await submit(command, True)
+    with s.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.plan_move_receipt").fetchone() == (0,)
+        assert conn.execute(
+            "SELECT count(*) FROM dante.schedule_revision_operation"
+        ).fetchone() == (0,)

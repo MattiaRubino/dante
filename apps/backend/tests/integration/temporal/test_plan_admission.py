@@ -7,14 +7,16 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 from uuid import UUID, uuid7
 
 import psycopg
 import pytest
+from tests.integration.database.watch_support import owner_scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
 from tests.integration.temporal.test_schedule_create import _seed_self_person
 
+from dante.modules.chat import move_receipt
 from dante.modules.temporal.activity import TemporalActivityApplication
 from dante.modules.temporal.movement_policy import (
     MovementPolicyApplication,
@@ -23,6 +25,7 @@ from dante.modules.temporal.movement_policy import (
 from dante.modules.temporal.plan_admission import (
     AdmissionResult,
     PlanAdmissionApplication,
+    PlanAdmissionBlockedError,
     PlanAdmissionReuseError,
     PlanAdmissionStaleError,
     ReviewedMove,
@@ -37,6 +40,7 @@ from dante.modules.temporal.temporal_constraint import (
 )
 from dante.platform.database.references import NativeRef, new_native_ref
 from dante.platform.database.runtime import DatabaseRuntime, create_database_runtime
+from dante.platform.http.problem import ProblemError
 
 pytestmark = pytest.mark.postgres
 
@@ -241,13 +245,13 @@ async def test_b12_c_direct_pending_confirmation_and_stale_review(
 
 @asynccontextmanager
 async def _reviewable(
-    migrated_database: Any, *, direct: bool
+    migrated_database: Any, *, direct: bool, owner: NativeRef | None = None
 ) -> AsyncIterator[tuple[DatabaseRuntime, _SearchArgs]]:
-    actor = _seed_self_person(migrated_database)
+    actor = owner or _seed_self_person(migrated_database)
     runtime = create_database_runtime(migrated_database.runtime_settings())
     factory = runtime.session_factory
     try:
-        start = datetime(2027, 3, 10, 11, tzinfo=UTC)
+        start = datetime(max(2027, datetime.now(UTC).year + 1), 3, 10, 11, tzinfo=UTC)
         item = await TemporalActivityApplication(factory).create_activity_with_schedule(
             self_person_ref=actor,
             life_area_ref=ensure_test_life_area(migrated_database, actor),
@@ -488,3 +492,245 @@ async def test_stale_read_only_recovery_cannot_disprove_a_committed_move(
             assert replay.replayed
             assert replay.placement_state_ref == evidence[0][0]
             assert observer.execute(check, (proposal,)).fetchall() == evidence
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("delivery", ["atomic", "deferred"])
+@pytest.mark.parametrize("disconnect", [False, True])
+async def test_native_decision_commits_one_requested_notice(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    delivery: Literal["atomic", "deferred"],
+    disconnect: bool,
+) -> None:
+    from tests.integration.commit_support import lost_commit
+
+    async with (
+        owner_scene(migrated_database, monkeypatch) as s,
+        _reviewable(migrated_database, direct=False, owner=s.ctx.self_person_ref) as (
+            runtime,
+            args,
+        ),
+    ):
+        actor = args["self_person_ref"]
+        service = PlanAdmissionApplication(runtime.session_factory)
+        search = PlanCandidateApplication(runtime.session_factory)
+        review = _review(await search.search(**args), str(uuid7()))
+        request = await service.request(self_ref=actor, review=review)
+        assert request.kind == "pending_confirmation"
+        proposal = request.proposal_ref
+        assert proposal is not None
+        notice = move_receipt.PlanNotice(s.ctx, 3600, delivery, "local")
+        async with s.factory.begin() as db:
+            assert await move_receipt.cards(db, s.ctx, 3600) == ()
+
+        async def submit() -> AdmissionResult:
+            return await service.accept(
+                self_ref=actor,
+                review=review,
+                proposal_ref=proposal,
+                follow_up=notice,
+            )
+
+        if disconnect:
+            with lost_commit(runtime.engine, "INSERT INTO dante.plan_move_receipt", committed=True):
+                first = await submit()
+                assert first.replayed
+            assert await submit() == first
+        else:
+            first, second = await asyncio.gather(submit(), submit())
+            assert first.replayed is not second.replayed
+            assert replace(first, replayed=second.replayed) == second
+        assert first.placement_state_ref
+        assert first.kind == "committed"
+        assert await service.request(self_ref=actor, review=review) == replace(
+            request, replayed=True
+        )
+        with pytest.raises(PlanAdmissionReuseError):
+            await service.accept(self_ref=actor, review=review, proposal_ref=proposal)
+        with pytest.raises(PlanAdmissionReuseError):
+            await service.accept(
+                self_ref=actor,
+                review=review,
+                proposal_ref=proposal,
+                follow_up=replace(
+                    notice, delivery="atomic" if delivery == "deferred" else "deferred"
+                ),
+            )
+        with s.admin() as conn:
+            assert conn.execute(
+                """SELECT q.operation_id, a.operation_id, a.resulting_placement_material_state_ref,
+                          r.result_state, r.occurrence_ref, r.notice_state
+                     FROM dante.schedule_move_request_operation q
+                     JOIN dante.schedule_move_accept_operation a USING (proposal_ref, self_person_ref)
+                     JOIN dante.plan_move_receipt r USING (proposal_ref, self_person_ref)
+                    WHERE q.proposal_ref=%s AND a.operation_id=r.native_operation""",
+                (proposal,),
+            ).fetchall() == [
+                (
+                    "b12c:" + review.operation_id,
+                    "b12c-confirm:" + review.operation_id,
+                    first.placement_state_ref,
+                    first.placement_state_ref,
+                    None,
+                    "PUBLISHED" if delivery == "atomic" else "PENDING",
+                )
+            ]
+            assert conn.execute(
+                "SELECT count(*) FROM dante.schedule_placement_current_history WHERE schedule_ref=%s",
+                (review.schedule_ref,),
+            ).fetchone() == (2,)
+        attempts = await asyncio.gather(
+            move_receipt.recover(s.factory, s.ctx, 3600),
+            move_receipt.recover(s.factory, s.ctx, 3600),
+        )
+        assert sum(map(len, attempts)) == int(delivery == "deferred")
+        async with s.factory.begin() as db:
+            (card,) = await move_receipt.cards(db, s.ctx, 3600)
+            assert card.starts == review.starts_at
+            assert card.ends == review.ends_at
+            assert card.zone == s.ctx.effective_zone_id
+            assert await move_receipt.unread(db, s.ctx, 3600) == 1
+            await move_receipt.cards(db, s.ctx, 3600, open_ref=card.ref)
+        assert (await submit()).replayed
+        async with s.factory.begin() as db:
+            (opened,) = await move_receipt.cards(db, s.ctx, 3600)
+            assert opened.ref == card.ref
+            assert opened.opened
+            assert await move_receipt.unread(db, s.ctx, 3600) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("delivery", ["atomic", "deferred"])
+async def test_independent_notice_rejects_before_any_native_effect(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, delivery: Literal["atomic", "deferred"]
+) -> None:
+    async with (
+        owner_scene(migrated_database, monkeypatch) as s,
+        _reviewable(migrated_database, direct=False, owner=s.ctx.self_person_ref) as (
+            runtime,
+            args,
+        ),
+    ):
+        actor = args["self_person_ref"]
+        service = PlanAdmissionApplication(runtime.session_factory)
+        search = PlanCandidateApplication(runtime.session_factory)
+        before = await search.search(**args)
+        review = _review(before, str(uuid7()))
+        notice = move_receipt.PlanNotice(s.ctx, 3600, delivery, "independent")
+        with pytest.raises(PlanAdmissionBlockedError):
+            await service.request(self_ref=actor, review=review, follow_up=notice)
+        with s.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*) FROM dante.schedule_move_request_operation"
+            ).fetchone() == (0,)
+        proposal = (await service.request(self_ref=actor, review=review)).proposal_ref
+        assert proposal is not None
+        with pytest.raises(PlanAdmissionBlockedError):
+            await service.accept(
+                self_ref=actor, review=review, proposal_ref=proposal, follow_up=notice
+            )
+        assert (await search.search(**args)).placement == before.placement
+        with s.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*) FROM dante.schedule_move_accept_operation"
+            ).fetchone() == (0,)
+            assert conn.execute("SELECT count(*) FROM dante.plan_move_receipt").fetchone() == (0,)
+        assert not await move_receipt.recover(s.factory, s.ctx, 3600)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("delivery", ["atomic", "deferred"])
+async def test_failed_notice_insert_rolls_back_the_native_decision(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, delivery: Literal["atomic", "deferred"]
+) -> None:
+    async with (
+        owner_scene(migrated_database, monkeypatch) as s,
+        _reviewable(migrated_database, direct=False, owner=s.ctx.self_person_ref) as (
+            runtime,
+            args,
+        ),
+    ):
+        actor = args["self_person_ref"]
+        service = PlanAdmissionApplication(runtime.session_factory)
+        search = PlanCandidateApplication(runtime.session_factory)
+        before = await search.search(**args)
+        review = _review(before, str(uuid7()))
+        notice = move_receipt.PlanNotice(s.ctx, 3600, delivery, "local")
+        proposal = (await service.request(self_ref=actor, review=review)).proposal_ref
+        assert proposal
+
+        async def submit() -> AdmissionResult:
+            return await service.accept(
+                self_ref=actor,
+                review=review,
+                proposal_ref=proposal,
+                follow_up=notice,
+            )
+
+        with s.admin() as conn:
+            conn.execute("REVOKE INSERT ON dante.plan_move_receipt FROM dante_runtime")
+        with pytest.raises(PlanAdmissionStaleError) as error:
+            await submit()
+        assert "permission denied" in str(error.value.__cause__)
+        assert (await search.search(**args)).placement == before.placement
+        with s.admin() as conn:
+            assert conn.execute(
+                "SELECT count(*) FROM dante.schedule_move_accept_operation"
+            ).fetchone() == (0,)
+            assert conn.execute("SELECT count(*) FROM dante.plan_move_receipt").fetchone() == (0,)
+            conn.execute("GRANT INSERT ON dante.plan_move_receipt TO dante_runtime")
+        assert not (await submit()).replayed
+        assert (await submit()).replayed
+
+
+@pytest.mark.asyncio
+async def test_native_receipt_checks_owner_and_session_before_decision_and_replay(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with (
+        owner_scene(migrated_database, monkeypatch) as s,
+        owner_scene(migrated_database, monkeypatch) as other,
+        _reviewable(migrated_database, direct=False, owner=s.ctx.self_person_ref) as (
+            runtime,
+            args,
+        ),
+    ):
+        actor = args["self_person_ref"]
+        service = PlanAdmissionApplication(runtime.session_factory)
+        search = PlanCandidateApplication(runtime.session_factory)
+        before = await search.search(**args)
+        review = _review(before, str(uuid7()))
+        notice = move_receipt.PlanNotice(s.ctx, 3600, "atomic", "local")
+        with pytest.raises(PlanAdmissionBlockedError):
+            await service.request(self_ref=actor, review=review, follow_up=notice)
+        proposal = (await service.request(self_ref=actor, review=review)).proposal_ref
+        assert proposal
+
+        async def submit(choice: move_receipt.PlanNotice) -> AdmissionResult:
+            return await service.accept(
+                self_ref=actor,
+                review=review,
+                proposal_ref=proposal,
+                follow_up=choice,
+            )
+
+        with pytest.raises(PlanAdmissionBlockedError):
+            await submit(replace(notice, ctx=other.ctx))
+        with pytest.raises(ProblemError):
+            await submit(replace(notice, idle=0))
+        assert (await search.search(**args)).placement == before.placement
+        assert not (await submit(notice)).replayed
+        async with s.factory.begin() as db:
+            (card,) = await move_receipt.cards(db, s.ctx, 3600)
+            assert not await move_receipt.cards(db, other.ctx, 3600, open_ref=card.ref)
+            assert await move_receipt.unread(db, other.ctx, 3600) == 0
+            assert await move_receipt.unread(db, s.ctx, 3600) == 1
+        with s.admin() as conn:
+            conn.execute(
+                "UPDATE dante.auth_session SET revoked_at=clock_timestamp(),revocation_reason_code='logout' WHERE auth_session_ref=%s",
+                (s.ctx.principal.auth_session_ref,),
+            )
+        with pytest.raises(ProblemError):
+            await submit(notice)

@@ -15,7 +15,7 @@ from dante.modules.chat.presentation import Record, stored
 def verify(scripts: ScriptDirectory, read: Callable[[str], Record]) -> None:
     head = scripts.get_current_head()
     if not head or not any(
-        step.revision == "20261228_237" for step in scripts.iterate_revisions(head, "base")
+        step.revision == "20261229_238" for step in scripts.iterate_revisions(head, "base")
     ):
         raise SystemExit("Missing Home memory migration")
 

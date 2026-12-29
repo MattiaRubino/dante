@@ -330,7 +330,8 @@ def test_database_check_detects_drift_without_reading_user_data(drift: str, expe
         ("20261222_214", False),
         ("20261226_233", False),
         ("20261228_236", False),
-        ("20261228_237", True),
+        ("20261228_237", False),
+        ("20261229_238", True),
         ("head", False),
         ("", False),
         ("bad", False),
@@ -625,7 +626,7 @@ def test_home_reader_probe_exercises_the_selected_consumer(
         verify(scripts, read)
     else:
         if mode == "old_schema":
-            monkeypatch.setattr(scripts, "get_current_head", lambda: "20261228_236")
+            monkeypatch.setattr(scripts, "get_current_head", lambda: "20261228_237")
         with pytest.raises(SystemExit):
             verify(scripts, read)
 

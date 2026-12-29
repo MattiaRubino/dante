@@ -236,7 +236,8 @@
               "AI-CALENDAR-SKIPS",
               "AI-PREFERENCE-TARGETS",
               "AI-MEMORY-COPIES",
-              "AI-PERIOD-WORK"
+              "AI-PERIOD-WORK",
+              "AI-PLAN-RECEIPT"
             ]
           }
         },
@@ -584,7 +585,8 @@
                   "AI-CALENDAR-SKIPS",
                   "AI-PREFERENCE-TARGETS",
                   "AI-MEMORY-COPIES",
-                  "AI-PERIOD-WORK"
+                  "AI-PERIOD-WORK",
+                  "AI-PLAN-RECEIPT"
                 ]
               }
             }

@@ -42,6 +42,10 @@ class PlanMoveReceiptRow(Base):
             name="identity",
         ),
         CheckConstraint(
+            "(occurrence_ref IS NOT NULL AND operation_id !~ '^plan:') OR (occurrence_ref IS NULL AND operation_id = 'plan:' || proposal_ref::text AND native_operation ~ '^b12c-confirm:[0-9a-f-]{36}$' AND notice_state <> 'NONE')",
+            name="origin",
+        ),
+        CheckConstraint(
             "committed_at < starts_at AND starts_at < ends_at AND length(zone_id) BETWEEN 1 AND 100",
             name="time",
         ),
@@ -61,7 +65,7 @@ class PlanMoveReceiptRow(Base):
     native_operation: Mapped[str] = mapped_column(Text)
     proposal_ref: Mapped[UUID]
     intent_fingerprint: Mapped[str] = mapped_column(Text)
-    occurrence_ref: Mapped[UUID]
+    occurrence_ref: Mapped[UUID | None]
     schedule_ref: Mapped[UUID]
     prior_state: Mapped[UUID]
     result_state: Mapped[UUID]

@@ -5,6 +5,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
+from typing import Literal
 from uuid import UUID, uuid7
 
 from sqlalchemy import func, select, text
@@ -13,7 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
 from dante.modules.temporal.personal_plan import ProtectedPlanError, Source
+from dante.modules.temporal.plan_admission import PlanAdmissionBlockedError, ReviewedMove
 from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow as Row
+from dante.platform.database.references import NativeRef
 from dante.platform.http.problem import ProblemError
 from dante.platform.time import resolve_local_time
 
@@ -117,6 +120,95 @@ async def record(
     db.add(row)
     await db.flush()
     return _evidence(row)
+
+
+@dataclass(frozen=True, slots=True)
+class PlanNotice:
+    """Explicit local receipt selected at decision time, never an HTTP input."""
+
+    ctx: DanteContext
+    idle: int
+    delivery: Literal["atomic", "deferred"]
+    panel: Literal["local", "independent"]
+
+    def terms(self, owner: NativeRef) -> tuple[str, ...]:
+        if (
+            owner != self.ctx.self_person_ref
+            or self.panel != "local"
+            or self.delivery not in ("atomic", "deferred")
+        ):
+            raise PlanAdmissionBlockedError("No compatible private receipt transaction.")
+        return (
+            "plan-notice-v1",
+            str(self.ctx.principal.account_ref),
+            str(owner),
+            self.ctx.effective_zone_id,
+            self.delivery,
+        )
+
+    async def authorize(self, db: AsyncSession) -> None:
+        await require_interactive(db, self.ctx, self.idle, lock=True)
+
+    async def complete(
+        self,
+        db: AsyncSession,
+        review: ReviewedMove,
+        proposal: UUID,
+        placement: UUID,
+        fingerprint: str,
+        *,
+        replay: bool,
+    ) -> None:
+        account = self.ctx.principal.account_ref
+        person = self.ctx.self_person_ref
+        operation = f"plan:{proposal}"
+        native = f"b12c-confirm:{review.operation_id}"
+        immediate = self.delivery == "atomic"
+        if replay:
+            row = await db.get(Row, (account, person, operation), populate_existing=True)
+            if (
+                row is None
+                or row.intent_fingerprint != fingerprint
+                or row.proposal_ref != proposal
+                or row.native_operation != native
+                or row.schedule_ref != review.schedule_ref
+                or row.prior_state != review.schedule_state_ref
+                or row.result_state != placement
+                or row.starts_at != review.starts_at
+                or row.ends_at != review.ends_at
+                or row.zone_id != self.ctx.effective_zone_id
+                or row.notice_state == "NONE"
+                or (immediate and row.notice_state != "PUBLISHED")
+            ):
+                raise ProtectedPlanError
+        else:
+            at = await now(db)
+            if at >= review.starts_at:
+                raise PlanAdmissionBlockedError("Private receipt deadline passed.")
+            db.add(
+                Row(
+                    account_ref=account,
+                    self_person_ref=person,
+                    operation_id=operation,
+                    native_operation=native,
+                    proposal_ref=proposal,
+                    intent_fingerprint=fingerprint,
+                    schedule_ref=review.schedule_ref,
+                    occurrence_ref=None,
+                    prior_state=review.schedule_state_ref,
+                    result_state=placement,
+                    zone_id=self.ctx.effective_zone_id,
+                    committed_at=at,
+                    starts_at=review.starts_at,
+                    ends_at=review.ends_at,
+                    notice_state="PUBLISHED" if immediate else "PENDING",
+                    due_before=review.starts_at,
+                    card_ref=uuid7() if immediate else None,
+                    published_at=at if immediate else None,
+                )
+            )
+            await db.flush()
+        await self.authorize(db)
 
 
 async def settle(
