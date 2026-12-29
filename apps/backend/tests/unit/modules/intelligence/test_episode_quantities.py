@@ -826,3 +826,144 @@ def test_total_preserves_exact_decimal_places_and_separates_the_native_share() -
     assert stamp != reply_stamp(comparison.basis, turn, parent, "additional")
     assert stamp != reply_stamp(comparison.basis, parent, turn, "already recorded")
     assert stamp != reply_stamp(uuid7(), parent, turn, "additional")
+
+
+@pytest.mark.parametrize(
+    ("locale", "scope", "report", "ask"),
+    [
+        ("it", "Per Raccolta 7 di ieri", "Ho raccolto 12,25 kg", "A quanto sono arrivata?"),
+        ("en", "For Orchard 3 on 2026-01-07", "I picked 12.25 kg", "What's my total?"),
+    ],
+)
+def test_total_keeps_the_literal_across_clause_orders(
+    locale: str, scope: str, report: str, ask: str
+) -> None:
+    from itertools import permutations
+
+    from dante.modules.chat.quantity_reports import total_request
+
+    now = datetime(2026, 1, 8, tzinfo=UTC)
+    for parts in permutations((scope, report, ask)):
+        for split in (". ", "\n", "; "):
+            message = "".join(
+                part + ("" if i == 2 else (" " if part.endswith("?") else split))
+                for i, part in enumerate(parts)
+            )
+            turn = prepare(
+                message,
+                request=uuid7(),
+                owner=uuid7(),
+                branch=uuid7(),
+                revision=3,
+                accepted=now,
+                zone="Europe/Rome",
+                locale=locale,
+            )
+            found = total_request(turn, now.date())
+            assert found, message
+            assert found.day.isoformat() == "2026-01-07"
+            assert message[found.start : found.end] == report
+            assert found.start == message.index(report)
+            assert found.relation is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Per Raccolta di ieri ho raccolto 4 kg oggi. Qual è il totale?",
+        "For Orchard on 2026-01-07 I picked 4 kg today. What is my total?",
+        "A quanto sono arrivata? Per Raccolta di ieri ho raccolto 4 kg. Non contarli.",
+        "Per Raccolta di ieri ho raccolto 4 kg. A quanto sono arrivata? E per Domani?",
+        "For Orchard yesterday what is my total? I picked 4 kg. What is my total?",
+        "I picked 4 kg. What is my total? For Orchard yesterday and for Pond today",
+        "Per Raccolta di ieri ho raccolto 4 kg? Qual è il totale?",
+        "«For Orchard yesterday I picked 4 kg». What is my total?",
+    ],
+)
+def test_total_never_discards_conflicting_or_unassigned_clauses(message: str) -> None:
+    from dante.modules.chat.quantity_reports import total_request
+
+    now = datetime(2026, 1, 8, tzinfo=UTC)
+    turn = prepare(
+        message,
+        request=uuid7(),
+        owner=uuid7(),
+        branch=uuid7(),
+        revision=1,
+        accepted=now,
+        zone="Europe/Rome",
+        locale="it",
+    )
+    assert total_request(turn, now.date()) is None
+
+
+@pytest.mark.parametrize(
+    ("reply", "it", "valid"),
+    [
+        ("I 12,50 kWh sono in più", True, True),
+        ("Questi sono già compresi nel totale registrato", True, True),
+        ("Those 12.5 kWh are additional", False, True),
+        ("These are already included in the recorded total", False, True),
+        ("12.500 kWh is extra", False, True),
+        ("The 12.5 kWh are already recorded.", False, True),
+        ("I 12.50 kWh sono in più", True, False),
+        ("The 12.5 KWH are additional", False, False),
+        ("Those 99 kWh are additional", False, False),
+        ("I 12,50 Wh sono in più", True, False),
+        ("12,5 kWh e 1 kWh sono in più", True, False),
+        ("These are not additional", False, False),
+        ("Those 12.5 kWh are additional, record them", False, False),
+        ("The 12.5 kWh are already recorded?", False, False),
+        ("Sono in più solo se hai contato quelli di oggi", True, False),
+        ("12,5 kWh non sono in più", True, False),
+    ],
+)
+def test_answer_binds_only_the_reported_share_and_exact_native_scale(
+    reply: str, it: bool, valid: bool
+) -> None:
+    from dante.modules.chat.quantity_reports import Comparison, clarification
+
+    result = Comparison(uuid7(), Fraction(99), Fraction(25, 2), "kWh")
+    link = clarification(reply)
+    assert (link is not None and link.refers_to(result, it)) is valid
+
+
+@pytest.mark.parametrize(
+    ("extra", "relation"),
+    [
+        ("Sono in più.", "additional"),
+        ("Quelle sono già registrate.", "recorded"),
+        ("Quelle sono in più. Sono già registrate.", None),
+        ("Erano in più se completavo il turno.", None),
+        ("Sono in più?", None),
+        ("Non sono in più.", None),
+        ("Sono in più. Registrale.", None),
+        ("Ho segnato 17 unità. Sono in più.", None),
+    ],
+)
+def test_pronoun_requires_one_whole_earlier_quantity(extra: str, relation: str | None) -> None:
+    from dante.modules.chat.quantity_reports import total_request
+
+    now = datetime(2026, 1, 8, tzinfo=UTC)
+    for message in (
+        f"Per Raccolta di ieri ho raccolto 9 unità. {extra} A quanto sono arrivato?",
+        f"Ho raccolto 9 unità per Raccolta di ieri. A quanto sono arrivato? {extra}",
+        f"A quanto sono arrivato? Ho raccolto 9 unità. {extra} Per Raccolta di ieri.",
+    ):
+        turn = prepare(
+            message,
+            request=uuid7(),
+            owner=uuid7(),
+            branch=uuid7(),
+            revision=3,
+            accepted=now,
+            zone="Europe/Rome",
+            locale="it",
+        )
+        found = total_request(turn, now.date())
+        if relation is None:
+            assert found is None, message
+        else:
+            assert found, message
+            assert found.relation == relation
+            assert message[found.start : found.end].lower() == "ho raccolto 9 unità"

@@ -211,6 +211,19 @@ def _literal_source(turn: Intake, candidate: Candidate, label: str) -> tuple[str
 _NUMBER = re.compile(r"[0-9]{1,30}(?:[.,][0-9]{1,18})?")
 
 
+def literal_amount(literal: str, code: str, locale: str) -> Fraction | None:
+    """Use one decimal and exact unit boundary for reports and references."""
+    if not code.strip() or locale not in {"it", "en"}:
+        return None
+    number = _NUMBER.match(literal)
+    if not number or ("," in number[0] and locale != "it") or ("." in number[0] and locale != "en"):
+        return None
+    suffix = literal[number.end() :]
+    if (code[0].isdecimal() and not suffix[:1].isspace()) or suffix.lstrip(" \t") != code:
+        return None
+    return Fraction(number[0].replace(",", "."))
+
+
 def literal_anchor(turn: Intake, code: str) -> Anchor | None:
     """Match the exact unit, including trailing temporal scope, before resolving a target."""
     if not code.strip():
@@ -269,20 +282,13 @@ def reported(cut: Cut, turn: Intake, candidate: Candidate, unit: Unit) -> Readin
     if not bound:
         return None
     literal, segment = bound
-    if not literal.endswith(unit.code):
-        return None
-    prefix = literal[: -len(unit.code)]
-    if unit.code[0].isdecimal() and not prefix[-1:].isspace():
-        return None
-    number = prefix.strip()
-    if not _NUMBER.fullmatch(number):
-        return None
-    if ("," in number and turn.locale != "it") or ("." in number and turn.locale != "en"):
+    amount = literal_amount(literal, unit.code, turn.locale)
+    if amount is None:
         return None
     return Reading(
         cut,
         Ref(turn.key(segment, "quantity"), turn.key(segment, f"quantity:{turn.revision}")),
-        Fraction(number.replace(",", ".")),
+        amount,
         unit,
         None,
         statement=Statement(

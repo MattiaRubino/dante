@@ -1,6 +1,7 @@
 """Real owner reads from Temporal and memory in separate delivery transactions."""
 
 import asyncio
+import collections.abc
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -3943,6 +3944,8 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
         assert (await time_window(s, direct_query.id)).turns[-1].answer == expected_total
         assert counts() == baseline
 
+    await _check_total_references(s, counts)
+
     # A separate objective for the same episode supplies a fallback measurement.
     # It cannot inherit the confirmation attached to the original observation.
     targets.append(uuid7())
@@ -4020,6 +4023,156 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
     ]
     assert len(locks) == 1, locks
     assert "FOR UPDATE" in locks[0]
+
+
+async def _check_total_references(
+    s: Scenario, counts: collections.abc.Callable[[], tuple[int, ...]]
+) -> None:
+    from itertools import permutations
+
+    from dante.platform.database.mappings.chat import ChatTurnRow
+
+    baseline = counts()
+    # Repeated values refer to the current declaration, never to the saved total.
+    for language, report_text, responses in (
+        (
+            "it",
+            "A quanto sono arrivato per Focus del 2026-01-07? Ho percorso 1,25 km.",
+            (
+                ("Quei 1,250 km sono in più.", "4,45 km in tutto, di cui 3,2 km nel registro."),
+                ("Questi sono già registrati.", "Totale registrato: 3,2 km."),
+                ("I 3,2 km sono in più.", None),
+                ("I 1,25 m sono in più.", None),
+                ("In più, registrali.", None),
+            ),
+        ),
+        (
+            "en",
+            "For Focus on 2026-01-07, what is my total? I ran 1.25 km.",
+            (
+                ("The 1.25 km are already recorded.", "Recorded total: 3.2 km."),
+                ("Those are additional.", "4.45 km in total, of which 3.2 km is recorded."),
+                ("These are not additional.", None),
+                ("The 1.35 km are additional.", None),
+            ),
+        ),
+    ):
+        for response, expected_projection in responses:
+            key = uuid7()
+            lang_code: Literal["it", "en"] = "it" if language == "it" else "en"
+            async with s.factory.begin() as db:
+                original_receipt, job = await admit(
+                    db,
+                    s.ctx.principal,
+                    ChatSend(
+                        id=key,
+                        request=uuid7(),
+                        question=report_text,
+                        language=lang_code,
+                    ),
+                    3600,
+                    identity=s.ctx,
+                )
+                assert job is None, report_text
+                assert original_receipt.turn
+            async with s.factory.begin() as db:
+                linked_receipt, job = await admit(
+                    db,
+                    s.ctx.principal,
+                    ChatSend(
+                        id=key,
+                        head=original_receipt.turn,
+                        parent=original_receipt.turn,
+                        request=uuid7(),
+                        question=response,
+                        language=lang_code,
+                    ),
+                    3600,
+                    identity=s.ctx,
+                )
+                assert job is None, response
+                assert linked_receipt.turn
+                linked_turn = await db.get(ChatTurnRow, linked_receipt.turn)
+                assert linked_turn
+                assert linked_turn.charge == linked_turn.reserved == 0
+                assert not linked_turn.timeline_action
+            actual_projection = (await time_window(s, key)).turns[-1].answer
+            expected_fallback = (
+                "Ricontrolla il dato registrato prima di calcolare il totale."
+                if language == "it"
+                else "Please check the recorded value before calculating the total."
+            )
+            assert actual_projection == (expected_projection or expected_fallback), response
+            if expected_projection or response in {
+                "I 3,2 km sono in più.",
+                "The 1.35 km are additional.",
+            }:
+                together = ChatSend(
+                    id=uuid7(),
+                    request=uuid7(),
+                    question=f"{report_text} {response}",
+                    language=lang_code,
+                )
+                async with s.factory.begin() as db:
+                    same, job = await admit(db, s.ctx.principal, together, 3600, identity=s.ctx)
+                    assert job is None
+                    assert same.turn
+                assert (await time_window(s, together.id)).turns[-1].answer == actual_projection
+            assert counts() == baseline
+
+    for locale, parts, expected in (
+        (
+            "it",
+            (
+                "Per Focus del 2026-01-07.",
+                "Ho percorso 0,7 km oltre al totale registrato.",
+                "Quanto fa in totale?",
+            ),
+            "3,9 km in tutto, di cui 3,2 km nel registro.",
+        ),
+        (
+            "en",
+            (
+                "For Focus on 2026-01-07.",
+                "I ran 0.7 km on top of the recorded total.",
+                "What is my total?",
+            ),
+            "3.9 km in total, of which 3.2 km is recorded.",
+        ),
+    ):
+        for order in permutations(parts):
+            query = ChatSend(
+                id=uuid7(),
+                request=uuid7(),
+                question=" ".join(order),
+                language="it" if locale == "it" else "en",
+            )
+            async with s.factory.begin() as db:
+                receipt, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+                assert job is None, order
+                assert receipt.turn
+            assert (await time_window(s, query.id)).turns[-1].answer == expected, order
+    for invalid in (
+        "Per Focus del 2026-01-07 ho percorso 1 km oggi. A quanto sono arrivato?",
+        "Per Focus del 2026-01-07 ho percorso 1 km? A quanto sono arrivato?",
+        "Ho percorso 1 km per Focus del 2026-01-07. A quanto sono arrivato? Anzi, forse no.",
+        "A quanto sono arrivato? Per Focus del 2026-01-07 ho percorso 1 km. Sono in più. Sono già registrati.",
+        "Per Focus del 2026-01-07 ho percorso 1 km. A quanto sono arrivato? A quanto sono arrivato?",
+    ):
+        bad = ChatSend(id=uuid7(), request=uuid7(), question=invalid)
+        async with s.factory.begin() as db:
+            refused, job = await admit(db, s.ctx.principal, bad, 3600, identity=s.ctx)
+            assert job is None, invalid
+            assert refused.turn
+            blocked = await db.get(ChatTurnRow, refused.turn)
+            assert blocked
+            assert blocked.model == "boundary"
+            assert blocked.charge == blocked.reserved == 0
+            assert not blocked.timeline_action
+        assert (await time_window(s, bad.id)).turns[
+            -1
+        ].answer == "Con questi dati non posso eseguire la richiesta.", invalid
+    assert counts() == baseline
 
 
 async def test_period_comparison_never_materializes_duration(scene: Scenario) -> None:

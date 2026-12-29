@@ -25,6 +25,7 @@ from dante.modules.memory.contributions import Scope, authorized_scope
 from dante.modules.memory.episode_quantities import (
     Reading,
     Summary,
+    literal_amount,
     literal_anchor,
     native,
     reconcile,
@@ -146,16 +147,18 @@ async def compare_quantity(
 
 
 _TOTAL = re.compile(
-    r"(?:[,.;!]\s*|(?<!\s)\s+)(?:a quanto sono arrivat[oa]|quanto ho (?:fatto|raggiunto) in totale|"
+    r"(?<!\w)(?:a quanto sono arrivat[oa]|quanto ho (?:fatto|raggiunto) in totale|"
     r"qual [eè] (?:il )?(?:mio )?totale|quanto fa in totale|what(?: is|['\u2019]s) (?:my |the )?total|"
-    r"how much (?:is that|have i (?:done|covered|read)) in total)\s*\??\s*$",
+    r"how much (?:is that|have i (?:done|covered|read)) in total)(?!\w)(?:[ \t]*\?)?",
     re.I,
 )
 _WHEN = r"(?:oggi|ieri|today|yesterday|\d{4}-\d{2}-\d{2})"
 _SCOPE = re.compile(
-    rf"(?<!\S)(?:per|for)\s+(?P<title>[^;?!\n]{{1,240}}?)\s+(?:(?:del|di|il|on)\s+)?(?P<day>{_WHEN})(?!\w)",
+    rf"(?<!\w)(?:per|for)\s+(?P<title>[^;?!\n]{{1,240}}?)\s+(?:(?:del|di|il|on)\s+)?(?P<day>{_WHEN})(?!\w)",
     re.I,
 )
+_REPORT_DAY = re.compile(rf"(?<!\w){_WHEN}(?!\w)", re.I)
+_SEPARATORS = " \t\r\n,:;.!"
 # "Another" alone does not establish whether the recorded observation
 # already includes the reported amount. Explicit links require their own scope.
 _LINKED = re.compile(r"\b(?:already|già|oltre a|in addition to|including|compres[aeio])\b", re.I)
@@ -180,50 +183,104 @@ class Total:
     start: int
     end: int
     relation: Literal["recorded", "additional"] | None = None
+    repeated: str | None = None
+
+
+def _civil_day(token: str, today: date) -> date | None:
+    try:
+        value = (
+            date.fromisoformat(token)
+            if token[0].isdigit()
+            else today - timedelta(days=int(token.casefold() in {"ieri", "yesterday"}))
+        )
+    except ValueError, OverflowError:
+        return None
+    return value if date.min < value <= today and value < date.max else None
+
+
+def _report_span(
+    raw: str, ask: re.Match[str], scope: re.Match[str]
+) -> tuple[int, int, Clarification | None] | None:
+    """Remove two non-overlapping roles without joining disconnected fragments."""
+    first, second = sorted((ask, scope), key=lambda match: match.start())
+    if first.end() > second.start():
+        return None
+    tail = second.end()
+    # The question may end on the scope: "What's my total for ...?"
+    if (
+        second is scope
+        and not raw[first.end() : second.start()].strip()
+        and not first[0].endswith("?")
+        and raw[tail : tail + 1] == "?"
+    ):
+        tail += 1
+    span = None
+    link = None
+    for start, end in ((0, first.start()), (first.end(), second.start()), (tail, len(raw))):
+        for clause in re.split(r"[;!\n]|\.\s", raw[start:end]):
+            part = clause.strip(_SEPARATORS)
+            if not part:
+                continue
+            if "?" in part or link:
+                return None
+            if span:
+                link = clarification(part)
+                if not link:
+                    return None
+            else:
+                if not re.search(r"\d", part) or clarification(part):
+                    return None
+                offset = raw.index(part, start, end)
+                span = offset, offset + len(part)
+    return (*span, link) if span else None
+
+
+def addressed(turn: Intake) -> bool:
+    """Fence incomplete direct requests without granting access to any objective."""
+    return bool(
+        direct_metadata(turn)
+        and _TOTAL.search(turn.text)
+        and _SCOPE.search(turn.text)
+        and re.search(r"\d", turn.text)
+    )
 
 
 def total_request(turn: Intake, today: date) -> Total | None:
-    """One named day entry, one independent report and an explicit total question."""
+    """Bind the independent request, dated target and literal in any order."""
     if not direct_metadata(turn):
         return None
     raw = turn.text
-    ask = _TOTAL.search(raw)
-    if not ask:
+    questions = list(_TOTAL.finditer(raw))
+    if len(questions) != 1:
         return None
-    body = raw[: ask.start()]
-    scopes = list(_SCOPE.finditer(body))
+    scopes = list(_SCOPE.finditer(raw))
     if len(scopes) != 1:
         return None
     scope = scopes[0]
-    if not body[: scope.start()].strip():
-        start = scope.end()
-        if not body[start : start + 1] or body[start] not in " :,\t":
-            return None
-        end = len(body)
-    elif not body[scope.end() :].strip():
-        start, end = 0, scope.start()
-    else:
+    day = _civil_day(scope["day"], today)
+    span = _report_span(raw, questions[0], scope)
+    if not span or not day:
         return None
-    statement = body[start:end].strip(" \t,:")
-    relation: Literal["recorded", "additional"] | None = None
+    start, end, link = span
+    statement = raw[start:end]
+    if any(_civil_day(m[0], today) != day for m in _REPORT_DAY.finditer(statement)):
+        return None
+    relation = link.relation if link else None
     if linked := _RELATION.search(statement):
+        if link:
+            return None
         relation = "recorded" if linked["recorded"] else "additional"
         statement = statement[: linked.start()].rstrip()
     if not statement or _LINKED.search(statement) or not re.search(r"\d", statement):
         return None
-    start = body.index(statement, start, end)
-    token = scope["day"].lower()
-    try:
-        day = (
-            date.fromisoformat(token)
-            if token[0].isdigit()
-            else today - timedelta(days=int(token in {"ieri", "yesterday"}))
-        )
-    except ValueError, OverflowError:
-        return None
-    if day in (date.min, date.max) or day > today:
-        return None
-    return Total(title_key(scope["title"].strip()), day, start, start + len(statement), relation)
+    return Total(
+        title_key(scope["title"].strip()),
+        day,
+        start,
+        start + len(statement),
+        relation,
+        link.literal if link else None,
+    )
 
 
 async def clarify_total(
@@ -296,6 +353,11 @@ async def clarify_total(
     claim = reported_from_turn(cut, report, unit)
     if not claim:
         return unavailable
+    if (
+        query.repeated is not None
+        and literal_amount(query.repeated, unit.code, turn.locale) != claim.amount
+    ):
+        return recheck(it)
     value = await objective_quantity(
         db, ctx, scope, kind, subject, row.objective_ref, unit, idle=idle
     )
@@ -348,19 +410,74 @@ async def clarify_total(
     return Comparison(basis, result.confirmed, claim.amount, unit.code)
 
 
+_REFERENCE = re.compile(
+    r"(?:(?:le|gli|i|la|il|quei|quelle|questi|queste|the|these|those)\s+)?"
+    r"(?P<value>[0-9][^;?!\n]*?)\s+(?:sono|è|are|is)\s+(?P<answer>.+)",
+    re.I,
+)
+_RECORDED = re.compile(
+    r"(?:(?:quell[aeio] )?(?:gi[aà] registrat[ieoa]|(?:gi[aà] )?(?:inclus|compres)[ieoa] nel totale registrato)"
+    r"|already recorded|(?:already )?included in the recorded total)",
+    re.I,
+)
+_ADDITIONAL = re.compile(
+    r"(?:in pi[ùu]|in aggiunta(?: al totale registrato)?|extra|additional|"
+    r"in addition(?: to the recorded total)?|on top of the recorded total)",
+    re.I,
+)
+_SUBJECT = re.compile(
+    r"(?:(?:(?:quest[ieao]|quell[ieao]) )?(?:sono|è)|(?:they|these|those) are|"
+    r"they['\u2019]re|(?:it|that|this) is|it['\u2019]s) ",
+    re.I,
+)
+
+
 def decision(message: str) -> Literal["recorded", "additional"] | None:
-    clean = " ".join(message.strip().casefold().rstrip(".!").split())
-    if re.fullmatch(
-        r"(?:(?:sono )?(?:quelle |quelli )?(?:già|gia) registrat[ieoa]|(?:they['\u2019]re |they are |those are )?already recorded)",
-        clean,
-    ):
+    """A relation only. A repeated amount must be verified separately."""
+    clean = " ".join(message.strip().rstrip(".!").split())
+    if subject := _SUBJECT.match(clean):
+        clean = clean[subject.end() :]
+    if _RECORDED.fullmatch(clean):
         return "recorded"
-    if re.fullmatch(
-        r"(?:(?:sono )?in pi[ùu]|(?:they['\u2019]re |they are )?(?:extra|additional|in addition))",
-        clean,
-    ):
+    if _ADDITIONAL.fullmatch(clean):
         return "additional"
     return None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Clarification:
+    relation: Literal["recorded", "additional"]
+    literal: str | None = None
+
+    def refers_to(self, comparison: Comparison, it: bool) -> bool:
+        return (
+            self.literal is None
+            or literal_amount(self.literal, comparison.code, "it" if it else "en")
+            == comparison.declared
+        )
+
+
+def clarification(message: str) -> Clarification | None:
+    clean = message.strip()
+    if repeated := _REFERENCE.fullmatch(clean):
+        relation = decision(repeated["answer"])
+        if relation:
+            return Clarification(relation, repeated["value"])
+        return None
+    choice = decision(clean)
+    return Clarification(choice) if choice else None
+
+
+def possible_reply(message: str) -> bool:
+    """A refusal fence only. Modifiers cannot be trimmed to accept a decision."""
+    return bool(
+        clarification(message)
+        or re.search(
+            r"\b(?:in pi[ùu]|in aggiunta|gi[aà] registrat[aoie]|already recorded|additional|extra|in addition)\b",
+            message,
+            re.I,
+        )
+    )
 
 
 def recheck(it: bool) -> str:
@@ -423,7 +540,7 @@ async def project_total(
     it = head.request_language == "it"
     if not head.request_language or head.parent_ref != head.expected_head:
         return recheck(it)
-    choice = decision(head.question)
+    choice = clarification(head.question)
     if not choice:
         return await _reread(db, ctx, head, idle, stamp, it, None)
     if not head.parent_ref:
@@ -469,7 +586,7 @@ async def _reread(
     idle: int,
     basis: UUID,
     it: bool,
-    choice: Literal["recorded", "additional"] | None,
+    choice: Clarification | None,
 ) -> str:
     if not parent.request_language:
         return recheck(it)
@@ -501,7 +618,9 @@ async def _reread(
     if not isinstance(answer, Comparison) or answer.basis != basis:
         return recheck(it)
     # A zero contribution cannot change the total under either reading.
-    selected = choice or query.relation
+    if choice and not choice.refers_to(answer, it):
+        return recheck(it)
+    selected = choice.relation if choice else query.relation
     if not selected and answer.declared:
         return recheck(it)
     return answer.display(selected or "recorded", it)

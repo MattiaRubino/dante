@@ -760,11 +760,13 @@ async def admit(
         total = quantity_reports.total_request(intake, day)
         if total:
             route = "objective_total"
+        elif quantity_reports.addressed(intake):
+            route = "clarify"
         elif (
             existing
             and q.parent
             and existing.head_ref == q.parent
-            and quantity_reports.decision(q.question)
+            and quantity_reports.possible_reply(q.question)
         ):
             raw_quantity = await db.scalar(
                 select(Turn.presentation_state).where(
@@ -1172,7 +1174,9 @@ async def admit(
                 and parent.read_zone == view.effective_zone_id
             ):
                 await db.refresh(parent, ["presentation_state"])
-                if presentation.stored(parent.presentation_state).quantity_basis == prior_quantity:
+                if presentation.stored(
+                    parent.presentation_state
+                ).quantity_basis == prior_quantity and quantity_reports.clarification(q.question):
                     quantity_reply = quantity_reports.reply_stamp(
                         prior_quantity, parent.turn_ref, turn, q.question
                     )
