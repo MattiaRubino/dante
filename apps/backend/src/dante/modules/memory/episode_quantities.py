@@ -193,7 +193,9 @@ def _literal_source(turn: Intake, candidate: Candidate, label: str) -> tuple[str
         or re.search(r"\d", before)
         or not predicate
         or len(re.findall(rf"\b{_DAY}\b", before + " " + after, re.I)) > 1
-        or _NOT_ASSERTED.search(before)
+        # "Ho letto 20 pagine" describes an amount read. Reported
+        # speech still fails the full predicate check or the residual scan.
+        or (_NOT_ASSERTED.search(before) and (predicate["target"] or "").casefold() != "letto")
     ):
         return None
     offset = source.start + len(before) - len(before.lstrip())
@@ -209,9 +211,9 @@ def _literal_source(turn: Intake, candidate: Candidate, label: str) -> tuple[str
 _NUMBER = re.compile(r"[0-9]{1,30}(?:[.,][0-9]{1,18})?")
 
 
-def reported_from_turn(cut: Cut, turn: Intake, unit: Unit) -> Reading | None:
-    """Locate a single literal for a server-selected unit. Never choose an episode."""
-    if not cut.complete or cut.scope.account != turn.owner:
+def literal_anchor(turn: Intake, code: str) -> Anchor | None:
+    """Match the exact unit, including trailing temporal scope, before resolving a target."""
+    if not code.strip():
         return None
     found: Anchor | None = None
     for segment in turn.segments:
@@ -228,10 +230,20 @@ def reported_from_turn(cut: Cut, turn: Intake, unit: Unit) -> Reading | None:
         offset = value.end()
         while offset < len(segment.text) and segment.text[offset] in " \t":
             offset += 1
-        if not segment.text.startswith(unit.code, offset):
+        if not segment.text.startswith(code, offset) or not _TRAILING.fullmatch(
+            segment.text, offset + len(code)
+        ):
             return None
-        literal = segment.text[start : offset + len(unit.code)]
+        literal = segment.text[start : offset + len(code)]
         found = Anchor(segment.ref, segment.start + start, literal, "value", "measure")
+    return found
+
+
+def reported_from_turn(cut: Cut, turn: Intake, unit: Unit) -> Reading | None:
+    """Locate a single literal for a server-selected unit. Never choose an episode."""
+    if not cut.complete or cut.scope.account != turn.owner:
+        return None
+    found = literal_anchor(turn, unit.code)
     if found is None:
         return None
     candidate = Candidate(turn, Profile.MEMORY, (found,), (("measure", "episode", "report"),))

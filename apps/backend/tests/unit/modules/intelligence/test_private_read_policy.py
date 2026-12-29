@@ -206,6 +206,7 @@ def test_private_catalog_does_not_promote_chat_or_unclassified_operations_to_tim
 
     for value in (
         ReadOperation.HISTORY,
+        ReadOperation.OBJECTIVES,
         ReadOperation.RECEIPT,
         ReadOperation.CLARIFICATION,
         ReadOperation.LIBRARY,

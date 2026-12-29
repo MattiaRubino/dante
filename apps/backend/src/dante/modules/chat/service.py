@@ -88,6 +88,7 @@ from . import (
     presentation_retention,
     protected_content,
     protected_intake,
+    quantity_reports,
     series_preference,
     series_reason,
     series_suggestion,
@@ -743,6 +744,21 @@ async def admit(
     ):
         route = "silent"
         personal_request = series = pair = None
+    total = None
+    if (
+        route == "dialogue"
+        and intake
+        and view
+        and not writing
+        and not reading
+        and not (q.source or q.quote or q.excerpt or q.presentation_ref)
+        and q.parent == q.head
+        and not personal_request
+        and not exclude_from_memory
+    ):
+        total = quantity_reports.total_request(intake, day)
+        if total:
+            route = "objective_total"
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify", "monthly_clarify"}
     conversational = route in {"discussion", "dialogue", "interpret"}
@@ -894,7 +910,7 @@ async def admit(
             shown = displayed_choice.position
 
     requested = Operation.DIALOGUE
-    if reason_for or goal_request or prior_goal or route == "availability":
+    if total or reason_for or goal_request or prior_goal or route == "availability":
         requested = Operation.READ
     elif pair or series or detail:
         requested = Operation.PREFERENCE
@@ -1095,6 +1111,24 @@ async def admit(
                     db, view, c, summary, q.language == "it"
                 )
                 reply = Reply(message)
+        elif total and intake and route == "objective_total":
+            summary_excluded = True
+            async with (
+                private_read(db, view, idle, turn, ReadOperation.DAY),
+                private_read(db, view, idle, turn, ReadOperation.OBJECTIVES),
+            ):
+                reply = Reply(
+                    await quantity_reports.clarify_total(
+                        db,
+                        view,
+                        intake,
+                        total,
+                        contributions.Scope(
+                            account, view.self_person_ref, owner.memory_generation, turn
+                        ),
+                        idle,
+                    )
+                )
         elif title_query and route == "titles":
             async with private_read(db, view, idle, turn, ReadOperation.DAY):
                 reply = Reply(

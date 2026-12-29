@@ -3810,6 +3810,42 @@ async def test_two_native_observations_reconcile_with_statement_and_stale_notifi
             await db.rollback()
         assert counts() == baseline
 
+    # Total questions bind the exact named entry and use the registered unit.
+    # This production route must not reserve a provider call or write a result.
+    from dante.platform.database.mappings.chat import ChatTurnRow
+
+    for message, locale, ambiguous in (
+        ("Per Focus del 2026-01-07 ho percorso 3,2 km, a quanto sono arrivato?", "it", True),
+        ("For Focus on 2026-01-08 I covered 3.2 km. What is my total?", "en", True),
+        ("Per Focus del 2026-01-07 ho percorso altri 3,2 km. Qual è il totale?", "it", True),
+        ("I ran another 3.2 km for Focus on 2026-01-08. What is my total?", "en", True),
+        ("Per Focus del 2026-01-07 ho percorso 3,2 m, qual è il totale?", "it", False),
+        ("For Missing on 2026-01-08 I covered 3.2 km. What is my total?", "en", False),
+    ):
+        query = ChatSend(
+            id=uuid7(), request=uuid7(), question=message, language="it" if locale == "it" else "en"
+        )
+        async with s.factory.begin() as db:
+            receipt, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+            assert job is None
+            assert receipt.turn
+            saved = await db.get(ChatTurnRow, receipt.turn)
+            assert saved
+            expected_answer = (
+                "Sono quelle già registrate o sono in più?"
+                if locale == "it"
+                else "Are these already recorded or are they additional?"
+            )
+            assert (saved.answer == expected_answer) is ambiguous
+            assert saved.model == "boundary"
+            assert saved.charge == saved.reserved == 0
+            assert saved.timeline_action is None
+        async with s.factory.begin() as db:
+            replay, job = await admit(db, s.ctx.principal, query, 3600, identity=s.ctx)
+            assert replay.turn == receipt.turn
+            assert job is None
+        assert counts() == baseline
+
     # A separate objective for the same episode supplies a fallback measurement.
     # It cannot inherit the confirmation attached to the original observation.
     targets.append(uuid7())
@@ -4722,3 +4758,118 @@ async def test_live_inventory_rights_checked_before_rereading_recordings(
                     await describe_recordings(db, s.ctx, other, grant=grant)
     async with s.factory.begin() as db:
         assert await recheck(db, s.ctx, initial, grant) is not None
+
+
+@pytest.mark.parametrize("kind", ["event", "occurrence"])
+async def test_named_day_total_reading_in_home_requires_a_single_measured_objective(
+    scene: Scenario, kind: Literal["event", "occurrence"]
+) -> None:
+    from dante.modules.chat.series_windows import rule
+    from dante.modules.intelligence.application.change_intent import Change
+    from dante.modules.temporal.occurrence import OccurrenceApplication
+    from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
+    from dante.platform.database.mappings.chat import ChatTurnRow
+
+    s = scene
+    actor = s.ctx.self_person_ref
+    subject: UUID
+    if kind == "event":
+        subject = (
+            await TemporalAuthoringApplication(s.factory).create_event(
+                self_person_ref=actor,
+                operation_id="reading:event",
+                title="Lettura",
+                placement=AbsoluteIntervalPlacement(starts_at=START, ends_at=END),
+            )
+        ).item.subject_native_ref
+    else:
+        source = await RecurringAuthoringApplication(s.factory).create_routine(
+            self_person_ref=actor,
+            operation_id="reading:routine",
+            title="Lettura",
+            life_area_intent=None,
+            recurrence=rule(
+                Change(
+                    kind="routine",
+                    title="Lettura",
+                    day=START.date(),
+                    value="daily",
+                    minute=600,
+                    occurrence_count=3,
+                ),
+                "Europe/Rome",
+            ),
+        )
+        result = await OccurrenceApplication(s.factory).checkpoint(
+            owner="routine",
+            self_person_ref=actor,
+            source_ref=source.source_ref,
+            operation_id="reading:jan",
+            start_date=START.date(),
+            end_date_exclusive=START.date() + timedelta(days=1),
+            effective_zone_id="Europe/Rome",
+        )
+        subject = result.occurrences[0].occurrence_ref
+
+    async def ask() -> str | None:
+        async with s.factory.begin() as db:
+            receipt, job = await admit(
+                db,
+                s.ctx.principal,
+                ChatSend(
+                    id=uuid7(),
+                    request=uuid7(),
+                    question="Ho letto 20 pagine per Lettura del 2026-01-07. A quanto sono arrivata?",
+                ),
+                3600,
+                identity=s.ctx,
+            )
+            assert job is None
+            assert receipt.turn
+            row = await db.get(ChatTurnRow, receipt.turn)
+            assert row
+            assert not row.timeline_action
+            assert not row.charge
+            return row.answer
+
+    prompt = "Sono quelle già registrate o sono in più?"
+    assert await ask() != prompt
+    for i in range(2):
+        target = uuid7()
+        params = {
+            "actor": actor,
+            "op": f"reading:define:{i}",
+            "target": target,
+            "subject": subject,
+            "rank": i,
+        }
+        async with s.factory.begin() as db:
+            await db.execute(
+                text(
+                    """SELECT * FROM dante.create_self_occurrence_objective(
+                :actor,:op,repeat('a',64),:target,:subject,
+                'Misura','quantity','gte',25,NULL,NULL,'pagine',:rank)"""
+                    if kind == "occurrence"
+                    else """SELECT * FROM dante.create_self_temporal_objective(
+                :actor,:op,repeat('a',64),:target,'event',:subject,
+                'Misura','quantity','gte',25,NULL,NULL,'pagine',:rank)"""
+                ),
+                params,
+            )
+        assert await ask() != prompt
+        async with s.factory.begin() as db:
+            await db.execute(
+                text("""SELECT * FROM dante.record_self_temporal_objective_result(
+              :actor,:op,repeat('b',64),:target,:observation,:state,NULL,20,NULL,NULL)"""),
+                {**params, "op": f"reading:record:{i}", "observation": uuid7(), "state": uuid7()},
+            )
+        assert (await ask() == prompt) is (i == 0)
+    await TemporalAuthoringApplication(s.factory).create_event(
+        self_person_ref=actor,
+        operation_id="reading:homonym",
+        title="Lettura",
+        placement=AbsoluteIntervalPlacement(
+            starts_at=START + 3 * 60 * MIN, ends_at=END + 3 * 60 * MIN
+        ),
+    )
+    assert await ask() == "Quale appuntamento intendi?"

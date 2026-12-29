@@ -15,6 +15,7 @@ class ReadOperation(StrEnum):
     EVENTS = "timeline.events"
     CLARIFICATION = "chat.clarification"
     SESSIONS = "timeline.sessions"
+    OBJECTIVES = "timeline.objectives"
     AVAILABILITY = "timeline.availability"
     RECEIPT = "chat.receipt"
     HISTORY = "chat.history"
@@ -53,6 +54,7 @@ _READS = MappingProxyType(
         ),
         ReadOperation.SESSIONS: ReadContract(Projection.DETAIL, "temporal.sessions", ("session",)),
         ReadOperation.AVAILABILITY: ReadContract(Projection.OCCUPANCY, "temporal.window"),
+        ReadOperation.OBJECTIVES: ReadContract(Projection.DETAIL),
         ReadOperation.RECEIPT: ReadContract(Projection.RECEIPT),
         ReadOperation.HISTORY: ReadContract(Projection.HISTORY),
         ReadOperation.LIBRARY: ReadContract(Projection.EXCERPT),

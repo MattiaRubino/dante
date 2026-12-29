@@ -647,6 +647,8 @@ def test_one_native_observation_cannot_fill_distinct_positions(split: bool) -> N
     ("lang", "text", "code", "amount"),
     [
         ("it", "Ho stampato 25 fogli.", "fogli", Fraction(25)),
+        ("it", "Ho letto 20 pagine", "pagine", Fraction(20)),
+        ("it", "Ho letto che ha corso 20 km", "km", None),
         ("en", "I measured 4.125m²", "m²", Fraction(33, 8)),
         ("it", "Oggi ho misurato 4,25 km/h", "km/h", Fraction(17, 4)),
         ("en", "Yesterday, I measured 4 2km", "2km", Fraction(4)),
@@ -691,3 +693,70 @@ def test_literal_quantity_is_exhaustive_and_not_an_episode(
         assert claim.statement
         assert claim.statement.request == turn.request
         assert claim == reported_from_turn(CUT, turn, unit)
+
+
+@pytest.mark.parametrize(
+    ("locale", "text", "statement"),
+    [
+        (
+            "it",
+            "Per Lettura del 2026-01-07 ho letto 20 pagine, a quanto sono arrivato?",
+            "ho letto 20 pagine",
+        ),
+        (
+            "it",
+            "Ho stampato 9 fogli per Copie di ieri. Quanto fa in totale?",
+            "Ho stampato 9 fogli",
+        ),
+        (
+            "en",
+            "For Printing on 2026-01-07 I printed 9 sheets. What is my total?",
+            "I printed 9 sheets",
+        ),
+        ("en", "I measured 1.75 kg for Harvest yesterday, what's the total?", "I measured 1.75 kg"),
+        ("it", "Traduci: Per Lettura di oggi ho letto 20 pagine, a quanto sono arrivato?", None),
+        ("it", "Per Nuoto di oggi ho fatto 20 vasche", None),
+        (
+            "it",
+            "Per Nuoto di ieri ho fatto altre 20 vasche, quanto fa in totale?",
+            "ho fatto altre 20 vasche",
+        ),
+        ("it", "Per Nuoto di oggi ho fatto 20 vasche già registrate, quanto fa in totale?", None),
+        (
+            "en",
+            "For Swimming yesterday I swam another 6 laps. What's the total?",
+            "I swam another 6 laps",
+        ),
+        ("en", "For Swimming today I already recorded 6 laps. What's the total?", None),
+        ("en", "For Swimming on 2026-02-31 I swam 6 laps. What's the total?", None),
+        ("en", "For Swimming today I swam 6 laps. What's the total? Don't count them.", None),
+        (
+            "it",
+            "Per Lettura di oggi e per Cucina di ieri ho letto 20 pagine. Qual è il totale?",
+            None,
+        ),
+    ],
+)
+def test_total_separates_current_scope_without_losing_the_literal(
+    locale: str, text: str, statement: str | None
+) -> None:
+    from dante.modules.chat.quantity_reports import total_request
+
+    now = datetime(2026, 1, 8, tzinfo=UTC)
+    source = prepare(
+        text,
+        request=uuid7(),
+        owner=uuid7(),
+        branch=uuid7(),
+        revision=3,
+        accepted=now,
+        zone="Europe/Rome",
+        locale=locale,
+    )
+    query = total_request(source, now.date())
+    if not statement:
+        assert query is None
+    else:
+        assert query
+        assert query.day.isoformat() == "2026-01-07"
+        assert text[query.start : query.end] == statement
