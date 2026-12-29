@@ -25,6 +25,8 @@ Una fonte corrente recuperata dopo un’interruzione può tornare utile per risp
 
 Il [controllo di continuità](../../../../apps/backend/src/dante/modules/intelligence/application/attention.py) ammette intervalli attestati per la stessa condizione e già noti. Un punto non copre il tratto fino alla lettura seguente. Un buco di un microsecondo impedisce di affermare la continuità. Il campionamento H05 non genera questi intervalli.
 
+Per ricostruire gli ingressi con `recovered_entries` il proprietario fornisce lo stato iniziale e l’ultima posizione inclusa di uno storico ordinato e recuperabile. Esigere stessa condizione ed epoca, valori noti al momento della lettura, posizioni contigue e tempi effettivi non decrescenti. Una ripetizione identica conta una volta. Con lacune o versioni discordanti sospendere la conclusione fino a una nuova lettura completa. Restituire solo i passaggi da falso a vero. Un elenco vuoto su base completa è distinto da un esito ignoto.
+
 <a id="c14-02"></a>
 
 ## C14-02 · Identità, revisione e novità
@@ -41,6 +43,8 @@ Applicare due verifiche distinte. Prima stabilire se è ammessa la [nuova inizia
 - **Soppressione.** Può avere portata maggiore della singola occasione. Un rifiuto del corso vale anche sulla fonte duplicata secondo il controllo scelto. Un divieto per argomento prevale sulle nuove edizioni finché attivo.
 
 Separare aggiornamento di presentazione, correzione di fatto e variazione che cambia la decisione possibile. Per il corso la comparsa di una seconda finestra valida da 70 minuti può cambiare il numero minimo di sedute. Una differenza di grafica o l’aggiornamento della data di indicizzazione non lo cambia. Anche una variazione materiale non rinnova un avviso unico consumato o un tema disattivato.
+
+**Periodo civile.** Il proprietario assegna l’ordinale stabile della serie, gli estremi risolti e il confine già coperto. `periodic_digest` richiede la posizione finale inclusa e intervalli conclusi contigui. Il primo intervallo della nuova regola dichiara regola e fuso sostituiti. Confrontare gli estremi come istanti, anche nel passaggio ripetuto. L’identità del periodo usa serie e ordinale. Mantenerla nelle revisioni prima di applicare l’arbitraggio e la ricevuta per destinatario. Questo controllo interno non stabilisce frequenza, fuso o politica di risoluzione e non avvia un riepilogo.
 
 <a id="c14-03"></a>
 
@@ -90,11 +94,15 @@ Per una quiete che attraversa mezzanotte calcolare la prossima finestra ammessa 
 
 Nel [pannello locale](../../../../apps/backend/src/dante/modules/watches/suggestions.py) la scrittura può attendere anche dopo l’ultima lettura. Quando si registrano schede, rileggere orologio, autorità e fonti dopo la scrittura SQL prima del commit. Se la vista è scaduta o superata, annullare il lotto e restituire la vista senza schede. Alla visita seguente valutare di nuovo le opportunità. Per la prenotazione interna ripetere il controllo di ammissibilità dopo la scrittura. Applicare la quiete anche al primo istante consentito dopo concentrazione e limiti di frequenza. [Prova di contesa](../../../workstreams/44-implementation-plan/registro.md#criteri-vigenti).
 
+Confrontare per istante anche il rinvio della persona, il termine della proposta e la fine della concentrazione nelle autorizzazioni rilette. Durante l’ora ripetuta due indicazioni di orologio identiche possono limitare due permessi diversi. Su un orario civile inesistente sospendere il passaggio.
+
 <a id="c14-05"></a>
 
 ## C14-05 · Arbitraggio e budget
 
 `decide(opportunity, current_policy, current_basis, attention_state, now)` restituisce una decisione motivata. Il lavoro può rimanere attivo anche se una singola osservazione non porta a nessun contatto.
+
+Per i suggerimenti silenziosi riconciliare il problema effettivo e l’eventuale adozione del metodo prima di accorpare le fonti. A parità di occasione, una discordanza nei vincoli o nella revisione sospende la proposta. Per il calcolo del lotto usare un solo termine monotono, inclusi attesa del worker e controllo del risultato. Un lotto scaduto non pubblica i primi risultati parziali.
 
 | Esito | Condizione | Conseguenza |
 |---|---|---|

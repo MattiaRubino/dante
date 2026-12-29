@@ -278,6 +278,8 @@ Per la [revisione dei piani](registro.md#ricerca-piani) ripetere il confronto co
 
 Per i [vincoli settimanali](registro.md#vincoli-piani) confrontare separatamente il tentativo locale, l’espansione e il problema congiunto. Controllare anche la necessità su bersaglio fermo, il minimo di spostamenti e l’unicità per identità. Nel comando nativo di serie cambiare l’inventario o registrare una sessione dopo l’anteprima. Ripetere la verifica prima di estendere il profilo Home a nuove fonti.
 
+Per il [raccordo H12–14](registro.md#basi-piani) variare separatamente il progresso, la lettura totale o aggiuntiva, il mandato e i limiti fra settimane. Confrontare il risultato dettagliato con le condizioni necessarie sull’orizzonte. Ripetere l’arbitraggio cambiando soltanto l’ordine delle fonti, la revisione del periodo o il passaggio dell’ora ripetuta. Distinguere ripresa di uno storico attestato e campionamento H05.
+
 Prima di ampliare il riconoscimento delle ricorrenze controllare [K45/K47](../../architecture/personal-knowledge/46-personal-knowledge-lld/15-scambi.md#serie-lunghe) e le [varianti PK123–127](../../architecture/personal-knowledge/47-personal-knowledge-integration/07-revisione.md#serie-lunghe). Il limite di 62 date locali del singolo checkpoint è distinto dal limite del parser.
 
 Per le [prove di consegna e di misura](registro.md#ritiro-finestre) distinguere l’interruzione finale attestata da una pausa, la somma per attività dal tempo personale e le finestre della decisione dalle date pianificate. Per [PK106](registro.md#prove-ripristino) mantenere la prova di ripristino del singolo spostamento e la rilettura della coppia originale anche a revisione personale invariata.

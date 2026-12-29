@@ -613,6 +613,8 @@ La [regia dei qualificatori](registro.md#preferenze-personali) conserva i ruoli 
 
 [Criteri vigenti](registro.md#criteri-vigenti) · `I/application/goal_evaluation.py` valuta revisioni, autorità, dipendenze e misure sulla popolazione consegnata dal titolare. `criteria.py` ordina per classi, confronta pesi espliciti e ricalcola una vista dopo rettifica senza comandi. Gli ingressi di calendario in Home restano quelli ammessi.
 
+[Quantità da simulare](registro.md#basi-piani) · `C/recording_plan.py` distingue totale, aggiunta e necessità di chiarimento sul mandato interno. La domanda tipizzata non estende le formulazioni ammesse in Home.
+
 [H11](../../architecture/ai/43-low-level-design/profili-operativi.md#h11) · [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H25](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) · [B10](blocchi.md#b10) · [B11](blocchi.md#b11)
 
 **Perimetro** — `C/week.py describe/confirm, W/conversation.tsx, Temporal Session e Actual`
@@ -638,6 +640,8 @@ Scelta numerata e fatti di esecuzione non provano libertà o presentazione di tu
 <a id="g20"></a>
 
 ## 20 · Incarichi, pubblicazione e continuazione · NEW
+
+[Storici e periodi](registro.md#basi-piani) · H05 conserva il proprio contratto di campionamento. Per le verifiche di C14-01/02 il motore G28 accetta una sequenza certificata e un confine civile esplicito. La fonte durevole che li produce e il recupero del cursore dopo interruzione sono ancora da qualificare.
 
 [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B05](blocchi.md#b05) · [B07](blocchi.md#b07)
 
@@ -689,6 +693,8 @@ Il [modello a sedute](../../../apps/backend/src/dante/modules/temporal/course_pl
 
 Per il [confronto settimanale](registro.md#vincoli-piani) `T/week_solver.py` ricostruisce anche le preparazioni e le precedenze. `T/plan_constraints.py` verifica le capacità e le transizioni fra presenze consecutive. `T/week_repair.py` confronta i fissaggi temporanei senza rimuovere le protezioni. Solo simulazione con questi nuovi dati. Il collegamento alla conferma richiede fonti operative e rilettura protetta.
 
+[Dipendenze](registro.md#basi-piani) · `T/week_repair.py` ricava le espansioni dal cambiamento. `T/course_plan.py` applica minimi e massimi su gruppi di date anche sovrapposti, conserva l’ambito del testimone e distingue i limiti necessari dalla verifica puntuale.
+
 Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e carico. Il solver settimanale distingue ottimo, infattibilità e ricerca incompleta.
 
 **Intervento** — Conservare il nucleo deterministico nell’inviluppo verificato. Il problema completo, la prova con X fisso, il confronto di metodo e la verifica finale vanno imposti dal livello 23.
@@ -714,6 +720,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 **[Decisione H15](registro.md#autorita-effetti).** `C/occurrence_move.py` confronta l’offerta corrente con quella persistita e ricontrolla la sessione e il primo inizio dopo la scrittura della ricevuta. `watches/worker.py` verifica il permesso di pubblicare prima e dopo l’ultima scrittura. `integrations/effects.py` separa il recupero con accesso corrente dal primo tentativo. `integrations/preparation.py` limita il ritorno condizionato alla lettura.
 
 La [finestra nativa della serie](registro.md#vincoli-piani) è parte della preparazione in `T/recurring_series_edit.py`. Un nuovo fatto o una nuova occorrenza può cambiare l’insieme da riconciliare anche con una regola invariata. In `C/week.py` il percorso Home respinge un piano che dipende da input riservati alla simulazione.
+
+Prima della [restituzione H12](registro.md#basi-piani) `C/recording_plan.py` rilegge l’incarico e invoca `verified_return` sul problema corrente. Una variante scartata o una prova locale presentata come globale impedisce l’uscita.
 
 [Ambiti della preferenza](registro.md#ambiti-personali) · `C/series_preference.py` compone i due ingressi. `C/presentation.py` lega la domanda di ambito alla sessione e l’anteprima alla dichiarazione. `memory/admission.py` separa le clausole. `memory/owner.py` verifica il ramo, il passo applicato, la ricorrenza e la revisione personale anche nella ripresa. `memory/targets.py` distingue le chiavi native per inventario, paginazione e proposta. `C/week.py` risale dall’occorrenza alla routine. `C/history.py` legge il risultato. Vedi anche la [prima integrazione per Activity](registro.md#preferenza-serie).
 
@@ -892,6 +900,8 @@ Dispatch esplicito, azioni autorizzate localmente. Un registro di famiglie Searc
 ## 28 · Iniziativa e attenzione · NEW
 
 [Prove di provenienza e termine](registro.md#criteri-vigenti) · `I/application/attention.py` separa dichiarazione e segnali dipendenti, campione e intervallo provato. `watches/opportunities.py` verifica la proiezione personale sui due temi. `watches/suggestions.py` verifica anche le ascendenze sulle ricevute del pannello. Dopo la scrittura ricontrollare il termine sia per la scheda sia per `watches/attention_budget.py`.
+
+[Periodi e concorrenza](registro.md#basi-piani) · `I/application/attention.py` verifica sequenze e periodi assegnati. `watches/attention_budget.py` distingue i due passaggi dell’ora locale anche dopo la scrittura. `watches/opportunities.py` isola le occasioni discordanti e controlla il tempo comune al lotto. Senza produttori periodici o trasporti aggiunti.
 
 [H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B12](blocchi.md#b12)
 
