@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.elements import TextClause
 
 from dante.modules.temporal.plan_candidate import PlanCandidateApplication, PlanCandidateView
+from dante.modules.temporal.plan_conflict import PlanConflictStateError
 from dante.platform.database.references import NativeRef
 
 
@@ -28,6 +29,10 @@ class PlanAdmissionBlockedError(RuntimeError):
 
 class PlanAdmissionNotFoundError(LookupError):
     """Reviewed Plan/Step or pending proposal is unavailable in self scope."""
+
+
+class _MissingReceiptError(PlanAdmissionNotFoundError):
+    """The owner found no earlier receipt for this operation and phase."""
 
 
 class PlanAdmissionReuseError(RuntimeError):
@@ -64,12 +69,26 @@ SELECT * FROM dante.request_self_plan_candidate_move(
   CAST(:dependencies AS jsonb),CAST(:constraints AS jsonb),:proposal_ref,:resulting_ref,:replay_only
 )
 """)
+# Checking membership in the current candidate set cannot identify the one
+# interval reviewed by the owner. Replay the original request under its Plan
+# lock and feed only its exact pending proposal into the acceptance function.
+# One statement, including on replay. The first call can never create a move.
 _ACCEPT = text("""
-SELECT * FROM dante.accept_self_plan_candidate_move(
+WITH original AS MATERIALIZED (
+  SELECT proposal_ref
+  FROM dante.request_self_plan_candidate_move(
+    :self_ref,:operation_id,:request_fingerprint,:plan_ref,:step_ref,:plan_state_ref,
+    :schedule_ref,:schedule_state_ref,:policy_state_ref,:starts_at,:ends_at,
+    '[]'::jsonb,'[]'::jsonb,NULL::uuid,NULL::uuid,true
+  )
+  WHERE result_kind = 'pending_confirmation' AND proposal_ref = :proposal_ref
+)
+SELECT decision.* FROM original
+CROSS JOIN LATERAL dante.accept_self_plan_candidate_move(
   :self_ref,:operation_id,:fingerprint,:plan_ref,:step_ref,:plan_state_ref,
   :schedule_ref,:schedule_state_ref,:policy_state_ref,
-  CAST(:dependencies AS jsonb),CAST(:constraints AS jsonb),:proposal_ref,:replay_only
-)
+  CAST(:dependencies AS jsonb),CAST(:constraints AS jsonb),original.proposal_ref,:replay_only
+) AS decision
 """)
 
 
@@ -95,7 +114,7 @@ def _error(exc: DBAPIError) -> Exception:
     code = getattr(origin, "sqlstate", None)
     name = getattr(getattr(origin, "diag", None), "constraint_name", None)
     if name == "candidate_receipt_absent":
-        return PlanAdmissionNotFoundError("No prior operation receipt.")
+        return _MissingReceiptError("No prior operation receipt.")
     if name in {
         "schedule_move_automation_blocked",
         "schedule_move_hard_constraint_violation",
@@ -149,7 +168,9 @@ class PlanAdmissionApplication:
     async def _execute(self, sql: TextClause, values: dict[str, object]) -> dict[str, object]:
         try:
             async with self._session_factory() as session, session.begin():
-                result = (await session.execute(sql, values)).mappings().one()
+                result = (await session.execute(sql, values)).mappings().one_or_none()
+                if result is None:
+                    raise PlanAdmissionNotFoundError("Reviewed pending move unavailable.")
                 return dict(result)
         except DBAPIError as exc:
             raise _error(exc) from exc
@@ -181,11 +202,14 @@ class PlanAdmissionApplication:
             raise PlanAdmissionBlockedError("Current Movement Policy blocks this move.")
         return view
 
-    async def request(self, *, self_ref: NativeRef, review: ReviewedMove) -> AdmissionResult:
+    async def _admit(
+        self, self_ref: NativeRef, review: ReviewedMove, proposal_ref: UUID | None
+    ) -> dict[str, object]:
+        statement = _REQUEST if proposal_ref is None else _ACCEPT
         values: dict[str, object] = {
             "self_ref": self_ref,
             "operation_id": review.operation_id,
-            "fingerprint": _fingerprint(review),
+            "fingerprint": _fingerprint(review, proposal_ref),
             "plan_ref": review.plan_ref,
             "step_ref": review.step_ref,
             "plan_state_ref": review.plan_state_ref,
@@ -196,19 +220,33 @@ class PlanAdmissionApplication:
             "ends_at": review.ends_at,
             "dependencies": "[]",
             "constraints": "[]",
-            "proposal_ref": uuid7(),
-            "resulting_ref": uuid7(),
+            "proposal_ref": proposal_ref if proposal_ref is not None else uuid7(),
             "replay_only": True,
         }
+        if proposal_ref is None:
+            values["resulting_ref"] = uuid7()
+        else:
+            values["request_fingerprint"] = _fingerprint(review)
+
         try:
-            row = await self._execute(_REQUEST, values)
-        except PlanAdmissionNotFoundError as exc:
-            if str(exc) != "No prior operation receipt.":
-                raise
+            return await self._execute(statement, values)
+        except _MissingReceiptError:
+            pass
+        try:
             current = await self._current(self_ref, review)
-            values["dependencies"], values["constraints"] = _basis(current)
-            values["replay_only"] = False
-            row = await self._execute(_REQUEST, values)
+        except (PlanAdmissionStaleError, PlanConflictStateError) as changed:
+            # Another caller may have committed between lookup and search.
+            # Only a matching receipt can override the stale-basis result.
+            try:
+                return await self._execute(statement, values)
+            except _MissingReceiptError:
+                raise changed from None
+        values["dependencies"], values["constraints"] = _basis(current)
+        values["replay_only"] = False
+        return await self._execute(statement, values)
+
+    async def request(self, *, self_ref: NativeRef, review: ReviewedMove) -> AdmissionResult:
+        row = await self._admit(self_ref, review, None)
         return AdmissionResult(
             kind=cast(Literal["committed", "pending_confirmation"], str(row["result_kind"])),
             schedule_ref=UUID(str(row["schedule_ref"])),
@@ -226,30 +264,9 @@ class PlanAdmissionApplication:
         review: ReviewedMove,
         proposal_ref: UUID,
     ) -> AdmissionResult:
-        values: dict[str, object] = {
-            "self_ref": self_ref,
-            "operation_id": review.operation_id,
-            "fingerprint": _fingerprint(review, proposal_ref),
-            "plan_ref": review.plan_ref,
-            "step_ref": review.step_ref,
-            "plan_state_ref": review.plan_state_ref,
-            "schedule_ref": review.schedule_ref,
-            "schedule_state_ref": review.schedule_state_ref,
-            "policy_state_ref": review.policy_state_ref,
-            "dependencies": "[]",
-            "constraints": "[]",
-            "proposal_ref": proposal_ref,
-            "replay_only": True,
-        }
-        try:
-            row = await self._execute(_ACCEPT, values)
-        except PlanAdmissionNotFoundError as exc:
-            if str(exc) != "No prior operation receipt.":
-                raise
-            current = await self._current(self_ref, review)
-            values["dependencies"], values["constraints"] = _basis(current)
-            values["replay_only"] = False
-            row = await self._execute(_ACCEPT, values)
+        if not isinstance(proposal_ref, UUID):
+            raise PlanAdmissionNotFoundError("Reviewed pending move unavailable.")
+        row = await self._admit(self_ref, review, proposal_ref)
         return AdmissionResult(
             kind="committed",
             schedule_ref=UUID(str(row["schedule_ref"])),

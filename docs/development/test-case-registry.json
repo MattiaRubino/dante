@@ -1485,8 +1485,8 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "P-OTHER",
       "candidate_behavior": "plan admission py",
-      "purpose": "",
-      "invariant": "",
+      "purpose": "Verify governed Plan Step moves on PostgreSQL, exact confirmation of one selected interval, changed evidence and racing receipt recovery.",
+      "invariant": "A proposal alone changes no placement. Only the exact reviewed candidate may commit, with one result across retries.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, TypedDict
 from uuid import UUID, uuid7
@@ -17,6 +18,7 @@ from dante.modules.temporal.movement_policy import (
     MovementPolicyRule,
 )
 from dante.modules.temporal.plan_admission import (
+    AdmissionResult,
     PlanAdmissionApplication,
     PlanAdmissionReuseError,
     PlanAdmissionStaleError,
@@ -230,5 +232,106 @@ async def test_b12_c_direct_pending_confirmation_and_stale_review(
         )
         with pytest.raises(PlanConflictStateError):
             await admission.request(self_ref=alice, review=_review(first, str(uuid7())))
+    finally:
+        await runtime.engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("phase", ["substitute", "request", "accept"])
+async def test_review_binds_the_selected_interval_and_recovers_racing_decisions(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    actor = _seed_self_person(migrated_database)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    try:
+        start = datetime(2027, 3, 10, 11, tzinfo=UTC)
+        item = await TemporalActivityApplication(factory).create_activity_with_schedule(
+            self_person_ref=actor,
+            life_area_ref=ensure_test_life_area(migrated_database, actor),
+            operation_id=str(uuid7()),
+            title="Ceramica",
+            placement=AbsoluteIntervalPlacement(start, start + timedelta(minutes=45)),
+        )
+        plans = PlanWorkApplication(factory)
+        initial = await plans.create(
+            self_person_ref=actor, operation_id=str(uuid7()), title="Argilla"
+        )
+        step = new_native_ref()
+        plan = await plans.replace(
+            self_person_ref=actor,
+            plan_ref=initial.plan_ref,
+            expected_state_ref=initial.state_ref,
+            operation_id=str(uuid7()),
+            title="Argilla",
+            steps=(PlanStepInput(step, "Ceramica", item.activity.activity_ref),),
+        )
+        await MovementPolicyApplication(factory).create_policy(
+            self_person_ref=actor,
+            operation_id=str(uuid7()),
+            schedule_ref=item.schedule.schedule_ref,
+            rule=MovementPolicyRule(
+                "automatic", "direct" if phase == "request" else "confirmation_required"
+            ),
+        )
+        args: _SearchArgs = {
+            "self_person_ref": actor,
+            "plan_ref": plan.plan_ref,
+            "step_ref": step,
+            "expected_state_ref": plan.state_ref,
+        }
+        search = PlanCandidateApplication(factory)
+        view = await search.search(**args)
+        review = _review(view, str(uuid7()))
+        admission = PlanAdmissionApplication(factory)
+        proposal = None
+        if phase != "request":
+            pending = await admission.request(self_ref=actor, review=review)
+            assert pending.kind == "pending_confirmation"
+            assert pending.placement_state_ref is None
+            proposal = pending.proposal_ref
+            assert proposal is not None
+            if phase == "substitute":
+                for alternative in view.candidates[1:]:
+                    other = replace(
+                        review, starts_at=alternative.starts_at, ends_at=alternative.ends_at
+                    )
+                    with pytest.raises(PlanAdmissionReuseError):
+                        await admission.accept(self_ref=actor, review=other, proposal_ref=proposal)
+                assert len(view.candidates) > 1
+                assert (await search.search(**args)).placement == view.placement
+
+        async def submit(service: PlanAdmissionApplication) -> AdmissionResult:
+            if proposal is None:
+                return await service.request(self_ref=actor, review=review)
+            return await service.accept(self_ref=actor, review=review, proposal_ref=proposal)
+
+        if phase == "substitute":
+            won, recovered = await asyncio.gather(submit(admission), submit(admission))
+            if won.replayed:
+                won, recovered = recovered, won
+        else:
+            # Commit the competing transaction after the empty receipt check
+            # but before the losing caller reads the now superseded basis.
+            contender = PlanAdmissionApplication(factory)
+            current = contender._current
+            winners: list[AdmissionResult] = []
+
+            async def interleave(owner: NativeRef, original: ReviewedMove) -> PlanCandidateView:
+                winners.append(await submit(admission))
+                return await current(owner, original)
+
+            monkeypatch.setattr(contender, "_current", interleave)
+            recovered = await submit(contender)
+            (won,) = winners
+
+        assert not won.replayed
+        assert won.kind == "committed"
+        assert recovered == replace(won, replayed=True)
+        assert await submit(PlanAdmissionApplication(factory)) == recovered
+        final = (await search.search(**args)).placement
+        assert final
+        assert final.material_state_ref == won.placement_state_ref
+        assert (final.starts_at, final.ends_at) == (review.starts_at, review.ends_at)
     finally:
         await runtime.engine.dispose()

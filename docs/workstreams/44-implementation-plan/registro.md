@@ -1197,6 +1197,8 @@ Otto chiamate, costo stimato complessivo 0,0012698 USD incluso il tentativo scar
 
 **Limiti.** Quattro scenari verificati. Conservare C16-01 e C16-02 aperti nel riesame complessivo. Verificare anche la separazione fra richiesta nativa, decisione e seguito nel caso AC16-13, e la perdita di una conferma di commit sui diversi titolari. Non trasporre al servizio remoto le prove del sostituto.
 
+**Prima delle prove su 9442cb950 pulito.** Tappa 2 · C15-03/05, C16-01/02/04, AC15-14, AC16-13. Richiesta e accettazione del singolo passo di un piano. Verificare che l’accettazione riguardi esattamente la richiesta registrata, anche fra alternative tutte valide, e che una modifica concorrente fra lettura della ricevuta e controllo del piano non nasconda un esito già confermato. Nessun movimento anticipato o ripetuto. Ricontrollare separatamente il seguito opzionale di Home e le risposte perse al commit. Nessun cambio di UI, schema o permessi.
+
 <a id="regia-garanzie"></a>
 
 ### Blocco A · requisiti e consegna al modello
