@@ -88,6 +88,12 @@ backup() (
 # shellcheck source=infra/uat/databases.sh
 source infra/uat/databases.sh
 [[ $# == 1 ]] || fail "Expected one UAT action."
+if [[ -e $state/home-update.pending || -L $state/home-update.pending ]]; then
+    case $1 in
+        update|status|stop|backup|db-check) ;;
+        *) fail "Incomplete Home transition. Repeat the coordinated update with bash tooling/uat.sh update." ;;
+    esac
+fi
 case ${1:-} in
     db-init) require_volume; init_reference; update_pair; exit ;;
     db-update)
@@ -207,8 +213,7 @@ fi
 compose up -d --wait --wait-timeout 120 uat-db
 verify_database
 if [[ $1 == update ]]; then
-    migrate_pair coordinated
-    activate_release
+    coordinated_release
 elif [[ $1 == init ]]; then
     compose run --rm --no-deps -T provision
 else

@@ -243,6 +243,8 @@ Usare questo messaggio solo se ogni affermazione è verificata e le schede esist
 
 **Rilettura locale.** Sotto lo stesso blocco del titolare, ripartire le identità native in gruppi di massimo 512. Mantenere unite le versioni di ciascun bersaglio e risolverle agli stessi istanti. Verificare i collegamenti solo per campi adottati dalla chat ancora applicabili al livello considerato. Comporre l’insieme dei risultati solo a lettura conclusa. La dimensione del gruppo non limita il numero di preferenze.
 
+Per il recupero del ramo Home ripetere il confronto del manifesto locale dopo la decisione indipendente. Anche un cambio di isolamento a parità di generazione può invalidare la copia. Vedere [C19-08](../../ai/43-low-level-design/19-persistenza.md#c19-08).
+
 Per [riconciliare una copia precedente](../../../workstreams/44-implementation-plan/registro.md#versioni-personali) vedere il [confine del recupero](02-postgresql.md#conservazione-e-uscita). Anche dopo la verifica della copia, non riportare un lavoro già in coda alla generazione nuova. Una revoca senza cambiamento della generazione ordinaria invalida comunque il vecchio manifesto.
 
 Il [registro di recupero presente in main](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/platform/recovery/suppression_ledger.py#L1-L32) è dedicato alla riconciliazione in caso di disastro e alla famiglia MaterialStateRef. Non assumerlo automaticamente come registro dei controlli di memoria. H19, H20 e H24 devono precisare quali controlli necessitano di sopravvivenza indipendente al ripristino, con quale proprietario e per quali copie. In assenza di tale meccanismo una famiglia che non può prevenire il ritorno di dati ritirati resta esclusa dalla persistenza.

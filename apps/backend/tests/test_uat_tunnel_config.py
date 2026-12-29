@@ -392,6 +392,7 @@ def test_coordinated_home_migration_checks_both_sides_of_provision(
         }
         prod() { echo reference; }
         check_pair() { FINISHED=1; echo verified; }
+        begin_home_transition() { :; }
         migrate_pair coordinated
         echo activate
         """,
@@ -523,3 +524,78 @@ def test_redirected_or_shared_secret_directory_is_rejected(tmp_path: Path) -> No
     with pytest.raises(PermissionError):
         HELPER["store"](tmp_path, "fake")
     assert not list(directory.iterdir())
+
+
+@pytest.mark.parametrize("action", ["start", "build", "init", "db-init", "db-update", "check"])
+def test_unfinished_home_transition_blocks_stale_activation(tmp_path: Path, action: str) -> None:
+    state = tmp_path / ".local/share/dante/uat"
+    state.mkdir(parents=True)
+    (state / "home-update.pending").mkdir()
+    docker = tmp_path / "docker"
+    docker.write_text('#!/bin/bash\necho called >> "$HOME/calls"\nexit 1\n')
+    docker.chmod(0o700)
+    result = run_launcher(tmp_path, action)
+    assert result.returncode != 0
+    assert "coordinated update" in result.stderr
+    assert not (tmp_path / "calls").exists()
+
+
+@pytest.mark.parametrize("failure", ["early", "prepare", "late", "activate", "stale", "none"])
+def test_interrupted_home_activation_requires_rechecking_both_sides(
+    tmp_path: Path, failure: str
+) -> None:
+    state = tmp_path / "uat"
+    state.mkdir()
+    (state / "old.meta").write_text("old")
+    (state / "next.meta").write_text("new")
+    (state / "current.meta").symlink_to("old.meta")
+
+    def attempt(error: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # noqa: S603 - fixed script, positional fixture inputs
+            [
+                "/bin/bash",
+                "-euc",
+                """
+            source infra/uat/databases.sh
+            state=$1
+            build=next
+            fault=$2
+            fail() { echo "$1" >&2; exit 1; }
+            require_home_drain() {
+                if [[ -v FINISHED ]]; then [[ -d $state/home-update.pending ]]; fi
+                echo checked
+                if [[ $fault == early ]]; then exit 6; fi
+                if [[ $fault == late && -v FINISHED ]]; then exit 6; fi
+            }
+            compose() { [[ -d $state/home-update.pending ]]; [[ $fault != prepare ]] || exit 4; }
+            prod() { :; }
+            check_pair() { FINISHED=1; }
+            activate_release() {
+                [[ $fault != activate ]] || exit 5
+                if [[ $fault != stale ]]; then ln -sfnT "$state/next.meta" "$state/current.meta"; fi
+            }
+            coordinated_release
+            """,
+                "uat-test",
+                str(state),
+                error,
+            ],
+            cwd=ROOT,
+            env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+
+    first = attempt(failure)
+    assert (first.returncode == 0) == (failure == "none"), first.stderr
+    marker = state / "home-update.pending"
+    if failure != "none":
+        assert marker.is_dir() == (failure != "early")
+        assert (state / "current.meta").read_text() == "old"
+        retry = attempt("none")
+        assert retry.returncode == 0, retry.stderr
+        assert retry.stdout.splitlines() == ["checked", "checked"]
+    assert not marker.exists()
+    assert (state / "current.meta").read_text() == "new"

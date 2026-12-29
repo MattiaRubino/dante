@@ -131,9 +131,28 @@ prepare_pair() {
         backup
     fi
 }
+# The database can reach its new revision before current.meta is selected.
+# Keep the fence across process death. Never remove it from an EXIT trap.
+begin_home_transition() {
+    local pending="$state/home-update.pending"
+    if [[ ! -e $pending && ! -L $pending ]]; then
+        mkdir -m 700 -- "$pending"
+    fi
+    [[ -d $pending && ! -L $pending ]] || fail "Invalid Home transition state."
+    sync -- "$state"
+}
+coordinated_release() {
+    migrate_pair coordinated
+    activate_release
+    [[ -f $state/$build.meta && $state/current.meta -ef $state/$build.meta ]] ||
+        fail "Home release selection could not be verified."
+    sync -- "$state/$build.meta" "$state"
+    rmdir -- "$state/home-update.pending"
+    sync -- "$state"
+}
 migrate_pair() {
     case $1 in
-        coordinated) require_home_drain ;;
+        coordinated) require_home_drain; begin_home_transition ;;
         compatible) require_compatible_home ;;
         *) fail "Unknown migration mode." ;;
     esac

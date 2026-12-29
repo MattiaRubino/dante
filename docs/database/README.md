@@ -151,6 +151,8 @@ with its matching cluster identity and keys. PROD local keeps them under
 
 For a coordinated Home update the local launcher verifies the API is stopped and checks for remaining runtime connections (including idle connections), prepared runtime transactions and running chat turns before provisioning and again before activating the release. A failed check blocks activation. Do not clear the rows or terminate sessions to satisfy the check. Resolve the outstanding work under the compatible release and repeat the coordinated check. On a first setup use matching application and database revisions before creating the reference. These checks cover the controlled local stack only. Separately verify old consumers and external queues at release. See [C09-08](../workstreams/44-implementation-plan/registro.md#fermo-lettori).
 
+After the first successful drain, the launcher creates a durable `home-update.pending` directory under the locked local UAT state directory before provisioning. An interrupted update can leave the database ahead of the selected application image. While pending, the launcher blocks start, build, init, db-init, db-update and the runtime check. Status, stop, backup and db-check remain available. Resolve the cause and rerun `bash tooling/uat.sh update`. The launcher repeats both checks, verifies the selected metadata and flushes it before removing the empty marker. Never remove the marker by hand to start a previous release.
+
 Both update paths check a fresh database and a data-bearing upgrade on disposable
 PostgreSQL first. Before changing the DEV/UAT revision the launcher creates a
 private custom archive and verifies it with `pg_restore`. It upgrades DEV/UAT

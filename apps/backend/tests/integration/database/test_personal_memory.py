@@ -12975,3 +12975,42 @@ async def test_independent_clock_revisions_persist_only_final_values_and_one_rec
     assert not end.entries
     assert end.declarations
     assert [(d.condition, d.minute) for d in end.declarations.items] == [("office", 805)]
+
+
+@pytest.mark.parametrize("target", ["active", "other"])
+async def test_restored_branch_rejects_local_change_while_waiting_for_attestation(
+    scene: Scenario, target: str
+) -> None:
+    from dante.modules.chat.retrieval import verify_restored_branch
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    s = scene
+    client, other = uuid7(), uuid7()
+    await _save_time(s, "A casa mi sveglio alle 7", client)
+    await _save_time(s, "In ufficio pranzo alle 12", other)
+    trusted = await _original_checkpoint(s)
+    async with _physical_copy(s) as replica:
+
+        async def change_copy(epoch: int, branch: UUID, expected: Checkpoint) -> bool:
+            assert (epoch, branch, expected) == (4, client, trusted)
+            async with replica.session_factory.begin() as db:
+                row = await db.scalar(
+                    select(ChatConversationRow)
+                    .where(
+                        ChatConversationRow.client_ref == (client if target == "active" else other)
+                    )
+                    .with_for_update(nowait=True)
+                )
+                assert row
+                row.isolated = True
+            return trusted == await _original_checkpoint(s)
+
+        with pytest.raises(MemoryConflictError):
+            await verify_restored_branch(
+                replica.session_factory,
+                s.ctx,
+                client,
+                independent=trusted,
+                epoch=4,
+                attest=change_copy,
+            )
