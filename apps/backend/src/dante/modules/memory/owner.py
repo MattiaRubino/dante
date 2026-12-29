@@ -46,7 +46,7 @@ from dante.platform.database.mappings.chat import (
 )
 from dante.platform.database.titles import title_expression
 
-from . import bands, contributions, declarations, habit_store, period_choices, targets
+from . import bands, contributions, declarations, habit_store, habits, period_choices, targets
 from .admission import (
     ActivityClaim,
     ChatApproval,
@@ -491,9 +491,15 @@ async def _verify_proposal(
     pair = paired(original.question, original.created_at, command.zone)
     content = pair.memory if pair else original.question
     if isinstance(approval, DirectPreference) and not pair and not proof:
-        prior = await detail_source(db, person, session, turn, original.parent_ref)
-        if prior:
-            content = clarified_declaration(prior[0], turn.text, prior[1]) or content
+        # Neither the chat projection nor a preceding turn can authorize
+        # a partial preference. Reconstruct the entire direct partition.
+        joint = habits.combined(original.question)
+        if joint:
+            content = joint.preference.memory
+        else:
+            prior = await detail_source(db, person, session, turn, original.parent_ref)
+            if prior:
+                content = clarified_declaration(prior[0], turn.text, prior[1]) or content
     if isinstance(approval, SeriesPreference):
         series = await series_source(
             db,
@@ -1374,7 +1380,13 @@ async def _apply(
 
 
 async def register_declaration(
-    db: AsyncSession, ctx: DanteContext, pending: Turn, now: datetime, admitted: contributions.Chat
+    db: AsyncSession,
+    ctx: DanteContext,
+    pending: Turn,
+    now: datetime,
+    admitted: contributions.Chat,
+    *,
+    preference: MemoryChange | None = None,
 ) -> None:
     """Only one newly completed, original user turn may supply a durable pointer.
 
@@ -1441,7 +1453,17 @@ async def register_declaration(
     prior = await db.get(Receipt, (owner.account_ref, owner.self_person_ref, turn))
     if prior is not None or any(policy.excludes(claim.habit) for claim in claims):
         raise MemoryConflictError
-    revision = await _record_source(db, owner, turn, policy, now)
+    if preference is None:
+        revision = await _record_source(db, owner, turn, policy, now)
+    else:
+        if not proposal.includes_preference:
+            raise MemoryConflictError
+        # Both sets of fields are independently checked in this transaction.
+        # Only the EDIT issues the owner generation and the replay receipt.
+        await apply_chat(db, ctx, preference, now, proposal=DirectPreference(message, turn))
+        if owner.memory_revision is None:
+            raise MemoryConflictError
+        revision = owner.memory_revision
     await habit_store.replace_times(db, owner, claims, revision, now, (chat, turn))
 
 
@@ -1475,8 +1497,35 @@ async def retract_last_declaration(
         return False
     policy = await declarations.load(db, owner)
     receipt = await db.get(Receipt, (owner.account_ref, owner.self_person_ref, parent.turn_ref))
-    if not receipt or receipt.action != "SOURCE":
+    if not receipt or receipt.action not in {"SOURCE", "EDIT"}:
         return False
+    withdrawn = None
+    if receipt.action == "EDIT":
+        # Only a self-authored, direct adoption links a field to its own
+        # gesture. Separate confirmations and settings have different roots.
+        # Removing the exact version preserves subsequent corrections and
+        # lets the ordinary resolver select any still-valid predecessor.
+        await lock_roots(db, owner.self_person_ref)
+        withdrawn = await db.scalar(
+            delete(Rule)
+            .where(
+                Rule.account_ref == owner.account_ref,
+                Rule.self_person_ref == owner.self_person_ref,
+                Rule.revision == receipt.revision,
+                Rule.generation == receipt.generation,
+                Rule.origin == "CHAT",
+                Rule.disposition == "SET",
+                Support.account_ref == Rule.account_ref,
+                Support.self_person_ref == Rule.self_person_ref,
+                Support.field_ref == Rule.field_ref,
+                Support.generation == Rule.generation,
+                Support.turn_ref == parent.turn_ref,
+                Support.root_ref == parent.turn_ref,
+                Support.purpose == "EXPLAIN_ADOPTION",
+            )
+            .returning(Rule.field_ref)
+            .execution_options(synchronize_session="fetch")
+        )
     removed = await db.scalar(
         delete(HabitValue)
         .where(
@@ -1494,7 +1543,7 @@ async def retract_last_declaration(
         .returning(HabitValue.entry_ref)
         .execution_options(synchronize_session="fetch")
     )
-    if not removed:
+    if not removed and not withdrawn:
         return False
     await _record_source(db, owner, turn, policy, now)
     return True

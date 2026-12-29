@@ -12494,3 +12494,218 @@ async def test_prospective_memory_limit_protects_both_preference_levels_once(
                 (False, None, "evening"),
                 (True, None, "morning"),
             }
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("reverse", [True, False])
+async def test_combined_declaration_replays_and_withdraws_only_unchanged_fields(
+    scene: Scenario, language: Literal["it", "en"], reverse: bool
+) -> None:
+    s = scene
+    it = language == "it"
+    title = "Vetro e Legno" if it else "Brass and Glass"
+    ref = activity(s, title)
+    times = (
+        "In ufficio pranzo alle 12. Di solito mi sveglio alle 7"
+        if it
+        else "At home I usually eat dinner at 8 pm. I normally go to bed at 11 pm"
+    )
+    preference = (
+        f"Per {title} preferisco 47 minuti la sera"
+        if it
+        else f"For {title} I prefer 47 minutes in the evening"
+    )
+    message = ". ".join((times, preference) if reverse else (preference, times))
+    q = ChatSend(id=uuid7(), request=uuid7(), question=message, language=language)
+    before = await view(s, at=datetime.now(UTC))
+
+    async def send(cmd: ChatSend, *, rollback: bool = False) -> UUID:
+        async with s.factory.begin() as db:
+            result, job = await admit(db, s.ctx.principal, cmd, 3600, identity=s.ctx)
+            assert job is None
+            assert not result.timeline_changed
+            assert result.turn
+            turn = await db.get(Turn, result.turn)
+            assert turn
+            assert not turn.timeline_action
+            assert turn.question == cmd.question
+            assert turn.answer
+            if cmd == q:
+                assert "47 min" in turn.answer
+                assert ("orari" if it else "times") in turn.answer
+            if rollback:
+                await db.rollback()
+            return result.turn
+
+    await send(q, rollback=True)
+    assert await view(s, at=datetime.now(UTC)) == before
+    tip = await send(q)
+    saved = await view(s, at=datetime.now(UTC))
+    assert saved.generation == before.generation + 1
+    assert saved.declarations
+    assert len(saved.declarations.items) == 2
+    assert saved.entries[0].target == ref
+    assert len(saved.entries[0].fields) == 2
+    assert await send(q) == tip
+    assert await view(s, at=datetime.now(UTC)) == saved
+    if reverse:
+        await issue(s, edit(ref, saved.revision, duration(53)), at=datetime.now(UTC))
+    undo = ChatSend(
+        id=q.id,
+        request=uuid7(),
+        parent=tip,
+        head=tip,
+        language=language,
+        question="Anzi, non salvare questo" if it else "Actually, don't save this",
+    )
+    previous = await view(s, at=datetime.now(UTC))
+    await send(undo, rollback=True)
+    assert await view(s, at=datetime.now(UTC)) == previous
+    last = await send(undo)
+    after = await view(s, at=datetime.now(UTC))
+    assert after.generation == previous.generation + 1
+    assert not after.declarations or not after.declarations.items
+    assert [f.minutes for e in after.entries for f in e.fields] == ([53] if reverse else [])
+    assert await send(undo) == last
+    assert await view(s, at=datetime.now(UTC)) == after
+    async with s.factory.begin() as db:
+        original = await db.get(Turn, tip)
+        assert original
+        assert original.question == message
+        from dante.modules.chat.presentation import stored
+
+        await db.refresh(original, ["presentation_state"])
+        state = stored(original.presentation_state)
+        assert state.summary_excluded
+        assert state.memory_boundary == "excluded"
+        assert not await db.scalar(select(Rule).where(Rule.revision == saved.revision))
+
+
+@pytest.mark.parametrize("prior", [False, True])
+async def test_preference_only_retraction_preserves_unrelated_targets(
+    scene: Scenario, prior: bool
+) -> None:
+    s = scene
+    target = activity(s, "Rame")
+    other = activity(s, "Lettura")
+    await issue(s, edit(other, (await view(s)).revision, duration(24)), at=datetime.now(UTC))
+    if prior:
+        await issue(
+            s,
+            edit(target, (await view(s, at=datetime.now(UTC))).revision, duration(51)),
+            at=datetime.now(UTC),
+        )
+    before = await view(s, at=datetime.now(UTC))
+    q = ChatSend(
+        id=uuid7(),
+        request=uuid7(),
+        question="Per Rame preferisco 39 minuti la sera. Questa settimana però preferisco la mattina.",
+    )
+    async with s.factory.begin() as db:
+        result, job = await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)
+        assert result.turn
+        assert not job
+    assert {e.target for e in (await view(s, at=datetime.now(UTC))).entries} == {target, other}
+    async with s.factory.begin() as db:
+        _, job = await admit(
+            db,
+            s.ctx.principal,
+            ChatSend(
+                id=q.id,
+                head=result.turn,
+                parent=result.turn,
+                request=uuid7(),
+                question="Non salvare questo",
+            ),
+            3600,
+            identity=s.ctx,
+        )
+        assert not job
+    assert (await view(s, at=datetime.now(UTC))).entries == before.entries
+
+
+@pytest.mark.parametrize("event", [False, True])
+async def test_combined_declaration_with_existing_series_obeys_veto_and_keeps_calendar(
+    scene: Scenario, event: bool
+) -> None:
+    s = scene
+    chat = uuid7()
+    title = "Scultura" if event else "Contrabbasso"
+    ref = await _existing_series(s, event=event, title=title)
+    activity(s, title)
+    await _save_time(s, f"Per la serie {title} preferisco 35 minuti", uuid7())
+    msg = f"Per la serie {title} preferisco 57 minuti. A casa pranzo alle 13, anzi alle 12."
+    before = await view(s, at=datetime.now(UTC))
+    skip = await _save_time(s, "Non memorizzare ciò che sto per dirti.", chat)
+    excluded = await _save_time(s, msg, chat, skip)
+    assert await view(s, at=datetime.now(UTC)) == before
+    saved = await _save_time(s, msg, chat, excluded)
+    current = await view(s, at=datetime.now(UTC))
+    assert current.generation == before.generation + 1
+    assert current.declarations
+    assert current.declarations.items[0].minute == 720
+    (item,) = current.entries
+    assert item.target == ref
+    assert item.series == ("event" if event else "routine")
+    assert item.fields[0].minutes == 57
+    assert item.fields[0].source_available
+    await _save_time(s, "Anzi, non salvare questo", chat, saved)
+    restored = await view(s, at=datetime.now(UTC))
+    assert restored.entries == before.entries
+    assert not restored.declarations or not restored.declarations.items
+    with s.admin() as conn:
+        assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (3,)
+
+
+async def test_combined_declaration_keeps_distinct_outcomes_and_does_not_infer_a_subject(
+    scene: Scenario,
+) -> None:
+    s = scene
+    chat = uuid7()
+    target = activity(s, "Ritaglio")
+    activity(s, "Legno")
+    activity(s, "Legno")
+    first = await _save_time(s, "A casa pranzo alle 12. Per Legno preferisco 51 minuti", chat)
+    state = await view(s, at=datetime.now(UTC))
+    assert state.declarations
+    assert state.declarations.items[0].minute == 720
+    assert not state.entries
+    second = await _save_time(
+        s,
+        "A casa pranzo alle 13. A casa pranzo alle 15. Per Ritaglio preferisco 27 minuti",
+        chat,
+        first,
+    )
+    changed = await view(s, at=datetime.now(UTC))
+    assert changed.declarations == state.declarations
+    assert changed.entries[0].target == target
+    assert changed.entries[0].fields[0].minutes == 27
+    await _save_time(s, "Non salvare questo", chat, second)
+    after = await view(s, at=datetime.now(UTC))
+    assert after.entries == state.entries
+    assert after.declarations == state.declarations
+
+
+async def test_combined_declaration_inside_a_sequence_preserves_revised_habit(
+    scene: Scenario,
+) -> None:
+    s = scene
+    chat = uuid7()
+    activity(s, "Chitarra")
+    tip = await _save_time(
+        s,
+        "In ufficio pranzo alle 12. Per Chitarra preferisco 32 minuti la sera. A casa mi sveglio alle 7",
+        chat,
+    )
+    state = await view(s, at=datetime.now(UTC))
+    assert state.declarations
+    assert len(state.declarations.items) == 2
+    assert state.entries[0].fields
+    await _edit_lunch(s, 745)
+    await _save_time(s, "Non salvare questo", chat, tip)
+    after = await view(s, at=datetime.now(UTC))
+    assert not after.entries
+    assert after.declarations
+    assert [(entry.condition, entry.minute) for entry in after.declarations.items] == [
+        ("office", 745)
+    ]

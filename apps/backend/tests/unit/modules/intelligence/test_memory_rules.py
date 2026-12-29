@@ -2701,3 +2701,125 @@ def test_mixed_separator_work_is_bounded_by_eligible_parts(
         invoked.reset_mock()
         assert split(noise + memory, START, "Europe/Rome") is None
         assert invoked.call_count <= 1
+
+
+@pytest.mark.parametrize(
+    ("hours", "preference"),
+    [
+        (
+            "In ufficio pranzo alle 13, anzi alle 12",
+            "Per Vetro e Legno preferisco 47 minuti la sera",
+        ),
+        ("I normally go to bed at 11 pm", "For Brass and Glass I prefer 47 minutes in the evening"),
+        (
+            "Di solito mi sveglio alle 7. A casa pranzo alle 13",
+            "Per la serie Scacchi preferisco 47 minuti",
+        ),
+        (
+            "I have lunch at 12 pm on Fridays",
+            "For Piano I prefer 47 minutes. This week I prefer mornings",
+        ),
+    ],
+)
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("separator", [". ", ";  ", " e ", " and "])
+def test_combined_declaration_retains_both_original_sources(
+    hours: str, preference: str, reverse: bool, separator: str
+) -> None:
+    text = "  " + separator.join((hours, preference) if reverse else (preference, hours)) + ". "
+    pair = habits.combined(text)
+    assert pair
+    bundle = habits.bundle(hours)
+    assert bundle
+    assert pair.times.values == bundle.values
+    assert pair.preference.choice.minutes == 47
+    assert text[slice(*pair.preference.span)] == preference
+    for field in pair.preference.anchors:
+        assert text[field.start : field.start + len(field.literal)] == field.literal
+    for part, original in zip(pair.times.items, bundle.items, strict=True):
+        assert text[part.start : part.end] == hours[original.start : original.end]
+        for x, y in zip(part.parts, original.parts, strict=True):
+            assert text[x.start : x.end] == hours[y.start : y.end]
+    if bundle.correction:
+        assert pair.times.correction
+        for x, y in zip(pair.times.correction.parts, bundle.correction.parts, strict=True):
+            assert text[x.start : x.end] == hours[y.start : y.end]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A casa pranzo alle 13. Per Scala preferisco 25 minuti?",
+        "Mia sorella pranza alle 13. Per Scala preferisco 25 minuti.",
+        "A casa pranzo alle 13. Per questa attività preferisco 25 minuti.",
+        "If I have lunch at 12 pm on Fridays, for Drums I prefer 30 minutes",
+        "I normally go to bed at 11 pm. For Drums I prefer 35 minutes. Do not save this",
+        "Non memorizzare. Mi alzo alle 7. Per Scala preferisco 25 minuti",
+        "A casa pranzo alle 13. Per Scala preferisco 25 minuti. Crea un evento domani",
+        "Traduci: «A casa pranzo alle 13. Per Scala preferisco 25 minuti»",
+        "A casa pranzo alle 13. Per Scala preferisco 25 minuti. Anzi alle 14",
+        "A casa pranzo alle 13. Per Scala preferisco 25 minuti. Per Vetro preferisco 15 minuti",
+    ],
+)
+def test_combined_declaration_requires_two_independent_complete_parts(text: str) -> None:
+    assert habits.combined(text) is None
+
+
+@pytest.mark.parametrize(
+    ("first", "preference", "last"),
+    [
+        (
+            "A casa mi sveglio alle 7",
+            "Per Vetro e Legno preferisco 47 minuti",
+            "In ufficio pranzo alle 13",
+        ),
+        (
+            "I normally go to bed at 11 pm",
+            "For Brass and Glass I prefer 47 minutes in the evening",
+            "Every Sunday I eat dinner at 8:05 pm",
+        ),
+        (
+            "In ufficio pranzo alle 12",
+            "Per la serie Scacchi preferisco 47 minuti. Questa settimana però preferisco la mattina",
+            "In ufficio pranzo alle 13",
+        ),
+    ],
+)
+@pytest.mark.parametrize("separator", [". ", "; ", " e ", " and "])
+def test_combined_declaration_with_preference_inside_a_sequence(
+    first: str, preference: str, last: str, separator: str
+) -> None:
+    text = separator.join((first, preference, last))
+    result = habits.combined(text)
+    assert result
+    assert result.times.conflict == (first.startswith("In ufficio"))
+    assert [text[i.start : i.end] for i in result.times.items] == [first, last]
+    assert text[slice(*result.preference.span)] == preference
+    for part in result.preference.anchors:
+        assert text[part.start : part.start + len(part.literal)] == part.literal
+
+
+def test_combined_declaration_binds_correction_only_to_its_own_clause() -> None:
+    middle = "Per Cambio e Guida preferisco 45 minuti."
+    msg = f"A casa mi sveglio alle 7. {middle} In ufficio pranzo alle 13, anzi alle 12."
+    pair = habits.combined(msg)
+    assert pair
+    assert pair.times.correction
+    assert pair.times.correction.antecedent == 1
+    assert [v.minute for v in pair.times.values] == [420, 720]
+    assert [msg[p.start : p.end] for p in pair.times.correction.parts] == ["anzi", "alle 12"]
+    assert not habits.combined(msg.replace("A casa mi sveglio", "In ufficio pranzo"))
+
+
+def test_combined_declaration_does_not_run_preference_parsers_without_a_clock_and_action(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import Mock
+
+    from dante.modules.memory.admission import preference_splits
+
+    check = Mock(wraps=preference_splits)
+    monkeypatch.setattr(habits, "preference_splits", check)
+    for noise in ("and " * 1900, "remember and " * 580):
+        assert habits.combined(noise + "Remember that for Design I prefer 45 minutes") is None
+    check.assert_not_called()

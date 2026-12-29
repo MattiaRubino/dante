@@ -531,46 +531,49 @@ async def admit(
             if personal_request:
                 route = "personal"
                 reading = None
-            series = await series_source(
-                db,
-                existing.chat_ref if existing else q.id,
-                q.question,
-                q.parent,
-                now,
-                view.effective_zone_id,
-                view.principal.auth_session_ref,
-            )
-            if not series:
-                previous_detail = await detail_source(
-                    db, view.self_person_ref, view.principal.auth_session_ref, intake, q.parent
+            # A complete direct pair is self-contained. Earlier series
+            # questions cannot supply or redirect either subject.
+            if not (personal_request and personal_request.preference):
+                series = await series_source(
+                    db,
+                    existing.chat_ref if existing else q.id,
+                    q.question,
+                    q.parent,
+                    now,
+                    view.effective_zone_id,
+                    view.principal.auth_session_ref,
                 )
-                if previous_detail:
-                    detail = clarified_declaration(
-                        previous_detail[0], q.question, previous_detail[1]
+                if not series:
+                    previous_detail = await detail_source(
+                        db, view.self_person_ref, view.principal.auth_session_ref, intake, q.parent
                     )
-                suggestion = (
-                    series_suggestion.recognize(intake, *previous_detail)
-                    if previous_detail
-                    else series_suggestion.recognize(intake)
-                )
-                if detail or suggestion:
-                    route = "series_detail" if detail else "series_suggestion"
-                    personal_request = summary = course = fact = reading = None
-                elif (
-                    previous_detail
-                    or series_suggestion.addressed(intake)
-                    or (
-                        route == "dialogue"
-                        and detail_answer(q.question)
-                        and series_name(q.question)
+                    if previous_detail:
+                        detail = clarified_declaration(
+                            previous_detail[0], q.question, previous_detail[1]
+                        )
+                    suggestion = (
+                        series_suggestion.recognize(intake, *previous_detail)
+                        if previous_detail
+                        else series_suggestion.recognize(intake)
                     )
-                ):
-                    route = "clarify"
+                    if detail or suggestion:
+                        route = "series_detail" if detail else "series_suggestion"
+                        personal_request = summary = course = fact = reading = None
+                    elif (
+                        previous_detail
+                        or series_suggestion.addressed(intake)
+                        or (
+                            route == "dialogue"
+                            and detail_answer(q.question)
+                            and series_name(q.question)
+                        )
+                    ):
+                        route = "clarify"
+                        personal_request = summary = course = fact = reading = None
+                pair = None if series else paired(q.question, now, view.effective_zone_id)
+                if pair or series:
+                    route = "mixed"
                     personal_request = summary = course = fact = reading = None
-            pair = None if series else paired(q.question, now, view.effective_zone_id)
-            if pair or series:
-                route = "mixed"
-                personal_request = summary = course = fact = reading = None
     if (
         # A generic move parser can absorb "just" into a title. Keep a
         # complete native occurrence first (excluded by project_interpretation).
@@ -1052,6 +1055,40 @@ async def admit(
             else:
                 habit_basis = stamp
             reply = Reply(answer)
+            if part := personal_request.preference:
+                if not intake or exclude_from_memory:
+                    raise problem("conflict")
+                preference_source = prepare_intake(
+                    part.memory,
+                    request=q.request,
+                    owner=account,
+                    branch=c.chat_ref,
+                    revision=intake.revision,
+                    accepted=now,
+                    zone=view.effective_zone_id,
+                    locale=q.language,
+                )
+                try:
+                    decision = await preference(
+                        db,
+                        view,
+                        q.model_copy(update={"question": part.memory}),
+                        None,
+                        now,
+                        owner,
+                        basis,
+                        preference_source,
+                    )
+                except MemoryConflictError as exc:
+                    raise problem("conflict") from exc
+                if not decision or decision.revision:
+                    raise problem("conflict")
+                reports = (
+                    (answer, decision.text)
+                    if part.span[0] > part.remainder[0]
+                    else (decision.text, answer)
+                )
+                reply = replace(decision, text="\n\n".join(reports))
         elif summary:
             async with private_read(db, view, idle, turn, ReadOperation.HISTORY):
                 message, summary_key = await summaries.prepare(
@@ -1621,7 +1658,21 @@ async def admit(
             )
             row.answer = reply.text
         row.timeline_action = actions.serialize(row, ticket)
-        if reply and reply.declaration is not None:
+        if save_declaration:
+            if not view or not intake or exclude_from_memory or not reply:
+                raise problem("conflict")
+            try:
+                await register_declaration(
+                    db,
+                    view,
+                    row,
+                    now,
+                    contributions.Chat(turn, intake),
+                    preference=reply.declaration,
+                )
+            except MemoryConflictError as exc:
+                raise problem("conflict") from exc
+        elif reply and reply.declaration is not None:
             if exclude_from_memory:
                 raise problem("conflict")
             if not view or not intake or q.quote or q.source or q.excerpt or q.parent != q.head:
@@ -1642,13 +1693,6 @@ async def admit(
         if period_review and owner and q.presentation_ref:
             await db.flush()
             period_work.enqueue(db, owner, row, q.presentation_ref)
-        if save_declaration:
-            if not view or not intake:
-                raise problem("conflict")
-            try:
-                await register_declaration(db, view, row, now, contributions.Chat(turn, intake))
-            except MemoryConflictError as exc:
-                raise problem("conflict") from exc
     return ChatReceipt(
         id=q.id, turn=turn, state=row.status, timeline_changed=actions.changed(ticket)
     ), job

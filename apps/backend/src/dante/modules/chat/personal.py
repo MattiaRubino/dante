@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.modules.memory import declarations, habit_store, habits, narrative
-from dante.modules.memory.admission import normalized
+from dante.modules.memory.admission import PreferenceSplit, normalized
 from dante.modules.memory.owner import locked, restrict_purchases, retract_last_declaration
 from dante.modules.memory.rules import Habit, Situation, Weekday
 from dante.platform.database.mappings.application_context import (
@@ -31,6 +31,7 @@ class Request:
     activity: str | None = None
     weekday: Weekday | None = None
     declarations: habits.Bundle | None = None
+    preference: PreferenceSplit | None = None
 
 
 _VETO = r"(?:non (?:salvare|memorizzare) questo|do not save this|don't (?:save|remember) this)"
@@ -73,6 +74,9 @@ def recognize(question: str) -> Request | None:
     claims = habits.bundle(question)
     if claims:
         return Request("declare", declarations=claims)
+    joint = habits.combined(question)
+    if joint:
+        return Request("declare", declarations=joint.times, preference=joint.preference)
     query = habits.recall(question)
     if query:
         return Request("recall", query.condition, query.habit, weekday=query.weekday)
@@ -110,6 +114,13 @@ async def handle(
         )
     if request.kind == "retract":
         if parent and await retract_last_declaration(db, owner, chat, parent, turn, now):
+            # Keep the transcript and any independent calendar receipt,
+            # without letting a later summary or edit readmit this evidence.
+            await db.refresh(parent, ["presentation_state"])
+            previous = presentation.stored(parent.presentation_state)
+            parent.presentation_state = previous.model_copy(
+                update={"summary_excluded": True, "memory_boundary": "excluded"}
+            ).model_dump_json()
             return say(
                 "Ho rimosso dalla memoria la dichiarazione appena fatta. Il messaggio resta nella chat.",
                 "I removed your last statement from memory. The message stays in this chat.",

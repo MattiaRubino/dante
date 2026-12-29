@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, replace
 
 from . import habit_language as language
-from .admission import normalized
+from .admission import PreferenceSplit, interior_preference, normalized, preference_splits
 from .rules import Habit, Situation, Weekday
 
 
@@ -136,6 +136,88 @@ class Bundle:
     correction: Correction | None = None
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class Combined:
+    times: Bundle
+    preference: PreferenceSplit
+
+
+def _shift(values: Bundle, offset: int) -> Bundle:
+    if not offset:
+        return values
+
+    def shifted(parts: tuple[language.Part, ...]) -> tuple[language.Part, ...]:
+        return tuple(replace(p, start=p.start + offset, end=p.end + offset) for p in parts)
+
+    change = values.correction
+    return replace(
+        values,
+        items=tuple(
+            replace(
+                item, start=item.start + offset, end=item.end + offset, parts=shifted(item.parts)
+            )
+            for item in values.items
+        ),
+        correction=replace(change, parts=shifted(change.parts)) if change else None,
+    )
+
+
+def combined(text: str) -> Combined | None:
+    """Bind each direct declaration in the coordinates of the original request."""
+    if not contains_time_claim(text):
+        return None
+    found = None
+    for pref in preference_splits(text, require_directive=False):
+        start, end = pref.remainder
+        times = bundle(text[start:end])
+        if not times:
+            continue
+        if found:
+            return None
+        found = Combined(_shift(times, start), pref)
+    for pref in interior_preference(text, lambda prefix: _statements(prefix) is not None):
+        if not pref.trailing:
+            continue
+        # Each side must stand alone. Preserve the original offsets when
+        # checking duplicate and contradictory claims across the boundary.
+        suffix = bundle(text[slice(*pref.trailing)])
+        if not suffix:
+            continue
+        if found:
+            return None
+        prefix = _statements(text[: pref.remainder[1]])
+        if not prefix:
+            continue
+        suffix = _shift(suffix, pref.trailing[0])
+        items = (*prefix.items, *suffix.items)
+        if suffix.correction:
+            # The right-hand correction must have a unique antecedent
+            # even when the other side mentions the same habit.
+            index = len(prefix.items) + suffix.correction.antecedent
+            subject = items[index].value
+            if any(
+                (p.value.habit, p.value.condition) == (subject.habit, subject.condition)
+                for p in prefix.items
+            ):
+                return None
+            revised = next(
+                v
+                for v in suffix.values
+                if (v.habit, v.condition) == (subject.habit, subject.condition)
+            )
+            corrected = list(items)
+            corrected[index] = replace(items[index], value=revised)
+            merged = replace(
+                _group(corrected),
+                items=items,
+                correction=replace(suffix.correction, antecedent=index),
+            )
+        else:
+            merged = _group(list(items))
+        found = Combined(merged, pref)
+    return found
+
+
 # Keep clock punctuation, introductory commas and the explicit home exception.
 # Offsets always refer to the unnormalized message.
 _JOIN = re.compile(
@@ -218,8 +300,6 @@ def bundle(text: str) -> Bundle | None:
 def _statements(text: str) -> Bundle | None:
     """Only complete, independently scoped clauses can share a transaction."""
     items: list[Clause] = []
-    distinct: dict[tuple[Habit, Situation], Statement] = {}
-    conflict = False
     start = 0
     coordinated = False
     clean_end = len(text.rstrip(" .!\t\r\n"))
@@ -243,6 +323,12 @@ def _statements(text: str) -> Bundle | None:
     if not tail or (coordinated and not _compatible(items[-1], tail)):
         return None
     items.append(tail)
+    return _group(items)
+
+
+def _group(items: list[Clause]) -> Bundle:
+    distinct: dict[tuple[Habit, Situation], Statement] = {}
+    conflict = False
     for part in items:
         value = part.value
         key = value.habit, value.condition

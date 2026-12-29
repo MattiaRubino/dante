@@ -1,7 +1,8 @@
 """Personal activity proposals. Only the source and a separate direct reply can bind a change."""
 
 import re
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from hashlib import sha256
 from uuid import UUID
@@ -474,15 +475,25 @@ def _personal_clause(
     return canonical, result[0], tuple(fields)
 
 
-def _mixed(text: str, day: date, *, recurring: bool) -> _Mixed | None:
+@dataclass(frozen=True, slots=True, repr=False)
+class PreferenceSplit:
+    span: tuple[int, int]
+    remainder: tuple[int, int]
+    memory: str
+    choice: Choice
+    anchors: tuple[preference_parts.Field, ...]
+    trailing: tuple[int, int] | None = None
+
+
+def preference_splits(text: str, *, require_directive: bool) -> Iterator[PreferenceSplit]:
+    """The other owner must consume the entire remainder and rule out competing cuts."""
     if _QUOTED.search(text):
-        return None
+        return
     body = text.strip().removesuffix(".").rstrip()
     predicate = forms.PREFERENCE_HINT.search(body) or re.search(r"\bvorrei\b", body, re.I)
     if not predicate:
-        return None
+        return
     offset = len(text) - len(text.lstrip())
-    found = None
     # Let each native parser decide which commands it accepts. Only try
     # cuts whose personal clause can fit its own admission limit.
     for gap in _SEPARATOR.finditer(body):
@@ -493,16 +504,60 @@ def _mixed(text: str, day: date, *, recurring: bool) -> _Mixed | None:
             stop -= 1
         left = (0, stop)
         right = (gap.end(), len(body))
-        cal, memo = (left, right) if predicate.start() >= gap.end() else (right, left)
-        if not 0 < memo[1] - memo[0] <= 350 or cal[1] <= cal[0]:
+        other, memo = (left, right) if predicate.start() >= gap.end() else (right, left)
+        if not 0 < memo[1] - memo[0] <= 350 or other[1] <= other[0]:
             continue
         raw = body[slice(*memo)]
-        if not recurring and not _REMEMBER.match(raw):
+        if require_directive and not _REMEMBER.match(raw):
             continue
         clause = _personal_clause(raw, offset + memo[0])
         if not clause:
             continue
-        agenda = body[slice(*cal)]
+        memory, choice, anchors = clause
+        yield PreferenceSplit(
+            (offset + memo[0], offset + memo[1]),
+            (offset + other[0], offset + other[1]),
+            memory,
+            choice,
+            anchors,
+        )
+
+
+def interior_preference(
+    text: str, accepts_prefix: Callable[[str], bool]
+) -> Iterator[PreferenceSplit]:
+    """Only try the bounded neighborhood of a preference with independent acts on both sides."""
+    if _QUOTED.search(text):
+        return
+    predicate = forms.PREFERENCE_HINT.search(text) or re.search(r"\bvorrei\b", text, re.I)
+    if not predicate:
+        return
+    for gap in _SEPARATOR.finditer(text, 0, predicate.start()):
+        start = gap.end()
+        if predicate.start() - start >= 350:
+            continue
+        lead = text[: gap.start()].rstrip()
+        if not lead or not accepts_prefix(lead):
+            continue
+        # The suffix must also be a complete declaration. A short correction
+        # following the preference cannot silently reach across it.
+        for part in preference_splits(text[start:], require_directive=False):
+            if part.span[0] or part.span[1] > part.remainder[0]:
+                continue
+            yield PreferenceSplit(
+                (start, start + part.span[1]),
+                (0, len(lead)),
+                part.memory,
+                part.choice,
+                tuple(replace(a, start=start + a.start) for a in part.anchors),
+                (start + part.remainder[0], start + part.remainder[1]),
+            )
+
+
+def _mixed(text: str, day: date, *, recurring: bool) -> _Mixed | None:
+    found = None
+    for part in preference_splits(text, require_directive=not recurring):
+        agenda = text[slice(*part.remainder)]
         if _CLAUSE.search(agenda) or forms.PREFERENCE_HINT.search(agenda):
             continue
         operation: Request | Change
@@ -518,13 +573,10 @@ def _mixed(text: str, day: date, *, recurring: bool) -> _Mixed | None:
             operation = request
         if forms.indirect_subject(operation.title):
             continue
-        memory, choice, anchors = clause
         if found:
             return None
-        parts = MixedParts(
-            (offset + cal[0], offset + cal[1]), (offset + memo[0], offset + memo[1]), anchors
-        )
-        found = _Mixed(parts, agenda, memory, choice, operation)
+        parts = MixedParts(part.remainder, part.span, part.anchors)
+        found = _Mixed(parts, agenda, part.memory, part.choice, operation)
     return found
 
 
