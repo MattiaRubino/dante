@@ -25,6 +25,8 @@ Una fonte corrente recuperata dopo un’interruzione può tornare utile per risp
 
 Il [controllo di continuità](../../../../apps/backend/src/dante/modules/intelligence/application/attention.py) ammette intervalli attestati per la stessa condizione e già noti. Un punto non copre il tratto fino alla lettura seguente. Un buco di un microsecondo impedisce di affermare la continuità. Il campionamento H05 non genera questi intervalli.
 
+Per una verifica puntuale `observed_at` usa solo fatti già noti, relativi alla condizione richiesta, che attestano l’istante esatto o un intervallo che lo comprende con fine esclusa. Due fatti applicabili in conflitto lasciano l’esito ignoto. Confrontare istanti assoluti anche nell’ora ripetuta. La conoscenza tardiva di un fatto non concede un titolo al contatto.
+
 Per ricostruire gli ingressi con `recovered_entries` il proprietario fornisce lo stato iniziale e l’ultima posizione inclusa di uno storico ordinato e recuperabile. Esigere stessa condizione ed epoca, valori noti al momento della lettura, posizioni contigue e tempi effettivi non decrescenti. Una ripetizione identica conta una volta. Con lacune o versioni discordanti sospendere la conclusione fino a una nuova lettura completa. Restituire solo i passaggi da falso a vero. Un elenco vuoto su base completa è distinto da un esito ignoto.
 
 <a id="c14-02"></a>
@@ -45,6 +47,10 @@ Applicare due verifiche distinte. Prima stabilire se è ammessa la [nuova inizia
 Separare aggiornamento di presentazione, correzione di fatto e variazione che cambia la decisione possibile. Per il corso la comparsa di una seconda finestra valida da 70 minuti può cambiare il numero minimo di sedute. Una differenza di grafica o l’aggiornamento della data di indicizzazione non lo cambia. Anche una variazione materiale non rinnova un avviso unico consumato o un tema disattivato.
 
 **Periodo civile.** Il proprietario assegna l’ordinale stabile della serie, gli estremi risolti e il confine già coperto. `periodic_digest` richiede la posizione finale inclusa e intervalli conclusi contigui. Il primo intervallo della nuova regola dichiara regola e fuso sostituiti. Confrontare gli estremi come istanti, anche nel passaggio ripetuto. L’identità del periodo usa serie e ordinale. Mantenerla nelle revisioni prima di applicare l’arbitraggio e la ricevuta per destinatario. Questo controllo interno non stabilisce frequenza, fuso o politica di risoluzione e non avvia un riepilogo.
+
+**[Ripresa del produttore locale](../../../workstreams/44-implementation-plan/registro.md#fonti-settimana).** Sotto protezione del titolare, [observe](../../../../apps/backend/src/dante/modules/watches/progress.py) chiede al lettore autorizzato uno storico a partire dall’ultima posizione verificata. In assenza di cursore esigere un’origine attestata. Per avanzare occorre continuità di posizione e confine nella stessa storia. Accettare la ripetizione dell’ultimo lotto solo a parità di contenuto canonico e ricalcolare l’ammissibilità temporale. Rileggere la fonte prima di concludere la transazione. Una lacuna, una revoca o una correzione incompatibile lasciano intatto il prefisso precedente. Conservare solo i [riferimenti di avanzamento](../../../database/dictionary/tables/attention_progress.json). Il produttore conserva la responsabilità di fornire lo storico e attestare i suoi confini.
+
+Per prenotare un’occasione di quel periodo, `reserve_period` verifica nuovamente disponibilità della fonte, autorità, ultimo lotto e appartenenza dell’occasione sotto la stessa protezione del budget, prima e dopo la scrittura. Il cursore di osservazione non costituisce ricevuta di consegna. Per l’avviso unico la ricevuta resta vincolante anche se la scheda cessa di essere visibile e il permesso di esposizione viene poi ripristinato.
 
 <a id="c14-03"></a>
 

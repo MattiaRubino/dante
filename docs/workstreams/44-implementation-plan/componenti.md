@@ -641,7 +641,7 @@ Scelta numerata e fatti di esecuzione non provano libertà o presentazione di tu
 
 ## 20 · Incarichi, pubblicazione e continuazione · NEW
 
-[Storici e periodi](registro.md#basi-piani) · H05 conserva il proprio contratto di campionamento. Per le verifiche di C14-01/02 il motore G28 accetta una sequenza certificata e un confine civile esplicito. La fonte durevole che li produce e il recupero del cursore dopo interruzione sono ancora da qualificare.
+[Storici e periodi](registro.md#basi-piani) · H05 conserva il proprio contratto di campionamento. Per le verifiche di C14-01/02 il motore G28 accetta una sequenza certificata e un confine civile esplicito. [Ripresa locale](registro.md#fonti-settimana) · Il lettore iniettato attesta la sequenza. PostgreSQL conserva il prefisso verificato di ciascun flusso. Restano esterni il calendario di esecuzione e il collegamento a fonti remote.
 
 [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B05](blocchi.md#b05) · [B07](blocchi.md#b07)
 
@@ -698,6 +698,8 @@ Per il [confronto settimanale](registro.md#vincoli-piani) `T/week_solver.py` ric
 [Dipendenze](registro.md#basi-piani) · `T/week_repair.py` ricava le espansioni dal cambiamento. `T/course_plan.py` applica minimi e massimi su gruppi di date anche sovrapposti, conserva l’ambito del testimone e distingue i limiti necessari dalla verifica puntuale.
 
 [Clausole settimanali](registro.md#piano-intero) · `C/week.py` confronta il problema compilato con la richiesta tipizzata e l’inventario distinto per posizione prima di utilizzare il risultato. Una soluzione ancora fattibile dopo la perdita di una clausola resta inutilizzabile.
+
+[G21–23 · Fonti personali](registro.md#fonti-settimana) · `memory/targets.py` risolve le nuove attività per posizione in una lettura, `C/week.py` raggruppa i campi per permessi e conserva le clausole civili tipizzate. Confrontare anche gli intervalli da liberare con le posizioni native. Mantenere in simulazione le fonti estese prive di autorità operativa.
 
 Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e carico. Il solver settimanale distingue ottimo, infattibilità e ricerca incompleta.
 
@@ -907,7 +909,7 @@ Dispatch esplicito, azioni autorizzate localmente. Un registro di famiglie Searc
 
 [Prove di provenienza e termine](registro.md#criteri-vigenti) · `I/application/attention.py` separa dichiarazione e segnali dipendenti, campione e intervallo provato. `watches/opportunities.py` verifica la proiezione personale sui due temi. `watches/suggestions.py` verifica anche le ascendenze sulle ricevute del pannello. Dopo la scrittura ricontrollare il termine sia per la scheda sia per `watches/attention_budget.py`.
 
-[Periodi e concorrenza](registro.md#basi-piani) · `I/application/attention.py` verifica sequenze e periodi assegnati. `watches/attention_budget.py` distingue i due passaggi dell’ora locale anche dopo la scrittura. `watches/opportunities.py` isola le occasioni discordanti e controlla il tempo comune al lotto. Senza produttori periodici o trasporti aggiunti.
+[Periodi e concorrenza](registro.md#basi-piani) · `I/application/attention.py` verifica sequenze e periodi assegnati. `watches/attention_budget.py` distingue i due passaggi dell’ora locale anche dopo la scrittura. `watches/opportunities.py` isola le occasioni discordanti e controlla il tempo comune al lotto. Per [transizioni e periodi](registro.md#fonti-settimana) `watches/progress.py` verifica l’avanzamento e rivalida la fonte alla prenotazione interna. Nessun trasporto aggiunto.
 
 [H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B12](blocchi.md#b12)
 

@@ -26,28 +26,28 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno), le [prove di autorità](#autorita-effetti), le [deleghe della Tappa 2](#quote-delega), i [criteri della Tappa 3](#criteri-vigenti), i [vincoli dei piani](#vincoli-piani), le [dipendenze dei piani](#basi-piani) e la [verifica del periodo e delle fonti](#piano-intero), schema candidato `20261230_239`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno), le [prove di autorità](#autorita-effetti), le [deleghe della Tappa 2](#quote-delega), i [criteri della Tappa 3](#criteri-vigenti), i [vincoli dei piani](#vincoli-piani), le [dipendenze dei piani](#basi-piani), la [verifica del periodo e delle fonti](#piano-intero) e i [vincoli derivati e la continuità](#fonti-settimana), schema candidato `20261231_240`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 75 | 0 | 92 | 13 | 0 |
-| [Scenari AC](#profili) | 484 | 340 | 0 | 61 | 83 | 0 |
+| [Contratti C](#profili) | 180 | 77 | 0 | 90 | 13 | 0 |
+| [Scenari AC](#profili) | 484 | 341 | 0 | 60 | 83 | 0 |
 | [Varianti V](#varianti) | 50 | 35 | 0 | 11 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **450** | **2** | **171** | **100** | **0** |
+| **Chat AI** | **723** | **453** | **2** | **168** | **100** | **0** |
 | [Contratti K](#contratti-k) | 48 | 44 | 0 | 4 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **177** | **0** | **5** | **1** | **0** |
-| **Totale** | **906** | **627** | **2** | **176** | **101** | **0** |
+| **Totale** | **906** | **630** | **2** | **173** | **101** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 235 | 0 | 10 | 2 | 0 | 12 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
-| 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 155 | 0 | 24 | 0 | 0 | 24 |
+| 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 158 | 0 | 21 | 0 | 0 | 21 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 100 | 0 | 103 | 66 | 0 | 169 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 4 | 2 | 37 | 29 | 0 | 68 |
-| **Totale** | **723** | **183** | **906** | **627** | **2** | **176** | **101** | **0** | **279** |
+| **Totale** | **723** | **183** | **906** | **630** | **2** | **173** | **101** | **0** | **276** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -1453,6 +1453,66 @@ Sette prove inizialmente fallite per capacità mancanti (`red218`), poi superate
 **Costo locale.** Il test strumentato conta 8 SELECT FOR UPDATE su `connector_record` in quattro transazioni per la modifica sintetica, inclusa l’ispezione dell’adattatore di prova. La ripetizione ne richiede 2 in una transazione. Ogni riga già bloccata resta riusabile soltanto nella stessa transazione. Per `authority255.log`, 1.000 iterazioni iniziali escluse, 10.000 campioni con `perf_counter_ns` su WSL per ricostruire due conseguenze e verificarle con due scadenze. Mediana 3,51 µs e p95 4,59 µs. Esclusi SQL, rete e interfaccia.
 
 **Saldo.** Tappa 2 da 125 a 131/139, Chat AI da 410 a 416/723, Conoscenza personale 177/183, insieme da 587 a 593/906. Verifiche circoscritte ai profili ammessi. C15-04 resta parziale per le deleghe generali con più effetti e quote per periodo. C16-07, V32 e V49 conservano i limiti operativi. I quattro casi documentali restano rinviati. Nessuna migrazione, cambiamento HTTP, nuova superficie, chiamata a modelli, E2E o B14.
+
+<a id="fonti-settimana"></a>
+
+### Tappa 3 · Vincoli derivati e continuità
+
+**Prima delle prove · `a1911bf6e`.** G21–23. Verificare che ogni clausola derivata dal Profilo conservi identità, posizione, durata, divieti e preferenze per data su anteprima, simulazione e conferma. Alterare un ingresso mantenendo fattibile la soluzione. Confrontare attività nuove e spostamenti, letture esplicite e implicite, omonimi anche oltre il secondo, varianti Unicode e sospensione. Misurare le interrogazioni per la risoluzione dei titoli e per i campi autorizzati di più attività. Invariati calendario, testi, facoltà e confine delle simulazioni estese.
+
+**Prima delle prove · `deb8184d1`.** G20 e G28. Conservare in PostgreSQL l’ultima posizione contigua verificata per una condizione o serie civile. Salvare riferimenti opachi, mai i fatti o le proposte. Distinguere ripetizione, nuovo ingresso, salto, sostituzione del confine e ripristino senza autorità. Verificare revoca dopo SQL, concorrenza, ripresa con un nuovo processo logico e cambio di regola. Solo produttori locali iniettati. La verifica di uno storico non concede un contatto. Provare catalogo, ACL e migrazione in avanti da un database con ricevute pregresse. Nessuna modifica di H05, interfacce, cadenza o invii.
+
+**Conseguenze prima delle prove di prenotazione.** Rileggere la sequenza qualificata anche nella prenotazione, sotto lo stesso lock del budget. Provare perdita della fonte dopo SQL, revisione concorrente e ripetizione del medesimo periodo. Per AC14-06 esercitare la sparizione effettiva della scheda e del contatore alla perdita del diritto di esposizione, poi cambio del termine e riapertura con la ricevuta originale. Nessuna cancellazione fisica della ricevuta o comando di rimozione aggiuntivo. Per le osservazioni puntuali distinguere istante esatto, estremi semiaperti, dati in disaccordo, ritardo e ora doppia.
+
+**Candidati `deb8184d18b506edd0fc130d4ac5396971dcfc2e` e `c186e2f128b966475a47848932f012cdc178258e`.** WSL Ubuntu 24.04, Python 3.14.7, PostgreSQL 18.6 in database di prova isolati. Base `a1911bf6e7dd88d5732d834c4ee85db1c5067de0`. Prove mirate, nessuna migrazione dell’ambiente persistente.
+
+**G21–23 · H13.** [Confronto e comandi](../../../apps/backend/src/dante/modules/chat/week.py), [risoluzione per posizione](../../../apps/backend/src/dante/modules/memory/targets.py), [prove PostgreSQL](../../../apps/backend/tests/integration/database/test_personal_memory.py) e [controesempi](../../../apps/backend/tests/unit/modules/intelligence/test_plan_constraints.py). La prima prova usava una grafia non accettata nella richiesta. La variante decomposta è stata collocata nel database e confrontata con quella composta, senza estendere la grammatica. Riprodotti un vincolo personale alterato accettato nonostante la sua provenienza, 20 letture per 10 attività e uno spostamento che liberava un altro intervallo dello stesso giorno (`red288`, `red289`, `red291`). Corretti anche l’omonimia del simbolo SQL e l’importazione segnalata da mypy (`focus289`, `quality291`).
+
+La prova con dieci attività, durate diverse e fascia comune conta **2 letture** per risolvere titoli e campi autorizzati. Una per i titoli, una per la combinazione di permessi. Con permessi diversi occorre una lettura dei campi per ciascuna coppia distinta di dimensioni aperte, al massimo quattro. Il conteggio esclude le altre letture del piano e non misura la latenza. Coperti omonimi, Unicode, durata esplicita, sospensione, divieti, regole per data, serie e controllo dell’intervallo originario. L’alterazione può lasciare la soluzione fattibile e deve comunque bloccare esito e comandi. C13-01/02/06 restano aperti per le altre fonti e gli altri metodi. Capacità, trasferimenti e preparazioni del profilo esteso restano in simulazione.
+
+**G20 e G28 · H14.** [Osservazione](../../../apps/backend/src/dante/modules/intelligence/application/attention.py) e [ripresa](../../../apps/backend/src/dante/modules/watches/progress.py) con lettore locale iniettato. [Prove sui suggerimenti](../../../apps/backend/tests/integration/database/test_private_suggestions.py) · Tre lettori concorrenti, un solo avanzamento. Nuova istanza sullo stesso database, duplicati riordinati, interruzione, confine alterato, perdita della risposta, autorità e revisione cambiate dopo SQL. Cambio di regola da UTC a Europe/Rome. Due prenotazioni concorrenti, un solo posto. Nessun recupero di un vecchio periodo dopo rilascio o di proposte scadute. La regressione `red298` ha rilevato una lettura della fonte a termine già raggiunto. Ora il controllo precede il lettore e si ripete durante la prenotazione. [Prove puntuali](../../../apps/backend/tests/unit/modules/intelligence/test_attention_arbitration.py) su intervalli semiaperti, dati in conflitto, ritardi e ora ripetuta. L’avanzamento richiede uno storico già attestato. Nessuna ricostruzione da campioni, pianificazione automatica o consegna esterna.
+
+**AC14-06.** [Prova di pubblicazione e perdita di visibilità](../../../apps/backend/tests/integration/database/test_private_watch.py) secondo il [contratto della campanella](../../frontend/app-shell/notifications.md). Con e senza apertura iniziale, la scheda scompare dalla lettura e il contatore scende a zero. Il cambio di termine fallisce anche al ritorno del permesso. Identici scheda, revisione, scadenza e stato di lettura. Nessuna nuova acquisizione del lavoro. Verifica del comportamento applicativo senza eliminazione della ricevuta né nuovi comandi.
+
+**Persistenza.** [Migrazione](../../../apps/backend/migrations/versions/20261231_240_attention_progress.py), [dizionario](../../database/dictionary/tables/attention_progress.json) e [upgrade](../../../apps/backend/tests/integration/database/test_migrations.py). Creazione da zero e avanzamento da `20261230_239` con prenotazione irrisolta conservata. Verifiche su vincoli, privilegi e coerenza del catalogo. Dopo l’errore sul nuovo stadio del dizionario (`units296`), aggiornati entrambi i vincoli dello schema e validati ambito e tabella (`schema297`).
+
+**Esiti finali.** Tracce locali in `temp/*.log`, escluse dal repository. `units299` 2.862 PASS. `plans299` 35 PASS, 660 esclusi. `watch299` 24 PASS, 143 esclusi. `catalog299` 14 PASS, 60 esclusi. `quality299` PASS su 602 nomi, registro 604/604 con 474 ancora UNREVIEWED, Ruff e formato sui 17 file Python, mypy su 785 file e controllo delle differenze. I precedenti tentativi e le ripetizioni non incrementano questi numeri.
+
+<details>
+<summary>Riproduzione in WSL</summary>
+
+```bash
+python3 tooling/check-test-file-names.py
+python3 tooling/testing/verify_test_integrity.py
+git diff --check
+python3 - <<'PY'
+from pathlib import Path
+import json,jsonschema
+path=Path("docs/database/dictionary")
+for document,schema in (("scope","scope"),("tables/attention_progress","object")):
+    data=json.loads((path/(document+".json")).read_text())
+    contract=json.loads((path/("schema/"+schema+"-v1.schema.json")).read_text())
+    validator=jsonschema.Draft202012Validator(contract)
+    errors=list(validator.iter_errors(data))
+    for e in errors:
+        print(list(e.absolute_path),e.message[:270])
+    assert not errors
+    print(document,"PASS")
+PY
+cd apps/backend
+files="src/dante/modules/chat/week.py src/dante/modules/memory/targets.py tests/integration/database/test_personal_memory.py tests/unit/modules/intelligence/test_plan_constraints.py migrations/versions/20261231_240_attention_progress.py src/dante/platform/database/mappings/attention.py src/dante/platform/database/mappings/__init__.py tests/integration/database/test_current_catalog.py tests/integration/database/test_database_current_catalog.py tests/integration/database/test_migrations.py tests/test_uat_tunnel_config.py src/dante/modules/watches/progress.py tests/integration/database/test_private_suggestions.py src/dante/modules/intelligence/application/attention.py src/dante/modules/watches/attention_budget.py tests/integration/database/test_private_watch.py tests/unit/modules/intelligence/test_attention_arbitration.py"
+.venv/bin/ruff check $files
+.venv/bin/ruff format --check $files
+MYPYPATH=src .venv/bin/mypy
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence tests/unit/temporal/test_objective_measurements.py tests/unit/test_architecture_boundaries.py tests/unit/temporal/test_schedule_dual_zone_boundaries.py tests/test_recurrence_fingerprint.py tests/test_temporal_timeline.py tests/test_occurrence_evaluator.py tests/test_occurrence_edit_scope.py tests/unit/modules/search tests/test_database_dictionary_scope.py tests/test_settings.py tests/test_database_runtime.py tests/test_candidate_solver.py tests/test_bootstrap.py tests/test_openapi_export.py tests/test_observability_runtime.py tests/test_observability_logging.py tests/test_observability_config.py tests/test_observability_middleware.py tests/test_observability_database_contract.py tests/test_uat_tunnel_config.py tests/unit/temporal/test_recurring_series_bounded_counts.py tests/unit/temporal/test_recurring_series_life_area_intent.py tests/unit/temporal/test_recurring_series_reconciliation.py tests/unit/temporal/test_recurring_series_serialization_retry.py
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_personal_memory.py tests/integration/database/test_occurrence_adoption.py tests/integration/database/test_chat_memory_delivery.py tests/integration/database/test_protected_availability.py -k 'weekly_source or civil_range_has or each_repeated_boundary or real_dual_zone_placement or  conditional_week or whole_week or weekly_home or weekly_preview_reads or equivalent_plan_with_veto or fixed_target_allows or freed_alternative or future_changes_are_addressed or civil_rule_mask or future_activity_preference or activity_exclusion_is_scoped or equivalent_period_requires or equivalent_activity_titles'
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_private_watch.py tests/integration/database/test_private_suggestions.py -k 'transition_progress or period_progress or period_reservation or last_slot_serializes or proven_non_dispatch or two_catalogs or whole_batch_deadline or visit_after_three_days or visit_reuses or panel_final_write or publication_during_computation or hidden_card_never or competing_deadlines or card_visibility_rechecked or two_observers_recheck or seven_due_positions or chat_deletion_preserves or inventory_rejects_terminal'
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_current_catalog.py tests/integration/database/test_database_current_catalog.py tests/integration/database/test_migrations.py -k 'current_catalog or current_repository_head or fresh_database_reaches or attention_progress or 20261230_239 or alembic_check_reports or chat_upgrade_preserves_existing_account'
+```
+
+</details>
+
+**Saldo.** C14-01, C14-02 e AC14-06 verificati nel perimetro locale. Tappa 3 da 155 a 158/179. Chat AI 453/723, conoscenza personale 177/183, insieme 630/906. Restano aperti C14-03–07. Nessun modello esterno coinvolto nelle verifiche deterministiche. E2E e B14 NOT_RUN per decisione del proprietario.
 
 <a id="piano-intero"></a>
 
@@ -5009,12 +5069,12 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C13-01 · Problema immutabile e controllo di completezza](../../architecture/ai/43-low-level-design/13-piani.md#c13-01) | [G23](componenti.md#g23) | IN PROGRESS | [Vincoli e piani](#vincoli-piani) · Risorse, revisioni di occupazione, itinerari e preparazioni del profilo settimanale. [Piani e fonti](#piano-intero) · Confronto diretto fra richiesta e clausole del piano settimanale, inclusa la proiezione delle occupazioni. Restano le clausole derivate dalle altre fonti e gli altri metodi. |
-| [C13-02 · Tempo e disponibilità](../../architecture/ai/43-low-level-design/13-piani.md#c13-02) | [G21](componenti.md#g21) | IN PROGRESS | [Vincoli e piani](#vincoli-piani) · Controllati capacità simultanee, transizioni e occupazione civile nel motore. [Piani e fonti](#piano-intero) · V14 verificata. Base personale sull’intero periodo. Capacità simultanee e transizioni restano in simulazione senza fonti operative qualificate. |
+| [C13-01 · Problema immutabile e controllo di completezza](../../architecture/ai/43-low-level-design/13-piani.md#c13-01) | [G23](componenti.md#g23) | IN PROGRESS | [Vincoli e piani](#vincoli-piani) · Risorse, revisioni di occupazione, itinerari e preparazioni del profilo settimanale. [Piani e fonti](#piano-intero) · Confronto diretto fra richiesta e clausole del piano settimanale, inclusa la proiezione delle occupazioni. [Fonti personali](#fonti-settimana) · Verificate anche le clausole derivate dal Profilo per posizione. Restano le fonti estese e gli altri metodi. |
+| [C13-02 · Tempo e disponibilità](../../architecture/ai/43-low-level-design/13-piani.md#c13-02) | [G21](componenti.md#g21) | IN PROGRESS | [Vincoli e piani](#vincoli-piani) · Controllati capacità simultanee, transizioni e occupazione civile nel motore. [Piani e fonti](#piano-intero) · V14 verificata. Base personale sull’intero periodo. Capacità simultanee e transizioni restano in simulazione senza fonti operative qualificate. [Clausole civili](#fonti-settimana) · Risoluzione in blocco e verifica delle finestre personali per giorno. |
 | [C13-03 · Modello verificabile delle due ore](../../architecture/ai/43-low-level-design/13-piani.md#c13-03) | [G22](componenti.md#g22) | VERIFIED | [B11](#esito-b11) · Tre sedute e alternativa a due, divieto serale, preparazione e soglia dei cinque minuti. |
 | [C13-04 · Ricerca, stabilità e varianti](../../architecture/ai/43-low-level-design/13-piani.md#c13-04) | [G22](componenti.md#g22) | VERIFIED | [Dipendenze e orizzonti](#basi-piani) e [confronto dei piani](#vincoli-piani). Motore settimanale e sedute a metodo fissato. Le fonti estese e la conferma restano in C13-01/02/06. |
 | [C13-05 · «Solo se indispensabile»](../../architecture/ai/43-low-level-design/13-piani.md#c13-05) | [G23](componenti.md#g23) | VERIFIED | [Vincoli e piani](#vincoli-piani) · Il calendario fermo, il singolo oggetto, la destinazione precisa, il minimo di oggetti mossi e l’unicità per identità e partenza sono tesi distinte. Copertura del modello settimanale. Per Home vale solo il mandato già ammesso. |
-| [C13-06 · Verifica indipendente e adozione](../../architecture/ai/43-low-level-design/13-piani.md#c13-06) | [G23](componenti.md#g23) | IN PROGRESS | [Vincoli e piani](#vincoli-piani) · Verifica di vincoli e copertura nativa delle serie. [Basi e dipendenze](#basi-piani) · Il ritorno a H12 verifica anche i fissaggi temporanei. [Piani e fonti](#piano-intero) · Rilettura delle conseguenze native dell’intero piano settimanale nella transazione di Home. Restano le fonti estese e le conseguenze oltre questo profilo. |
+| [C13-06 · Verifica indipendente e adozione](../../architecture/ai/43-low-level-design/13-piani.md#c13-06) | [G23](componenti.md#g23) | IN PROGRESS | [Vincoli e piani](#vincoli-piani) · Verifica di vincoli e copertura nativa delle serie. [Basi e dipendenze](#basi-piani) · Il ritorno a H12 verifica anche i fissaggi temporanei. [Piani e fonti](#piano-intero) · Rilettura delle conseguenze native dell’intero piano settimanale nella transazione di Home. Restano le fonti estese e le conseguenze oltre questo profilo. [Intervallo liberato](#fonti-settimana) · Confronto di inizio e durata con l’inventario prima della generazione dei comandi. |
 | [C13-07 · Confronto tecnico residuo](../../architecture/ai/43-low-level-design/13-piani.md#c13-07) | [G30](componenti.md#g30) | VERIFIED | [Vincoli e piani](#vincoli-piani) · Confronto a motore, dati e budget costanti con enumerazione, settimane complete, eccezioni e risorse condivise. Per il protocollo esteso resta C25-07. |
 | [AC13-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · Collocazione e durata protette anche durante espansione. Si libera soltanto il fissaggio temporaneo. |
 | [AC13-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac13) | C13-01 | VERIFIED | [Ricerca e revisione](#ricerca-piani) · La griglia ristretta fallisce. La ricerca estesa conserva la partenza alle 10.07. |
@@ -5045,11 +5105,11 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C14-01 · Contratto di osservazione](../../architecture/ai/43-low-level-design/14-contatto.md#c14-01) | [G20](componenti.md#g20) | IN PROGRESS | [Visita, campione e continuità](#criteri-vigenti) verificati in ambito locale. [Sequenze ordinate e periodi](#basi-piani) verificati su storici forniti al motore. Mancano produttore recuperabile e ripresa effettiva del cursore. |
-| [C14-02 · Identità, revisione e novità](../../architecture/ai/43-low-level-design/14-contatto.md#c14-02) | [G20](componenti.md#g20) | IN PROGRESS | [B12](#esito-b12) · Unicità e controllo tema verificati. [Identità civile e cambi di regola](#basi-piani) fino alla prenotazione interna. Restano il produttore periodico e AC14-06. |
+| [C14-01 · Contratto di osservazione](../../architecture/ai/43-low-level-design/14-contatto.md#c14-01) | [G20](componenti.md#g20) | VERIFIED | [Visita, campione e continuità](#criteri-vigenti), [storici](#basi-piani) e [istante, avanzamento e ripresa](#fonti-settimana) con fonte locale autorizzata. Nessuna garanzia aggiunta ai campioni H05. |
+| [C14-02 · Identità, revisione e novità](../../architecture/ai/43-low-level-design/14-contatto.md#c14-02) | [G20](componenti.md#g20) | VERIFIED | [B12](#esito-b12), [identità civile](#basi-piani) e [produttore locale con ripresa](#fonti-settimana). Rilettura del periodo fino alla prenotazione interna. Avviso unico terminale anche a scheda nascosta. |
 | [C14-03 · Esempio di profilo successivo a H05](../../architecture/ai/43-low-level-design/14-contatto.md#c14-03) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Due sedute verificate in sola lettura. Nessuna estensione del mandato H05. |
-| [C14-04 · Quando vale ancora la pena agire](../../architecture/ai/43-low-level-design/14-contatto.md#c14-04) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Margine, scadenza esclusiva e quiete locale. Nessuna garanzia di visibilità. [Controllo successivo alla scrittura](#criteri-vigenti) su entrambi i percorsi interni. [Basi e dipendenze](#basi-piani) · Scadenza, pausa e rinvio distinti nei due passaggi dell’ora ripetuta. |
-| [C14-05 · Arbitraggio e budget](../../architecture/ai/43-low-level-design/14-contatto.md#c14-05) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Posti concorrenti, criteri deterministici, visita silenziosa. Nessun trasporto abilitato. [Ripresa dopo concentrazione](#criteri-vigenti) e prenotazione ricontrollata dopo attesa SQL. [Basi e dipendenze](#basi-piani) · Termine comune del lotto e decisione dopo contesa su tre origini. |
+| [C14-04 · Quando vale ancora la pena agire](../../architecture/ai/43-low-level-design/14-contatto.md#c14-04) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Margine, scadenza esclusiva e quiete locale. Nessuna garanzia di visibilità. [Controllo successivo alla scrittura](#criteri-vigenti) su entrambi i percorsi interni. [Basi e dipendenze](#basi-piani) · Scadenza, pausa e rinvio distinti nei due passaggi dell’ora ripetuta. [Termine esclusivo](#fonti-settimana) · Nessuna consultazione dello storico per una prenotazione già scaduta. |
+| [C14-05 · Arbitraggio e budget](../../architecture/ai/43-low-level-design/14-contatto.md#c14-05) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Posti concorrenti, criteri deterministici, visita silenziosa. Nessun trasporto abilitato. [Ripresa dopo concentrazione](#criteri-vigenti) e prenotazione ricontrollata dopo attesa SQL. [Basi e dipendenze](#basi-piani) · Termine comune del lotto e decisione dopo contesa su tre origini. [Periodo e budget](#fonti-settimana) · Fonte riverificata sotto protezione del titolare, anche dopo la scrittura. |
 | [C14-06 · Effetto e recupero](../../architecture/ai/43-low-level-design/14-contatto.md#c14-06) | [G20](componenti.md#g20) | IN PROGRESS | [B12](#esito-b12) · Card locale e prenotazione ignota. Invio remoto e ripristino operativo non qualificati. |
 | [C14-07 · Risposta della persona e governo dell’attenzione](../../architecture/ai/43-low-level-design/14-contatto.md#c14-07) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Controlli e contatori locali. Misure su canale reale non disponibili. |
 | [AC14-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-01 | VERIFIED | [Verifica](#criteri-vigenti) · Tre giorni senza visite, occasioni vecchie e attuali. Una sola scheda utile, nessun arretrato. |
@@ -5057,7 +5117,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC14-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-01 | VERIFIED | [Verifica](#criteri-vigenti) · Due campioni veri non attestano un intervallo. Confronto con intervalli attestati, lacuna e dati tardivi. |
 | [AC14-04](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-02 | VERIFIED | [Verifica](#criteri-vigenti) · Correzione del titolo nel catalogo informativo locale a parità di contenuto materiale. Identità e versione invariate, nessuna nuova interruzione. |
 | [AC14-05](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-02 | VERIFIED | [Concorrenza su PostgreSQL](#basi-piani). Due cataloghi e terza origine simulata, stessa occasione. Un solo posto, nessuna riemissione incerta. Nessun avatar attivato. |
-| [AC14-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-02 | IN PROGRESS | [B12](#esito-b12) · H05 resta terminale dopo pubblicazione. Rimozione fisica della scheda non offerta. |
+| [AC14-06](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-02 | VERIFIED | [Scheda non più visibile](#fonti-settimana) · Cambio di termine respinto con esposizione sospesa e ripristinata. Stessa ricevuta, sia per scheda aperta sia per scheda mai aperta. Nessuna cancellazione fisica. |
 | [AC14-07](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-03 | IN PROGRESS | [B12](#esito-b12) · Il profilo generico non è ammesso. Chiarimento specifico sul corso non esposto. |
 | [AC14-08](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-03 | IN PROGRESS | [B12](#esito-b12) · Soluzione disponibile in lettura. Nessuna ammissione di un monitoraggio corso. |
 | [AC14-09](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-03 | IN PROGRESS | [B12](#esito-b12) · 50 → 70 minuti, due sedute verificate e una pubblicazione. Nessun nuovo mandato condizionale. |
