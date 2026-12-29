@@ -83,6 +83,15 @@ if any(step.revision == "20261228_237" for step in pending):
 PY
     )
 }
+# Probe code comes from the checkout, the consumer from the selected image.
+# No Compose stack, application credentials, network or database access.
+require_home_reader() {
+    local result
+    result=$(docker run --rm -i --pull=never --network=none --read-only --cap-drop ALL \
+        --security-opt no-new-privileges --entrypoint python "dante-uat-api:$1" - \
+        < infra/uat/check_home_reader.py) || fail "Could not verify the Home reader. Use a coordinated update."
+    [[ $result == HOME_READER_OK ]] || fail "Unexpected Home reader result. Keep the release inactive."
+}
 require_home_drain() {
     local service drained
     service=$(compose ps --status running -q api) || fail "Could not verify API status."

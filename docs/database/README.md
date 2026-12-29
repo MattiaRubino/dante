@@ -153,6 +153,8 @@ For a coordinated Home update the local launcher verifies the API is stopped and
 
 After the first successful drain, the launcher creates a durable `home-update.pending` directory under the locked local UAT state directory before provisioning. An interrupted update can leave the database ahead of the selected application image. While pending, the launcher blocks start, build, init, db-init, db-update and the runtime check. Status, stop, backup and db-check remain available. Resolve the cause and rerun `bash tooling/uat.sh update`. The launcher repeats both checks, verifies the selected metadata and flushes it before removing the empty marker. Never remove the marker by hand to start a previous release.
 
+The local launcher runs [the Home reader probe](../../infra/uat/check_home_reader.py) on the selected API image before init and start and on a new build before selection or coordinated migration. The probe reads synthetic records with the installed backend and verifies the migration graph includes revision 237. It uses standard input, a read-only container and no network, credentials or application database. Unknown fields, missing controls, unavailable images and unexpected output block activation. A stale selection can be replaced via the coordinated update. The probe covers the selected local reader only. Verify each other consumer independently.
+
 Both update paths check a fresh database and a data-bearing upgrade on disposable
 PostgreSQL first. Before changing the DEV/UAT revision the launcher creates a
 private custom archive and verifies it with `pg_restore`. It upgrades DEV/UAT

@@ -122,6 +122,7 @@ build_release() {
     out=$(mktemp -d "$state/web.XXXXXXXX")
     build="uat-$(date -u +%Y%m%dT%H%M%SZ)-${out##*.}"
     docker build -f infra/uat/Dockerfile -t "dante-uat-api:$build" .
+    require_home_reader "$build"
     if [[ -n $UAT_GOOGLE_CLIENT_ID ]]; then
         docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
             "dante-uat-api:$build" check-google </dev/null
@@ -157,6 +158,10 @@ if [[ $UAT_WEB_DIR != web ]]; then
     export UAT_IMAGE_TAG="$UAT_BUILD"
 fi
 test -s "$state/$UAT_WEB_DIR/index.html" || fail "Missing release. Run bash tooling/uat.sh build first."
+# update verifies its new build instead, so a stale image cannot block repair.
+if [[ $1 != update ]]; then
+    require_home_reader "$UAT_IMAGE_TAG"
+fi
 token="${keys%/*}/cloudflare-tunnel.token"
 for item in "${keys%/*}:700" "$token:600"; do
     path=${item%:*}

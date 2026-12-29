@@ -6130,7 +6130,7 @@
       "suite": "backend-unit",
       "contract_id": "P-PLATFORM",
       "candidate_behavior": "WSL credentials, private DEV/UAT and clean local PROD database separation, schema parity, volume identity and backup safeguards",
-      "purpose": "Check token storage, Linux modes, DB isolation, manual archives, topology drift, release-bound Google client and API egress, opt-in SES service identity and payload isolation, and per-key sign-in burst limits. Controllo della transizione Home nei percorsi di aggiornamento compatibile e coordinato, senza modifica degli ambienti. Controlla la ripartenza del lanciatore dopo interruzioni nel cambio coordinato e il ripristino soltanto a pubblicazione verificata.",
+      "purpose": "Check token storage, Linux modes, DB isolation, manual archives, topology drift, release-bound Google client and API egress, opt-in SES service identity and payload isolation, and per-key sign-in burst limits. Controllo della transizione Home nei percorsi di aggiornamento compatibile e coordinato, senza modifica degli ambienti. Controlla la ripartenza del lanciatore dopo interruzioni nel cambio coordinato e il ripristino soltanto a pubblicazione verificata. Verify the selected Home reader on synthetic receipts and refuse stale or unavailable images before initialization and ordinary startup.",
       "invariant": "Invalid credentials fail closed. The tunnel cannot directly reach PostgreSQL and the API has no administrative key or published port. Missing volumes stop startup and update. A different cluster or failed dump or validation cannot publish a backup.",
       "status": "QUALIFIED"
     },

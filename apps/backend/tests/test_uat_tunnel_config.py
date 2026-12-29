@@ -599,3 +599,92 @@ def test_interrupted_home_activation_requires_rechecking_both_sides(
         assert retry.stdout.splitlines() == ["checked", "checked"]
     assert not marker.exists()
     assert (state / "current.meta").read_text() == "new"
+
+
+@pytest.mark.parametrize("mode", ["current", "old_schema", "drops_control", "open_record"])
+def test_home_reader_probe_exercises_the_selected_consumer(
+    mode: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    from dante.modules.chat.presentation import Record, stored
+
+    verify = runpy.run_path(str(ROOT / "infra/uat/check_home_reader.py"))["verify"]
+    scripts = ScriptDirectory.from_config(Config(toml_file="pyproject.toml"))
+
+    def read(raw: str) -> Record:
+        if mode == "open_record" and "unknown_future" in raw:
+            return stored(None)
+        record = stored(raw)
+        if mode == "drops_control":
+            return record.model_copy(update={"memory_boundary": None})
+        return record
+
+    if mode == "current":
+        verify(scripts, read)
+    else:
+        if mode == "old_schema":
+            monkeypatch.setattr(scripts, "get_current_head", lambda: "20261228_236")
+        with pytest.raises(SystemExit):
+            verify(scripts, read)
+
+
+@pytest.mark.parametrize("result", ["accepted", "missing", "empty", "noisy"])
+def test_home_reader_launcher_checks_exact_image_offline(result: str, tmp_path: Path) -> None:
+    attempt = subprocess.run(
+        [
+            "/bin/bash",
+            "-euc",
+            """
+            source infra/uat/databases.sh
+            fail() { echo refused >&2; exit 1; }
+            docker() {
+                [[ $* == 'run --rm -i --pull=never --network=none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python dante-uat-api:fixture -' ]] || return 3
+                cmp - infra/uat/check_home_reader.py || return 4
+                case $1:$RESULT in
+                    run:accepted) echo HOME_READER_OK ;;
+                    run:missing) echo HOME_READER_OK; return 2 ;;
+                    run:noisy) echo warning; echo HOME_READER_OK ;;
+                    run:empty) : ;;
+                esac
+            }
+            require_home_reader fixture
+            echo selected
+            """,
+        ],
+        cwd=ROOT,
+        env={"PATH": "/usr/bin:/bin", "RESULT": result, "HOME": str(tmp_path)},
+        check=False,
+        text=True,
+        capture_output=True,
+        timeout=10,
+    )
+    if result == "accepted":
+        assert attempt.returncode == 0, attempt.stderr
+        assert attempt.stdout == "selected\n"
+    else:
+        assert attempt.returncode != 0
+        assert attempt.stderr == "refused\n"
+        assert not attempt.stdout
+
+
+@pytest.mark.parametrize("action", ["init", "start"])
+@pytest.mark.parametrize(("web", "tag"), [("web", "pc"), ("web.abcdefgh", "release")])
+def test_home_reader_blocks_stale_activation_before_setting_up_services(
+    tmp_path: Path, action: str, web: str, tag: str
+) -> None:
+    state = tmp_path / ".local/share/dante/uat"
+    (state / web).mkdir(parents=True)
+    (state / web / "index.html").write_text("fixture")
+    (state / "current.meta").write_text(f"revision\nrelease\n{web}\n\n")
+    docker = tmp_path / "docker"
+    docker.write_text('#!/bin/bash\necho "$*" >> "$HOME/calls"\n[[ $1 == volume ]]\n')
+    docker.chmod(0o700)
+    result = run_launcher(tmp_path, action)
+    assert result.returncode != 0
+    assert "Home reader" in result.stderr
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert len(calls) == (2 if action == "start" else 1)
+    assert calls[-1].endswith(f"--entrypoint python dante-uat-api:{tag} -")
+    assert not (tmp_path / ".config/dante").exists()
