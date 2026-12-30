@@ -82,6 +82,10 @@ La [redazione esistente](https://github.com/MattiaRubino/dante/blob/950384e7c899
 
 Ogni insieme dichiara responsabile, scopo, destinazione, durata massima e procedura di ritiro. Vietata l’estensione della durata tramite copia in un ticket o nel laboratorio. Per una prova ripetibile creare un caso sintetico con la stessa relazione causale, senza incollare il dato originale. Un identificatore oscurato ma collegabile rimane soggetto a controllo.
 
+**Home e trasporti di laboratorio.** La [diagnostica](../../../../apps/backend/src/dante/modules/chat/diagnostics.py) accetta tipi enumerati, versioni qualificate e fasce numeriche. Una versione sconosciuta diventa `unavailable`. Una proiezione sconosciuta non può aggiungere attributi. I contatori locali `diagnostic_losses()` distinguono versioni e segnali inattesi, errori dei canali e scarti osservati sullo span. Restano limitati al processo e non misurano le perdite a valle di un esportatore. Il mancato campionamento è distinto dalla saturazione. Le ricevute restano nel dominio anche con i canali indisponibili.
+
+I trasporti qualificati per le prove locali filtrano separatamente errori e riferimenti tecnici. Il debug applicativo mantiene disattivati i dettagli delle richieste dei client. Il trasporto SDK isola il contesto della chiamata e restituisce un errore classificato senza concatenare l’eccezione del fornitore. Nessun nuovo fornitore abilitato in Home.
+
 <a id="c23-04"></a>
 
 ## C23-04 · Contratto delle fasi
@@ -100,6 +104,8 @@ Ogni insieme dichiara responsabile, scopo, destinazione, durata massima e proced
 Evitare che un’unica dimensione combini tutte queste variabili. I valori che riguardano il caso individuale restano nel registro applicativo. Una diagnosi aggregata vede categorie generiche. Non dedurre preferenze individuali dai motivi dei rifiuti.
 
 **Controlli discreti.** La [lettura del monitoraggio](../../../../apps/backend/src/dante/modules/watches/panel.py) distingue pubblicazione verificabile, copertura incompleta, nessuna corrispondenza ai controlli e assenza di conclusione. Un punto saltato, ignoto o una capacità compromessa impediscono una conclusione negativa sul periodo. Anche tutti i campioni negativi lasciano sconosciuti gli intervalli fra campioni.
+
+**Tempi in Home.** L’[istogramma](../../../../apps/backend/src/dante/platform/observability/metrics.py) `dante.ai.stage.duration` in secondi usa solo `path=home` e `stage=acquire|transport`. La prima misura include attesa e transazione di presa. La seconda misura il trasporto unario, inclusi preparazione finale e decodifica, senza separare il calcolo interno del fornitore dalla rete. Le misure sono indipendenti dal campionamento della traccia e senza esemplari correlabili. Il tempo del lavoro sul server e la durata HTTP restano separati. Nessuna di queste misure attesta quando la persona ha visto la risposta. [Prove e limiti](../../../workstreams/44-implementation-plan/registro.md#uscita-e-diagnosi).
 
 <a id="c23-05"></a>
 

@@ -28,28 +28,28 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno), le [prove di autorità](#autorita-effetti), le [deleghe della Tappa 2](#quote-delega), i [criteri della Tappa 3](#criteri-vigenti), i [vincoli dei piani](#vincoli-piani), le [dipendenze dei piani](#basi-piani), la [verifica del periodo e delle fonti](#piano-intero), i [vincoli derivati e la continuità](#fonti-settimana), il [margine utile e arbitraggio](#tempo-attenzione) e il [controllo del piano](#piano-condizionale), [capacità](#presa-capacita), [profili](#continuita-profili) e [saldo](#ripresa-costi), [prenotazioni condivise](#capacita-condivisa) e [raffiche](#raffiche-letture), [riscontri](#attesa-riscontro), [scelte native](#instradamento-nativo), [proiezioni](#proiezione-revocata) e [continuità di Home](#guasto-fornitore), [ripresa controllata](#ripresa-controllata), [storia incompleta](#storia-spostamento), [manifesto di ripristino](#manifesto-ripristino), [consegne e diagnosi](#consegna-oltre-copia) e [controllo prima dell’uscita](#controllo-prima-uscita), schema candidato `20270104_244`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno), le [prove di autorità](#autorita-effetti), le [deleghe della Tappa 2](#quote-delega), i [criteri della Tappa 3](#criteri-vigenti), i [vincoli dei piani](#vincoli-piani), le [dipendenze dei piani](#basi-piani), la [verifica del periodo e delle fonti](#piano-intero), i [vincoli derivati e la continuità](#fonti-settimana), il [margine utile e arbitraggio](#tempo-attenzione) e il [controllo del piano](#piano-condizionale), [capacità](#presa-capacita), [profili](#continuita-profili) e [saldo](#ripresa-costi), [prenotazioni condivise](#capacita-condivisa) e [raffiche](#raffiche-letture), [riscontri](#attesa-riscontro), [scelte native](#instradamento-nativo), [proiezioni](#proiezione-revocata) e [continuità di Home](#guasto-fornitore), [ripresa controllata](#ripresa-controllata), [storia incompleta](#storia-spostamento), [manifesto di ripristino](#manifesto-ripristino), [consegne e diagnosi](#consegna-oltre-copia), [controllo prima dell’uscita](#controllo-prima-uscita) e [uscita Home e diagnosi](#uscita-e-diagnosi), schema candidato `20270104_244`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 89 | 0 | 85 | 6 | 0 |
-| [Scenari AC](#profili) | 484 | 404 | 0 | 35 | 45 | 0 |
+| [Scenari AC](#profili) | 484 | 414 | 0 | 29 | 41 | 0 |
 | [Varianti V](#varianti) | 50 | 35 | 0 | 11 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **528** | **2** | **138** | **55** | **0** |
+| **Chat AI** | **723** | **538** | **2** | **132** | **51** | **0** |
 | [Contratti K](#contratti-k) | 48 | 44 | 0 | 4 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **177** | **0** | **5** | **1** | **0** |
-| **Totale** | **906** | **705** | **2** | **143** | **56** | **0** |
+| **Totale** | **906** | **715** | **2** | **137** | **52** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 235 | 0 | 10 | 2 | 0 | 12 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 173 | 0 | 6 | 0 | 0 | 6 |
-| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 160 | 0 | 88 | 21 | 0 | 109 |
+| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 170 | 0 | 82 | 17 | 0 | 99 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 4 | 2 | 37 | 29 | 0 | 68 |
-| **Totale** | **723** | **183** | **906** | **705** | **2** | **143** | **56** | **0** | **201** |
+| **Totale** | **723** | **183** | **906** | **715** | **2** | **137** | **52** | **0** | **191** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -5375,7 +5375,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C20-02 · Contratto di decisione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-02) | [G03](componenti.md#g03) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Decisione corrente anche dopo il commit e divieto personale nel motore. Restano da qualificare i destinatari in esercizio. |
 | [C20-03 · Classificazione e propagazione ai derivati](../../architecture/ai/43-low-level-design/20-accesso.md#c20-03) | [G18](componenti.md#g18) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Ritiro delle fonti e combinazione prima e dopo la riduzione. Restano le credenziali e la copertura delle altre famiglie. |
 | [C20-04 · Ingresso, recupero e strumenti](../../architecture/ai/43-low-level-design/20-accesso.md#c20-04) | [G27](componenti.md#g27) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Calendario interno e selezione senza riordinamento esterno. Restano i collegamenti reali con le relative prove. |
-| [C20-05 · Trasferimento e prova di esposizione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-05) | [G12](componenti.md#g12) | IN PROGRESS | [B01](#esito-b01) · Destinazione e scadenza vincolate. Destinatario vincolato in [B13](#esito-b13). Trasferimento reale escluso. |
+| [C20-05 · Trasferimento e prova di esposizione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-05) | [G12](componenti.md#g12) | IN PROGRESS | [B01](#esito-b01) · Destinazione e scadenza vincolate. Destinatario vincolato in [B13](#esito-b13). [Uscita Home](#uscita-e-diagnosi) · Sonde reali sintetiche, rifiuto e trasporto controllati. Restano le qualifiche esterne sul trattamento. |
 | [C20-06 · Revoca, stop e ripresa](../../architecture/ai/43-low-level-design/20-accesso.md#c20-06) | [G03](componenti.md#g03) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Logout, stop, callback e nuova generazione sullo stesso conto. Restano le verifiche di esercizio. |
 | [C20-07 · Superfici, cache e pubblicazione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-07) | [G05](componenti.md#g05) | IN PROGRESS | [B01](#esito-b01) · Uscita del servizio. [B02](#esito-b02) copre la rilettura. Presentazione locale in [B07](#centro-notifiche). Resta la qualificazione integrata. |
 | [C20-08 · Ruoli PostgreSQL, gestione operativa e prova di isolamento](../../architecture/ai/43-low-level-design/20-accesso.md#c20-08) | [G24](componenti.md#g24) | TODO | — |
@@ -5390,14 +5390,14 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC20-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Il profilo chiuso del calendario rifiuta descrizioni, strumenti e destinatari estranei prima della copia. Nessun comando né testo persistito. Ripresa dalla fonte ammessa. |
 | [AC20-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Selezione senza funzioni esterne a cui consegnare candidati. Solo riferimenti precalcolati nel laboratorio. Identità estranee e ripetute escluse prima del taglio. Ricerca privata su PostgreSQL. |
 | [AC20-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Cambio del solo destinatario dopo il commit, prima delle sei operazioni del connettore interno. Nessun ingresso nell’adattatore. Nessun trasferimento reale abilitato. |
-| [AC20-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | TODO | — |
-| [AC20-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | TODO | — |
-| [AC20-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | IN PROGRESS | [B01](#esito-b01) · Destinazione e scadenza vincolate. Destinatario vincolato in [B13](#esito-b13). Trasferimento reale escluso. |
+| [AC20-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | VERIFIED | [Uscita Home e diagnosi](#uscita-e-diagnosi) · Prova sulla cache assente. Esclusione nel dialogo, revisione e tre interpreti IT/EN anche con archiviazione della risposta disattivata. |
+| [AC20-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | VERIFIED | [Uscita Home e diagnosi](#uscita-e-diagnosi) · Rifiuto esplicito, prova di esposizione e contatori verificati o assenti. Saldo riconciliato anche con prova parziale e finale tardiva. Nessuna pubblicazione. |
+| [AC20-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | VERIFIED | [Uscita Home e diagnosi](#uscita-e-diagnosi) · Cambio dopo il commit della presa. Nessun invio, nessun frammento esposto, saldo rilasciato. Lavoro nuovo ricomposto separatamente. |
 | [AC20-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Logout su PostgreSQL con controllo già preso. Lettura, nuova richiesta chat e aggiornamento interattivo respinti. Recupero autonomo con un solo deposito. |
 | [AC20-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Revoca prima del riscontro. Bloccati ulteriori passi e callback dipendenti, confermato solo lo stop locale. Il giornale conserva la possibilità di uscita. Verificata anche la consegna tardiva dopo cambio di generazione. |
 | [AC20-17](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Stesso servizio, conto e raccolta. Dopo il ritiro servono nuova generazione e lettura iniziale. Canale, cursore e prova precedente inutilizzabili anche dopo riapertura. |
 | [AC20-18](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-07 | TODO | — |
-| [AC20-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-07 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. |
+| [AC20-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-07 | VERIFIED | [Uscita Home e diagnosi](#uscita-e-diagnosi) · Timeout del client Home con corpo e intestazione riflessi. Esito incerto e riserva conservata. Nessun testo nella risposta, nella diagnosi o nelle esportazioni locali. |
 | [AC20-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-08 | TODO | — |
 
 <a id="h21"></a>
@@ -5485,29 +5485,29 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 |---|---|---|---|
 | [C23-01 · Identità e legami causali](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-01) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#esito-b01) · Turno, proposta, ricevuta e tentativo distinti. Accettazione durevole e generazioni in B05. [Consegne e diagnosi](#consegna-oltre-copia) · Collegamento operativo per spostamenti, letture e conti. Da verificare gli altri ingressi. |
 | [C23-02 · Vista della decisione e spiegazione](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-02) | [G26](componenti.md#g26) | IN PROGRESS | [Consegne e diagnosi](#consegna-oltre-copia) · Verificati storico e corrente per la singola occorrenza. Deleghe e riformulazioni aperte. |
-| [C23-03 · Proiezione diagnostica a elenco chiuso](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-03) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#esito-b01) · Canali locali osservati. Indicatori in esercizio esclusi. |
-| [C23-04 · Contratto delle fasi](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-04) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. [Consegne e diagnosi](#consegna-oltre-copia) · Diagnosi della copertura dei controlli. Restano le misure di fase. |
-| [C23-05 · Indicatori e denominatori](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-05) | [G26](componenti.md#g26) | IN PROGRESS | [Consegne e diagnosi](#consegna-oltre-copia) · Conteggi distinti e prospetto per scadenze. Restano altre famiglie e qualificazione delle serie operative. |
+| [C23-03 · Proiezione diagnostica a elenco chiuso](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-03) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#esito-b01) · Canali locali osservati. [Diagnosi Home](#uscita-e-diagnosi) · Errori SDK e proiezioni a elenco chiuso verificati. Resta la qualificazione in esercizio. |
+| [C23-04 · Contratto delle fasi](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-04) | [G26](componenti.md#g26) | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. [Consegne e diagnosi](#consegna-oltre-copia) · Diagnosi della copertura dei controlli. [Tempi Home](#uscita-e-diagnosi) · Presa e trasporto misurati. Restano le altre fasi. |
+| [C23-05 · Indicatori e denominatori](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-05) | [G26](componenti.md#g26) | IN PROGRESS | [Consegne e diagnosi](#consegna-oltre-copia) · Conteggi distinti e prospetto per scadenze. [Tempi Home](#uscita-e-diagnosi) · Due serie per le fasi. Restano altre famiglie e qualificazione delle serie operative. |
 | [C23-06 · Indicatori di servizio, allarmi e silenzio tecnico](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-06) | [G26](componenti.md#g26) | IN PROGRESS | [B12](#esito-b12) · Copertura e contatori locali. Allarmi operativi e canale diagnostico da qualificare. [Consegne e diagnosi](#consegna-oltre-copia) · Inventario e segnale di vita distinti. Regole di produzione verificate offline. |
-| [C23-07 · Campionamento, guasti e diagnosi ripetibile](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-07) | [G26](componenti.md#g26) | IN PROGRESS | [Consegne e diagnosi](#consegna-oltre-copia) · Diagnosi della doppia visualizzazione e rettifica economica separate. Restano i guasti di raccolta. |
+| [C23-07 · Campionamento, guasti e diagnosi ripetibile](../../architecture/ai/43-low-level-design/23-osservabilita.md#c23-07) | [G26](componenti.md#g26) | IN PROGRESS | [Consegne e diagnosi](#consegna-oltre-copia) · Diagnosi della doppia visualizzazione e rettifica economica separate. [Diagnosi Home](#uscita-e-diagnosi) · Guasti locali di raccolta provati. Restano gli scarti a valle e la qualifica in esercizio. |
 | [AC23-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | VERIFIED | [Consegne e diagnosi](#consegna-oltre-copia) · Lettura unica di effetto nativo, deposito distinto, tentativo e relativo saldo anche senza tracce. |
 | [AC23-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | VERIFIED | [Consegne e diagnosi](#consegna-oltre-copia) · Due o tre radici OpenTelemetry per lo stesso controllo. Generazioni successive rilette e un solo deposito. |
-| [AC23-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | IN PROGRESS | [B14](#esito-b14) · `test_private_watch` protegge gli identificativi fra account. Filtraggio end-to-end da verificare. |
+| [AC23-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-01 | VERIFIED | [Uscita Home e diagnosi](#uscita-e-diagnosi) · Riferimenti di un altro account e inesistenti indistinguibili nella chat HTTP privata. Filtrati gli identificatori di contesto. |
 | [AC23-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | TODO | — |
 | [AC23-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | IN PROGRESS | [B14](#esito-b14) · V50. Risultato nativo e card leggibili dopo ritiro della chat senza ripristino del testo. Resta la verifica visiva dopo upgrade. |
 | [AC23-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | VERIFIED | [Consegne e diagnosi](#consegna-oltre-copia) · Spostamento confermato seguito da revisione manuale. Orario storico distinto dalla collocazione corrente. |
 | [AC23-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-02 | TODO | — |
-| [AC23-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. |
-| [AC23-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. |
+| [AC23-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | VERIFIED | [Uscita Home e diagnosi](#uscita-e-diagnosi) · SDK OpenAI installato su trasporto locale. Timeout e risposta HTTP con corpo riflesso, debug, eccezione e span esportato. Adattatore Gemini con codice e intestazione impropri. |
+| [AC23-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | VERIFIED | [Uscita Home e diagnosi](#uscita-e-diagnosi) · Titolo privato e oggetto arbitrario respinti prima dello span. Esportazioni locali controllate. |
 | [AC23-10](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-03 | VERIFIED | [B01](#esito-b01) · Trasporto simulato. Contesto tecnico isolato e intestazioni non ammesse respinte prima della rete. |
-| [AC23-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-04 | TODO | — |
+| [AC23-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-04 | VERIFIED | [Uscita Home e diagnosi](#uscita-e-diagnosi) · Presa e trasporto misurati separatamente nel servizio Home. Istogramma anche senza campionamento. Durata HTTP e durata lavoro distinte dalla visualizzazione. |
 | [AC23-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-04 | VERIFIED | [Consegne e diagnosi](#consegna-oltre-copia) · Copertura incompleta per controlli mancanti o inconcludenti. Nessuna interpolazione fra campioni. |
 | [AC23-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-05 | VERIFIED | [Consegne e diagnosi](#consegna-oltre-copia) · Denominatori indipendenti e ripetibili per incarico, tre tentativi e due letture. |
-| [AC23-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-05 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. |
+| [AC23-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-05 | VERIFIED | [Uscita Home e diagnosi](#uscita-e-diagnosi) · Versione e oggetto estranei rilevati con conteggi locali a chiavi fisse. Istogramma Home con due sole serie e nessun esemplare. |
 | [AC23-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-06 | VERIFIED | [B12](#esito-b12) · 93 puntuali, 2 tardive, 3 mancate, 2 ignote. Intervallo 93–95 %. |
 | [AC23-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-06 | VERIFIED | [Consegne e diagnosi](#consegna-oltre-copia) · Inventario vuoto o incompleto con segnale presente o assente. Copertura del canale distinta dall’esigibilità. |
 | [AC23-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-06 | VERIFIED | [Consegne e diagnosi](#consegna-oltre-copia) · Generazione e verifica offline delle otto regole PROD e della sonda LOCAL separata. Nessuna attivazione remota. |
-| [AC23-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-07 | TODO | — |
+| [AC23-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-07 | VERIFIED | [Uscita Home e diagnosi](#uscita-e-diagnosi) · Raccolta satura e traccia non campionata durante una scrittura reale in PostgreSQL. Ricevuta riletta e perdita contata. Provati anche scarti di eventi e guasto delle metriche. |
 | [AC23-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-07 | VERIFIED | [Consegne e diagnosi](#consegna-oltre-copia) · Diagnosi privata con eventi di visualizzazione controllati, ripetizioni, superfici diverse e prove assenti. Nessun reinvio. |
 | [AC23-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac23) | C23-07 | VERIFIED | [Consegne e diagnosi](#consegna-oltre-copia) · Prova cumulativa tardiva sul tentativo, anche duplicata, senza nuovi effetti o aperture. |
 
@@ -6123,6 +6123,49 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **OpenAI reale.** Una prima invocazione della riga di comando con selettore vuoto è stata respinta da pytest prima della rete. Per le sonde iniziali e finali usare lo stesso comando pytest con `-s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, con `natural-clocks` e `natural-clocks-en`. I log `weeklyLiveFinal-CASO.log` registrano 2 PASS sul codice finale, 166300 e 166800 nano-USD, modello `gpt-6-luna`. Con le due iniziali, stima complessiva 0,0006667 USD. Queste prove riguardano il percorso mascherato con estremi in lettere. Le richieste settimanali verificate localmente non richiedono un modello.
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
+
+<a id="uscita-e-diagnosi"></a>
+
+### Tappa 4 · Uscita Home e diagnosi
+
+**Prima delle modifiche su `7de620b26`.** G12/G14/G15/G26, AC20-12/13/14/19 e AC23-03/08/09/11/14/18. Verificare destinazione e cache all’uscita, separare esposizione, rifiuto, costo e pubblicazione. Provocare cambio di rotta, timeout, perdita diagnostica e tentativi di usare etichette libere. Confini di prova gateway, adattatore, HTTP e ricevute PostgreSQL, regressioni dei proprietari, sonde sintetiche reali IT/EN. Nessun nuovo comando o permesso, nessuna validazione globale.
+
+**Esito su `9d8657d0d89bc7e9355a57456c9fca584d38ac18`.** AC20-12/13/14/19 e AC23-03/08/09/11/14/18 verificati sul candidato. Tappa 4 da 160 a 170/269, altre 99 verifiche. Chat AI 538/723, conoscenza personale 177/183, totale 715/906. I contratti trasversali conservano le parti ancora aperte. Restano AC20-08/18/20 e AC23-04/05/07 nei due gruppi.
+
+- [Gateway](../../../apps/backend/tests/unit/modules/intelligence/test_gateway.py) e [Home su PostgreSQL](../../../apps/backend/tests/integration/database/test_home_chat.py). Il requisito di garanzia sulla cache blocca le destinazioni non qualificate in IT ed EN. Variazione della rotta dopo il commit con alias invariato, zero uscite e zero addebiti, nuova composizione distinta. Verifica del rifiuto esplicito con contatori validi, mancanti e incoerenti. Ricevuta duplicata, prove parziale e finale, ripristino del saldo, tentativo di trasformare il rifiuto in risposta con gli stessi contatori. Nessuna risposta pubblicata. Nessuna modifica di schema.
+- HTTP in processo con due identità e PostgreSQL temporaneo. Riferimenti estranei e inesistenti indistinguibili. Il trasporto locale genera un timeout riflettendo corpo e intestazione sintetici. Nessuna ripetizione, riserva trattenuta e diagnosi proiettata. [SDK OpenAI installato](../../../apps/backend/tests/unit/modules/intelligence/test_openai_sdk_transport.py) con destinatario locale che riflette il corpo, app in debug e span esportato. [Gemini](../../../apps/backend/tests/unit/modules/intelligence/test_gemini_http_transport.py) in locale con codice libero, identificativo improprio e decodifica fallita. Nessuna abilitazione di nuovi fornitori.
+- [Proiezioni e guasti](../../../apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py). La perdita diagnostica rilevabile localmente non cambia il risultato applicativo. Su PostgreSQL, log saturi con campionamento spento, poi con span da uno e da 64 eventi. Ricevuta riletta dopo ogni commit. Orologio controllato per distinguere 2,5 s di presa e 8 ms di trasporto, tre osservazioni per fase anche senza traccia, due serie senza esemplari. Sono stimoli di prova, nessuna misura prestazionale sul traffico reale o sul dispositivo. Restano da qualificare gli scarti a valle e gli allarmi in esercizio.
+
+**Difetti osservati.** La prima esecuzione (`temp/h20-initial.log`) ha mostrato una classificazione generica per il rifiuto senza contatori. Corretto l’esito di chat. Due errori della prova sulla rotta riguardavano il nome del campo del manifesto e la rappresentazione che omette il contenuto per riservatezza (`temp/h20-second.log`). Confronto corretto sui frammenti esposti e sul solo pacchetto sintetico intercettato.
+
+**Riproduzione su WSL da `apps/backend` in Bash.** Sul codice indicato, 463 prove unitarie e di architettura in 13,30 s e 32 prove PostgreSQL in 104,82 s (`temp/h20-units-last.log`, `temp/h20-last.log` alla radice). Prima degli ultimi ritocchi a telemetria, adattatori e verifiche del rifiuto, 108 prove complete di Home e ripristino contabile in 342,95 s (`temp/h20-home-pg.log`). La selezione finale ripete parte di quei casi. Non sommare i gruppi sovrapposti.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/unit/modules/intelligence/test_{home_dialogue,gateway,model_access_runtime,dialogue_turn,dialogue_routing,consumer_projection}.py \
+  tests/test_observability_{logging,middleware,runtime}.py \
+  tests/unit/test_provider_transport_boundaries.py \
+  tests/unit/modules/intelligence/test_{gemini_http_transport,gemini_interactions_adapter,gemini_interactions_terminal_statuses,openai_sdk_transport,openai_responses_adapter}.py \
+  tests/unit/test_architecture_boundaries.py
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/integration/database/test_home_chat.py \
+  tests/integration/database/test_chat_memory_delivery.py \
+  tests/integration/database/test_durable_work.py::test_worker_and_day_change_do_not_duplicate_a_late_charge_or_a_correction \
+  tests/integration/database/test_move_recovery.py::test_display_replays_and_late_cost_never_recount_a_native_move \
+  -k 'route_change_during or proved_provider_refusal or home_http_scope or diagnostics_loss or provider_accounting_and_restart or context_manifest_is_bound or optional_transport_failure or shadow_balance or terminal or late_charge or late_cost'
+```
+
+**Sonde separate a consumo.** Sette chiamate reali con dati sintetici e PostgreSQL temporaneo, tutte passate su `gpt-6-luna`. Una IT prima delle modifiche, due coppie IT/EN intermedie e una coppia finale. Ultima coppia in `temp/h20-release-natural-clocks*.log`, 548 token in ingresso per lingua, 292 e 227 in uscita, stime di 200800 e 168300 nanodollari. Totale stimato delle sette chiamate 1216600 nanodollari, senza attestazione della fattura. Ripetere solo con autorizzazione alle sonde reali, una lingua per esecuzione. Rifiuti e guasti sono provocati localmente.
+
+```bash
+.venv/bin/python -m pytest -q -s --tb=short --no-cov \
+  -p tests.integration.database.chat_delivery_support \
+  tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery \
+  --home-delivery-openai-usd=0.10 --home-delivery-probe=natural-clocks
+# Per EN sostituire natural-clocks con natural-clocks-en.
+```
+
+Controlli eseguiti sul gruppo modificato con Ruff, formattazione e mypy su 21 file. Integrità del registro 612/612, 471 file da riesaminare, nomi conformi su 610 file. Nessuna E2E, B14 o integrazione su main.
 
 <a id="controllo-prima-uscita"></a>
 
