@@ -17,6 +17,7 @@ from dante.platform.time import (
 )
 
 from .automation import Cause
+from .capacity import Schedule
 
 
 def absolute_time(value: datetime) -> datetime:
@@ -241,13 +242,21 @@ class Quiet:
     end: time
     zone: str
 
-    def until(self, now: datetime) -> datetime | None:
+    def until(self, now: datetime, exposure: timedelta = timedelta()) -> datetime | None:
+        """Earliest safe start for a bounded exposure, including its last instant."""
+        now = absolute_time(now)
         local = now.astimezone(ZoneInfo(self.zone))
         day = local.date()
         if self.start == self.end:
             raise ValueError("unresolved quiet interval")
         # Reject the entire affected boundary on overlaps or gaps.
-        for date in (day - timedelta(days=1), day):
+        # Include the following quiet start when the whole delivery interval
+        # must fit. Do not iterate over an unbounded forecast.
+        resume = now
+        for offset in (-1, 0, 1, 2):
+            date = day + timedelta(days=offset)
+            if date > (resume + exposure).astimezone(local.tzinfo).date():
+                break
             left = resolve_local_time(
                 datetime.combine(date, self.start), self.zone, disambiguation="reject"
             )
@@ -256,9 +265,14 @@ class Quiet:
                 self.zone,
                 disambiguation="reject",
             )
-            if left <= now < right:
-                return right
-        return None
+            if right <= resume:
+                continue
+            if resume + exposure < left:
+                break
+            if resume != now:
+                raise ValueError("unproven quiet release")
+            resume = right
+        return resume if resume != now else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,18 +294,140 @@ class Limits:
             raise ValueError("invalid limits")
 
 
+class ContactStage(StrEnum):
+    PUBLICATION = "publication"
+    ACCEPTANCE = "acceptance"
+    DELIVERY = "delivery"
+    VISIBILITY = "visibility"
+
+
+@dataclass(frozen=True, slots=True)
+class Timing:
+    """Certified worst-case critical paths up to and after the reservation.
+
+    'before' excludes sampling wait. 'after' ends at the requested stage.
+    No implied visibility from acceptance or publication.
+    """
+
+    required: ContactStage
+    guaranteed: frozenset[ContactStage]
+    before: timedelta | None
+    after: timedelta | None
+    margin: timedelta
+    drift: timedelta | None
+    choice: timedelta = timedelta()
+    action: timedelta = timedelta()
+
+    def schedule(self, end: datetime, *, inclusive: bool = False) -> Schedule | None:
+        if (
+            not isinstance(self.required, ContactStage)
+            or not isinstance(self.guaranteed, frozenset)
+            or not any(stage is self.required for stage in self.guaranteed)
+            or self.drift is None
+            or abs(self.drift) > self.margin
+            or self.before is None
+            or self.after is None
+            or min(self.before, self.after, self.margin, self.choice, self.action) < timedelta()
+            or ((self.choice or self.action) and self.required is not ContactStage.VISIBILITY)
+        ):
+            return None
+        try:
+            required_by = absolute_time(end) - self.choice - self.action
+            return Schedule(required_by, self.before, self.after, self.margin, inclusive)
+        except ValueError, OverflowError:
+            return None
+
+    def cutoff(self, end: datetime) -> datetime | None:
+        """At reservation, preceding work and actual wait have already elapsed."""
+        plan = self.schedule(end)
+        if plan is None:
+            return None
+        try:
+            return plan.deadline - plan.closing - plan.margin
+        except OverflowError:
+            return None
+
+
+def admit_timing(
+    item: Opportunity,
+    person: UUID,
+    policy: Limits,
+    now: datetime,
+    timing: Timing,
+    *,
+    sample_wait: timedelta,
+    focus_until: datetime | None,
+    urgent: bool,
+    occupied: Iterable[tuple[UUID, datetime]] = (),
+) -> Decision:
+    """Feasibility only. Never reserves capacity or accepts a mandate."""
+    plan = timing.schedule(item.deadline)
+    cutoff = timing.cutoff(item.deadline)
+    if plan is None or cutoff is None:
+        return Decision(Route.DROP, "unproven_timing")
+    try:
+        now = absolute_time(now)
+        if not plan.useful(now, wait=sample_wait):
+            return Decision(Route.DROP, "no_margin")
+        ready = now + sample_wait + plan.work
+    except ValueError, OverflowError:
+        return Decision(Route.DROP, "uncertain_time")
+    result = interrupt(
+        replace(item, deadline=cutoff),
+        person,
+        policy,
+        ready,
+        occupied,
+        urgent=urgent,
+        focus_until=focus_until,
+        exposure=plan.closing,
+    )
+    if result.route is Route.INTERRUPT:
+        return Decision(Route.RECHECK, "feasible", ready)
+    return result
+
+
+class SlotHistory:
+    """Index one owner snapshot once for all topics and both decision barriers."""
+
+    __slots__ = ("_personal", "_topics")
+
+    def __init__(self, rows: Iterable[tuple[UUID, datetime]]) -> None:
+        self._personal: list[datetime] = []
+        self._topics: dict[UUID, list[datetime]] = defaultdict(list)
+        for instant, topic in sorted((absolute_time(stamp), key) for key, stamp in rows):
+            self._personal.append(instant)
+            self._topics[topic].append(instant)
+
+    def earliest(self, policy: Limits, now: datetime) -> datetime:
+        result = now
+        if self._personal:
+            if self._personal[-1] > now:
+                raise ValueError("clock_regressed")
+            result = max(result, self._personal[-1] + policy.separation)
+        for count, times in (
+            (policy.personal, self._personal),
+            (policy.per_topic, self._topics.get(policy.topic, [])),
+        ):
+            if len(times) >= count:
+                result = max(result, times[-count] + policy.window)
+        return result
+
+
 def interrupt(
     item: Opportunity,
     person: UUID,
     policy: Limits | None,
     now: datetime,
-    occupied: Iterable[tuple[UUID, datetime]],
+    occupied: Iterable[tuple[UUID, datetime]] | SlotHistory,
     *,
     urgent: bool,
     focus_until: datetime | None,
+    exposure: timedelta = timedelta(),
 ) -> Decision:
     if (
-        policy is None
+        exposure < timedelta()
+        or policy is None
         or policy.topic != item.topic
         or urgent is not True
         or not item.eligible(person, now)
@@ -301,27 +437,21 @@ def interrupt(
         return Decision(Route.DROP, "not_permitted")
     if focus_until is not None and focus_until.utcoffset() is None:
         return Decision(Route.DROP, "uncertain_time")
-    now = now.astimezone(UTC)
-    earliest = max(now, focus_until.astimezone(UTC)) if focus_until else now
-    slots = []
-    for topic, at in occupied:
-        if at.utcoffset() is None:
-            return Decision(Route.DROP, "uncertain_time")
-        slots.append((at.astimezone(UTC), topic))
-    slots.sort()
-    if slots:
-        earliest = max(earliest, slots[-1][0] + policy.separation)
-    for count, times in (
-        (policy.personal, [t for t, _ in slots]),
-        (policy.per_topic, [t for t, k in slots if k == item.topic]),
-    ):
-        if len(times) >= count:
-            earliest = max(earliest, times[-count] + policy.window)
+    try:
+        now = absolute_time(now)
+        earliest = max(now, absolute_time(focus_until)) if focus_until else now
+    except ValueError, OverflowError:
+        return Decision(Route.DROP, "uncertain_time")
+    try:
+        history = occupied if isinstance(occupied, SlotHistory) else SlotHistory(occupied)
+        earliest = max(earliest, history.earliest(policy, now))
+    except ValueError, OverflowError:
+        return Decision(Route.DROP, "uncertain_time")
     # Focus and slot limits can themselves push the first possible
     # delivery into a quiet interval that was not active at admission.
     if policy.quiet:
         try:
-            earliest = policy.quiet.until(earliest) or earliest
+            earliest = policy.quiet.until(earliest, exposure) or earliest
         except ValueError, KeyError, OverflowError:
             return Decision(Route.DROP, "uncertain_time")
     if earliest >= item.deadline.astimezone(UTC):

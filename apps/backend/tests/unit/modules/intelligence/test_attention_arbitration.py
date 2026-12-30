@@ -8,12 +8,15 @@ from uuid import uuid7
 import pytest
 
 from dante.modules.intelligence.application.attention import (
+    ContactStage,
     Evidence,
     Limits,
     Opportunity,
     Origin,
     Quiet,
     Route,
+    Timing,
+    admit_timing,
     coverage,
     digest,
     interrupt,
@@ -379,3 +382,182 @@ def test_instant_observation_does_not_interpolate_between_samples_or_folds() -> 
         assert (
             observed_at(ITEM.key, first, known, (replace(other, condition=uuid7()), sample)) is True
         )
+
+
+@pytest.mark.parametrize("required", list(ContactStage))
+def test_time_budget_requires_the_exact_stage_and_known_bounds(required: ContactStage) -> None:
+    end = AT + 10 * MIN
+    candidate = replace(ITEM, deadline=end)
+    cost = Timing(required, frozenset({required}), MIN, MIN, MIN, timedelta())
+    for guaranteed in ContactStage:
+        trial = replace(cost, guaranteed=frozenset({guaranteed}))
+        assert (trial.schedule(end) is not None) == (required is guaranteed)
+    for unproven in (
+        replace(cost, guaranteed=frozenset()),
+        replace(cost, before=None),
+        replace(cost, after=None),
+        replace(cost, margin=-MIN),
+        replace(cost, drift=None),
+        replace(cost, drift=-MIN - timedelta(microseconds=1)),
+        replace(cost, choice=-MIN),
+        replace(cost, action=timedelta.max),
+    ):
+        assert unproven.cutoff(end) is None
+        assert (
+            admit_timing(
+                candidate,
+                PERSON,
+                LIMITS,
+                AT,
+                unproven,
+                sample_wait=MIN,
+                focus_until=None,
+                urgent=True,
+            ).route
+            is Route.DROP
+        )
+    human = replace(cost, choice=MIN)
+    assert (human.schedule(end) is not None) == (required is ContactStage.VISIBILITY)
+
+
+def test_latest_useful_start_counts_each_stage_once_on_both_sides_of_the_limit() -> None:
+    second = timedelta(seconds=1)
+    tick = timedelta(microseconds=1)
+    stage = ContactStage.VISIBILITY
+    item = replace(ITEM, deadline=AT + 10 * MIN)
+    # A queue wait is additional. The verified work bound is already the
+    # critical path, not the sum of simultaneous branches.
+    timing = Timing(
+        stage, frozenset({stage}), 90 * second, 15 * second, 20 * second, timedelta(), 4 * MIN, MIN
+    )
+    schedule = timing.schedule(item.deadline)
+    assert schedule
+    assert schedule.deadline == AT + 5 * MIN
+    assert schedule.slack(AT + 2 * MIN, 70 * second) == -15 * second
+    faster = replace(timing, before=35 * second).schedule(item.deadline)
+    assert faster
+    assert faster.slack(AT + 2 * MIN, 70 * second) == 40 * second
+    assert timing.cutoff(item.deadline) == AT + 265 * second
+    for drift in (-20 * second, 20 * second):
+        assert replace(timing, drift=drift).cutoff(item.deadline) == timing.cutoff(item.deadline)
+    for wait, route in (
+        (175 * second - tick, Route.RECHECK),
+        (175 * second, Route.DROP),
+        (175 * second + tick, Route.DROP),
+        (-tick, Route.DROP),
+    ):
+        result = admit_timing(
+            item, PERSON, LIMITS, AT, timing, sample_wait=wait, focus_until=None, urgent=True
+        )
+        assert result.route is route
+    inclusive = timing.schedule(item.deadline, inclusive=True)
+    assert inclusive
+    assert inclusive.useful(AT, wait=175 * second)
+    assert not inclusive.useful(AT, wait=175 * second + tick)
+    quiet = replace(LIMITS, quiet=Quiet(time(22), time(3), "UTC"))
+    assert (
+        admit_timing(
+            item, PERSON, quiet, AT, timing, sample_wait=second, focus_until=None, urgent=True
+        ).reason
+        == "no_margin"
+    )
+    assert (
+        admit_timing(
+            item,
+            PERSON,
+            LIMITS,
+            AT,
+            timing,
+            sample_wait=second,
+            focus_until=AT + 265 * second,
+            urgent=True,
+        ).route
+        is Route.DROP
+    )
+
+
+def test_civil_timing_uses_absolute_elapsed_and_refuses_missing_or_future_receipts() -> None:
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo("Europe/Rome")
+    first = datetime(2027, 10, 31, 2, 20, tzinfo=zone)
+    second = first.replace(fold=1)
+    stage = ContactStage.DELIVERY
+    timing = Timing(stage, frozenset({stage}), 2 * MIN, MIN, MIN, timedelta())
+    plan = timing.schedule(second)
+    assert plan
+    assert plan.slack(first) == 56 * MIN
+    assert timing.cutoff(second) == second.astimezone(UTC) - 2 * MIN
+    gap = datetime(2027, 3, 28, 2, 20, tzinfo=zone)
+    assert timing.cutoff(gap) is None
+    for receipt in (gap, AT + MIN, AT.replace(tzinfo=None)):
+        result = interrupt(
+            ITEM, PERSON, LIMITS, AT, [(ITEM.topic, receipt)], urgent=True, focus_until=None
+        )
+        assert result.route is Route.DROP
+    assert interrupt(ITEM, PERSON, LIMITS, AT, [], urgent=True, focus_until=gap).route is Route.DROP
+
+
+def test_quiet_covers_latest_possible_visibility_even_before_midnight() -> None:
+    quiet = Quiet(time(22), time(7), "UTC")
+    tick = timedelta(microseconds=1)
+    assert quiet.until(AT - MIN, MIN - tick) is None
+    assert quiet.until(AT - MIN, MIN) == AT + 9 * MIN * 60
+    assert quiet.until(AT + 9 * MIN * 60, MIN) is None
+    # The next quiet start can be on the next civil date.
+    morning = Quiet(time(1), time(4), "UTC")
+    assert morning.until(AT, 3 * 60 * MIN) == AT + 6 * 60 * MIN
+    stage = ContactStage.VISIBILITY
+    timing = Timing(stage, frozenset({stage}), MIN, MIN, MIN, timedelta())
+    limits = replace(LIMITS, quiet=quiet)
+    result = admit_timing(
+        ITEM,
+        PERSON,
+        limits,
+        AT - 2 * MIN,
+        timing,
+        sample_wait=timedelta(),
+        focus_until=None,
+        urgent=True,
+    )
+    assert result.route is Route.DROP
+    with pytest.raises(ValueError, match="unproven quiet release"):
+        quiet.until(AT, timedelta(days=1))
+
+
+def test_indexed_slot_history_matches_enumeration_at_moving_window_boundaries() -> None:
+    from itertools import product
+
+    from dante.modules.intelligence.application.attention import SlotHistory
+
+    peer = uuid7()
+    future = replace(ITEM, deadline=AT + 2 * 60 * MIN)
+    for count in range(5):
+        for topics in product((ITEM.topic, peer), repeat=count):
+            rows = [
+                (topic, AT - delta * MIN)
+                for topic, delta in zip(topics, (0, 3, 5, 8), strict=False)
+            ]
+            history = SlotHistory(reversed(rows))
+            for personal, per_topic, elapsed in product((1, 2, 4), (1, 3), (0, 1, 2, 5)):
+                policy = replace(
+                    LIMITS,
+                    window=5 * MIN,
+                    separation=2 * MIN,
+                    personal=personal,
+                    per_topic=per_topic,
+                )
+                now = AT + elapsed * MIN
+                expected = next(
+                    t
+                    for t in (now + i * MIN for i in range(6))
+                    if sum(stamp > t - policy.window for _, stamp in rows) < personal
+                    and sum(stamp > t - policy.window for key, stamp in rows if key == ITEM.topic)
+                    < per_topic
+                    and all(stamp + policy.separation <= t for _, stamp in rows)
+                )
+                result = interrupt(
+                    future, PERSON, policy, now, history, urgent=True, focus_until=None
+                )
+                assert result.route is (Route.INTERRUPT if expected == now else Route.DEFER)
+                assert (result.retry or now) == expected

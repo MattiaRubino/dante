@@ -2,8 +2,11 @@
 
 import asyncio
 from dataclasses import dataclass, replace
+from datetime import timedelta
+from typing import Any
 from uuid import UUID, uuid5, uuid7
 
+import psycopg
 import pytest
 import pytest_asyncio
 from pydantic import ValidationError
@@ -12,7 +15,13 @@ from tests.integration.database.watch_support import BASE, MIN, Scenario
 from tests.integration.database.watch_support import scene as scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
 
-from dante.modules.intelligence.application.attention import Limits, Origin, Route
+from dante.modules.intelligence.application.attention import (
+    ContactStage,
+    Limits,
+    Origin,
+    Route,
+    Timing,
+)
 from dante.modules.intelligence.application.automation import Cause
 from dante.modules.temporal import availability
 from dante.modules.temporal.activity import TemporalActivityApplication
@@ -20,7 +29,7 @@ from dante.modules.temporal.availability import Window
 from dante.modules.temporal.course_plan import Problem
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
 from dante.modules.watches import api
-from dante.modules.watches.attention_budget import Permission, get, reconcile, reserve
+from dante.modules.watches.attention_budget import Permission, get, reconcile, reserve, reserve_next
 from dante.modules.watches.authority import Fence, Owner, WorkError
 from dante.modules.watches.availability import Calendar, Profile
 from dante.modules.watches.opportunities import (
@@ -1101,17 +1110,7 @@ async def test_panel_final_write_wait_uses_the_exclusive_deadline(
     with s.admin() as blocker:
         blocker.execute("LOCK TABLE dante.attention_entry IN SHARE MODE")
         request = asyncio.create_task(publish())
-        async with asyncio.timeout(10):
-            while True:
-                waiting = blocker.execute("""SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation='dante.attention_entry'::regclass
-                    AND mode='RowExclusiveLock' AND NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))""").fetchone()
-                if waiting and waiting[0]:
-                    break
-                if request.done():
-                    pytest.fail(
-                        f"request finished before the protected write: {request.exception()}"
-                    )
-                await asyncio.sleep(0.01)
+        await _waiting_write(blocker, request)
         s.at = item.until - timedelta(microseconds=int(early))
     assert await asyncio.wait_for(request, 5) == int(early)
     assert svc.source.counts[Signal.PUBLISHED] == int(early and not reserve_slot)
@@ -1529,7 +1528,42 @@ async def test_period_progress_survives_restart_and_reuses_one_reservation(sourc
     (item,) = replayed.candidates
     assert not replayed.entries
     limits = Limits(uuid7(), COURSES, 60 * MIN, MIN, 3, 3)
-    grant = Permission(limits, stream.version, item, True)
+    stage = ContactStage.VISIBILITY
+    timing = Timing(stage, frozenset({stage}), MIN, MIN, MIN, MIN)
+    grant = Permission(limits, stream.version, item, True, timing=timing)
+    for drift in (None, MIN + timedelta(microseconds=1), -MIN - timedelta(microseconds=1)):
+        untrusted = replace(grant, timing=replace(timing, drift=drift))
+
+        def clock_permission(value: Permission = untrusted) -> Permission:
+            return value
+
+        suspended = await p.reserve_period(
+            source.panel,
+            stream,
+            item,
+            lambda *_: pytest.fail("unproven time must not consult the source"),
+            clock_permission,
+        )
+        assert suspended.route is Route.DROP
+    revoked_clock = replace(grant, timing=replace(timing, drift=None))
+    checks = iter((grant, grant, grant, revoked_clock))
+    rolled_back = await p.reserve_period(
+        source.panel, stream, item, lambda *_: batch, lambda: next(checks)
+    )
+    assert rolled_back.route is Route.DROP
+    async with s.factory.begin() as db:
+        assert not await get(db, panel.owner, "SLOT", item.key)
+    # The proposal is still in the raw source for another two minutes.
+    s.at = item.deadline - 2 * MIN
+    missed = await p.reserve_period(
+        source.panel,
+        stream,
+        item,
+        lambda *_: pytest.fail("expired timing cannot be reset"),
+        lambda: grant,
+    )
+    assert missed.route is Route.DROP
+    s.at = BASE
     for invalid in (None, replace(batch, revision=uuid7()), replace(batch, limit=0)):
         blocked = await p.reserve_period(
             panel, stream, item, lambda *_, answer=invalid: answer, lambda: grant
@@ -1587,3 +1621,279 @@ async def test_period_progress_survives_restart_and_reuses_one_reservation(sourc
     assert repeated.replay
     assert repeated.candidates == ()
     assert not await panel.unread()
+
+
+@pytest.mark.parametrize("when", ["before", "after_sql", "output", "revision"])
+async def test_reservation_rechecks_exposure_and_rejects_recycled_panel_causes(
+    source: Source, when: str
+) -> None:
+    svc = source.service()
+    panel = source.panel
+    await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    page = await svc.visit(panel)
+    assert page.version
+    (card,) = page.cards
+    async with source.scene.factory.begin() as db:
+        published = await get(db, panel.owner, "PANEL", card.ref)
+        assert published
+        refs = {"output": card.ref, "revision": published.version_ref}
+    item = replace(source.course.opportunity, target=uuid7(), cause_ref=refs.get(when, uuid7()))
+    grant = Permission(Limits(uuid7(), COURSES, 60 * MIN, MIN, 2, 1), page.version, item, True)
+    source.enabled = when != "before"
+    checks = 0
+
+    async def verify(*_: object) -> bool:
+        nonlocal checks
+        checks += 1
+        if checks == 2 and when == "after_sql":
+            source.enabled = False
+        return True
+
+    decision = await reserve(panel, item, lambda: grant, verify_source=verify)
+    assert decision.route is Route.DROP
+    assert checks == (2 if when == "after_sql" else 0)
+    async with source.scene.factory.begin() as db:
+        assert await get(db, panel.owner, "SLOT", item.key) is None
+
+
+async def _attention_permissions(source: Source) -> tuple[Permission, Permission]:
+    results = []
+    revision = uuid7()
+    for topic in (COURSES, INTERESTS):
+        service = source.service()
+        service.source.topic = topic
+        await service.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+        settings = await service.preferences(source.panel)
+        assert settings.version
+        item = replace(source.course.opportunity, topic=topic)
+        results.append(
+            Permission(Limits(revision, topic, 60 * MIN, MIN, 4, 3), settings.version, item, True)
+        )
+    return results[0], results[1]
+
+
+async def test_batch_reservation_has_bounded_reads_and_rotates_across_owner_sessions(
+    source: Source,
+) -> None:
+    from sqlalchemy import event
+
+    a, b = await _attention_permissions(source)
+    s = source.scene
+    engine = s.factory.kw["bind"].sync_engine
+    reads = []
+
+    def track(_connection: object, _cursor: object, statement: str, *args: object) -> None:
+        if statement.lstrip().startswith("SELECT") and "attention_entry" in statement:
+            reads.append(statement)
+
+    for count, topic in ((1, COURSES), (24, INTERESTS), (8, COURSES)):
+        choices = tuple(
+            replace(g, item=replace(g.item, target=uuid7())) for g in (a, b) for _ in range(count)
+        )
+        if count == 1:
+            choices = choices[:1]
+        reads.clear()
+        event.listen(engine, "before_cursor_execute", track)
+        try:
+
+            def current(rows: tuple[Permission, ...] = choices) -> tuple[Permission, ...]:
+                return rows
+
+            result = await reserve_next(source.panel, current, limit=2 * count)
+        finally:
+            event.remove(engine, "before_cursor_execute", track)
+        assert result.decision.route is Route.INTERRUPT
+        assert result.key == min(g.item.key for g in choices if g.item.topic == topic)
+        assert result.revision
+        assert len(reads) == 2
+        async with s.factory.begin() as db:
+            slot = await get(db, source.panel.owner, "SLOT", result.key)
+            assert slot
+            assert slot.version_ref == result.revision
+            assert slot.topic_ref == topic
+        s.at += MIN
+    assert not await source.panel.unread()
+
+
+async def test_batch_uses_remaining_critical_path_and_does_not_replace_a_late_winner(
+    source: Source,
+) -> None:
+
+    a, b = await _attention_permissions(source)
+    s = source.scene
+    visible = ContactStage.VISIBILITY
+    timing = Timing(visible, frozenset({visible}), 9 * MIN, MIN, MIN, timedelta(), 3 * MIN, MIN)
+    # Work up to reservation was already performed. Only one minute remains to claim it.
+    early = replace(b, item=replace(b.item, deadline=BASE + 7 * MIN), timing=timing)
+    later = replace(a, item=replace(a.item, deadline=BASE + 3 * MIN, benefit=100))
+    choices = (later, early)
+    assert (await reserve_next(source.panel, lambda: choices, limit=1)).decision.route is Route.DROP
+    before = iter((choices, choices, choices[:1]))
+    changed = await reserve_next(source.panel, lambda: next(before), limit=2)
+    assert changed.key is None
+    with s.admin() as blocker:
+        blocker.execute("LOCK TABLE dante.attention_entry IN SHARE MODE")
+        request = asyncio.create_task(reserve_next(source.panel, lambda: choices, limit=2))
+        await _waiting_write(blocker, request)
+        s.at += MIN
+    assert (await request).key is None
+    async with s.factory.begin() as db:
+        for grant in choices:
+            assert await get(db, source.panel.owner, "SLOT", grant.item.key) is None
+    assert (await reserve_next(source.panel, lambda: choices, limit=2)).key == later.item.key
+    s.at += MIN
+    fresh = replace(early, item=replace(early.item, deadline=s.at + 7 * MIN))
+    selected = await reserve_next(source.panel, lambda: (fresh,), limit=1)
+    assert selected.key == fresh.item.key
+    async with s.factory.begin() as db:
+        slot = await get(db, source.panel.owner, "SLOT", fresh.item.key)
+        assert slot
+        assert slot.use_before == s.at + MIN
+
+
+async def test_batch_filters_conflicts_blocked_topics_and_unqualified_deadlines_in_any_order(
+    source: Source,
+) -> None:
+    from itertools import permutations
+
+    a, b = await _attention_permissions(source)
+    hidden = replace(b, item=replace(b.item, deadline=BASE + 5 * MIN))
+    rejected = replace(a, item=replace(a.item, benefit=100))
+    wrong = replace(rejected, item=replace(rejected.item, material=uuid7()))
+    no_proof = Timing(
+        ContactStage.VISIBILITY, frozenset({ContactStage.ACCEPTANCE}), MIN, MIN, MIN, timedelta()
+    )
+    unsupported = replace(
+        a, timing=no_proof, item=replace(a.item, target=uuid7(), deadline=BASE + 4 * MIN)
+    )
+    paused = replace(
+        a, focus_until=BASE + 6 * MIN, item=replace(a.item, target=uuid7(), deadline=BASE + 7 * MIN)
+    )
+    valid = replace(a, item=replace(a.item, target=uuid7(), benefit=2))
+    lower = replace(valid, item=replace(valid.item, target=uuid7(), benefit=1))
+    other = source.service()
+    other.source.topic = INTERESTS
+    await other.switch(source.panel, b.topic_version, frozenset(), None)
+    for pair in permutations((rejected, wrong)):
+        choices = (*pair, hidden, unsupported, paused, lower, valid)
+
+        def current(rows: tuple[Permission, ...] = choices) -> tuple[Permission, ...]:
+            return rows
+
+        winner = await reserve_next(source.panel, current, limit=len(choices))
+        assert winner.key == valid.item.key
+        assert winner.revision
+        await reconcile(source.panel, winner.key, winner.revision, "RELEASED")
+    result = await reserve_next(source.panel, lambda: (paused, hidden), limit=2)
+    assert result.decision.route is Route.DEFER
+    assert result.decision.retry == BASE + 6 * MIN
+
+
+async def test_batch_and_singleton_share_the_last_slot_after_response_loss(source: Source) -> None:
+    a, b = await _attention_permissions(source)
+    a = replace(a, limits=replace(a.limits, personal=1))
+    b = replace(b, limits=replace(b.limits, personal=1))
+    choices = (a, b)
+    # Competing producers have unrelated batch order and fresh Panel instances.
+    one, two = await asyncio.gather(
+        reserve_next(source.panel, lambda: choices, limit=2),
+        reserve_next(source.panel, lambda: choices[::-1], limit=2),
+    )
+    winner, loser = sorted((one, two), key=lambda r: r.key is None)
+    first, other = sorted((a, b), key=lambda g: (g.item.topic, g.item.key))
+    assert winner.key == first.item.key
+    assert winner.revision
+    assert loser.key is None
+    assert loser.decision.route is Route.DEFER
+    await reconcile(source.panel, winner.key, winner.revision, "UNKNOWN")
+    source.scene.at += 60 * MIN
+    retry = replace(first, item=replace(first.item, origin=Origin.REVIEW, cause_ref=uuid7()))
+    assert (await reserve(source.panel, retry.item, lambda: retry)).route is Route.DROP
+    assert (await reserve_next(source.panel, lambda: choices, limit=2)).key == other.item.key
+
+
+@pytest.mark.parametrize("operation", ["enable", "later", "later_revoked"])
+async def test_suggestion_control_cannot_outlive_a_write_wait(
+    source: Source, operation: str
+) -> None:
+    svc = source.service()
+    s = source.scene
+    panel = source.panel
+    if operation == "enable":
+        pending = svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    else:
+        await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+        (card,) = (await svc.visit(panel)).cards
+        pending = svc.respond(panel, card.ref, card.version, "later", "2027-01-14T12:15")
+    with s.admin() as blocker:
+        blocker.execute("LOCK TABLE dante.attention_entry IN SHARE MODE")
+        request = asyncio.create_task(pending)
+        await _waiting_write(blocker, request)
+        if operation == "later":
+            s.at += 15 * MIN
+        else:
+            source.enabled = False
+    with pytest.raises(
+        WorkError, match="invalid_deadline" if operation == "later" else "unavailable"
+    ):
+        await request
+    source.enabled = True
+    peer = source.service()
+    if operation == "enable":
+        assert not (await peer.preferences(panel)).version
+    else:
+        assert (await peer.visit(panel)).cards == (card,)
+        assert svc.source.counts[Signal.SNOOZED] == 0
+        source.enabled = False
+        await peer.respond(panel, card.ref, card.version, "dismiss")
+        assert peer.source.counts[Signal.DISMISSED] == 1
+
+
+async def _waiting_write[T](blocker: psycopg.Connection[Any], request: asyncio.Task[T]) -> None:
+    """Only advance the clock once this connection really blocks the write."""
+    async with asyncio.timeout(10):
+        while True:
+            waiting = blocker.execute("""
+                SELECT EXISTS (
+                    SELECT 1 FROM pg_locks
+                    WHERE relation='dante.attention_entry'::regclass
+                      AND mode='RowExclusiveLock' AND NOT granted
+                      AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
+                )
+            """).fetchone()
+            if waiting and waiting[0]:
+                return
+            if request.done():
+                pytest.fail(f"request finished before the protected write: {request.exception()}")
+            await asyncio.sleep(0.01)
+
+
+async def test_batch_refuses_contradictory_personal_or_topic_limits(source: Source) -> None:
+    a, b = await _attention_permissions(source)
+    split = replace(a, item=replace(a.item, target=uuid7()), limits=replace(a.limits, per_topic=8))
+    incompatible = replace(b, limits=replace(b.limits, personal=b.limits.personal + 1))
+    for other in (split, incompatible):
+
+        def current(peer: Permission = other) -> tuple[Permission, ...]:
+            return (a, peer)
+
+        assert (await reserve_next(source.panel, current, limit=2)).decision.route is Route.DROP
+    assert (await reserve_next(source.panel, lambda: (a, b), limit=2)).revision
+
+
+async def test_stopped_topic_still_accepts_dismissal_but_never_queues_a_new_snooze(
+    source: Source,
+) -> None:
+    svc = source.service()
+    panel = source.panel
+    await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    page = await svc.visit(panel)
+    (card,) = page.cards
+    peer = source.service()
+    await peer.switch(panel, page.version, frozenset(), None)
+    with pytest.raises(WorkError, match="unavailable"):
+        await svc.respond(panel, card.ref, card.version, "later", "2027-01-14T12:15")
+    await svc.respond(panel, card.ref, card.version, "dismiss")
+    disabled = await peer.preferences(panel)
+    await peer.switch(panel, disabled.version, frozenset(Origin), source.policy.revision)
+    assert not (await peer.visit(panel)).cards

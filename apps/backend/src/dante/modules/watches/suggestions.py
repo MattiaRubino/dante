@@ -476,9 +476,12 @@ class Suggestions:
                 elif origin in requested:
                     db.add(entry(panel.owner, "TOPIC", key, key, old.version_ref, "ON", now))
             if requested:
+                # The last origin can still be dirty after the final lookup.
+                await db.flush()
                 at = await authority.now(db)
                 if (
-                    at >= until
+                    at < now
+                    or at >= until
                     or panel.policy.current(f.owner, f.epoch) != f
                     or allowed(panel.policy, self.source, f, at) != catalog
                 ):
@@ -496,7 +499,7 @@ class Suggestions:
         local: str | None = None,
     ) -> None:
         async with panel.factory.begin() as db:
-            _, now, until = await panel._scope(db, stop=action == "dismiss")
+            fence, now, until = await panel._scope(db, stop=action == "dismiss")
             row = await get(db, panel.owner, "PANEL", ref)
             if not row or row.topic_ref != self.source.topic:
                 raise WorkError("missing")
@@ -504,6 +507,10 @@ class Suggestions:
                 raise WorkError("revision_conflict")
             resume = None
             if action == "later":
+                initial = allowed(panel.policy, self.source, fence, now)
+                _, live = await effective(self.source.topic, db, panel.owner, initial)
+                if not live:
+                    raise WorkError("unavailable")
                 try:
                     resume = resolve_local_time(
                         datetime.fromisoformat(local or ""), panel.ctx.effective_zone_id
@@ -516,6 +523,16 @@ class Suggestions:
                 raise WorkError("intent_conflict")
             row.state = "LATER" if resume else "DISMISSED"
             row.resume_at, row.changed_at, row.version_ref = resume, now, uuid7()
+            if resume is not None:
+                await db.flush()
+                checked = await authority.now(db)
+                if not now <= checked < min(until, resume):
+                    raise WorkError("invalid_deadline")
+                if (
+                    panel.policy.current(fence.owner, fence.epoch) != fence
+                    or allowed(panel.policy, self.source, fence, checked) != initial
+                ):
+                    raise WorkError("unavailable")
         self._ready.pop(panel.owner, None)
         self.source.counts[Signal.SNOOZED if resume else Signal.DISMISSED] += 1
 
