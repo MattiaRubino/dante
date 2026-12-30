@@ -14,6 +14,10 @@
 
 **[Revisioni nel motore](../../../../apps/backend/src/dante/modules/intelligence/application/goal_evaluation.py).** Su una popolazione certificata usare il criterio noto alla data richiesta e vigente all’inizio della finestra. Se la decorrenza cambia al suo interno, separare le finestre prima della valutazione. Non scegliere arbitrariamente fra revisioni con la stessa decorrenza. Una simulazione richiede la revisione esplicita compatibile con la popolazione e non ammette accettazione o richiesta di nuove prove.
 
+**[Sostituzioni e conversioni](../../../workstreams/44-implementation-plan/registro.md#fonti-stime).** Per i conteggi, il titolare può attestare la corrispondenza tra due popolazioni della stessa persona e famiglia anche se il metodo cambia. Vincolare la mappa alla base corrente, alla revisione e all’istante di conoscenza. Richiedere un solo predecessore per successore e viceversa. Per i successori coperti utilizzare la prova originaria con la sua autorità e versione, purché l’istante rientri anche nella nuova finestra. Rifiutare una doppia attribuzione. Per gli altri elementi occorre una prova propria. Una prova ritirata riapre il successore. Senza mappa mantenere separati i risultati. Un cambio di mappa invalida l’accettazione precedente.
+
+Per il mantenimento la revisione del criterio dichiara l’unità di confronto e le versioni convertibili nel suo contesto. Richiedere la versione esatta di ogni lettura quando la tabella è presente. Usare fattori razionali positivi sulla stessa dimensione prima del confronto, conservando il valore ricevuto. Un cambio di scala richiede una nuova versione. In assenza di tabella resta il confronto diretto nella sola unità del criterio.
+
 <a id="c12-02"></a>
 
 ## C12-02 · Risultati per famiglia
@@ -44,6 +48,8 @@ Con valori ammissibili inclusi in un insieme S, attestare il predicato se vero p
 **R04 riesaminato.** Dieci incontri originari, otto vigenti, sei svolti, uno non svolto e uno da verificare. Sotto ipotesi di occasioni equivalenti con contributo binario, L = 6 e U = 7. La copertura degli esiti è 7/8, il completamento accertato 6/8. Per almeno sei rispondere sì. Per almeno sette chiedere o rileggere il singolo esito se la fonte può attestarlo. Per otto l'esito mancante non cambierebbe la conclusione. Nessun recupero invasivo per rendere bella una percentuale. Se la settimana è ancora aperta e sono ammesse sostituzioni future, il limite sul consuntivo attuale non costituisce un limite sul piano futuro.
 
 Per minuti attivi con obiettivo minimo T e progresso non negativo tra L e U, il residuo è compreso fra `max(0,T−U)` e `max(0,T−L)`. Un piano robusto sul residuo massimo è ammissibile solo se l’eccesso di lavoro non viola un altro limite e la persona ha chiesto quel margine. Per un obiettivo esatto non aggiungere un margine arbitrario.
+
+Se il dominio certifica un insieme discreto di progressi, trasformare ogni valore nel suo residuo e rimuovere i duplicati dopo aver applicato il minimo zero. Non riempire i vuoti fra gli estremi. La quantità aggiuntiva resta quella chiesta.
 
 <a id="c12-04"></a>
 

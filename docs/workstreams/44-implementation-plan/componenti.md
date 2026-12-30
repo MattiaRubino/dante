@@ -625,6 +625,8 @@ La [regia dei qualificatori](registro.md#preferenze-personali) conserva i ruoli 
 
 ## 19 · Stime, scelte e criteri · NEW
 
+[Acquisizione e sostituzioni](registro.md#fonti-stime) · Temporal proietta le origini per le sole richieste di stima. [adaptation](../../../apps/backend/src/dante/modules/chat/adaptation.py) le associa alle versioni prima della descrizione e della rilettura. [estimates](../../../apps/backend/src/dante/modules/intelligence/application/estimates.py) risolve copie e ritiri. [goal_evaluation](../../../apps/backend/src/dante/modules/intelligence/application/goal_evaluation.py) controlla corrispondenze fra popolazioni e unità ammesse. [criteria](../../../apps/backend/src/dante/modules/intelligence/application/criteria.py) mantiene i residui discreti e condivide la conversione razionale con Conoscenza personale.
+
 [Criteri vigenti](registro.md#criteri-vigenti) · `I/application/goal_evaluation.py` valuta revisioni, autorità, dipendenze e misure sulla popolazione consegnata dal titolare. `criteria.py` ordina per classi, confronta pesi espliciti e ricalcola una vista dopo rettifica senza comandi. Gli ingressi di calendario in Home restano quelli ammessi.
 
 [Quantità da simulare](registro.md#basi-piani) · `C/recording_plan.py` distingue totale, aggiunta e necessità di chiarimento sul mandato interno. La domanda tipizzata non estende le formulazioni ammesse in Home.

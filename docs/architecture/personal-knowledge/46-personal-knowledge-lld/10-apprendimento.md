@@ -4,6 +4,8 @@
 
 ## K35 · Preparazione della popolazione
 
+Per la [provenienza della stima](../../../workstreams/44-implementation-plan/registro.md#fonti-stime) mantenere distinte l’acquisizione iniziale, la versione corretta e l’eventuale esito finale. A ogni nuova lettura verificare che esista una ricevuta di provenienza per ciascuna sessione della base, con la stessa versione. Una copia non è un’ulteriore occasione e non può riabilitare una radice ritirata. La prova della scelta volontaria resta separata.
+
 Nel [lettore delle registrazioni](../../../workstreams/44-implementation-plan/registro.md#qualifica-personale) accettare un’interruzione finale soltanto dalla fonte autorizzata per quella popolazione, revisione e finestra di uso. Verificare insieme decisione, soggetto, sessione, generazione, impronta delle registrazioni e disponibilità dell’esito al taglio. Preservare tempo attivo e occupazione. Una pausa o la sola durata non attestano un’interruzione. Ripetere i controlli alla consegna anche se i minuti coincidono.
 
 Dichiarare domanda, unità (tentativo, occasione o scelta), criterio di comparabilità, dimensione, periodo, fuso, revisione di fonte, radice causale, limite temporale, impiego e regole per mancanti e rettifiche. Creare insiemi diversi per durata, esito e preferenza. Prima risolvere ultima revisione visibile per riferimento e ritiro. Poi filtrare coorte e finestra, come in [estimates](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/intelligence/application/estimates.py#L146-L196). Due versioni incompatibili a parità di revisione invalidano il calcolo.

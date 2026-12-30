@@ -30,6 +30,8 @@ Le ancore storiche nel 43 continuano a indirizzare il lettore alla regola condiv
 
 ### Ambiguità risolte nel confronto
 
+- [Registrazioni e valutazioni](../../../workstreams/44-implementation-plan/registro.md#fonti-stime). Distinguere l’origine della sessione dall’ultima rettifica. La corrispondenza fra popolazioni vale soltanto per la valutazione autorizzata. Non riscrive l’attività, la conoscenza personale o la cronologia e non abilita deduzioni di preferenze.
+
 - [Riferimento alla stessa attività](../../../workstreams/44-implementation-plan/registro.md#revisione-regia). Confrontare lo spostamento singolo e la dichiarazione autonoma nello stesso turno. La verifica del soggetto è comune, la conferma riguarda lo spostamento. Ripetere con omonimi nello stesso giorno e in giorni diversi, data omessa, orario occupato e identità alterata prima del salvataggio. Confrontare la durata in agenda con il valore del Profilo dopo il rifiuto e dopo la conferma.
 
 - La formula generale sulle eliminazioni in H09 riguardava le preferenze adottate. Il ritiro immediato della sola dichiarazione precedente segue le condizioni più strette di [C09-14](../../ai/43-low-level-design/09-controllo.md#c09-14). Il percorso locale di [Home](../../../../apps/backend/src/dante/modules/chat/personal.py) invoca nel candidato il ritiro del collegamento sulla fonte pertinente. Per [D1](03-consegna.md#perimetro-operativo) il ripensamento personale immediato deve ritirare la voce idonea, mentre eliminare la chat conserva la voce. Non estendere l’eccezione a regole adottate, blocchi massivi o altre fonti.
