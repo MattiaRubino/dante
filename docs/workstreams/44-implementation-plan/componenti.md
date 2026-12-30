@@ -332,6 +332,8 @@ Ordine di condizioni e primo Reply utile nel servizio. Dialogue decide per un tu
 
 ## 07 · Interpreti nativi e modello · REFACTOR
 
+[Spazio libero](registro.md#spazio-settimana) · `availability_language` distingue il tempo richiesto dalla durata che descrive un oggetto. `turn_policy` verifica l’intero turno prima della lettura della settimana o di una durata senza aggettivo entro la fascia. `turn_results` verifica il tempo ancora utilizzabile e le discontinuità. Nessuna estensione del mandato di monitoraggio o del profilo P2.
+
 [H06](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [B03](blocchi.md#b03) · [B11](blocchi.md#b11)
 
 **Perimetro** — `I/application/{intent,change_intent,timeline_intent,week_intent}.py, C/ask.py, preferences.py`
