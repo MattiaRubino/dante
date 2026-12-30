@@ -6477,6 +6477,22 @@
       "purpose": "Exercise independent protection heads, pending revocations, retention gaps, loss of subscription, clock drift and bounded restart of private watch workers on disposable PostgreSQL.",
       "invariant": "A healthy database never substitutes for the current host grant. Only an unchanged covered scope can resume. Expired work stays silent and an ordinary backlog cannot consume the control lane.",
       "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/integration/database/test_restore_manifest.py",
+      "suite": "postgresql",
+      "contract_id": "P-PLATFORM",
+      "purpose": "Replay a verified physical backup in the disposable PostgreSQL fixture before and after a real private delivery, including a deliberately incomplete archive, a subsequent move and confirmed chat withdrawal.",
+      "invariant": "Missing WAL prevents the selected restore point. Earlier points lack proof of withdrawal. Only the final chain preserves the later placement, original opened card and autonomous personal fact without the chat source.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/platform/recovery/test_restore_manifest.py",
+      "suite": "backend-unit",
+      "contract_id": "P-PLATFORM",
+      "purpose": "Vary record boundaries, timeline, environment identity, missing segments, exact object versions, key availability and transitive derivation graphs.",
+      "invariant": "A restored database requires an exact observed target. Only independently verified materials whose entire dependency chain is available can support a recovered use.",
+      "status": "QUALIFIED"
     }
   ]
 }
