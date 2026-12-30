@@ -91,6 +91,13 @@ L’outbox transazionale copre il rapporto fra dato e obbligo nella stessa stori
 
 Per profili a tetto condiviso ricostruire consumo confermato più massima esposizione residua per tentativo distinto. Se il tetto di un tentativo è irrecuperabile, chiudere le nuove uscite a rischio sul budget coinvolto. Una voce tardiva sostituisce la relativa riserva secondo H22. Vietato sommarle due volte. In caso di discordanza conservare entrambe le prove, bloccare la liquidazione contestata e rendere esplicita la differenza.
 
+**Procedura Home per la copia ripristinata.** La [revisione 243](../../../database/README.md#shared-home-budget-recovery) introduce un controllo di progetto. Una copia può riportarlo aperto. Tenere il progetto escluso dal traffico, impedire il riavvio dei vecchi processi e completare la migrazione prima di accedere alla copia. L’operatore usa una sessione privilegiata separata. Il ruolo applicativo può soltanto leggere il controllo.
+
+1. Registrare e confermare in una transazione propria `isolate` con riferimento nuovo e generazione attesa. Conservare il riferimento e la generazione risultante. Ammissione a pagamento, primo invio e revisioni verificano il controllo sotto lo stesso lock del saldo. Un controllo assente blocca le nuove uscite.
+2. Acquisire separatamente la storia completa di progetto dal [registro indipendente](riapertura.md#registro). L’operatore verifica provenienza, copertura e arresto dei processi precedenti prima di formare l’attestazione, legata a generazione, riferimento, impronta e termine. Nessun input utente o valore della copia può costituire questa attestazione.
+3. [Confrontare](../../../../apps/backend/src/dante/modules/chat/charge_recovery.py) con `reconcile_copy`. Il resoconto distingue tentativi mancanti, pendenti e contestati. Una rettifica estende la catena. Divergenza, prova scaduta o storia incompleta lasciano chiusa l’uscita. Il confronto non ripara righe né ripete comandi.
+4. Dopo il riallineamento richiedere una nuova verifica con approvazione esplicita e `release=True`. Occorrono proiezioni coincidenti senza lavoro attivo, prenotazioni, pendenze o contestazioni. Ricontrollare la validità dopo la scrittura prima del commit. La [prova interna](../../../workstreams/44-implementation-plan/registro.md#ripresa-costi) usa un’autorità di prova. Restano separati la custodia fuori host e il ripristino operativo.
+
 <a id="c24-06"></a>
 
 ## C24-06 · Fonti esterne, client e cache

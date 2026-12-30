@@ -59,6 +59,8 @@ Per un provider con campi disgiunti costruire prima il totale corretto. Per uso 
 
 **Punto di innesto.** [Tariff.cost](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/attempts.py#L35-L64) calcola il profilo ristretto del candidato e considera non risolvibili alcuni consumi, incluso `tool_use_tokens` positivo. [Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py#L138-L159) controlla configurazione ed estrae le misure di quel percorso. Per strumenti, formati o periodi cache diversi serve un adattatore qualificato, senza estendere automaticamente quella formula.
 
+**Home.** Confrontare versione e valori della tariffa, costi di cache e limiti di ingresso e uscita con il profilo qualificato anche per gli interpreti. Se durata della cache, strumenti o configurazione non corrispondono, escludere la via prima della rete. Il profilo storico resta leggibile per la regolazione di un tentativo già avvenuto.
+
 <a id="c22-04"></a>
 
 ## C22-04 · Riscontro quantitativo sul candidato
@@ -135,6 +137,8 @@ Per monitoraggi periodici dichiarare in ammissione intervallo, frequenza massima
 
 Un aumento del piano apre nuove opzioni nei passi futuri idonei. Una riduzione non deve eliminare in silenzio un termine già accettato. Onorare l'impegno entro riserve ancora valide oppure rendere esplicita la limitazione prima che sia inutile reagire. Nessun rinnovo implicito oltre il perimetro. Revoche di sicurezza e divieti prevalgono comunque. Lettura dell’esito, arresto, rettifica delle facoltà e gestione della memoria non devono richiedere credito di inferenza.
 
+**Incarico già confermato.** Distinguere il permesso di accettare nuovi incarichi dalla capacità di onorare quelli in corso. Alla presa e alla pubblicazione verificare ancora condizioni, fonti, diritti, cadenza, termine e copertura. L’esaurimento del credito di inferenza lascia accessibili ricevuta, arresto e seguito già coperto. Se viene meno la capacità necessaria, conservare l’esito di indisponibilità previsto. [Prove sui profili](../../../workstreams/44-implementation-plan/registro.md#continuita-profili).
+
 <a id="c22-08"></a>
 
 ## C22-08 · Migrazione del registro e riconciliazione aggregata
@@ -148,6 +152,8 @@ Il candidato somma [gli addebiti dei turni](https://github.com/MattiaRubino/dant
 3. Far convergere saldi, esposizioni ignote, prenotazioni non utilizzate e periodi dopo nuove scritture e ricevute tardive. Il nuovo lettore può confrontare, senza consentire uscite.
 4. Commutare l’ammissione con una versione di proprietà esclusiva, drenando le vecchie possibilità di dispatch. Consegnare le ricevute tardive al nuovo proprietario con la medesima identità. Per rollback serve rappresentabilità dei consumi fuori chat. Se manca, sospendere le nuove spese e correggere in avanti.
 5. Il saldo tecnico non diventa automaticamente fattura. Un eventuale sistema esterno di misurazione riceve eventi deduplicati dal proprietario, con riconciliazione dei ritardi. Mai usarne il solo riepilogo asincrono come blocco sincrono di spesa.
+
+**Rettifiche concorrenti.** Dopo la presa del lock rileggere il turno e gli altri tentativi anche quando sono già presenti nella sessione. Ricalcolare il riepilogo dai movimenti correnti. Per la copia ripristinata applicare la [procedura di isolamento](24-recupero.md#c24-05) sul medesimo progetto.
 
 <a id="c22-09"></a>
 

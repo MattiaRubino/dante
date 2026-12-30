@@ -14,6 +14,8 @@ Definire per ogni ruolo un manifesto di processo versionato. Identità e ambient
 
 Non eseguire un ciclo di lavoro globale privo di coordinamento all’avvio di ciascuna replica HTTP. Per il [recupero Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/ledger.py#L239-L287) verificare numero di processi, partecipazione alle prese e costi di scansione prima di estenderlo. Un evento può ridurre la latenza del risveglio ma il lavoro persistito deve essere ritrovabile anche dopo perdita dell’evento.
 
+**Scansione globale Home.** Una replica tenta il lock transazionale PostgreSQL `(126581, 204)` senza attendere. Le repliche concorrenti cedono il ciclo. Commit o rollback liberano la presa. Il recupero dedicato a un account conserva il proprio percorso. Contare per processo tentativi, contese, scansioni, righe, errori e durata senza identificativi personali. I cicli successivi possono ancora trovare zero righe. [Prova su tre connessioni](../../../workstreams/44-implementation-plan/registro.md#presa-capacita).
+
 <a id="c21-02"></a>
 
 ## C21-02 · Budget delle connessioni e delle attese
@@ -70,6 +72,8 @@ All’ammissione dei rami applicare anche [massimi per radice e padre](cicli-aut
 6. Dopo un guasto distinguere scadenza del diritto di avanzare e cessazione del consumo fisico. Un processo esterno può ancora usare GPU o quota. Rendere di nuovo disponibile lo slot solo con riscontro o meccanismo che limiti realmente la vecchia esecuzione. Riconciliare separatamente l’esposizione monetaria.
 
 Per anticipare promesse periodiche usare un calendario di capacità per classe e intervallo con quote già occupate, margine e calendario di manutenzione. Controllare i picchi simultanei, non soltanto il totale giornaliero. Per durata indefinita concordare una politica di rinnovo e dichiarare limiti di servizio. Rifiutare impegni impossibili da ammettere.
+
+**Capacità locale.** A limiti invariati, soltanto `BUSY` indica che un rilascio può consentire una nuova presa. Distinguere lavoro troppo grande, scaduto e duplicato. Verificare figli, memoria, token, titolare e margine riservato ai controlli con contatori aggiornati nella stessa sezione critica. Confrontare gli istanti in UTC anche nelle ore locali ripetute. La scadenza logica da sola non restituisce capacità fisica. Rimane necessaria la verifica distribuita.
 
 <a id="c21-05"></a>
 
