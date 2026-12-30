@@ -13,6 +13,10 @@
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
 
+## Isolated recovery evidence
+
+The [physical recovery test](../../apps/backend/tests/integration/database/test_restore_manifest.py) runs only in the disposable PostgreSQL fixture. It verifies a streaming base backup, restores named points on private Unix sockets with archiving disabled and checks loss of an intermediate WAL segment. Restored copies never run application workers. A matched database position alone cannot authorize reopening. The [withdrawal check](../../apps/backend/src/dante/modules/chat/restore.py) requires independent confirmation and a fresh read of chat and memory dependencies. [Scope and evidence](../workstreams/44-implementation-plan/registro.md#manifesto-ripristino). No schema, privilege or operational recovery policy changes.
+
 ## Shared execution capacity
 
 [Revision 244](../../apps/backend/migrations/versions/20270104_244_execution_capacity.py) adds [execution_pool](dictionary/tables/execution_pool.json) and [execution_slot](dictionary/tables/execution_slot.json) with [ORM mappings](../../apps/backend/src/dante/platform/database/mappings/capacity.py) in MIG-B. Candidate topology `282|5|284|222|589|497|704`. Both tables start empty. No process limits or hardware profile are inferred during migration.
