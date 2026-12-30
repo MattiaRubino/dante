@@ -59,6 +59,8 @@ Gli alias sono leggibili nell’esempio, i riferimenti reali sono tipizzati. Int
 
 Un diniego su e2 già necessario al momento dell’ammissione impedisce e1 se e2 è obbligatorio. Un ritiro successivo a e1 già concluso impedisce e2 e conserva una rappresentazione fedele dell’esito parziale consultabile quando lecito.
 
+**Selezione locale.** Il [motore di scelta](../../../../apps/backend/src/dante/modules/intelligence/application/dispatch.py) tratta il vincolo di elaborazione locale come un requisito anche sulla revisione. Un valore incerto chiude la scelta. Il vincolo non abilita rotte né sostituisce una destinazione esplicitamente vincolata. La sola zona dichiarata non qualifica un adattatore. I due profili interni ammessi per le prove sintetiche richiedono anche trasporto, protocollo, indirizzo, conservazione e classe compatibili. La [verifica in esecuzione](../../../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) ripete il controllo. Nessun modello di laboratorio diventa disponibile per i dati Home.
+
 <a id="c20-03"></a>
 
 ## C20-03 · Classificazione e propagazione ai derivati
@@ -75,6 +77,10 @@ Le classi seguenti sono convenzioni operative iniziali. Si applicano per campo e
 
 **Composizione.** Per una sintesi derivata da A e B il perimetro di riuso è al più l’intersezione delle facoltà pertinenti, con durata limitata dalla prima dipendenza necessaria che decade. La combinazione può essere più sensibile delle parti. Identificatori sostitutivi, vettori, output del modello, punteggi, motivi di esclusione, distanze e dati di valutazione possono ancora identificare o rivelare la fonte. Per separare A da B ricalcolare davvero sul solo A e ripetere la valutazione. Non rimuovere soltanto il riferimento a B.
 
+**Ramo e segnali congiunti.** Il [pianificatore](../../../../apps/backend/src/dante/modules/chat/planner.py) valuta gli scambi originali e gli antenati delle citazioni. Dopo aver escluso gli eventuali gruppi facoltativi non ammessi, verifica la combinazione delle dipendenze superstiti con la richiesta. Ripete il controllo sul testo effettivo, anche prima del trasferimento. Il [controllo locale](../../../../apps/backend/src/dante/modules/chat/protected_content.py) combina soltanto i segnali previsti dalla regola congiunta, senza concatenare frasi di interlocutori diversi. Una reazione personale e il contesto alimentare possono trovarsi in frammenti distinti. Nel dubbio la combinazione resta esclusa anche se l’estratto omette un segnale. La decisione può quindi essere prudente in una conversazione con più argomenti. Non si registra alcuna diagnosi. Questi segnali coprono un sottoinsieme linguistico.
+
+La [verifica del ramo](../../../../apps/backend/src/dante/modules/chat/context.py) riguarda la fonte e la sua storia. Il cambio di testa e il ritiro di una fonte sono distinti. La testa corrente è verificata separatamente prima dell’uscita e della pubblicazione. Dopo il ritiro di un contributo non basta tagliare l’elenco delle fonti. Per una sintesi ammessa della parte superstite occorrono una lettura nuova e un nuovo piano.
+
 <a id="c20-04"></a>
 
 ## C20-04 · Ingresso, recupero e strumenti
@@ -87,6 +93,8 @@ Risoluzione lato servizio della [provenienza](cicli-automazioni.md#classi). Il c
 - Uno strumento richiede registrazione dell’operazione, schema e versione verificati, destinazioni circoscritte, effetti impliciti dichiarati, autorizzazione effettiva e budget. Il modello non sceglie i segreti, l’host o la credenziale. Per accesso a servizi esterni circoscrivere anche reindirizzamenti, protocolli, dimensione, decompressione e tempi. Rifiutare destinazioni non previste.
 - Separare connettori di sola lettura, simulazioni e scritture. Un token emesso per Dante non viene inoltrato arbitrariamente a un altro servizio. Per OAuth usare il flusso supportato con autorizzazione del destinatario previsto, ambiti minimi e meccanismi di revoca. Al rinnovo non estendere autonomamente i permessi.
 - Per gli eventuali allegati valgono [i limiti del 41](https://github.com/MattiaRubino/dante/blob/f602a8008c619eae06ec21280ee90f9567961ee8/41-architettura-ai-dante.md#perimetro-file). Nessuna nuova abilitazione implicita di parser, OCR, scaricamenti o esecuzione di contenuti attivi.
+
+**Riordinamento.** Il [selettore](../../../../apps/backend/src/dante/modules/intelligence/application/conversation.py) non consegna materiali a funzioni di ordinamento. Per il confronto sintetico riceve solo una tupla di identificativi già ordinati. Scarta ripetizioni e riferimenti fuori insieme prima di applicare il limite. In Home il recupero resta locale. Un futuro riordinatore esterno richiederà una propria decisione di uscita.
 
 <a id="c20-05"></a>
 
@@ -104,6 +112,8 @@ Prima dell’invio ricostruire l’effettiva richiesta serializzata con istruzio
 | Risposta positiva tardiva con accesso revocato | Esito tecnico associato al tentativo nei limiti ammessi | Niente pubblicazione o ulteriore uso del contenuto. Riconciliare la quota senza duplicare il testo. |
 
 Tra la decisione durevole di uscita e la rete resta un intervallo. Il processo deve controllare lo stop osservabile finché può impedire l’invio. Una revoca dopo l’autorizzazione esclusiva e prima del riscontro può intersecare un invio ormai possibile. Se il prodotto richiede garanzia più forte, serve un protocollo del destinatario che la offra o si esclude quell’azione. Mai promettere cancellazione distribuita dal solo commit locale.
+
+**Ultimo controllo del connettore interno.** Il [giornale](../../../../apps/backend/src/dante/modules/integrations/journal.py) conserva in memoria i controlli locali necessari alla singola chiamata. Dopo il commit, prima di consegnare materiale all’adattatore, ricontrolla autorità, concessione, destinatario, profilo e basi dell’operazione. Al tempo PostgreSQL aggiunge il tempo monotono trascorso dal campionamento per non estendere una scadenza durante il commit. Nessuna nuova query e nessuna rete sotto il blocco del titolare. La regola vale per [lettura e sincronizzazione](../../../../apps/backend/src/dante/modules/integrations/synchronization.py) e per [modifica, creazione, verifica e annullamento](../../../../apps/backend/src/dante/modules/integrations/effects.py). Resta possibile una revoca concorrente non ancora osservabile localmente. Non si dichiara annullato ciò che potrebbe essere già uscito. [Prove e limiti](../../../workstreams/44-implementation-plan/registro.md#controllo-prima-uscita).
 
 <a id="c20-06"></a>
 

@@ -28,28 +28,28 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno), le [prove di autorità](#autorita-effetti), le [deleghe della Tappa 2](#quote-delega), i [criteri della Tappa 3](#criteri-vigenti), i [vincoli dei piani](#vincoli-piani), le [dipendenze dei piani](#basi-piani), la [verifica del periodo e delle fonti](#piano-intero), i [vincoli derivati e la continuità](#fonti-settimana), il [margine utile e arbitraggio](#tempo-attenzione) e il [controllo del piano](#piano-condizionale), [capacità](#presa-capacita), [profili](#continuita-profili) e [saldo](#ripresa-costi), [prenotazioni condivise](#capacita-condivisa) e [raffiche](#raffiche-letture), [riscontri](#attesa-riscontro), [scelte native](#instradamento-nativo), [proiezioni](#proiezione-revocata) e [continuità di Home](#guasto-fornitore), [ripresa controllata](#ripresa-controllata), [storia incompleta](#storia-spostamento), [manifesto di ripristino](#manifesto-ripristino) e [consegne e diagnosi](#consegna-oltre-copia), schema candidato `20270104_244`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno), le [prove di autorità](#autorita-effetti), le [deleghe della Tappa 2](#quote-delega), i [criteri della Tappa 3](#criteri-vigenti), i [vincoli dei piani](#vincoli-piani), le [dipendenze dei piani](#basi-piani), la [verifica del periodo e delle fonti](#piano-intero), i [vincoli derivati e la continuità](#fonti-settimana), il [margine utile e arbitraggio](#tempo-attenzione) e il [controllo del piano](#piano-condizionale), [capacità](#presa-capacita), [profili](#continuita-profili) e [saldo](#ripresa-costi), [prenotazioni condivise](#capacita-condivisa) e [raffiche](#raffiche-letture), [riscontri](#attesa-riscontro), [scelte native](#instradamento-nativo), [proiezioni](#proiezione-revocata) e [continuità di Home](#guasto-fornitore), [ripresa controllata](#ripresa-controllata), [storia incompleta](#storia-spostamento), [manifesto di ripristino](#manifesto-ripristino), [consegne e diagnosi](#consegna-oltre-copia) e [controllo prima dell’uscita](#controllo-prima-uscita), schema candidato `20270104_244`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 89 | 0 | 84 | 7 | 0 |
-| [Scenari AC](#profili) | 484 | 392 | 0 | 41 | 51 | 0 |
+| [Contratti C](#profili) | 180 | 89 | 0 | 85 | 6 | 0 |
+| [Scenari AC](#profili) | 484 | 404 | 0 | 35 | 45 | 0 |
 | [Varianti V](#varianti) | 50 | 35 | 0 | 11 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **516** | **2** | **143** | **62** | **0** |
+| **Chat AI** | **723** | **528** | **2** | **138** | **55** | **0** |
 | [Contratti K](#contratti-k) | 48 | 44 | 0 | 4 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **177** | **0** | **5** | **1** | **0** |
-| **Totale** | **906** | **693** | **2** | **148** | **63** | **0** |
+| **Totale** | **906** | **705** | **2** | **143** | **56** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 235 | 0 | 10 | 2 | 0 | 12 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 173 | 0 | 6 | 0 | 0 | 6 |
-| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 148 | 0 | 93 | 28 | 0 | 121 |
+| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 160 | 0 | 88 | 21 | 0 | 109 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 4 | 2 | 37 | 29 | 0 | 68 |
-| **Totale** | **723** | **183** | **906** | **693** | **2** | **148** | **63** | **0** | **213** |
+| **Totale** | **723** | **183** | **906** | **705** | **2** | **143** | **56** | **0** | **201** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -5372,30 +5372,30 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
 | [C20-01 · Identità al confine del servizio](../../architecture/ai/43-low-level-design/20-accesso.md#c20-01) | [G01](componenti.md#g01) | IN PROGRESS | [B01](#esito-b01) · Ambito personale del servizio. [Delega privata](#quote-delega) nel motore. Ulteriori destinatari e integrazioni operative nei blocchi proprietari. |
-| [C20-02 · Contratto di decisione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-02) | [G03](componenti.md#g03) | IN PROGRESS | [B01](#esito-b01) · Intersezione delle fonti e rifiuto di versioni o rotte diverse. [B13](#esito-b13) verifica il destinatario sintetico. Restano escluse le destinazioni esterne. |
-| [C20-03 · Classificazione e propagazione ai derivati](../../architecture/ai/43-low-level-design/20-accesso.md#c20-03) | [G18](componenti.md#g18) | IN PROGRESS | [B01](#esito-b01) · Disponibilità ridotta prima del consumo. Composizione dei derivati in B08–10. |
-| [C20-04 · Ingresso, recupero e strumenti](../../architecture/ai/43-low-level-design/20-accesso.md#c20-04) | [G27](componenti.md#g27) | TODO | — |
+| [C20-02 · Contratto di decisione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-02) | [G03](componenti.md#g03) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Decisione corrente anche dopo il commit e divieto personale nel motore. Restano da qualificare i destinatari in esercizio. |
+| [C20-03 · Classificazione e propagazione ai derivati](../../architecture/ai/43-low-level-design/20-accesso.md#c20-03) | [G18](componenti.md#g18) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Ritiro delle fonti e combinazione prima e dopo la riduzione. Restano le credenziali e la copertura delle altre famiglie. |
+| [C20-04 · Ingresso, recupero e strumenti](../../architecture/ai/43-low-level-design/20-accesso.md#c20-04) | [G27](componenti.md#g27) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Calendario interno e selezione senza riordinamento esterno. Restano i collegamenti reali con le relative prove. |
 | [C20-05 · Trasferimento e prova di esposizione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-05) | [G12](componenti.md#g12) | IN PROGRESS | [B01](#esito-b01) · Destinazione e scadenza vincolate. Destinatario vincolato in [B13](#esito-b13). Trasferimento reale escluso. |
-| [C20-06 · Revoca, stop e ripresa](../../architecture/ai/43-low-level-design/20-accesso.md#c20-06) | [G03](componenti.md#g03) | IN PROGRESS | [B01](#esito-b01) · Revoca interattiva e stop. Mandato indipendente in B05. |
+| [C20-06 · Revoca, stop e ripresa](../../architecture/ai/43-low-level-design/20-accesso.md#c20-06) | [G03](componenti.md#g03) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Logout, stop, callback e nuova generazione sullo stesso conto. Restano le verifiche di esercizio. |
 | [C20-07 · Superfici, cache e pubblicazione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-07) | [G05](componenti.md#g05) | IN PROGRESS | [B01](#esito-b01) · Uscita del servizio. [B02](#esito-b02) copre la rilettura. Presentazione locale in [B07](#centro-notifiche). Resta la qualificazione integrata. |
 | [C20-08 · Ruoli PostgreSQL, gestione operativa e prova di isolamento](../../architecture/ai/43-low-level-design/20-accesso.md#c20-08) | [G24](componenti.md#g24) | TODO | — |
 | [AC20-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-01 | VERIFIED | [B01](#esito-b01) · Payload con persona estranea respinto e contesto alterato rifiutato dal servizio. |
-| [AC20-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-01 | IN PROGRESS | [B01](#esito-b01) · Confronto HTTP tra estraneo e inesistente. [B02](#esito-b02) copre il cambio di identità sul client. Resta la verifica con operatore e incarico in esercizio. |
-| [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | IN PROGRESS | [B01](#esito-b01) · Autorizzazione separata e soli intervalli al consumatore. [B10](#esito-b10) mantiene le stime nella richiesta. Altre superfici escluse. |
-| [AC20-04](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | IN PROGRESS | [B01](#esito-b01) · Perdita della base di lettura con stop verificato. Cache distribuita con B04–05. |
-| [AC20-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | TODO | — |
-| [AC20-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-03 | TODO | — |
-| [AC20-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-03 | TODO | — |
+| [AC20-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-01 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · ASGI e PostgreSQL, operatore autenticato fuori ambito. Stesso 404 salvo identificativo della richiesta, elenchi e contatore vuoti, cursori e apertura senza effetto su incarico attivo o pubblicato. |
+| [AC20-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Concessione di sola occupazione. Al consumatore arrivano disponibilità e istante, senza titolo né fonti. Ritirare il piano durante la lettura interdice anche la conclusione. |
+| [AC20-04](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Concessione corrente assente e copia precedente ancora in memoria. Bloccati lettura, nuova creazione, verifica e callback. Stop locale autorizzato ripetibile. |
+| [AC20-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-02 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Nel motore il divieto specifico prevale su preferenza di rotta, autorizzazioni e revisione. Resta il profilo interno qualificato nel laboratorio. Coperta anche la storia dipendente. |
+| [AC20-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-03 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Dopo il ritiro di un turno su PostgreSQL falliscono sia la vecchia verifica della sintesi sia quella con riferimenti tagliati. Rilettura del superstite con nuovo piano prima di qualsiasi invio. |
+| [AC20-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-03 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Regola congiunta verificata in italiano e inglese, in entrambi gli ordini e su ruoli diversi. Anche un segnale escluso dall’estratto rimane rilevante nella valutazione delle fonti. Copertura semantica aperta oltre i segnali riconosciuti. |
 | [AC20-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-03 | TODO | — |
-| [AC20-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | TODO | — |
-| [AC20-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | TODO | — |
-| [AC20-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | IN PROGRESS | [B01](#esito-b01) · Destinazione e scadenza vincolate. Destinatario vincolato in [B13](#esito-b13). Trasferimento reale escluso. |
+| [AC20-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Il profilo chiuso del calendario rifiuta descrizioni, strumenti e destinatari estranei prima della copia. Nessun comando né testo persistito. Ripresa dalla fonte ammessa. |
+| [AC20-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Selezione senza funzioni esterne a cui consegnare candidati. Solo riferimenti precalcolati nel laboratorio. Identità estranee e ripetute escluse prima del taglio. Ricerca privata su PostgreSQL. |
+| [AC20-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-04 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Cambio del solo destinatario dopo il commit, prima delle sei operazioni del connettore interno. Nessun ingresso nell’adattatore. Nessun trasferimento reale abilitato. |
 | [AC20-12](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | TODO | — |
 | [AC20-13](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | TODO | — |
 | [AC20-14](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-05 | IN PROGRESS | [B01](#esito-b01) · Destinazione e scadenza vincolate. Destinatario vincolato in [B13](#esito-b13). Trasferimento reale escluso. |
-| [AC20-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | IN PROGRESS | [B01](#esito-b01) · Revoca interattiva e stop. Mandato indipendente in B05. |
-| [AC20-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | IN PROGRESS | [B01](#esito-b01) · Risposta tardiva registrata senza pubblicazione. Mancano callback autonome e vecchie generazioni di B05–07. |
-| [AC20-17](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | TODO | — |
+| [AC20-15](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Logout su PostgreSQL con controllo già preso. Lettura, nuova richiesta chat e aggiornamento interattivo respinti. Recupero autonomo con un solo deposito. |
+| [AC20-16](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Revoca prima del riscontro. Bloccati ulteriori passi e callback dipendenti, confermato solo lo stop locale. Il giornale conserva la possibilità di uscita. Verificata anche la consegna tardiva dopo cambio di generazione. |
+| [AC20-17](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-06 | VERIFIED | [Ultimo controllo](#controllo-prima-uscita) · Stesso servizio, conto e raccolta. Dopo il ritiro servono nuova generazione e lettura iniziale. Canale, cursore e prova precedente inutilizzabili anche dopo riapertura. |
 | [AC20-18](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-07 | TODO | — |
 | [AC20-19](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-07 | IN PROGRESS | [B01](#esito-b01) · Uscita locale osservata su errori sintetici, log, metriche e span. Altri produttori e segnalazioni operative esclusi. |
 | [AC20-20](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-08 | TODO | — |
@@ -6123,6 +6123,46 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **OpenAI reale.** Una prima invocazione della riga di comando con selettore vuoto è stata respinta da pytest prima della rete. Per le sonde iniziali e finali usare lo stesso comando pytest con `-s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, con `natural-clocks` e `natural-clocks-en`. I log `weeklyLiveFinal-CASO.log` registrano 2 PASS sul codice finale, 166300 e 166800 nano-USD, modello `gpt-6-luna`. Con le due iniziali, stima complessiva 0,0006667 USD. Queste prove riguardano il percorso mascherato con estremi in lettere. Le richieste settimanali verificate localmente non richiedono un modello.
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
+
+<a id="controllo-prima-uscita"></a>
+
+### Tappa 4 · Ultimo controllo prima dell’uscita
+
+**Prima delle modifiche su `7284603c6`.** G03/G09/G14/G25, AC20-03/04/09/11/16/17. Verificare su PostgreSQL il connettore interno del 17 per disponibilità, sincronizzazione, modifica, creazione, verifica e annullamento. Variare destinatario, concessione, generazione e autorità fra commit e chiamata, controllare che l’adattatore non riceva il materiale, che restino separati controllo locale e facoltà esterne e che il recupero non ripeta un invio possibile. Provare anche rinnovo sul medesimo conto, titoli e istruzioni estranei, ritiro durante la chiamata e nuova autorizzazione del solo risultato minimo. Calendari sintetici e inventario di produzione vuoto, senza attivare integrazioni o nuovi comandi.
+
+**Prima dell’estensione G04/G20.** AC20-02/15. Confrontare tramite ASGI e PostgreSQL lo stesso operatore autenticato fuori ambito davanti a riferimenti inesistenti o di un altro conto, anche dopo la pubblicazione. Controllare conteggi, cursori, comandi, riferimenti secondari e stato del proprietario. Con sessione revocata impedire nuove ammissioni in chat e riesame interattivo, lasciando continuare il solo mandato indipendente già autorizzato. Nessun ruolo amministrativo nuovo.
+
+**Prima dell’estensione G09/G10/G11.** AC20-06/07/10. Ricostruire la sintesi in una transazione nuova dopo il ritiro di una parte del ramo. Verificare anche la combinazione di frammenti prima della riduzione e sulla proiezione finale, senza generare fatti personali. Eliminare il passaggio di domanda e testi a una funzione di ordinamento opzionale. L’unico consumatore aggiuntivo trovato è il laboratorio sintetico, che possiede già il proprio ordinamento. Ammettere esclusivamente riferimenti precalcolati, preservando il controllo locale di appartenenza, ripetizioni, limiti e rettifiche. Nessuna chiamata a modelli per decidere i permessi.
+
+**Prima dell’estensione G12/G14.** AC20-05. Nella selezione del motore usare il vincolo personale anche quando il conto permette più profili. Verificare che un cambio della sola etichetta di zona non trasformi un profilo esterno in uno locale. Coprire prima scelta, revisione, preferenza vincolante, permesso assente, contesto ereditato e rifiuto di valori non booleani. Nessun nuovo profilo in Home.
+
+**Esito sul codice `bc70cf4c8bea3076a0ee2e097277dac5d5de1e49`.** AC20-02–07/09–11/15–17 verificati nel perimetro del [43](../../architecture/ai/43-low-level-design/20-accesso.md#c20-02). C20-04 passa a IN PROGRESS. Tappa 4 da 148 a 160/269, altre 109 verifiche. Chat AI 528/723, conoscenza personale 177/183, totale 705/906. Restano aperti AC20-08/12–14/18–20 e le qualifiche esterne. Per AC20-02 l’operatore è un principale autenticato fuori ambito nel servizio privato. ASGI in processo con contesto di richiesta iniettato e sessione reale su PostgreSQL. Non copre una console amministrativa o il traffico in produzione.
+
+**Difetti osservati e ripetizione.** Su `7284603c6` con le nuove prove locali le sei operazioni arrivavano all’adattatore se cambiava il destinatario subito dopo il commit (`temp/h20-red.log`). Dopo la correzione, 11 prove mirate e poi 137 prove del connettore (`temp/h20-dispatch.log`, `temp/h20-connector.log`, interi moduli `test_connector_recovery.py` e `test_connector_boundary.py`). Queste esecuzioni precedono il completamento del gruppo. Per il pannello il primo confronto includeva l’ID generato per la singola richiesta, ora verificato separatamente. Sei prove superate (`temp/h20-watch.log`, `temp/h20-watch2.log`).
+
+In `temp/h20-joint-red.log` quattro combinazioni mancavano al controllo. La prova PostgreSQL iniziale spostava solo la testa del ramo, senza ritirare la fonte. Corretto il caso imponendo anche il ritiro. In `temp/h20-proj.log` due casi non esercitavano il percorso desiderato perché uno chiedeva un chiarimento locale e l’altro non compattava il testo. Provate esplicitamente selezione ed estrazione, poi cinque prove superate (`temp/h20-proj-focus.log`). In `temp/h20-local-red.log` un vincolo locale indeterminato ammetteva una rotta remota. Corretti selettore e controllo di esecuzione. Il confronto non usa un modello per decidere i permessi.
+
+**Riproduzione su WSL, Python 3.14.7, PostgreSQL temporaneo.** Codice e test al commit indicato, modifiche ulteriori solo nei documenti. Da `apps/backend` eseguire in Bash il gruppo seguente. 1.019 prove superate in 86,97 s (`temp/h20-bc70cf4c8.log` alla radice). Le esecuzioni precedenti si sovrappongono a questa e non si sommano.
+
+```bash
+.venv/bin/python -m pytest -q --tb=short --no-cov \
+  tests/unit/modules/intelligence/test_{home_dialogue,consumer_projection,memory_rules,evidence_groups,private_read_policy,egress_contracts,retrieval}.py \
+  tests/integration/database/test_chat_retrieval.py \
+  tests/unit/modules/intelligence/test_{dialogue_lab,dialogue_turn,dialogue_routing,gateway,model_access_runtime}.py \
+  tests/unit/modules/intelligence/test_connector_boundary.py \
+  tests/integration/database/test_private_watch.py::test_foreign_account_cannot_discover_replay_or_stop_a_watch \
+  tests/integration/database/test_private_watch.py::test_autonomous_server_recovers_after_logout_without_chat_session \
+  tests/integration/database/test_private_watch.py::test_watch_outlives_http_and_follows_its_owner_across_conversations \
+  tests/integration/database/test_private_watch.py::test_calendar_claim_needs_the_current_local_basis \
+  tests/integration/database/test_connector_recovery.py::test_destination_switch_after_commit_cannot_reach_adapter \
+  tests/integration/database/test_connector_recovery.py::test_busy_projection_requires_separate_live_permission_for_the_conclusion \
+  tests/integration/database/test_connector_recovery.py::test_same_account_relink_never_inherits_a_cursor_signal_or_effect \
+  tests/integration/database/test_connector_recovery.py::test_lost_grant_blocks_cached_work_and_late_receipt_but_preserves_owner_stop \
+  tests/integration/database/test_connector_recovery.py::test_external_fields_cannot_introduce_tools_destinations_or_commands \
+  tests/integration/database/test_connector_recovery.py::test_final_release_rechecks_each_live_basis_after_sql
+```
+
+Ruff, controllo formato e mypy sui 15 file Python modificati superati. Superati anche `git diff --check`, `python3 tooling/check-test-file-names.py` e `python3 tooling/testing/verify_test_integrity.py` per la coerenza strutturale del registro. Il gruppo verifica regole locali, adapter di prova e persistenza. Nessuna inferenza OpenAI, nessun invio a terzi, nessuna abilitazione E2E o B14.
 
 <a id="consegna-oltre-copia"></a>
 
