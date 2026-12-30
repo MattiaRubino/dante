@@ -26,28 +26,28 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno), le [prove di autorità](#autorita-effetti), le [deleghe della Tappa 2](#quote-delega), i [criteri della Tappa 3](#criteri-vigenti), i [vincoli dei piani](#vincoli-piani), le [dipendenze dei piani](#basi-piani), la [verifica del periodo e delle fonti](#piano-intero) e i [vincoli derivati e la continuità](#fonti-settimana), schema candidato `20261231_240`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno), le [prove di autorità](#autorita-effetti), le [deleghe della Tappa 2](#quote-delega), i [criteri della Tappa 3](#criteri-vigenti), i [vincoli dei piani](#vincoli-piani), le [dipendenze dei piani](#basi-piani), la [verifica del periodo e delle fonti](#piano-intero), i [vincoli derivati e la continuità](#fonti-settimana) e il [margine utile e arbitraggio](#tempo-attenzione), schema candidato `20261231_240`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 77 | 0 | 90 | 13 | 0 |
+| [Contratti C](#profili) | 180 | 79 | 0 | 88 | 13 | 0 |
 | [Scenari AC](#profili) | 484 | 341 | 0 | 60 | 83 | 0 |
 | [Varianti V](#varianti) | 50 | 35 | 0 | 11 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **453** | **2** | **168** | **100** | **0** |
+| **Chat AI** | **723** | **455** | **2** | **166** | **100** | **0** |
 | [Contratti K](#contratti-k) | 48 | 44 | 0 | 4 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **177** | **0** | **5** | **1** | **0** |
-| **Totale** | **906** | **630** | **2** | **173** | **101** | **0** |
+| **Totale** | **906** | **632** | **2** | **171** | **101** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 235 | 0 | 10 | 2 | 0 | 12 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
-| 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 158 | 0 | 21 | 0 | 0 | 21 |
+| 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 160 | 0 | 19 | 0 | 0 | 19 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 100 | 0 | 103 | 66 | 0 | 169 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 4 | 2 | 37 | 29 | 0 | 68 |
-| **Totale** | **723** | **183** | **906** | **630** | **2** | **173** | **101** | **0** | **276** |
+| **Totale** | **723** | **183** | **906** | **632** | **2** | **171** | **101** | **0** | **274** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -1453,6 +1453,49 @@ Sette prove inizialmente fallite per capacità mancanti (`red218`), poi superate
 **Costo locale.** Il test strumentato conta 8 SELECT FOR UPDATE su `connector_record` in quattro transazioni per la modifica sintetica, inclusa l’ispezione dell’adattatore di prova. La ripetizione ne richiede 2 in una transazione. Ogni riga già bloccata resta riusabile soltanto nella stessa transazione. Per `authority255.log`, 1.000 iterazioni iniziali escluse, 10.000 campioni con `perf_counter_ns` su WSL per ricostruire due conseguenze e verificarle con due scadenze. Mediana 3,51 µs e p95 4,59 µs. Esclusi SQL, rete e interfaccia.
 
 **Saldo.** Tappa 2 da 125 a 131/139, Chat AI da 410 a 416/723, Conoscenza personale 177/183, insieme da 587 a 593/906. Verifiche circoscritte ai profili ammessi. C15-04 resta parziale per le deleghe generali con più effetti e quote per periodo. C16-07, V32 e V49 conservano i limiti operativi. I quattro casi documentali restano rinviati. Nessuna migrazione, cambiamento HTTP, nuova superficie, chiamata a modelli, E2E o B14.
+
+<a id="tempo-attenzione"></a>
+
+### Tappa 3 · Margine utile e arbitraggio delle iniziative
+
+**Prima delle prove · `49fab5104`.** G20 e G28, C14-04/05. Per ogni iniziativa interna facoltativa verificare che la scadenza corrisponda al passaggio richiesto. Variare orario, fuso, capacità di osservare quel passaggio, ritardi garantiti, margine umano e attesa SQL. Controllare scadenze incerte, quiete e contesa al rientro. Per più candidati autorizzati verificare priorità, rotazione a parità, ritiro del permesso, cause dipendenti, conflitti, prenotazione unica e nuova lettura da altra sessione. Misurare il numero di letture sul registro di attenzione. Mantenere separati H05, le due superfici silenziose e le eventuali uscite future. Nessun nuovo canale, termine di prodotto, testo o mandato.
+
+**Controlli del pannello prima delle prove.** C14-07. Trattenere la scrittura fino alla perdita della facoltà durante l’attivazione e il rinvio, oppure fino al termine esatto del rinvio. Verificare su altra sessione versione, reperibilità della scheda e possibilità di scartarla. La disattivazione e lo scarto devono restare disponibili. Non aggiungere una misura di esposizione priva di riscontro.
+
+**Ripresa temporale prima delle prove.** G26 e G28, AC21-08 nel percorso interno di periodo. Rileggere lo stesso lotto dopo la perdita della risposta. Richiedere uno scarto attestato fra gli orologi per gli impegni temporali quantificati. Variare segno e microsecondo al bordo e dopo la scrittura. Nessun rinnovo dalla durata di vita del processo e nessuna consultazione tardiva della fonte oltre il termine effettivo. Separare ripresa di istanza e ripristino dell’infrastruttura.
+
+**Candidato `c7e0dac28b566ec5ced2aa567889a897de024154`.** Base `49fab5104db5a8f9ed4d254e0863838fe26bca15`. WSL Ubuntu 24.04, Python 3.14.7, PostgreSQL 18.6 isolato con orologio e cataloghi di prova. Codice, test e inventario identificati dal commit. Handoff e aggiornamento del registro separati.
+
+**Prove di regressione.** `red301` 4 FAIL. La prenotazione poteva sopravvivere a esposizione già negata o ritirata durante SQL. Riusare l’identità o la revisione di una scheda come causa di una nuova occasione aggirava il blocco già presente sulle superfici silenziose. `focus302` 13 PASS dopo la correzione. `batches303` 3 PASS e 1 FAIL. L’aspettativa sul pareggio iniziale ordinava solo per occasione. Corretta per applicare prima l’ordine dei temi e poi quello delle chiavi, come in `digest`. `batches304` 4 PASS. `red305` 2 FAIL e 1 PASS. Dopo una scrittura trattenuta, «Più tardi» sopravviveva alla revoca e al raggiungimento dell’istante di ripresa. L’attivazione già si fermava nella sequenza osservata. Reso esplicito il completamento anche dell’ultima scrittura prima della verifica. `control305` 21 PASS. Corretti anche i rilievi intermedi di Ruff e mypy su asserzioni, cattura delle variabili nelle prove, lettura dell’attesa e tipo del parametro SQL. Le ripetizioni intermedie restano distinte dal candidato finale.
+
+**C14-04.** [Decisione](../../../apps/backend/src/dante/modules/intelligence/application/attention.py) e [prove di margine](../../../apps/backend/tests/unit/modules/intelligence/test_attention_arbitration.py). Per ogni passaggio variare la capacità dimostrata. Una pubblicazione o una presa in carico non attestano la visibilità. Il calcolo usa i limiti forniti dal produttore per i tratti del percorso critico, il tempo umano e il margine. Verificati lo scarto di −15 e +40 secondi di C21-03, il microsecondo sui due lati del limite, l’ora assente e ripetuta, la quiete a cavallo della mezzanotte anche quando può iniziare dopo la prenotazione. La prenotazione sulla proposta già calcolata non sottrae una seconda volta il lavoro precedente. Sul confine logico ordinario non viene promessa consegna.
+
+**C14-05.** [Percorso comune](../../../apps/backend/src/dante/modules/watches/attention_budget.py) alle prenotazioni di singoli, lotti e periodi. Confronto della disponibilità indicizzata con enumerazione indipendente di 744 combinazioni di storico su due temi, limiti e avanzamento dell’orologio. [PostgreSQL](../../../apps/backend/tests/integration/database/test_private_suggestions.py) · Per lotti di 1, 48 e 16 candidati, due istruzioni SELECT sul registro `attention_entry` per arbitraggio. La misura esclude autenticazione, blocchi, orologio, scrittura e lettura ulteriore degli storici civili. Nessuna deduzione sulla latenza. Provati disaccordo tra politiche, origini spente, scadenze non attestate, diritto ritirato dopo la scrittura, due ordinamenti concorrenti sullo stesso posto, rotazione tra temi a parità, ordine stabile e prenotazione incerta dopo la finestra. Se la prima occasione scade in attesa di SQL, la concorrente richiede una nuova decisione. Nessuna sostituzione nello stesso tentativo. [H05](../../../apps/backend/tests/integration/database/test_private_watch.py) mantiene il proprio percorso.
+
+**Residui.** Nel [pannello](../../../apps/backend/src/dante/modules/watches/suggestions.py) il rinvio respinto conserva la versione e la possibilità di scartare. Non attribuire al contatore locale un riscontro di interruzione reale. Per C14-07 mancano le misure del canale operativo. Per C14-06 e AC14-17 una prenotazione incerta conserva il blocco fra dispositivi e origini. Non è stato attivato o qualificato un fornitore esterno. C14-03 e AC14-07–09 restano separati dal mandato H05. Per AC21-08 la ripresa locale usa una nuova istanza sullo stesso PostgreSQL, con scarto controllato e nuova lettura della scadenza assoluta. Resta la prova su infrastruttura ripristinata.
+
+**Esiti finali.** `units307` 2.870 PASS, `sg307` 66 PASS sull’intero modulo suggerimenti, `watch307` 26 PASS e 88 esclusi. `quality307` PASS per 602 nomi, inventario 604/604 con 474 UNREVIEWED, Ruff e formato sui 5 file Python, mypy su 785 file e `git diff --check`. Tracce in `temp/*.log` locali ed escluse da Git. Le prove precedenti su altri stati dell’albero non concorrono al totale. Nessuna chiamata a modelli per questi controlli deterministici, nessuna migrazione o modifica alle superfici. E2E e B14 NOT_RUN per decisione del proprietario.
+
+<details>
+<summary>Riproduzione in WSL</summary>
+
+```bash
+python3 tooling/check-test-file-names.py
+python3 tooling/testing/verify_test_integrity.py
+git diff --check
+cd apps/backend
+files="src/dante/modules/intelligence/application/attention.py src/dante/modules/watches/attention_budget.py tests/integration/database/test_private_suggestions.py tests/unit/modules/intelligence/test_attention_arbitration.py src/dante/modules/watches/suggestions.py"
+.venv/bin/ruff check $files
+.venv/bin/ruff format --check $files
+MYPYPATH=src .venv/bin/mypy
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence tests/unit/test_architecture_boundaries.py tests/unit/temporal/test_schedule_dual_zone_boundaries.py tests/test_recurrence_fingerprint.py tests/test_temporal_timeline.py tests/test_occurrence_evaluator.py tests/test_occurrence_edit_scope.py tests/unit/modules/search tests/test_database_dictionary_scope.py tests/test_settings.py tests/test_database_runtime.py tests/test_candidate_solver.py tests/test_bootstrap.py tests/test_openapi_export.py tests/test_observability_runtime.py tests/test_observability_logging.py tests/test_observability_config.py tests/test_observability_middleware.py tests/test_observability_database_contract.py tests/test_uat_tunnel_config.py tests/unit/temporal/test_recurring_series_bounded_counts.py tests/unit/temporal/test_recurring_series_life_area_intent.py tests/unit/temporal/test_recurring_series_reconciliation.py tests/unit/temporal/test_recurring_series_serialization_retry.py tests/unit/temporal/test_objective_measurements.py
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_private_suggestions.py
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_private_watch.py -k 'competing_deadlines or publication_replaces_retained or two_observers_recheck or seven_due_positions or chat_deletion_preserves or last_gate_after_claim or replay_after_stop or foreign_account_cannot_discover or inventory_rejects_terminal or publication_rechecks_authority or runtime_publication_event or sampling_reports or hidden_card_never'
+```
+
+</details>
+
+**Saldo.** C14-04 e C14-05 verificati fino alla prenotazione interna. Tappa 3 da 158 a 160/179, Chat AI 455/723, conoscenza personale 177/183, insieme 632/906.
 
 <a id="fonti-settimana"></a>
 
@@ -5108,10 +5151,10 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C14-01 · Contratto di osservazione](../../architecture/ai/43-low-level-design/14-contatto.md#c14-01) | [G20](componenti.md#g20) | VERIFIED | [Visita, campione e continuità](#criteri-vigenti), [storici](#basi-piani) e [istante, avanzamento e ripresa](#fonti-settimana) con fonte locale autorizzata. Nessuna garanzia aggiunta ai campioni H05. |
 | [C14-02 · Identità, revisione e novità](../../architecture/ai/43-low-level-design/14-contatto.md#c14-02) | [G20](componenti.md#g20) | VERIFIED | [B12](#esito-b12), [identità civile](#basi-piani) e [produttore locale con ripresa](#fonti-settimana). Rilettura del periodo fino alla prenotazione interna. Avviso unico terminale anche a scheda nascosta. |
 | [C14-03 · Esempio di profilo successivo a H05](../../architecture/ai/43-low-level-design/14-contatto.md#c14-03) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Due sedute verificate in sola lettura. Nessuna estensione del mandato H05. |
-| [C14-04 · Quando vale ancora la pena agire](../../architecture/ai/43-low-level-design/14-contatto.md#c14-04) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Margine, scadenza esclusiva e quiete locale. Nessuna garanzia di visibilità. [Controllo successivo alla scrittura](#criteri-vigenti) su entrambi i percorsi interni. [Basi e dipendenze](#basi-piani) · Scadenza, pausa e rinvio distinti nei due passaggi dell’ora ripetuta. [Termine esclusivo](#fonti-settimana) · Nessuna consultazione dello storico per una prenotazione già scaduta. |
-| [C14-05 · Arbitraggio e budget](../../architecture/ai/43-low-level-design/14-contatto.md#c14-05) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Posti concorrenti, criteri deterministici, visita silenziosa. Nessun trasporto abilitato. [Ripresa dopo concentrazione](#criteri-vigenti) e prenotazione ricontrollata dopo attesa SQL. [Basi e dipendenze](#basi-piani) · Termine comune del lotto e decisione dopo contesa su tre origini. [Periodo e budget](#fonti-settimana) · Fonte riverificata sotto protezione del titolare, anche dopo la scrittura. |
+| [C14-04 · Quando vale ancora la pena agire](../../architecture/ai/43-low-level-design/14-contatto.md#c14-04) | [G28](componenti.md#g28) | VERIFIED | [B12](#esito-b12) · Margine, scadenza esclusiva e quiete locale. Nessuna garanzia di visibilità. [Controllo successivo alla scrittura](#criteri-vigenti) su entrambi i percorsi interni. [Basi e dipendenze](#basi-piani) · Scadenza, pausa e rinvio distinti nei due passaggi dell’ora ripetuta. [Termine esclusivo](#fonti-settimana) · Nessuna consultazione dello storico per una prenotazione già scaduta. [Margine utile](#tempo-attenzione) · Tempi certificati per passaggio, attesa, margine umano e quiete nel contratto interno. |
+| [C14-05 · Arbitraggio e budget](../../architecture/ai/43-low-level-design/14-contatto.md#c14-05) | [G28](componenti.md#g28) | VERIFIED | [B12](#esito-b12) · Posti concorrenti, criteri deterministici, visita silenziosa. Nessun trasporto abilitato. [Ripresa dopo concentrazione](#criteri-vigenti) e prenotazione ricontrollata dopo attesa SQL. [Basi e dipendenze](#basi-piani) · Termine comune del lotto e decisione dopo contesa su tre origini. [Periodo e budget](#fonti-settimana) · Fonte riverificata sotto protezione del titolare, anche dopo la scrittura. [Arbitraggio interno](#tempo-attenzione) · Ordine di merito e rotazione con budget condiviso fra temi. Rilettura del lotto a scrittura avvenuta. |
 | [C14-06 · Effetto e recupero](../../architecture/ai/43-low-level-design/14-contatto.md#c14-06) | [G20](componenti.md#g20) | IN PROGRESS | [B12](#esito-b12) · Card locale e prenotazione ignota. Invio remoto e ripristino operativo non qualificati. |
-| [C14-07 · Risposta della persona e governo dell’attenzione](../../architecture/ai/43-low-level-design/14-contatto.md#c14-07) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Controlli e contatori locali. Misure su canale reale non disponibili. |
+| [C14-07 · Risposta della persona e governo dell’attenzione](../../architecture/ai/43-low-level-design/14-contatto.md#c14-07) | [G28](componenti.md#g28) | IN PROGRESS | [B12](#esito-b12) · Controlli e contatori locali. Misure su canale reale non disponibili. [Controlli del pannello](#tempo-attenzione) · Attivazione e rinvio verificati dopo attesa SQL. Scarto e disattivazione indipendenti dalla nuova esposizione. |
 | [AC14-01](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-01 | VERIFIED | [Verifica](#criteri-vigenti) · Tre giorni senza visite, occasioni vecchie e attuali. Una sola scheda utile, nessun arretrato. |
 | [AC14-02](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-01 | VERIFIED | [Verifica](#criteri-vigenti) · Temporal apre e richiude una finestra tra due campioni. Nessuna ricostruzione del transitorio. Controllo positivo con finestra ancora aperta. |
 | [AC14-03](../../architecture/ai/43-low-level-design/10-14-accettazione.md#ac14) | C14-01 | VERIFIED | [Verifica](#criteri-vigenti) · Due campioni veri non attestano un intervallo. Confronto con intervalli attestati, lacuna e dati tardivi. |
@@ -5365,7 +5408,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 |---|---|---|---|
 | [C21-01 · Inventario e limiti per processo](../../architecture/ai/43-low-level-design/21-capacita.md#c21-01) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
 | [C21-02 · Budget delle connessioni e delle attese](../../architecture/ai/43-low-level-design/21-capacita.md#c21-02) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
-| [C21-03 · Richiesta di capacità e ultima partenza utile](../../architecture/ai/43-low-level-design/21-capacita.md#c21-03) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
+| [C21-03 · Richiesta di capacità e ultima partenza utile](../../architecture/ai/43-low-level-design/21-capacita.md#c21-03) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. [Scarto temporale](#tempo-attenzione) · Percorso critico e prenotazione interna H14. Restano le capacità operative distribuite. |
 | [C21-04 · Ammissione distribuita e assegnazione equa](../../architecture/ai/43-low-level-design/21-capacita.md#c21-04) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
 | [C21-05 · Backpressure, ritentativi e arretrato](../../architecture/ai/43-low-level-design/21-capacita.md#c21-05) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
 | [C21-06 · Dimensionamento del modello residente](../../architecture/ai/43-low-level-design/21-capacita.md#c21-06) | [G26](componenti.md#g26) | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
@@ -5378,7 +5421,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC21-05](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-02 | VERIFIED | [B04](#esito-b04) · Attesa massima 350 ms sugli 800 residui dopo le quote protette. |
 | [AC21-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-03 | VERIFIED | [B04](#esito-b04) · Margine negativo di 15 s. |
 | [AC21-07](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-03 | VERIFIED | [B04](#esito-b04) · Margine positivo di 40 s. |
-| [AC21-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-03 | IN PROGRESS | [B04](#esito-b04) · Deriva oltre il margine, partenza esclusa nel calcolo. Ripristino effettivo in B05. |
+| [AC21-08](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-03 | IN PROGRESS | [B04](#esito-b04) · Deriva oltre il margine, partenza esclusa nel calcolo. Ripristino effettivo in B05. [Ripresa locale del periodo](#tempo-attenzione) · Nessun rinnovo dopo perdita della risposta. Restano le prove di deriva su infrastruttura ripristinata. |
 | [AC21-09](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-04 | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
 | [AC21-10](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-04 | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |
 | [AC21-11](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac21) | C21-04 | IN PROGRESS | [B04](#esito-b04) · Limiti locali, attese e quantità simulate. Presa in B05, carico e qualifica in B12–14. |

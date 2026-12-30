@@ -911,6 +911,8 @@ Dispatch esplicito, azioni autorizzate localmente. Un registro di famiglie Searc
 
 [Periodi e concorrenza](registro.md#basi-piani) · `I/application/attention.py` verifica sequenze e periodi assegnati. `watches/attention_budget.py` distingue i due passaggi dell’ora locale anche dopo la scrittura. `watches/opportunities.py` isola le occasioni discordanti e controlla il tempo comune al lotto. Per [transizioni e periodi](registro.md#fonti-settimana) `watches/progress.py` verifica l’avanzamento e rivalida la fonte alla prenotazione interna. Nessun trasporto aggiunto.
 
+[Margine utile e arbitraggio](registro.md#tempo-attenzione) · G26 e G28. `I/application/attention.py` riusa `Schedule` per il passaggio garantito e indicizza una volta le prenotazioni per persona e per tema. `watches/attention_budget.py` condivide i controlli fra ingresso singolo, lotto e periodo. Dopo la scrittura il vincitore deve essere ancora valido. In `watches/suggestions.py` verificare attivazione e rinvio anche dopo l’ultima scrittura. Nessuna attivazione di trasporti.
+
 [H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B12](blocchi.md#b12)
 
 **Perimetro** — `Confine futuro di iniziativa. C/ask.py e session_panel_api.py offrono letture`
