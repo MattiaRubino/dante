@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "V00 · esempio logico limitato a tre comandi",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "const": "W03"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "not": {
+            "pattern": "[^a-zA-Z0-9_-]"
+          }
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "command",
+        "operationId",
+        "name"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "const": "W04"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "not": {
+            "pattern": "[^a-zA-Z0-9_-]"
+          }
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "worldId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "not": {
+            "pattern": "[^a-zA-Z0-9_-]"
+          }
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "command",
+        "operationId",
+        "name",
+        "worldId",
+        "expectedRevision"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "const": "W06"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "not": {
+            "pattern": "[^a-zA-Z0-9_-]"
+          }
+        },
+        "impactRef": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "not": {
+            "pattern": "[^a-zA-Z0-9_-]"
+          }
+        },
+        "worldId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "not": {
+            "pattern": "[^a-zA-Z0-9_-]"
+          }
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "command",
+        "operationId",
+        "impactRef",
+        "worldId",
+        "expectedRevision"
+      ]
+    }
+  ]
+}

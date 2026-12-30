@@ -1,8 +1,12 @@
 # Dante · Mondi
 
-**Stato** — Ricerca e proposte in revisione · 30 dicembre 2026
+**Stato** — Progettazione per verticali. [Roadmap V00–V09](ROADMAP.md) · [V00 · Architettura comune](V00/README.md) · [Prima dimostrazione prevista](V00/03-primo-percorso.md) · [Decisioni aperte](V00/07-decisioni.md)
 
-Per riprendere la progettazione aprire lo [Studio 11](11/Studio-11.md), le [sei operazioni logiche](11/contratti.csv) e il [catalogo delle 54 voci](11/catalogo.csv). Le istruzioni per le prove isolate sono nel [pacchetto tecnico](11/README.md).
+La sequenza operativa è quella della roadmap. I documenti numerati e i prototipi riportati sotto restano materiale di studio. V00 definisce le responsabilità condivise e prepara V01. Non dichiara implementati i comportamenti descritti.
+
+## Studi e materiale di ricerca
+
+Per approfondire le fondamenta consultare lo [Studio 11](11/Studio-11.md), le [sei operazioni logiche](11/contratti.csv) e il [catalogo delle 54 voci](11/catalogo.csv). Le istruzioni per le prove isolate sono nel [pacchetto tecnico](11/README.md).
 
 Prosegue nello [Studio 12 · Informazioni personali](12/README.md) la discussione su M-D01 e M-D02 insieme alle proposte per registrazione e correzione.
 

@@ -1,0 +1,23 @@
+﻿ID,Operazione,Responsabilità,Ingressi,Risposta,Ripresa,Verticali,Raccordo,Vincolo,Prove previste
+M-C01,Elencare Mondi,M-H01,"ambito autorizzato, filtro, cursore",elementi e prossima pagina,azzerare cursore obsoleto e rimuovere titoli revocati,V01,W01 W02,"Lettura per ambito, nessuna creazione da URL",PV01 PV02 PV03 PV04 PV12 PV13 PV44 PV45
+M-C02,Creare da zero o modello,M-H01,"nome, versione modello e collegamenti scelti",bozza e ID locali risolti,fonte mancante richiede scelta,V01 V06,W03,La bozza è distinta dalla pubblicazione e gli slot vengono risolti esplicitamente,PV05 PV06 PV35 PV36
+M-C03,Disporre viste,M-H02,"revisione, vincoli e intenzione",rettangoli e ordine,posizione invalida lascia intatti i vicini,V03 V08,—,Anteprima deterministica senza scrittura,PV18 PV19 PV20 PV22 PV23 PV42
+M-C04,Salvare composizione,M-H01,"base, operazioni e chiave",revisione e differenze,conflitto conserva bozza,V01 V02 V03 V04,W03 W04,Confronto revisioni e commit locale atomico,PV05 PV06 PV07 PV08 PV09 PV15 PV16 PV17 PV19 PV20 PV21 PV22 PV23 PV44
+M-C05,Collegare fonte,M-H03 valida e M-H01 conserva il legame,"soggetto, campo, scopo e versione",riferimento tipizzato,mappatura non ammessa resta locale,V04 V05,—,"La vista riceve un riferimento, senza copia dei fatti",PV24 PV27 PV29 PV30 PV35
+M-C06,Rimuovere vista o Mondo,M-H01,impatto e conferma su revisione,esito e fonti rimanenti,base superata richiede nuovo riepilogo,V01 V02 V05,W05 W06,Nessuna eliminazione implicita degli originali,PV10 PV16 PV27 PV28
+M-C07,Registrare,M-H03 o titolare nativo,"esecuzione, campo, valore, operazione",record e versione,rifiutare unità incompatibile,V05,—,Nuova intenzione distinta dal ritento,PV24 PV25
+M-C08,Correggere alla fonte,Proprietario del record,"riferimento, revisione, valore, chiave",esito e revisione autorizzata,"negato, nonValido, conflitto, esitoIncerto o chiaveInConflitto",V05,—,"Stesso originale, revisione aggiornata",PV24 PV26 PV33
+M-C09,Preparare impegni,M-H03 → M-H04,versione assegnata e intenzioni,anteprima occasioni e doppioni,salvare solo la composizione,V05 V06,—,Anteprima separata dal salvataggio del Mondo,PV31 PV36
+M-C10,Confermare impegni,M-H04,anteprima attuale e chiavi per intenzione,esito per occorrenza,riconciliare risposte perse,V05 V06,—,"Conferma per base, recupero per intento",PV32
+M-C11,Aprire contenuto,M-H04 → M-H03,"occorrenza, assegnazione e scopo",dettaglio ammesso,storico non leggibile dichiarato,V05,—,Lettura dell'assegnazione specifica,PV33
+M-C12,Analizzare,M-H05,"fonti, periodo, grana e metrica",risultato con dipendenze,omissioni e invalidazione,V05 V07,—,"Contributi unici, copertura e periodo espliciti",PV29 PV37 PV38 PV39 PV45
+M-C13,Ritirare accesso,Titolare e M-H06,"ambito, campo, revisione e finalità",invalidazioni e controllo derivati,negare se il permesso è incerto,V01 V05 V07 V08,—,Rivalidazione fino alla consegna e invalidazione delle proiezioni,PV11 PV34 PV39 PV43 PV44
+M-C14,Proporre da chat,M-H06 → M-H02,"selezione fissata, operazioni e versione",differenze in anteprima,riferimento ambiguo chiede scelta,V08,—,Contesto fissato e proposta senza effetti,PV40 PV41
+M-C15,Applicare proposta,M-H02,"proposta, revisione, consenso ed effetti",gruppo annullabile in bozza,ricalcolare su conflitto,V03 V08,—,Gruppo di bozza annullabile,PV41 PV42
+M-C16,Riepilogare,M-H06 → M-H05,proiezione autorizzata e fonti,testo con evidenze,scartare quantità senza fonte,V07 V08,—,Ogni quantità rinvia alla sua base autorizzata,PV43
+W01,Elencare,M-H01,"Filtro, ordine, cursore",Pagina autorizzata,Riavvio su cursore scaduto,V01,M-C01,Isolamento per ambito,PV01 PV02 PV12 PV13
+W02,Aprire,M-H01,Mondo e pagina facoltativa,Dettaglio corrente,Errore recuperabile o indisponibilità senza rivelazioni,V01 V02,M-C01,Verificare appartenenza,PV03 PV04 PV11 PV15
+W03,Creare e pubblicare,M-H01,"Bozza, operazione",ID e revisione iniziali,Riconciliare la stessa chiave,V01,M-C02 M-C04,Pagina iniziale atomica,PV05 PV06 PV07 PV14
+W04,Rinominare,M-H01,"ID, nome, revisione, operazione",Nuova base o invariato,Conservare la proposta se la base è cambiata,V01,M-C04,Scrittura puntuale,PV08 PV09 PV14
+W05,Valutare la rimozione,M-H01,"ID, revisione e intento",Impatto autorizzato,Rileggere se non corrente,V01,M-C06,Nessun effetto distruttivo,PV10 PV27
+W06,Confermare la rimozione,M-H01,"Base, riferimento di impatto e operazione",Esito riconciliabile,Nuova conferma su impatto diverso,V01,M-C06,Proteggere anche legami concorrenti,PV10 PV14 PV27

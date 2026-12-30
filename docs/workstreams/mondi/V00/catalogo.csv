@@ -1,0 +1,55 @@
+﻿ID storico,Voce,Classe proposta 10.1,Aggiungibile,Base 10.1,Responsabilità logica candidata 11,Scenari,Dopo revisione V04,Prima verifica da progettare
+01,Registro,Autonomo,Sì,T01,Registro degli episodi,"S08, S07",V05 · verticale specifico,Due episodi uguali e una rettifica conservano due identità
+02,Diario,Autonomo,Sì,T01 + T05,Diario per data,"S16, S25, S27, S31",V05 · verticale specifico,Cambio data e fuso con diario già compilato
+03,Misura,Autonomo,Sì,T02,Serie di misure,"S12, S16, S30, X01, X03",V05 · verticale specifico,Ultima misura per data reale dopo rettifica retroattiva
+04,Contatore,Autonomo,Sì,T02,Registro degli incrementi,S01,V05 · verticale specifico,Passo da uno a dieci senza alterare gli incrementi già registrati
+05,Posizione raggiunta,Configurazione,Sì,T02 + T03,Serie di posizioni con unità e riferimento,S01,V05 · verticale specifico,Cambio edizione del riferimento senza fondere posizioni incompatibili
+06,Valutazione,Configurazione,Sì,T02,Serie con scala versionata,S16,V05 · verticale specifico,Scala da cinque a dieci senza ricalcolo implicito dello storico
+07,Rilevazione multipla,Configurazione,Sì,T05 + T02,Gruppo di misure con identità comune,"S12, S30, X01",V05 · verticale specifico,Rifiuto di un campo obbligatorio e nessun gruppo parziale invisibile
+08,Conferma datata,Configurazione,Sì,T01,Registro delle conferme,"S24, S14",V05 · verticale specifico,Ritento di una conferma singola e distinzione dal giorno successivo
+09,Tempo dedicato,Vista,Sì,Temporal,Lettura sessioni Temporal,"S01, S04, S06, S03",V05 · relazione temporale,Pausa e intervalli sovrapposti secondo la semantica Temporal
+10,Raccolta,Autonomo,Sì,T03,Raccolta e suoi elementi,"S02, S05, S09, S18, S29",V05 · verticale specifico,"Stesso oggetto in due insiemi, distinguere appartenenza e identità"
+11,Checklist,Autonomo,Sì,T04,Checklist e relative spunte,"S02, S05, S11, S19, S23, S26",V05 · verticale specifico,Riordinare senza modificare gli stati di completamento
+12,Lista riutilizzabile,Configurazione,Sì,T04 + T03,Modello di lista e compilazione distinta,"S19, S23, S26",V05 · verticale specifico,Secondo utilizzo indipendente dal primo
+13,Elementi con stato,Configurazione,Sì,T03 + V52,"Raccolta per cambio stato, layout per posizione","S18, S09, S29",V05 · verticale specifico,Spostamento fra stati distinto da posizione della vista
+14,Scheda oggetto,Configurazione,Sì,T03 + T05 + T01,Raccolta e campi della scheda,"S07, S12, S13",V05 · verticale specifico,Correzione del campo comune da due schede
+15,Soggetto seguito,Configurazione,Sì,T03 + T02,"Raccolta, soggetto con perimetro di accesso","S17, S30",V05 · verticale specifico,Revoca di accesso al soggetto e ritiro dei derivati
+16,Documenti,Autonomo,Sì,T03 + file + Temporal,Registro documentale e servizio file,"S05, S13, S22",V05 · verticale specifico,Riferimento cancellato o non più autorizzato
+17,Risorse e riferimenti,Configurazione,Sì,T03,Raccolta di riferimenti,"S27, S03, S25",V05 · verticale specifico,Risorsa condivisa da due raccolte e rimozione di una
+18,Confronto fra versioni,Rinviato,No,T03 + T05,Nessuna capacità attiva,"S25, S27",V04 · riesame del rinvio,Definire quali versioni confrontare prima di abilitare la capacità
+19,Scheda,Autonomo,Sì,T05,Scheda e revisione del contenuto,"S11, S15, S26",V05 · verticale specifico,Nuova versione della struttura con lettura del vecchio contenuto
+20,Nota fissa,Autonomo,Sì,T05,Contenuto della nota,"S31, S27",V05 · verticale specifico,Aggiornamento concorrente della nota senza sovrascrittura
+21,Sezione,Azione interna,No,T05,Struttura della scheda,"S11, S15",V05 · nel contenitore,Rimozione della sezione con figli e conferma della portata
+22,Elenco con quantità,Azione interna,No,T05 + T02,Righe della scheda con unità,"S11, S15",V05 · nel contenitore,Quantità decimale e rifiuto di dimensione incompatibile
+23,Righe ripetibili,Azione interna,No,T05,Gruppo ripetibile della scheda,S15,V05 · nel contenitore,Riordino di righe omonime mantenendo identità e varianti
+24,Alternativa,Azione interna,No,T05 + T07,Varianti della scheda,"S11, S15",V05 · nel contenitore,Selezione locale senza modifica del modello
+25,Elemento collegato,Azione interna,No,T03 + riferimenti,Riferimento nella scheda con nuova verifica accessi,"S07, S26, S27",V05 · nel contenitore,Ritiro della destinazione durante la lettura
+26,Allegato,Azione interna,No,file + riferimenti,Servizio file e legame al contenuto,"S13, S25, S30",V05 · nel contenitore,File mancante o accesso revocato prima della visualizzazione
+27,Usa oggi,Azione interna,No,T05 + T07,Esecuzione distinta dalla scheda originale,"S15, S32",V05 · nel contenitore,Due utilizzi in giorni diversi conservano il rispettivo contenuto
+28,Movimenti,Autonomo,Sì,T06,Registro dei movimenti,"S09, S12, S20, S21, X02",V05 · verticale specifico,Due movimenti uguali intenzionali e un ritento
+29,Disponibilità attuale,Configurazione,Sì,T02 + T03,Serie di valori puntuali separata dai flussi,"S10, S30",V05 · verticale specifico,Saldo dichiarato distinto da nuovo movimento
+30,Inventario,Autonomo,Sì,T03 + T06 + T02,Registro inventariale e riconciliazioni,"S07, S10",V05 · verticale specifico,Conteggio fisico e scarto senza consumo inventato
+31,Trasferimento,Azione interna,No,T06,Registro movimenti con gambe collegate,S21,V05 · nel contenitore,Gambe del trasferimento complete e riconciliabili
+32,Rettifica,Azione interna,No,T06 + T02,Registro delle rettifiche,"S10, S07",V05 · nel contenitore,Correzione del valore scelto preservando la provenienza
+33,Saldo,Vista,Sì,T06,Lettura movimenti e base di apertura,"S20, S21",V05 · verticale specifico,Valute distinte e saldo di apertura contato una volta
+34,Budget,Autonomo,Sì,T06 + T09,"Budget per periodo, consuntivi dai movimenti","S28, X02",V05 · verticale specifico,Limite di periodo e spesa a cavallo del mese
+35,Soglia di scorta,Azione interna,No,T09 + inventario,Regola inventariale,S10,V05 · nel contenitore,Cambio di soglia senza variazione della quantità
+36,Da incassare,Autonomo,Sì,T03 + T06,Crediti e attribuzioni ai pagamenti da qualificare,"S09, S20",V05 · verticale specifico,Pagamento di 350 ripartito in 200 e 150 senza doppia attribuzione
+37,Programma,Autonomo,Sì,T07 + T05 + Temporal,Programma versionato,"S15, S32",V05 · verticale specifico,"Quarantadue assegnazioni, errore parziale e ripresa senza duplicati"
+38,Settimana tipo,Configurazione,Sì,T07,Programma ricorrente e sue varianti,"S15, S32",V05 · verticale specifico,Eccezione in una settimana senza modifica delle altre
+39,Percorso,Autonomo,Sì,T08,Percorso e stati delle tappe,"S01, S03, S28, X04",V05 · verticale specifico,Riapertura di una tappa senza perdita delle prove
+40,Obiettivo,Autonomo,Sì,T09 + fonte,"Obiettivi, verificare riuso del titolare esistente","X01, X02, X03, X04",V05 · verticale specifico,Contributo effettivo distinto dal target
+41,Abitudine,Autonomo,Sì,T09 + T01 + Temporal,Definizione di abitudine e fatti associati,"S03, S32",V05 · verticale specifico,Giorno saltato diverso da dato assente
+42,Attività ed eventi,Comando Timeline,No,Temporal,Temporal per attività ed eventi,"S04, S05, S17, S19",V05 · relazione temporale,"Collegamento all'oggetto nativo, Life Area invariata"
+43,Routine,Comando Timeline,No,Temporal,Temporal per routine,"S06, S32",V05 · relazione temporale,Eccezione di una singola occorrenza di routine
+44,Scadenze,Comando Timeline,No,Temporal + T03,Temporal per scadenze,"S22, S24",V05 · relazione temporale,Modifica nel titolare nativo senza doppia scadenza
+45,Ripianificazione automatica,Rinviato,No,Temporal + T07,Nessuna capacità attiva,S32,V04 · riesame del rinvio,Fissare prima la politica di conferma degli effetti futuri
+46,Riepilogo,Vista,Sì,Analisi + fonti,Proiezione delle fonti ammesse,"S28, X01","V05 · vista, estensione in V07",Riepilogo con contributi ripetuti in più pagine
+47,Andamento,Vista,Sì,Analisi + T02,"Serie ordinata, lettura","S12, S16, S30, X03","V05 · vista, estensione in V07",Rettifica retroattiva e ricalcolo della finestra interessata
+48,Confronto,Vista,Sì,Analisi + fonti,"Proiezioni comparabili, lettura","S28, X01, X02","V05 · vista, estensione in V07",Periodi comparabili e indicazione di copertura differente
+49,Avanzamento,Vista,Sì,T08 + T09 + T04,"Obiettivo e contributi, lettura","S02, S03, X04","V05 · vista, estensione in V07",Denominatore non disponibile e assenza di percentuale falsa
+50,Storico,Vista,Sì,Fonti autorizzate,Cronologia del produttore,"S07, S13, S18, S22","V05 · vista, estensione in V07",Vecchia revisione leggibile solo se ancora autorizzata
+51,Tabella,Vista,Sì,Vista su fonte,Produttore della riga se modificabile,"S02, S10, S20",V05 · verticale specifico,Filtro e ordinamento non mutano l'originale
+52,Bacheca,Vista,Sì,T03,"Raccolta per cambio stato, layout per posizione","S18, S09, S29",V05 · verticale specifico,Cambio colonna soggetto alle regole della raccolta
+53,Galleria,Vista,Sì,T03 + file,"Raccolta o documenti, lettura","S25, S26, S30",V05 · verticale specifico,Elemento senza anteprima e permesso ritirato
+54,Agenda del Mondo,Vista,Sì,Temporal,Temporal per eventuali azioni sulle occorrenze,"S06, S19, S23, S32",V05 · relazione temporale,Sessione o evento collegato da due pagine visualizzato una volta

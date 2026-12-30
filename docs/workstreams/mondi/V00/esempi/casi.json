@@ -1,0 +1,181 @@
+[
+  {
+    "id": "E01",
+    "input": {
+      "command": "W03",
+      "operationId": "op_a",
+      "name": "Inglese"
+    },
+    "formaValida": true,
+    "nota": "Nuovo intento, previa autorizzazione"
+  },
+  {
+    "id": "E02",
+    "input": {
+      "command": "W03",
+      "operationId": "op_a",
+      "name": "Inglese"
+    },
+    "formaValida": true,
+    "nota": "Ritento dello stesso intento, nessuna nuova creazione"
+  },
+  {
+    "id": "E03",
+    "input": {
+      "command": "W03",
+      "operationId": "op_a",
+      "name": "Altro"
+    },
+    "formaValida": true,
+    "nota": "Forma valida, ma conflitto se op_a è già stata usata per Inglese"
+  },
+  {
+    "id": "E04",
+    "input": {
+      "command": "W04",
+      "operationId": "op_b",
+      "name": "Inglese B2",
+      "worldId": "w_1",
+      "expectedRevision": 1
+    },
+    "formaValida": true,
+    "nota": "Valido in forma, da verificare la revisione"
+  },
+  {
+    "id": "E05",
+    "input": {
+      "command": "W06",
+      "operationId": "op_c",
+      "worldId": "w_1",
+      "expectedRevision": 2,
+      "impactRef": "i_1"
+    },
+    "formaValida": true,
+    "nota": "Verificare base e impatto correnti prima di rimuovere"
+  },
+  {
+    "id": "E06",
+    "input": {
+      "command": "W06",
+      "operationId": "op_c",
+      "worldId": "w_1",
+      "expectedRevision": 2,
+      "impactRef": "scaduto"
+    },
+    "formaValida": true,
+    "nota": "Forma valida, rifiuto applicativo se la conferma non vale più"
+  },
+  {
+    "id": "E07",
+    "input": {
+      "command": "W03",
+      "operationId": "op_a",
+      "name": "Inglese",
+      "actorId": "a"
+    },
+    "formaValida": false,
+    "nota": "Attore non assegnabile"
+  },
+  {
+    "id": "E08",
+    "input": {
+      "command": "W03",
+      "operationId": "op_a",
+      "name": "   "
+    },
+    "formaValida": false,
+    "nota": "Solo spazi"
+  },
+  {
+    "id": "E09",
+    "input": {
+      "command": "W03",
+      "operationId": "",
+      "name": "Inglese"
+    },
+    "formaValida": false,
+    "nota": "Chiave vuota"
+  },
+  {
+    "id": "E10",
+    "input": {
+      "command": "W04",
+      "operationId": "op_b",
+      "name": "Inglese B2",
+      "worldId": "w_1",
+      "expectedRevision": 0
+    },
+    "formaValida": false,
+    "nota": "Revisione non positiva"
+  },
+  {
+    "id": "E11",
+    "input": {
+      "command": "W04",
+      "operationId": "op_b",
+      "name": "Inglese B2",
+      "worldId": "w_1",
+      "expectedRevision": "1"
+    },
+    "formaValida": false,
+    "nota": "Stringa al posto della revisione"
+  },
+  {
+    "id": "E12",
+    "input": {
+      "command": "W04",
+      "operationId": "op_b",
+      "name": "Inglese B2",
+      "worldId": "a/b",
+      "expectedRevision": 1
+    },
+    "formaValida": false,
+    "nota": "Formato di riferimento non previsto da questo esempio"
+  },
+  {
+    "id": "E13",
+    "input": {
+      "command": "W06",
+      "operationId": "op_c",
+      "worldId": "w_1",
+      "expectedRevision": 2
+    },
+    "formaValida": false,
+    "nota": "Riferimento impatto assente"
+  },
+  {
+    "id": "E14",
+    "input": {
+      "command": "W06",
+      "operationId": "op_c",
+      "worldId": "w_1",
+      "expectedRevision": 2,
+      "impactRef": "i_1",
+      "deleteAllData": true
+    },
+    "formaValida": false,
+    "nota": "Cancellazione esterna non ammessa"
+  },
+  {
+    "id": "E15",
+    "input": {
+      "command": "W06",
+      "operationId": "op_c",
+      "worldId": "w_1",
+      "expectedRevision": true,
+      "impactRef": "i_1"
+    },
+    "formaValida": false,
+    "nota": "Un booleano non è una revisione"
+  },
+  {
+    "id": "E16",
+    "input": {
+      "command": "W99",
+      "operationId": "op_a",
+      "name": "Inglese"
+    },
+    "formaValida": false,
+    "nota": "Comando non registrato"
+  }
+]
