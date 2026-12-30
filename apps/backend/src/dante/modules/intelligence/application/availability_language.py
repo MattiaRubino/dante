@@ -4,6 +4,7 @@ import re
 
 from .duration_language import AMOUNT as _AMOUNT
 from .duration_language import CARDINAL as _CARDINAL
+from .duration_language import ENGLISH, ITALIAN
 from .duration_language import minutes as minutes
 
 _PREFIX = r"(?:ho |i have |for )?"
@@ -32,14 +33,35 @@ LENGTHS = (
 _HH = r"(?:[01]?[0-9]|2[0-3])"
 _MM = r"[:.][0-5][0-9]"
 _HALF = r" ?[ap]m"
-_TIME = rf"{_HH}(?:{_MM})?(?:{_HALF})?"
+_DIGITS = rf"{_HH}(?:{_MM})?(?:{_HALF})?"
+
+
+def _words(values: dict[str, int]) -> str:
+    # Longer forms first so that a compound number is one constituent.
+    return "(?:" + "|".join(map(re.escape, sorted(values, key=len, reverse=True))) + ")"
+
+
+# A short hour in words requires its own half-day. Never infer it from
+# the other endpoint or from the time at which the message arrived.
+_IT_HOURS = {k: v for k, v in ITALIAN.items() if 12 <= v < 24}
+_IT_SHORT = {k: v for k, v in ITALIAN.items() if 1 < v < 12} | {"una": 1}
+_IT_MINUTES = {k: v for k, v in ITALIAN.items() if v < 60}
+_IT_MINUTES.update({"un quarto": 15, "mezza": 30, "mezzo": 30, "tre quarti": 45})
+_EN_HOURS = {k: v for k, v in ENGLISH.items() if v <= 12}
+_EN_MINUTES = {k: v for k, v in ENGLISH.items() if 10 <= v < 60}
+_EN_MINUTES.update({"oh " + k: v for k, v in ENGLISH.items() if v < 10})
+_IT_TAIL = rf"(?: e {_words(_IT_MINUTES)})?"
+_IT_TIME = rf"(?:{_words(_IT_HOURS)}{_IT_TAIL}|{_words(_IT_SHORT)}{_IT_TAIL} [ap]m)"
+_EN_TIME = rf"{_words(_EN_HOURS)}(?: {_words(_EN_MINUTES)})? [ap]m"
+_TIME = rf"(?:{_DIGITS}|{_IT_TIME}|{_EN_TIME})"
 _EXPLICIT = rf"{_HH}(?:{_MM}(?:{_HALF})?|{_HALF})"
 WINDOWS = (
     rf"(?P<window_start>(?:[tf]ra (?:le (?:ore )?)?|between ){_TIME}) (?P<window_end>(?:e (?:le (?:ore )?)?|and ){_TIME})",
     rf"(?P<window_start>(?:dalle (?:ore )?|from ){_TIME}) (?P<window_end>(?:(?:fino )?alle (?:ore )?|to |until ){_TIME})",
     rf"(?P<window_start>{_EXPLICIT})(?: *[-\u2013\u2014] *| to )(?P<window_end>{_EXPLICIT})",
 )
-_ENDPOINT = re.compile(rf"(?<!\S)({_HH}(?:{_MM})?)(?: ?([ap]m))?$", re.I)
+_ENDPOINT = re.compile(rf"(?<!\S)({_TIME})$", re.I)
+_NUMERIC = re.compile(rf"({_HH}(?:{_MM})?)(?: ?([ap]m))?")
 
 
 _WINDOW_HINTS = tuple(re.compile(rf"\b{pattern}\b", re.I) for pattern in WINDOWS)
@@ -49,21 +71,47 @@ def has_window(text: str) -> bool:
     return any(pattern.search(text) for pattern in _WINDOW_HINTS)
 
 
+def _endpoint(text: str) -> tuple[str, str]:
+    match = _ENDPOINT.search(text)
+    if not match:
+        raise ValueError("clock")
+    raw = match[1].lower()
+    if digits := _NUMERIC.fullmatch(raw):
+        clock, suffix = digits[1].replace(".", ":"), digits[2] or ""
+        if suffix and not 1 <= int(clock.partition(":")[0]) <= 12:
+            raise ValueError("meridiem")
+        return clock, suffix
+    body, suffix = (raw[:-3], raw[-2:]) if raw.endswith((" am", " pm")) else (raw, "")
+    hour, _, minute = body.partition(" ")
+    try:
+        if hour in _EN_HOURS:
+            h = _EN_HOURS[hour]
+            m = _EN_MINUTES[minute] if minute else 0
+        else:
+            hour, _, minute = body.partition(" e ")
+            h = (_IT_SHORT if suffix else _IT_HOURS)[hour]
+            m = _IT_MINUTES[minute] if minute else 0
+    except KeyError as exc:
+        # Unicode case-insensitive matches can fall outside the lexicon.
+        raise ValueError("clock") from exc
+    return f"{h}:{m:02}", suffix
+
+
 def window_clocks(start: str, end: str) -> tuple[str, str]:
     """Preserve both civil readings. Never infer the missing half of a 12h pair."""
-    left, right = _ENDPOINT.search(start), _ENDPOINT.search(end)
-    if not left or not right or bool(left[2]) != bool(right[2]):
+    # In "tra X e Y e Z" the middle number can be minutes of X or
+    # the hour of the second reading. Require a unique partition.
+    if end.lower().startswith("e ") and " e " in start.lower():
+        middle = start.lower().rpartition(" e ")[2]
+        if middle in _IT_HOURS and end[2:].lower() in _IT_MINUTES:
+            raise ValueError("ambiguous clock pair")
+    left, first = _endpoint(start)
+    right, last = _endpoint(end)
+    if bool(first) != bool(last):
         raise ValueError("clock pair")
-
-    def clock(part: re.Match[str]) -> str:
-        value = part[1].replace(".", ":")
-        if not part[2]:
-            return value
-        if not 1 <= int(value.partition(":")[0]) <= 12:
-            raise ValueError("meridiem")
-        return f"{value} {part[2].lower()}"
-
-    return clock(left), clock(right)
+    if first:
+        return f"{left} {first}", f"{right} {last}"
+    return left, right
 
 
 # Evidence for refusing an unsafe fallback, not an input grammar. A signal
@@ -81,7 +129,8 @@ _CAPACITY = re.compile(
     re.I,
 )
 _OPEN_EDGE = re.compile(
-    r"\b(?:(?:dalle|alle|prima delle|(?:tra|fra|dopo|entro) le|from|between|after|before|until) (?:ore )?\d"
+    r"\b(?:(?:dalle|alle|prima delle|(?:tra|fra|dopo|entro) le|from|between|after|before|until) "
+    rf"(?:ore )?(?:\d|(?:{_IT_TIME}|{_EN_TIME})\b)"
     r"|\d{1,2}[:.]\d{2} *[-\u2013\u2014])",
     re.I,
 )
@@ -91,7 +140,8 @@ _OPEN_EDGE = re.compile(
 # particular, an auxiliary verb and a clock do not imply a calendar request.
 _SLOT_HINT = re.compile(
     r"\b(?:temp[oi]|spazi[oi]|slot|buchi|buco|intervall[oi]|blocchi|blocco|"
-    r"liber[oaie]|disponibil[ei]|occupat[oaie]|impegn[oi]|disponibilità)\b",
+    r"liber[oaie]|disponibil[ei]|occupat[oaie]|impegn[oi]|disponibilità|"
+    r"time|openings?|windows?|available|busy|free)\b",
     re.I,
 )
 
@@ -137,6 +187,10 @@ def indirect_request(direct: list[str]) -> bool:
     if not fit and not any(_INDIRECT.search(text) for text in direct):
         return False
     if any(availability_hint(text, assertion=True) for text in direct):
+        return True
+    if any(_SLOT_HINT.search(text) for text in direct) and any(
+        _OPEN_EDGE.search(text) for text in direct
+    ):
         return True
     return any(_TIME_AMOUNT.search(text) for text in direct) and (
         fit or any(has_window(text) for text in direct)

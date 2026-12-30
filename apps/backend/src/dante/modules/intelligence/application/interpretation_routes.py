@@ -284,18 +284,23 @@ def _pieces(m: re.Match[str], start: int, scope: str) -> list[Piece]:
     ]
 
 
-def _question(text: str, start: int, *, interrogative: bool) -> list[Piece]:
+def _question(
+    text: str, start: int, *, interrogative: bool, it: bool
+) -> tuple[list[Piece], str] | None:
     roles = native._query(text, "a", start, blocks=_QUERY)
     if roles is None and interrogative:
         roles = native._query(text, "a", start, blocks=_QUESTIONS)
     if not roles or not {"duration", "continuous"} <= roles.keys():
-        return []
-    if availability_language.minutes(roles["duration"].quote, roles["continuous"].quote) <= 0:
-        return []
+        return None
+    length = availability_language.minutes(roles["duration"].quote, roles["continuous"].quote)
+    if length <= 0:
+        return None
     try:
-        availability_language.window_clocks(roles["window_start"].quote, roles["window_end"].quote)
+        begin, end = availability_language.window_clocks(
+            roles["window_start"].quote, roles["window_end"].quote
+        )
     except ValueError:
-        return []
+        return None
     pieces = []
     for x in sorted(roles.values(), key=lambda x: x.start):
         public = _MASK.get(x.role, x.quote)
@@ -307,7 +312,13 @@ def _question(text: str, start: int, *, interrogative: bool) -> list[Piece]:
             # The masked amount is already expressed in minutes.
             public = x.quote.split()[0]
         pieces.append(Piece(x.role, x.scope, x.start, x.quote, public))
-    return pieces
+    day = roles["day"].quote
+    canonical = (
+        f"Controlla se {day} tra le {begin} e le {end} ho {length} minuti consecutivi"
+        if it
+        else f"Check if I have {length} consecutive minutes between {begin} and {end} {day}"
+    )
+    return pieces, canonical
 
 
 def _preference(
@@ -418,10 +429,10 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
             continue
         if profile:
             return None
-        if query := _question(core, start, interrogative=ref in questions):
+        if query := _question(core, start, interrogative=ref in questions, it=t.locale == "it"):
             profile = Profile.AVAILABILITY
-            pieces.extend(query)
-            canonical = _availability(query, t.locale == "it")
+            fields, canonical = query
+            pieces.extend(fields)
         elif move := _MOVE.fullmatch(core) or _EARLY.fullmatch(core):
             if native.instance_request(t):
                 return None
@@ -443,18 +454,6 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
         return None
     pieces.sort(key=lambda item: item.start)
     return profile, pieces, ". ".join([canonical + condition, *suffix])
-
-
-def _availability(pieces: list[Piece], it: bool) -> str:
-    values = {x.role: x.literal for x in pieces}
-    day = values["day"]
-    begin, end = availability_language.window_clocks(values["window_start"], values["window_end"])
-    length = availability_language.minutes(values["duration"], values["continuous"])
-    return (
-        f"Controlla se {day} tra le {begin} e le {end} ho {length} minuti consecutivi"
-        if it
-        else f"Check if I have {length} consecutive minutes between {begin} and {end} {day}"
-    )
 
 
 def build(t: Intake) -> Projection | None:

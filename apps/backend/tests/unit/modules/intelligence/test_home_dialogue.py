@@ -1300,6 +1300,8 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     assert projection
     dest = g.interpretation(Profile.MEMORY, "it")
     old_policies = {
+        "home-interpret-availability_watch_v1-en-9": "a7d42b92eae9d835af13d48871ee940f0975cda8e9ff22c774762cf3c496e87a",
+        "home-interpret-availability_watch_v1-it-9": "16df21d5bd5dabf8fa7440a5c80c3dbe8b7ee15b57776bb021e7cc6b16ac8224",
         "home-interpret-single_move_interpretation_v1-en-8": "a922a4b57823001689ea3a7d843a7b8fb2ffb896f805200c6a4ab43f63720c3a",
         "home-interpret-single_move_interpretation_v1-it-8": "86c0dd3eff389a3ece4d0bef22ca8e9103e799bdd2e8bf63e99ca6b4ecfad37b",
         "home-interpret-availability_watch_v1-it-8": "410e3d79c1896647f55c84189e84b5bf20b24cadab17e5019b9731223b94eb83",
@@ -1331,8 +1333,14 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
         assert not g.qualified(Profile.MOVE, locale)
     for locale in ("it", "en"):
         current = g.interpretation(Profile.AVAILABILITY, locale)
-        assert current.validator == "anchors-v8"
-        assert current.policy == f"home-interpret-availability_watch_v1-{locale}-9"
+        legacy = f"home-interpret-availability_watch_v1-{locale}-8"
+        assert g.historical_profile(
+            legacy, old_policies[legacy], current.model, current.tariff.version
+        )
+        monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", old_policies[legacy])
+        assert not g.qualified(Profile.AVAILABILITY, locale)
+        assert current.validator == "anchors-v9"
+        assert current.policy == f"home-interpret-availability_watch_v1-{locale}-10"
         assert "single slot phrase" in current.instructions
     monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
     assert g.qualified(Profile.MEMORY, "it") == dest

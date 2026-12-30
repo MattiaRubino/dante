@@ -1,4 +1,4 @@
-"""Join a settled, masked Home interpretation to the authorized domain owners."""
+"""Bind a masked Home interpretation at admission and revalidate it for the domain owners."""
 
 from dataclasses import dataclass, replace
 from datetime import UTC
@@ -9,10 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence import home_gateway as gateway
-from dante.modules.intelligence.application.interpretation import View
+from dante.modules.intelligence.application.gateway import Manifest
+from dante.modules.intelligence.application.interpretation import ProposalError, View
 from dante.modules.intelligence.application.interpretation_profiles import Profile
 from dante.modules.intelligence.application.interpretation_routes import Projection
-from dante.modules.intelligence.application.turn_graph import prepare
+from dante.modules.intelligence.application.turn_graph import Intake, matches_direct, prepare
 from dante.modules.intelligence.application.turn_policy import instance_request
 from dante.modules.memory import declarations, targets
 from dante.modules.memory.admission import (
@@ -32,6 +33,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from . import actions, availability, preferences
 from .contracts import ChatSend
+from .diagnostics import Checkpoint, checkpoint
 from .origin import CommandBasis, Operation
 
 
@@ -230,3 +232,60 @@ class Pending:
                     )
                 row.answer = reply.text
         return True
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Admission:
+    destination: Manifest
+    payload: str
+    pending: Pending
+
+
+async def admit(
+    db: AsyncSession,
+    ctx: DanteContext,
+    owner: Owner,
+    candidate: Projection,
+    intake: Intake,
+    *,
+    cadence: int | None,
+    notices: bool,
+) -> Admission | None:
+    """Bind the initial projection to the locked turn before any subject lookup."""
+    destination = (
+        gateway.qualified(candidate.profile, intake.locale) if gateway.available() else None
+    )
+    checkpoint(
+        Checkpoint.INTERPRET,
+        policy=destination.policy if destination else "unavailable",
+        parts=len(intake.segments),
+    )
+    if (
+        not destination
+        or owner.account_ref != ctx.principal.account_ref
+        or owner.account_ref != intake.owner
+        or owner.self_person_ref != ctx.self_person_ref
+        or ctx.effective_zone_id != intake.zone
+    ):
+        return None
+    try:
+        expected = candidate.turn.bind_new_turn(intake.branch, intake.revision)
+    except ValueError:
+        return None
+    if not matches_direct(intake, expected):
+        return None
+    projection = replace(candidate, turn=intake)
+    try:
+        # payload() reconstructs all constituents from the bound source.
+        # Neither the preliminary selection nor a digest authorizes exposure.
+        payload = projection.payload(destination.digest)
+    except ProposalError:
+        return None
+    subject = await binding(db, owner, projection)
+    if projection.profile is Profile.MEMORY and subject is None:
+        return None
+    return Admission(
+        destination,
+        payload,
+        Pending(ctx, projection, destination.digest, subject, cadence, notices),
+    )

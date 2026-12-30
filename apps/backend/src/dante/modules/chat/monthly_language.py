@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
+from heapq import merge
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -115,29 +116,31 @@ def _days(value: str, today: date) -> tuple[tuple[int, ...], date | None]:
 
 def bands(text: str, today: date) -> tuple[Band, ...]:
     """Consume the entire reply. A malformed second constraint invalidates the first."""
-    rest = _clean(text)
+    value = _clean(text)
     result = []
+    # Each grammar traverses the source once. Preserve pattern priority on
+    # ties and skip compact ranges already inside a longer "from ... to ...".
+    matches = merge(*(pattern.finditer(value) for pattern in _PAIR), key=lambda m: m.start())
+    cursor = 0
     try:
-        while rest:
-            match = min(
-                (m for pattern in _PAIR if (m := pattern.search(rest))),
-                key=lambda m: m.start(),
-                default=None,
-            )
-            if not match or not match.start() or rest[match.start() - 1] != " ":
+        for match in matches:
+            if match.start() < cursor:
+                continue
+            if match.start() == cursor or value[match.start() - 1] != " ":
                 return ()
-            days, on = _days(rest[: match.start()].strip(), today)
+            days, on = _days(value[cursor : match.start()].strip(), today)
             left, right = window_clocks(match["window_start"], match["window_end"])
             result.append(Band(days=days, on=on, start=_minute(left), end=_minute(right)))
-            if match.end() == len(rest):
-                break
-            delimiter = _CONNECT.match(rest, match.end())
-            if not delimiter or delimiter.end() == len(rest):
+            if match.end() == len(value):
+                return tuple(result)
+            delimiter = _CONNECT.match(value, match.end())
+            if not delimiter:
                 return ()
-            rest = rest[delimiter.end() :]
+            cursor = delimiter.end()
     except ValueError, KeyError, OverflowError:
         return ()
-    return tuple(result)
+    # Missing final window or a dangling connector.
+    return ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -1247,6 +1247,8 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
             "Quando avrei del tempo libero domani se il turno finisce presto?",
             "Any chance of a free slot tomorrow before 11 am?",
             "Can you fit me in for 42 minutes tomorrow after 3 pm?",
+            "Do I have time after three fifteen pm?",
+            "Potresti trovarmi tempo domani dalle quindici?",
             "C'è modo di ritagliarmi mezz'ora domani in mattinata?",
             "Per Fotografia preferisco. 50 minuti ma solo in ferie.",
             "Avrei 43 minuti domani dalle 12 alle 16 se non piove?",
@@ -1301,6 +1303,16 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
         for locale, retired, source in (
             (
                 "it",
+                "16df21d5bd5dabf8fa7440a5c80c3dbe8b7ee15b57776bb021e7cc6b16ac8224",
+                "Domani dalle quindici alle diciassette mi trovi 32 minuti liberi?",
+            ),
+            (
+                "en",
+                "a7d42b92eae9d835af13d48871ee940f0975cda8e9ff22c774762cf3c496e87a",
+                "Tomorrow from three pm to five pm find 32 free minutes.",
+            ),
+            (
+                "it",
                 "ff696683fa04cd3e1b8cc666b063fff011c707577f00026f94fc5fc2ab981400",
                 "Domani 15:10-18:10 mi trovi 32 minuti liberi?",
             ),
@@ -1324,6 +1336,68 @@ async def test_unresolved_availability_has_no_delegation_or_implicit_read(
         await exchange_turn(client, message(query + ". Non spostare niente."))
         assess.assert_awaited_once()
         transport.assert_not_awaited()
+
+
+async def test_interpretation_admission_binds_only_the_selected_source(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dataclasses import replace
+
+    from dante.modules.chat.interpretation import admit
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.intelligence.application.turn_graph import prepare
+    from dante.platform.database.mappings.application_context import AccountApplicationContextRow
+
+    ctx = scene.ctx
+    async with scene.factory.begin() as db:
+        owner = await db.scalar(
+            select(AccountApplicationContextRow)
+            .where(AccountApplicationContextRow.account_ref == ctx.principal.account_ref)
+            .with_for_update()
+        )
+        assert owner
+        turn = prepare(
+            "Tomorrow find 43 free minutes from two pm to five pm.",
+            request=uuid7(),
+            owner=owner.account_ref,
+            branch=uuid7(),
+            revision=1,
+            accepted=await database_clock(db),
+            zone=ctx.effective_zone_id,
+            locale="en",
+        )
+        candidate = build(turn)
+        assert candidate
+        manifest = home_gateway.interpretation(candidate.profile, turn.locale)
+        monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+        monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", manifest.digest)
+        monkeypatch.setattr(home, "credential", lambda: "unused")
+        locked = turn.bind_new_turn(uuid7(), 7)
+        admission = await admit(db, ctx, owner, candidate, locked, cadence=None, notices=False)
+        assert admission
+        assert admission.pending.projection.turn == locked
+        assert admission.destination == manifest
+        assert admission.payload == candidate.payload(manifest.digest)
+        assert turn.text not in repr(admission)
+        (segment,) = locked.segments
+        changed = replace(segment, text=segment.text.replace("43", "42"))
+        for wrong in (
+            replace(locked, request=uuid7()),
+            replace(locked, owner=uuid7()),
+            replace(locked, segments=(changed,)),
+            replace(locked, segments=(replace(segment, start=1),)),
+            replace(locked, segments=turn.segments),
+            replace(locked, zone="America/Toronto"),
+            replace(locked, locale="it"),
+        ):
+            assert not await admit(db, ctx, owner, candidate, wrong, cadence=None, notices=False)
+        for stale in (
+            replace(candidate, turn=locked),
+            replace(candidate, canonical=candidate.canonical + " extra"),
+            replace(candidate, pieces=candidate.pieces[:-1]),
+        ):
+            assert not await admit(db, ctx, owner, stale, locked, cadence=None, notices=False)
 
 
 async def test_structured_delivery(
@@ -1630,7 +1704,16 @@ async def test_structured_delivery(
                 else ", anzi, preferisco 30 minuti la mattina"
             )
             roles += " directive attitude duration period"
-    if case == "natural-window":
+    if case == "natural-clocks":
+        case = "compact-window"
+        query = (
+            "From three fifteen pm to five forty pm, could you find me fifty-three free minutes tomorrow? Do not move anything."
+            if en
+            else "Dalle quindici e un quarto alle diciassette e quaranta, mi trovi cinquantatré minuti liberi domani? Non spostare niente."
+        )
+        kind = Profile.AVAILABILITY
+        roles = "window_start window_end ask duration continuous day forbid_move"
+    elif case == "natural-window":
         case = "spoken-window"
         query = (
             "Tomorrow would you find me 45 free minutes from 3 pm to 6 pm?"
@@ -1986,6 +2069,14 @@ async def test_structured_delivery(
         assert body["input"] == [{"role": "user", "content": text}]
         wire = json.loads(text)
         assert wire["profile"] == kind
+        if "natural-clocks" in structured_mode:
+            visible = [part["text"] for part in wire["segments"]]
+            assert visible[:2] == ["from [time]", "until [time]"]
+            assert visible[3] == "[amount] minutes"
+            assert all(
+                word not in text.casefold()
+                for word in ("three", "five", "quindici", "diciassette", "cinquant")
+            )
         if coordinated:
             assert all(
                 value not in text.casefold()

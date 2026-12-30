@@ -577,6 +577,7 @@ async def admit(
                 if pair or series:
                     route = "mixed"
                     personal_request = summary = course = fact = reading = None
+    candidate_view = None
     if (
         # A generic move parser can absorb "just" into a title. Keep a
         # complete native occurrence first (excluded by project_interpretation).
@@ -1010,48 +1011,28 @@ async def admit(
         if not owner:
             raise problem("session", 403)
         summary_excluded = summary_excluded or owner.memory_paused is True
-    pending = None
-    masked_payload = None
-    destination = None
+    admission = None
     if route == "silent":
         reply = Reply("")
     elif route == "interpret":
-        reply = Reply(interpretation.fallback(q.language))
-        if (
-            view
-            and owner
-            and intake
-            and gateway.available()
-            and (projection := project_interpretation(intake))
-        ):
-            destination = gateway.qualified(projection.profile, q.language)
-            subject_basis = (
-                await interpretation.binding(db, owner, projection) if destination else None
+        if view and owner and intake and candidate_view:
+            admission = await interpretation.admit(
+                db,
+                view,
+                owner,
+                candidate_view,
+                intake,
+                cadence=watch_cadence,
+                notices=notices_available,
             )
-            if destination and (
-                projection.profile is not Profile.MEMORY or subject_basis is not None
-            ):
-                try:
-                    masked_payload = projection.payload(destination.digest)
-                except ProposalError:
-                    # Preserve every constraint or withhold the entire request.
-                    masked_payload = None
-            if destination and masked_payload:
-                pending = interpretation.Pending(
-                    view,
-                    projection,
-                    destination.digest,
-                    subject_basis,
-                    watch_cadence,
-                    notices_available,
-                )
-                reply = None
-        checkpoint(
-            Checkpoint.INTERPRET,
-            policy=destination.policy if destination else "unavailable",
-            parts=len(intake.segments) if intake else None,
-        )
-        if pending is None:
+        else:
+            checkpoint(
+                Checkpoint.INTERPRET,
+                policy="unavailable",
+                parts=len(intake.segments) if intake else None,
+            )
+        if admission is None:
+            reply = Reply(interpretation.fallback(q.language))
             record(Signal.P2_UNAVAILABLE)
     if view and identity and owner is not None and route not in {"discussion", "interpret"}:
         if route == "series_scope" and intake:
@@ -1556,15 +1537,15 @@ async def admit(
         plan = None
     elif reply:
         plan = Resolution("native", reply.text)
-    elif pending and destination and masked_payload:
+    elif admission:
         plan = prepare(
-            q.model_copy(update={"question": masked_payload}),
+            q.model_copy(update={"question": admission.payload}),
             [],
             account,
             turn,
             now + timedelta(seconds=55),
             extracting=True,
-            destination=destination,
+            destination=admission.destination,
         )
     elif frame:
         # Only the masked utterance goes through the metered extraction path.
@@ -1738,7 +1719,7 @@ async def admit(
             dispatch_access,
             fingerprint(row, current=True),
             (view, frame) if view and frame else None,
-            pending,
+            admission.pending if admission else None,
         )
     else:
         if plan is not None and not plan.text:

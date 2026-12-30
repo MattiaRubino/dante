@@ -5004,6 +5004,51 @@ async def test_monthly_goal_live_home_recovery_split_and_correction(
     assert "Obiettivo raggiunto" in await send("Sì")
 
 
+async def test_monthly_windows_scan_each_grammar_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    import re
+    from datetime import date
+
+    from dante.modules.chat import monthly_language as language
+
+    # Count the source offered to the real expressions, independent of CPU speed.
+    scanned = 0
+
+    class Observed:
+        def __init__(self, pattern: re.Pattern[str]) -> None:
+            self.pattern = pattern
+
+        def search(self, text: str) -> re.Match[str] | None:
+            nonlocal scanned
+            scanned += len(text)
+            return self.pattern.search(text)
+
+        def finditer(self, text: str) -> Iterator[re.Match[str]]:
+            nonlocal scanned
+            scanned += len(text)
+            return self.pattern.finditer(text)
+
+    observed = tuple(Observed(rule) for rule in language._PAIR)
+    monkeypatch.setattr(language, "_PAIR", observed)
+    today = date(2027, 1, 1)
+    forms = (
+        "Monday from three fifteen pm to five forty pm",
+        "martedì tra le dodici e mezza e le quindici",
+        "Wednesday 13:15-14:00",
+        "Thursday from 3pm to 5pm",
+    )
+    text = ", ".join(forms * 32)
+    result = language.bands(text, today)
+    assert [(b.days, b.start, b.end) for b in result] == [
+        ((0,), 915, 1060),
+        ((1,), 750, 900),
+        ((2,), 795, 840),
+        ((3,), 900, 1020),
+    ] * 32
+    assert 0 < scanned <= len(observed) * len(text)
+    for extra in (", Friday", " only if free", ", Friday from three to five pm", ", "):
+        assert not language.bands(text + extra, today)
+
+
 async def test_monthly_goal_language_anchors_every_constraint() -> None:
     from datetime import date
 
@@ -5042,6 +5087,17 @@ async def test_monthly_goal_language_anchors_every_constraint() -> None:
     )
     assert len(bands("lunedì e venerdì dalle 10 alle 11, sabato tra le 12 e le 13", today)) == 2
     assert bands("ogni giorno dalle 14 alle 16", today)[0].days == tuple(range(7))
+    daily = bands("every day from two thirty pm until six pm", today)
+    assert daily
+    assert daily == bands("ogni giorno dalle quattordici e mezza alle diciotto", today)
+    for query in (
+        "Find time to reach three hours this month every day from two thirty pm until six pm",
+        "Voglio registrare tre ore questo mese, trovami spazio ogni giorno dalle quattordici e mezza alle diciotto",
+    ):
+        parsed = recognize(query, today)
+        assert parsed
+        assert parsed.windows == daily
+        assert parsed.minutes == 180
     for utterance in (
         "domani dalle 10 alle 11 tranne se piove",
         "today from 10 to 11 am",
@@ -5109,6 +5165,8 @@ async def test_monthly_goal_english_calendar_change_and_logout_before_delivery(
     for conditional in (
         "Domani dalle 14 alle 17 se non piove",
         "Today between 2 pm and 5 pm unless it rains",
+        "Today between two pm and five pm unless it rains",
+        "Domani dalle quattordici alle diciassette se non piove",
     ):
         pending_key = uuid7()
         await ask_time(s, pending_key, "Voglio registrare due ore questo mese, cercami tempo")

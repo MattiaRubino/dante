@@ -5,7 +5,7 @@ import re
 
 # Source constituents only. Words with approximate meanings and additive
 # requests for disjoint intervals do not denote an exact continuous length.
-def _cardinals() -> dict[str, int]:
+def _cardinals() -> tuple[dict[str, int], dict[str, int]]:
     """Closed vocabulary for single- and double-digit quantities, independent of unit."""
     italian = [
         "uno",
@@ -60,23 +60,23 @@ def _cardinals() -> dict[str, int]:
         "novanta",
     ]
     en_tens = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
-    result = {"un": 1, "una": 1, "un'": 1, "a": 1, "an": 1}
-    for words in (italian, english):
-        result.update((word, i) for i, word in enumerate(words, 1))
+    it_words = {word: i for i, word in enumerate(italian, 1)}
+    en_words = {word: i for i, word in enumerate(english, 1)}
     for tens, (it, en) in enumerate(zip(it_tens, en_tens, strict=True), 2):
-        result[it] = result[en] = 10 * tens
+        it_words[it] = en_words[en] = 10 * tens
         for unit in range(1, 10):
             stem = it[:-1] if unit in (1, 8) else it
             n = 10 * tens + unit
-            result[stem + italian[unit - 1]] = n
+            it_words[stem + italian[unit - 1]] = n
             if unit == 3:
-                result[stem + "tré"] = n
+                it_words[stem + "tré"] = n
             for separator in (" ", "-"):
-                result[en + separator + english[unit - 1]] = n
-    return result
+                en_words[en + separator + english[unit - 1]] = n
+    return it_words, en_words
 
 
-_NUMBERS = _cardinals()
+ITALIAN, ENGLISH = _cardinals()
+_NUMBERS = {**ITALIAN, **ENGLISH, "un": 1, "una": 1, "un'": 1, "a": 1, "an": 1}
 # Match bounded word shapes before dictionary validation. Avoid expanding the
 # regex grammar by hundreds of number alternatives for each position.
 CARDINAL = r"[a-zé]{1,20}(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?"

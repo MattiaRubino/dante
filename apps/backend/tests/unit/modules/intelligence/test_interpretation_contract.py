@@ -2234,6 +2234,12 @@ def test_availability_never_derives_permission_from_declarations_or_disjoint_tim
 @pytest.mark.parametrize(
     ("locale", "window"),
     [
+        ("it", "dalle quindici e quindici alle diciassette e quaranta"),
+        ("it", "tra le quindici e un quarto e le diciassette e quaranta"),
+        ("it", "fra le tre e un quarto pm e le cinque e quaranta pm"),
+        ("it", "dalle quindici e un quarto fino alle 17:40"),
+        ("en", "from THREE FIFTEEN PM until FIVE FORTY PM"),
+        ("en", "between three fifteen pm and 5:40pm"),
         ("it", "tra le 15:15 e le 17:40"),
         ("it", "fra 15:15 e 17:40"),
         ("it", "dalle 15.15 fino alle 17.40"),
@@ -2306,6 +2312,17 @@ def test_requested_window_source_order_and_civil_endpoints(locale: str, window: 
         "Tomorrow, find 30 free minutes from 3 to 6 pm.",
         "Tomorrow find 30 free minutes from 13pm to 5pm",
         "Tomorrow find 30 free minutes from 12pm to 6.",
+        "Tomorrow find 30 free minutes from three to six pm.",
+        "Tomorrow find 30 free minutes from three pm to six.",
+        "Tomorrow find 30 free minutes from thirteen pm to five pm.",
+        "Tomorrow find 30 free minutes from one sixty pm to five pm.",
+        "Tomorrow find 30 free minutes from three pm to five pm unless it rains.",
+        "Tomorrow find 30 free minutes from three pm to f\u0131ve pm.",
+        "Cerca domani 30 minuti liberi tra quindici e sedici e diciassette.",
+        "Cerca domani 30 minuti liberi tra le tre e le cinque pm.",
+        "Cerca domani 30 minuti liberi dalle quindici e sessanta alle diciotto.",
+        "Cerca domani 30 minuti liberi dalle quindici alle diciotto o alle venti.",
+        "Domani 30 minuti liberi dalle quindici alle diciotto. Trova un orario.",
     ],
 )
 def test_partial_availability_never_grants_a_read_or_raw_fallback(text: str) -> None:
@@ -2350,7 +2367,10 @@ def test_availability_hints_do_not_claim_unrelated_or_reported_text(text: str) -
 
 
 @pytest.mark.parametrize("locale", ["it", "en"])
-def test_duration_reply_requires_single_value_and_same_live_context(locale: str) -> None:
+@pytest.mark.parametrize("words", [False, True])
+def test_duration_reply_requires_single_value_and_same_live_context(
+    locale: str, words: bool
+) -> None:
     from dante.modules.intelligence.application.turn_policy import resume_availability
 
     en = locale == "en"
@@ -2360,6 +2380,10 @@ def test_duration_reply_requires_single_value_and_same_live_context(locale: str)
         if en
         else f"Mi trovi uno spazio libero {day} dalle 15 alle 18? Non spostare niente."
     )
+    if words:
+        request = request.replace("3pm to 6pm", "three pm to six pm").replace(
+            "15 alle 18", "quindici alle diciotto"
+        )
     prior = replace(intake(request), locale=locale)
     assert partition(prior, SCOPE).graph.parts[0].reason == "duration"
 
@@ -2512,6 +2536,66 @@ def test_clock_reply_selects_an_instant_only_on_the_original_branch(
             assert not resume_availability((prior,), rejected, SCOPE).intent
 
 
+@pytest.mark.parametrize(
+    ("source", "expected_start", "expected_end"),
+    [
+        ("from twelve oh five am to twelve pm", "00:05", "12:00"),
+        ("from one twenty-three am until two fifty nine pm", "01:23", "14:59"),
+        ("between eleven thirty am and one oh one pm", "11:30", "13:01"),
+        ("dalle dodici e mezza alle ventitré e tre quarti", "12:30", "23:45"),
+        ("tra le sedici e sedici e le ventuno e ventitré", "16:16", "21:23"),
+        ("dalle diciannove alle ventitre e cinquantanove", "19:00", "23:59"),
+    ],
+)
+def test_word_clocks_preserve_civil_minutes_in_both_locales(
+    source: str, expected_start: str, expected_end: str
+) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+
+    for locale in ("it", "en"):
+        masked = replace(intake(f"Tomorrow find 43 free minutes {source}."), locale=locale)
+        direct = replace(intake(f"Verifica se domani ho 43 minuti liberi {source}."), locale=locale)
+        projection = build(masked)
+        assert projection
+        for turn in (direct, projection.native_intake()):
+            intent = partition(turn, SCOPE).intent
+            assert intent
+            assert intent.window_start.strftime("%H:%M") == expected_start
+            assert intent.window_end.strftime("%H:%M") == expected_end
+            assert intent.duration_minutes == 43
+            assert not intent.conditional_request
+
+
+@pytest.mark.parametrize(
+    ("month", "day", "reason"), [(3, 27, "missing_time"), (10, 30, "repeated_time")]
+)
+def test_word_clocks_retain_dst_clarification(month: int, day: int, reason: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.intelligence.application.turn_policy import resume_availability
+
+    now = datetime(2027, month, day, 19, tzinfo=UTC)
+    for window in (
+        "from two fifteen am to five thirty am",
+        "dalle due e un quarto am alle cinque e mezza am",
+    ):
+        source = replace(intake(f"Find 20 free minutes tomorrow {window}."), accepted=now)
+        projection = build(source)
+        assert projection
+        prior = projection.native_intake()
+        assert partition(prior, SCOPE).graph.parts[0].reason == reason
+        answer = "at three fifteen am" if month == 3 else "the second one"
+        reply = replace(
+            intake(answer),
+            owner=prior.owner,
+            branch=prior.branch,
+            accepted=now + timedelta(minutes=1),
+        ).bind_new_turn(prior.branch, 2)
+        intent = resume_availability((prior,), reply, SCOPE).intent
+        assert intent
+        assert intent.window_start.astimezone(UTC).strftime("%H:%M") == "01:15"
+        assert not intent.conditional_request
+
+
 def test_clock_reply_cannot_select_two_endpoints_or_shift_a_missing_time() -> None:
     from dante.modules.intelligence.application.turn_policy import resume_availability
 
@@ -2567,6 +2651,11 @@ def test_a_clock_and_an_assertion_do_not_make_an_availability_question(sentence:
         "Domani sono disponibile dalle 9 alle 11.",
         "Puoi verificare se ho tempo dopo le 12",
         "Do I have time after 11",
+        "Do I have time after three fifteen pm?",
+        "Would I have time tomorrow before five pm?",
+        "Ho tempo dopo le quattordici e mezza?",
+        "Potresti trovarmi tempo domani dalle quindici?",
+        "I need time. After three pm.",
         "Am I free before 10",
         "Are there any openings after 10?",
         "Trova uno spazio. Dopo le 18.",
