@@ -4,10 +4,12 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import (
+    ARRAY,
     BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKeyConstraint,
+    Integer,
     Text,
     UniqueConstraint,
 )
@@ -85,3 +87,55 @@ class AttentionProgressRow(Base):
     boundary_ref: Mapped[UUID]
     batch_ref: Mapped[UUID]
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PlanWatchRow(Base):
+    """Single-use receipt and current cursor. Only verified intervals can be displayed."""
+
+    __tablename__ = "plan_watch"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref", "epoch"],
+            [
+                "dante.watch_epoch.account_ref",
+                "dante.watch_epoch.self_person_ref",
+                "dante.watch_epoch.epoch",
+            ],
+            name="fk_plan_watch_epoch",
+        ),
+        CheckConstraint("state IN ('ACTIVE','STOPPED','EXPIRED','PUBLISHED')", name="state"),
+        CheckConstraint(
+            "epoch > 0 AND generation > 0 AND cadence BETWEEN 1 AND 86400 AND position >= 0",
+            name="limits",
+        ),
+        CheckConstraint(
+            "admitted_at < deadline AND admitted_at <= changed_at AND (state NOT IN ('ACTIVE','PUBLISHED') OR changed_at < deadline)",
+            name="time",
+        ),
+        CheckConstraint(
+            "(state = 'PUBLISHED' AND position > 0 AND card_ref IS NOT NULL AND basis_ref IS NOT NULL AND slots IS NOT NULL AND starts IS NOT NULL AND ends IS NOT NULL) OR (state <> 'PUBLISHED' AND card_ref IS NULL AND basis_ref IS NULL AND slots IS NULL AND starts IS NULL AND ends IS NULL)",
+            name="receipt",
+        ),
+        CheckConstraint(
+            "slots IS NULL OR (cardinality(slots) BETWEEN 1 AND 100 AND cardinality(starts) = cardinality(slots) AND cardinality(ends) = cardinality(slots) AND array_ndims(slots) = 1 AND array_ndims(starts) = 1 AND array_ndims(ends) = 1 AND array_position(slots,NULL) IS NULL AND array_position(starts,NULL) IS NULL AND array_position(ends,NULL) IS NULL AND 0 <= ALL(slots) AND 100 > ALL(slots) AND deadline <= ALL(starts))",
+            name="card",
+        ),
+    )
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    watch_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    epoch: Mapped[int] = mapped_column(BigInteger)
+    generation: Mapped[int] = mapped_column(BigInteger)
+    history_ref: Mapped[UUID]
+    terms_ref: Mapped[UUID]
+    admitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    cadence: Mapped[int] = mapped_column(BigInteger)
+    state: Mapped[str] = mapped_column(Text)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    position: Mapped[int] = mapped_column(BigInteger)
+    card_ref: Mapped[UUID | None]
+    basis_ref: Mapped[UUID | None]
+    slots: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))
+    starts: Mapped[list[datetime] | None] = mapped_column(ARRAY(DateTime(timezone=True)))
+    ends: Mapped[list[datetime] | None] = mapped_column(ARRAY(DateTime(timezone=True)))

@@ -1,17 +1,17 @@
 """Join a live, authorized personal calendar to a read-only planning problem."""
 
-from dataclasses import astuple, dataclass, replace
+from dataclasses import astuple, dataclass
 from datetime import UTC, date, datetime
-from uuid import UUID, uuid5
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.private_read import ReadOperation
-from dante.modules.temporal.availability import Basis, personal_period
+from dante.modules.temporal.availability import personal_period
 from dante.modules.temporal.contracts import MAX_TIMELINE_WINDOW_DAYS
-from dante.modules.temporal.course_plan import MINUTE, Problem, Supply
-from dante.modules.temporal.plan_constraints import Stop
+from dante.modules.temporal.course_plan import Problem
+from dante.modules.temporal.plan_projection import project_period
 
 from .access import private_read
 
@@ -61,58 +61,6 @@ class CalendarScope:
         )
 
 
-def _project(problem: Problem, scope: CalendarScope, basis: Basis) -> Problem | None:
-    span = basis.request.span
-    if any(w.start < span.start or w.end > span.end for w in problem.slots):
-        return None
-    original = problem.supply
-    route = original.route if original else None
-    sites = {(schedule, state): site for schedule, state, site in scope.locations}
-    if len(sites) != len(scope.locations) or (route is None and sites):
-        return None
-    if route and len(sites) != len(basis.occupied):
-        return None
-    origin = min(w.start for w in problem.slots)
-    occupied = list(original.blocked if original else ())
-    stops = []
-    for block in basis.occupied:
-        a, rem_a = divmod(block.interval.start - origin, MINUTE)
-        b, rem_b = divmod(block.interval.end - origin, MINUTE)
-        if rem_a or rem_b or max(abs(a), abs(b)) > 2**31 - 1:
-            return None
-        occupied.append((a, b))
-        if route:
-            site = sites.pop((block.schedule, block.state), None)
-            if not site:
-                return None
-            stops.append(Stop(a, b, site))
-    if route and (sites or frozenset(stops) != frozenset(route.fixed)):
-        return None
-    union: list[tuple[int, int]] = []
-    for left, right in sorted(occupied):
-        if union and left <= union[-1][1]:
-            start, end = union.pop()
-            union.append((start, max(end, right)))
-        else:
-            union.append((left, right))
-    # Bind identities before merging. Equal occupancy does not imply equal authority.
-    revision = uuid5(
-        problem.revision,
-        repr(
-            (
-                "personal-period/v1",
-                astuple(scope),
-                basis,
-                tuple(row.subject for row in basis.occupied),
-            )
-        ),
-    )
-    supply = original or Supply(
-        problem.owner, problem.calendar, problem.method, revision, problem.slots
-    )
-    return replace(problem, revision=revision, supply=replace(supply, blocked=tuple(union)))
-
-
 async def with_calendar(
     db: AsyncSession,
     ctx: DanteContext,
@@ -129,4 +77,4 @@ async def with_calendar(
         basis = await personal_period(db, ctx, scope.first, scope.days)
         if basis is None or datetime.now(UTC) >= scope.valid_until:
             return None
-        return _project(problem, scope, basis)
+        return project_period(problem, basis, astuple(scope), scope.locations)

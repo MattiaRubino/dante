@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270101_241` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270102_242` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -12,6 +12,12 @@
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
+
+## Private plan watches
+
+[Revision 242](../../apps/backend/migrations/versions/20270102_242_plan_watch.py) adds [plan_watch](dictionary/tables/plan_watch.json) and its [mapping](../../apps/backend/src/dante/platform/database/mappings/attention.py) in MIG-B. Candidate topology `279|5|284|222|586|496|701`. Upgrade before using the [internal plan condition](../../apps/backend/src/dante/modules/watches/plan_watch.py). The table starts empty. No interval watch, message or recommendation authorizes a plan check. The runtime can insert and read, then update only progress and publication fields. A reserved position survives an interrupted calculation. A single terminal receipt binds the confirmed scope and the published intervals. No placement is written to the calendar.
+
+Keep producers disabled without an independent grant, matching owner history, authorized input and dedicated capacity. Stop new admissions and sampling before withdrawing the reader. Retain receipts across restart and reconcile the independent history before resuming after restore. A schema reversal requires a forward revision. No scheduler or public channel is enabled by migration. See [candidate evidence](../workstreams/44-implementation-plan/registro.md#piano-condizionale).
 
 ## Private recording origins
 

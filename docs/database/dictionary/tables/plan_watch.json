@@ -1,0 +1,439 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.plan_watch",
+    "type": "table",
+    "schema": "dante",
+    "name": "plan_watch",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Independent private watch for one explicitly confirmed plan condition. A publication consumes the mandate without scheduling any activity.",
+  "classification": {
+    "persistence_role": "plan_watch",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/incarichi-ricevute.md",
+      "docs/architecture/ai/43-low-level-design/14-contatto.md",
+      "docs/architecture/ai/43-low-level-design/riapertura.md"
+    ],
+    "domain_concepts": [
+      "Person",
+      "Authority",
+      "Consent",
+      "Plan",
+      "Observation",
+      "Proposal"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-PLAN-WATCH",
+    "alembic_revision": "20270102_242",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.attention",
+      "symbol": "PlanWatchRow"
+    },
+    "runtime_acl_stage": "AI-PLAN-WATCH"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Account that confirmed the watch.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Native subject and only recipient.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "watch_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable idempotency key of the confirmed plan condition.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "epoch",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Owner epoch issuing this watch.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "generation",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Generation authorized at admission.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "history_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Independent owner history at admission.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "terms_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Versioned immutable plan terms and confirmation boundary.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "admitted_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Time of verified negative baseline.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "deadline",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exclusive publication cut-off.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "cadence",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Confirmed sample spacing in seconds.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "state",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Active, stopped, expired or published once.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "changed_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Last guarded transition.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "position",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Last reserved cadence ordinal, zero for admission. A reserved check is spent even if no conclusive evidence returns.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "card_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "One private publication receipt bound to terms, basis, ordinal and exact placements.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "basis_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Verified source and selected plan at publication.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "slots",
+        "postgres_type": "integer[]",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Ordered slot indices of the published plan.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "starts",
+        "postgres_type": "timestamp with time zone[]",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original occupied starts, including preparation.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      },
+      {
+        "name": "ends",
+        "postgres_type": "timestamp with time zone[]",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original exclusive ends.",
+        "semantic_type": null,
+        "value_contract": "Private plan watch v1, validated against the original terms and current calendar."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_plan_watch",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "watch_ref"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_plan_watch_epoch",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "epoch"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "watch_epoch",
+          "columns": [
+            "account_ref",
+            "self_person_ref",
+            "epoch"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_plan_watch_state",
+        "expression_contract": "state IN ('ACTIVE','STOPPED','EXPIRED','PUBLISHED')",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_plan_watch_limits",
+        "expression_contract": "epoch > 0 AND generation > 0 AND cadence BETWEEN 1 AND 86400 AND position >= 0",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_plan_watch_time",
+        "expression_contract": "admitted_at < deadline AND admitted_at <= changed_at AND (state NOT IN ('ACTIVE','PUBLISHED') OR changed_at < deadline)",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_plan_watch_receipt",
+        "expression_contract": "(state = 'PUBLISHED' AND position > 0 AND card_ref IS NOT NULL AND basis_ref IS NOT NULL AND slots IS NOT NULL AND starts IS NOT NULL AND ends IS NOT NULL) OR (state <> 'PUBLISHED' AND card_ref IS NULL AND basis_ref IS NULL AND slots IS NULL AND starts IS NULL AND ends IS NULL)",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_plan_watch_card",
+        "expression_contract": "slots IS NULL OR (cardinality(slots) BETWEEN 1 AND 100 AND cardinality(starts) = cardinality(slots) AND cardinality(ends) = cardinality(slots) AND array_ndims(slots) = 1 AND array_ndims(starts) = 1 AND array_ndims(ends) = 1 AND array_position(slots,NULL) IS NULL AND array_position(starts,NULL) IS NULL AND array_position(ends,NULL) IS NULL AND 0 <= ALL(slots) AND 100 > ALL(slots) AND deadline <= ALL(starts))",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_plan_watch",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "watch_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce scoped identity or bound queue and receipt lookups.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Independent private watch for one explicitly confirmed plan condition. A publication consumes the mandate without scheduling any activity.",
+    "chronology": "Verify absence before activation. One sample cursor and a terminal receipt are serialized by owner. No replay creates another publication.",
+    "immutability_policy": "Stable identity and ownership. Only named operational columns can change."
+  },
+  "lifecycle": {
+    "retention": "Keep the receipt through stop, restart and restore reconciliation with the original history.",
+    "redaction": "No titles, questions, credentials, locations or personal habits. Only the bounded arrays of published intervals and slot positions are retained.",
+    "retirement_tombstone": null,
+    "delete_behavior": "No cascading deletion from dialogue or direct runtime removal."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "state",
+          "changed_at",
+          "position",
+          "card_ref",
+          "basis_ref",
+          "slots",
+          "starts",
+          "ends"
+        ],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Verify the negative baseline, authorized cadence and single publication. Reject changes to a confirmed condition."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_plan_watch.py"
+    ],
+    "staged_evidence": []
+  }
+}

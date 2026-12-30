@@ -572,6 +572,26 @@ def test_recording_origin_upgrade_preserves_prior_editor_receipts(
         assert conn.execute(query, args).fetchall() == [(*rows[0], "manual", False)]
 
 
+def test_plan_watch_upgrade_does_not_infer_mandates(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, "20270101_241")
+    db = provisioned_database
+    credentials = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    with psycopg.connect(**credentials) as conn:
+        assert conn.execute("select to_regclass('dante.plan_watch')").fetchone() == (None,)
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**credentials) as conn:
+        assert conn.execute("select count(*) from dante.plan_watch").fetchone() == (0,)
+        assert (
+            conn.execute("""select has_column_privilege('dante_runtime','dante.plan_watch','terms_ref','UPDATE'),
+          has_table_privilege('dante_runtime','dante.plan_watch','DELETE'),
+          has_column_privilege('dante_runtime','dante.plan_watch','card_ref','UPDATE')""").fetchone()
+            == (False, False, True)
+        )
+
+
 def test_current_repository_head_refuses_downgrade_by_design(
     provisioned_database: Any,
     alembic_config: Config,
@@ -582,7 +602,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve recording origin checks"):
+    with pytest.raises(RuntimeError, match="Preserve plan watch receipts"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
@@ -609,6 +629,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20261229_238", "Preserve governed plan receipts"),
         ("20261230_239", "Preserve delegation balances and unresolved reservations"),
         ("20261231_240", "Preserve verified observation cursors"),
+        ("20270101_241", "Preserve recording origin checks"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(

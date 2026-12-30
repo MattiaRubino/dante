@@ -65,6 +65,7 @@ MAPPED_TABLES: tuple[Table, ...] = cast(
         plan_move.PlanMoveReceiptRow.__table__,
         attention.AttentionEntryRow.__table__,
         attention.AttentionProgressRow.__table__,
+        attention.PlanWatchRow.__table__,
         connector.ConnectorRecordRow.__table__,
         delegation.DelegationRecordRow.__table__,
         watches.WatchEpochRow.__table__,

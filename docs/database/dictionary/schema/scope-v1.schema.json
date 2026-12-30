@@ -240,7 +240,8 @@
               "AI-PLAN-RECEIPT",
               "AI-DELEGATION",
               "AI-ATTENTION-PROGRESS",
-              "AI-RECORDING-ORIGINS"
+              "AI-RECORDING-ORIGINS",
+              "AI-PLAN-WATCH"
             ]
           }
         },
@@ -592,7 +593,8 @@
                   "AI-PLAN-RECEIPT",
                   "AI-DELEGATION",
                   "AI-ATTENTION-PROGRESS",
-                  "AI-RECORDING-ORIGINS"
+                  "AI-RECORDING-ORIGINS",
+                  "AI-PLAN-WATCH"
                 ]
               }
             }
