@@ -112,7 +112,7 @@ def test_automation_cannot_consume_calls_from_a_denied_branch_or_duplicate_root(
     mandate = gw.mandate(uuid7(), "it", END)
     demand = Demand(uuid7(), uuid7(), TIMING, 0, profile.combined_tokens, 1)
     capacity = Slots(Capacity(4, 1, 0, 2, 2, 19968, 39936, 2))
-    maximum = Budget(1, 0, 2, 2, 0, 2, 2, profile.maximum * 2, 50000)
+    maximum = Budget(1, 1, 2, 2, 0, 2, 2, profile.maximum * 2, 50000)
     rules = Rules(
         1, frozenset({"A"}), (), frozenset({(Cause.USER_COMMAND, "A")}), frozenset(), maximum
     )
@@ -153,6 +153,10 @@ def test_automation_cannot_consume_calls_from_a_denied_branch_or_duplicate_root(
         check(replace(branch, target="B"), demand, book)
     with pytest.raises(ValueError, match="CAUSE_UNPROVEN"):
         check(replace(branch, history=replace(history, proven=False)), demand, book)
+    restricted = replace(rules, revision=2, maximum=replace(maximum, children=0))
+    with pytest.raises(ValueError, match="LIMIT_CHILDREN"):
+        check(replace(branch, current=restricted), demand, book)
+    assert book.balance(cost) == Balance()
     with pytest.raises(ValueError, match="missing_dimension"):
         check(branch, demand, Forecast((cost,)))
     with pytest.raises(ValueError, match="limit_tokens"):

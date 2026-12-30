@@ -266,7 +266,7 @@ def test_return_cannot_start_work_even_when_rule_enabled_and_owner_controls_rema
     echo = entry(Role.DERIVED, root)
     lineage = graph(root, echo)
     start = datetime(2026, 1, 1, tzinfo=UTC)
-    budget = Budget(1, 0, 1, 1, 1, 1, 1, 1, 1)
+    budget = Budget(1, 1, 1, 1, 1, 1, 1, 1, 1)
     rules = Rules(
         1,
         frozenset({"follow"}),

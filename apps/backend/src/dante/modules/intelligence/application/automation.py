@@ -195,7 +195,7 @@ def assess(
         history.consumed.nodes < len(history.chain)
         or history.consumed.candidates < history.consumed.nodes
         or history.consumed.children > history.consumed.nodes - len(history.chain)
-        or (not history.chain and history.consumed.children != 0)
+        or (not history.chain and history.consumed.nodes and not history.consumed.children)
         or not isinstance(history.deadline, datetime)
         or not fact.strip()
         or history.deadline.utcoffset() is None
@@ -239,7 +239,8 @@ def assess(
         estimate.depth != 1
         or estimate.nodes != 1
         or estimate.candidates != 1
-        or estimate.children != int(bool(history.chain))
+        # The root event is the synthetic parent of every first-level rule.
+        or estimate.children != 1
     ):
         return "INVALID_ESTIMATE"
     for dimension, used, extra, initial, live in zip(

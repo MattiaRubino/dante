@@ -64,6 +64,23 @@ async def _interactive(
     await require_interactive(db, ctx, idle, lock=True, stop=stop)
 
 
+async def _live_turn(db: AsyncSession, f: Fence, turn: UUID, request: UUID) -> UUID | None:
+    """Lock only the original identity. A receipt can outlive a retired source."""
+    ref: UUID | None = await db.scalar(
+        select(Turn.turn_ref)
+        .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+        .where(
+            Conversation.account_ref == f.owner.account,
+            Turn.turn_ref == turn,
+            Turn.request_ref == request,
+            Turn.status != "deleted",
+            Conversation.deleted.is_(False),
+        )
+        .with_for_update(read=True, of=(Conversation, Turn))
+    )
+    return ref
+
+
 async def issue(
     db: AsyncSession,
     ctx: DanteContext,
@@ -91,6 +108,19 @@ async def issue(
     if prior:
         if prior.turn_ref != origin.turn or prior.intent != intent(action):
             raise WorkError("intent_conflict")
+        # A retained command permits replay only if it was already adopted.
+        if (
+            isinstance(action, Mandate)
+            and not await _live_turn(db, f, origin.turn, origin.request)
+            and not await db.scalar(
+                select(Revision.watch_ref).where(
+                    Revision.account_ref == f.owner.account,
+                    Revision.self_person_ref == f.owner.person,
+                    Revision.envelope_ref == prior.envelope_ref,
+                )
+            )
+        ):
+            raise WorkError("missing")
         await authorized(db, authority, f, epoch, control=stop)
         return prior.envelope_ref
     if isinstance(action, Control):
@@ -114,18 +144,7 @@ async def issue(
             )
         )
     else:
-        source = await db.scalar(
-            select(Turn.turn_ref)
-            .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
-            .where(
-                Conversation.account_ref == f.owner.account,
-                Turn.turn_ref == origin.turn,
-                Turn.request_ref == origin.request,
-                Turn.status != "deleted",
-                Conversation.deleted.is_(False),
-            )
-            .with_for_update(read=True, of=(Conversation, Turn))
-        )
+        source = await _live_turn(db, f, origin.turn, origin.request)
     if source is None:
         raise WorkError("missing")
     at = await authorized(db, authority, f, epoch, control=stop)
@@ -189,6 +208,8 @@ async def apply(
     if not cmd.issued_at <= at < cmd.expires_at:
         raise WorkError("expired_envelope")
     if isinstance(action, Mandate):
+        if not await _live_turn(db, f, cmd.turn_ref, cmd.request_ref):
+            raise WorkError("missing")
         if protected is None or await protected.no_window(db, f, action) is not True:
             raise WorkError("condition_unverified")
         at = await authorized(db, authority, f, epoch)

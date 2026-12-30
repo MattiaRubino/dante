@@ -195,7 +195,7 @@ def rehearse_branch(
         raise ValueError("wrong_sequence_bound")
     root = str(branch.history.root)
     required_scopes = scopes | {root, str(demand.owner)}
-    estimate = Budget(1, int(bool(branch.history.chain)), 1, 1, 0, 1, 1, profile.maximum, tokens)
+    estimate = Budget(1, 1, 1, 1, 0, 1, 1, profile.maximum, tokens)
     verdict = assess(
         branch.pinned, branch.current, branch.history, branch.target, branch.fact, estimate, now
     )

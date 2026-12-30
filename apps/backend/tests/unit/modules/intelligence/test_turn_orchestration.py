@@ -545,7 +545,16 @@ def test_finite_rules_and_restriction_of_running_paths() -> None:
     extra = Budget(1, 1, 1, 1, 0, 0, 0, 0, 0)
     assert assess(rules, rules, chain, "B", "done", extra, NOW) == "ELIGIBLE"
     empty = replace(chain, chain=(), consumed=CLOSED.maximum)
-    first = replace(extra, children=0)
+    first = extra
+    missing = replace(first, children=0)
+    assert assess(rules, rules, empty, "A", "command", missing, NOW) == "INVALID_ESTIMATE"
+    for count, expected in ((1, "ELIGIBLE"), (2, "LIMIT_CHILDREN")):
+        prior = replace(
+            empty, consumed=replace(empty.consumed, children=count, nodes=count, candidates=count)
+        )
+        assert assess(rules, rules, prior, "A", "command", first, NOW) == expected
+    invalid = replace(empty, consumed=replace(empty.consumed, nodes=1, candidates=1))
+    assert assess(rules, rules, invalid, "A", "command", first, NOW) == "HISTORY_UNSAFE"
     assert assess(CLOSED, CLOSED, empty, "A", "command", first, NOW) == "EDGE_DENIED"
     assert assess(rules, rules, empty, "oldA", "command", first, NOW) == "ELIGIBLE"
     assert (

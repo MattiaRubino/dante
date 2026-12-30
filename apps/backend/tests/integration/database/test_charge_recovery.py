@@ -1,8 +1,12 @@
 """Private project accounting across recovery and independently delivered corrections."""
 
 import asyncio
+import multiprocessing
+import os
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from multiprocessing.connection import Connection
 from typing import override
 from uuid import UUID, uuid4, uuid7
 
@@ -17,13 +21,14 @@ from tests.integration.database.watch_support import scene as scene
 from dante.modules.chat import charge_recovery as recovery
 from dante.modules.chat import ledger
 from dante.modules.chat.balance import compare
-from dante.modules.chat.billing import reconcile
+from dante.modules.chat.billing import Channel, VerifiedCharge, receive_charge, reconcile
 from dante.modules.chat.contracts import ChatSend
 from dante.modules.chat.service import admit, complete, execute
 from dante.modules.intelligence import home_gateway
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.application.exposure import Balance, Kind, Proof
 from dante.modules.intelligence.contracts.model_access import ProviderInvocationRequest
+from dante.platform.config.database import DatabaseSettings
 from dante.platform.database.mappings.billing import ChatBudgetControlRow as Control
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
@@ -50,6 +55,24 @@ def _attempt(s: Scenario, ordinal: int = 1, maximum: int = 10) -> tuple[UUID, Pr
     return invocation, Proof(
         "owner", str(s.fence.owner.account), str(uuid7()), attempt, Kind.FINAL, 3
     )
+
+
+def _priced_attempt(s: Scenario, ordinal: int = 1) -> tuple[UUID, Proof]:
+    profile = home_gateway.catalogue()[ordinal - 1]
+    invocation, receipt = _attempt(s, ordinal, profile.maximum)
+    with s.admin() as conn:
+        conn.execute(
+            """UPDATE dante.chat_attempt SET policy=%s,route=%s,model=%s,
+            tariff=%s WHERE attempt_ref=%s""",
+            (
+                profile.policy,
+                profile.digest,
+                profile.model,
+                profile.tariff.version,
+                receipt.attempt,
+            ),
+        )
+    return invocation, receipt
 
 
 async def test_two_attempts_reconcile_current_peer_after_an_independent_correction(
@@ -88,7 +111,7 @@ async def test_quarantined_copy_cannot_forget_a_later_accounts_attempt(
     replica = replace(source, name="dante_test_" + uuid4().hex)
     admin = source.connection_kwargs(source.cluster.admin_user, source.cluster.admin_password)
     admin["dbname"] = "postgres"
-    invocation, first = _attempt(s)
+    invocation, first = _priced_attempt(s)
     async with s.factory.begin() as db:
         await reconcile(db, s.fence.owner.account, invocation, replace(first, kind=Kind.PARTIAL))
     async with s.factory() as session:
@@ -120,14 +143,16 @@ async def test_quarantined_copy_cannot_forget_a_later_accounts_attempt(
             assert not await ledger.affordable(db, 0)
             assert not await ledger.affordable(db, 1)
             backup = await recovery.inventory(db)
-            assert backup.debits[0].amount == Balance(confirmed=3, exposed=7)
+            assert backup.debits[0].amount == Balance(
+                confirmed=3, exposed=home_gateway.catalogue()[0].maximum - 3
+            )
 
         async with s.factory.begin() as db:
             await reconcile(
                 db, s.fence.owner.account, invocation, replace(first, ref="full", nano=6)
             )
         async with owner_scene(source, monkeypatch) as other:
-            profile = home_gateway.catalogue()[0]
+            profile = home_gateway.catalogue()[1]
             second, debit = _attempt(other, maximum=profile.maximum)
             with other.admin() as conn:
                 conn.execute(
@@ -208,6 +233,26 @@ async def test_quarantined_copy_cannot_forget_a_later_accounts_attempt(
                 )
                 assert paid_report.balance == Balance(confirmed=9)
                 assert paid_report.missing == (debit.attempt,)
+                assert not paid_report.unreadable
+                # Same old point, now read by a deployment that cannot price
+                # the missing route. An exact invoice is not a decoder.
+                reader = home_gateway.reads_reservation
+                lost = next(d.profile for d in paid.debits if d.attempt == debit.attempt)
+                with monkeypatch.context() as patch:
+                    patch.setattr(
+                        home_gateway,
+                        "reads_reservation",
+                        lambda key, amount: key != lost and reader(key, amount),
+                    )
+                    limited = await recovery.reconcile_copy(
+                        db, paid, replace(proof, digest=paid.digest)
+                    )
+                    assert limited.unreadable == (debit.attempt,)
+                    assert limited.balance == paid_report.balance
+                    with pytest.raises(recovery.RecoveryError, match="not_reconciled"):
+                        await recovery.reconcile_copy(
+                            db, paid, replace(proof, digest=paid.digest), release=True
+                        )
                 assert not paid_report.pending
                 assert await db.get(Turn, other.origin.turn) is None
                 assert not await ledger.affordable(db, 0)
@@ -224,8 +269,8 @@ async def test_only_exact_fresh_operator_release_can_end_quarantine(scene: Scena
         s.db.sqlalchemy_url(s.db.cluster.admin_user, s.db.cluster.admin_password)
     )
     factory = async_sessionmaker(operator)
-    first, a = _attempt(s)
-    second, b = _attempt(s, 2, 20)
+    first, a = _priced_attempt(s)
+    second, b = _priced_attempt(s, 2)
     try:
         async with factory.begin() as db:
             ticket = await recovery.isolate(db, uuid7(), expected=0)
@@ -349,6 +394,40 @@ async def test_committed_attempt_survives_loss_before_network_and_no_worker_repl
                 assert not result.debits
             assert not result.busy
             assert not transmissions
+        if crash:
+            # Even a stale worker that retains its old job cannot turn a late
+            # accounting proof into permission to reissue or publish.
+            expired = replace(
+                job, dispatch=replace(job.dispatch, expires=datetime.now(UTC) - timedelta(days=1))
+            )
+            assert record.invocation
+            assert record.attempt
+            assert record.profile
+            receipt = Proof(
+                "owner", str(record.account), str(uuid7()), record.attempt, Kind.FINAL, 3
+            )
+            fact = VerifiedCharge(
+                record.account,
+                record.invocation,
+                record.profile,
+                receipt,
+                datetime.now(UTC) + timedelta(days=1),
+            )
+            for _ in range(2):
+                await complete(s.factory, expired)
+                assert (
+                    await receive_charge(
+                        s.factory, _Issuer(Channel.POLL, fact), Channel.POLL, b"poll"
+                    )
+                    == 3
+                )
+            async with s.factory.begin() as db:
+                (settled,) = (await recovery.inventory(db)).debits
+                assert settled.attempt == record.attempt
+                assert settled.amount == Balance(confirmed=3)
+                assert not await ledger.recover(db)
+                assert not await ledger.affordable(db, 0)
+                assert not transmissions
     finally:
         await operator.dispose()
 
@@ -480,3 +559,244 @@ async def test_invoice_alone_cannot_establish_a_move_or_a_notice(scene: Scenario
             assert conn.execute(
                 sql.SQL("SELECT count(*) FROM dante.{}").format(sql.Identifier(table))
             ).fetchone() == (0,)
+
+
+async def test_unknown_historical_route_keeps_paid_project_closed_even_after_invoice(
+    scene: Scenario,
+) -> None:
+    s = scene
+    invocation, receipt = _attempt(s)
+    operator = create_async_engine(
+        s.db.sqlalchemy_url(s.db.cluster.admin_user, s.db.cluster.admin_password)
+    )
+    factory = async_sessionmaker(operator)
+    try:
+        async with factory.begin() as db:
+            ticket = await recovery.isolate(db, uuid7(), expected=0)
+        async with s.factory.begin() as db:
+            assert await reconcile(db, s.fence.owner.account, invocation, receipt) == 3
+        async with s.factory.begin() as db:
+            cut = await recovery.inventory(db)
+        proof = recovery.Attestation(
+            ticket, cut.digest, datetime.now(UTC) + timedelta(days=1), True, True, True
+        )
+        async with factory.begin() as db:
+            report = await recovery.reconcile_copy(db, cut, proof)
+            assert report.balance == Balance(confirmed=3)
+            assert report.aligned
+            with pytest.raises(recovery.RecoveryError, match="not_reconciled"):
+                await recovery.reconcile_copy(db, cut, proof, release=True)
+            assert report.unreadable == (receipt.attempt,)
+        async with s.factory.begin() as db:
+            assert not await ledger.affordable(db, 0)
+            assert await db.scalar(select(Attempt.attempt_ref)) == receipt.attempt
+            assert await db.scalar(select(Turn.answer)) is None
+    finally:
+        await operator.dispose()
+
+
+class _Issuer:
+    """Synthetic issuer boundary. No provider credential or external callback listener."""
+
+    def __init__(self, channel: Channel, charge: VerifiedCharge) -> None:
+        self.channel = channel
+        self.charge = charge
+
+    def verify(self, channel: Channel, payload: bytes) -> VerifiedCharge | None:
+        if self.channel is channel and payload == channel.value.encode():
+            return self.charge
+        return None
+
+
+def _receipt_worker(
+    settings: DatabaseSettings, channel: Channel, charge: VerifiedCharge, pipe: Connection
+) -> int:
+    async def run() -> int:
+        runtime = create_database_runtime(settings)
+        try:
+            assert await runtime.is_ready()
+            pipe.send(os.getpid())
+            assert pipe.poll(30)
+            assert pipe.recv() == "receive"
+            return await receive_charge(
+                runtime.session_factory, _Issuer(channel, charge), channel, channel.value.encode()
+            )
+        finally:
+            await runtime.dispose()
+            pipe.close()
+
+    return asyncio.run(run())
+
+
+async def test_independent_callback_and_poll_after_expiry_share_only_the_charge(
+    scene: Scenario,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+
+    from sqlalchemy import func
+
+    from dante.modules.chat.contracts import ChatChange
+    from dante.modules.chat.history import change
+    from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
+    from dante.platform.database.mappings.watches import PrivateWatchRow, WatchPublicationRow
+
+    s = scene
+    account = s.fence.owner.account
+    invocation, receipt = _priced_attempt(s)
+    profile = home_gateway.catalogue()[0]
+    with s.admin() as conn:
+        conn.execute(
+            """UPDATE dante.chat_turn SET status='running',finished_at=NULL,
+                created_at=now()-interval '2 days' WHERE turn_ref=%s""",
+            (s.origin.turn,),
+        )
+        conn.execute(
+            """UPDATE dante.chat_attempt SET outcome='dispatching',finished_at=NULL,
+            created_at=now()-interval '2 days' WHERE attempt_ref=%s""",
+            (receipt.attempt,),
+        )
+    async with s.factory.begin() as db:
+        assert await ledger.recover(db) == 1
+    async with s.factory.begin() as db:
+        assert await ledger.recover(db) == 0
+        cut = await recovery.inventory(db)
+        (debit,) = cut.debits
+        assert debit.state == "unknown"
+        assert debit.amount == Balance(exposed=profile.maximum)
+        assert debit.profile
+        assert debit.attempt == receipt.attempt
+        assert not cut.busy
+    fact = VerifiedCharge(
+        account, invocation, debit.profile, receipt, datetime.now(UTC) + timedelta(days=1)
+    )
+    operator = create_async_engine(
+        s.db.sqlalchemy_url(s.db.cluster.admin_user, s.db.cluster.admin_password)
+    )
+    try:
+        async with async_sessionmaker(operator).begin() as db:
+            await recovery.isolate(db, uuid7(), expected=0)
+    finally:
+        await operator.dispose()
+    async with s.factory.begin() as db:
+        await change(
+            db, account, ChatChange(id=s.chat, action="delete", revision=2, turn=s.origin.turn)
+        )
+    async with s.factory.begin() as db:
+        assert not await ledger.affordable(db, 0)
+        assert (await recovery.inventory(db)).debits == cut.debits
+
+    for bad, reason in (
+        (replace(fact, account=uuid7()), "invalid_monetary_proof"),
+        (replace(fact, profile="unrelated"), "unmatched_attempt"),
+        (replace(fact, invocation=uuid7()), "unmatched_attempt"),
+        (replace(fact, valid_until=datetime.now(UTC) - timedelta(days=1)), "expired_delivery"),
+    ):
+        with pytest.raises(ValueError, match=reason):
+            await receive_charge(
+                s.factory, _Issuer(Channel.CALLBACK, bad), Channel.CALLBACK, b"callback"
+            )
+    with pytest.raises(ValueError, match="unverified_delivery"):
+        await receive_charge(s.factory, _Issuer(Channel.CALLBACK, fact), Channel.POLL, b"callback")
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(func.count()).select_from(Movement)) == 0
+
+    # No inherited session or clock. Both consumers are ready before either may commit.
+    def ready(pipe: Connection) -> int:
+        assert pipe.poll(30)
+        return int(pipe.recv())
+
+    ctx = multiprocessing.get_context("spawn")
+    pipes = [ctx.Pipe() for _ in Channel]
+    with ProcessPoolExecutor(max_workers=2, mp_context=ctx) as workers:
+        try:
+            jobs = [
+                workers.submit(_receipt_worker, s.db.runtime_settings(), channel, fact, child)
+                for channel, (_, child) in zip(Channel, pipes, strict=True)
+            ]
+            pids = await asyncio.gather(*(asyncio.to_thread(ready, p) for p, _ in pipes))
+            assert len(set(pids)) == 2
+            assert os.getpid() not in pids
+            for parent, _ in pipes:
+                parent.send("receive")
+            assert await asyncio.gather(*(asyncio.wrap_future(job) for job in jobs)) == [3, 3]
+        finally:
+            for parent, child in pipes:
+                parent.close()
+                child.close()
+    caplog.set_level(logging.INFO, logger="dante.modules.chat.diagnostics")
+    corrected = replace(
+        receipt, ref="corrected", previous=receipt.ref, kind=Kind.SUBSTITUTE, nano=8
+    )
+    for proof in (corrected, receipt, corrected):
+        issuer = _Issuer(Channel.POLL, replace(fact, proof=proof))
+        assert await receive_charge(s.factory, issuer, Channel.POLL, b"poll") == 8
+    signals = [event for event in caplog.records if event.msg == "chat.authority.receipt"]
+    assert len(signals) == 3
+    assert [getattr(event, "dante_fields", None) for event in signals] == [
+        {"outcome": "charge_reconciled"},
+        {"outcome": "charge_replayed"},
+        {"outcome": "charge_replayed"},
+    ]
+    async with s.factory.begin() as db:
+        assert not await ledger.affordable(db, 0)
+        assert await ledger.recover(db) == 0
+        turn = await db.get(Turn, s.origin.turn)
+        assert turn
+        assert (turn.status, turn.answer, turn.question, turn.charge) == ("deleted", None, "", 8)
+        (line,) = [v async for v in compare(db)]
+        assert line.balance == Balance(confirmed=8)
+        assert line.attempts == (receipt.attempt,)
+        assert not line.unresolved
+        movements = (await db.scalars(select(Movement).order_by(Movement.ordinal))).all()
+        assert [(v.kind, v.confirmed, v.previous) for v in movements] == [
+            ("final", 3, None),
+            ("substitute", 8, 1),
+        ]
+        assert await db.scalar(select(func.count()).select_from(Attempt)) == 1
+        for table in (PrivateWatchRow, WatchPublicationRow):
+            assert await db.scalar(select(func.count()).select_from(table)) == 0
+        assert await db.scalar(select(Control.isolated))
+
+
+@pytest.mark.parametrize("clock_step", [-1, 1])
+async def test_monetary_delivery_losing_authority_after_flush_rolls_back(
+    scene: Scenario,
+    clock_step: int,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+    from types import SimpleNamespace
+
+    from sqlalchemy import literal
+
+    from dante.modules.chat import billing
+
+    s = scene
+    invocation, receipt = _priced_attempt(s)
+    async with s.factory.begin() as db:
+        opening = await recovery.inventory(db)
+    (debit,) = opening.debits
+    assert debit.profile
+    now = datetime.now(UTC)
+    fact = VerifiedCharge(
+        debit.account, invocation, debit.profile, receipt, now + timedelta(seconds=1)
+    )
+    readings = iter([now, now + timedelta(seconds=clock_step)])
+    issuer = _Issuer(Channel.POLL, fact)
+    caplog.set_level(logging.INFO, logger="dante.modules.chat.diagnostics")
+    with monkeypatch.context() as patch:
+        # Keep the transaction, SQL reads and journal writes real. Control
+        # only the two clock samples to test both expiry and reversal.
+        patch.setattr(
+            billing, "func", SimpleNamespace(clock_timestamp=lambda: literal(next(readings)))
+        )
+        with pytest.raises(ValueError, match="expired_delivery"):
+            await receive_charge(s.factory, issuer, Channel.POLL, b"poll")
+    assert next(readings, None) is None
+    assert all(event.msg != "chat.authority.receipt" for event in caplog.records)
+    async with s.factory.begin() as db:
+        assert await recovery.inventory(db) == opening
+    fresh = _Issuer(Channel.POLL, replace(fact, valid_until=now + timedelta(hours=1)))
+    assert await receive_charge(s.factory, fresh, Channel.POLL, b"poll") == 3

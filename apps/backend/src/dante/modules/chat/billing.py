@@ -4,14 +4,18 @@ Only the accounting owner can submit a verified billing fact. No HTTP entry
 point, publication, fresh claim or dispatch authority is attached to a proof.
 """
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import Enum
 from hashlib import sha256
+from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.modules.intelligence.application.exposure import Kind, Proof
+from dante.modules.intelligence.home_gateway import recovery_reference
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Context,
 )
@@ -20,7 +24,65 @@ from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
+from .diagnostics import Signal, record
 from .ledger import aggregate, attempts, lock_budget, unmetered_refusal
+
+
+class Channel(Enum):
+    CALLBACK = "callback"
+    POLL = "poll"
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedCharge:
+    """Authenticated accounting fact. Never a dispatch or publication grant."""
+
+    account: UUID
+    invocation: UUID
+    profile: str
+    proof: Proof
+    valid_until: datetime
+
+
+class ReceiptAuthority(Protocol):
+    """The trusted issuer authenticates and normalizes outside all database locks."""
+
+    def verify(self, channel: Channel, payload: bytes) -> VerifiedCharge | None: ...
+
+
+async def receive_charge(
+    factory: async_sessionmaker[AsyncSession],
+    authority: ReceiptAuthority,
+    channel: Channel,
+    payload: bytes,
+) -> int:
+    """Commit through a dedicated session. The channel is not a deduplication key."""
+    if type(channel) is not Channel or type(payload) is not bytes or not payload:
+        raise ValueError("invalid_delivery")
+    fact = authority.verify(channel, payload)
+    if (
+        type(fact) is not VerifiedCharge
+        or type(fact.proof) is not Proof
+        or type(fact.account) is not UUID
+        or type(fact.invocation) is not UUID
+        or type(fact.profile) is not str
+        or not fact.profile
+        or type(fact.valid_until) is not datetime
+        or fact.valid_until.utcoffset() is None
+    ):
+        raise ValueError("unverified_delivery")
+    async with factory.begin() as db:
+        started = await db.scalar(select(func.clock_timestamp()))
+        if started is None or started >= fact.valid_until:
+            raise ValueError("expired_delivery")
+        held, changed = await _apply(
+            db, fact.account, fact.invocation, fact.proof, expected_profile=fact.profile
+        )
+        finished = await db.scalar(select(func.clock_timestamp()))
+        if finished is None or not started <= finished < fact.valid_until:
+            raise ValueError("expired_delivery")
+    record(Signal.CHARGE_RECEIPT if changed else Signal.CHARGE_REPLAY)
+    return held
 
 
 def identity(source: str, ref: str) -> str:
@@ -29,8 +91,25 @@ def identity(source: str, ref: str) -> str:
     return sha256((source + "\0" + ref).encode()).hexdigest()
 
 
-async def reconcile(db: AsyncSession, account: UUID, invocation: UUID, proof: Proof) -> int:
+async def reconcile(
+    db: AsyncSession,
+    account: UUID,
+    invocation: UUID,
+    proof: Proof,
+) -> int:
     """Apply one authenticated cumulative fact or explicit successor. Return held nanodollars."""
+    held, _ = await _apply(db, account, invocation, proof, expected_profile=None)
+    return held
+
+
+async def _apply(
+    db: AsyncSession,
+    account: UUID,
+    invocation: UUID,
+    proof: Proof,
+    *,
+    expected_profile: str | None,
+) -> tuple[int, bool]:
     if (
         proof.scope != str(account)
         or proof.nano is None
@@ -62,6 +141,10 @@ async def reconcile(db: AsyncSession, account: UUID, invocation: UUID, proof: Pr
     turn, person = pair
     entries = await attempts(db, turn)
     entry = next(a for a in entries if a.attempt_ref == proof.attempt)
+    if expected_profile is not None and expected_profile != recovery_reference(
+        entry.policy, entry.route, entry.model, entry.tariff
+    ):
+        raise ValueError("unmatched_attempt")
     prior = await db.scalar(
         select(Movement).where(
             Movement.account_ref == account,
@@ -82,7 +165,7 @@ async def reconcile(db: AsyncSession, account: UUID, invocation: UUID, proof: Pr
             predecessor,
         ):
             raise ValueError("receipt_conflict")
-        return entry.charge
+        return entry.charge, False
     last = await db.scalar(
         select(Movement)
         .where(Movement.attempt_ref == proof.attempt)
@@ -135,4 +218,4 @@ async def reconcile(db: AsyncSession, account: UUID, invocation: UUID, proof: Pr
         entry.outcome = "unknown" if partial else "settled"
     aggregate(turn, entries)
     await db.flush()
-    return held
+    return held, True

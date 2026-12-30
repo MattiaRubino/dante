@@ -10,6 +10,7 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
+from hashlib import sha256
 from uuid import UUID
 
 from .adapters.outbound.model import home
@@ -551,6 +552,24 @@ def _billing_profiles() -> dict[tuple[str, str, str, str], BillingProfile]:
 
 
 _BILLING = _billing_profiles()
+
+
+def recovery_reference(policy: str, route: str, model: str, tariff: str) -> str:
+    """Stable billing identity only. Does not select a model or enable a route."""
+    return sha256(
+        json.dumps([policy, route, model, tariff], separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+_RECOVERY_LIMITS = {recovery_reference(*key): profile.maximum for key, profile in _BILLING.items()}
+
+
+def reads_reservation(reference: str | None, maximum: int) -> bool:
+    return (
+        type(reference) is str
+        and type(maximum) is int
+        and _RECOVERY_LIMITS.get(reference) == maximum
+    )
 
 
 def historical_profile(policy: str, route: str, model: str, tariff: str) -> BillingProfile | None:

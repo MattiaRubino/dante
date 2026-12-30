@@ -15,6 +15,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.modules.intelligence import home_gateway
 from dante.modules.intelligence.application.exposure import Balance
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Context,
@@ -59,6 +60,7 @@ class Debit(NamedTuple):
     invocation: UUID | None
     ordinal: int
     binding: str
+    profile: str | None
     maximum: int
     state: str
     amount: Balance
@@ -69,7 +71,7 @@ class Debit(NamedTuple):
         if self == prior:
             return True
         if (
-            self[:7] != prior[:7]
+            self[:8] != prior[:8]
             or self.chain[: len(prior.chain)] != prior.chain
             or prior.attempt is None
         ):
@@ -86,7 +88,7 @@ class Inventory:
 
     @property
     def digest(self) -> str:
-        value = sha256(b"home-charges:v1:usd_nano")
+        value = sha256(b"home-charges:v2:usd_nano")
         value.update(bytes([self.busy]))
         for row in self.debits:
             value.update(
@@ -124,6 +126,7 @@ class Report:
     pending: tuple[UUID, ...]
     disputed: tuple[UUID, ...]
     aligned: bool
+    unreadable: tuple[UUID, ...]
 
 
 async def _control(db: AsyncSession) -> Control:
@@ -189,6 +192,7 @@ def _debit(account: UUID, a: Attempt, chain: tuple[str, ...], last: Movement | N
         a.invocation_ref,
         a.ordinal,
         binding,
+        home_gateway.recovery_reference(a.policy, a.route, a.model, a.tariff),
         a.reserved,
         state,
         amount or Balance(exposed=max(a.reserved, a.charge)),
@@ -281,6 +285,7 @@ async def inventory(db: AsyncSession) -> Inventory:
                             None,
                             0,
                             _digest(account, turn, legacy, maximum),
+                            None,
                             maximum,
                             state,
                             amount,
@@ -333,11 +338,11 @@ def _compare(copy: Inventory, final: Inventory) -> Report:
             raise RecoveryError("divergent_history")
     attempts: set[UUID] = set()
     invocations: set[UUID] = set()
-    missing, pending, disputed = [], [], []
+    missing, pending, disputed, unreadable = [], [], [], []
     total = Balance()
     for key, d in current.items():
         if d.attempt is None:
-            if d.invocation is not None or d.ordinal != 0 or d.chain:
+            if d.invocation is not None or d.ordinal != 0 or d.chain or d.profile is not None:
                 raise RecoveryError("divergent_history")
         else:
             if (
@@ -352,6 +357,10 @@ def _compare(copy: Inventory, final: Inventory) -> Report:
                 )
             ):
                 raise RecoveryError("divergent_history")
+            # Evaluate the attested inventory against this reader, including
+            # attempts absent from the copy and already paid by a late proof.
+            if not home_gateway.reads_reservation(d.profile, d.maximum):
+                unreadable.append(d.attempt)
             attempts.add(d.attempt)
             invocations.add(d.invocation)
         ref = d.attempt or d.turn
@@ -362,7 +371,9 @@ def _compare(copy: Inventory, final: Inventory) -> Report:
         if d.disputed:
             disputed.append(ref)
         total += d.amount
-    return Report(total, tuple(missing), tuple(pending), tuple(disputed), copy == final)
+    return Report(
+        total, tuple(missing), tuple(pending), tuple(disputed), copy == final, tuple(unreadable)
+    )
 
 
 async def reconcile_copy(
@@ -394,6 +405,7 @@ async def reconcile_copy(
         or final.busy
         or report.disputed
         or report.pending
+        or report.unreadable
         or report.balance.reserved
     ):
         raise RecoveryError("not_reconciled")

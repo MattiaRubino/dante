@@ -1,6 +1,8 @@
 """One local consumer for a private watch. The check itself is the durable due item."""
 
 from collections import Counter
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID, uuid7
@@ -147,20 +149,89 @@ async def reserve(db: AsyncSession, w: Watch, s: Signal, live: Ceiling | None = 
     return Decision(result, winner)
 
 
+@asynccontextmanager
+async def _admission(
+    db: AsyncSession, authority: Authority, f: Fence, watch: UUID
+) -> AsyncIterator[Watch]:
+    epoch = await guard(db, f)
+    await lock_owner(db, f.owner)
+    w = await root(db, f.owner, watch)
+    at = await authorized(db, authority, f, epoch)
+    if w.epoch != f.epoch or at >= w.deadline:
+        raise WorkError("stale_mandate")
+    yield w
+    if await authorized(db, authority, f, epoch) >= w.deadline:
+        raise WorkError("stale_mandate")
+
+
 async def consume(
     db: AsyncSession, authority: Authority, f: Fence, s: Signal, *, live: Ceiling
 ) -> Decision:
     """For an authorized local continuation only. Never accept model/transport identifiers."""
-    epoch = await guard(db, f)
-    await lock_owner(db, f.owner)
-    w = await root(db, f.owner, s.watch)
-    at = await authorized(db, authority, f, epoch)
-    if w.epoch != f.epoch or at >= w.deadline:
-        raise WorkError("stale_mandate")
-    decision = await reserve(db, w, s, live)
-    if await authorized(db, authority, f, epoch) >= w.deadline:
-        raise WorkError("stale_mandate")
-    return decision
+    async with _admission(db, authority, f, s.watch) as w:
+        return await reserve(db, w, s, live)
+
+
+@dataclass(frozen=True, slots=True)
+class Cursor:
+    """Owner position in one immutable, already authorized candidate sequence."""
+
+    watch: UUID
+    revision: int
+    position: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Page:
+    decisions: tuple[Decision, ...]
+    following: Cursor | None
+    scan_closed: bool
+
+
+async def consume_page(
+    db: AsyncSession,
+    authority: Authority,
+    f: Fence,
+    cursor: Cursor,
+    candidate: Callable[[int], Signal | None],
+    *,
+    page_size: int,
+    live: Ceiling,
+) -> Page:
+    """Bounded local enumeration under the same root lock as a single continuation.
+
+    The owner supplies a pure indexed reader, without I/O, and advances the
+    cursor only after commit. Replay is by durable cause, never by position.
+    """
+    if any(type(n) is not int or not 0 < n < 2**63 for n in (cursor.revision, page_size)) or (
+        type(cursor.position) is not int or not 0 <= cursor.position < 2**63
+    ):
+        raise WorkError("invalid_position")
+    async with _admission(db, authority, f, cursor.watch) as w:
+        if w.revision != cursor.revision or w.state != "ACTIVE":
+            raise WorkError("stale_mandate")
+        decisions: list[Decision] = []
+        index = cursor.position
+        # Always bound duplicate deliveries as well. Do not fetch a lookahead
+        # item to determine whether there would have been one more candidate.
+        for _ in range(min(page_size, w.exam_limit)):
+            if w.exams >= w.exam_limit:
+                break
+            if index >= 2**63 - 1:
+                raise WorkError("invalid_position")
+            signal = candidate(index)
+            if signal is None:
+                return Page(tuple(decisions), None, False)
+            if signal.revision != cursor.revision:
+                raise WorkError("stale_mandate")
+            decisions.append(await reserve(db, w, signal, live))
+            index += 1
+        closed = w.exams >= w.exam_limit
+        return Page(
+            tuple(decisions),
+            None if closed else Cursor(cursor.watch, cursor.revision, index),
+            closed,
+        )
 
 
 # The native grid is a continuation, never an optional child rule.

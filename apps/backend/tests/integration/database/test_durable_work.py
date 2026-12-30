@@ -1482,3 +1482,159 @@ async def test_worker_process_loss_after_publication_keeps_one_card(scene: Scena
         assert await lookup(db, issuer, s.fence.owner, key) == initial
         assert (await db.scalars(select(Publication.card_ref))).all() == [initial.card]
         assert await db.scalar(select(Watch.units)) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("adopted", [True, False])
+async def test_retired_chat_blocks_first_admission_but_preserves_adopted_control(
+    scene: Scenario, adopted: bool
+) -> None:
+    from dante.modules.chat.contracts import ChatChange
+    from dante.modules.chat.history import change
+    from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+    from dante.platform.database.mappings.watches import WatchCommandRow as Command
+
+    s = scene
+    key = await s.envelope()
+    previous = await s.submit(key) if adopted else None
+    async with s.factory.begin() as db:
+        await change(
+            db,
+            s.fence.owner.account,
+            ChatChange(id=s.chat, action="delete", revision=1, turn=s.origin.turn),
+        )
+    if previous:
+        assert await s.submit(key) == previous
+        stop = Control(previous.watch, 1)
+        assert (await s.submit(await s.envelope(stop), stop)).current == "STOPPED"
+        assert (await s.submit(key)).current == "STOPPED"
+    else:
+        with pytest.raises(WorkError, match="missing"):
+            await s.submit(key)
+        with pytest.raises(WorkError, match="missing"):
+            await s.envelope()
+    s.origin = replace(s.origin, clause=uuid7())
+    with pytest.raises(WorkError, match="missing"):
+        await s.envelope()
+    async with s.factory.begin() as db:
+        row = await db.get(Turn, s.origin.turn)
+        assert row
+        assert (row.question, row.answer, row.status) == ("", None, "deleted")
+        assert await db.scalar(select(func.count()).select_from(Command)) == (2 if adopted else 1)
+        assert await db.scalar(select(func.count()).select_from(Watch)) == int(adopted)
+        assert await db.scalar(select(func.count()).select_from(Check)) == int(adopted)
+        assert await db.scalar(select(func.count()).select_from(Publication)) == 0
+
+
+@pytest.mark.asyncio
+async def test_candidate_cursor_stops_before_materializing_the_next_signal(scene: Scenario) -> None:
+    from dante.modules.watches.queue import Cursor, consume_page
+    from dante.platform.database.mappings.watches import WatchConsumptionRow as Consumption
+
+    s = scene
+    receipt = await s.submit(await s.envelope())
+    cursor = Cursor(receipt.watch, 1)
+    live = Ceiling(3, 8)
+    first = Signal(receipt.watch, uuid7(), 1, 2, 1)
+    values = [first, first, replace(first, cause=uuid7())]
+    values.extend(replace(first, slot=3 + i % 4, cause=uuid7()) for i in range(SPEC.exams - 3))
+    visits: list[int] = []
+
+    def at(index: int) -> Signal:
+        visits.append(index)
+        return values[index]  # no sentinel: reading past the exact quota fails
+
+    async with s.factory.begin() as db:
+        initial = await consume_page(db, s, s.fence, cursor, at, page_size=2, live=live)
+        assert initial.following == replace(cursor, position=2)
+        assert not initial.scan_closed
+        assert initial.decisions[0] == initial.decisions[1]
+        assert initial.decisions[0].result == "RESERVED"
+    assert visits == [0, 1]
+    visits.clear()
+    with pytest.raises(WorkError, match="cause_conflict"):
+        async with s.factory.begin() as db:
+            await consume_page(
+                db,
+                s,
+                s.fence,
+                cursor,
+                lambda n: values[3] if n == 0 else replace(first, units=2),
+                page_size=2,
+                live=live,
+            )
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Watch.exams)) == 2
+        assert await db.scalar(select(func.count()).select_from(Check)) == 2
+        assert initial.following
+        last = await consume_page(db, s, s.fence, initial.following, at, page_size=100, live=live)
+        assert last.scan_closed
+        assert last.following is None
+        assert last.decisions[0].result == "LINKED"
+        assert last.decisions[0].check == initial.decisions[0].check
+        assert last.decisions[1].result == "RESERVED"
+        assert "LIMIT" in {d.result for d in last.decisions}
+    assert visits == list(range(2, len(values)))
+    async with s.factory.begin() as db:
+        closed = await consume_page(
+            db,
+            s,
+            s.fence,
+            cursor,
+            lambda _: pytest.fail("closed scan read a signal"),
+            page_size=2,
+            live=live,
+        )
+        assert closed.scan_closed
+        assert not closed.decisions
+        assert await consume(db, s, s.fence, first, live=live) == initial.decisions[0]
+        assert (
+            await consume(db, s, s.fence, replace(first, cause=uuid7()), live=live)
+        ).result == "SCAN_CLOSED"
+        assert await db.scalar(select(func.count()).select_from(Consumption)) == SPEC.exams
+        root = await db.get(Watch, (*s.fence.owner.key, receipt.watch))
+        assert root
+        assert (root.nodes, root.units, root.exams) == (3, 3, SPEC.exams)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("leading", [0, 1])
+@pytest.mark.parametrize("limiting", ["nodes", "cost"])
+async def test_reversed_competing_slots_commit_only_the_winning_reservation(
+    scene: Scenario, leading: int, limiting: str
+) -> None:
+    from dante.modules.watches.queue import Decision
+    from dante.platform.database.mappings.watches import WatchConsumptionRow as Consumption
+
+    s = scene
+    ref = (await s.submit(await s.envelope())).watch
+    candidates = [Signal(ref, uuid7(), 1, slot, 2) for slot in (2, 3)]
+    live = Ceiling(2, 8) if limiting == "nodes" else Ceiling(8, 3)
+    waiting = asyncio.Event()
+
+    async def contend() -> Decision:
+        async with s.factory.begin() as db:
+            await db.connection()
+            waiting.set()
+            return await consume(db, s, s.fence, candidates[1 - leading], live=live)
+
+    async with s.factory.begin() as db:
+        winner = await consume(db, s, s.fence, candidates[leading], live=live)
+        assert winner.result == "RESERVED"
+        other = asyncio.create_task(contend())
+        async with asyncio.timeout(10):
+            await waiting.wait()
+        assert not other.done()
+    loser = await other
+    assert loser == Decision("LIMIT", None)
+    async with s.factory.begin() as db:
+        assert await consume(db, s, s.fence, candidates[1 - leading], live=Ceiling(8, 8)) == loser
+        assert await consume(db, s, s.fence, candidates[leading], live=live) == winner
+        root = await db.get(Watch, (*s.fence.owner.key, ref))
+        assert root
+        checks = (await db.scalars(select(Check).order_by(Check.slot))).all()
+        assert [v.slot for v in checks] == [1, candidates[leading].slot]
+        assert winner.check == checks[-1].check_ref
+        assert root.nodes == len(checks) == 2
+        assert root.units == sum(c.units for c in checks) == 3
+        assert root.exams == await db.scalar(select(func.count()).select_from(Consumption)) == 3

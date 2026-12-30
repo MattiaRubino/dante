@@ -29,6 +29,8 @@ class Signal(Enum):
     REPLAY = ("admission", "replay")
     CONTINUE = ("admission", "continuation")
     UNRESOLVED = ("admission", "unresolved")
+    CHARGE_RECEIPT = ("receipt", "charge_reconciled")
+    CHARGE_REPLAY = ("receipt", "charge_replayed")
     CHANGE_RECEIPT = ("receipt", "timeline_changed")
     STALE = ("dispatch", "denied")
     UNDISPATCHED = ("dispatch", "not_sent")

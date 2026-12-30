@@ -633,6 +633,26 @@ async def test_lost_response_and_observed_state_do_not_prove_authorship_or_allow
     assert not outcome.resolved
     p.s.at = unknown.attempt.deduplicate_until
     assert await synchronize(p.hub) == ()
+    # Expire the remote cursor too. The next baseline has no historical
+    # version chain from which an echo or independent cause could be derived.
+    p.fetch = lambda pos: Page(position=pos, status="expired")
+    assert await synchronize(p.hub, force=True) == ()
+    with p.s.admin() as db:
+        history = db.execute(
+            """SELECT payload->'view', payload->'seen' FROM dante.connector_record
+               WHERE account_ref=%s AND kind='MIRROR'""",
+            (p.s.fence.owner.account,),
+        ).fetchone()
+        assert history == (None, [])
+    fresh = opaque.model_copy(update={"previous": None, "revision": uuid7()})
+    p.fetch = lambda pos: Page(position=pos, changes=(fresh,), checkpoint=uuid7())
+    assert await synchronize(replace(p.hub), force=True) == ()
+    assert p.requests[-1].base is None
+    rebuilt = await current(p.hub)
+    assert rebuilt
+    assert rebuilt.items == (fresh,)
+    assert await inspect_effect(p.hub, p.command.ref) == outcome
+    assert await verified_path(p.hub, p.command.ref) is None
     assert not (await inspect_effect(p.hub, p.command.ref)).resolved
     with pytest.raises(WorkError, match="verification_limit"):
         await poll(p.hub, p.command.ref)
@@ -3000,3 +3020,44 @@ async def test_final_release_rechecks_each_live_basis_after_sql(
         await dispatch(original, p.command)
     assert commits == 2
     assert not p.sent
+
+
+@pytest.mark.parametrize("terminal", ["applied", "rejected"])
+async def test_one_creation_three_checks_and_no_inferred_invoice(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch, terminal: str
+) -> None:
+    from dante.modules.chat.charge_recovery import inventory
+    from dante.modules.integrations.effects import create
+
+    p = provider
+    p.extend()
+    p.allow_create = True
+    async with p.s.factory.begin() as db:
+        before = await inventory(db)
+    pending = await create(p.hub, p.creation)
+    assert pending.state == "accepted"
+    assert pending.operation == p.operation
+    calls: list[tuple[UUID, UUID | None]] = []
+
+    async def status(correlation: UUID, operation: UUID | None) -> Proof:
+        calls.append((correlation, operation))
+        if len(calls) < 3:
+            return p.proof().model_copy(update={"result": "accepted", "revision": None})
+        p.reject = terminal == "rejected"
+        return p.proof()
+
+    monkeypatch.setattr(p, "status", status)
+    for count in range(1, 4):
+        hub = replace(p.hub)
+        result = await poll(hub, p.creation.ref)
+        assert result.state == (terminal if count == 3 else "accepted")
+        assert result.operation == p.operation
+        assert result.checks == count
+        assert result == await inspect_effect(replace(hub), p.creation.ref)
+        assert p.sent == [pending.attempt]
+        assert calls == [(pending.attempt.correlation, p.operation)] * count
+        async with p.s.factory.begin() as db:
+            assert (await inventory(db)).debits == before.debits
+    assert await poll(p.hub, p.creation.ref) == result
+    assert len(calls) == 3
+    assert p.sent == [pending.attempt]
