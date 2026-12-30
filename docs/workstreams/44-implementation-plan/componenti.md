@@ -737,6 +737,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 ## 23 · Piani e comandi di dominio · REFACTOR
 
+[Confronto per famiglia](registro.md#letture-comparabili) · G19. `intelligence/application/adaptation_review.py` controlla ogni coppia e distingue le esclusioni. [Indice](registro.md#indice-riconciliazione) · `memory/identity_decisions.py` rilegge mandato, popolazione e indice. `memory/source_identity.py` separa attribuzione ed episodio comune. [Attenzione](registro.md#ripresa-attenzione) · G20/G25/G28. `watches/attention_recovery.py` confronta registri e cursori isolati. `attention_budget.py` condivide l’identità dell’esito. `suggestions.py` raggruppa le riletture. `opportunities.py` distingue gli scarti per riga dai conflitti fra occasioni.
+
 [Provenienza](registro.md#origini-scoperta) · G19/G28. `attention.DiscoveryBasis` verifica le ascendenze. `watches/opportunities.py` confronta le dichiarazioni dopo l’applicazione del metodo e prima dell’arbitraggio. [Recupero](registro.md#ripresa-piano) · G20/G25. `watches/receipts.py` lega l’identità della ricevuta agli intervalli. `watches/recovery.py` controlla la copia isolata delle due famiglie.
 
 [Condizione sul piano](registro.md#piano-condizionale) · G20/G21/G23/G28. `watches/plan_watch.py` espone ammissione, campione, consultazione e stop al solo produttore interno. `T/plan_projection.py` collega la lettura autorizzata del calendario al problema sia per questo servizio sia per `C/plan_calendar.py`. [Schema dedicato](../../database/README.md#private-plan-watches). Nessun cambiamento ai comandi di Home e al controllo di un intervallo.

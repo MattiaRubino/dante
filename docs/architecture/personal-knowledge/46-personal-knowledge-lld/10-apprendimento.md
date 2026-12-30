@@ -44,6 +44,8 @@ Per la direzione binaria contare A e B indipendenti. Con n voti e vantaggio asso
 
 La [revisione interna](../../../workstreams/44-implementation-plan/registro.md#qualifica-personale) fissa famiglia, politica, riferimento, separazione temporale e soglie prima della valutazione. Rendere espliciti casi nascosti e ancora in attesa. Tenere separati i casi ignorati da quelli rifiutati. Escludere la contaminazione tra radici e decisioni. Arrestare separatamente durata, proposte e spareggio se falliscono i rispettivi criteri. Un rapporto favorevole non abilita automaticamente una politica.
 
+Per il [rapporto interno](../../../workstreams/44-implementation-plan/registro.md#letture-comparabili) controllare l’abbinamento della decisione nella coppia di previsioni e il tipo effettivo degli indicatori di veto e automatismo. Per ogni esclusione conteggiare una causa. Tenere separati i cambi di scelta e le correzioni esplicite delle proposte. Per dati ritirati o privi di permesso mantenere solo il conteggio indisponibile.
+
 Separare per tempo di ricezione la storia dall’insieme successivo, senza radici comuni. Riprodurre ciò che era noto alla previsione. Una correzione tardiva può cambiare l’esito valutato e non le informazioni disponibili in anticipo. Usare [adaptation_review](https://github.com/MattiaRubino/dante/blob/e03d12949aaef80755d2a86aa3c13a04ca23af1e/apps/backend/src/dante/modules/intelligence/application/adaptation_review.py#L30-L95) come riferimento per il confronto appaiato. L’accordo osservato con la scelta non dimostra l’effetto causale della posizione.
 
 | Lettura | Misure da riportare insieme | Condizione di arresto |

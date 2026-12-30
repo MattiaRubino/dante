@@ -119,4 +119,6 @@ La scoperta ammette un tema solo con scopo e superficie abilitati. Deduplicare l
 
 Per i criteri di [confronto appaiato e validità temporale](../../personal-knowledge/46-personal-knowledge-lld/10-apprendimento.md) applicare K37–38. La proposta di fascia K36 resta indipendente dall’ordinamento E2.
 
+Nel [confronto per famiglia](../../../workstreams/44-implementation-plan/registro.md#letture-comparabili) verificare il legame con la stessa decisione per ogni coppia prima di aggregare. Due previsioni scambiate possono lasciare invariato l’insieme degli identificativi. Mostrare separatamente le esclusioni osservabili, raggruppando come indisponibili quelle fuori ambito. Non ricavare una motivazione da un’assenza di prove.
+
 Per una futura qualificazione dividere i casi per tempo e per episodio. Le caratteristiche devono essere disponibili alla data della previsione. Confrontare errori assoluti di durata, sottostime, tasso di astensione e copertura per famiglia. Per E2 confrontare con l’ordine neutro sullo stesso insieme, separando correzioni esplicite, omissioni, scelte forzate e posizioni. Su dati prodotti da una politica deterministica senza supporto per altre azioni non dichiarare l'utilità causale di quelle mai presentate. Un incremento di clic non equivale a progresso nell’obiettivo.
