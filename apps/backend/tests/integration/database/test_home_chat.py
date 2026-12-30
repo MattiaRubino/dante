@@ -1613,8 +1613,17 @@ async def test_timeline_proposals_are_bound_to_live_session_branch_and_current_p
         assert "aggiornata" in await send("Confirm", other=True, branch=other_chat, changed=True)
         assert "Meeting" in await send(agenda, other=True, branch=other_chat)
         assert "Meeting" not in await send(agenda)
-        assert "Simulazione" in await send("Simula di spostare Inglese il 2090-03-07 alle 13")
-        assert "Nessuna proposta" in await send("Confermo")
+        # A larger inference allowance cannot turn a simulation into a
+        # pending operation, even with an otherwise valid confirmation.
+        from dante.modules.intelligence import home_gateway
+
+        with monkeypatch.context() as layer:
+            layer.setattr(home, "LIMIT", 10**12)
+            layer.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+            layer.setattr(home, "exchange", lambda *_: pytest.fail("unexpected transport"))
+            assert home_gateway.available()
+            assert "Simulazione" in await send("Simula di spostare Inglese il 2090-03-07 alle 13")
+            assert "Nessuna proposta" in await send("Confermo")
         assert "10:00-10:30" in await send(agenda)
         assert "13:00-13:30" not in await send(agenda)
         actual_free = await send("Quando sono libero 2090-03-07?")

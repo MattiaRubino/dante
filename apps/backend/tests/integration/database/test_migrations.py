@@ -602,7 +602,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve plan watch receipts"):
+    with pytest.raises(RuntimeError, match="Preserve shared budget recovery decisions"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
@@ -630,6 +630,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20261230_239", "Preserve delegation balances and unresolved reservations"),
         ("20261231_240", "Preserve verified observation cursors"),
         ("20270101_241", "Preserve recording origin checks"),
+        ("20270102_242", "Preserve plan watch receipts"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(
@@ -1830,3 +1831,54 @@ def test_preference_upgrade_preserves_independent_dimensions_and_pause_states(
             assert resolve(rows, end, start).values == base
         assert conn.execute("SELECT 1 FROM dante.memory_receipt").fetchone() is None
         assert conn.execute("SELECT 1 FROM dante.memory_support").fetchone() is None
+
+
+def test_charge_quarantine_upgrade_preserves_prior_exposure(
+    provisioned_database: Any, alembic_config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from tests.integration.database.watch_support import owner_scene
+
+    command.upgrade(alembic_config, "20270102_242")
+    db = provisioned_database
+
+    async def prior() -> UUID:
+        async with owner_scene(db, monkeypatch, historical_turn=True) as scene:
+            with scene.admin() as conn:
+                assert conn.execute(
+                    "SELECT to_regclass('dante.chat_budget_control')"
+                ).fetchone() == (None,)
+                conn.execute(
+                    """UPDATE dante.chat_turn SET status='unknown', answer=NULL,
+                    charge=23,reserved=23 WHERE turn_ref=%s""",
+                    (scene.origin.turn,),
+                )
+                conn.execute(
+                    """INSERT INTO dante.chat_attempt
+                    (attempt_ref,turn_ref,invocation_ref,ordinal,policy,strategy,route,model,tariff,reserved,created_at,outcome,charge,finished_at)
+                    VALUES (uuidv7(),%s,uuidv7(),1,'synthetic','test',repeat('a',64),'fixture','units',23,now(),'unknown',23,now())""",
+                    (scene.origin.turn,),
+                )
+            return scene.origin.turn
+
+    turn = asyncio.run(prior())
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(
+        **db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    ) as conn:
+        assert conn.execute(
+            """SELECT t.charge,a.charge,a.outcome FROM dante.chat_turn t
+            JOIN dante.chat_attempt a USING (turn_ref) WHERE turn_ref=%s""",
+            (turn,),
+        ).fetchall() == [(23, 23, "unknown")]
+        assert conn.execute("SELECT * FROM dante.chat_budget_control").fetchall() == [
+            ("HOME", 0, None, False, None)
+        ]
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute("UPDATE dante.chat_budget_control SET generation=1")
+        conn.execute("SET LOCAL ROLE dante_runtime")
+        assert conn.execute("SELECT isolated FROM dante.chat_budget_control").fetchone() == (False,)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+            conn.execute("UPDATE dante.chat_budget_control SET isolated=false")

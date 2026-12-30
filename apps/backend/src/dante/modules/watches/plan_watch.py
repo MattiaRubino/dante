@@ -7,7 +7,7 @@ enabled here. All planning happens after releasing the PostgreSQL locks.
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from time import monotonic
 from typing import Literal
@@ -148,7 +148,7 @@ class _Snapshot:
     until: datetime
 
 
-def _check(read: Reader, f: Fence, ref: UUID, at: datetime) -> Sample:
+def _check(read: Reader, f: Fence, ref: UUID, at: datetime, *, committed: bool = False) -> Sample:
     item = read(f, ref)
     if (
         type(item) is not Sample
@@ -160,6 +160,10 @@ def _check(read: Reader, f: Fence, ref: UUID, at: datetime) -> Sample:
         or at >= item.until
     ):
         raise WorkError("unavailable")
+    # Once admitted, compare the same execution evidence on every read.
+    # A change in the right to create *another* watch is immaterial.
+    if committed and item.profile.admit is not False:
+        return replace(item, profile=replace(item.profile, admit=False))
     return item
 
 
@@ -187,7 +191,7 @@ async def _final(db: AsyncSession, policy: Policy, read: Reader, snap: _Snapshot
     if (
         at >= snap.until
         or policy.current(f.owner, f.epoch) != f
-        or _check(read, f, ref, at) != snap.sample
+        or _check(read, f, ref, at, committed=snap.position > 0) != snap.sample
     ):
         raise WorkError("stale_sample")
 
@@ -237,7 +241,7 @@ def _capacity(profile: Profile, terms: Terms, at: datetime, until: datetime) -> 
     # a dedicated watch budget, independent of the interval-watch service.
     count = _position(at, terms.deadline - timedelta(microseconds=1), terms.cadence)
     return (
-        profile.ready
+        profile.can_fulfill
         and terms.cadence == profile.cadence_minutes * 60
         and 1 <= count <= profile.capacity
         and terms.deadline <= until
@@ -293,7 +297,9 @@ async def admit(
                 if result.status != "impossible":
                     return Answer("unknown")
                 at = await authority.now(db)
-                if not _capacity(profile, terms, at, min(epoch.ends_at, f.valid_until)):
+                if profile.admit is not True or not _capacity(
+                    profile, terms, at, min(epoch.ends_at, f.valid_until)
+                ):
                     return Answer("unavailable")
                 if confirm is None:
                     return Answer("confirm", offer=key)
@@ -371,7 +377,7 @@ async def sample(
                     return Answer("waiting")
             elif position != source.position or row.position != source.position:
                 return Answer("unknown")
-            item = _check(read, f, ref, at)
+            item = _check(read, f, ref, at, committed=True)
             terms = item.terms
             profile = item.profile
             if (
@@ -439,7 +445,7 @@ async def consult(panel: Panel, ref: UUID, read: Reader) -> Answer:
         _match(row, f, at)
         if row.state != "PUBLISHED":
             return Answer(_status(row, at))
-        item = _check(read, f, ref, at)
+        item = _check(read, f, ref, at, committed=True)
         terms = item.terms
         if (
             not item.profile.can_show_card

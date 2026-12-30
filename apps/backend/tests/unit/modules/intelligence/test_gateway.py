@@ -14,8 +14,9 @@ import pytest
 from dante.modules.intelligence import home_gateway as gw
 from dante.modules.intelligence.adapters.outbound.model import home, provider_http
 from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, Message
+from dante.modules.intelligence.application.attempts import Tariff
 from dante.modules.intelligence.application.dispatch import Task
-from dante.modules.intelligence.application.interpretation_profiles import Profile
+from dante.modules.intelligence.application.interpretation_profiles import HOME_PROFILES, Profile
 from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
     ProviderUsageState,
@@ -44,7 +45,7 @@ def test_duplicate_wire_fields_fail_before_normalization(monkeypatch: pytest.Mon
         asyncio.run(home.dispatch(packet))
 
 
-@pytest.mark.parametrize("extra", ["schema", "tool", "oversize", "orphan"])
+@pytest.mark.parametrize("extra", ["schema", "tool", "oversize", "orphan", "cache"])
 def test_final_wire_cannot_change_after_authorization(
     monkeypatch: pytest.MonkeyPatch, extra: str
 ) -> None:
@@ -57,7 +58,9 @@ def test_final_wire_cannot_change_after_authorization(
     before = home.wire_size(packet)
     assert before < home.INPUT
     altered = dict(original)
-    if extra == "tool":
+    if extra == "cache":
+        altered["prompt_cache_retention"] = "24h"
+    elif extra == "tool":
         altered["tools"] = [{"type": "function", "name": "read"}]
     elif extra == "orphan":
         altered["input"] = [
@@ -123,6 +126,7 @@ def test_interpreter_validates_the_actual_envelope_against_approved_controls(
         {"input": [{"role": "user", "content": "à\n[activitY]"}]},
         {"instructions": "x" + route.instructions[1:]},
         {"store": 0},
+        {"prompt_cache_retention": "24h"},
         {"max_output_tokens": float(home.OUTPUT)},
         {"model": "another"},
         {"truncation": "auto"},
@@ -368,3 +372,56 @@ def test_mixed_tool_output_cannot_trigger_repair(kind: str, partial: bool) -> No
     assert response.finish == "refused"
     assert not response.text
     assert response.usage.total_tokens == 15
+
+
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_profile_terms_cannot_outlive_a_changed_price_or_context(
+    monkeypatch: pytest.MonkeyPatch,
+    language: str,
+) -> None:
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    profiles = tuple((kind, gw.interpretation(kind, language)) for kind in HOME_PROFILES)
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", ",".join(p.digest for _, p in profiles))
+    scope = gw.mandate(uuid7(), language, datetime.now(UTC) + timedelta(minutes=1))
+    policy = gw.policy_for("?", language, False)
+    plan = gw.select(scope, policy, Task.DIALOGUE, "?", ())
+    assert plan
+    assert all(gw.qualified(kind, language) == p for kind, p in profiles)
+    assert plan.resolve(plan.first)
+    rate = home.rate
+    for field in (
+        "version",
+        "cached_usd",
+        "write_usd",
+        "input_usd",
+        "output_usd",
+        "INPUT",
+        "OUTPUT",
+    ):
+        with monkeypatch.context() as layer:
+            if field in {"INPUT", "OUTPUT"}:
+                layer.setattr(home, field, getattr(home, field) + 1)
+            else:
+
+                def changed(model: str, name: str = field) -> Tariff:
+                    original = rate(model)
+                    value = getattr(original, name)
+                    return replace(
+                        original,
+                        **{
+                            name: value + "-changed"
+                            if name == "version"
+                            else value + Decimal("0.000001")
+                        },
+                    )
+
+                layer.setattr(home, "rate", changed)
+            assert all(gw.qualified(kind, language) is None for kind, _ in profiles), field
+            assert plan.resolve(plan.first) is None, field
+            assert gw.select(scope, policy, Task.DIALOGUE, "?", ()) is None, field
+            for _, p in profiles:
+                # The original receipt stays interpretable without a new dispatch.
+                historical = gw.historical_profile(p.policy, p.digest, p.model, p.tariff.version)
+                assert historical
+                assert historical.tariff == p.tariff

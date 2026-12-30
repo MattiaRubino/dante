@@ -279,3 +279,83 @@ async def test_incompatible_source_stale_clock_and_inconsistent_receipt(source: 
     async with s.factory.begin() as session:
         with pytest.raises(WorkError, match="invalid_plan_history"):
             await recovery.read_isolated(session, s.fence.owner, s.fence.epoch)
+
+
+@pytest.mark.parametrize("when", ["before", "during", "stop"])
+async def test_existing_plan_keeps_covered_followup_when_new_work_is_disabled(
+    source: Source, monkeypatch: pytest.MonkeyPatch, when: str
+) -> None:
+    from dante.modules.intelligence.adapters.outbound.model import home
+
+    s = source.scene
+    confirmation = await source.activate()
+    monkeypatch.setattr(home, "LIMIT", 0)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    original = source.item
+    restricted = replace(original.profile, admit=False)
+    source.item = replace(original, profile=restricted)
+    other = request(s, 3, 41, 7)
+    blocked = Source(s, replace(other, profile=replace(other.profile, admit=False)))
+    assert (await plans.admit(blocked.panel, blocked.ref, blocked.read)).state == "unavailable"
+    assert (
+        await plans.admit(source.panel, source.ref, source.read, confirm=confirmation)
+    ).state == "active"
+    if when == "stop":
+        assert (await plans.stop(source.panel, source.ref)).state == "stopped"
+        s.at += 15 * MIN
+        assert (await source.tick()).state == "stopped"
+        return
+    s.at += 15 * MIN
+    for invalid in (
+        replace(restricted, capacity=4),
+        replace(restricted, check=False),
+        replace(restricted, revoked=True),
+        replace(restricted, source="REMOVED"),
+        replace(restricted, publish=False),
+        replace(restricted, cadence_minutes=10),
+    ):
+        source.item = replace(original, closures=(), profile=invalid)
+        with pytest.raises(WorkError, match="not_permitted"):
+            await source.tick()
+    source.item = replace(
+        original, closures=(), profile=original.profile if when == "during" else restricted
+    )
+    reads = 0
+
+    def current(fence: Fence, ref: UUID) -> plans.Sample | None:
+        nonlocal reads
+        reads += 1
+        if reads == 2:
+            source.item = replace(source.item, profile=restricted)
+        return source.read(fence, ref)
+
+    receipt = await plans.sample(s.factory, source, s.fence, source.ref, current)
+    assert receipt.state == "published"
+    assert receipt.receipt
+    assert (await plans.consult(source.panel, source.ref, source.read)).receipt == receipt.receipt
+    assert (await source.tick()).receipt is None
+    with s.admin() as db:
+        assert db.execute("SELECT position,state FROM dante.plan_watch").fetchall() == [
+            (1, "PUBLISHED")
+        ]
+        assert db.execute("SELECT count(*) FROM dante.chat_attempt").fetchone() == (0,)
+
+
+async def test_incompatible_worker_cannot_consume_existing_plan_position(source: Source) -> None:
+    s = source.scene
+    await source.activate()
+    s.at += 15 * MIN
+    source.item = replace(source.item, closures=())
+
+    def forbidden(fence: Fence, ref: UUID) -> plans.Sample | None:
+        raise AssertionError("an incompatible worker cannot read the source")
+
+    incompatible = replace(s.fence, version=s.fence.version + 1)
+    with pytest.raises(WorkError, match="stale_generation"):
+        await plans.sample(s.factory, source, incompatible, source.ref, forbidden)
+    with s.admin() as db:
+        assert db.execute("SELECT position,state FROM dante.plan_watch").fetchall() == [
+            (0, "ACTIVE")
+        ]
+    assert (await source.tick()).state == "published"
+    assert (await source.tick()).receipt is None

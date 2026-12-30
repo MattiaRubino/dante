@@ -9,6 +9,7 @@ import pytest
 from dante.modules.intelligence import home_gateway as gw
 from dante.modules.intelligence.application.automation import CLOSED, Budget, Cause, History, Rules
 from dante.modules.intelligence.application.capacity import (
+    Admission,
     Capacity,
     Connections,
     Demand,
@@ -164,3 +165,48 @@ def test_automation_cannot_consume_calls_from_a_denied_branch_or_duplicate_root(
         check(branch, replace(demand, attempt=uuid7()), book)
     assert book.balance(cost).total == profile.maximum
     assert capacity.release(demand, confirmed=True)
+
+
+def test_admission_distinguishes_permanent_limits_and_releases_only_confirmed_resources() -> None:
+    from itertools import permutations
+
+    capacity = Capacity(10, 2, 1, 4, 2, 100, 210, 32)
+    a = Demand(uuid7(), uuid7(), TIMING, 1, 100, 10)
+    b = replace(a, attempt=uuid7(), owner=uuid7(), children=3, memory=12)
+    c = replace(b, attempt=uuid7(), children=0, tokens=10, memory=10)
+    stop = replace(c, attempt=uuid7(), control=True, tokens=0, memory=0)
+    for order in permutations((a, b, c, stop)):
+        pool = Slots(capacity)
+        for demand in (a, b, c, stop):
+            assert pool.admit(demand, NOW) is Admission.ACQUIRED
+            assert pool.admit(demand, NOW) is Admission.DUPLICATE
+        for oversized in (replace(a, children=7), replace(a, tokens=101), replace(a, memory=33)):
+            assert pool.admit(replace(oversized, attempt=uuid7()), NOW) is Admission.TOO_LARGE
+        extra = replace(a, attempt=uuid7())
+        assert pool.admit(extra, END) is Admission.EXPIRED
+        assert pool.admit(extra, NOW) is Admission.BUSY
+        assert not pool.release(a, confirmed=False)
+        assert not pool.release(replace(a, memory=0), confirmed=True)
+        assert pool.admit(extra, NOW) is Admission.BUSY
+        assert pool.admit(replace(stop, attempt=uuid7()), NOW) is Admission.ACQUIRED
+        assert pool.admit(replace(stop, attempt=uuid7()), NOW) is Admission.BUSY
+        for item in order:
+            assert pool.release(item, confirmed=True)
+            assert not pool.release(item, confirmed=True)
+        for demand in (a, b, c, stop):
+            assert pool.admit(replace(demand, attempt=uuid7()), NOW) is Admission.ACQUIRED
+
+
+def test_repeated_hour_cannot_release_another_physical_slot() -> None:
+    from zoneinfo import ZoneInfo
+
+    rome = ZoneInfo("Europe/Rome")
+    early = datetime(2026, 10, 25, 2, 30, tzinfo=rome, fold=0)
+    later = early.replace(fold=1)
+    pool = Slots(Capacity(2, 1, 0, 1, 1, 100, 100, 30))
+    demand = Demand(uuid7(), uuid7(), replace(TIMING, deadline=later), 0, 100, 20)
+    assert pool.acquire(demand, early)
+    assert not pool.release(
+        replace(demand, schedule=replace(TIMING, deadline=early)), confirmed=True
+    )
+    assert pool.release(demand, confirmed=True)

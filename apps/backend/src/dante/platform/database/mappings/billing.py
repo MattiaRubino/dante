@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKeyConstraint,
@@ -69,3 +70,19 @@ class ChatChargeProofRow(Base):
     confirmed: Mapped[int] = mapped_column(BigInteger)
     held: Mapped[int] = mapped_column(BigInteger)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ChatBudgetControlRow(Base):
+    __tablename__ = "chat_budget_control"
+    __table_args__ = (
+        CheckConstraint(
+            "scope = 'HOME' AND ((generation = 0 AND recovery_ref IS NULL AND NOT isolated AND verified IS NULL) OR (generation > 0 AND recovery_ref IS NOT NULL AND ((isolated AND verified IS NULL) OR (NOT isolated AND verified IS NOT NULL AND length(verified) = 64 AND translate(verified, '0123456789abcdef', '') = ''))))",
+            name="state",
+        ),
+    )
+
+    scope: Mapped[str] = mapped_column(Text, primary_key=True)
+    generation: Mapped[int] = mapped_column(BigInteger)
+    recovery_ref: Mapped[UUID | None]
+    isolated: Mapped[bool] = mapped_column(Boolean)
+    verified: Mapped[str | None] = mapped_column(Text)

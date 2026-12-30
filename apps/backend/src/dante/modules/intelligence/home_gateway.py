@@ -124,9 +124,19 @@ def known_policy(value: object) -> str:
     return value if type(value) is str and value in _POLICIES else "unavailable"
 
 
+def _current_envelope() -> bool:
+    # The tokenizer and maximum cost are qualified for one exact context.
+    return (LIMITS.input_bytes, LIMITS.output_tokens) == (home.INPUT, home.OUTPUT)
+
+
 def qualified(profile: HomeProfile, language: str) -> Manifest | None:
     candidate = interpretation(profile, language)
-    if candidate not in _INTERPRETERS or not home.interpretation_enabled(candidate.digest):
+    if (
+        candidate not in _INTERPRETERS
+        or not _current_envelope()
+        or candidate.tariff != home.rate(candidate.model)
+        or not home.interpretation_enabled(candidate.digest)
+    ):
         return None
     return candidate
 
@@ -216,7 +226,7 @@ class Admission:
                 else None
             )
         current = catalogue()
-        if current != _QUALIFIED:
+        if current != _QUALIFIED or not _current_envelope():
             return None
         return next((p for p in self.profiles if p.digest == digest and p in current), None)
 
@@ -355,7 +365,7 @@ def select(
     ):
         return None
     profiles = catalogue()
-    if profiles != _QUALIFIED:
+    if profiles != _QUALIFIED or not _current_envelope():
         return None
     if tuple(o.digest for o in policy.options) != tuple(p.digest for p in profiles):
         return None

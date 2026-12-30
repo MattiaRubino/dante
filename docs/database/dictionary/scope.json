@@ -137,21 +137,22 @@
       "AI-DELEGATION",
       "AI-ATTENTION-PROGRESS",
       "AI-RECORDING-ORIGINS",
-      "AI-PLAN-WATCH"
+      "AI-PLAN-WATCH",
+      "AI-CHARGE-RECOVERY"
     ],
     "standalone_entries": {
-      "tables": 279,
+      "tables": 280,
       "views": 5,
       "routines": 284,
-      "total": 568
+      "total": 569
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 586
+      "physical_indexes": 587
     },
     "constraints": {
       "foreign_keys": 496,
-      "check_constraints": 701
+      "check_constraints": 702
     }
   },
   "technical_foundation": {

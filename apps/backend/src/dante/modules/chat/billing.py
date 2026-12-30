@@ -54,6 +54,7 @@ async def reconcile(db: AsyncSession, account: UUID, invocation: UUID, proof: Pr
                 Turn.status != "running",
             )
             .with_for_update(of=(Conversation, Turn))
+            .execution_options(populate_existing=True)
         )
     ).one_or_none()
     if not pair:

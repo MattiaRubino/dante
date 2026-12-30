@@ -75,11 +75,13 @@ class Profile:
 
     @property
     def ready(self) -> bool:
+        return self.admit is True and self.can_fulfill
+
+    @property
+    def can_fulfill(self) -> bool:
+        """A covered mandate needs live controls and resources, not new issuance."""
         return (
-            all(
-                x is True
-                for x in (self.controls, self.admit, self.check, self.publish, self.expose)
-            )
+            all(x is True for x in (self.controls, self.check, self.publish, self.expose))
             and self.revoked is False
             and self.source == "AVAILABLE"
             and type(self.cadence_minutes) is int

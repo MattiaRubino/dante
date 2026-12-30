@@ -1,0 +1,195 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.chat_budget_control",
+    "type": "table",
+    "schema": "dante",
+    "name": "chat_budget_control",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Single authority to suspend shared Home expenditure across restart and recovery without blocking settlement.",
+  "classification": {
+    "persistence_role": "chat_budget_control",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/22-risorse.md",
+      "docs/architecture/ai/43-low-level-design/24-recupero.md",
+      "docs/architecture/ai/43-low-level-design/riapertura.md"
+    ],
+    "domain_concepts": [
+      "Authority",
+      "Evidence",
+      "Provenance"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-CHARGE-RECOVERY",
+    "alembic_revision": "20270103_243",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.billing",
+      "symbol": "ChatBudgetControlRow"
+    },
+    "runtime_acl_stage": "AI-CHARGE-RECOVERY"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "scope",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Single shared Home spending scope.",
+        "semantic_type": null,
+        "value_contract": "Shared Home budget, one active owner or one isolated recovery generation."
+      },
+      {
+        "name": "generation",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Local quarantine generation, advanced under the shared budget lock.",
+        "semantic_type": null,
+        "value_contract": "Shared Home budget, one active owner or one isolated recovery generation."
+      },
+      {
+        "name": "recovery_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Opaque operator recovery identity. A backup alone does not establish a new authority.",
+        "semantic_type": null,
+        "value_contract": "Shared Home budget, one active owner or one isolated recovery generation."
+      },
+      {
+        "name": "isolated",
+        "postgres_type": "boolean",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Suspend new reservations and transmissions while reconciliation is pending.",
+        "semantic_type": null,
+        "value_contract": "Shared Home budget, one active owner or one isolated recovery generation."
+      },
+      {
+        "name": "verified",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Digest of the exact inventory accepted by the independent recovery authority.",
+        "semantic_type": null,
+        "value_contract": "Shared Home budget, one active owner or one isolated recovery generation."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_chat_budget_control",
+      "columns": [
+        "scope"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_chat_budget_control_state",
+        "expression_contract": "scope = 'HOME' AND ((generation = 0 AND recovery_ref IS NULL AND NOT isolated AND verified IS NULL) OR (generation > 0 AND recovery_ref IS NOT NULL AND ((isolated AND verified IS NULL) OR (NOT isolated AND verified IS NOT NULL AND length(verified) = 64 AND translate(verified, '0123456789abcdef', '') = ''))))",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_chat_budget_control",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "scope"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "One control per shared scope.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Single authority to suspend shared Home expenditure across restart and recovery without blocking settlement.",
+    "chronology": "A new quarantine supersedes earlier release evidence. No automatic release on restart.",
+    "immutability_policy": "Only the database owner may change the control. Runtime is read-only."
+  },
+  "lifecycle": {
+    "retention": "Preserve the current control across restarts. Store independent attestations outside the restore domain.",
+    "redaction": "No message, user identity, provider credential or request body.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Missing control denies paid work."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Test quarantine, restart, balance mismatch, replay, independent attestation and denial of runtime mutation."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_charge_recovery.py"
+    ],
+    "staged_evidence": []
+  }
+}

@@ -2906,3 +2906,56 @@ async def test_hidden_card_never_rearms_a_watch_after_a_deadline_change(
     assert (visible.card.opened is not None) == opened
     assert await access.panel.unread() == int(not opened)
     assert await counts(home) == (1, 1, 1)
+
+
+@pytest.mark.parametrize("after", ["covered", "stop", "unavailable"])
+async def test_credit_loss_after_confirmation_preserves_only_the_covered_work(
+    home: Scenario, monkeypatch: pytest.MonkeyPatch, after: str
+) -> None:
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.adapters.outbound.model import home as model
+    from dante.platform.database.mappings.chat import ChatAttemptRow
+
+    s = home
+    access = Access(s)
+    panel = access.panel
+    middle = await prepare(s)
+    monkeypatch.setattr(model, "LIMIT", 10**12)
+    async with s.factory.begin() as db:
+        initial = await lock_roots(db, s.ctx.self_person_ref)
+    q, clause = await offer(s)
+    assert await counts(s) == (0, 0, 0)
+    accepted = await panel.confirm(q, clause)
+    assert accepted.original == "ACCEPTED"
+
+    def offline() -> str:
+        raise OSError("optional provider unavailable")
+
+    monkeypatch.setattr(model, "LIMIT", 0)
+    monkeypatch.setattr(model, "credential", offline)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    assert not home_gateway.available()
+    access.settings = replace(ENABLED, admit=False, check=after != "unavailable")
+    async with s.factory.begin() as db:
+        history = await outcome(db, s.ctx.principal.account_ref, q, authority=access)
+        part = history.parts[1]
+        assert isinstance(part, WatchPart)
+        assert part.admission == "ACCEPTED"
+        assert await lock_roots(db, s.ctx.self_person_ref) == initial
+        assert await db.scalar(select(func.count()).select_from(ChatAttemptRow)) == 0
+    existing = await panel.read(accepted.watch)
+    assert existing.impaired == (after == "unavailable")
+    if after == "covered":
+        await open_slot(s, middle)
+        s.at += 15 * MIN
+        worker = await Worker.start(s.factory, access, s.fence)
+        assert await worker.run_once(MIN, access.calendar) == "PUBLISHED"
+        assert await worker.run_once(MIN, access.calendar) is None
+        assert (await panel.read(accepted.watch)).state == "PUBLISHED"
+        assert await counts(s) == (1, 1, 1)
+    else:
+        stopped = await panel.control(uuid7(), Control(accepted.watch, accepted.revision))
+        assert stopped.current == "STOPPED"
+        assert await counts(s) == (1, 0, 0)
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(func.count()).select_from(ChatAttemptRow)) == 0

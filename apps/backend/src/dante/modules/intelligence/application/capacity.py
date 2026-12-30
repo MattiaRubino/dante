@@ -6,6 +6,7 @@ coordinator remains a prerequisite for autonomous or distributed execution.
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from threading import RLock
 from uuid import UUID
 
@@ -69,10 +70,12 @@ class Schedule:
 
     def __post_init__(self) -> None:
         if (
-            self.deadline.utcoffset() is None
+            type(self.inclusive) is not bool
+            or self.deadline.utcoffset() is None
             or min(self.work, self.closing, self.margin) < timedelta()
         ):
             raise ValueError("invalid_timing")
+        object.__setattr__(self, "deadline", self.deadline.astimezone(UTC))
 
     def slack(self, now: datetime, expected_wait: timedelta = timedelta()) -> timedelta:
         if now.utcoffset() is None or expected_wait < timedelta():
@@ -145,46 +148,84 @@ class Demand:
         count(self.children)
         count(self.memory)
         count(self.tokens)
-        if self.control and (self.tokens or self.memory or self.children):
+        if type(self.control) is not bool or (
+            self.control and (self.tokens or self.memory or self.children)
+        ):
             raise ValueError("not_control_work")
 
 
+class Admission(StrEnum):
+    ACQUIRED = "acquired"
+    DUPLICATE = "duplicate"
+    EXPIRED = "expired"
+    TOO_LARGE = "too_large"
+    BUSY = "busy"
+
+
 class Slots:
-    """Atomic local group admission. Expiry never proves physical release."""
+    """Atomic process admission. Only confirmed physical release frees a slot."""
 
     def __init__(self, capacity: Capacity) -> None:
         self.capacity = capacity
         self._active: dict[UUID, Demand] = {}
+        self._owners: dict[UUID, int] = {}
+        self._controls = self._connections = self._tokens = self._memory = 0
         self._lock = RLock()
 
     def acquire(self, demand: Demand, now: datetime) -> bool:
+        return self.admit(demand, now) is Admission.ACQUIRED
+
+    def admit(self, demand: Demand, now: datetime) -> Admission:
+        """Only BUSY is a candidate for another cycle with the same limits."""
         with self._lock:
-            if demand.attempt in self._active or not demand.schedule.useful(now):
-                return False
+            if demand.attempt in self._active:
+                return Admission.DUPLICATE
+            if not demand.schedule.useful(now):
+                return Admission.EXPIRED
             c = self.capacity
             if demand.control:
-                if sum(d.control for d in self._active.values()) >= c.controls:
-                    return False
+                if self._controls >= c.controls:
+                    return Admission.BUSY
+                self._controls += 1
             else:
-                work = [d for d in self._active.values() if not d.control]
+                available = c.connections - c.controls - c.occupied_elsewhere
+                required = 1 + demand.children
                 if (
-                    len(work) >= c.in_flight
-                    or sum(d.owner == demand.owner for d in work) >= c.per_owner
-                    or sum(1 + d.children for d in work) + 1 + demand.children
-                    > c.connections - c.controls - c.occupied_elsewhere
+                    required > available
                     or demand.tokens > c.sequence_tokens
-                    or sum(d.tokens for d in work) + demand.tokens > c.total_tokens
-                    or sum(d.memory for d in work) + demand.memory > c.memory
+                    or demand.memory > c.memory
                 ):
-                    return False
+                    return Admission.TOO_LARGE
+                owned = self._owners.get(demand.owner, 0)
+                if (
+                    len(self._active) - self._controls >= c.in_flight
+                    or owned >= c.per_owner
+                    or self._connections + required > available
+                    or self._tokens + demand.tokens > c.total_tokens
+                    or self._memory + demand.memory > c.memory
+                ):
+                    return Admission.BUSY
+                self._owners[demand.owner] = owned + 1
+                self._connections += required
+                self._tokens += demand.tokens
+                self._memory += demand.memory
             self._active[demand.attempt] = demand
-            return True
+            return Admission.ACQUIRED
 
     def release(self, demand: Demand, *, confirmed: bool) -> bool:
         with self._lock:
             if confirmed is not True or self._active.get(demand.attempt) != demand:
                 return False
             del self._active[demand.attempt]
+            if demand.control:
+                self._controls -= 1
+            else:
+                self._owners[demand.owner] -= 1
+                if not self._owners[demand.owner]:
+                    del self._owners[demand.owner]
+                self._connections -= 1 + demand.children
+                self._tokens -= demand.tokens
+                self._memory -= demand.memory
             return True
 
 

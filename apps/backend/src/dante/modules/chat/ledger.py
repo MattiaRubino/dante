@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from time import monotonic_ns
 from typing import TYPE_CHECKING
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -33,6 +34,7 @@ from dante.modules.intelligence.contracts.model_access import (
     ProviderInvocationRequest,
 )
 from dante.platform.database.mappings.auth import AccountRow, AuthSessionRow
+from dante.platform.database.mappings.billing import ChatBudgetControlRow as Control
 from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
@@ -171,8 +173,15 @@ async def lock_budget(db: AsyncSession) -> None:
 
 
 async def affordable(db: AsyncSession, extra: int) -> bool:
-    total = await db.scalar(select(func.sum(Turn.charge)))
-    return (total or 0) + extra <= gateway.allowance()
+    # All callers hold lock_budget, also used to isolate the project. A missing
+    # row denies admission even on an empty copy, in the same round trip.
+    total = select(func.coalesce(func.sum(Turn.charge), 0)).scalar_subquery()
+    held = await db.scalar(
+        select(total)
+        .select_from(Control)
+        .where(Control.scope == "HOME", Control.isolated.is_(False))
+    )
+    return held is not None and held + extra <= gateway.allowance()
 
 
 async def locked_turn(db: AsyncSession, job: Job) -> tuple[Conversation, Turn]:
@@ -195,7 +204,10 @@ async def locked_turn(db: AsyncSession, job: Job) -> tuple[Conversation, Turn]:
 async def attempts(db: AsyncSession, row: Turn) -> list[Attempt]:
     return list(
         await db.scalars(
-            select(Attempt).where(Attempt.turn_ref == row.turn_ref).order_by(Attempt.ordinal)
+            select(Attempt)
+            .where(Attempt.turn_ref == row.turn_ref)
+            .order_by(Attempt.ordinal)
+            .execution_options(populate_existing=True)
         )
     )
 
@@ -520,7 +532,7 @@ class Ledger:
                 )
 
 
-async def recover(db: AsyncSession, owner: UUID | None = None) -> None:
+async def recover(db: AsyncSession, owner: UUID | None = None) -> int:
     """No replay. An interrupted, unclaimed request never consumed provider credit."""
     now = datetime.now(UTC)
     stale = now - timedelta(seconds=90)
@@ -554,7 +566,7 @@ async def recover(db: AsyncSession, owner: UUID | None = None) -> None:
         )
     ).all()
     if not batch:
-        return
+        return 0
     # Dispatch and settlement take the same turn lock. Read only the
     # billing fields for those turns, never prompts or answer bodies.
     grouped: dict[UUID, list[Attempt]] = {row.turn_ref: [] for _, row in batch}
@@ -593,17 +605,55 @@ async def recover(db: AsyncSession, owner: UUID | None = None) -> None:
             )
             row.finished_at = now
             c.revision += 1
+    return len(batch)
+
+
+@dataclass(slots=True)
+class SweepCounts:
+    """Process-local aggregate observations only. Never identify an owner or a turn."""
+
+    probes: int = 0
+    contended: int = 0
+    scans: int = 0
+    rows: int = 0
+    failures: int = 0
+    elapsed_ns: int = 0
+
+
+SWEEP_COUNTS = SweepCounts()
+
+
+async def recovery_sweep(factory: Factory, counts: SweepCounts) -> None:
+    """Elect one overlapping scanner per database without holding an idle connection."""
+    counts.probes += 1
+    started = monotonic_ns()
+    try:
+        async with factory.begin() as db:
+            if await db.scalar(text("SELECT pg_try_advisory_xact_lock(126581, 204)")) is not True:
+                counts.contended += 1
+                return
+            size = await recover(db)
+        counts.scans += 1
+        counts.rows += size
+    except SQLAlchemyError:
+        counts.failures += 1
+        raise
+    finally:
+        counts.elapsed_ns += monotonic_ns() - started
 
 
 @asynccontextmanager
-async def recovery_worker(factory: Factory) -> AsyncIterator[None]:
+async def recovery_worker(
+    factory: Factory, *, counts: SweepCounts | None = None
+) -> AsyncIterator[None]:
     """Bounded, multi-worker-safe sweep independent of user traffic."""
+
+    observations = counts if counts is not None else SWEEP_COUNTS
 
     async def sweep() -> None:
         while True:
             try:
-                async with factory.begin() as db:
-                    await recover(db)
+                await recovery_sweep(factory, observations)
             except SQLAlchemyError:
                 # DB diagnostics can contain user identifiers or SQL parameters.
                 logging.getLogger(__name__).warning("chat.recovery_failed")
