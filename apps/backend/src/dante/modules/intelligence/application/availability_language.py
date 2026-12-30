@@ -158,10 +158,14 @@ REQUEST_PREFIX = (
     r"(?:(?:(?:(?:mi )?(?:puoi|potresti)|riesci a|riusciresti a)(?: per favore)?"
     r"|(?:can|could|would) you(?: please)?|please|per favore) )?"
 )
-SPOKEN_REQUEST = (
-    rf"(?<!\w)(?P<ask>{REQUEST_PREFIX}(?:trova(?:mi)?|cerca(?:mi)?|(?:find|look for)(?: me)?)"
+_FIND = (
+    rf"{REQUEST_PREFIX}(?:trova(?:mi)?|cerca(?:mi)?|(?:find|look for)(?: me)?)"
     r"|mi (?:trovi|cerchi)"
     r"|(?:(?:mi )?(?:puoi|potresti)|riesci a|riusciresti a)(?: per favore)? (?:trovare|cercare|trovarmi|cercarmi)"
+)
+SLOT_REQUEST = rf"(?<!\w)(?P<ask>{_FIND}|ritagliami|fit me in for)"
+SPOKEN_REQUEST = (
+    rf"(?<!\w)(?P<ask>{_FIND}"
     r"|(?:can|could|would) you (?:please )?(?:check|see) (?:if|whether)"
     r"|(?:puoi|potresti|riesci a) (?:verificare|controllare) se)"
 )
@@ -178,11 +182,39 @@ _FIT = re.compile(
     re.I,
 )
 _TIME_AMOUNT = re.compile(rf"(?<!\w)(?:{_AMOUNT})(?!\w)", re.I)
+PLAIN_LENGTH = rf"(?P<duration>{_AMOUNT})"
+WEEK = (
+    r"(?P<week>(?:in |durante )?(?:questa settimana|(?:la )?prossima settimana|(?:la )?settimana prossima)"
+    r"|(?:during )?(?:this|next) week)"
+)
+_SLOT_VERB = re.compile(rf"{SLOT_REQUEST}(?!\w)", re.I)
+_WEEK_HINT = re.compile(rf"(?<!\w){WEEK}(?!\w)", re.I)
+_SEARCH_LINK = rf"[, ]+(?:(?:{WEEK}|oggi|domani|today|tomorrow)[, ]+)?"
+_SEARCH_AMOUNT = re.compile(rf"{_SEARCH_LINK}{_AMOUNT}(?!\w| (?:of|di)\b)", re.I)
+_AMOUNT_SEARCH = re.compile(rf"(?<!\w){_AMOUNT}{_SEARCH_LINK}{SLOT_REQUEST}(?!\w)", re.I)
+
+
+def _asks_for_time(text: str) -> bool:
+    # The duration must be the object of the search, not an attribute
+    # of another object. This guard never grants a calendar read.
+    found = False
+    for verb in _SLOT_VERB.finditer(text):
+        found = True
+        if _SEARCH_AMOUNT.match(text, verb.end()):
+            return True
+    return found and bool(_AMOUNT_SEARCH.search(text))
+
+
+def slot_hint(text: str) -> bool:
+    """Route candidates locally. Only a complete clause may authorize a read."""
+    return bool(_SLOT_VERB.search(text) and (_WEEK_HINT.search(text) or has_window(text)))
 
 
 def indirect_request(direct: list[str]) -> bool:
     # A generic modal and an amount (e.g. cooking time) are not a request
     # for availability. Only explicit scheduling verbs can bind a bare amount.
+    if any(_asks_for_time(text) for text in direct):
+        return True
     fit = any(_FIT.search(text) for text in direct)
     if not fit and not any(_INDIRECT.search(text) for text in direct):
         return False

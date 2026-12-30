@@ -2339,6 +2339,11 @@ def test_partial_availability_never_grants_a_read_or_raw_fallback(text: str) -> 
     "text",
     [
         "Find free software for video editing",
+        "Find me a recipe I can make in 45 minutes",
+        "Trovami un film di novanta minuti da vedere questa settimana",
+        "Find me three hours of jazz music",
+        "Trovami un documentario di due ore",
+        "Find me a train that takes two hours tomorrow",
         "Could I learn calligraphy in 10 minutes?",
         "Could I bake a cake in 30 minutes at 180 degrees?",
         "Avrei una domanda su un film di 95 minuti del 1997.",
@@ -3973,3 +3978,99 @@ def test_fronted_modifiers_keep_the_named_or_referenced_subject_and_source(
                 changed = raw.replace(title, title + " " + problem, 1)
                 assert not build(source(changed)), changed
                 assert not ActivityClaim.from_source(source(changed))
+
+
+@pytest.mark.parametrize(
+    ("locale", "ask", "length", "minutes", "period", "next_week"),
+    [
+        ("it", "Trovami", "due ore", 120, "questa settimana", False),
+        ("it", "Ritagliami", "un'ora e mezza", 90, "durante questa settimana", False),
+        ("en", "Fit me in for", "three quarters of an hour", 45, "during next week", True),
+        ("en", "Could you find me", "an hour and a quarter", 75, "this week", False),
+        ("it", "Mi cerchi", "trentatré minuti liberi", 33, "la prossima settimana", True),
+        ("en", "Look for", "forty-seven consecutive minutes", 47, "next week", True),
+        ("it", "Puoi cercarmi", "un buco di mezz\u2019ora", 30, "settimana prossima", True),
+        ("en", "Find", "a free slot of 1h23m", 83, "this week", False),
+    ],
+)
+def test_whole_week_slot_keeps_requested_length_and_local_week(
+    locale: str, ask: str, length: str, minutes: int, period: str, next_week: bool
+) -> None:
+    from itertools import permutations
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.chat.ask import parse_ask
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.intelligence.application.turn_policy import home_plan
+
+    for parts in permutations((ask, length, period)):
+        for zone in ("Pacific/Kiritimati", "America/Los_Angeles", "Europe/Rome"):
+            now = datetime(2026, 12, 27, 16, 23, 12, tzinfo=UTC)
+            turn = replace(intake(", ".join(parts) + "?"), accepted=now, locale=locale, zone=zone)
+            assert (
+                home_plan(turn, lambda q, d: parse_ask(q, d, None), quoted=False).route
+                == "availability"
+            )
+            assert build(turn) is None
+            assert not partition(turn, Scope()).intent
+            decision = partition(turn, SCOPE)
+            assert decision.part("watch") is None
+            intent = decision.intent
+            assert intent, turn.text
+            assert intent.duration_minutes == minutes
+            assert intent.conditional_request is None
+            local = ZoneInfo(zone)
+            monday = datetime(2026, 12, 28, tzinfo=local)
+            if zone == "Pacific/Kiritimati":
+                monday += timedelta(days=7)
+            assert intent.window_start == (
+                monday if next_week else now.replace(second=0) + timedelta(minutes=1)
+            )
+            assert intent.window_end == monday + timedelta(days=7 if next_week else 0)
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("Trovami domani 1 ora e 37 minuti dalle 11 alle 15", 97),
+        ("Tomorrow from 9 am to 3 pm find me ninety-three minutes", 93),
+        ("Tra le 13 e le 16, mi trovi domani tre quarti d\u2019ora?", 45),
+        ("Find tomorrow from nine am to eleven am half an hour", 30),
+    ],
+)
+def test_plain_duration_in_a_complete_slot_query_keeps_its_unit(source: str, expected: int) -> None:
+    from dante.modules.intelligence.application.turn_policy import home_plan
+
+    turn = intake(source)
+    decision = partition(turn, SCOPE)
+    assert decision.intent
+    assert decision.intent.duration_minutes == expected
+    assert decision.intent.conditional_request is None
+    assert home_plan(turn, lambda *_: None, quoted=False).route == "availability"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "Trovami due ore questa settimana se non piove.",
+        "Could you find me an hour next week on Wednesday?",
+        "Questa settimana trovami due ore in totale per raggiungere il mio obiettivo",
+        "Find 82 minutes this week. Only after lunch.",
+        "Look for three hours this week, in separate slots",
+        "Trovami 27 minuti la prossima settimana e avvisami se si libera qualcosa",
+        "Trovami 15 minuti questa settimana. Sposta l\u2019appuntamento.",
+        "Could you find me 32 minutes this week? If not, let me know.",
+        "Find me 47 minutes this week from 4 pm to 6 pm",
+        "Trovami un\u2019ora e venti minuti questa settimana solo se è libero Marco",
+        "Trovami un\u2019ora questa settimana e anche la prossima settimana",
+        "This week find me 35m",
+        "Next week find me 1 hour and 60 minutes",
+    ],
+)
+def test_unresolved_slot_qualifiers_never_authorize_an_unqualified_search(source: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    turn = intake(source)
+    assert not partition(turn, SCOPE).intent
+    assert not build(turn)
+    assert restricted(turn)

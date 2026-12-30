@@ -16,6 +16,7 @@ from dante.platform.time import (
 )
 
 from . import availability_language, change_intent, timeline_intent, week_intent
+from .duration_language import explicit_minutes
 from .interpretation import Anchor, Candidate, ProposalError
 from .interpretation_profiles import Profile
 from .preference_language import ADDITIVE
@@ -38,6 +39,7 @@ class ResolvedIntent:
     window_end: datetime
     duration_minutes: int
     conditional_request: Monitoring | None
+    future_slot: bool = False
     schema_version: int = field(default=1, init=False)
     question: str = field(default="continuous_availability", init=False)
     calendar_scope: str = field(default="own_dante_calendar", init=False)
@@ -156,21 +158,42 @@ _MISSING = tuple(
     )
 )
 _MISSING_QUESTION = (availability_language.INTERROGATIVE, *_MISSING)
+# Explicit requests to find time imply one continuous slot. Never add a
+# synthetic continuity anchor to the masked interpretation contract.
+_FIND = re.compile(rf"{availability_language.SLOT_REQUEST}(?=$|[, ])", re.I)
+_PLAIN = re.compile(rf"{availability_language.PLAIN_LENGTH}(?=$|[, ])", re.I)
+_TIMED_SEARCH = (
+    _FIND,
+    re.compile(rf"{_DAY}(?=$|[, ])", re.I),
+    *(re.compile(rf"{p}(?=$|[, ])", re.I) for p in availability_language.WINDOWS),
+    _PLAIN,
+)
+_WEEK_SEARCH = (
+    _FIND,
+    re.compile(rf"{availability_language.WEEK}(?=$|[, ])", re.I),
+    *(re.compile(rf"{p}(?=$|[, ])", re.I) for p in availability_language.LENGTHS),
+    _PLAIN,
+)
 _DELIMITER = re.compile(r"(?:, *| +)")
 _QUERY_HINT = re.compile(rf"\b{_ASK}\b", re.I)
 
 
 def _query(
-    text: str, ref: str, start: int, *, blocks: tuple[re.Pattern[str], ...] = _BLOCKS
+    text: str,
+    ref: str,
+    start: int,
+    *,
+    blocks: tuple[re.Pattern[str], ...] = _BLOCKS,
+    weekly: bool = False,
 ) -> dict[str, Anchor] | None:
-    """Consume four complete blocks, retaining original spans and paired endpoints.
+    """Consume complete blocks, retaining original spans and paired endpoints.
 
     There is no ordering assumption between blocks. Within a block no
     endpoint or qualifier may be detached from its governing phrase.
     """
     parts: dict[str, Anchor] = {}
     offset = 0
-    for index in range(4):
+    for index in range(3 if weekly else 4):
         if index:
             separator = _DELIMITER.match(text, offset)
             if not separator:
@@ -183,10 +206,14 @@ def _query(
             if "duration" in pattern.groupindex:
                 # A word-shaped constituent still needs an exact quantity.
                 # Otherwise "ho minuti" must reach the missing-duration rule.
-                try:
-                    availability_language.minutes(match["duration"], match["continuous"])
-                except ValueError:
-                    continue
+                if "continuous" not in pattern.groupindex:
+                    if explicit_minutes(match["duration"]) is None:
+                        continue
+                else:
+                    try:
+                        availability_language.minutes(match["duration"], match["continuous"])
+                    except ValueError:
+                        continue
             break
         else:
             return None
@@ -195,7 +222,10 @@ def _query(
             return None
         parts.update((a.role, a) for a in anchors)
         offset = match.end()
-    if offset != len(text) or not {"ask", "day", "window_start", "window_end"} <= parts.keys():
+    required = (
+        {"ask", "week", "duration"} if weekly else {"ask", "day", "window_start", "window_end"}
+    )
+    if offset != len(text) or not required <= parts.keys():
         return None
     return parts
 
@@ -416,6 +446,26 @@ def calendar_clauses(
                 pos += 1
 
 
+def minute_ceiling(value: datetime) -> datetime:
+    """Choose a representable future slot in elapsed time, including UTC offset changes."""
+    instant = value.astimezone(UTC)
+    base = instant.replace(second=0, microsecond=0)
+    return base + timedelta(minutes=1) if base < instant else base
+
+
+def _week_bounds(day: datetime, zone: str, week: str) -> tuple[datetime, datetime]:
+    following = "next" in week.lower() or "prossima" in week.lower()
+    monday = day.date() + timedelta(days=7 - day.weekday())
+    start = (
+        resolve_local_time(datetime.combine(monday, time.min), zone)
+        if following
+        else minute_ceiling(day)
+    )
+    stop = monday + timedelta(days=7) if following else monday
+    end = resolve_local_time(datetime.combine(stop, time.min), zone)
+    return start.astimezone(ZoneInfo(zone)), end.astimezone(ZoneInfo(zone))
+
+
 def _availability(
     t: Intake, scope: Scope, candidate: Candidate | None, *, replies: tuple[Intake, ...] = ()
 ) -> Decision:
@@ -434,6 +484,10 @@ def _availability(
     for ref, start, text, guard in calendar_clauses(t, _AVAILABILITY_GUARDS):
         if not guard:
             parts_here = _query(text, ref, start)
+            if not parts_here and candidate is None and availability_language.slot_hint(text):
+                parts_here = _query(text, ref, start, blocks=_WEEK_SEARCH, weekly=True) or _query(
+                    text, ref, start, blocks=_TIMED_SEARCH
+                )
             if not parts_here and candidate is None:
                 question = any(s.ref == ref and s.text.rstrip().endswith("?") for s in t.segments)
                 parts_here = _query(
@@ -467,7 +521,10 @@ def _availability(
         return _single(t, "availability", State.NEEDS_INPUT, "query")
     _check(candidate, expected, recoverable=frozenset({"forbid_move"}))
     day = t.accepted.astimezone(ZoneInfo(t.zone))
-    if query["day"].lower() in {"domani", "tomorrow"}:
+    search = "duration" in query and ("week" in query or "continuous" not in query)
+    if search and wrefs:
+        return _single(t, "availability", State.NEEDS_INPUT, "scope")
+    if query.get("day", "").lower() in {"domani", "tomorrow"}:
         day += timedelta(days=1)
     # Resolve relative dates on the original turn. Carry independent revisions
     # into the new graph, whose clock and access are those of the final reply.
@@ -478,7 +535,7 @@ def _availability(
         qrefs.append(delta.ref)
         responses.append(answer.text)
     if "duration" in query:
-        duration = availability_language.minutes(query["duration"], query["continuous"])
+        duration = availability_language.minutes(query["duration"], query.get("continuous", ""))
     elif not responses:
         return _single(t, "availability", State.NEEDS_INPUT, "duration")
     else:
@@ -487,10 +544,13 @@ def _availability(
             return _single(t, "availability", State.NEEDS_INPUT, "scope")
         duration = amount
     try:
-        left, right = availability_language.window_clocks(
-            query["window_start"], query["window_end"]
-        )
-        begin, end = _window_times(left, right, day, t.zone, responses)
+        if "week" in query:
+            begin, end = _week_bounds(day, t.zone, query["week"])
+        else:
+            left, right = availability_language.window_clocks(
+                query["window_start"], query["window_end"]
+            )
+            begin, end = _window_times(left, right, day, t.zone, responses)
         elapsed = end.astimezone(UTC) - begin.astimezone(UTC)
         if replies and begin.astimezone(UTC) < t.accepted.astimezone(UTC):
             return _single(t, "availability", State.NEEDS_INPUT, "interval")
@@ -502,7 +562,7 @@ def _availability(
         return _single(t, "availability", State.NEEDS_INPUT, "missing_time")
     except AmbiguousLocalTimeError:
         return _single(t, "availability", State.NEEDS_INPUT, "repeated_time")
-    except ValueError:
+    except ValueError, OverflowError:
         return _single(t, "availability", State.NEEDS_INPUT, "interval")
     if responses:
         # Only the deadline may still need an answer. Preserve its own source
@@ -579,7 +639,11 @@ def _availability(
         )
     if responses:
         return _single(t, "availability", State.NEEDS_INPUT, "scope")
-    intent = ResolvedIntent(t.zone, begin, end, duration, monitor) if scope.own_calendar else None
+    intent = (
+        ResolvedIntent(t.zone, begin, end, duration, monitor, future_slot=search)
+        if scope.own_calendar
+        else None
+    )
     return Decision(
         ClauseGraph(t, tuple(parts), tuple(links)),
         intent,
@@ -983,6 +1047,15 @@ def home_plan[T](
         # This routing hint carries no authority. The owner resolves the read
         # again with its authenticated scope, never an execution grant.
         return NativePlan(partition(turn, Scope()).graph)
+    if availability_language.slot_hint(text):
+        decision = partition(turn, Scope())
+        if decision.graph.parts[0].reason in {
+            "access",
+            "duration_exceeds_window",
+            "missing_time",
+            "repeated_time",
+        }:
+            return NativePlan(decision.graph)
     if availability_language.has_window(text) and any(
         _MISSING[-1].search(segment.text.rstrip(".?!; ")) for segment in turn.segments
     ):

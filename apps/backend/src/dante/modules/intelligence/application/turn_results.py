@@ -27,7 +27,7 @@ from ..contracts.references import NativeRefBinding, ReferenceBindingRequirement
 from .interpretation import View, prepare_view
 from .interpretation_profiles import Profile
 from .turn_graph import State
-from .turn_policy import Decision, ResolvedIntent
+from .turn_policy import Decision, ResolvedIntent, minute_ceiling
 
 type Result = Literal["WINDOW", "NO_WINDOW", "UNKNOWN", "DENIED"]
 type Admission = Literal[
@@ -267,6 +267,7 @@ def _same_call(expected: Call | None, actual: Call) -> bool:
             or call.revision < 1
             or type(call.query.duration_minutes) is not int
             or call.query.duration_minutes <= 0
+            or type(call.query.future_slot) is not bool
             or call.query.conditional_request is not None
         ):
             return False
@@ -412,7 +413,11 @@ def _reading(ctx: Context, current: Access, matched: Match | None, now: datetime
     start = q.window_start.astimezone(UTC)
     end = q.window_end.astimezone(UTC)
     previous = start
-    left = start
+    floor = max(start, now.astimezone(UTC)) if q.future_slot else start
+    if floor >= end:
+        return unknown
+    left = floor
+    unrepresentable = False
     duration = timedelta(minutes=q.duration_minutes)
     zone = ZoneInfo(q.zone)
     witness = None
@@ -423,10 +428,18 @@ def _reading(ctx: Context, current: Access, matched: Match | None, now: datetime
         if not previous <= x < y <= end:
             return unknown
         if x != previous:
-            left = x
+            left = max(floor, x)
         if witness is None and y - left >= duration:
-            witness = (left.astimezone(zone), (left + duration).astimezone(zone))
+            candidate = minute_ceiling(left) if q.future_slot else left
+            if candidate + duration <= y:
+                witness = (candidate.astimezone(zone), (candidate + duration).astimezone(zone))
+            else:
+                unrepresentable = True
         previous = y
+    # A minute-only response must neither round into busy time nor deny
+    # an exact fit that would require displaying seconds.
+    if unrepresentable and witness is None:
+        return unknown
     return Reading(
         "WINDOW" if witness else "NO_WINDOW",
         r.observed,

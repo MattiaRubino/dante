@@ -638,3 +638,78 @@ def test_delivery_choice_is_independent_of_cadence_and_window(
         partial = present(ctx, access, NOW, missing)
         assert partial
         assert question not in partial.text
+
+
+@pytest.mark.parametrize(("month", "day", "hours"), [(3, 21, 167), (10, 24, 169)])
+def test_weekly_slot_is_elapsed_time_across_both_clock_changes(
+    month: int, day: int, hours: int
+) -> None:
+    when = datetime(2027, month, day, 9, tzinfo=UTC)
+    ctx, access, observation = fixture("Find me two hours next week.", "en", accepted=when)
+    zone = ZoneInfo("Europe/Rome")
+    query = observation.call.query
+    assert query.window_end.astimezone(UTC) - query.window_start.astimezone(UTC) == timedelta(
+        hours=hours
+    )
+    before_change = datetime(2027, month, day + 7, 1, 30, tzinfo=zone).astimezone(UTC)
+    span = (before_change, before_change + timedelta(hours=2))
+    report = replace(observation, free=(span,))
+    (match,) = reconcile((report.call,), (report,))
+    shown = present(ctx, access, when, match)
+    assert shown
+    (reading,) = shown.parts
+    assert isinstance(reading, ReadPart)
+    assert reading.window
+    assert reading.window.start.astimezone(UTC) == span[0]
+    assert reading.window.end.astimezone(UTC) == span[1]
+    assert "+0100" in shown.text
+    assert "+0200" in shown.text
+
+
+def test_weekly_search_drops_elapsed_time_and_never_joins_disjoint_free_ranges() -> None:
+    ctx, access, observation = fixture("Trovami due ore questa settimana")
+    when = NOW + timedelta(minutes=5, seconds=3)
+    after = NOW + timedelta(minutes=6)
+    first_end = NOW + timedelta(hours=2)
+    second = first_end + timedelta(seconds=2)
+    for extra in (0, 1):
+        end = NOW + timedelta(hours=4, minutes=extra)
+        report = replace(
+            observation,
+            observed=when,
+            expires=when + timedelta(minutes=1),
+            free=((NOW, first_end), (second, end)),
+        )
+        (match,) = reconcile((report.call,), (report,))
+        shown = present(ctx, access, when, match)
+        assert shown
+        (reading,) = shown.parts
+        assert isinstance(reading, ReadPart)
+        if extra:
+            assert reading.window
+            assert reading.window.start.astimezone(UTC) == first_end + timedelta(minutes=1)
+            assert reading.window.end.astimezone(UTC) == end
+        else:
+            assert reading.result == "NO_WINDOW"
+    report = replace(report, free=((NOW, end),))
+    (match,) = reconcile((report.call,), (report,))
+    shown = present(ctx, access, when, match)
+    assert shown
+    (reading,) = shown.parts
+    assert isinstance(reading, ReadPart)
+    assert reading.window
+    assert reading.window.start.astimezone(UTC) == after
+
+
+def test_subminute_only_fit_cannot_be_reported_as_impossible_or_start_before_free_time() -> None:
+    ctx, access, observation = fixture("Find me an hour this week.", "en")
+    start = NOW + timedelta(hours=4, seconds=17)
+    end = start + timedelta(hours=1)
+    report = replace(observation, free=((start, end),))
+    (match,) = reconcile((report.call,), (report,))
+    shown = present(ctx, access, NOW, match)
+    assert shown
+    (reading,) = shown.parts
+    assert isinstance(reading, ReadPart)
+    assert reading.result == "UNKNOWN"
+    assert not reading.window

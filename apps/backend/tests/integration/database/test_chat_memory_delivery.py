@@ -4648,3 +4648,123 @@ async def test_committed_dialogue_survives_disconnect_with_one_authorized_dispat
             assert turn.answer == answer
             assert attempt.outcome == "completed"
             assert 0 < attempt.charge == turn.charge <= turn.reserved
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_calendar_search_uses_the_whole_dose_without_a_goal_or_a_watch(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, language: str
+) -> None:
+    from datetime import UTC, timedelta
+    from unittest.mock import AsyncMock
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.chat import availability
+    from dante.modules.chat.contracts import ReadPart
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.application.interpretation_profiles import Profile
+    from dante.modules.temporal.availability import assess as assess_window
+    from dante.modules.watches import authority
+
+    # The watch fixture freezes its own clock. Availability needs the
+    # actual database clock for both the calendar read and publication.
+    monkeypatch.setattr(authority, "now", database_clock)
+    transport = AsyncMock(side_effect=AssertionError("unexpected dispatch"))
+    assess = AsyncMock(wraps=assess_window)
+    monkeypatch.setattr(availability, "assess", assess)
+    monkeypatch.setattr(home, "exchange", transport)
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    route = home_gateway.interpretation(Profile.AVAILABILITY, language)
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", route.digest)
+    it = language == "it"
+    zone = ZoneInfo(scene.ctx.effective_zone_id)
+    async with scene.factory.begin() as db:
+        today = (await database_clock(db)).astimezone(zone).date()
+    monday = today + timedelta(days=7 - today.weekday())
+    async with clients(scene) as (client, other):
+        preview, _ = await exchange_turn(
+            other, message(f"Crea evento Laboratorio il {monday} alle 00:00 per 75 minuti")
+        )
+        await exchange_turn(other, message("Confermo", preview), changed=True)
+        await private_total(scene)
+        before = await profile(other)
+        # With an open week the query must remain a full two hours even if
+        # only a few minutes remain. Never silently roll over into Monday.
+        current = message(
+            "Trovami due ore questa settimana" if it else "Find me two hours this week"
+        ).model_copy(update={"language": language})
+        receipt, response = await exchange_turn(client, current)
+        async with scene.factory.begin() as db:
+            row = await db.get(ChatTurnRow, receipt.turn)
+            assert row
+            assert row.availability_receipt, response
+            reading = availability.Historical.load(row.availability_receipt).reading
+            if (monday - today).days > 1:
+                assert isinstance(reading, ReadPart)
+                assert reading.window
+            if isinstance(reading, ReadPart):
+                assert reading.window
+                assert reading.window.end.astimezone(UTC) - reading.window.start.astimezone(
+                    UTC
+                ) == timedelta(hours=2)
+                assert reading.window.start.astimezone(UTC) >= reading.as_of.astimezone(UTC)
+                assert reading.window.end.astimezone(zone).date() <= monday
+            assert not row.timeline_action
+            assert not row.charge
+        for question, length, weekly in (
+            (
+                "Trovami due ore la prossima settimana" if it else "Next week find me two hours",
+                120,
+                True,
+            ),
+            (
+                "Domani trovami 73 minuti dalle 11 alle 15"
+                if it
+                else "Look for 73 minutes tomorrow from 11 am to 3 pm",
+                73,
+                False,
+            ),
+        ):
+            assess.reset_mock()
+            cmd = message(question).model_copy(update={"language": language})
+            receipt, answer = await exchange_turn(client, cmd)
+            assert await exchange_turn(client, cmd) == (receipt, answer)
+            assess.assert_awaited_once()
+            assert assess.await_args
+            assert assess.await_args.args[2].minutes == length
+            assert "Laboratorio" not in answer
+            async with scene.factory.begin() as db:
+                row = await db.get(ChatTurnRow, receipt.turn)
+                assert row
+                assert not row.timeline_action
+                assert row.charge == 0
+                assert row.availability_receipt, answer
+                detail = availability.Historical.load(row.availability_receipt)
+                assert detail.matches(row.chat_ref, row.turn_ref, cmd.request)
+                assert not detail.offer
+                assert not detail.conditional
+                assert isinstance(detail.reading, ReadPart)
+                slot = detail.reading.window
+                assert slot, (question, answer, detail.reading.result)
+                local = slot.start.astimezone(zone)
+                assert local.date() == (monday if weekly else today + timedelta(days=1))
+                assert (local.hour, local.minute) == ((1, 15) if weekly else (11, 0))
+                assert slot.end.astimezone(UTC) - slot.start.astimezone(UTC) == timedelta(
+                    minutes=length
+                )
+        assess.reset_mock()
+        for source in (
+            "Trovami due ore questa settimana solo se il laboratorio apre"
+            if it
+            else "Find me two hours this week only if the workshop opens",
+            "Trovami venti minuti questa settimana in totale"
+            if it
+            else "Find me twenty minutes this week in separate slots",
+            "Trovami tre ore questa settimana, solo di pomeriggio"
+            if it
+            else "Find me three hours this week, only in the afternoon",
+        ):
+            await exchange_turn(client, message(source).model_copy(update={"language": language}))
+        assess.assert_not_awaited()
+        transport.assert_not_awaited()
+        assert await profile(other) == before
