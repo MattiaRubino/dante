@@ -1,11 +1,19 @@
 """Single HTTP boundary for unary model adapters. No retries, redirects or ambient proxy."""
 
 import asyncio
+import re
 from collections.abc import Mapping
 from typing import Protocol, cast
 
 import httpx2
 from opentelemetry import context
+
+
+def request_reference(value: object) -> str | None:
+    """Optional opaque reference for reconciliation, never a diagnostics label."""
+    if type(value) is str and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", value):
+        return value
+    return None
 
 
 class HttpResponse(Protocol):

@@ -231,3 +231,25 @@ async def test_http_transport_reads_structured_errors_array_without_message_leak
     assert caught.value.kind is GeminiTransportErrorKind.SERVER
     assert caught.value.code == "INTERNAL_BACKEND"
     assert caught.value.request_id == "request-500"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("invalid", [False, True])
+async def test_http_errors_never_relay_free_form_codes_or_decode_exceptions(invalid: bool) -> None:
+    marker = "private request echoed in error"
+    response = _Response(
+        500,
+        {"error": {"status": marker, "code": marker, "reason": marker}},
+        {"x-request-id": marker},
+    )
+    if invalid:
+        response.content = marker.encode()
+    transport = GeminiInteractionsHttpTransport("secret", client=_Client(response))
+    with pytest.raises(GeminiTransportError) as caught:
+        await transport.create(_request(structured=False))
+    error = caught.value
+    assert error.code == ("response_not_json" if invalid else None)
+    assert error.request_id is None
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert marker not in str(error)

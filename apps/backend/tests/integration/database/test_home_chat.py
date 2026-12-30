@@ -4596,6 +4596,36 @@ async def test_home_http_scope_and_telemetry_at_success_refusal_and_failure(
                 assert result.status_code == 200
                 assert result.json() == {"items": [], "more": False}
 
+            # Exercise the actual Home wire path, with an exception that echoes
+            # the full body and header inside the HTTP client.
+            requests: list[bool] = []
+
+            def timeout(request: httpx2.Request) -> httpx2.Response:
+                body = request.content.decode()
+                requests.append(marker in body)
+                raise httpx2.ReadTimeout(body + request.headers["authorization"], request=request)
+
+            with monkeypatch.context() as local:
+                local.setattr(
+                    httpx2, "AsyncHTTPTransport", lambda **_: httpx2.MockTransport(timeout)
+                )
+                local.setattr(home, "credential", lambda: "never-log-test-credential")
+                turn = ChatSend(
+                    id=uuid4(), request=uuid4(), question=f"Spiegami la fotosintesi {marker}"
+                )
+                sent = await client.post("send", json=turn.model_dump(mode="json"))
+                assert sent.status_code == 200
+                assert marker not in sent.text
+                assert requests == [True]
+                async with factory.begin() as db:
+                    saved = await db.get(Turn, UUID(sent.json()["turn"]))
+                    assert saved
+                    assert saved.status == "unknown"
+                    assert saved.answer is None
+                    (remote,) = await attempts(db, saved)
+                    assert remote.outcome == "unknown"
+                    assert remote.charge == remote.reserved > 0
+
             # Even a corrupt local producer must not turn a title into a label.
             from dante.modules.chat.diagnostics import Signal, record
 
@@ -4641,6 +4671,8 @@ async def test_home_http_scope_and_telemetry_at_success_refusal_and_failure(
         assert "internal.unexpected" in output
         for private in (
             marker,
+            "never-log-test-credential",
+            home.SYSTEM,
             str(key),
             str(offer.turn),
             str(owner.self_person_ref),
@@ -5559,3 +5591,338 @@ async def test_optional_transport_failure_leaves_native_reads_live_across_app_re
                             assert entry.charge >= entry.reserved > 0
                     assert sends == [ENDPOINT]
                     assert arrivals == [b"POST /test HTTP/1.1"]
+
+
+@pytest.mark.asyncio
+async def test_route_change_during_claim_never_retargets_the_old_packet(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dataclasses import replace
+
+    from dante.modules.chat.ledger import Ledger
+    from dante.modules.intelligence import home_gateway as gateway
+    from dante.modules.intelligence.contracts.context import ExposureState
+
+    actor = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    original = Ledger._claim
+    workers: list[Ledger] = []
+    calls: list[ChatRequest] = []
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet)
+        return ChatResponse(
+            "Synthetic response",
+            "stop",
+            ProviderUsageEvidence(ProviderUsageState.KNOWN, 20, 5, 25, 2, 0),
+        )
+
+    async def swap(worker: Ledger, request: Any) -> bool:
+        assert await original(worker, request)
+        workers.append(worker)
+        current = gateway.catalogue()
+        changed = tuple(replace(p, validator="other") for p in current)
+        monkeypatch.setattr(gateway, "catalogue", lambda: changed)
+        return True
+
+    monkeypatch.setattr(home, "exchange", exchange)
+    monkeypatch.setattr(Ledger, "_claim", swap)
+    catalogue = gateway.catalogue
+    try:
+        for i, question in enumerate(("Come sono fatte le nuvole?", "Why does ice float?")):
+            async with factory.begin() as db:
+                _, job = await admit(
+                    db, actor, ChatSend(id=uuid4(), request=uuid4(), question=question), 3600
+                )
+                assert job
+            await complete(factory, job)
+            async with factory.begin() as db:
+                saved = await db.get(Turn, job.turn)
+                assert saved
+                (entry,) = await attempts(db, saved)
+                if i == 0:
+                    assert not calls
+                    (worker,) = workers
+                    manifest = worker.manifests[entry.attempt_ref]
+                    assert manifest.exposure_state is ExposureState.NOT_SENT
+                    assert not manifest.exposed_fragment_ids
+                    assert not worker.publishable(entry.attempt_ref)
+                    assert saved.status == "stopped"
+                    assert saved.answer is None
+                    assert entry.outcome == "rejected"
+                    assert saved.charge == entry.charge == 0
+                    monkeypatch.setattr(gateway, "catalogue", catalogue)
+                    monkeypatch.setattr(Ledger, "_claim", original)
+                else:
+                    (packet,) = calls
+                    assert question in packet.messages[-1].content
+                    assert all("nuvole" not in message.content for message in packet.messages)
+                    assert saved.status == entry.outcome == "completed"
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_proved_provider_refusal_is_independent_of_metering_and_late_proof(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.context.service import DanteContextService
+    from dante.modules.chat.balance import compare
+    from dante.modules.chat.billing import reconcile
+    from dante.modules.chat.charge_recovery import inventory
+    from dante.modules.chat.ledger import Ledger
+    from dante.modules.intelligence.application.exposure import Balance, Kind, Proof
+    from dante.modules.intelligence.contracts.context import ExposureState
+    from dante.modules.intelligence.contracts.model_access import ProviderAttemptOutcome
+
+    actor = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    settle = Ledger.settle
+    checked = []
+
+    async def check(worker: Ledger, receipt: Any, outcome: Any) -> None:
+        await settle(worker, receipt, outcome)
+        await settle(worker, receipt, outcome)
+        assert not worker.publishable(receipt.attempt)
+        assert worker.manifests[receipt.attempt].exposure_state is ExposureState.ESTABLISHED
+        checked.append((worker, receipt))
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        return home.parse_response(
+            {
+                "model": packet.model,
+                "service_tier": "default",
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "refusal", "refusal": "private refusal"}],
+                    }
+                ],
+                "usage": usage,
+            },
+            packet.model,
+        )
+
+    monkeypatch.setattr(Ledger, "settle", check)
+    monkeypatch.setattr(home, "exchange", exchange)
+    try:
+        await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
+        for usage in (
+            {
+                "input_tokens": 20,
+                "output_tokens": 5,
+                "total_tokens": 25,
+                "input_tokens_details": {"cached_tokens": 0},
+                "output_tokens_details": {"reasoning_tokens": 2},
+            },
+            None,
+            {"input_tokens": -1},
+        ):
+            async with factory.begin() as db:
+                _, job = await admit(
+                    db,
+                    actor,
+                    ChatSend(id=uuid4(), request=uuid4(), question="Compare alternatives"),
+                    3600,
+                )
+                assert job
+            await complete(factory, job)
+            async with factory.begin() as db:
+                saved = await db.get(Turn, job.turn)
+                assert saved
+                assert saved.status == "refused"
+                assert saved.answer is None
+                (entry,) = await attempts(db, saved)
+                assert entry.outcome == "refused"
+                assert entry.attempt_ref == checked[-1][1].attempt
+                attempt, invocation, held = entry.attempt_ref, entry.invocation_ref, entry.reserved
+                line = {x.turn: x async for x in compare(db)}[job.turn]
+                if usage and "total_tokens" in usage:
+                    assert entry.input_tokens == 20
+                    assert entry.output_tokens == 5
+                    assert line.balance == Balance(confirmed=45000)
+                    assert not line.unresolved
+                    continue
+                assert entry.input_tokens is entry.output_tokens is None
+                assert line.balance == Balance(exposed=held)
+                assert line.unresolved
+                assert held > 0
+                before = next(d for d in (await inventory(db)).debits if d.attempt == attempt)
+            for kind, amount in ((Kind.PARTIAL, 100), (Kind.FINAL, 300)):
+                proof = Proof("owner", str(actor.account_ref), str(uuid7()), attempt, kind, amount)
+                async with factory.begin() as db:
+                    assert await reconcile(db, actor.account_ref, invocation, proof) == (
+                        held if kind == Kind.PARTIAL else amount
+                    )
+                async with factory.begin() as db:
+                    saved = await db.get(Turn, job.turn)
+                    assert saved
+                    assert saved.status == "refused"
+                    assert saved.answer is None
+                    (entry,) = await attempts(db, saved)
+                    assert entry.outcome == "refused"
+                    assert entry.input_tokens is None
+                    line = {x.turn: x async for x in compare(db)}[job.turn]
+                    assert line.unresolved == (kind == Kind.PARTIAL)
+                    assert line.balance == Balance(
+                        confirmed=amount, exposed=(held - amount if kind == Kind.PARTIAL else 0)
+                    )
+                    after = next(d for d in (await inventory(db)).debits if d.attempt == attempt)
+                    assert after.follows(before)
+                    assert after.amount == line.balance
+                    before = after
+        assert len({receipt.attempt for _, receipt in checked}) == 3
+        first, measured = checked[0]
+        await settle(first, measured, ProviderAttemptOutcome.COMPLETED)
+        assert not first.publishable(measured.attempt)
+        async with factory.begin() as db:
+            prior = await db.get(Turn, first.job.turn)
+            assert prior
+            assert prior.status == "refused"
+            assert prior.answer is None
+            (disputed,) = await attempts(db, prior)
+            assert disputed.outcome == "conflict"
+            assert disputed.charge == disputed.reserved
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_loss_cannot_abort_commit_or_mix_wait_with_service(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import logging
+    from queue import Full
+    from typing import override
+
+    from opentelemetry.sdk.metrics import MeterProvider
+    from opentelemetry.sdk.metrics.export import HistogramDataPoint, InMemoryMetricReader
+    from opentelemetry.sdk.trace import SpanLimits, TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ALWAYS_ON
+
+    from dante.modules.chat import diagnostics
+    from dante.modules.chat.ledger import Ledger
+    from dante.platform.observability.metrics import AI_STAGE_TELEMETRY, AIStageTelemetry
+
+    actor = _principal(migrated_database, monkeypatch)
+    reader = InMemoryMetricReader()
+    meters = MeterProvider(metric_readers=[reader])
+    timing = AIStageTelemetry(meters.get_meter("test"))
+    runtime = create_database_runtime(
+        migrated_database.runtime_settings(), session_info={AI_STAGE_TELEMETRY: timing}
+    )
+    factory = runtime.session_factory
+    ticks = [0]
+    original = Ledger._claim
+
+    async def delayed(worker: Ledger, request: Any) -> bool:
+        ticks[0] += 2_500_000_000
+        return bool(await original(worker, request))
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        ticks[0] += 8_000_000
+        return ChatResponse(
+            "Synthetic response",
+            "stop",
+            ProviderUsageEvidence(ProviderUsageState.KNOWN, 20, 5, 25, 2, 0),
+        )
+
+    class Saturated(logging.Handler):
+        @override
+        def emit(self, record: logging.LogRecord) -> None:
+            raise Full("synthetic private cause")
+
+    handler = Saturated()
+    logger = logging.getLogger("dante.modules.chat")
+    initial = logger.level
+    monkeypatch.setattr(diagnostics, "monotonic_ns", lambda: ticks[0])
+    monkeypatch.setattr(Ledger, "_claim", delayed)
+    monkeypatch.setattr(home, "exchange", exchange)
+    logger.setLevel(logging.INFO)
+    logger.addHandler(handler)
+    try:
+        for sampled, limit in ((False, 1), (True, 1), (True, 64)):
+            traces = TracerProvider(
+                sampler=ALWAYS_ON if sampled else ALWAYS_OFF,
+                span_limits=SpanLimits(max_events=limit),
+            )
+            sink = InMemorySpanExporter()
+            traces.add_span_processor(SimpleSpanProcessor(sink))
+            before = diagnostics.diagnostic_losses()
+            try:
+                with traces.get_tracer("test").start_as_current_span("test"):
+                    async with factory.begin() as db:
+                        _, job = await admit(
+                            db,
+                            actor,
+                            ChatSend(
+                                id=uuid4(), request=uuid4(), question="Come sono fatte le nuvole?"
+                            ),
+                            3600,
+                        )
+                        assert job
+                    await complete(factory, job)
+                after = diagnostics.diagnostic_losses()
+                assert after["log"] > before["log"]
+                assert (after["overflow"] > before["overflow"]) == (sampled and limit == 1)
+                async with factory.begin() as db:
+                    saved = await db.get(Turn, job.turn)
+                    assert saved
+                    assert saved.status == "completed"
+                    assert saved.answer == "Synthetic response"
+                    (entry,) = await attempts(db, saved)
+                    assert entry.outcome == "completed"
+                    assert entry.charge == saved.charge > 0
+                    assert entry.input_tokens == 20
+                spans = sink.get_finished_spans()
+                assert bool(spans) == sampled
+                if sampled and limit == 64:
+                    (span,) = spans
+                    assert "synthetic private cause" not in span.to_json()
+                    assert [
+                        dict(e.attributes)
+                        for e in span.events
+                        if e.name == "chat.turn.duration" and e.attributes
+                    ] == [
+                        {"outcome": "acquire", "duration_ms": "le_5000"},
+                        {"outcome": "transport", "duration_ms": "le_10"},
+                    ]
+            finally:
+                traces.shutdown()
+        data = reader.get_metrics_data()
+        assert data
+        (histogram,) = [
+            metric
+            for resource in data.resource_metrics
+            for scope in resource.scope_metrics
+            for metric in scope.metrics
+            if metric.name == "dante.ai.stage.duration"
+        ]
+        assert histogram.unit == "s"
+        stages = set()
+        for point in histogram.data.data_points:
+            assert isinstance(point, HistogramDataPoint)
+            assert point.attributes
+            assert set(point.attributes) == {"stage", "path"}
+            assert point.attributes["path"] == "home"
+            assert not point.exemplars
+            assert point.count == 3
+            stage = point.attributes["stage"]
+            assert isinstance(stage, str)
+            stages.add(stage)
+            assert point.sum == pytest.approx({"acquire": 7.5, "transport": 0.024}[stage])
+        assert stages == {"acquire", "transport"}
+    finally:
+        meters.shutdown()
+        logger.removeHandler(handler)
+        logger.setLevel(initial)
+        await runtime.dispose()

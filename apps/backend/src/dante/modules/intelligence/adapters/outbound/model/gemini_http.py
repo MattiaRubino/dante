@@ -61,14 +61,37 @@ def _error_kind(status_code: int) -> GeminiTransportErrorKind:
     return GeminiTransportErrorKind.UNKNOWN
 
 
+_ERROR_CODES = frozenset(
+    {
+        "CANCELLED",
+        "UNKNOWN",
+        "INVALID_ARGUMENT",
+        "DEADLINE_EXCEEDED",
+        "NOT_FOUND",
+        "ALREADY_EXISTS",
+        "PERMISSION_DENIED",
+        "RESOURCE_EXHAUSTED",
+        "FAILED_PRECONDITION",
+        "ABORTED",
+        "OUT_OF_RANGE",
+        "UNIMPLEMENTED",
+        "INTERNAL",
+        "UNAVAILABLE",
+        "DATA_LOSS",
+        "UNAUTHENTICATED",
+        "INTERNAL_BACKEND",
+    }
+)
+
+
 def _error_code_from_object(value: object) -> str | None:
     if not isinstance(value, dict):
         return None
     for key in ("status", "code", "reason"):
         candidate = value.get(key)
-        if isinstance(candidate, str) and candidate.strip():
+        if type(candidate) is str and candidate in _ERROR_CODES:
             return candidate
-        if isinstance(candidate, int) and not isinstance(candidate, bool):
+        if type(candidate) is int and (0 <= candidate <= 16 or 400 <= candidate <= 599):
             return str(candidate)
     return None
 
@@ -171,63 +194,73 @@ class GeminiInteractionsHttpTransport:
                 json=_request_payload(request),
                 seconds=request.timeout_seconds,
             )
-        except TimeoutError as exc:
-            raise GeminiTransportError(GeminiTransportErrorKind.TIMEOUT) from exc
-        except ConnectionError as exc:
-            raise GeminiTransportError(GeminiTransportErrorKind.CONNECTION) from exc
-
-        request_id = response.headers.get("x-request-id") or response.headers.get(
-            "x-goog-request-id"
-        )
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise GeminiTransportError(
-                GeminiTransportErrorKind.INVALID_RESPONSE,
-                code="response_not_json",
-                request_id=request_id,
-            ) from exc
-
-        if not 200 <= response.status_code < 300:
-            raise GeminiTransportError(
-                _error_kind(response.status_code),
-                code=_provider_error_code(payload),
-                request_id=request_id,
-            )
-        if not isinstance(payload, dict):
-            raise GeminiTransportError(
-                GeminiTransportErrorKind.INVALID_RESPONSE,
-                code="response_root_not_object",
-                request_id=request_id,
-            )
-        document = cast(dict[str, object], payload)
-        try:
-            status = GeminiInteractionStatus(_text(document.get("status"), field="missing_status"))
-        except ValueError as exc:
-            raise GeminiTransportError(
-                GeminiTransportErrorKind.INVALID_RESPONSE,
-                code="unknown_interaction_status",
-                request_id=request_id,
-            ) from exc
-
-        usage_raw = document.get("usage")
-        usage = cast(dict[str, object], usage_raw) if isinstance(usage_raw, dict) else {}
-        return GeminiInteractionsWireResponse(
-            status=status,
-            interaction_id=_optional_text(document.get("id"), field="invalid_interaction_id"),
-            request_id=request_id,
-            output_text=_model_output_text(document),
-            input_tokens=_optional_nonnegative_int(usage.get("total_input_tokens")),
-            output_tokens=_optional_nonnegative_int(usage.get("total_output_tokens")),
-            thought_tokens=_optional_nonnegative_int(usage.get("total_thought_tokens")),
-            cached_tokens=_optional_nonnegative_int(usage.get("total_cached_tokens")),
-            tool_use_tokens=_optional_nonnegative_int(usage.get("total_tool_use_tokens")),
-            total_tokens=_optional_nonnegative_int(usage.get("total_tokens")),
-            model=_optional_text(document.get("model"), field="invalid_model"),
-            service_tier=_optional_text(document.get("service_tier"), field="invalid_service_tier"),
-            error_code=_provider_error_code(document),
-        )
+        except TimeoutError:
+            failure = GeminiTransportErrorKind.TIMEOUT
+        except ConnectionError:
+            failure = GeminiTransportErrorKind.CONNECTION
+        else:
+            return _parse_response(response)
+        raise GeminiTransportError(failure)
 
     async def close(self) -> None:
         if self._owns_client:
             await self._client.aclose()
+
+
+def _parse_response(response: provider_http.HttpResponse) -> GeminiInteractionsWireResponse:
+    request_id = provider_http.request_reference(
+        response.headers.get("x-request-id") or response.headers.get("x-goog-request-id")
+    )
+    try:
+        payload = response.json()
+    except ValueError:
+        pass
+    else:
+        return _parse_document(response.status_code, request_id, payload)
+    raise GeminiTransportError(
+        GeminiTransportErrorKind.INVALID_RESPONSE, code="response_not_json", request_id=request_id
+    )
+
+
+def _parse_document(
+    status_code: int, request_id: str | None, payload: object
+) -> GeminiInteractionsWireResponse:
+    if not 200 <= status_code < 300:
+        raise GeminiTransportError(
+            _error_kind(status_code),
+            code=_provider_error_code(payload),
+            request_id=request_id,
+        )
+    if not isinstance(payload, dict):
+        raise GeminiTransportError(
+            GeminiTransportErrorKind.INVALID_RESPONSE,
+            code="response_root_not_object",
+            request_id=request_id,
+        )
+    document = cast(dict[str, object], payload)
+    raw = _text(document.get("status"), field="missing_status")
+    if raw not in GeminiInteractionStatus:
+        raise GeminiTransportError(
+            GeminiTransportErrorKind.INVALID_RESPONSE,
+            code="unknown_interaction_status",
+            request_id=request_id,
+        )
+    status = GeminiInteractionStatus(raw)
+
+    usage_raw = document.get("usage")
+    usage = cast(dict[str, object], usage_raw) if isinstance(usage_raw, dict) else {}
+    return GeminiInteractionsWireResponse(
+        status=status,
+        interaction_id=_optional_text(document.get("id"), field="invalid_interaction_id"),
+        request_id=request_id,
+        output_text=_model_output_text(document),
+        input_tokens=_optional_nonnegative_int(usage.get("total_input_tokens")),
+        output_tokens=_optional_nonnegative_int(usage.get("total_output_tokens")),
+        thought_tokens=_optional_nonnegative_int(usage.get("total_thought_tokens")),
+        cached_tokens=_optional_nonnegative_int(usage.get("total_cached_tokens")),
+        tool_use_tokens=_optional_nonnegative_int(usage.get("total_tool_use_tokens")),
+        total_tokens=_optional_nonnegative_int(usage.get("total_tokens")),
+        model=_optional_text(document.get("model"), field="invalid_model"),
+        service_tier=_optional_text(document.get("service_tier"), field="invalid_service_tier"),
+        error_code=_provider_error_code(document),
+    )

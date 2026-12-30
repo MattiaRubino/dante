@@ -230,6 +230,34 @@ class DatabaseTelemetry:
         self._readiness_duration.record(duration, attributes)
 
 
+AI_STAGE_TELEMETRY = "dante.ai.stage"
+
+
+class AIStage(Enum):
+    ACQUIRE = "acquire"
+    TRANSPORT = "transport"
+
+
+class AIStageTelemetry:
+    """One bounded series per Home service stage, independent of trace sampling."""
+
+    def __init__(self, meter: Meter) -> None:
+        self.duration = meter.create_histogram(
+            "dante.ai.stage.duration",
+            unit="s",
+            description="Duration of each Home dispatch acquisition or unary model transport.",
+        )
+
+    def record(self, stage: AIStage, elapsed_ns: int) -> None:
+        if type(stage) is not AIStage or type(elapsed_ns) is not int or elapsed_ns < 0:
+            return
+        token = attach(Context())
+        try:
+            self.duration.record(elapsed_ns / 1_000_000_000, {"stage": stage.value, "path": "home"})
+        finally:
+            detach(token)
+
+
 EXPLANATION_TELEMETRY = "dante.personal.explanation"
 
 

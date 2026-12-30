@@ -10,6 +10,7 @@ from openai import AsyncOpenAI
 from openai.types.responses.response import Response
 from openai.types.responses.response_text_config_param import ResponseTextConfigParam
 from openai.types.shared_params.reasoning import Reasoning
+from opentelemetry import context
 
 from dante.modules.intelligence.adapters.outbound.model.openai_responses import (
     OPENAI_TERRA_MODEL,
@@ -20,6 +21,8 @@ from dante.modules.intelligence.adapters.outbound.model.openai_responses import 
     OpenAITransportError,
     OpenAITransportErrorKind,
 )
+
+from .provider_http import request_reference
 
 _OPENAI_SDK_MAX_RETRIES: Final = 0
 _OPENAI_REASONING_EFFORT: Final[Literal["medium"]] = "medium"
@@ -106,7 +109,7 @@ def _failed_response_kind(response: Response) -> tuple[OpenAITransportErrorKind,
         return OpenAITransportErrorKind.SERVER, code
     if code == "rate_limit_exceeded":
         return OpenAITransportErrorKind.RATE_LIMIT, code
-    return OpenAITransportErrorKind.INVALID_REQUEST, code
+    return OpenAITransportErrorKind.INVALID_REQUEST, "provider_request_failed"
 
 
 def _wire_status(response: Response) -> OpenAIResponseStatus:
@@ -118,15 +121,17 @@ def _wire_status(response: Response) -> OpenAIResponseStatus:
         raise OpenAITransportError(
             OpenAITransportErrorKind.CANCELLED,
             code="response_cancelled",
-            request_id=response._request_id,
+            request_id=request_reference(response._request_id),
         )
     if response.status == "failed":
         kind, code = _failed_response_kind(response)
-        raise OpenAITransportError(kind, code=code, request_id=response._request_id)
+        raise OpenAITransportError(
+            kind, code=code, request_id=request_reference(response._request_id)
+        )
     raise OpenAITransportError(
         OpenAITransportErrorKind.INVALID_RESPONSE,
-        code=f"unexpected_response_status:{response.status}",
-        request_id=response._request_id,
+        code="unexpected_response_status",
+        request_id=request_reference(response._request_id),
     )
 
 
@@ -136,7 +141,7 @@ def _wire_response(response: Response) -> OpenAIResponsesWireResponse:
     return OpenAIResponsesWireResponse(
         status=_wire_status(response),
         response_id=response.id,
-        request_id=response._request_id,
+        request_id=request_reference(response._request_id),
         output_text=output_text,
         refusal_reason=_extract_refusal(response),
         input_tokens=usage.input_tokens if usage is not None else None,
@@ -154,9 +159,9 @@ def _transport_error(exc: openai.APIError) -> OpenAITransportError:
         return OpenAITransportError(
             _status_error_kind(exc.status_code),
             code=f"http_{exc.status_code}",
-            request_id=exc.request_id,
+            request_id=request_reference(exc.request_id),
         )
-    return OpenAITransportError(OpenAITransportErrorKind.UNKNOWN, code=type(exc).__name__)
+    return OpenAITransportError(OpenAITransportErrorKind.UNKNOWN, code="sdk_error")
 
 
 class OpenAISDKResponsesTransport(OpenAIResponsesTransport):
@@ -195,6 +200,7 @@ class OpenAISDKResponsesTransport(OpenAIResponsesTransport):
             "effort": _OPENAI_REASONING_EFFORT,
             "context": _OPENAI_REASONING_CONTEXT,
         }
+        token = context.attach(context.Context())
         try:
             if text_config is None:
                 response = await self._client.responses.create(
@@ -228,9 +234,14 @@ class OpenAISDKResponsesTransport(OpenAIResponsesTransport):
                     timeout=request.timeout_seconds,
                 )
         except openai.APIError as exc:
-            raise _transport_error(exc) from exc
-
-        return _wire_response(response)
+            error = _transport_error(exc)
+        else:
+            return _wire_response(response)
+        finally:
+            context.detach(token)
+        # Raise outside the handler. Even suppressed exception contexts may
+        # otherwise retain a request, response or vendor-supplied message.
+        raise error
 
     async def close(self) -> None:
         await self._client.close()

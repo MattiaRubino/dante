@@ -250,7 +250,10 @@ def configure_logging(settings: ObservabilitySettings) -> LoggingRuntime:
         root.addHandler(handler)
 
     logging.getLogger("opentelemetry").setLevel(logging.WARNING)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # SDK debug output may contain serialized prompts, request headers and
+    # exception messages. App debug mode must never implicitly opt into it.
+    for name in ("openai", "openai._base_client", "httpx", "httpx2", "httpcore", "httpcore2"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
     logging.getLogger("uvicorn.access").disabled = True
     logging.getLogger("urllib3").setLevel(logging.WARNING)

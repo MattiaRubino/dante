@@ -20,7 +20,7 @@ from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
-from .ledger import aggregate, attempts, lock_budget
+from .ledger import aggregate, attempts, lock_budget, unmetered_refusal
 
 
 def identity(source: str, ref: str) -> str:
@@ -89,15 +89,22 @@ async def reconcile(db: AsyncSession, account: UUID, invocation: UUID, proof: Pr
         .order_by(Movement.ordinal.desc())
         .limit(1)
     )
+    refused = unmetered_refusal(entry)
     if last:
-        if last.held != entry.charge or entry.outcome not in {"unknown", "settled", "conflict"}:
+        if last.held != entry.charge or (
+            not refused and entry.outcome not in {"unknown", "settled", "conflict"}
+        ):
             raise ValueError("unbalanced_attempt")
         if last.kind == "partial":
             if predecessor or proof.nano < last.confirmed:
                 raise ValueError("receipt_conflict")
         elif predecessor != last.identity:
             raise ValueError("missing_predecessor")
-    elif predecessor or entry.outcome != "unknown" or entry.charge != entry.reserved:
+    elif (
+        predecessor
+        or (entry.outcome != "unknown" and not refused)
+        or entry.charge != entry.reserved
+    ):
         raise ValueError("unproven_opening")
     confirmed = proof.nano
     if proof.kind is Kind.INCREMENT and last:
@@ -122,7 +129,10 @@ async def reconcile(db: AsyncSession, account: UUID, invocation: UUID, proof: Pr
         )
     )
     entry.charge = held
-    entry.outcome = "conflict" if held > entry.reserved else "unknown" if partial else "settled"
+    if held > entry.reserved:
+        entry.outcome = "conflict"
+    elif not refused:
+        entry.outcome = "unknown" if partial else "settled"
     aggregate(turn, entries)
     await db.flush()
     return held

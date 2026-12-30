@@ -23,10 +23,9 @@ from dante.modules.intelligence.application.private_read import (
 from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDecisionOutcome
 from dante.platform.database.mappings.application_context import AccountApplicationContextRow
 from dante.platform.database.mappings.auth import AccountRow, AuthSessionRow
-from dante.platform.observability.logging import log_event
 
 from .contracts import problem
-from .diagnostics import Signal, record
+from .diagnostics import Signal, record, record_read
 
 _LOG = logging.getLogger(__name__)
 
@@ -115,17 +114,7 @@ async def require_interactive(
 
 
 def _require(decision: ReadDecision) -> None:
-    # Only closed enum values cross the diagnostic boundary. Never send the
-    # request, evidence, arbitrary exceptions or identifiers to the formatter.
-    fields = {"outcome": decision.outcome.value}
-    if decision.outcome is PolicyDecisionOutcome.DENY:
-        fields["error_code"] = decision.reason.value
-    log_event(
-        _LOG,
-        logging.INFO,
-        f"chat.private_read.{decision.boundary.value}",
-        fields=fields,
-    )
+    record_read(_LOG, decision)
     publishing = decision.boundary is PolicyBoundary.PUBLICATION
     if decision.outcome is not PolicyDecisionOutcome.ALLOW:
         record(Signal.WITHHELD if publishing else Signal.REJECTED)

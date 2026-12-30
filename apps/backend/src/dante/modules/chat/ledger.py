@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractContextManager, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from time import monotonic_ns
@@ -39,10 +39,11 @@ from dante.platform.database.mappings.billing import ChatChargeProofRow as Movem
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+from dante.platform.observability.metrics import AI_STAGE_TELEMETRY, AIStage, AIStageTelemetry
 
 from .access import current_access
 from .context import fingerprint, unchanged
-from .diagnostics import Checkpoint, Signal, checkpoint, record
+from .diagnostics import Checkpoint, Signal, checkpoint, measure, record
 from .origin import CommandBasis, Operation
 
 if TYPE_CHECKING:
@@ -212,6 +213,20 @@ async def attempts(db: AsyncSession, row: Turn) -> list[Attempt]:
     )
 
 
+def unmetered_refusal(entry: Attempt) -> bool:
+    """A proved refusal can arrive without any verifiable token counters."""
+    return entry.outcome == "refused" and all(
+        value is None
+        for value in (
+            entry.input_tokens,
+            entry.output_tokens,
+            entry.cached_tokens,
+            entry.write_tokens,
+            entry.reasoning_tokens,
+        )
+    )
+
+
 def aggregate(row: Turn, entries: list[Attempt]) -> None:
     row.charge = sum(a.charge for a in entries)
     if not entries:
@@ -232,12 +247,23 @@ class Ledger:
         self.job = job
         self.claimed: list[UUID] = []
         self.stale = False
+        self._completed: UUID | None = None
+        telemetry = (factory.kw.get("info") or {}).get(AI_STAGE_TELEMETRY)
+        self.telemetry = telemetry if isinstance(telemetry, AIStageTelemetry) else None
         self.interpretation_view: View | None = None
         self.projections: dict[UUID, Projection] = {}
         self.manifests: dict[UUID, ContextManifest] = {}
 
+    def measure_transport(self) -> AbstractContextManager[None]:
+        return measure(AIStage.TRANSPORT, self.telemetry)
+
     def publishable(self, attempt: UUID | None) -> bool:
-        if not attempt or not self.claimed or attempt != self.claimed[-1]:
+        if (
+            not attempt
+            or attempt != self._completed
+            or not self.claimed
+            or attempt != self.claimed[-1]
+        ):
             return False
         now = datetime.now(UTC)
         if now >= self.job.dispatch.expires or (
@@ -269,12 +295,34 @@ class Ledger:
             return False
         # The same remaining time bounds pool, monetary lock and row acquisition.
         try:
-            async with asyncio.timeout(remaining):
-                accepted = await self._claim(request)
+            with measure(AIStage.ACQUIRE, self.telemetry):
+                async with asyncio.timeout(remaining):
+                    accepted = await self._claim(request)
         except TimeoutError:
             accepted = False
-        record(Signal.POSSIBLE if accepted else Signal.UNDISPATCHED)
-        return accepted
+        if accepted:
+            # Commit and pool release can suspend. Revalidate the exact grant
+            # after that last await, without redirecting the old payload.
+            admission = self.job.plan.admission
+            if (
+                gateway.enabled()
+                and datetime.now(UTC) < min(request.deadline, self.job.dispatch.expires)
+                and admission.resolve(
+                    request.route_config_identity.content_sha256,
+                    previous=admission.first if len(self.claimed) == 2 else None,
+                )
+                is not None
+            ):
+                record(Signal.POSSIBLE)
+                return True
+            self.stale = True
+            attempt = request.provider_attempt_id
+            self.manifests[attempt] = self.projections[attempt].receipt(
+                attempt, ExposureState.NOT_SENT, datetime.now(UTC)
+            )
+            record(Signal.STALE)
+        record(Signal.UNDISPATCHED)
+        return False
 
     async def _claim(self, request: ProviderInvocationRequest) -> bool:
         job = self.job
@@ -454,7 +502,15 @@ class Ledger:
                 select(Movement.ordinal).where(Movement.attempt_ref == entry.attempt_ref).limit(1)
             ):
                 return
-            if entry.outcome not in {"dispatching", "unknown"}:
+            refused = (
+                outcome is ProviderAttemptOutcome.REFUSED
+                and receipt.acceptance is ProviderAcceptanceCertainty.ESTABLISHED
+            )
+            # A later usage report can price a refusal, never convert it into output.
+            pending_refusal = unmetered_refusal(entry)
+            if entry.outcome not in {"dispatching", "unknown"} and not (
+                pending_refusal and refused
+            ):
                 if receipt.amount is None and not receipt.conflict:
                     return
                 same_usage = (denied and entry.outcome == "rejected") or (
@@ -476,14 +532,24 @@ class Ledger:
                     )
                 )
                 held = nano_usd(receipt.held, reserve=receipt.conflict)
-                if receipt.conflict or not same_usage or entry.charge != held:
+                if (
+                    receipt.conflict
+                    or not same_usage
+                    or entry.charge != held
+                    or (entry.outcome == "refused") != refused
+                ):
                     # An ordinary duplicate can neither silently replace the
                     # original fact nor release exposure on disputed counters.
+                    self._completed = None
                     entry.outcome = "conflict"
                     entry.charge = max(entry.reserved, entry.charge, held)
                     aggregate(row, entries)
                 return
-            if entry.outcome == "unknown" and receipt.amount is None and not receipt.conflict:
+            if (
+                ((entry.outcome == "unknown" and not refused) or pending_refusal)
+                and receipt.amount is None
+                and not receipt.conflict
+            ):
                 return
             entry.finished_at = datetime.now(UTC)
             entry.charge = nano_usd(
@@ -492,7 +558,7 @@ class Ledger:
             if receipt.conflict or entry.charge > entry.reserved:
                 entry.outcome = "conflict"
             elif receipt.amount is None:
-                entry.outcome = "unknown"
+                entry.outcome = "refused" if refused else "unknown"
             elif receipt.acceptance is ProviderAcceptanceCertainty.NOT_ACCEPTED:
                 entry.outcome = "rejected"
             else:
@@ -521,15 +587,19 @@ class Ledger:
                 else None,
             )
             aggregate(row, entries)
-            if (
-                not receipt.conflict
-                and receipt.acceptance is ProviderAcceptanceCertainty.ESTABLISHED
-                and entry.outcome not in {"conflict", "unknown"}
-            ):
-                record(Signal.ESTABLISHED)
-                self.manifests[receipt.attempt] = self.projections[receipt.attempt].receipt(
-                    receipt.attempt, ExposureState.ESTABLISHED, datetime.now(UTC)
-                )
+            settled = entry.outcome
+        # A receipt is evidence only once the monetary transaction commits.
+        if (
+            not receipt.conflict
+            and receipt.acceptance is ProviderAcceptanceCertainty.ESTABLISHED
+            and settled not in {"conflict", "unknown"}
+        ):
+            if settled == "completed":
+                self._completed = receipt.attempt
+            record(Signal.ESTABLISHED)
+            self.manifests[receipt.attempt] = self.projections[receipt.attempt].receipt(
+                receipt.attempt, ExposureState.ESTABLISHED, datetime.now(UTC)
+            )
 
 
 async def recover(db: AsyncSession, owner: UUID | None = None) -> int:

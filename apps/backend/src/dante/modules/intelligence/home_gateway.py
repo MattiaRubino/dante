@@ -6,13 +6,14 @@ the durable claim and settlement ports, never the transport factory.
 
 import json
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
 from .adapters.outbound.model import home
-from .adapters.outbound.model.chat import ChatAdapter, ChatRequest, Message
+from .adapters.outbound.model.chat import ChatAdapter, ChatRequest, ChatResponse, Message
 from .adapters.outbound.model.pricing import ENDPOINT
 from .application.attempts import AttemptBudget, Receipt, Tariff, nano_usd
 from .application.dialogue import Access, Dialogue, Limits
@@ -210,6 +211,8 @@ class Admission:
         return self.scope == expected
 
     def resolve(self, digest: str, *, previous: str | None = None) -> Manifest | None:
+        if self.scope.requires_verified_cache is not False:
+            return None
         expected = self.first if previous is None else dict(self.revisions).get(previous)
         if digest != expected or (previous is not None and previous != self.first):
             return None
@@ -268,12 +271,17 @@ def policy_for(
     prior: tuple[str, ...] = (),
     extracting: bool = False,
     destination: Manifest | None = None,
+    measure_transport: Callable[[], AbstractContextManager[None]] = nullcontext,
 ) -> Policy:
+    async def dispatch(packet: ChatRequest) -> ChatResponse:
+        with measure_transport():
+            return await home.dispatch(packet)
+
     def option(profile: Manifest) -> Option:
         route = profile.route
         (binding,) = route.document.provider_binding_definitions
         runtime = ModelAccessRuntime(
-            route, {binding.ref: ChatAdapter(home.dispatch, home_route=route, authorize=guard)}
+            route, {binding.ref: ChatAdapter(dispatch, home_route=route, authorize=guard)}
         )
         return Option(
             runtime, AttemptBudget(LIMITS.turn_usd, profile.tariff), profile.tasks, home_only=True
@@ -309,7 +317,12 @@ def policy_for(
 
 
 def mandate(
-    work: UUID, language: str, deadline: datetime, destination: Manifest | None = None
+    work: UUID,
+    language: str,
+    deadline: datetime,
+    destination: Manifest | None = None,
+    *,
+    requires_verified_cache: bool = False,
 ) -> Mandate:
     return Mandate(
         work,
@@ -323,6 +336,7 @@ def mandate(
         deadline,
         1 if destination else 2,
         nano_usd(LIMITS.turn_usd),
+        requires_verified_cache=requires_verified_cache,
     )
 
 
@@ -392,6 +406,8 @@ def dialogue(
     extracting: bool,
     guard: Guard,
     settle: Settlement,
+    *,
+    measure_transport: Callable[[], AbstractContextManager[None]] = nullcontext,
 ) -> Dialogue:
     destination = admission.profiles[0] if home_profile(admission.scope.purpose) else None
     policy = policy_for(
@@ -402,6 +418,7 @@ def dialogue(
         prior=prior,
         extracting=extracting,
         destination=destination,
+        measure_transport=measure_transport,
     )
     option = policy.options[0]
     return Dialogue(

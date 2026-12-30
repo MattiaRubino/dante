@@ -2429,3 +2429,104 @@ def test_ranking_deduplicates_before_cutoff_and_keeps_corrections(language: str)
         ranking=(first,) * 4 + (second, third),
     )
     assert not short.pairs
+
+
+def test_custom_trace_rejects_raw_fields_and_counts_failures_without_recursing(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+    from typing import cast, override
+
+    from opentelemetry import trace
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from dante.modules.chat import diagnostics as signals
+    from dante.platform.observability.metrics import AIStage, AIStageTelemetry
+
+    class Untrusted:
+        @override
+        def __str__(self) -> str:
+            raise AssertionError("an unsupported label was rendered")
+
+    marker = str(uuid4())
+    caplog.set_level(logging.INFO, logger=signals.__name__)
+    before = signals.diagnostic_losses()
+    traces = TracerProvider()
+    sink = InMemorySpanExporter()
+    traces.add_span_processor(SimpleSpanProcessor(sink))
+    try:
+        with traces.get_tracer("test").start_as_current_span("local"):
+            signals.record(cast(signals.Signal, marker))
+            signals.checkpoint(Untrusted())
+            with signals.measure(cast(AIStage, marker)):
+                pass
+            for value in (marker, Untrusted()):
+                signals.checkpoint(
+                    signals.Checkpoint.DISPATCH, policy=cast(str, value), parts=cast(int, value)
+                )
+        (span,) = sink.get_finished_spans()
+        assert marker not in span.to_json()
+        assert marker not in caplog.text
+        assert [
+            e.attributes["policy"] for e in span.events if e.attributes and "policy" in e.attributes
+        ] == ["unavailable"] * 2
+        after = signals.diagnostic_losses()
+        assert after["unsupported"] - before["unsupported"] == 3
+        assert after["policy"] - before["policy"] == 2
+
+        class BrokenMetrics:
+            def record(self, stage: AIStage, elapsed: int) -> None:
+                raise RuntimeError(marker)
+
+        with (
+            pytest.raises(ValueError, match="original failure"),
+            signals.measure(AIStage.TRANSPORT, cast(AIStageTelemetry, BrokenMetrics())),
+        ):
+            raise ValueError("original failure")
+        assert signals.diagnostic_losses()["metric"] == after["metric"] + 1
+
+        def fail() -> None:
+            raise RuntimeError(marker)
+
+        monkeypatch.setattr(trace, "get_current_span", fail)
+        signals.record(signals.Signal.RELEASE)
+        assert signals.diagnostic_losses()["trace"] == after["trace"] + 1
+        assert marker not in caplog.text
+        assert caplog.records[-1].getMessage() == "chat.authority.publication"
+    finally:
+        traces.shutdown()
+
+
+def test_only_explicit_terminal_refusal_is_recognized_without_usage() -> None:
+    from dante.modules.intelligence.contracts.model_access import ProviderUsageState
+
+    refusal = {"type": "refusal", "refusal": "private"}
+    message = {"role": "assistant", "type": "message", "content": [refusal]}
+    body = {
+        "model": "qualified",
+        "service_tier": "default",
+        "status": "completed",
+        "output": [message],
+    }
+    response = home.parse_response(body, "qualified")
+    assert response.finish == "refused"
+    assert response.usage.state is ProviderUsageState.UNKNOWN
+    assert not response.text
+    for change in (
+        {"model": "other"},
+        {"service_tier": "other"},
+        {"error": "private"},
+        {"status": "incomplete"},
+        {"output": [message, message]},
+        {"output": [{"type": "function_call"}]},
+        {"output": [{**message, "role": "user"}]},
+        {"output": [{**message, "content": [{"type": "refusal"}]}]},
+        {"output": [{**message, "content": [{**refusal, "text": "unexpected"}]}]},
+        {"output": [{**message, "content": [refusal, {"type": "output_text", "text": "private"}]}]},
+        {"output": [{**message, "content": [{"type": "output_text", "text": "private"}]}]},
+    ):
+        with pytest.raises((ValueError, KeyError)):
+            home.parse_response({**body, **change}, "qualified")

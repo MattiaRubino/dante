@@ -241,6 +241,22 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
         or data.get("service_tier") != "default"
     ):
         raise ValueError("unexpected provider configuration or outcome")
+    try:
+        evidence = _parse_usage(data)
+    except ValueError, KeyError, TypeError, AttributeError:
+        # An explicit, complete refusal proves exposure independently of
+        # metering. Never promote text or partial output without valid usage.
+        unknown = ProviderUsageEvidence(ProviderUsageState.UNKNOWN)
+        if (
+            data["status"] == "completed"
+            and _parse_output(data, unknown, explicit_only=True).finish == "refused"
+        ):
+            return ChatResponse("", "refused", unknown)
+        raise
+    return _parse_output(data, evidence)
+
+
+def _parse_usage(data: dict[str, Any]) -> ProviderUsageEvidence:
     usage = data["usage"]
     detail = usage["input_tokens_details"]
     numbers = (
@@ -259,9 +275,14 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
         or numbers[4] + numbers[5] > numbers[0]
     ):
         raise ValueError("inconsistent usage")
-    evidence = ProviderUsageEvidence(
+    return ProviderUsageEvidence(
         ProviderUsageState.KNOWN, *numbers[:5], cache_write_tokens=numbers[5]
     )
+
+
+def _parse_output(
+    data: dict[str, Any], evidence: ProviderUsageEvidence, *, explicit_only: bool = False
+) -> ChatResponse:
     # Usage has already been established. A malformed message cannot erase
     # that cost, grant a retry or supply a usable prefix of an answer.
     invalid = ChatResponse("", "invalid", evidence)
@@ -279,6 +300,8 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
         if item.get("type") != "message" or item.get("role") != "assistant":
             # Home has no tool channel. A call or an orphan result is a
             # policy refusal, including on an otherwise complete response.
+            if explicit_only:
+                return invalid
             kind = item.get("type")
             if data["status"] == "incomplete" or (
                 isinstance(kind, str) and kind.endswith(("_call", "_call_output"))
@@ -308,6 +331,12 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
         return invalid
     part = parts[0]
     if part.get("type") == "refusal":
+        if explicit_only and (
+            not isinstance(part.get("refusal"), str)
+            or not part["refusal"].strip()
+            or "text" in part
+        ):
+            return invalid
         return ChatResponse("", "refused", evidence)
     text = part.get("text")
     if (
@@ -472,5 +501,7 @@ async def dispatch(packet: ChatRequest) -> ChatResponse:
         return await exchange(packet)
     except ChatPreflightError:
         raise
+    except TimeoutError:
+        raise TimeoutError from None
     except ValueError, KeyError, TypeError, IndexError, AttributeError, OSError:
         raise ConnectionError from None

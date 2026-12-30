@@ -1,12 +1,20 @@
 """Home authority signals. Only catalogued facts can cross this boundary."""
 
 import logging
+from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from enum import Enum
+from threading import Lock
+from time import monotonic_ns
 
 from opentelemetry import trace
 
+from dante.modules.intelligence.application.private_read import ReadDecision, ReadReason
+from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDecisionOutcome
 from dante.modules.intelligence.home_gateway import known_policy
 from dante.platform.observability.logging import log_event
+from dante.platform.observability.metrics import AIStage, AIStageTelemetry
 
 _LOG = logging.getLogger(__name__)
 
@@ -39,20 +47,74 @@ class Signal(Enum):
     P2_MATCH = ("interpretation", "reconciled")
 
 
-def _project(value: object) -> tuple[str, str]:
-    if not isinstance(value, Signal):
-        return ("diagnostics", "unsupported")
-    return value.value
+class Loss(Enum):
+    METRIC = "metric"
+    LOG = "log"
+    TRACE = "trace"
+    OVERFLOW = "overflow"
+    UNSUPPORTED = "unsupported"
+    POLICY = "policy"
+
+
+_losses: Counter[Loss] = Counter()
+_lock = Lock()
+
+
+def _lost(kind: Loss) -> None:
+    # Never report a broken sink to itself. No exception, subject or supplied label.
+    with _lock:
+        _losses[kind] += 1
+
+
+def diagnostic_losses() -> dict[str, int]:
+    """Process-local totals, independent of sampling and exporter availability."""
+    with _lock:
+        return {kind.value: _losses[kind] for kind in Loss}
+
+
+def _log(logger: logging.Logger, name: str, fields: dict[str, str]) -> None:
+    try:
+        log_event(logger, logging.INFO, name, fields=fields)
+    except Exception:  # noqa: BLE001 - optional sink, not the domain transaction
+        _lost(Loss.LOG)
+
+
+def _trace(name: str, fields: dict[str, str]) -> None:
+    try:
+        span = trace.get_current_span()
+        if span.is_recording():
+            before = getattr(span, "dropped_events", 0)
+            span.add_event(name, fields)
+            if getattr(span, "dropped_events", 0) > before:
+                _lost(Loss.OVERFLOW)
+    except Exception:  # noqa: BLE001 - exporter failure must not change the receipt
+        _lost(Loss.TRACE)
+
+
+def record_read(logger: logging.Logger, decision: ReadDecision) -> None:
+    if (
+        type(decision.boundary) is not PolicyBoundary
+        or type(decision.outcome) is not PolicyDecisionOutcome
+        or type(decision.reason) is not ReadReason
+    ):
+        _lost(Loss.UNSUPPORTED)
+        return
+    fields = {"outcome": decision.outcome.value}
+    if decision.outcome is PolicyDecisionOutcome.DENY:
+        fields["error_code"] = decision.reason.value
+    _log(logger, f"chat.private_read.{decision.boundary.value}", fields)
 
 
 def record(signal: Signal) -> None:
-    phase, result = _project(signal)
+    if type(signal) is Signal:
+        phase, result = signal.value
+    else:
+        _lost(Loss.UNSUPPORTED)
+        phase, result = "diagnostics", "unsupported"
     name = f"chat.authority.{phase}"
     fields = {"outcome": result}
-    log_event(_LOG, logging.INFO, name, fields=fields)
-    span = trace.get_current_span()
-    if span.is_recording():
-        span.add_event(name, fields)
+    _log(_LOG, name, fields)
+    _trace(name, fields)
 
 
 class Checkpoint(Enum):
@@ -84,18 +146,19 @@ def checkpoint(
     observed: int | None = None,
 ) -> None:
     """Finite classes only. No raw usage, plan, prompt or correlation identifiers."""
-    if not isinstance(point, Checkpoint):
+    if type(point) is not Checkpoint:
+        _lost(Loss.UNSUPPORTED)
         record(Signal.REJECTED)
         return
     name = "chat.turn.checkpoint"
     fields = {"outcome": point.value}
-    log_event(_LOG, logging.INFO, name, fields=fields)
-    span = trace.get_current_span()
-    if not span.is_recording():
-        return
+    _log(_LOG, name, fields)
+    revision = known_policy(policy) if policy is not None else "local"
+    if revision == "unavailable":
+        _lost(Loss.POLICY)
     attributes = {
         **fields,
-        "policy": known_policy(policy) if policy is not None else "local",
+        "policy": revision,
         "parts": _band(parts, (1, 2, 4, 8, 16, 32)),
         "allowed_ms": _band(allowed_ms, (100, 1000, 5000, 15000, 30000, 60000)),
         "reserved_nano_usd": _band(reserved_nano, (100_000, 1_000_000, 10_000_000, 100_000_000)),
@@ -120,4 +183,30 @@ def checkpoint(
             if delta < 0
             else "equal",
         )
-    span.add_event(name, attributes)
+    _trace(name, attributes)
+
+
+@contextmanager
+def measure(stage: AIStage, telemetry: AIStageTelemetry | None = None) -> Iterator[None]:
+    start = monotonic_ns()
+    try:
+        yield
+    finally:
+        if type(stage) is AIStage:
+            elapsed_ns = monotonic_ns() - start
+            if telemetry is not None:
+                try:
+                    telemetry.record(stage, elapsed_ns)
+                except Exception:  # noqa: BLE001 - optional metric sink
+                    _lost(Loss.METRIC)
+            elapsed = (elapsed_ns + 999_999) // 1_000_000
+            fields = {
+                "outcome": stage.value,
+                "duration_ms": _band(
+                    elapsed, (1, 10, 50, 100, 500, 1000, 5000, 15000, 30000, 60000)
+                ),
+            }
+            _log(_LOG, "chat.turn.duration", fields)
+            _trace("chat.turn.duration", fields)
+        else:
+            _lost(Loss.UNSUPPORTED)

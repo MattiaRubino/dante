@@ -319,6 +319,9 @@ def test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget(
         provider_service_tier=b.service_tier,
     )
     assert plan.dispatch(req, previous=primary.digest, spent=34720000) == review
+    restricted = replace(scope, requires_verified_cache=True)
+    assert not review.matches(req, restricted, datetime.now(UTC))
+    assert replace(plan, scope=restricted).dispatch(req, previous=primary.digest, spent=0) is None
     assert plan.dispatch(req, previous=primary.digest, spent=35000000) is None
     assert plan.dispatch(req, previous=None, spent=0) is None
     assert plan.dispatch(req, previous=review.digest, spent=0) is None
@@ -425,3 +428,32 @@ def test_profile_terms_cannot_outlive_a_changed_price_or_context(
                 historical = gw.historical_profile(p.policy, p.digest, p.model, p.tariff.version)
                 assert historical
                 assert historical.tariff == p.tariff
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_storage_disabled_never_proves_provider_cache_policy(
+    monkeypatch: pytest.MonkeyPatch, language: str
+) -> None:
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    profiles = tuple(gw.interpretation(kind, language) for kind in HOME_PROFILES)
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", ",".join(p.digest for p in profiles))
+    for destination in (None, *profiles):
+        scope = gw.mandate(uuid7(), language, datetime.now(UTC) + timedelta(minutes=1), destination)
+        if destination:
+            scope = replace(scope, pinned=destination.digest)
+        policy = gw.policy_for(
+            "?", language, False, extracting=destination is not None, destination=destination
+        )
+        task = Task.EXTRACTION if destination else Task.DIALOGUE
+        admission = gw.select(scope, policy, task, "?", ())
+        assert admission
+        restricted = replace(scope, requires_verified_cache=True)
+        assert not gw.select(restricted, policy, task, "?", ())
+        assert replace(admission, scope=restricted).resolve(admission.first) is None
+        for manifest in admission.profiles:
+            assert manifest.allows_retention(scope)
+            assert not manifest.allows_retention(restricted)
+            assert not replace(manifest, data_class="uncatalogued").allows_retention(
+                replace(scope, data_class="uncatalogued")
+            )

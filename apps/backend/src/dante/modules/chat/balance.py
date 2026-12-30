@@ -20,6 +20,8 @@ from dante.platform.database.mappings.billing import ChatChargeProofRow as Movem
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
+from .ledger import unmetered_refusal
+
 
 @dataclass(frozen=True, slots=True)
 class Line:
@@ -39,7 +41,7 @@ def _detail(a: Attempt) -> Balance | None:
     profile = home_gateway.historical_profile(a.policy, a.route, a.model, a.tariff)
     if not profile or a.reserved != profile.maximum:
         return None
-    if a.outcome in ("dispatching", "unknown", "conflict"):
+    if a.outcome in ("dispatching", "unknown", "conflict") or unmetered_refusal(a):
         return Balance(exposed=max(a.charge, a.reserved))
     if a.outcome == "rejected":
         return Balance() if a.charge == 0 else None
@@ -102,7 +104,8 @@ def billing_line(
             # Keep one opening, flag the gap and preserve the higher risk.
             held = max(charge, sum(entry.charge for entry in entries))
             uncertain = any(
-                entry.outcome in ("unknown", "dispatching", "conflict") for entry in entries
+                entry.outcome in ("unknown", "dispatching", "conflict") or unmetered_refusal(entry)
+                for entry in entries
             )
             return Line(
                 chat,
@@ -113,7 +116,11 @@ def billing_line(
                 True,
             )
         total += detail
-        unresolved |= a.outcome in ("dispatching", "unknown", "conflict") or a.charge > a.reserved
+        unresolved |= (
+            a.outcome in ("dispatching", "unknown", "conflict")
+            or a.charge > a.reserved
+            or (unmetered_refusal(a) and (move is None or move.kind == "partial"))
+        )
     return Line(
         chat,
         turn,

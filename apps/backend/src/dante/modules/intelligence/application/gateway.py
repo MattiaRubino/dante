@@ -27,6 +27,7 @@ class Mandate:
     max_invocations: int
     ceiling: int
     pinned: str | None = None
+    requires_verified_cache: bool = False
 
     def __post_init__(self) -> None:
         if (
@@ -74,6 +75,17 @@ class Manifest:
             self.tariff.ceiling(self.combined_tokens, harness.max_output_tokens), reserve=True
         )
 
+    def allows_retention(self, scope: Mandate) -> bool:
+        # No current binding proves provider cache conditions. Disabling
+        # response storage cannot satisfy that separate requirement.
+        (binding,) = self.route.document.provider_binding_definitions
+        return (
+            scope.requires_verified_cache is False
+            and binding.retention_mode == "store-false"
+            and self.data_class == scope.data_class
+            and self.data_class in {"home-authorized-branch", "masked-constituents-v1"}
+        )
+
     def permits(
         self,
         scope: Mandate,
@@ -105,7 +117,7 @@ class Manifest:
             and task in self.tasks
             and scope.language in self.languages
             and scope.purpose == self.purpose
-            and scope.data_class == self.data_class
+            and self.allows_retention(scope)
             and 1 <= ordinal <= scope.max_invocations
             and 0 <= spent <= scope.ceiling - self.maximum
             and 0 < wire_bytes <= self.input_bytes
@@ -118,7 +130,8 @@ class Manifest:
         (harness,) = self.route.document.harness_definitions
         (target,) = self.route.document.target_routes
         return (
-            req.route_config_identity == self.route.identity
+            self.allows_retention(scope)
+            and req.route_config_identity == self.route.identity
             and req.provider_binding_ref == binding.ref
             and req.provider_model == binding.model
             and req.provider_endpoint == binding.endpoint

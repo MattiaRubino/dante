@@ -18,7 +18,12 @@ from dante.modules.memory import cleanup, period_work
 from dante.platform.config.receipts import RECEIPT_KEYS
 from dante.platform.config.settings import Environment, Settings
 from dante.platform.database.runtime import create_database_runtime
-from dante.platform.observability.metrics import EXPLANATION_TELEMETRY, ExplanationTelemetry
+from dante.platform.observability.metrics import (
+    AI_STAGE_TELEMETRY,
+    EXPLANATION_TELEMETRY,
+    AIStageTelemetry,
+    ExplanationTelemetry,
+)
 from dante.platform.observability.runtime import ObservabilityRuntime
 
 
@@ -37,7 +42,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         deque(routing.iter_route_contexts(app.routes), maxlen=0)
 
         session_info: dict[str, object] = {
-            EXPLANATION_TELEMETRY: ExplanationTelemetry(observability_runtime.meter)
+            EXPLANATION_TELEMETRY: ExplanationTelemetry(observability_runtime.meter),
+            AI_STAGE_TELEMETRY: AIStageTelemetry(observability_runtime.meter),
         }
         database_runtime = create_database_runtime(
             settings.database, telemetry=observability_runtime.database, session_info=session_info

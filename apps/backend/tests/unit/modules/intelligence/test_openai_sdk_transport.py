@@ -172,3 +172,78 @@ async def test_sdk_serializes_strict_structured_output_without_enabling_tools() 
     assert body["tools"] == []
     assert body["store"] is False
     assert body["background"] is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("simulate_timeout", [True, False])
+async def test_sdk_never_reexports_request_body_on_transport_failure(
+    simulate_timeout: bool,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+    import traceback
+
+    from opentelemetry import trace
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from dante.platform.config.observability import LogLevel, ObservabilitySettings
+    from dante.platform.observability.logging import configure_logging
+
+    wire = _wire_request()
+    seen = []
+
+    def echo(request: httpx2.Request) -> httpx2.Response:
+        body = request.content.decode()
+        assert wire.input_text in body
+        assert not trace.get_current_span().is_recording()
+        seen.append(True)
+        if simulate_timeout:
+            raise httpx2.ReadTimeout(body, request=request)
+        return httpx2.Response(
+            500,
+            request=request,
+            headers={"x-request-id": wire.input_text},
+            json={"error": {"message": body, "code": body}},
+        )
+
+    client = AsyncOpenAI(
+        api_key="synthetic",
+        base_url=_BASE_URL,
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(echo)),
+    )
+    transport = OpenAISDKResponsesTransport(client)
+    traces = TracerProvider()
+    sink = InMemorySpanExporter()
+    traces.add_span_processor(SimpleSpanProcessor(sink))
+    root = logging.getLogger()
+    initial = root.level
+    try:
+        with (
+            configure_logging(ObservabilitySettings(log_level=LogLevel.DEBUG)),
+            traces.get_tracer("test").start_as_current_span("caller") as span,
+        ):
+            with pytest.raises(OpenAITransportError) as caught:
+                await transport.create(wire)
+            assert trace.get_current_span() is span
+            span.record_exception(caught.value)
+        assert seen == [True]
+        error = caught.value
+        assert error.kind is (
+            OpenAITransportErrorKind.TIMEOUT
+            if simulate_timeout
+            else OpenAITransportErrorKind.SERVER
+        )
+        assert error.request_id is None
+        assert error.__cause__ is None
+        assert error.__context__ is None
+        assert wire.input_text not in "".join(traceback.format_exception(error))
+        assert wire.input_text not in caplog.text
+        (finished,) = sink.get_finished_spans()
+        assert wire.input_text not in finished.to_json()
+    finally:
+        root.setLevel(initial)
+        await transport.close()
+        traces.shutdown()

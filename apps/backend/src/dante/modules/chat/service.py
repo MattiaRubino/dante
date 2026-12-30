@@ -1878,6 +1878,7 @@ async def execute(ledger: Ledger) -> Answer:
         ledger.job.extraction is not None or ledger.job.interpretation is not None,
         ledger.claim,
         ledger.settle,
+        measure_transport=ledger.measure_transport,
     )
     signal = ModelCancellationSignal()
     task = asyncio.create_task(dialogue.run_projected(plan.turn, plan.history, signal))
@@ -2036,7 +2037,11 @@ async def complete(factory: Factory, job: Job) -> None:
                 }[entries[-1].outcome]
             )
             row.status = "refused" if entries[-1].outcome == "refused" else "failed"
-        elif answer.reason in {"refused", "verification_failed", "repair_required"}:
+        elif (entries and entries[-1].outcome == "refused") or answer.reason in {
+            "refused",
+            "verification_failed",
+            "repair_required",
+        }:
             row.status = "refused"
         else:
             row.status = "failed"

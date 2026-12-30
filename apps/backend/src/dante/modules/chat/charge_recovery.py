@@ -36,7 +36,7 @@ from dante.platform.database.mappings.chat import (
 )
 
 from .balance import _detail
-from .ledger import lock_budget
+from .ledger import lock_budget, unmetered_refusal
 
 
 class RecoveryError(ValueError):
@@ -164,6 +164,8 @@ def _debit(account: UUID, a: Attempt, chain: tuple[str, ...], last: Movement | N
         a.reserved,
     )
     amount: Balance | None
+    # Recovery compares monetary states. The attempt keeps its independent refusal.
+    state = "unknown" if unmetered_refusal(a) else a.outcome
     if last:
         amount = Balance(confirmed=last.confirmed, exposed=last.held - last.confirmed)
         expected = (
@@ -173,7 +175,9 @@ def _debit(account: UUID, a: Attempt, chain: tuple[str, ...], last: Movement | N
             if last.kind == "partial"
             else "settled"
         )
-        if last.held != a.charge or expected != a.outcome:
+        if unmetered_refusal(a) and expected != "conflict":
+            state = expected
+        if last.held != a.charge or expected != state:
             raise RecoveryError("inconsistent_proof")
     else:
         amount = _detail(a)
@@ -186,7 +190,7 @@ def _debit(account: UUID, a: Attempt, chain: tuple[str, ...], last: Movement | N
         a.ordinal,
         binding,
         a.reserved,
-        a.outcome,
+        state,
         amount or Balance(exposed=max(a.reserved, a.charge)),
         chain,
         disputed,
