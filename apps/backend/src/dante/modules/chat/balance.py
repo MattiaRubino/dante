@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.sql.selectable import ScalarSelect
 
 from dante.modules.intelligence import home_gateway
 from dante.modules.intelligence.application.attempts import nano_usd
@@ -65,7 +66,7 @@ def _detail(a: Attempt) -> Balance | None:
     return Exposure(a.reserved, a.charge, final=True).balance
 
 
-def _line(
+def billing_line(
     chat: UUID,
     turn: UUID,
     status: str,
@@ -123,15 +124,20 @@ def _line(
     )
 
 
-async def compare(db: AsyncSession) -> AsyncIterator[Line]:
-    """Internal migration reader only. A single ordered statement, bounded buffering."""
+def latest_ordinal() -> ScalarSelect[int]:
+    """Correlate the current billing head to each attempt in one snapshot."""
     history = aliased(Movement)
-    latest = (
+    return (
         select(func.max(history.ordinal))
         .where(history.attempt_ref == Attempt.attempt_ref)
         .correlate(Attempt)
         .scalar_subquery()
     )
+
+
+async def compare(db: AsyncSession) -> AsyncIterator[Line]:
+    """Internal migration reader only. A single ordered statement, bounded buffering."""
+    latest = latest_ordinal()
     stmt = (
         select(
             Turn.chat_ref,
@@ -156,7 +162,7 @@ async def compare(db: AsyncSession) -> AsyncIterator[Line]:
     try:
         async for chat, turn, status, legacy, charge, entry, movement in stream:
             if group and group[1] != turn:
-                yield _line(*group, entries, proofs)
+                yield billing_line(*group, entries, proofs)
                 entries = []
                 proofs = {}
             group = (chat, turn, status, legacy, charge)
@@ -165,6 +171,6 @@ async def compare(db: AsyncSession) -> AsyncIterator[Line]:
                 if movement is not None:
                     proofs[entry.attempt_ref] = movement
         if group:
-            yield _line(*group, entries, proofs)
+            yield billing_line(*group, entries, proofs)
     finally:
         await stream.close()

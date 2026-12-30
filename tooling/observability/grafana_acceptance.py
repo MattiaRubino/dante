@@ -26,10 +26,15 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Never
+from typing import TYPE_CHECKING, Any, Never
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
+
+if TYPE_CHECKING or __package__:
+    from . import validate as catalog_validation
+else:
+    import validate as catalog_validation
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DASHBOARD_ROOT = _REPO_ROOT / "infra" / "observability" / "grafana" / "dashboards"
@@ -137,7 +142,7 @@ class GrafanaClient:
     def __init__(
         self, base_url: str, token: str, timeout_seconds: float = 15.0
     ) -> None:
-        self._base_url = base_url
+        self._base_url = _validate_grafana_url(base_url)
         self._token = token
         self._timeout_seconds = timeout_seconds
 
@@ -158,7 +163,7 @@ class GrafanaClient:
         if payload is not None:
             body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
             headers["Content-Type"] = "application/json"
-        request = Request(
+        request = Request(  # noqa: S310 - the client accepts only a validated HTTPS root
             f"{self._base_url}{path}",
             data=body,
             headers=headers,
@@ -231,8 +236,8 @@ def _parse_args() -> Settings:
     )
     parser.add_argument(
         "--environment",
-        default=os.environ.get("DANTE_OBSERVABILITY_ENVIRONMENT", "local"),
-        help="telemetry environment label to materialize (default: local)",
+        default=os.environ.get("DANTE_OBSERVABILITY_ENVIRONMENT", "prod"),
+        help="production catalog target (prod only). The synthetic probe remains local.",
     )
     parser.add_argument(
         "--allow-write",
@@ -260,6 +265,8 @@ def _parse_args() -> Settings:
         parser.error("--cleanup-synthetic and --with-synthetic are mutually exclusive")
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", args.environment):
         parser.error("--environment must be a bounded lowercase telemetry label")
+    if not args.cleanup_synthetic and args.environment != "prod":
+        parser.error("production alerts require --environment prod")
     return Settings(
         grafana_url=_validate_grafana_url(args.grafana_url),
         token_file=args.token_file.resolve(),
@@ -521,6 +528,9 @@ def _rule_payload(
     evaluator = rule.get("evaluator")
     if not isinstance(identifier, str) or not isinstance(evaluator, Mapping):
         _fail("alert catalog contains a malformed rule")
+    synthetic = identifier == _SYNTHETIC_UID
+    if environment != ("local" if synthetic else "prod"):
+        _fail("incompatible alert environment")
     evaluator_type = evaluator.get("type")
     threshold = evaluator.get("threshold")
     if evaluator_type not in {"gt", "lt"} or not isinstance(threshold, int | float):
@@ -543,7 +553,7 @@ def _rule_payload(
                 "model": {
                     "datasource": {"type": "prometheus", "uid": prometheus_uid},
                     "editorMode": "code",
-                    "expr": str(rule["expr"]).replace('"prod"', f'"{environment}"'),
+                    "expr": rule["expr"],
                     "instant": True,
                     "intervalMs": 1000,
                     "legendFormat": "__auto",
@@ -732,32 +742,19 @@ def _apply_alerts(
     environment: str,
     backup_directory: Path,
 ) -> None:
-    catalog = _read_json(_ALERT_CATALOG)
-    if not isinstance(catalog, Mapping) or catalog.get("schema_version") != 2:
-        _fail("alert catalog must use DANTE schema_version 2")
-    rules = catalog.get("rules")
-    if not isinstance(rules, list) or len(rules) != 8:
-        _fail(
-            "the governed DANTE production alert catalog must contain exactly 8 rules"
-        )
-    for rule in rules:
-        if not isinstance(rule, Mapping):
-            _fail("alert catalog contains a non-object rule")
-        _upsert_rule(
-            client,
-            _rule_payload(rule, prometheus_uid, receiver, environment),
-            allow_write,
-            backup_directory,
-        )
+    try:
+        rules = catalog_validation.production_rules(_read_json(_ALERT_CATALOG))
+    except catalog_validation.ValidationFailure as exc:
+        _fail(str(exc))
+    payloads = [
+        _rule_payload(rule, prometheus_uid, receiver, environment) for rule in rules
+    ]
     if with_synthetic:
         if receiver is None:
             _fail("synthetic notification rule requires a verified receiver")
-        _upsert_rule(
-            client,
-            _synthetic_rule(prometheus_uid, receiver),
-            allow_write,
-            backup_directory,
-        )
+        payloads.append(_synthetic_rule(prometheus_uid, receiver))
+    for payload in payloads:
+        _upsert_rule(client, payload, allow_write, backup_directory)
 
 
 def _cleanup_synthetic(client: GrafanaClient, allow_write: bool) -> None:

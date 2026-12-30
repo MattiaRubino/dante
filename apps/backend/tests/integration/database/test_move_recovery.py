@@ -1,0 +1,461 @@
+"""Recover an already delivered follow-up on a stale, isolated PostgreSQL copy."""
+
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from datetime import UTC, datetime, time, timedelta
+from fractions import Fraction
+from typing import Any
+from uuid import UUID, uuid4, uuid7
+from zoneinfo import ZoneInfo
+
+import psycopg
+import pytest
+from psycopg import sql
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from tests.integration.database.watch_support import Scenario, materialize_routine, owner_scene
+from tests.integration.database.watch_support import scene as scene
+
+from dante.modules.chat import move_receipt as receipt
+from dante.modules.chat import move_recovery as recovery
+from dante.modules.chat.billing import reconcile as settle_charge
+from dante.modules.chat.contracts import ChatChange, ChatOutcomeQuery, ChatSend, MovePart
+from dante.modules.chat.history import change, outcome
+from dante.modules.chat.move_diagnosis import Display, Rendering, inspect_move, publication_report
+from dante.modules.chat.service import admit
+from dante.modules.intelligence.application.exposure import Kind, Proof
+from dante.modules.intelligence.application.service_report import (
+    Exclusion,
+    Population,
+    Qualification,
+)
+from dante.modules.temporal.activity_replan_api import (
+    ActivityReplanCommand,
+    ReplanRow,
+    apply_activity_replan_in_session,
+)
+from dante.modules.temporal.availability import personal_day
+from dante.modules.watches.authority import Fence, WorkError
+from dante.modules.watches.recovery import Attestation, Continuity
+from dante.platform.database.mappings.chat import ChatConversationRow
+from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow as Row
+from dante.platform.database.runtime import create_database_runtime
+
+pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
+
+
+def _fixed(value: Attestation | None) -> Callable[[], Attestation | None]:
+    return lambda: value
+
+
+@asynccontextmanager
+async def _replica(s: Scenario) -> AsyncIterator[tuple[Any, async_sessionmaker[AsyncSession]]]:
+    source = s.db
+    assert source.name.startswith("dante_test_")
+    replica = replace(source, name="dante_test_" + uuid4().hex)
+    admin = source.connection_kwargs(source.cluster.admin_user, source.cluster.admin_password)
+    admin["dbname"] = "postgres"
+    await s.factory.kw["bind"].dispose()
+    with psycopg.connect(**admin, autocommit=True) as conn:
+        conn.execute(
+            sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(
+                sql.Identifier(replica.name), sql.Identifier(source.name)
+            )
+        )
+    restored = create_database_runtime(replica.runtime_settings())
+    try:
+        yield replica, restored.session_factory
+    finally:
+        await restored.dispose()
+        with psycopg.connect(**admin, autocommit=True) as conn:
+            conn.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(replica.name)))
+
+
+@asynccontextmanager
+async def _operator(database: Any) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    engine = create_async_engine(
+        database.sqlalchemy_url(database.cluster.admin_user, database.cluster.admin_password)
+    )
+    try:
+        yield async_sessionmaker(engine)
+    finally:
+        await engine.dispose()
+
+
+async def _move(s: Scenario) -> ChatSend:
+    day = datetime.now(UTC).date() + timedelta(days=18)
+    await materialize_routine(s, day, "Ceramica", s.ctx.effective_zone_id)
+    turn = s.origin.turn
+    for question in (
+        f"Sposta solo Ceramica del {day} alle 13:15. Mandami una notifica",
+        "Confermo",
+    ):
+        message = ChatSend(id=s.chat, request=uuid7(), head=turn, parent=turn, question=question)
+        async with s.factory.begin() as db:
+            accepted, job = await admit(
+                db, s.ctx.principal, message, 3600, identity=s.ctx, notices_available=True
+            )
+            assert job is None
+            assert accepted.turn
+            turn = accepted.turn
+    assert accepted.timeline_changed
+    return message
+
+
+async def test_manual_revision_keeps_original_commit_and_does_not_create_new_chat_effect(
+    scene: Scenario,
+) -> None:
+    s = scene
+    approval = await _move(s)
+    zone = ZoneInfo(s.ctx.effective_zone_id)
+    async with s.factory.begin() as db:
+        initial = (await db.scalars(select(Row))).one()
+        day = initial.starts_at.astimezone(zone).date()
+        timeline = await personal_day(db, s.ctx, day)
+        assert timeline
+        (instance,) = timeline.occupied
+        assert instance.state == initial.result_state
+        assert initial.starts_at.astimezone(zone).time() == time(13, 15)
+        historical = receipt.CommittedMove.from_receipt(initial)
+    start = datetime.combine(day, time(16, 25))
+    async with s.factory.begin() as db:
+        await apply_activity_replan_in_session(
+            db,
+            actor=s.ctx.self_person_ref,
+            activity_ref=instance.subject,
+            body=ActivityReplanCommand(
+                operation_id=f"editor:{uuid7()}",
+                envelope=ReplanRow(
+                    schedule_ref=instance.schedule,
+                    expected_material_state_ref=instance.state,
+                    starts_local_at=start,
+                    ends_local_at=start + timedelta(minutes=70),
+                ),
+            ),
+        )
+    (published,) = await receipt.recover(s.factory, s.ctx, 3600)
+    async with s.factory.begin() as db:
+        verified = (await db.scalars(select(Row))).one()
+        assert receipt.CommittedMove.from_receipt(verified) == historical
+        (card,) = await receipt.cards(db, s.ctx, 3600)
+        assert card.ref == published.card
+        assert card.starts == verified.starts_at
+        assert card.starts.astimezone(zone).time() == time(13, 15)
+        query = ChatOutcomeQuery(id=s.chat, request=approval.request, include_current=True)
+        (part,) = (await outcome(db, historical.account, query, person=historical.person)).parts
+        assert isinstance(part, MovePart)
+        assert part.current
+        assert part.current.start.astimezone(zone).replace(tzinfo=None) == start
+        assert part.current.end - part.current.start == timedelta(minutes=70)
+        plain = query.model_copy(update={"include_current": False})
+        (prior,) = (await outcome(db, historical.account, plain, person=historical.person)).parts
+        assert prior == part.model_copy(update={"current": None})
+
+
+@pytest.mark.parametrize("already_published", [False, True])
+async def test_recover_original_card_and_first_open_without_dispatch(
+    scene: Scenario, already_published: bool
+) -> None:
+    s = scene
+    await _move(s)
+    origin = recovery.Channel(s.fence.owner, uuid7(), 4, 11)
+    if already_published:
+        assert len(await receipt.recover(s.factory, s.ctx, 3600)) == 1
+    async with _replica(s) as (replica, runtime):
+        if not already_published:
+            assert len(await receipt.recover(s.factory, s.ctx, 3600)) == 1
+        async with s.factory.begin() as db:
+            (card,) = await receipt.cards(db, s.ctx, 3600)
+            (opened,) = await receipt.cards(db, s.ctx, 3600, open_ref=card.ref)
+            assert opened.opened
+        async with _operator(s.db) as source, source.begin() as db:
+            final = await recovery.inventory(db, origin)
+        grant = Fence(origin.owner, uuid7(), 5, 12, datetime.now(UTC) + timedelta(minutes=5))
+        coverage = Continuity(grant, True, True, True, True, False)
+        witness = Attestation(final.digest, coverage)
+        async with runtime.begin() as db:
+            with pytest.raises(WorkError, match="operator_required"):
+                await recovery.inventory(db, origin)
+        async with _operator(replica) as operator:
+            # Even an operator must not proceed while the old publisher holds a write lock.
+            async with operator.begin() as contender:
+                await contender.execute(
+                    text("LOCK TABLE dante.plan_move_receipt IN ROW EXCLUSIVE MODE")
+                )
+                with pytest.raises(DBAPIError) as busy:
+                    async with operator.begin() as db:
+                        await recovery.reconcile(db, origin, final, lambda: witness)
+                assert getattr(busy.value.orig, "sqlstate", None) == "55P03"
+            async with operator.begin() as db:
+                stale = await recovery.inventory(db, origin)
+                assert stale != final
+                assert stale.entries[0].opened is None
+                assert stale.entries[0].card == (card.ref if already_published else None)
+                for invalid in (
+                    None,
+                    replace(witness, digest=stale.digest),
+                    replace(witness, continuity=replace(coverage, outputs_complete=False)),
+                    replace(witness, continuity=replace(coverage, primary_exclusive=False)),
+                    replace(
+                        witness,
+                        continuity=replace(
+                            coverage, grant=replace(grant, valid_until=datetime.now(UTC))
+                        ),
+                    ),
+                    replace(
+                        witness,
+                        continuity=replace(coverage, grant=replace(grant, history=origin.history)),
+                    ),
+                ):
+                    with pytest.raises(WorkError, match="unproven_history"):
+                        await recovery.reconcile(db, origin, final, _fixed(invalid))
+                for mismatch in (
+                    replace(origin, epoch=3),
+                    replace(origin, history=uuid7()),
+                    replace(origin, generation=12),
+                    replace(origin, owner=replace(origin.owner, person=uuid7())),
+                ):
+                    with pytest.raises(WorkError, match="divergent_history"):
+                        await recovery.reconcile(db, mismatch, final, lambda: witness)
+                entry = final.entries[0]
+                for bad in (
+                    (),
+                    (entry, entry),
+                    (replace(entry, binding="0" * 64),),
+                    (replace(entry, operation="other"),),
+                ):
+                    divergent = replace(final, entries=bad)
+                    with pytest.raises(
+                        WorkError, match=r"native_recovery_required|divergent_history"
+                    ):
+                        await recovery.reconcile(
+                            db,
+                            origin,
+                            divergent,
+                            _fixed(replace(witness, digest=divergent.digest)),
+                        )
+                # Revocation after the update rolls back only the recovery savepoint.
+                proof = iter((witness, witness, None))
+                with pytest.raises(WorkError, match="unproven_history"):
+                    await recovery.reconcile(db, origin, final, lambda: next(proof))
+                assert await recovery.inventory(db, origin) == stale
+            async with operator.begin() as db:
+                assert await recovery.reconcile(db, origin, final, lambda: witness) == 1
+            async with operator.begin() as db:
+                assert await recovery.reconcile(db, origin, final, lambda: witness) == 0
+                for conflict in (
+                    replace(entry, card=uuid7()),
+                    replace(entry, opened=None),
+                    replace(entry, opened=opened.opened + timedelta(seconds=1)),
+                    stale.entries[0],
+                ):
+                    regressed = replace(final, entries=(conflict,))
+                    with pytest.raises(WorkError, match="divergent_history"):
+                        await recovery.reconcile(
+                            db,
+                            origin,
+                            regressed,
+                            _fixed(replace(witness, digest=regressed.digest)),
+                        )
+                assert await recovery.inventory(db, origin) == final
+        assert not await receipt.recover(runtime, s.ctx, 3600)
+        async with runtime.begin() as db:
+            assert await receipt.cards(db, s.ctx, 3600) == (opened,)
+            assert await receipt.unread(db, s.ctx, 3600) == 0
+            assert len((await db.scalars(select(Row))).all()) == 1
+
+
+async def test_display_replays_and_late_cost_never_recount_a_native_move(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    s = scene
+    await _move(s)
+    account, person = s.fence.owner.key
+    (notice,) = await receipt.recover(s.factory, s.ctx, 3600)
+    assert notice.card
+    turn = UUID(notice.operation.split(":", 1)[1])
+    event = Display(account, person, notice.card, uuid7(), uuid7())
+    other = replace(event, event=uuid7())
+    async with s.factory.begin() as db:
+        initial = await inspect_move(db, s.ctx, 3600, turn)
+        assert initial
+        assert initial.rendering == Rendering.UNKNOWN
+        assert initial.counts == Population(1, 0, 0)
+        assert initial.delivery.opened is None
+        assert initial.decision.placement == notice.result
+        for field in ("account", "person", "card"):
+            unrelated = replace(event, **{field: uuid7()})
+            assert await inspect_move(db, s.ctx, 3600, turn, (unrelated,)) == initial
+        replay = await inspect_move(db, s.ctx, 3600, turn, (event, event))
+        assert replay
+        assert replay.rendering == Rendering.OBSERVED
+        assert replay.counts.reads == 1
+        distinct = await inspect_move(
+            db, s.ctx, 3600, turn, (event, replace(other, surface=uuid7()))
+        )
+        assert distinct
+        assert distinct.rendering == Rendering.DISTINCT_SURFACES
+        with pytest.raises(ValueError, match="conflicting_display"):
+            await inspect_move(db, s.ctx, 3600, turn, (event, replace(event, surface=uuid7())))
+    async with owner_scene(s.db, monkeypatch) as stranger, stranger.factory.begin() as db:
+        assert await inspect_move(db, stranger.ctx, 3600, turn, (event, other)) is None
+
+    # Synthetic accounting boundary only. No provider request, no change to e1/e2.
+    attempt, invocation = uuid7(), uuid7()
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.chat_turn SET charge=17,reserved=17 WHERE turn_ref=%s", (turn,))
+        conn.execute(
+            """INSERT INTO dante.chat_attempt
+            (attempt_ref,turn_ref,invocation_ref,ordinal,policy,strategy,route,model,tariff,reserved,created_at,outcome,charge,finished_at)
+            VALUES (%s,%s,%s,1,'synthetic','test',repeat('a',64),'fixture','units',17,now(),'unknown',17,now())""",
+            (attempt, turn, invocation),
+        )
+    partial = Proof("owner", str(account), str(uuid7()), attempt, Kind.PARTIAL, 4)
+    final = replace(partial, kind=Kind.FINAL, ref=str(uuid7()))
+    async with s.factory.begin() as db:
+        assert await settle_charge(db, account, invocation, partial) == 17
+    async with s.factory.begin() as support:
+        earlier = await inspect_move(support, s.ctx, 3600, turn, (event, other, event))
+        assert earlier
+        assert earlier.billing.balance.confirmed == 4
+        assert earlier.billing.balance.exposed == 13
+        assert earlier.rendering == Rendering.REPEATED_ON_SURFACE
+        assert earlier.counts == Population(1, 1, 2)
+    async with s.factory.begin() as db:
+        assert await settle_charge(db, account, invocation, final) == 4
+        assert await settle_charge(db, account, invocation, final) == 4
+    async with s.factory.begin() as db:
+        later = await inspect_move(db, s.ctx, 3600, turn, (other, event))
+        assert later
+        assert later.billing.attempts == (attempt,)
+        assert later.billing.balance.confirmed == 4
+        assert later.billing.balance.exposed == 0
+        assert later == replace(earlier, billing=later.billing)
+        assert later.delivery == initial.delivery
+        assert later.decision == initial.decision
+        assert await receipt.unread(db, s.ctx, 3600) == 1
+    assert not await receipt.recover(s.factory, s.ctx, 3600)
+    async with s.factory.begin() as db:
+        chat = await db.get(ChatConversationRow, later.billing.chat)
+        assert chat
+        await change(
+            db, account, ChatChange(id=s.chat, action="delete", revision=chat.revision, turn=turn)
+        )
+    async with s.factory.begin() as db:
+        assert await inspect_move(db, s.ctx, 3600, turn, (event, other)) is None
+        assert await receipt.unread(db, s.ctx, 3600) == 1
+
+
+async def _historical_receipts(s: Scenario, start: datetime, end: datetime) -> None:
+    hour = timedelta(hours=1)
+    async with s.factory.begin() as db:
+        # Seed historical technical receipts only. No planner, scheduler or issuer.
+        for plan in (True, False):
+            for state in ("PUBLISHED", "EXPIRED", "WITHDRAWN", "PENDING", "outside"):
+                proposal = uuid7()
+                due = end if state == "outside" else start
+                db.add(
+                    Row(
+                        account_ref=s.fence.owner.account,
+                        self_person_ref=s.fence.owner.person,
+                        operation_id=f"plan:{proposal}" if plan else f"chat:{uuid7()}",
+                        native_operation=f"b12c-confirm:{uuid7()}" if plan else f"replan:{uuid7()}",
+                        proposal_ref=proposal,
+                        intent_fingerprint="a" * 64,
+                        schedule_ref=uuid7(),
+                        occurrence_ref=None if plan else uuid7(),
+                        prior_state=uuid7(),
+                        result_state=uuid7(),
+                        starts_at=due,
+                        ends_at=due + hour,
+                        zone_id="UTC",
+                        committed_at=due - 3 * hour,
+                        notice_state="PENDING" if state == "outside" else state,
+                        due_before=due,
+                        card_ref=uuid7() if state == "PUBLISHED" else None,
+                        published_at=due - hour if state == "PUBLISHED" else None,
+                        opened_at=due + hour if plan and state == "PUBLISHED" else None,
+                    )
+                )
+
+
+async def test_publication_denominator_includes_both_families_once_and_excludes_prior_stop(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    s = scene
+    start = datetime(2025, 5, 12, 10, tzinfo=UTC)
+    end = start + timedelta(days=1)
+    await _historical_receipts(s, start, end)
+    async with s.factory.begin() as db:
+        measured = await publication_report(
+            db, s.ctx, 3600, start=start, end=end, complete=True, heartbeat=False
+        )
+        assert measured
+        assert measured.check_telemetry
+        assert measured.status == Qualification.MEASURED
+        assert (
+            measured.due,
+            measured.timely,
+            measured.late,
+            measured.missed,
+            measured.unknown,
+        ) == (6, 2, 0, 2, 2)
+        assert measured.bounds == (Fraction(1, 3), Fraction(2, 3))
+        assert measured.excluded == ((Exclusion.STOPPED, 2),)
+        missing = await publication_report(
+            db, s.ctx, 3600, start=start, end=end, complete=False, heartbeat=True
+        )
+        assert missing
+        assert missing.bounds is None
+        assert missing.status == Qualification.INCOMPLETE
+        assert await receipt.unread(db, s.ctx, 3600) == 1
+    async with owner_scene(s.db, monkeypatch) as stranger, stranger.factory.begin() as db:
+        empty = await publication_report(
+            db, stranger.ctx, 3600, start=start, end=end, complete=True, heartbeat=True
+        )
+        assert empty
+        assert empty.status == Qualification.NOT_APPLICABLE
+        assert not empty.due
+        assert not empty.check_telemetry
+
+
+async def test_mixed_panel_recovers_proven_terminal_dispositions_atomically(
+    scene: Scenario,
+) -> None:
+    s = scene
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    await _historical_receipts(s, start, start + timedelta(days=1))
+    origin = recovery.Channel(s.fence.owner, uuid7(), 2, 3)
+    grant = Fence(origin.owner, uuid7(), 3, 4, datetime.now(UTC) + timedelta(minutes=5))
+    async with _operator(s.db) as source, source.begin() as db:
+        final = await recovery.inventory(db, origin)
+    assert len(final.entries) == 10
+    witness = Attestation(final.digest, Continuity(grant, True, True, True, True, False))
+    async with _replica(s) as (replica, _runtime), _operator(replica) as operator:
+        # Simulate the earlier delivery cut on this throwaway clone only.
+        async with operator.begin() as db:
+            await db.execute(
+                text("""UPDATE dante.plan_move_receipt
+                SET notice_state='PENDING',card_ref=NULL,published_at=NULL,opened_at=NULL
+                WHERE notice_state IN ('PUBLISHED','EXPIRED','WITHDRAWN')""")
+            )
+        async with operator.begin() as db:
+            pending = await recovery.inventory(db, origin)
+            assert all(item.state == "PENDING" for item in pending.entries)
+        async with operator.begin() as db:
+            assert await recovery.reconcile(db, origin, final, _fixed(witness)) == 6
+            await db.rollback()
+        async with operator.begin() as db:
+            assert await recovery.inventory(db, origin) == pending
+            assert await recovery.reconcile(db, origin, final, _fixed(witness)) == 6
+        async with operator.begin() as db:
+            assert await recovery.inventory(db, origin) == final
+            assert await recovery.reconcile(db, origin, final, _fixed(witness)) == 0
+            with pytest.raises(WorkError, match="divergent_history"):
+                await recovery.reconcile(
+                    db, origin, pending, _fixed(replace(witness, digest=pending.digest))
+                )

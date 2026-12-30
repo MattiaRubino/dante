@@ -225,18 +225,8 @@ def _validate_dashboard(path: Path) -> DashboardSummary:
     return DashboardSummary(path=path, uid=uid, panel_ids=tuple(panel_ids))
 
 
-def _validate_grafana_assets() -> None:
-    dashboard_paths = sorted(_DASHBOARD_ROOT.glob("*.json"))
-    if len(dashboard_paths) < 2:
-        _fail("at least service and telemetry-pipeline dashboards are required")
-    summaries = [_validate_dashboard(path) for path in dashboard_paths]
-    if len({summary.uid for summary in summaries}) != len(summaries):
-        _fail("Grafana dashboard UIDs must be unique")
-    actual_panel_counts = {summary.uid: len(summary.panel_ids) for summary in summaries}
-    if actual_panel_counts != _EXPECTED_DASHBOARD_PANEL_COUNTS:
-        _fail("Grafana dashboard UID/panel topology differs from the governed console")
-
-    raw_alerts = _json(_ALERTS)
+def production_rules(raw_alerts: object) -> list[dict[str, Any]]:
+    """Validate the entire governed set before planning or updating any rule."""
     if not isinstance(raw_alerts, dict) or raw_alerts.get("schema_version") != 2:
         _fail("alert catalog must use DANTE schema_version 2")
     rules = raw_alerts.get("rules")
@@ -269,8 +259,21 @@ def _validate_grafana_assets() -> None:
             _fail(f"alert {identifier} has an invalid explicit evaluator")
         if _FORBIDDEN_TELEMETRY_LABELS.search(expression):
             _fail(f"alert {identifier} uses an identity-like label")
-        if not re.search(
-            r'(?:environment|deployment_environment_name)="prod"', expression
+        # The governed catalog uses range selectors. Every operand, including
+        # denominators and traffic guards, needs its own exact environment match.
+        selectors = re.findall(r"\{([^{}]*)\}", expression)
+        if (
+            not selectors
+            or len(selectors) != expression.count("{")
+            or len(selectors) != expression.count("}")
+            or re.search(r"(?<!\})\s*\[", expression)
+            or any(
+                not re.search(
+                    r'(?:^|,)\s*(?:environment|deployment_environment_name)\s*=\s*"prod"\s*(?:,|$)',
+                    selector,
+                )
+                for selector in selectors
+            )
         ):
             _fail(f"production alert {identifier} is not pinned to prod")
         if rule.get("no_data_state") == "alerting" and (
@@ -281,6 +284,21 @@ def _validate_grafana_assets() -> None:
             )
     if identifiers != _EXPECTED_ALERT_IDS:
         _fail("alert catalog identifiers differ from the governed eight-rule set")
+    return rules
+
+
+def _validate_grafana_assets() -> None:
+    dashboard_paths = sorted(_DASHBOARD_ROOT.glob("*.json"))
+    if len(dashboard_paths) < 2:
+        _fail("at least service and telemetry-pipeline dashboards are required")
+    summaries = [_validate_dashboard(path) for path in dashboard_paths]
+    if len({summary.uid for summary in summaries}) != len(summaries):
+        _fail("Grafana dashboard UIDs must be unique")
+    actual_panel_counts = {summary.uid: len(summary.panel_ids) for summary in summaries}
+    if actual_panel_counts != _EXPECTED_DASHBOARD_PANEL_COUNTS:
+        _fail("Grafana dashboard UID/panel topology differs from the governed console")
+
+    production_rules(_json(_ALERTS))
 
     runtime_query_sources = [
         *dashboard_paths,

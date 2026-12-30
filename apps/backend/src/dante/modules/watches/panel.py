@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from enum import StrEnum
 from uuid import UUID, uuid5
 
 from sqlalchemy import func, select, tuple_
@@ -54,6 +55,13 @@ class Card:
     opened: datetime | None
 
 
+class Sampling(StrEnum):
+    PUBLISHED = "published"
+    INCOMPLETE = "incomplete"
+    NO_MATCH_AT_CHECKS = "no_match_at_checks"
+    UNRESOLVED = "unresolved"
+
+
 @dataclass(frozen=True, slots=True)
 class Item:
     ref: UUID
@@ -71,6 +79,17 @@ class Item:
     impaired: bool
     failure: str | None
     card: Card | None
+
+    @property
+    def sampling(self) -> Sampling:
+        """A discrete grid can never establish that no opportunity occurred between checks."""
+        if self.card is not None:
+            return Sampling.PUBLISHED
+        if self.missed or self.unknown or self.impaired or self.failure:
+            return Sampling.INCOMPLETE
+        if self.state == "EXPIRED":
+            return Sampling.NO_MATCH_AT_CHECKS
+        return Sampling.UNRESOLVED
 
 
 @dataclass(frozen=True, slots=True)

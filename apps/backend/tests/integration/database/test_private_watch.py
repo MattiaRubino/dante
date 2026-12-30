@@ -40,7 +40,7 @@ from dante.modules.temporal.schedule import (
 from dante.modules.watches.authority import Fence, Owner, WorkError
 from dante.modules.watches.availability import Calendar, Profile, serve
 from dante.modules.watches.commands import Control
-from dante.modules.watches.panel import Panel
+from dante.modules.watches.panel import Panel, Sampling
 from dante.modules.watches.runtime import WatchRuntime
 from dante.modules.watches.worker import Worker, finish
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
@@ -994,6 +994,7 @@ async def test_seven_due_positions_include_one_gap_and_no_observation_at_deadlin
     assert item.state == "EXPIRED"
     assert item.last_valid == BASE + 105 * MIN
     assert item.missed == 1
+    assert item.sampling is Sampling.INCOMPLETE
     assert item.following is None
     async with s.factory.begin() as db:
         checks = (await db.scalars(select(Check).order_by(Check.slot))).all()
@@ -1001,6 +1002,21 @@ async def test_seven_due_positions_include_one_gap_and_no_observation_at_deadlin
         assert [c.slot for c in checks if c.state == "NO_WINDOW"] == [1, 2, 4, 5, 6, 7]
         assert checks[2].state == "GAP"
     assert await counts(s) == (1, 0, 0)
+
+
+async def test_complete_sampling_only_attests_the_due_instant_checks(home: Scenario) -> None:
+    await prepare(home)
+    access = Access(home)
+    watch = await access.panel.confirm(*await offer(home))
+    worker = await Worker.start(home.factory, access, home.fence)
+    for minute in range(15, 121, 15):
+        home.at = BASE + minute * MIN
+        await worker.run_once(MIN, access.calendar)
+    item = await access.panel.read(watch.watch)
+    assert item.state == "EXPIRED"
+    assert item.sampling is Sampling.NO_MATCH_AT_CHECKS
+    assert (item.unknown, item.missed) == (0, 0)
+    assert item.card is None
 
 
 async def test_chat_deletion_preserves_independent_revision_and_stop_fences(home: Scenario) -> None:
@@ -1337,6 +1353,7 @@ async def test_replay_after_stop_and_broken_source_cannot_create_new_work(home: 
     assert await w.run_once(MIN, access.calendar) == "ACTIVE"
     item = await access.panel.read(original.watch)
     assert item.unknown == 1
+    assert item.sampling is Sampling.INCOMPLETE
     assert item.last_valid == BASE
     assert item.following == BASE + 30 * MIN
     again = await ask(s, 15)
@@ -2861,6 +2878,7 @@ async def test_sampling_reports_only_the_current_window_after_a_transient_gap(
     assert await worker.run_once(MIN, access.calendar) == ("ACTIVE" if reoccupied else "PUBLISHED")
     result = await access.panel.read(receipt.watch)
     assert (result.card is None) == reoccupied
+    assert result.sampling is (Sampling.UNRESOLVED if reoccupied else Sampling.PUBLISHED)
     assert await counts(home) == (1, int(not reoccupied), int(not reoccupied))
     assert await access.panel.unread() == int(not reoccupied)
 
@@ -2959,3 +2977,69 @@ async def test_credit_loss_after_confirmation_preserves_only_the_covered_work(
         assert await counts(s) == (1, 0, 0)
     async with s.factory.begin() as db:
         assert await db.scalar(select(func.count()).select_from(ChatAttemptRow)) == 0
+
+
+@pytest.mark.parametrize("workers", [2, 3])
+async def test_distinct_trace_roots_do_not_multiply_a_reclaimed_check(
+    home: Scenario,
+    workers: int,
+) -> None:
+    from opentelemetry.context import Context
+    from opentelemetry.sdk.trace import TracerProvider
+
+    from dante.modules.watches.worker import Claim, Observation
+
+    s = home
+    access = Access(s)
+    middle = await prepare(s)
+    receipt = await access.panel.confirm(*await offer(s))
+    await open_slot(s, middle)
+    s.at += 15 * MIN
+    provider = TracerProvider(shutdown_on_exit=False)
+    tracer = provider.get_tracer("test.private.check")
+    traces = set()
+    leases: list[tuple[Claim, Observation]] = []
+    try:
+        for index in range(workers):
+            with tracer.start_as_current_span("check", context=Context()) as span:
+                traces.add(span.get_span_context().trace_id)
+                claim = await s.acquire()
+                assert claim
+                assert claim.watch == receipt.watch
+                sample = await access.calendar.observe(claim)
+                assert sample.state == "WINDOW"
+                async with s.factory.begin() as db:
+                    held = await db.get(Check, (*s.fence.owner.key, claim.watch, claim.check))
+                    assert held
+                    assert (held.generation, held.worker_ref) == (claim.generation, claim.worker)
+                if leases:
+                    prior, _ = leases[-1]
+                    assert claim.check == prior.check
+                    assert claim.generation == prior.generation + 1
+                leases.append((claim, sample))
+                if index + 1 < workers:
+                    s.at = claim.until
+                else:
+                    assert (
+                        await finish(s.factory, access, claim, sample, access.calendar)
+                        == "PUBLISHED"
+                    )
+        assert len(traces) == workers
+        assert len({lease.worker for lease, _ in leases}) == workers
+        for stale, observation in leases[:-1]:
+            with pytest.raises(WorkError, match="lost_claim"):
+                await finish(s.factory, access, stale, observation, access.calendar)
+    finally:
+        provider.shutdown()
+    first = await access.panel.read(receipt.watch)
+    second = await access.panel.read(receipt.watch)
+    assert first.card
+    assert second.card == first.card
+    async with s.factory.begin() as db:
+        publication = (await db.scalars(select(Publication))).one()
+        last, _ = leases[-1]
+        assert publication.card_ref == first.card.ref
+        assert publication.check_ref == last.check
+        recorded = await db.get(Check, (*s.fence.owner.key, receipt.watch, last.check))
+        assert recorded
+        assert (recorded.generation, recorded.state) == (last.generation, "WINDOW")

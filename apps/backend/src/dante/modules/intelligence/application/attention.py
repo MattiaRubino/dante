@@ -519,11 +519,15 @@ class Evidence(StrEnum):
 
 def coverage(outcomes: Iterable[Evidence]) -> tuple[Fraction, Fraction, int] | None:
     counts = Counter(outcomes)
-    total = counts.total()
+    return coverage_bounds(counts[Evidence.TIMELY], counts[Evidence.UNKNOWN], counts.total())
+
+
+def coverage_bounds(proven: int, unknown: int, total: int) -> tuple[Fraction, Fraction, int] | None:
+    """Same denominator for owner-side aggregates and event-by-event reports."""
+    if not 0 <= proven <= proven + unknown <= total:
+        raise ValueError("invalid_population")
     if not total:
         return None
-    proven = counts[Evidence.TIMELY]
-    unknown = counts[Evidence.UNKNOWN]
     return Fraction(proven, total), Fraction(proven + unknown, total), unknown
 
 
