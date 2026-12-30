@@ -272,6 +272,20 @@ def constrain_work(
             m.add_cumulative(intervals, demands, resource.capacity)
     if route is None:
         return True
+    if monotonic() >= deadline:
+        return False
+    # Lower-bound every possible gap, including bypasses of absent stops.
+    # Dropping an intermediate positive interval cannot reduce this bound.
+    spans = [(lo - minimum[i], hi) for i, (lo, hi) in enumerate(departures)]
+    spans.extend((s.start, s.end) for s in route.fixed)
+    spans.sort()
+    if len(spans) < 2:
+        return True
+    gap = min(right[0] - left[1] for left, right in itertools.pairwise(spans))
+    if gap >= 0 and all(
+        minutes + leg.buffer <= gap for leg in route.transfers for _, minutes in leg.bands
+    ):
+        return monotonic() < deadline
     # Node zero breaks the cycle into a path. Positive durations order it
     # chronologically. An absent optional job contributes only a self-loop.
     nodes: list[tuple[cp.LinearExpr | int, cp.LinearExpr | int, str]] = [

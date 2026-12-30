@@ -714,7 +714,11 @@ def _search(
         # One sitting per local day. These necessary bounds do not assume any
         # particular placement, resource or completeness of the inventory.
         count_limit = min(len(days), problem.exact_count or len(days))
-        m.add(peak >= (problem.total + count_limit - 1) // count_limit)
+        floor = (problem.total + count_limit - 1) // count_limit
+        m.add(peak >= floor)
+        # Try the theoretical lower bound first, without excluding longer work.
+        if problem.minimum <= floor <= problem.maximum:
+            m.add_hint(peak, floor)
         m.add(sum(choices) >= (problem.total + problem.maximum - 1) // problem.maximum)
     if problem.exact_count is not None:
         m.add(sum(choices) == problem.exact_count)
@@ -798,6 +802,8 @@ def _search(
                 counted_by_dose = complete
                 bounds.append(("sittings", required))
                 break
+            # OR-Tools leaves this no-argument mutator unannotated.
+            m.clear_hints()  # type: ignore[no-untyped-call]
             m.add(sum(choices) >= required)
             for x, present in zip(values, choices, strict=True):
                 m.add(x <= cost * present)

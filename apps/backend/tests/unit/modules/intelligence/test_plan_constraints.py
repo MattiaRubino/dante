@@ -770,3 +770,43 @@ def test_acceptance_reconstructs_both_positions_even_for_a_valid_selection() -> 
             review_choices(snap, offer.model_copy(update={"choices": (a, wrong)}), 2)
     with pytest.raises(ProtectedPlanError):
         review_choices(snap, offer.model_copy(update={"stamp": "old"}), 2)
+
+
+def test_route_compilation_keeps_the_worst_possible_bypass(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typing import Any
+
+    from ortools.sat.python import cp_model as solver
+
+    calls = 0
+    original = solver.CpModel.add_circuit
+
+    def counted(self: solver.CpModel, *args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(solver.CpModel, "add_circuit", counted)
+
+    def week(latest: int, buffer: int) -> ws.Week:
+        return ws.Week(
+            (ws.Day((0, 120)),),
+            (
+                ws.Job(10, only=(0, 10)),
+                ws.Job(10, priority=1, only=(20, 30)),
+                ws.Job(10, only=(40, 50)),
+            ),
+            route=itinerary(
+                ("A", "B", "C"), (), Transfer("A", "C", ((0, 0), (10, latest)), buffer)
+            ),
+        )
+
+    for latest, buffer in ((9, 1), (10, 0), (0, 10)):
+        assert ws.solve(week(latest, buffer)).options
+    assert calls == 0
+    assert ws.solve(week(10, 1)).options
+    assert calls > 0
+    # Without the optional visit A -> C is the real leg, with departure exactly at 10.
+    blocked = week(30, 1)
+    assert ws.audit(blocked, (0, 20, 40))
+    with pytest.raises(ValueError, match="transfer"):
+        ws.audit(blocked, (0, None, 40))

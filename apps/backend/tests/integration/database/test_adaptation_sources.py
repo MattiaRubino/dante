@@ -6765,6 +6765,28 @@ async def test_live_calendar_reopens_only_under_current_simulation_authority(
     before = reads
     assert await simulate(s.factory, s.ctx, authorize, seconds=3) is None
     assert reads == before + 2
+    from dante.modules.chat.recording_plan import PlanLimit, decide_simulation
+
+    checks = 0
+
+    async def negative() -> SimulationGrant:
+        nonlocal checks
+        checks += 1
+        if checks == 2:
+            # Even an unrelated new item changes the read generation.
+            await create(s, "agenda:revision", at + 200 * MIN, length=1)
+        return grant
+
+    refused = await decide_simulation(s.factory, s.ctx, negative, seconds=3)
+    assert isinstance(refused, PlanLimit)
+    assert refused.reason == "infeasible"
+    assert checks == 3
+    withdrawn = iter((grant, None))
+
+    async def revoke() -> SimulationGrant | None:
+        return next(withdrawn)
+
+    assert await decide_simulation(s.factory, s.ctx, revoke, seconds=3) is None
 
 
 async def test_personal_itinerary_requires_every_current_schedule_and_state(
