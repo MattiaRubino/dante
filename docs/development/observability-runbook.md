@@ -409,9 +409,22 @@ evaluator. This prevents a healthy false comparison from becoming an empty
 vector that Grafana could misclassify as NoData. Production rules remain pinned
 to `environment="prod"`; the synthetic receipt probe alone is labelled LOCAL.
 
+The [acceptance tool](../../tooling/observability/grafana_acceptance.py) preserves
+the source expressions for all eight production UIDs. The default alert
+environment is `prod`. A conflicting `--environment` or
+`DANTE_OBSERVABILITY_ENVIRONMENT` stops planning and application before any
+token read. This setting does not change the dashboard time range or default
+environment. The temporary probe retains its own LOCAL UID, labels and group.
+Its cleanup remains available independently. Use the offline
+[contract tests](../../tooling/observability/tests/test_grafana_acceptance.py)
+to verify payload routing without a Grafana connection. Existing remote rules
+need separate readback to establish their current scope.
+
 Repository presence is not proof that dashboard import, rule evaluation or
 notification delivery is active. PROD activation requires a synthetic alert
 that reaches the chosen contact point and is then removed/paused.
+
+<a id="integrated-operational-acceptance-procedure"></a>
 
 ### 9.2 Integrated operational-acceptance procedure
 

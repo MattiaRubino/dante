@@ -61,6 +61,10 @@ Questo oggetto è una vista interna autorizzata. Non spedirlo come log. Se il ma
 
 Risposte standard dai fatti per gli esiti operativi. Una riformulazione opzionale riceve solo il sottoinsieme ammesso. Ricontrollare attribuzioni, quantità, date, divieti e incertezze prima della pubblicazione. Conservare il percorso standard se la riformulazione fallisce o costerebbe una nuova invocazione non ammessa.
 
+**Applicazione alle ricevute di spostamento.** Il [lettore privato](../../../../apps/backend/src/dante/modules/chat/move_diagnosis.py) verifica l’accesso prima della ricerca e alla restituzione. Una sola lettura coerente collega l’operazione del turno alla pubblicazione facoltativa e alle ultime prove contabili per tentativo. Per il fatto storico usare la ricevuta di conferma. Per l’orario attuale seguire separatamente la collocazione corrente dello stesso oggetto. Una successiva revisione manuale non crea un secondo effetto della chat. Dopo il ritiro della conversazione questa diagnosi per turno si chiude. Restano autonomi i fatti ammessi in agenda e nel pannello.
+
+Per una segnalazione di doppia card confrontare soltanto prove di visualizzazione verificate per lo stesso account, persona e pubblicazione. Una ripetizione del medesimo evento conta una volta. Eventi diversi sulla stessa superficie e superfici diverse sono casi distinti. Senza prova la visualizzazione resta ignota anche con deposito confermato. Nessuna inferenza sulla causa del difetto, nessuna marcatura come letta e nessun nuovo invio.
+
 <a id="c23-03"></a>
 
 ## C23-03 · Proiezione diagnostica a elenco chiuso
@@ -94,6 +98,8 @@ Ogni insieme dichiara responsabile, scopo, destinazione, durata massima e proced
 | Risorse H21–22 | Tempo in coda, saturazione, riserva trattenuta e stato della misura | Blocco di capacità, tetto economico, uso parziale o consumo ignoto. |
 
 Evitare che un’unica dimensione combini tutte queste variabili. I valori che riguardano il caso individuale restano nel registro applicativo. Una diagnosi aggregata vede categorie generiche. Non dedurre preferenze individuali dai motivi dei rifiuti.
+
+**Controlli discreti.** La [lettura del monitoraggio](../../../../apps/backend/src/dante/modules/watches/panel.py) distingue pubblicazione verificabile, copertura incompleta, nessuna corrispondenza ai controlli e assenza di conclusione. Un punto saltato, ignoto o una capacità compromessa impediscono una conclusione negativa sul periodo. Anche tutti i campioni negativi lasciano sconosciuti gli intervalli fra campioni.
 
 <a id="c23-05"></a>
 
@@ -131,6 +137,12 @@ Per un obiettivo di disponibilità S definito sul medesimo servizio, `burn_rate 
 - Raggruppare per ambiente, servizio, classe di guasto e responsabile. Sopprimere ripetizioni ridondanti durante lo stesso incidente. Concedere una nuova segnalazione per peggioramento, nuovo impatto o superamento dell’intervallo di escalation. Una regola padre può attenuare avvisi derivati ma non violazioni indipendenti di sicurezza.
 - Separare assenza fisiologica di eventi e mancanza di un segnale di vita obbligatorio. Prevedere un controllo indipendente della catena di notifica. Il promemoria personale e l’alert all’operatore non si sostituiscono.
 - Confermare la risoluzione con letture correnti e finestra di stabilità. Una coda svuotata eliminando lavori scaduti richiede comunque riconciliazione degli obblighi mancati.
+
+**Attuazione nel motore.** Il [prospetto](../../../../apps/backend/src/dante/modules/intelligence/application/service_report.py) separa lavoro, tentativi e consultazioni. Per ogni stadio seleziona le scadenze nell’intervallo semiaperto e la revisione più recente conosciuta all’istante scelto. Distingue esclusioni motivate, fatti puntuali, tardivi, mancati e ignoti. Una versione in conflitto non può prevalere per ordine di arrivo. La qualifica dell’inventario e il controllo del segnale di vita sono indipendenti.
+
+Nel [pannello privato](../../../../apps/backend/src/dante/modules/chat/move_diagnosis.py) la query aggregata considera le ricevute delle occorrenze e dei piani. Il termine è esclusivo. Una pubblicazione valida è tempestiva per costruzione, una scadenza accertata è mancata, il ritiro precedente esclude l’obbligo e la pendenza residua resta ignota. Una risposta rettificata non incrementa contatori. Questa misura della registrazione non certifica la visibilità sul dispositivo. [Esecuzione locale](../../../workstreams/44-implementation-plan/registro.md#consegna-oltre-copia).
+
+**Ambiente degli allarmi.** Il [generatore Grafana](../../../../tooling/observability/grafana_acceptance.py) conserva le espressioni del catalogo per gli otto identificatori operativi. Un ambiente di destinazione incompatibile ferma il piano prima dell’accesso. L’unica sonda locale conserva il proprio gruppo temporaneo. [Procedura ed evidenza necessaria per l’attivazione](../../../development/observability-runbook.md#integrated-operational-acceptance-procedure).
 
 <a id="c23-07"></a>
 

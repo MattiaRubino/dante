@@ -159,6 +159,10 @@ Una lettura esterna necessaria a stabilire la base può precedere la riapertura 
 
 **Storia completa sulla stessa linea.** Se la copia precede e1, ricostruire dalla catena WAL anche il deposito di e2, la sua eventuale lettura, le ulteriori modifiche e il ritiro. Confrontare l’identità del risultato di ciascun commit con la collocazione corrente riletta. Conservare separatamente identità e stato di lettura della prima notifica. Una copia intermedia con e2 pendente resta isolata finché non si riconcilia la storia successiva. [Prova su PostgreSQL temporaneo](../../../workstreams/44-implementation-plan/registro.md#manifesto-ripristino).
 
+**Consegna provata oltre il punto recuperato.** [Confronto del pannello](../../../../apps/backend/src/dante/modules/chat/move_recovery.py) da operatore sulla base isolata, dopo l’esclusione dei produttori. L’origine della storia e l’attestazione della testa finale arrivano separatamente dalla copia. La versione `move-panel-v1` copre titolare, storia, epoca, generazione, identità dell’operazione, impronta delle condizioni immutabili, stato di consegna, identificatore, pubblicazione e prima apertura. Non è compatibile con l’inventario dei monitoraggi.
+
+L’inventario confronta tutte le ricevute del titolare, comprese quelle prive di avviso. L’operazione mancante richiede prima il recupero nativo. Una ricevuta pendente può raggiungere il solo esito finale attestato. Una già pubblicata può acquisire la prima apertura mancante, conservando identità e istante della pubblicazione. Scarto, scadenza, prima lettura e mancata richiesta non sono reversibili. Rifiutare regressioni e incongruenze. Rivalidare la testa indipendente e il termine dopo i blocchi e dopo la rilettura. La procedura non sposta nulla, non invia l’avviso e non riapre il servizio. [Prove e limiti](../../../workstreams/44-implementation-plan/registro.md#consegna-oltre-copia).
+
 <a id="c24-09"></a>
 
 ## C24-09 · Chiusura, responsabilità e misura
