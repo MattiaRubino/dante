@@ -45,7 +45,7 @@ from dante.platform.database.mappings.chat import ChatTurnRow
 from . import clarification
 from .context import Branch, acquisition, fingerprint
 from .contracts import ChatSend, problem
-from .protected_content import excluded, excluded_context
+from .protected_content import excluded, excluded_context, signals
 from .retrieval import BranchCut
 
 
@@ -196,29 +196,39 @@ def _restricted(
     rows: tuple[ChatTurnRow, ...],
     upstream: dict[UUID, UUID],
     quote: UUID | None,
+    current: str,
 ) -> set[UUID]:
     """Inspect original exchanges before any shortening, then exclude all derived quotations."""
     refs = set(selected.refs)
     if quote:
         refs.add(quote)
     dependencies = _dependencies(refs, upstream)
-    denied = {
-        row.turn_ref
+    risks = {
+        row.turn_ref: signals(row.question) | signals(row.answer) | signals(row.quotation)
         for row in rows
         if row.turn_ref in dependencies
-        and (excluded(row.question) or excluded(row.answer) or excluded(row.quotation))
     }
-    if not denied:
-        return set()
-    children: dict[UUID, list[UUID]] = {}
-    for child, parent in upstream.items():
-        children.setdefault(parent, []).append(child)
-    pending = list(denied)
-    while pending:
-        for child in children.get(pending.pop(), ()):
-            if child not in denied:
-                denied.add(child)
-                pending.append(child)
+    denied = {ref for ref, risk in risks.items() if risk.blocked}
+    if denied:
+        children: dict[UUID, list[UUID]] = {}
+        for child, parent in upstream.items():
+            children.setdefault(parent, []).append(child)
+        pending = list(denied)
+        while pending:
+            for child in children.get(pending.pop(), ()):
+                if child not in denied:
+                    denied.add(child)
+                    pending.append(child)
+        dependencies = _dependencies(refs - denied, upstream)
+
+    # Reassess the original material contributing to the surviving projection.
+    # An extractive summary can omit a signal without removing its influence.
+    combined = signals(current)
+    for ref, risk in risks.items():
+        if ref in dependencies:
+            combined |= risk
+    if combined.blocked:
+        raise problem("protected_context", 422)
     return denied & refs
 
 
@@ -343,7 +353,7 @@ def prepare(
                 )
 
             selected = select(sources, partial=bool(branch and branch.partial))
-            denied = _restricted(selected, source_rows, upstream, q.quote)
+            denied = _restricted(selected, source_rows, upstream, q.quote, current)
             if denied:
                 # The immediate parent may be the referent even for an elliptical reply.
                 # Never redirect a quotation, review, ordinal or explicit recall.

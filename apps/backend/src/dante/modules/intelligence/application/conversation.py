@@ -276,12 +276,6 @@ class Source:
     root: bool = False
 
 
-class PassageRanker(Protocol):
-    """Optional offline ranking over already admitted sources. May never add a source."""
-
-    def rank(self, query: str, candidates: tuple[Source, ...]) -> tuple[UUID, ...]: ...
-
-
 class MemoryReader(Protocol):
     """Reserved for a future, independently authorized personal-memory capability."""
 
@@ -433,7 +427,7 @@ def select_context(
     has_quote: bool = False,
     incomplete: bool = False,
     overflow: bool = False,
-    ranker: PassageRanker | None = None,
+    ranking: tuple[UUID, ...] = (),
     summarize: bool = True,
     lexical: bool = True,
     encoded_size: Callable[[str], int] | None = None,
@@ -540,12 +534,16 @@ def select_context(
                 required.add(note.revises)
             if note.antecedent:
                 exact.add(note.antecedent)
-    if ranker and sources:
+    # Precomputed offline order only. No callback sees the question, source
+    # bodies or unresolved candidates, even when the ranking is malformed.
+    if type(ranking) is not tuple or any(type(ref) is not UUID for ref in ranking):
+        raise ValueError("invalid_offline_ranking")
+    if ranking and sources:
         allowed = {s.ref for s in sources}
         # A rank is per original passage, not per rewrite. Ignore unknown
         # and repeated references *before* taking the three admitted hits.
         admitted = 0
-        for ref in ranker.rank(question, sources):
+        for ref in ranking:
             if ref not in allowed or (codes and ref not in scores):
                 continue
             allowed.remove(ref)

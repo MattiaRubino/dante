@@ -654,3 +654,99 @@ def test_optional_history_rebuild_never_removes_required_evidence_or_a_quote() -
         with pytest.raises(ProblemError) as err:
             prepare(packet, branch, owner, uuid7(), deadline)
         assert err.value.code == "chat.protected_context"
+
+
+@pytest.mark.parametrize(
+    ("reaction", "context"),
+    [
+        ("Mi sento male", "Quali ingredienti contiene?"),
+        ("I react badly to it", "Can you check the restaurant?"),
+        ("I **get** sick", "Is it safe to eat?"),
+        ("Ho problemi con questa miscela", "Parlavo del pasto."),
+    ],
+)
+def test_joint_disclosure_blocks_both_orders_without_changing_individual_facts(
+    reaction: str,
+    context: str,
+) -> None:
+    from dante.modules.chat.protected_content import excluded, excluded_context
+    from dante.modules.intelligence.contracts.model_access import ConversationExchange
+    from dante.platform.http.problem import ProblemError
+
+    assert not excluded(reaction)
+    assert not excluded(context)
+    for first, last in ((reaction, context), (context, reaction)):
+        pair = ConversationExchange(1, first, "OK")
+        assert not excluded_context("Continua", (pair,))
+        assert excluded_context(last, (pair,))
+        assert excluded_context("Continua", (ConversationExchange(1, first, last),))
+        source = ChatTurnRow(
+            turn_ref=uuid7(), question=first, answer="OK", status="completed", model="fixture"
+        )
+        packet = ChatSend(
+            id=uuid4(),
+            request=uuid4(),
+            question="Recap. " + last,
+            parent=source.turn_ref,
+            head=source.turn_ref,
+        )
+        with pytest.raises(ProblemError) as caught:
+            prepare(packet, [source], uuid7(), uuid7(), datetime.now(UTC) + timedelta(seconds=50))
+        assert caught.value.code == "chat.protected_context"
+
+
+def test_extract_does_not_remove_sensitivity_inherited_from_original_material() -> None:
+    from dante.platform.http.problem import ProblemError
+
+    owner, key = uuid7(), uuid4()
+    source = ChatTurnRow(
+        turn_ref=uuid7(),
+        status="completed",
+        model="fixture",
+        question="Preferisco il blu.",
+        answer="Blu. " * 120 + "Gli ingredienti sono disponibili.",
+    )
+    child = ChatTurnRow(
+        turn_ref=uuid7(),
+        status="completed",
+        model="fixture",
+        parent_ref=source.turn_ref,
+        question="Parliamo di blu.",
+        answer="Certo.",
+    )
+    last = ChatTurnRow(
+        turn_ref=uuid7(),
+        status="completed",
+        model="fixture",
+        parent_ref=child.turn_ref,
+        question="Mostra altre tonalità.",
+        answer="Indaco.",
+    )
+    branch = Branch(
+        [last, child, source],
+        {last.turn_ref: 0, child.turn_ref: 1, source.turn_ref: 2},
+        False,
+        False,
+        cut=BranchCut(owner, key, uuid7(), last.turn_ref, b"x" * 32),
+    )
+    q = ChatSend(
+        id=key,
+        request=uuid4(),
+        parent=last.turn_ref,
+        head=last.turn_ref,
+        question="Riassumi la conversazione sul blu.",
+    )
+    end = datetime.now(UTC) + timedelta(seconds=45)
+    ordinary = prepare(q, branch, owner, uuid7(), end)
+    assert isinstance(ordinary, Plan)
+    assert source.turn_ref in ordinary.selection.summaries
+    assert "ingredienti" not in ordinary.history[0].assistant
+    with pytest.raises(ProblemError) as caught:
+        prepare(
+            q.model_copy(update={"question": q.question + " Mi sento male."}),
+            branch,
+            owner,
+            uuid7(),
+            end,
+        )
+    assert caught.value.code == "chat.protected_context"

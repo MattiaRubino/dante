@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from dante.modules.intelligence.application.attempts import AttemptBudget
+from dante.modules.intelligence.contracts.route_config import ProviderBindingDefinition
 from dante.modules.intelligence.ports.model_access import AdmittedModelAccessPort
 
 if TYPE_CHECKING:
@@ -65,6 +66,25 @@ class Resolution:
             raise ValueError("invalid native resolution")
 
 
+def local_treatment(binding: ProviderBindingDefinition) -> bool:
+    """Only registered offline transports qualify. Zone alone is not a guarantee."""
+    return (
+        binding.data_zone == "local"
+        and binding.retention_mode == "none"
+        and "synthetic-only" in binding.security_profiles
+        and (binding.provider, binding.serving_platform, binding.protocol_family, binding.endpoint)
+        in {
+            ("synthetic", "in-process", "chat", "https://synthetic.invalid/chat"),
+            (
+                "llama.cpp",
+                "unix-socket",
+                "chat-completions",
+                "https://llama.invalid/v1/chat/completions",
+            ),
+        }
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Option:
     runtime: AdmittedModelAccessPort
@@ -90,7 +110,7 @@ class Option:
         ):
             raise ValueError("unqualified route option")
         object.__setattr__(self, "digest", route.identity.content_sha256)
-        object.__setattr__(self, "local", binding.data_zone == "local")
+        object.__setattr__(self, "local", local_treatment(binding))
         object.__setattr__(self, "output", harness.max_output_tokens)
 
 
@@ -143,12 +163,14 @@ class Policy:
         request: Request,
         *,
         allowed: frozenset[str],
-        local: bool,
+        local: bool | None,
         remaining: Decimal,
         context: int,
         output: int,
         previous: str | None = None,
     ) -> Option | None:
+        if type(local) is not bool:
+            return None
         required = request.pinned_digest
         if previous is not None:
             if required is not None or not request.allow_revision:

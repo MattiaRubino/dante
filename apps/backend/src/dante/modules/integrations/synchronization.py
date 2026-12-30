@@ -136,6 +136,9 @@ async def read_busy(
         start = tx.at
         if check:
             check(start)
+            tx.protect(check)
+        verify = hub.dispatch_guard(tx, profile)
+    verify()
     raw = await hub.adapter.busy(hub.scope)
     if isinstance(raw, SegmentedBusy):
         if "split_intersections" not in profile.guarantees:
@@ -180,7 +183,7 @@ async def current(hub: Hub) -> View | None:
         return None if m.due(tx.at) else m.view
 
 
-async def _claim(hub: Hub, force: bool) -> Position | None:
+async def _claim(hub: Hub, force: bool) -> tuple[Position, Callable[[], None]] | None:
     async with hub.transaction("sync") as tx:
         p = hub.resolve("sync", tx.at, "checkpoint", "predecessor")
         m = await load_mirror(hub, tx)
@@ -209,13 +212,20 @@ async def _claim(hub: Hub, force: bool) -> Position | None:
                 }
             ),
         )
-        return Position(
+        position = Position(
             scope=hub.scope,
             base=m.view.checkpoint if m.view else None,
             loading=load.ref,
             claim=claim,
             continuation=load.continuation,
         )
+
+        def lease(at: datetime) -> None:
+            if load.until is None or at >= load.until:
+                raise WorkError("lost_claim")
+
+        tx.protect(lease)
+        return position, hub.dispatch_guard(tx, p)
 
 
 def _ordered_changes(
@@ -342,9 +352,11 @@ async def _invalidate(tx: Transaction, m: Mirror) -> None:
 
 async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
     """One bounded page per call. A crash leaves a reclaimable lease and stable position."""
-    position = await _claim(hub, force)
-    if not position:
+    claim = await _claim(hub, force)
+    if not claim:
         return ()
+    position, verify = claim
+    verify()
     try:
         page = Page.model_validate(await hub.adapter.page(position))
     except ValidationError:

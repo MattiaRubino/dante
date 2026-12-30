@@ -1203,6 +1203,11 @@ async def test_autonomous_server_recovers_after_logout_without_chat_session(home
         )
     with pytest.raises(ProblemError, match="session"):
         await access.panel.read(receipt.watch)
+    with pytest.raises(ProblemError, match="session"):
+        await ask(s, 15)
+    with pytest.raises(ProblemError, match="session"):
+        await access.panel.refresh(receipt.watch)
+    assert await counts(s) == (1, 0, 0)
     s.at = BASE + 67 * MIN
     stop = asyncio.Event()
     runner = asyncio.create_task(
@@ -1372,9 +1377,48 @@ async def test_replay_after_stop_and_broken_source_cannot_create_new_work(home: 
     assert await counts(s) == (1, 0, 0)
 
 
+async def _hidden_watch_http(s: Scenario, watch: UUID, card: UUID | None) -> None:
+    async with monitor_client(s) as client:
+        for section in ("monitoring", "notifications", "history"):
+            page = await client.post("notifications/list", json={"section": section})
+            assert page.status_code == 200
+            assert page.json() == {
+                "moves": [],
+                "items": [],
+                "offers": [],
+                "more_moves": None,
+                "more": None,
+                "more_offers": None,
+            }
+        request = str(uuid4())
+        for path, body in (
+            ("list", {"section": "monitoring", "before": str(watch)}),
+            ("list", {"section": "notifications", "before": str(watch)}),
+            ("list", {"section": "history", "before": str(watch)}),
+            ("stop", {"ref": str(watch), "request": request, "revision": 1}),
+            ("refresh", {"ref": str(watch)}),
+            ("open", {"ref": str(watch), "card": str(card or uuid7())}),
+        ):
+            absent = {**body, "before" if path == "list" else "ref": str(uuid7())}
+            if path == "open":
+                absent["card"] = str(uuid7())
+            actual = await client.post(f"notifications/{path}", json=body)
+            unknown = await client.post(f"notifications/{path}", json=absent)
+            assert actual.status_code == unknown.status_code == 404
+            visible, missing = actual.json(), unknown.json()
+            first, second = UUID(visible.pop("request_id")), UUID(missing.pop("request_id"))
+            assert first.version == second.version == 7
+            assert first != second
+            assert visible == missing
+            assert str(watch) not in actual.text
+            if card:
+                assert str(card) not in actual.text
+        assert (await client.post("notifications/badge")).json() == {"unread": 0}
+
+
 async def test_foreign_account_cannot_discover_replay_or_stop_a_watch(home: Scenario) -> None:
     s = home
-    await prepare(s)
+    middle = await prepare(s)
     access = Access(s)
     q, clause = await offer(s)
     receipt = await access.panel.confirm(q, clause)
@@ -1412,7 +1456,20 @@ async def test_foreign_account_cannot_discover_replay_or_stop_a_watch(home: Scen
             await foreign.inventory(before=ref)
     with pytest.raises(WorkError, match=r"^missing$"):
         await foreign.confirm(q, clause)
+    outsider = replace(s, ctx=ctx)
+    await _hidden_watch_http(outsider, receipt.watch, None)
     assert (await access.panel.read(receipt.watch)).state == "ACTIVE"
+    await open_slot(s, middle)
+    s.at += 15 * MIN
+    claim = await s.acquire()
+    assert claim
+    sample = await access.calendar.observe(claim)
+    assert await finish(s.factory, access, claim, sample, access.calendar) == "PUBLISHED"
+    card = (await access.panel.read(receipt.watch)).card
+    assert card
+    await _hidden_watch_http(outsider, receipt.watch, card.ref)
+    assert await access.panel.unread() == 1
+    assert (await access.panel.read(receipt.watch)).card == card
 
 
 async def test_late_initial_request_keeps_read_without_any_useful_periodic_check(

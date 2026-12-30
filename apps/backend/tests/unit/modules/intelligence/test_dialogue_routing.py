@@ -422,3 +422,69 @@ async def test_dispatch_preserves_authority_and_attempt_boundaries(
         if event == "action":
             assert result.reason == "verification_failed"
     assert sum(s.held for s in result.steps) <= maximum
+
+
+def test_personal_egress_veto_applies_to_selection_revision_and_route_metadata() -> None:
+    from dataclasses import replace
+    from typing import Any
+
+    from tooling.ai_lab.routes import candidate, tariff
+
+    from dante.modules.intelligence.application.attempts import SimulationBudget
+    from dante.modules.intelligence.application.dispatch import Check, Option, Policy, Request, Task
+    from dante.modules.intelligence.application.model_access import ModelAccessRuntime
+    from dante.modules.intelligence.contracts.route_config import RouteConfigSnapshot
+    from dante.modules.intelligence.route_config import parse_route_config
+
+    def option(snapshot: RouteConfigSnapshot) -> Option:
+        return Option(
+            ModelAccessRuntime(snapshot, {}),
+            SimulationBudget(Decimal(1), tariff("terra")),
+            frozenset(Task),
+        )
+
+    external = candidate("terra", live=True)
+    remote = option(external)
+    internal = option(candidate("qwen"))
+    policy = Policy(
+        "bounded", lambda *_: request, (remote, internal), ((internal.digest, remote.digest),)
+    )
+    allowed = frozenset((remote.digest, internal.digest))
+    request = Request(Task.DIALOGUE, lambda _: Check.ACCEPT)
+
+    def choose(
+        local: Any,
+        *,
+        previous: str | None = None,
+        pinned: str | None = None,
+        grants: frozenset[str] = allowed,
+    ) -> Option | None:
+        return policy.select(
+            replace(request, pinned_digest=pinned),
+            allowed=grants,
+            local=local,
+            remaining=Decimal(1),
+            context=4096,
+            output=4096,
+            previous=previous,
+        )
+
+    assert choose(False) is remote
+    assert choose(True) is internal
+    assert choose(True, pinned=remote.digest) is None
+    assert choose(True, previous=internal.digest) is None
+    assert choose(True, grants=frozenset({remote.digest})) is None
+    invalid_values: tuple[object, ...] = (None, 0, 1, "", [])
+    for invalid in invalid_values:
+        assert choose(invalid) is None
+    for source, field, value in (
+        (external, "data_zone", "local"),
+        (candidate("qwen"), "serving_platform", "openai"),
+        (candidate("qwen"), "endpoint", "https://other.invalid/v1/chat/completions"),
+        (candidate("qwen"), "retention_mode", "store-false"),
+        (candidate("qwen"), "data_zone", "remote"),
+    ):
+        data = json.loads(source.artifact_bytes)
+        data["provider_binding_definitions"][0][field] = value
+        route = parse_route_config(json.dumps(data).encode(), source.identity.revision)
+        assert not option(route).local

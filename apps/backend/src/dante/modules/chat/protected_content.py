@@ -6,6 +6,7 @@ never authorization for a new data family.
 """
 
 import re
+from enum import IntFlag
 from unicodedata import category, normalize
 
 from dante.modules.intelligence.contracts.model_access import ConversationExchange
@@ -153,24 +154,49 @@ def standalone_report(statement: str) -> bool:
     return False
 
 
-def _sensitive(text: str) -> bool:
-    return any(
-        rule.search(text)
-        for rule in (_DISCLOSURE, _CLINICAL_CONTEXT, _SYMPTOM, _MEDICAL_REPORT, _CONSUMPTION)
-    ) or bool(_REACTION.search(text) and _DIET_CONTEXT.search(text))
+class Disclosure(IntFlag):
+    """Ephemeral exclusion signals. Never use as a fact about a person."""
+
+    NONE = 0
+    DIRECT = 1
+    REACTION = 2
+    DIET_CONTEXT = 4
+
+    @property
+    def blocked(self) -> bool:
+        pair = Disclosure.REACTION | Disclosure.DIET_CONTEXT
+        return bool(self & Disclosure.DIRECT) or self & pair == pair
+
+
+def signals(value: str | None) -> Disclosure:
+    if not value:
+        return Disclosure.NONE
+    text = normalized(value)
+    plain = text.translate(_MARKUP)
+    result = Disclosure.NONE
+    for part in (text,) if plain == text else (text, plain):
+        if any(
+            rule.search(part)
+            for rule in (_DISCLOSURE, _CLINICAL_CONTEXT, _SYMPTOM, _MEDICAL_REPORT, _CONSUMPTION)
+        ):
+            return Disclosure.DIRECT
+        if _REACTION.search(part):
+            result |= Disclosure.REACTION
+        if _DIET_CONTEXT.search(part):
+            result |= Disclosure.DIET_CONTEXT
+    return result
 
 
 def excluded(value: str | None) -> bool:
-    if not value:
-        return False
-    # This projection is for exclusion only. Positive resolution always
-    # requires the original statement, including any qualifiers and markup.
-    text = normalized(value)
-    if _sensitive(text):
-        return True
-    plain = text.translate(_MARKUP)
-    return plain != text and _sensitive(plain)
+    return signals(value).blocked
 
 
 def excluded_context(text: str, history: tuple[ConversationExchange, ...]) -> bool:
-    return excluded(text) or any(excluded(p.user) or excluded(p.assistant) for p in history)
+    # Preserve boundaries. Concatenation could manufacture a statement across
+    # speakers. Only the existing conjunctive rule combines independent signals.
+    risk = signals(text)
+    for pair in history:
+        if risk.blocked:
+            return True
+        risk |= signals(pair.user) | signals(pair.assistant)
+    return risk.blocked

@@ -444,7 +444,20 @@ def test_ranking_port_cannot_expand_scope_or_repair_missing_required_sources() -
 
     class Outside:
         def rank(self, query: str, candidates: tuple[Source, ...]) -> tuple[UUID, ...]:
-            return (excluded,)
+            pytest.fail("No ranker may see question or candidates")
+
+    from typing import Any
+
+    untrusted: Any = Outside()
+    with pytest.raises(ValueError, match="invalid_offline_ranking"):
+        select_context(
+            "Private query",
+            (Source(uuid7(), 0, "Private input", "Private answer"),),
+            current="Private query",
+            system=home.SYSTEM,
+            ceiling=home.INPUT,
+            ranking=untrusted,
+        )
 
     selected = select_context(
         "Ricordi il contratto?",
@@ -452,7 +465,7 @@ def test_ranking_port_cannot_expand_scope_or_repair_missing_required_sources() -
         current="Ricordi il contratto?",
         system=home.SYSTEM,
         ceiling=home.INPUT,
-        ranker=Outside(),
+        ranking=(excluded,),
     )
     assert selected.readiness == ContextReadinessState.NEEDS_CLARIFICATION
     assert excluded not in selected.refs
@@ -2391,18 +2404,9 @@ def test_ranking_deduplicates_before_cutoff_and_keeps_corrections(language: str)
         Source(third, 13, "Pietra", "Stone"),
     )
 
-    class Rank:
-        def __init__(self, results: tuple[UUID, ...]) -> None:
-            self.results = results
-
-        def rank(self, query: str, candidates: tuple[Source, ...]) -> tuple[UUID, ...]:
-            assert query == ask
-            assert candidates == sources
-            return self.results
-
     def select(refs: tuple[UUID, ...]) -> Selection:
         return select_context(
-            ask, sources, current=ask, system=home.SYSTEM, ceiling=home.INPUT, ranker=Rank(refs)
+            ask, sources, current=ask, system=home.SYSTEM, ceiling=home.INPUT, ranking=refs
         )
 
     baseline = select((first, second, third))
@@ -2422,6 +2426,6 @@ def test_ranking_deduplicates_before_cutoff_and_keeps_corrections(language: str)
         current=ask,
         system=home.SYSTEM,
         ceiling=len(home.SYSTEM.encode()) + len(ask.encode()) + 64,
-        ranker=Rank((first,) * 4 + (second, third)),
+        ranking=(first,) * 4 + (second, third),
     )
     assert not short.pairs

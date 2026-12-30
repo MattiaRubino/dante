@@ -4,7 +4,8 @@ import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
+from time import monotonic
 from typing import Literal, Protocol
 from uuid import UUID, uuid7
 
@@ -40,6 +41,8 @@ class Transaction:
     fence: Fence
     at: datetime
     connection: UUID
+    sampled: float
+    epoch_end: datetime
     _checks: list[Callable[[datetime], None]] = field(
         default_factory=list, repr=False, compare=False
     )
@@ -114,6 +117,31 @@ class Hub:
             g, self.scope, verb, g.recipient, g.purpose, at, frozenset(claims)
         )
 
+    def dispatch_guard(self, tx: Transaction, profile: Profile) -> Callable[[], None]:
+        """Capture the local checks before the transaction releases its locks.
+
+        Invoke synchronously after a successful commit, immediately before adapter I/O.
+        The monotonic interval starts before the database clock sample. It can only
+        shorten the grant. No SQL, lease renewal or authority from the saved attempt.
+        """
+        if tx.fence != self.fence or tx.connection != self.scope.link.connection:
+            raise WorkError("foreign_record")
+        checks = tuple(tx._checks)
+
+        def verify() -> None:
+            at = tx.at + timedelta(seconds=monotonic() - tx.sampled)
+            if (
+                not tx.at <= at < min(tx.epoch_end, self.fence.valid_until)
+                or self.policy.current(self.fence.owner, self.fence.epoch) != self.fence
+            ):
+                raise WorkError("unproven_history")
+            for check in checks:
+                check(at)
+            if self.resolve(profile.verb, at) != profile:
+                raise NotPermittedError("withdrawn")
+
+        return verify
+
     async def ensure_open(self, tx: Transaction) -> None:
         """Check the persisted retirement barrier while holding the owner lock."""
         if tx.fence != self.fence or tx.connection != self.scope.link.connection:
@@ -133,10 +161,11 @@ class Hub:
         async with self.factory.begin() as db:
             root = await authority.guard(db, self.fence)
             await authority.lock_owner(db, self.fence.owner)
+            sampled = monotonic()
             at = await authority.authorized(db, self.policy, self.fence, root)
             if verb:
                 self.resolve(verb, at)
-            tx = Transaction(db, self.fence, at, self.scope.link.connection)
+            tx = Transaction(db, self.fence, at, self.scope.link.connection, sampled, root.ends_at)
             if verb:
                 await self.ensure_open(tx)
             try:

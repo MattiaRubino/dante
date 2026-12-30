@@ -595,3 +595,61 @@ async def test_exact_identifiers_rank_before_truncating_the_authorized_branch(
                 assert await candidates(db, cut, "ZX-84", 24) == ids[23:11:-1]
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source(
+    migrated_database: Any,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from dante.modules.chat.context import context, unchanged
+    from dante.modules.chat.contracts import ChatSend
+    from dante.modules.chat.planner import Plan, prepare
+    from dante.platform.database.runtime import create_database_runtime
+
+    owner = uuid7()
+    instance = migrated_database
+    creds = instance.connection_kwargs(instance.cluster.admin_user, instance.cluster.admin_password)
+    with psycopg.connect(**creds) as admin:
+        chat, key, ids = seed(admin, owner, ["Taccuino di astronomia", "Note del laboratorio"])
+    runtime = create_database_runtime(instance.runtime_settings())
+
+    async def recap(tip: UUID) -> Plan:
+        q = ChatSend(
+            id=key, request=uuid4(), parent=tip, head=tip, question="Riassumi la conversazione"
+        )
+        work = uuid7()
+        async with runtime.session_factory.begin() as db:
+            branch = await context(db, chat, q, owner=owner, work_id=work)
+            answer = prepare(q, branch, owner, work, datetime.now(UTC) + timedelta(seconds=50))
+            assert isinstance(answer, Plan)
+            assert answer.verified()
+            assert await unchanged(db, chat, answer.stamps, answer.cut)
+            return answer
+
+    try:
+        combined = await recap(ids[-1])
+        assert combined.selection.refs == tuple(ids)
+        with psycopg.connect(**creds) as admin:
+            admin.execute(
+                "UPDATE dante.chat_conversation SET head_ref=%s, revision=revision+1 WHERE chat_ref=%s",
+                (ids[0], chat),
+            )
+            # A different tip alone is not withdrawal. Historical branches can
+            # remain readable. Retire the source in the same owner transaction.
+            admin.execute(
+                "UPDATE dante.chat_turn SET status='deleted', question='', answer=NULL WHERE turn_ref=%s",
+                (ids[-1],),
+            )
+        async with runtime.session_factory.begin() as db:
+            assert not await unchanged(db, chat, combined.stamps, combined.cut)
+            assert not await unchanged(db, chat, combined.stamps[:1], combined.cut)
+        fresh = await recap(ids[0])
+        assert fresh.context.plan_id != combined.context.plan_id
+        assert fresh.selection.refs == (ids[0],)
+        assert tuple(ref for ref, _ in fresh.stamps) == (ids[0],)
+        assert tuple(pair.user for pair in fresh.history) == ("Taccuino di astronomia",)
+        assert fresh.composition.fragments != combined.composition.fragments
+    finally:
+        await runtime.engine.dispose()

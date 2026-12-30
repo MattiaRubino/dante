@@ -10,7 +10,14 @@ from typing import Literal
 from uuid import UUID, uuid7
 
 from dante.modules.intelligence.application.attempts import AttemptBudget, Receipt
-from dante.modules.intelligence.application.dispatch import Check, Policy, Request, Resolution, Step
+from dante.modules.intelligence.application.dispatch import (
+    Check,
+    Policy,
+    Request,
+    Resolution,
+    Step,
+    local_treatment,
+)
 from dante.modules.intelligence.contracts.context import (
     BasisManifest,
     RealityScope,
@@ -66,7 +73,7 @@ class Turn:
     history_partial: bool = False
 
     def __post_init__(self) -> None:
-        if self.position < 1 or not self.text.strip():
+        if type(self.local_only) is not bool or self.position < 1 or not self.text.strip():
             raise ValueError("invalid turn")
         if self.required_position is not None and not 0 < self.required_position < self.position:
             raise ValueError("invalid dependency")
@@ -233,7 +240,7 @@ class Dialogue:
             access is not None
             and access.scope == turn.scope
             and access.work_id == turn.work.work_id
-            and access.active
+            and access.active is True
             and access.expires > datetime.now(UTC)
             and access.revision == turn.work.revision
             and turn.work.principal_binding == str(turn.scope.account)
@@ -513,7 +520,7 @@ class Dialogue:
             binding is None
             or binding.provider not in profiles
             or ("home-uat-only" if self.home else "synthetic-only") not in binding.security_profiles
-            or (local and binding.data_zone != "local")
+            or (local and not local_treatment(binding))
         ):
             return Answer("no_eligible_route", timings_ns=tuple(intervals))
         harness = next(

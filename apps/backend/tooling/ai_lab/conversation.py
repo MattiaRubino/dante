@@ -105,9 +105,6 @@ def corpus(index: int) -> Case:
 class Ranking:
     refs: tuple[UUID, ...]
 
-    def rank(self, query: str, candidates: tuple[Source, ...]) -> tuple[UUID, ...]:
-        return self.refs
-
 
 def embeddings(client: http.Client, texts: list[str]) -> list[list[float]]:
     vectors: list[list[float]] = []
@@ -167,7 +164,7 @@ def select(case: Case, mode: str, ranking: Ranking | None = None) -> Selection |
         current=case.query,
         system=home.SYSTEM,
         ceiling=home.INPUT,
-        ranker=ranking if mode == "hybrid" else None,
+        ranking=ranking.refs if mode == "hybrid" and ranking else (),
         summarize=mode in {"summary", "hybrid"},
         lexical=mode != "state",
     )

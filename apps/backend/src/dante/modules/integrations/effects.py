@@ -507,8 +507,10 @@ async def poll(hub: Hub, key: UUID) -> Effect:
         tx.save(await tx.get("EFFECT", key), "EFFECT", key, pending)
         # A monotonic guard may shorten the database allowance, never extend it.
         cutoff = started + (min(window.deadline, hub.fence.valid_until) - tx.at).total_seconds()
+        verify = hub.dispatch_guard(tx, profile)
     if clock() >= cutoff:
         return await _unanswered(hub, pending, window.deadline)
+    verify()
     try:
         proof = Proof.model_validate(
             await hub.adapter.status(effect.attempt.correlation, effect.operation)
@@ -654,6 +656,8 @@ async def _before_send(hub: Hub, original: Effect) -> AsyncIterator[Transaction]
             _unexposed(await _load(tx, hub, command.ref), original, tx.at)
             await delegation.reserve(hub, tx, command, attempt.correlation, initial=False)
             yield tx
+            verify = hub.dispatch_guard(tx, attempt.profile)
+        verify()
     except (
         NotPermittedError,
         MissingCapabilityError,
@@ -901,6 +905,8 @@ async def cancel_pending(hub: Hub, key: UUID) -> Effect:
             raise NotPermittedError("stale_cancellation")
         check(tx.at)
         tx.protect(check)
+        verify = hub.dispatch_guard(tx, profile)
+    verify()
     try:
         receipt = CancelReceipt.model_validate(await adapter.cancel(attempt))
     except TimeoutError, ConnectionError, PermanentFormatError, ValidationError:
