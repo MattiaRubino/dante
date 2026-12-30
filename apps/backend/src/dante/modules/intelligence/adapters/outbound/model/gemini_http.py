@@ -211,6 +211,12 @@ def _parse_response(response: provider_http.HttpResponse) -> GeminiInteractionsW
     request_id = provider_http.request_reference(
         response.headers.get("x-request-id") or response.headers.get("x-goog-request-id")
     )
+    if 200 <= response.status_code < 300 and not provider_http.complete_envelope(
+        response.status_code, response.headers
+    ):
+        raise GeminiTransportError(
+            GeminiTransportErrorKind.CONNECTION, code="incomplete_transfer", request_id=request_id
+        )
     try:
         payload = response.json()
     except ValueError:

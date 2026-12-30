@@ -247,3 +247,62 @@ async def test_sdk_never_reexports_request_body_on_transport_failure(
         root.setLevel(initial)
         await transport.close()
         traces.shutdown()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("structured", [True, False])
+@pytest.mark.parametrize(
+    ("status", "headers"),
+    [
+        (200, {}),
+        (206, {}),
+        (202, {}),
+        (200, {"content-range": "bytes 1-3/7"}),
+        (200, {"content-type": "text/event-stream"}),
+    ],
+)
+async def test_sdk_accepts_only_complete_unary_envelopes(
+    status: int, headers: dict[str, str], structured: bool
+) -> None:
+    seen = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(
+            status,
+            headers=headers,
+            json={
+                "id": "resp_verified",
+                "status": "completed",
+                "object": "response",
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": "confirmed"}],
+                    }
+                ],
+                "usage": {"input_tokens": 11, "output_tokens": 2, "total_tokens": 13},
+            },
+        )
+
+    client = AsyncOpenAI(
+        api_key="synthetic",
+        base_url=_BASE_URL,
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)),
+    )
+    transport = OpenAISDKResponsesTransport(client)
+    try:
+        if status == 200 and not headers:
+            result = await transport.create(_wire_request(structured=structured))
+            assert result.output_text == "confirmed"
+            assert result.total_tokens == 13
+        else:
+            with pytest.raises(OpenAITransportError) as failure:
+                await transport.create(_wire_request(structured=structured))
+            assert failure.value.kind is OpenAITransportErrorKind.CONNECTION
+            assert failure.value.code == "incomplete_transfer"
+        assert len(seen) == 1
+    finally:
+        await transport.close()

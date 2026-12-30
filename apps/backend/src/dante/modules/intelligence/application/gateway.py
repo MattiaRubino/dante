@@ -152,6 +152,80 @@ class Manifest:
 
 
 @dataclass(frozen=True, slots=True)
+class ControlCase:
+    """One predeclared clause or whole-work check in a qualification campaign."""
+
+    scenario: UUID
+    language: str
+    obligation: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class Observation:
+    case: ControlCase
+    spent: int
+    preserved: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Evaluation:
+    profile: Manifest
+    observations: tuple[Observation, ...]
+    authorized: bool
+
+    def covers(self, required: frozenset[ControlCase]) -> bool:
+        if self.authorized is not True or not required or len(self.observations) != len(required):
+            return False
+        seen: set[ControlCase] = set()
+        for row in self.observations:
+            if (
+                row.case not in required
+                or row.case in seen
+                or type(row.spent) is not int
+                or row.spent < 0
+                or row.preserved is not True
+            ):
+                return False
+            seen.add(row.case)
+        return True
+
+
+@dataclass(frozen=True, slots=True)
+class ProfileReview:
+    """Owner evidence can veto a change, never authorize deployment or dispatch."""
+
+    task: Task
+    required: frozenset[ControlCase]
+    reference: Evaluation
+    candidate: Evaluation
+
+    def eligible(self, *, rollback: bool) -> Manifest | None:
+        if type(rollback) is not bool or not self.reference.covers(self.required):
+            return None
+        baseline = self.reference.profile
+        if (
+            self.task not in baseline.tasks
+            or {case.language for case in self.required} != baseline.languages
+        ):
+            return None
+        if rollback:
+            return baseline
+        proposed = self.candidate.profile
+        if (
+            self.task not in proposed.tasks
+            or proposed == baseline
+            or proposed.languages != baseline.languages
+            or proposed.purpose != baseline.purpose
+            or proposed.output_profile != baseline.output_profile
+            or proposed.data_class != baseline.data_class
+            or proposed.audience != baseline.audience
+            or not self.candidate.covers(self.required)
+        ):
+            return None
+        return proposed
+
+
+@dataclass(frozen=True, slots=True)
 class Branch:
     pinned: Rules
     current: Rules

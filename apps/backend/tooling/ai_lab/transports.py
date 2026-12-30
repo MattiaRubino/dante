@@ -1,8 +1,14 @@
 """Test-only transports for a private Unix socket or an in-memory SDK probe."""
 
+import asyncio
 import json
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import RLock
 from typing import Any
+from uuid import uuid7
 
 import httpx2
 from openai import AsyncOpenAI
@@ -13,10 +19,46 @@ from dante.modules.intelligence.adapters.outbound.model.chat import (
     ChatRequest,
     ChatResponse,
 )
+from dante.modules.intelligence.adapters.outbound.model.provider_http import (
+    IncompleteTransferError,
+    complete_envelope,
+)
+from dante.modules.intelligence.application.capacity import (
+    Admission,
+    Capacity,
+    Demand,
+    Resident,
+    Schedule,
+    Slots,
+)
 from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
     ProviderUsageState,
 )
+
+
+def _single_sequence(context: int) -> Resident:
+    return Resident(Slots(Capacity(2, 1, 0, 1, 1, context, context, 0)), ready=True)
+
+
+_sockets: dict[Path, tuple[str, int, Resident]] = {}
+_socket_lock = RLock()
+
+
+@contextmanager
+def resident_socket(socket: Path, model: str, context: int) -> Iterator[None]:
+    """Publish one generation only after the hardware owner verifies its runtime."""
+    runtime = _single_sequence(context)
+    with _socket_lock:
+        if socket in _sockets:
+            raise ValueError("socket already owned")
+        _sockets[socket] = (model, context, runtime)
+    try:
+        yield
+    finally:
+        with _socket_lock:
+            runtime.isolate()
+            del _sockets[socket]
 
 
 class LocalChat:
@@ -27,10 +69,24 @@ class LocalChat:
         self.model = model
         self.context = context
         self.timings: dict[str, float] = {}
+        # Lab servers are started with one physical sequence (-np 1).
+        # Reserve the full context before templating. No VRAM size is
+        # inferred from token counts. This socket has one private owner.
+        self._owner = uuid7()
+        with _socket_lock:
+            registered = _sockets.get(socket)
+            if registered and registered[:2] != (model, context):
+                raise ChatPreflightError("local profile mismatch")
+            # An injected test client may use exchange() without a real socket.
+            self.runtime = registered[2] if registered else _single_sequence(context)
 
     async def __call__(self, request: ChatRequest) -> ChatResponse:
-        self.timings.clear()
-        if request.model != self.model or not self.socket.is_socket():
+        if request.model != self.model:
+            raise ChatPreflightError("local model mismatch")
+        with _socket_lock:
+            registered = _sockets.get(self.socket)
+        if registered != (self.model, self.context, self.runtime) or not self.socket.is_socket():
+            self.runtime.isolate()
             raise ChatPreflightError("local model or socket missing")
         transport = httpx2.AsyncHTTPTransport(uds=str(self.socket), trust_env=False, retries=0)
         async with httpx2.AsyncClient(
@@ -39,17 +95,71 @@ class LocalChat:
             return await self.exchange(client, request)
 
     async def exchange(self, client: httpx2.AsyncClient, request: ChatRequest) -> ChatResponse:
+        if request.model != self.model:
+            raise ChatPreflightError("local model mismatch")
+        now = datetime.now(UTC)
+        timeout = timedelta(seconds=55)
+        until = now + timeout
+        if request.deadline is not None:
+            if request.deadline.utcoffset() is None:
+                raise ChatPreflightError("local deadline missing offset")
+            until = min(until, request.deadline.astimezone(UTC))
+        schedule = Schedule(until, timedelta(), timedelta(), timedelta())
+        demand = Demand(uuid7(), self._owner, schedule, 0, self.context, 0)
+        decision = self.runtime.admit(demand, now)
+        if decision is not Admission.ACQUIRED:
+            raise ChatPreflightError(decision.value)
+        self.timings.clear()
+        released = True
+        started = False
+
         async def submit(path: str, payload: dict[str, Any]) -> dict[str, Any]:
-            try:
-                reply = await client.post(path, json=payload)
-                reply.raise_for_status()
-            except httpx2.HTTPError as error:
-                raise ConnectionError("local transport failure") from error
+            nonlocal released, started
+            if not self.runtime.permitted(demand, datetime.now(UTC)):
+                raise ChatPreflightError("expired local request")
+            released = False
+            started = path == "/v1/chat/completions"
+            reply = await client.post(path, json=payload)
+            reply.raise_for_status()
+            if not complete_envelope(reply.status_code, reply.headers):
+                raise IncompleteTransferError
             body = reply.json()
-            if not isinstance(body, dict):
-                raise ValueError("invalid local response")
+            if not isinstance(body, dict) or "error" in body:
+                raise IncompleteTransferError
+            # Template and tokenization have their own terminal response.
+            # Generation must also prove a valid finish and usage below.
+            released = not started
             return body
 
+        try:
+            async with asyncio.timeout(schedule.wait_seconds(datetime.now(UTC))):
+                response = await self._generate(request, submit)
+                released = True
+                if not self.runtime.permitted(demand, datetime.now(UTC)):
+                    return ChatResponse("", "expired", response.usage)
+                return response
+        except asyncio.CancelledError:
+            self.runtime.cancel(demand)
+            raise
+        except MemoryError:
+            self.runtime.isolate()
+            raise ConnectionError("resident capacity lost") from None
+        except (httpx2.HTTPError, TimeoutError, IncompleteTransferError) as error:
+            if not started:
+                raise ChatPreflightError("generation not started") from None
+            if isinstance(error, (TimeoutError, httpx2.TimeoutException)):
+                raise TimeoutError from None
+            raise ConnectionError("local transport failure") from None
+        finally:
+            if not released:
+                self.runtime.isolate()
+            self.runtime.release(demand, confirmed=released)
+
+    async def _generate(
+        self,
+        request: ChatRequest,
+        submit: Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]],
+    ) -> ChatResponse:
         messages = [{"role": m.role, "content": m.content} for m in request.messages]
         template = await submit(
             "/apply-template", {"messages": messages, "add_generation_prompt": True}

@@ -9,6 +9,26 @@ import httpx2
 from opentelemetry import context
 
 
+class IncompleteTransferError(ConnectionError):
+    """No complete unary response. Neither acceptance nor usage is proven."""
+
+
+def complete_envelope(status: int, headers: Mapping[str, str]) -> bool:
+    """Check HTTP metadata before interpreting any apparent terminal object."""
+    if status != 200:
+        return False
+    media = None
+    for name, value in headers.items():
+        key = name.lower()
+        if key == "content-range":
+            return False
+        if key == "content-type":
+            if media is not None or "," in value:
+                return False
+            media = value.partition(";")[0].strip().lower()
+    return media is None or media == "application/json"
+
+
 def request_reference(value: object) -> str | None:
     """Optional opaque reference for reconciliation, never a diagnostics label."""
     if type(value) is str and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", value):
@@ -74,11 +94,16 @@ async def post_home(
             status = response.status_code
             if not 200 <= status < 300:
                 return status, b""
+            if not complete_envelope(status, response.headers):
+                raise IncompleteTransferError
             data = bytearray()
-            async for chunk in response.aiter_bytes():
-                if len(chunk) > limit - len(data):
-                    raise ConnectionError("response exceeds local limit")
-                data.extend(chunk)
+            try:
+                async for chunk in response.aiter_bytes():
+                    if len(chunk) > limit - len(data):
+                        raise ConnectionError("response exceeds local limit")
+                    data.extend(chunk)
+            except httpx2.HTTPError:
+                raise IncompleteTransferError from None
             return status, bytes(data)
     except httpx2.TimeoutException:
         raise TimeoutError from None

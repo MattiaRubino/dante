@@ -93,6 +93,9 @@ class Access:
     allowed_positions: frozenset[int]
     allowed_routes: frozenset[str]
     active: bool = True
+    # Owner-supplied, revision-specific evidence references, never labels or text.
+    proof_sources: frozenset[UUID] = frozenset()
+    policy_revision: int = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,10 +191,21 @@ def project(
     return Window(tuple(reversed(selected)), tokens, len(selected) < len(pairs))
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class _Composition:
+    policy: Policy | None
+    validator: Callable[[Turn, str], bool]
+    template: str
+    generation: str | None
+    routes: tuple[str, ...]
+    limits: Limits
+
+
 @dataclass(slots=True)
 class _Execution:
     turn: Turn
     access: Access
+    composition: _Composition
 
 
 @dataclass(slots=True)
@@ -235,9 +249,35 @@ class Dialogue:
         self._history: dict[Scope, tuple[ConversationExchange, ...]] = {}
         self._busy = False
 
+    def _composition(self, policy: Policy | None) -> _Composition:
+        routes = (
+            tuple(option.runtime.route_config.identity.content_sha256 for option in policy.options)
+            if policy
+            else (self.runtime.route_config.identity.content_sha256,)
+        )
+        return _Composition(
+            policy, self.verify, self.instructions, self.lab_route_digest, routes, self.limits
+        )
+
+    def _current(self, record: _Execution, access: Access | None, *, replay: bool = False) -> bool:
+        # A policy switch selects future work. Waiters share an already admitted
+        # operation under its pinned route, still subject to current authority.
+        pinned = record.composition.policy
+        policy = self.policy if replay or pinned is None else pinned
+        return (
+            access == record.access
+            and self._allowed(record.turn, access)
+            and record.composition == self._composition(policy)
+        )
+
     def _allowed(self, turn: Turn, access: Access | None) -> bool:
         return (
             access is not None
+            and type(access.epoch) is int
+            and type(access.policy_revision) is int
+            and access.policy_revision > 0
+            and type(access.proof_sources) is frozenset
+            and all(isinstance(source, UUID) for source in access.proof_sources)
             and access.scope == turn.scope
             and access.work_id == turn.work.work_id
             and access.active is True
@@ -272,7 +312,7 @@ class Dialogue:
             return Answer("access_denied")
         return await self._route(
             self.policy,
-            _Execution(turn, access),
+            _Execution(turn, access, self._composition(self.policy)),
             history,
             cancellation,
             monotonic_ns(),
@@ -293,9 +333,11 @@ class Dialogue:
                 return Answer(
                     "idempotency_conflict", timings_ns=(("admission", monotonic_ns() - start),)
                 )
+            replay = record.result.done()
+            if not self._current(record, access, replay=replay):
+                return Answer("access_changed")
             answer = await asyncio.shield(record.result)
-            current = self.access(turn)
-            if current != record.access or not self._allowed(turn, current):
+            if not self._current(record, self.access(turn), replay=replay):
                 return Answer("access_changed")
             return answer
 
@@ -305,7 +347,9 @@ class Dialogue:
         if self._busy:
             return Answer("saturated", timings_ns=(("admission", monotonic_ns() - start),))
         self._busy = True
-        record = _Record(turn, access, asyncio.get_running_loop().create_future())
+        record = _Record(
+            turn, access, self._composition(self.policy), asyncio.get_running_loop().create_future()
+        )
         self._records[key] = record
         try:
             visible = tuple(p for p in history if p.position in access.allowed_positions)
@@ -359,7 +403,7 @@ class Dialogue:
             if datetime.now(UTC) >= turn.work.execution_deadline:
                 return "expired"
             current = self.access(turn)
-            if record.access != current or not self._allowed(turn, current):
+            if not self._current(record, current):
                 return "access_changed"
             if turn.required_position is not None and not any(
                 p.position == turn.required_position for p in history
@@ -478,7 +522,7 @@ class Dialogue:
             if datetime.now(UTC) >= work.execution_deadline:
                 return "expired"
             current = self.access(turn)
-            if current != record.access or not self._allowed(turn, current):
+            if not self._current(record, current):
                 return "access_changed"
             return None
 

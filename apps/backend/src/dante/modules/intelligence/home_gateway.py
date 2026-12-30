@@ -19,7 +19,7 @@ from .adapters.outbound.model.pricing import ENDPOINT
 from .application.attempts import AttemptBudget, Receipt, Tariff, nano_usd
 from .application.dialogue import Access, Dialogue, Limits
 from .application.dispatch import Check, Option, Policy, Request, Task
-from .application.gateway import Mandate, Manifest
+from .application.gateway import Mandate, Manifest, ProfileReview
 from .application.intent import coverage, safe_answer
 from .application.interpretation_profiles import (
     HOME_PROFILES,
@@ -396,6 +396,27 @@ def select(
         return None
     pairs = _review_steps(scope, policy.revisions, tuple(eligible))
     return Admission(scope, tuple(eligible), task, eligible[0].digest, pairs)
+
+
+def review_selection(
+    review: ProfileReview,
+    scope: Mandate,
+    policy: Policy,
+    text: str,
+    history: tuple[ConversationExchange, ...],
+    *,
+    rollback: bool,
+) -> Manifest | None:
+    """Pre-deployment check against live selection. Cannot run or replay a turn."""
+    target = review.eligible(rollback=rollback)
+    if not target or (scope.pinned is not None and scope.pinned != target.digest):
+        return None
+    # Narrow to the reviewed profile. An ineligible reference must not
+    # silently select a third model, even when it would be affordable.
+    result = select(replace(scope, pinned=target.digest), policy, review.task, text, history)
+    if not result or result.profiles != (target,) or result.resolve(target.digest) != target:
+        return None
+    return target
 
 
 def dialogue(

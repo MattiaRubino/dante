@@ -459,3 +459,59 @@ async def test_mixed_panel_recovers_proven_terminal_dispositions_atomically(
                 await recovery.reconcile(
                     db, origin, pending, _fixed(replace(witness, digest=pending.digest))
                 )
+
+
+@pytest.mark.parametrize("cancel_first", [False, True])
+async def test_resident_loss_does_not_reopen_committed_move_or_duplicate_notice(
+    scene: Scenario, cancel_first: bool
+) -> None:
+    from dante.modules.intelligence.application.capacity import Admission as Claim
+    from dante.modules.intelligence.application.capacity import (
+        Capacity,
+        Demand,
+        Resident,
+        Schedule,
+        Slots,
+    )
+
+    s = scene
+    approval = await _move(s)
+    async with s.factory.begin() as db:
+        initial = (await db.scalars(select(Row))).one()
+        committed = receipt.CommittedMove.from_receipt(initial)
+    now = datetime.now(UTC)
+    terms = Schedule(now + timedelta(minutes=1), timedelta(), timedelta(), timedelta())
+    pool = Slots(Capacity(3, 1, 0, 2, 2, 128, 256, 32))
+    local = Resident(pool, ready=True)
+    job = Demand(uuid7(), s.fence.owner.account, terms, 0, 120, 16)
+    peer = replace(job, attempt=uuid7())
+    for item in (job, peer):
+        assert local.admit(item, now) is Claim.ACQUIRED
+    if cancel_first:
+        assert local.cancel(job)
+    local.isolate()
+    assert local.cancel(job)
+    assert not local.release(job, confirmed=False)
+    assert not local.permitted(peer, now)
+    # A separate consumer may finish the independently authorized receipt.
+    (published,) = await receipt.recover(s.factory, s.ctx, 3600)
+    async with s.factory.begin() as db:
+        replay, work = await admit(
+            db, s.ctx.principal, approval, 3600, identity=s.ctx, notices_available=True
+        )
+        assert replay.turn
+        assert work is None
+    async with s.factory.begin() as db:
+        row = (await db.scalars(select(Row))).one()
+        assert receipt.CommittedMove.from_receipt(row) == committed
+        (card,) = await receipt.cards(db, s.ctx, 3600)
+        assert card.ref == published.card
+        timeline = await personal_day(
+            db, s.ctx, row.starts_at.astimezone(ZoneInfo(s.ctx.effective_zone_id)).date()
+        )
+        assert timeline
+        (occupied,) = timeline.occupied
+        assert occupied.state == row.result_state
+    assert local.release(peer, confirmed=True)
+    assert local.release(job, confirmed=True)
+    assert not local.ready

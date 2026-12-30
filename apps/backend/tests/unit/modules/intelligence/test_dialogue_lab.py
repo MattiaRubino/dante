@@ -933,3 +933,127 @@ def test_embedding_batch_rejects_mismatched_metadata_or_invalid_vectors() -> Non
             with pytest.raises(ValueError, match="vector"):
                 measure(client, "embed", "en", corpus=(("d",), ("q",)))
             payload[1] = original
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fault", ["cancel", "oom", "partial", "clock", "late", "missing"])
+async def test_resident_loss_or_expiry_never_dispatches_a_replacement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    import asyncio
+    from dataclasses import replace
+    from datetime import timedelta
+
+    from tooling.ai_lab import transports
+
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatPreflightError
+
+    origin = datetime(2027, 10, 9, tzinfo=UTC)
+    until = origin + timedelta(minutes=1)
+
+    class Clock:
+        at = origin
+
+        @classmethod
+        def now(cls, zone: object) -> datetime:
+            return cls.at
+
+    monkeypatch.setattr(transports, "datetime", Clock)
+    visited: list[str] = []
+    started = asyncio.Event()
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        path = request.url.path
+        visited.append(path)
+        if path == "/apply-template":
+            return httpx2.Response(200, json={"prompt": "input"})
+        if path == "/tokenize":
+            if fault == "clock":
+                Clock.at = until
+            return httpx2.Response(200, json={"tokens": [1, 2, 3]})
+        assert path == "/v1/chat/completions"
+        if fault == "oom":
+            raise MemoryError
+        if fault == "cancel":
+            started.set()
+            await asyncio.Event().wait()
+        if fault == "late":
+            Clock.at = until
+        return httpx2.Response(
+            206 if fault == "partial" else 200,
+            json={
+                "model": "private",
+                "choices": [
+                    {"message": {"role": "assistant", "content": "late"}, "finish_reason": "stop"}
+                ],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 1, "total_tokens": 4},
+            },
+        )
+
+    local = LocalChat(tmp_path / "no-socket", "private")
+    req = ChatRequest("private", (Message("user", "synthetic"),), 8, deadline=until)
+    before = ["/apply-template", "/tokenize"]
+    if fault == "missing":
+        with pytest.raises(ChatPreflightError):
+            await local(req)
+        assert not local.runtime.ready
+        return
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler), base_url="http://localhost", trust_env=False
+    ) as client:
+        with pytest.raises(ChatPreflightError, match="expired"):
+            await local.exchange(client, replace(req, deadline=origin))
+        assert not visited
+        if fault == "cancel":
+            task = asyncio.create_task(local.exchange(client, req))
+            await asyncio.wait_for(started.wait(), timeout=3)
+            with pytest.raises(ChatPreflightError, match="busy"):
+                await local.exchange(client, req)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        elif fault == "clock":
+            with pytest.raises(ChatPreflightError, match="expired"):
+                await local.exchange(client, req)
+        elif fault == "late":
+            receipt = await local.exchange(client, req)
+            assert receipt.finish == "expired"
+            assert receipt.text == ""
+            assert receipt.usage.total_tokens == 4
+        else:
+            with pytest.raises(ConnectionError):
+                await local.exchange(client, req)
+        if fault in {"oom", "cancel", "partial"}:
+            assert not local.runtime.ready
+            with pytest.raises(ChatPreflightError, match="unavailable"):
+                await local.exchange(client, req)
+        else:
+            assert local.runtime.ready
+        assert visited == (before if fault == "clock" else [*before, "/v1/chat/completions"])
+
+
+def test_all_clients_share_the_same_socket_incarnation_until_verified_restart(
+    tmp_path: Path,
+) -> None:
+    from tooling.ai_lab.transports import resident_socket
+
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatPreflightError
+
+    sock = tmp_path / "runtime.sock"
+    with resident_socket(sock, "private", 4096):
+        old = LocalChat(sock, "private")
+        assert old.runtime is LocalChat(sock, "private").runtime
+        with pytest.raises(ChatPreflightError):
+            LocalChat(sock, "private", 8192)
+        with (
+            pytest.raises(ValueError, match="already owned"),
+            resident_socket(sock, "private", 4096),
+        ):
+            pytest.fail("second owner")
+        old.runtime.isolate()
+        assert not LocalChat(sock, "private").runtime.ready
+    with resident_socket(sock, "private", 4096):
+        restarted = LocalChat(sock, "private")
+        assert restarted.runtime.ready
+        assert not old.runtime.ready
+    assert not restarted.runtime.ready

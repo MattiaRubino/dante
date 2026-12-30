@@ -457,3 +457,151 @@ def test_storage_disabled_never_proves_provider_cache_policy(
             assert not replace(manifest, data_class="uncatalogued").allows_retention(
                 replace(scope, data_class="uncatalogued")
             )
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_profile_change_is_vetoed_by_any_lost_obligation_even_when_cheaper(language: str) -> None:
+    from dante.modules.intelligence.application.gateway import (
+        ControlCase,
+        Evaluation,
+        Mandate,
+        Manifest,
+        Observation,
+        ProfileReview,
+    )
+
+    scope = gw.mandate(uuid7(), language, datetime.now(UTC) + timedelta(minutes=1))
+    policy = gw.policy_for("?", language, False)
+    cheap, prior, _ = gw.catalogue()
+    # Correlated translations cannot substitute for an unobserved subset.
+    cases = tuple(
+        ControlCase(scenario, lang, obligation)
+        for scenario in (uuid7(), uuid7())
+        for obligation in (uuid7(), uuid7())
+        for lang in ("it", "en")
+    )
+    reference = Evaluation(prior, tuple(Observation(c, 50, True) for c in cases), True)
+    observations = tuple(Observation(c, 5, True) for c in reversed(cases))
+    proposed = Evaluation(cheap, observations, True)
+    review = ProfileReview(Task.DIALOGUE, frozenset(cases), reference, proposed)
+
+    def evaluate(
+        current: ProfileReview, grant: Mandate = scope, *, rollback: bool = False
+    ) -> Manifest | None:
+        return gw.review_selection(current, grant, policy, "?", (), rollback=rollback)
+
+    assert evaluate(review) == cheap
+    assert evaluate(review, rollback=True) == prior
+    assert sum(o.spent for o in proposed.observations) < sum(
+        o.spent for o in reference.observations
+    )
+    for i, point in enumerate(observations):
+        for replacement in (
+            (),
+            (observations[i - 1],),
+            (replace(point, preserved=False),),
+            (replace(point, spent=-1),),
+        ):
+            changed = observations[:i] + replacement + observations[i + 1 :]
+            vetoed = replace(review, candidate=replace(proposed, observations=changed))
+            assert evaluate(vetoed) is None
+            assert evaluate(vetoed, rollback=True) == prior
+    for changed_profile in (
+        replace(cheap, validator="other"),
+        replace(cheap, policy="new"),
+        replace(cheap, output_profile="other"),
+        replace(cheap, languages=frozenset({language})),
+        replace(cheap, data_class="other"),
+        replace(cheap, instructions="Different."),
+    ):
+        assert (
+            evaluate(replace(review, candidate=replace(proposed, profile=changed_profile))) is None
+        )
+    blocked = replace(review, reference=replace(reference, authorized=False))
+    assert evaluate(blocked, rollback=True) is None
+    for narrowed in (
+        replace(scope, pinned=cheap.digest),
+        replace(scope, bindings=frozenset({cheap.digest})),
+        replace(scope, recipients=frozenset()),
+        replace(scope, ceiling=prior.maximum - 1),
+        replace(scope, requires_verified_cache=True),
+        replace(scope, deadline=datetime.now(UTC)),
+    ):
+        assert evaluate(review, narrowed, rollback=True) is None
+    assert evaluate(replace(review, required=frozenset())) is None
+    assert evaluate(replace(review, candidate=replace(proposed, authorized=False))) is None
+
+
+@pytest.mark.parametrize("role", range(len(gw.catalogue())))
+@pytest.mark.parametrize("framing", ["partial", "events", "lost_end"])
+def test_object_before_transfer_end_is_never_an_attested_result(
+    monkeypatch: pytest.MonkeyPatch, role: int, framing: str
+) -> None:
+    from collections.abc import AsyncIterator
+
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatAdapter
+    from dante.modules.intelligence.contracts.model_access import (
+        ProviderAcceptanceCertainty,
+        ProviderAttemptOutcome,
+        ProviderInvocationRequest,
+    )
+
+    profile = gw.catalogue()[role]
+    (b,) = profile.route.document.provider_binding_definitions
+    (h,) = profile.route.document.harness_definitions
+    req = ProviderInvocationRequest(
+        uuid7(),
+        uuid7(),
+        uuid7(),
+        1,
+        b.ref,
+        "general_reasoning",
+        b.model,
+        h.ref,
+        "dialogue",
+        "test",
+        datetime.now(UTC) + timedelta(minutes=1),
+        h.max_output_tokens,
+        profile.route.identity,
+        rendered_instructions=home.SYSTEM,
+        reasoning_level=h.reasoning_level.value,
+        feature_modes=h.feature_modes,
+        security_basis_refs=("basis:synthetic",),
+        provider_endpoint=b.endpoint,
+        provider_api_revision=b.api_revision,
+        provider_service_tier=b.service_tier,
+    )
+    reads = []
+
+    class Interrupted(http.AsyncByteStream):
+        @override
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            reads.append("frame")
+            yield b'{"status":"completed","output":[{"type":"function_call","arguments":"{}"}]}'
+            raise http.RemoteProtocolError("unfinished")
+
+    def reply(request: http.Request) -> http.Response:
+        reads.append("request")
+        return http.Response(
+            206 if framing == "partial" else 200,
+            headers={
+                "content-type": "text/event-stream" if framing == "events" else "application/json"
+            },
+            stream=Interrupted(),
+        )
+
+    async def authorize(packet: ProviderInvocationRequest) -> bool:
+        return packet == req
+
+    monkeypatch.setattr(http, "AsyncHTTPTransport", lambda **_: http.MockTransport(reply))
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setattr(home, "decode", lambda *_: pytest.fail("unattested response was decoded"))
+    result = asyncio.run(
+        ChatAdapter(home.dispatch, home_route=profile.route, authorize=authorize).invoke(req)
+    )
+    assert result.error_code == "incomplete_transfer"
+    assert result.acceptance is ProviderAcceptanceCertainty.POSSIBLE
+    assert result.outcome is ProviderAttemptOutcome.INDETERMINATE
+    assert result.usage.state is ProviderUsageState.UNKNOWN
+    assert result.output_text is None
+    assert reads == (["request", "frame"] if framing == "lost_end" else ["request"])

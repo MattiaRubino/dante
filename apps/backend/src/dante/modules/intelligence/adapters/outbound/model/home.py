@@ -499,7 +499,7 @@ async def exchange(request: ChatRequest) -> ChatResponse:
 async def dispatch(packet: ChatRequest) -> ChatResponse:
     try:
         return await exchange(packet)
-    except ChatPreflightError:
+    except ChatPreflightError, provider_http.IncompleteTransferError:
         raise
     except TimeoutError:
         raise TimeoutError from None

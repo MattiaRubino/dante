@@ -353,6 +353,11 @@ async def test_dispatch_preserves_authority_and_attempt_boundaries(
         if event == "contention":
             assert all(reply == original for reply in await asyncio.gather(*duplicates))
         assert len(seen) == 1
+        # The completed coalesced work is not a cache entry for the new policy.
+        replay = await chat.run(turn)
+        assert replay.reason == "access_changed"
+        assert replay.text is None
+        assert len(seen) == 1
         if event == "rollback_denied":
             allowed = frozenset({b.digest})
         next_turn = replace(turn, work=replace(work, work_id=uuid7()), position=2, key=uuid7())

@@ -214,3 +214,43 @@ def test_repeated_hour_cannot_release_another_physical_slot() -> None:
         replace(demand, schedule=replace(TIMING, deadline=early)), confirmed=True
     )
     assert pool.release(demand, confirmed=True)
+
+
+@pytest.mark.parametrize("stop_first", [True, False])
+@pytest.mark.parametrize("released_first", [0, 1])
+def test_fault_isolates_batch_even_if_another_caller_cancels(
+    stop_first: bool, released_first: int
+) -> None:
+    from dante.modules.intelligence.application.capacity import Resident
+
+    pool = Slots(Capacity(3, 1, 0, 2, 2, 100, 200, 30))
+    resident = Resident(pool, ready=True)
+    replacement = Resident(pool, ready=True)
+    a = Demand(uuid7(), uuid7(), TIMING, 0, 90, 15)
+    batch = (a, replace(a, attempt=uuid7(), owner=uuid7()))
+    extra = replace(a, attempt=uuid7())
+    for item in batch:
+        assert resident.admit(item, NOW) is Admission.ACQUIRED
+        assert resident.permitted(item, NOW)
+    if stop_first:
+        assert resident.cancel(a)
+        assert not resident.permitted(a, NOW)
+        assert resident.permitted(batch[1], NOW)
+    resident.isolate()
+    assert resident.cancel(a)
+    for item in batch:
+        assert not resident.permitted(item, NOW)
+        assert not resident.release(item, confirmed=False)
+        assert not replacement.release(item, confirmed=True)
+    assert resident.admit(extra, NOW) is Admission.UNAVAILABLE
+    assert replacement.admit(extra, NOW) is Admission.BUSY
+    assert pool.acquire(replace(extra, attempt=uuid7(), control=True, tokens=0, memory=0), NOW)
+    assert resident.release(batch[released_first], confirmed=True)
+    assert not resident.release(batch[released_first], confirmed=True)
+    assert replacement.admit(extra, NOW) is Admission.ACQUIRED
+    another = replace(extra, attempt=uuid7())
+    assert replacement.admit(another, NOW) is Admission.BUSY
+    assert resident.release(batch[1 - released_first], confirmed=True)
+    assert resident.admit(another, NOW) is Admission.UNAVAILABLE
+    assert replacement.admit(another, NOW) is Admission.ACQUIRED
+    assert not replacement.permitted(another, END)

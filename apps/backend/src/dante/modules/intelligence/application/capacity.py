@@ -160,6 +160,7 @@ class Admission(StrEnum):
     EXPIRED = "expired"
     TOO_LARGE = "too_large"
     BUSY = "busy"
+    UNAVAILABLE = "unavailable"
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,3 +264,63 @@ def drain_minutes(backlog: int, capacity: int, arrivals: int) -> int | None:
     if not count(backlog):
         return 0
     return (backlog + net - 1) // net if net > 0 else None
+
+
+class Resident:
+    """One local runtime incarnation. A fault fences its whole batch.
+
+    A new, independently checked process gets its own incarnation. The pool
+    remains shared until all physical releases from the old process arrive.
+    """
+
+    def __init__(self, slots: Slots, *, ready: bool) -> None:
+        self._slots = slots
+        self._ready = ready is True
+        self._lock = RLock()
+        self._running: dict[UUID, Demand] = {}
+        self._cancelled: set[UUID] = set()
+
+    @property
+    def ready(self) -> bool:
+        with self._lock:
+            return self._ready
+
+    def admit(self, demand: Demand, now: datetime) -> Admission:
+        with self._lock:
+            if demand.control or not self._ready:
+                return Admission.UNAVAILABLE
+            admission = self._slots.admit(demand, now)
+            if admission is Admission.ACQUIRED:
+                self._running[demand.attempt] = demand
+            return admission
+
+    def cancel(self, demand: Demand) -> bool:
+        """Withdraw result authority. Never assert the physical work stopped."""
+        with self._lock:
+            if self._running.get(demand.attempt) != demand:
+                return False
+            self._cancelled.add(demand.attempt)
+            return True
+
+    def isolate(self) -> None:
+        with self._lock:
+            self._ready = False
+
+    def permitted(self, demand: Demand, now: datetime) -> bool:
+        with self._lock:
+            return (
+                self._ready
+                and self._running.get(demand.attempt) == demand
+                and demand.attempt not in self._cancelled
+                and demand.schedule.useful(now)
+            )
+
+    def release(self, demand: Demand, *, confirmed: bool) -> bool:
+        with self._lock:
+            if self._running.get(demand.attempt) != demand or not self._slots.release(
+                demand, confirmed=confirmed
+            ):
+                return False
+            del self._running[demand.attempt]
+            self._cancelled.discard(demand.attempt)
+            return True

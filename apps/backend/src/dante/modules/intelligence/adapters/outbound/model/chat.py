@@ -16,6 +16,8 @@ from dante.modules.intelligence.contracts.model_access import (
 )
 from dante.modules.intelligence.contracts.route_config import RouteConfigSnapshot
 
+from .provider_http import IncompleteTransferError
+
 
 @dataclass(frozen=True, slots=True)
 class Message:
@@ -29,12 +31,13 @@ class ChatRequest:
     messages: tuple[Message, ...]
     max_tokens: int
     composition: str | None = None
+    deadline: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class ChatResponse:
     text: str = field(repr=False)
-    finish: Literal["stop", "length", "refused", "invalid"]
+    finish: Literal["stop", "length", "refused", "invalid", "expired"]
     usage: ProviderUsageEvidence
 
 
@@ -126,12 +129,16 @@ class ChatAdapter:
             else None
         )
         wire = ChatRequest(
-            request.provider_model, tuple(messages), request.max_output_tokens, digest
+            request.provider_model,
+            tuple(messages),
+            request.max_output_tokens,
+            digest,
+            request.deadline,
         )
         try:
-            if self.authorize and (
-                not await self.authorize(request) or datetime.now(UTC) >= request.deadline
-            ):
+            if (self.authorize and not await self.authorize(request)) or datetime.now(
+                UTC
+            ) >= request.deadline:
                 raise ChatPreflightError("dispatch denied")
             response = await self.transport(wire)
         except ChatPreflightError:
@@ -158,7 +165,21 @@ class ChatAdapter:
                 error_class=ProviderErrorClass.TIMEOUT
                 if isinstance(exc, TimeoutError)
                 else ProviderErrorClass.CONNECTION,
-                error_code="chat_transport_uncertain",
+                error_code="incomplete_transfer"
+                if isinstance(exc, IncompleteTransferError)
+                else "chat_transport_uncertain",
+            )
+        if response.finish == "expired" or datetime.now(UTC) >= request.deadline:
+            return ProviderAttemptResult(
+                request.provider_attempt_id,
+                request.model_invocation_id,
+                ProviderAttemptOutcome.CANCELLED,
+                ProviderAcceptanceCertainty.ESTABLISHED,
+                response.usage,
+                start,
+                max(start, datetime.now(UTC)),
+                error_class=ProviderErrorClass.CANCELLATION,
+                error_code="expired_after_dispatch",
             )
         if response.finish == "refused":
             return ProviderAttemptResult(

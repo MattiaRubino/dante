@@ -218,7 +218,10 @@ def serve(
                 ]
             server.sample()
             stats["cpu_load_seconds"] = stats["cpu_seconds"]
-            yield server
+            from tooling.ai_lab.transports import resident_socket
+
+            with resident_socket(sock, w.model, ctx):
+                yield server
         finally:
             t = CLOCK()
             if p.poll() is None:

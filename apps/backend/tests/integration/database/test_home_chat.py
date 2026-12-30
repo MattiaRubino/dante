@@ -5494,7 +5494,10 @@ async def test_display_retirement_respects_sessions_locks_and_rollback(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure", ["disconnect", "invalid", "redirect", "denied"])
+@pytest.mark.parametrize(
+    "failure",
+    ["disconnect", "invalid", "redirect", "denied", "partial", "unfinished", "range", "events"],
+)
 async def test_optional_transport_failure_leaves_native_reads_live_across_app_restart(
     migrated_database: Any, monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
@@ -5520,10 +5523,42 @@ async def test_optional_transport_failure_leaves_native_reads_live_across_app_re
                     for h in headers
                     if h.lower().startswith(b"content-length:")
                 )
-                await reader.readexactly(length)
+                import json
+
+                packet = json.loads(await reader.readexactly(length))
                 if failure == "disconnect":
                     return
+                # A plausible final object is not proof of a complete transfer.
+                body = json.dumps(
+                    {
+                        "model": packet["model"],
+                        "service_tier": "default",
+                        "status": "completed",
+                        "usage": {
+                            "input_tokens": 10,
+                            "output_tokens": 2,
+                            "total_tokens": 12,
+                            "input_tokens_details": {"cached_tokens": 0},
+                            "output_tokens_details": {"reasoning_tokens": 0},
+                        },
+                        "output": [
+                            {
+                                "type": "message",
+                                "role": "assistant",
+                                "content": [{"type": "output_text", "text": "Never publish"}],
+                            }
+                        ],
+                    }
+                ).encode()
+                size = f"Content-Length: {len(body)}\r\n\r\n".encode()
                 response = {
+                    "partial": b"206 Partial Content\r\n" + size + body,
+                    "range": b"200 OK\r\nContent-Range: bytes 0-1/5\r\n" + size + body,
+                    "events": b"200 OK\r\nContent-Type: text/event-stream\r\n" + size + body,
+                    "unfinished": b"200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+                    + f"{len(body):x}\r\n".encode()
+                    + body
+                    + b"\r\n",
                     "invalid": b"200 OK\r\nContent-Length: 1\r\n\r\n{",
                     "redirect": b"307 Temporary Redirect\r\nLocation: /other\r\nContent-Length: 0\r\n\r\n",
                     "denied": b"403 Forbidden\r\nContent-Length: 0\r\n\r\n",
@@ -5926,3 +5961,38 @@ async def test_diagnostics_loss_cannot_abort_commit_or_mix_wait_with_service(
         logger.removeHandler(handler)
         logger.setLevel(initial)
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_native_reads_survive_restart_with_resident_missing_and_no_external_route(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    from sqlalchemy import func
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+    from tooling.ai_lab.transports import LocalChat
+
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatPreflightError, Message
+    from dante.platform.database.mappings.chat import ChatAttemptRow
+
+    async def external(_: ChatRequest) -> ChatResponse:
+        pytest.fail("native operation selected an external model")
+
+    monkeypatch.setattr(home, "exchange", external)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with owner_scene(migrated_database, monkeypatch) as s:
+        for question in ("Quando sono libero 2090-03-07?", "Quando sono libero 2090-03-08?"):
+            resident = LocalChat(tmp_path / "absent.sock", "private")
+            async with clients(s) as (client, _):
+                with pytest.raises(ChatPreflightError, match="socket missing"):
+                    await resident(ChatRequest("private", (Message("user", "local"),), 16))
+                assert not resident.runtime.ready
+                msg = ChatSend(id=uuid7(), request=uuid7(), question=question)
+                posted = await client.post("chat/send", json=msg.model_dump(mode="json"))
+                assert posted.status_code == 200
+                assert not posted.json()["timeline_changed"]
+                view = await client.post("chat/window", json={"id": str(msg.id)})
+                assert view.status_code == 200
+                assert "00:00-24:00" in view.json()["turns"][-1]["answer"]
+        async with s.factory.begin() as db:
+            assert await db.scalar(select(func.count()).select_from(ChatAttemptRow)) == 0

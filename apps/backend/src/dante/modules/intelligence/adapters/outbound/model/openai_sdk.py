@@ -22,7 +22,7 @@ from dante.modules.intelligence.adapters.outbound.model.openai_responses import 
     OpenAITransportErrorKind,
 )
 
-from .provider_http import request_reference
+from .provider_http import complete_envelope, request_reference
 
 _OPENAI_SDK_MAX_RETRIES: Final = 0
 _OPENAI_REASONING_EFFORT: Final[Literal["medium"]] = "medium"
@@ -203,7 +203,7 @@ class OpenAISDKResponsesTransport(OpenAIResponsesTransport):
         token = context.attach(context.Context())
         try:
             if text_config is None:
-                response = await self._client.responses.create(
+                raw = await self._client.responses.with_raw_response.create(
                     model=request.model,
                     input=request.input_text,
                     instructions=request.instructions,
@@ -218,7 +218,7 @@ class OpenAISDKResponsesTransport(OpenAIResponsesTransport):
                     timeout=request.timeout_seconds,
                 )
             else:
-                response = await self._client.responses.create(
+                raw = await self._client.responses.with_raw_response.create(
                     model=request.model,
                     input=request.input_text,
                     instructions=request.instructions,
@@ -233,6 +233,13 @@ class OpenAISDKResponsesTransport(OpenAIResponsesTransport):
                     truncation=_OPENAI_TRUNCATION,
                     timeout=request.timeout_seconds,
                 )
+            if not complete_envelope(raw.status_code, raw.headers):
+                raise OpenAITransportError(
+                    OpenAITransportErrorKind.CONNECTION,
+                    code="incomplete_transfer",
+                    request_id=request_reference(raw.headers.get("x-request-id")),
+                )
+            response = raw.parse()
         except openai.APIError as exc:
             error = _transport_error(exc)
         else:

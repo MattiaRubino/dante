@@ -389,3 +389,77 @@ async def test_lost_representation_keeps_consumption_and_never_resends(case: Sce
     assert (await case.chat.run(turn)).reason == "interrupted"
     assert case.budget.receipts[0].amount == Decimal("0.0375")
     assert len(case.seen) == 1
+
+
+@pytest.mark.parametrize("when", ["waiting", "cached"])
+@pytest.mark.parametrize(
+    "fact",
+    [
+        "epoch",
+        "policy",
+        "access_policy",
+        "verifier",
+        "template",
+        "generation",
+        "evidence",
+        "withdrawn",
+    ],
+)
+async def test_same_text_never_reuses_a_result_after_its_basis_changed(
+    case: Scenario, when: str, fact: str
+) -> None:
+    from dante.modules.intelligence.application.dispatch import Policy, Resolution
+
+    case.access = replace(case.access, proof_sources=frozenset({uuid7()}))
+    turn = case.turn()
+    case.resume.clear()
+    task = asyncio.create_task(case.chat.run(turn))
+    await asyncio.wait_for(case.started.wait(), 2)
+    if when == "cached":
+        case.resume.set()
+        first = await task
+        assert first.text == case.reply.text
+        assert await case.chat.run(turn) == first
+    if fact == "epoch":
+        case.access = replace(case.access, epoch=case.access.epoch + 1)
+    elif fact in {"evidence", "withdrawn"}:
+        case.access = replace(
+            case.access, proof_sources=frozenset({uuid7()}) if fact == "evidence" else frozenset()
+        )
+    elif fact == "access_policy":
+        case.access = replace(case.access, policy_revision=case.access.policy_revision + 1)
+    elif fact == "policy":
+        case.chat.policy = Policy("changed", lambda *_: Resolution("clarify"), ())
+    elif fact == "verifier":
+        case.chat.verify = lambda *_: False
+    elif fact == "template":
+        case.chat.instructions = "Changed instructions."
+    else:
+        case.chat.lab_route_digest = "unqualified"
+    if when == "waiting":
+        case.resume.set()
+        assert (await task).text is None
+    withheld = await case.chat.run(turn)
+    assert withheld.text is None
+    assert withheld.reason == "access_changed"
+    assert len(case.seen) == len(case.budget.receipts) == 1
+
+
+async def test_expired_result_preserves_only_usage_without_another_dispatch(case: Scenario) -> None:
+    from datetime import timedelta
+
+    turn = case.turn()
+    # The work deadline is tighter than this harness's timeout.
+    turn = replace(
+        turn, work=replace(turn.work, execution_deadline=datetime.now(UTC) + timedelta(seconds=2))
+    )
+    case.reply = ChatResponse("Discard this result", "expired", _USAGE)
+    result = await case.chat.run(turn)
+    assert result.reason == "cancelled"
+    assert result.publication is PublicationResultStatus.WITHHELD
+    assert case.seen[0].deadline == turn.work.execution_deadline
+    assert await case.chat.run(turn) == result
+    assert len(case.seen) == 1
+    (receipt,) = case.budget.receipts
+    assert receipt.amount == Decimal("0.0375")
+    assert receipt.usage == _USAGE

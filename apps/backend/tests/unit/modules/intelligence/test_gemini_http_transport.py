@@ -253,3 +253,23 @@ async def test_http_errors_never_relay_free_form_codes_or_decode_exceptions(inva
     assert error.__cause__ is None
     assert error.__context__ is None
     assert marker not in str(error)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "headers"),
+    [
+        (206, {}),
+        (202, {}),
+        (200, {"Content-Range": "bytes 1-3/7"}),
+        (200, {"Content-Type": "text/event-stream"}),
+    ],
+)
+async def test_incomplete_envelope_precedes_parsing(status: int, headers: dict[str, str]) -> None:
+    client = _Client(_Response(status, {"status": "completed", "steps": []}, headers))
+    transport = GeminiInteractionsHttpTransport("synthetic", client=client)
+    with pytest.raises(GeminiTransportError) as failure:
+        await transport.create(_request())
+    assert failure.value.kind is GeminiTransportErrorKind.CONNECTION
+    assert failure.value.code == "incomplete_transfer"
+    assert len(client.calls) == 1
