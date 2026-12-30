@@ -4927,6 +4927,31 @@ async def test_month_revision_recomputes_only_declared_personal_residual(scene: 
     assert preview.proposal.witness
     assert preview.proposal.witness.active == 85
     assert calls == 2
+    from dante.modules.chat.plan_calendar import CalendarScope
+
+    scheduled = target.slots[0].start
+    scope = CalendarScope(
+        grant.decision,
+        grant.work,
+        target.calendar,
+        s.ctx.principal.account_ref,
+        target.owner,
+        grant.session,
+        scheduled.date(),
+        1,
+        datetime.now(UTC) + DAY,
+    )
+    await create(s, "period:occupied", scheduled, length=55)
+
+    async def with_calendar(_db: object) -> MonthlyGoal:
+        return replace(grant, calendar_read=scope)
+
+    live = await run(decision=with_calendar)
+    assert live
+    assert live.view.identity != preview.view.identity
+    assert live.view.active == 85
+    assert live.proposal.witness
+    assert live.proposal.witness.sittings[0].start == scheduled + 55 * MIN
 
     from tests.integration.database.method_support import adopted_method
 
@@ -6204,6 +6229,49 @@ async def test_exact_dose_distinguishes_total_addition_and_unresolved_intent(
     assert expanded.proposal.witness.active == 80
     assert expanded.proposal.witness.sittings[-1] == frozen[1]
     assert not expanded.proposal.proven
+    assert expanded.view.scope == "restricted"
+    assert expanded.view.unresolved == ("peak", "sittings")
+    assert not expanded.view.objective_bounds
+
+    base = replace(grant, target=replace(grant.target, total=80, slots=slots, exact_count=1))
+    current = base
+    history: list[Simulation] = []
+    for _ in slots:
+        current = replace(base, previous=tuple(history))
+        item = await simulate(s.factory, s.ctx, live, seconds=3)
+        assert item
+        assert item.proposal.witness
+        assert item.proposal.witness.active == 40
+        assert len(item.proposal.excluded_days) == len(history)
+        assert item.view.parent == (history[-1].view.identity if history else None)
+        assert item.view.search_revision not in {p.view.search_revision for p in history}
+        history.append(item)
+    assert len({p.proposal.witness.sittings[0].slot for p in history if p.proposal.witness}) == 3
+    from dante.modules.chat.recording_plan import PlanLimit
+
+    current = replace(base, previous=tuple(history))
+    exhausted = await decide_simulation(s.factory, s.ctx, live, seconds=3)
+    assert isinstance(exhausted, PlanLimit)
+    assert exhausted.reason == "no_distinct_days"
+    assert exhausted.parent == history[-1].view.identity
+    assert exhausted.problem_revision == history[0].view.problem_revision
+    assert exhausted.search_revision not in {p.view.search_revision for p in history}
+    for complete, reason in ((False, "inconclusive"), (True, "infeasible")):
+        current = replace(base, target=replace(base.target, total=170, complete=complete))
+        limited = await decide_simulation(s.factory, s.ctx, live, seconds=3)
+        assert isinstance(limited, PlanLimit)
+        assert limited.reason == reason
+        assert limited.parent is None
+    for prior in (
+        tuple(history),
+        (history[1],),
+        (history[0], history[0]),
+        (replace(history[0], view=replace(history[0].view, identity=uuid7())),),
+    ):
+        current = replace(base, previous=prior)
+        assert await simulate(s.factory, s.ctx, live, seconds=3) is None
+    current = replace(base, previous=(history[0],), target=replace(base.target, calendar=uuid7()))
+    assert await simulate(s.factory, s.ctx, live, seconds=3) is None
     seq = iter((grant, replace(grant, mode="additional")))
 
     async def switched() -> SimulationGrant:
@@ -6598,3 +6666,180 @@ async def test_weekly_goal_civil_week_clips_activity_and_personal_time_on_both_c
                 db, s.ctx, 3600, turn, state, right, True, access=grant
             )
             assert "30 min" not in expired.text
+
+
+async def test_live_calendar_reopens_only_under_current_simulation_authority(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.plan_calendar import CalendarScope
+    from dante.modules.temporal.course_plan import Supply
+    from dante.modules.temporal.plan_constraints import Reservation, Resource
+
+    s = scene
+    ref = await create(s, "agenda:target")
+    grant = await _simulation_permit(s, _closed_window(review(s, ref), ref))
+    target = grant.target
+    at = target.slots[0].start
+    await SessionApplication(s.factory).write_editor(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="agenda:progress",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[],
+    )
+    scope = CalendarScope(
+        grant.decision,
+        uuid7(),
+        target.calendar,
+        s.ctx.principal.account_ref,
+        target.owner,
+        s.ctx.principal.auth_session_ref,
+        at.date(),
+        1,
+        datetime.now(UTC) + DAY,
+    )
+    stock = Supply(
+        target.owner,
+        target.calendar,
+        target.method,
+        uuid7(),
+        target.slots,
+        (Resource("equipment", 1, (1,), (Reservation(95, 150, 1),)),),
+    )
+    grant = replace(grant, target=replace(target, supply=stock), calendar_read=scope)
+    reads = 0
+
+    async def authorize() -> SimulationGrant:
+        nonlocal reads
+        reads += 1
+        if reads == 2:
+            await create(s, "agenda:carry", at - 10 * MIN, length=25)
+            await create(s, "agenda:overlap", at + 10 * MIN, length=15)
+        return grant
+
+    preview = await simulate(s.factory, s.ctx, authorize, seconds=3)
+    assert preview
+    assert preview.reopened
+    assert reads == 3
+    proof = preview.proposal.witness
+    assert proof
+    assert proof.active == 60
+    assert proof.occupied == 70
+    assert proof.sittings[0].start == at + 25 * MIN
+    assert proof.sittings[0].end == at + 95 * MIN
+    assert preview.view.problem_revision == proof.problem.revision
+    assert preview.view.objective_bounds == (("peak", 60), ("sittings", 1))
+    assert preview.view.valid_until <= scope.valid_until
+    assert preview.view.current_for(proof.problem, datetime.now(UTC))
+    assert not preview.view.current_for(target, datetime.now(UTC))
+    assert not preview.view.current_for(proof.problem, preview.view.valid_until)
+    again = await simulate(s.factory, s.ctx, authorize, seconds=3)
+    assert again
+    assert not again.reopened
+    assert preview.view == again.view
+    for invalid in (
+        replace(scope, subject=uuid7()),
+        replace(scope, account=uuid7()),
+        replace(scope, session=uuid7()),
+        replace(scope, decision=uuid7()),
+        replace(scope, calendar=uuid7()),
+        replace(scope, first=scope.first + DAY),
+        replace(scope, valid_until=datetime.now(UTC)),
+    ):
+        grant = replace(grant, calendar_read=invalid)
+        assert await simulate(s.factory, s.ctx, authorize, seconds=3) is None
+    grant = replace(grant, calendar_read=scope)
+    reads = 0
+
+    async def changed() -> SimulationGrant:
+        nonlocal reads
+        reads += 1
+        return grant if reads == 1 else replace(grant, calendar_read=replace(scope, days=2))
+
+    assert await simulate(s.factory, s.ctx, changed, seconds=3) is None
+    await create(s, "agenda:no-space", at + 94 * MIN, length=1)
+    before = reads
+    assert await simulate(s.factory, s.ctx, authorize, seconds=3) is None
+    assert reads == before + 2
+
+
+async def test_personal_itinerary_requires_every_current_schedule_and_state(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.plan_calendar import CalendarScope
+    from dante.modules.temporal.availability import personal_period
+    from dante.modules.temporal.course_plan import Supply
+    from dante.modules.temporal.plan_constraints import Itinerary, Stop, Transfer
+
+    s = scene
+    ref = await create(s, "travel:base")
+    grant = await _simulation_permit(s, _closed_window(review(s, ref), ref))
+    target = grant.target
+    at = target.slots[0].start
+    await SessionApplication(s.factory).write_editor(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="travel:progress",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=START,
+        ended_at=END,
+        pause_ranges=[],
+    )
+    await create(s, "travel:before", at - 40 * MIN, length=30)
+    await create(s, "travel:after", at + 105 * MIN, length=30)
+    async with s.factory.begin() as db:
+        basis = await personal_period(db, s.ctx, at.date(), 1)
+        assert basis
+        prev, nxt = sorted(basis.occupied, key=lambda b: b.interval.start)
+    sites = ((prev.schedule, prev.state, "A"), (nxt.schedule, nxt.state, "B"))
+    scope = CalendarScope(
+        grant.decision,
+        uuid7(),
+        target.calendar,
+        s.ctx.principal.account_ref,
+        target.owner,
+        s.ctx.principal.auth_session_ref,
+        at.date(),
+        1,
+        datetime.now(UTC) + DAY,
+        sites,
+    )
+    fixed = (Stop(-40, -10, "A"), Stop(105, 135, "B"))
+    costs = {("A", "X"): 30, ("X", "B"): 15}
+    route = Itinerary(
+        "commute/v1",
+        ("X",),
+        fixed,
+        tuple(
+            Transfer(a, b, ((-10, costs.get((a, b), 0)),)) for a in "ABX" for b in "ABX" if a != b
+        ),
+    )
+    stock = Supply(target.owner, target.calendar, target.method, uuid7(), target.slots, route=route)
+    grant = replace(grant, target=replace(target, supply=stock), calendar_read=scope)
+
+    async def authorize() -> SimulationGrant:
+        return grant
+
+    preview = await simulate(s.factory, s.ctx, authorize, seconds=3)
+    assert preview
+    proof = preview.proposal.witness
+    assert proof
+    assert proof.sittings[0].start == at + 20 * MIN
+    for invalid in (
+        (),
+        sites[:1],
+        (sites[0], sites[0]),
+        ((prev.schedule, uuid7(), "A"), sites[1]),
+        ((prev.schedule, prev.state, "B"), (nxt.schedule, nxt.state, "A")),
+    ):
+        grant = replace(grant, calendar_read=replace(scope, locations=invalid))
+        assert await simulate(s.factory, s.ctx, authorize, seconds=3) is None
+    grant = replace(grant, calendar_read=scope)
+    await create(s, "travel:new", at + 155 * MIN, length=10)
+    assert await simulate(s.factory, s.ctx, authorize, seconds=3) is None

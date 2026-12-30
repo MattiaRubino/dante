@@ -666,26 +666,31 @@ class Suggestions:
                 if verdict.route is not Route.PANEL:
                     self.source.counts[Signal.EXPIRED if now >= limit else Signal.RECHECK] += 1
                     continue
+                material = item.material
+                # Window bounds belong to the offer. A change of actual start
+                # within those bounds also invalidates a previous response.
+                if not isinstance(row, Interest) and windows != row.problem.slots:
+                    material = uuid5(
+                        item.material,
+                        "verified-intervals/v1:"
+                        + repr(tuple((w.start.isoformat(), w.end.isoformat()) for w in windows)),
+                    )
                 if old is None:
                     old = entry(
                         panel.owner,
                         "PANEL",
                         item.key,
                         self.source.topic,
-                        item.material,
+                        material,
                         "SHOWN",
                         now,
                         limit,
                     )
                     db.add(old)
                     created += 1
-                elif (
-                    old.basis_ref != item.material
-                    or old.state == "LATER"
-                    or old.use_before != limit
-                ):
+                elif old.basis_ref != material or old.state == "LATER" or old.use_before != limit:
                     old.state, old.resume_at, old.changed_at = "SHOWN", None, now
-                    old.basis_ref, old.version_ref, old.use_before = item.material, uuid7(), limit
+                    old.basis_ref, old.version_ref, old.use_before = material, uuid7(), limit
                 publishing.add(row)
                 cards.append(
                     HomeSuggestion(

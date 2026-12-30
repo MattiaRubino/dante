@@ -758,6 +758,8 @@ def test_repair_expands_across_milestones_without_breaking_remaining_pins(
     assert not split.verified_return(replace(plan, revision=uuid7()), step, initial)
     for wrong in (
         replace(step, proven=("peak",)),
+        replace(step, restricted_to=None),
+        replace(step, restricted_to=None, status="optimal", proven=("peak", "sittings")),
         replace(step, status="impossible"),
         replace(step, restricted_to=initial),
         replace(step, restricted_to=split.Neighborhood(starts=())),
@@ -776,3 +778,68 @@ def test_repair_expands_across_milestones_without_breaking_remaining_pins(
     clock = iter((0.0, 0.0, 1.0))
     monkeypatch.setattr(split, "monotonic", lambda: next(clock))
     assert solve(protected, seconds=1).status == "unknown"
+
+
+def test_feasible_distributions_under_personal_load_and_optional_route() -> None:
+    from datetime import UTC
+    from itertools import product
+
+    from dante.modules.temporal.plan_constraints import Itinerary, Reservation, Resource, Transfer
+
+    day = datetime(2027, 4, 6, 9, tzinfo=UTC)
+    slots = tuple(Window(day + i * 1440 * MIN, day + (i * 1440 + 6) * MIN) for i in range(3))
+    base = Problem(uuid7(), uuid7(), uuid7(), uuid7(), "UTC", slots, 4, 1, 4, 1, complete=True)
+    # The second sitting can be absent. Travel from 0 to 2 then has its own cost.
+    sites = ("A", "B", "C")
+    pieces = [None, *((start, n) for start in range(5) for n in range(1, 5) if start + 1 + n <= 6)]
+    for delay, quantity in product((0, 2878, 2882), range(2, 10)):
+        route = Itinerary(
+            "route",
+            sites,
+            (),
+            tuple(
+                Transfer(a, b, ((0, delay if (a, b) == ("A", "C") else 0),))
+                for a, b in product(sites, repeat=2)
+                if a != b
+            ),
+        )
+        stock = split.Supply(
+            base.owner,
+            base.calendar,
+            base.method,
+            uuid7(),
+            slots,
+            (Resource("seat", 1, (1, 1, 0), (Reservation(1442, 1446, 1),)),),
+            route,
+            ((-2, 1), (2880, 2882)),
+        )
+        problem = replace(base, total=quantity, supply=stock)
+        costs = set()
+        for first, second, third in product(pieces, repeat=3):
+            values = [p[1] for p in (first, second, third) if p]
+            if sum(values) != quantity or (first and first[0] < 1) or (third and third[0] < 2):
+                continue
+            if second and sum(second) + 1 > 2:
+                continue
+            if first and third and not second and sum(first) + 1 + delay > 2880 + third[0]:
+                continue
+            costs.add((max(values), len(values)))
+        result = solve(problem, seconds=1)
+        if not costs:
+            assert result.status == "impossible"
+            continue
+        assert result.status == "optimal"
+        proof = result.witness
+        assert proof
+        assert (proof.peak, len(proof.sittings)) == min(costs)
+        assert result.evidence
+        if result.evidence.counted_by_dose:
+            assert (len(proof.sittings) - 1) * proof.peak < quantity
+        assert split.verified_return(problem, result, None)
+        assert not split.verified_return(
+            problem, replace(result, status="feasible", proven=()), None
+        )
+        edited = replace(problem, supply=replace(stock, blocked=((-2, 6), (2880, 2882))))
+        if proof.sittings[0].slot == 0:
+            with pytest.raises(ValueError, match="personal occupancy"):
+                verify(edited, proof.sittings)

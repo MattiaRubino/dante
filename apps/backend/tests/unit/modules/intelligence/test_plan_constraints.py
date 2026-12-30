@@ -608,3 +608,165 @@ def test_weekly_move_requires_the_whole_original_placement() -> None:
         other = replace(snap, week=model)
         with pytest.raises(ProtectedPlanError):
             commands(other, ws.audit(model, (700,)))
+
+
+def test_split_work_checks_every_minute_for_capacity_and_real_transfer_neighbors() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from dante.modules.temporal import course_plan as plan
+    from dante.modules.temporal.availability import Window
+
+    minute = timedelta(minutes=1)
+    start = datetime(2027, 2, 9, 10, tzinfo=UTC)
+    for width, prep, cut, threshold, extra in product((5, 7), (0, 1), (1, 3), (4, 7), (0, 2)):
+        slot = Window(start, start + width * minute)
+        base = plan.Problem(
+            uuid7(), uuid7(), uuid7(), uuid7(), "UTC", (slot,), 2, 1, 3, prep, complete=True
+        )
+        rooms = Resource("room", 3, (2,), (Reservation(-1, cut, 2), Reservation(cut, width, 1)))
+        route = itinerary(
+            ("desk",),
+            (Stop(-8, -1, "road"), Stop(width, width + 2, "next")),
+            Transfer("road", "desk", ((-1, 2),), buffer=1),
+            Transfer("desk", "next", ((-1, extra), (threshold, 0))),
+        )
+        supply = plan.Supply(
+            base.owner, base.calendar, base.method, uuid7(), base.slots, (rooms,), route
+        )
+        request = replace(base, supply=supply)
+        valid = set()
+        for i in range(width):
+            end = i + prep + 2
+            row = plan.Sitting(
+                0, start + i * minute, start + (i + prep) * minute, start + end * minute
+            )
+            if i >= max(2, cut) and end + (extra if end < threshold else 0) <= width:
+                valid.add(i)
+                assert plan.verify(request, (row,)).active == 2
+            else:
+                with pytest.raises(ValueError, match=r"capacity|transfer|placement"):
+                    plan.verify(request, (row,))
+        result = plan.solve(request, seconds=1)
+        if not valid:
+            assert result.status == "impossible"
+            assert plan.solve(replace(request, complete=False), seconds=1).status == "unknown"
+            continue
+        assert result.status == "optimal"
+        assert result.witness
+        assert (result.witness.sittings[0].start - start) // minute in valid
+        assert plan.verified_return(request, result, None)
+        assert not plan.verified_return(
+            replace(request, supply=replace(supply, revision=uuid7())), result, None
+        )
+
+
+def test_split_proposal_respects_pins_grid_and_owner_scope_across_a_fold() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from dante.modules.temporal import course_plan as plan
+    from dante.modules.temporal.availability import Window
+
+    start = datetime(2027, 10, 31, 0, 15, tzinfo=UTC)
+    minute = timedelta(minutes=1)
+    slot = Window(start, start + 120 * minute)
+    base = plan.Problem(
+        uuid7(), uuid7(), uuid7(), uuid7(), "Europe/Rome", (slot,), 30, 15, 45, 10, complete=True
+    )
+    supply = plan.Supply(
+        base.owner,
+        base.calendar,
+        base.method,
+        uuid7(),
+        base.slots,
+        (Resource("seat", 1, (1,), (Reservation(-60, 51, 1),)),),
+    )
+    filtered = replace(base, supply=supply)
+    grid = plan.Neighborhood(starts=(start, start + 60 * minute))
+    restricted = plan.repair(filtered, grid, seconds=1).result
+    assert restricted.witness
+    assert not restricted.proven
+    assert restricted.restricted_to == grid
+    assert restricted.witness.sittings[0].start == start + 60 * minute
+    blocked = plan.Sitting(0, start, start + 10 * minute, start + 40 * minute)
+    fixed = replace(filtered, fixed=(plan.Fixed(blocked, "owner"),))
+    assert plan.solve(fixed, seconds=1).status == "impossible"
+    for altered in (
+        replace(supply, owner=uuid7()),
+        replace(supply, method=uuid7()),
+        replace(supply, calendar=uuid7()),
+        replace(supply, slots=(Window(start, slot.end + minute),)),
+    ):
+        with pytest.raises(ValueError, match="supply"):
+            replace(base, supply=altered)
+
+
+def test_midnight_route_keeps_whole_stops_and_compares_day_intersections() -> None:
+    route = itinerary(
+        ("A",),
+        (Stop(-15, 20, "X"), Stop(1420, 1470, "Y"), Stop(2840, 3000, "Z")),
+        Transfer("Y", "A", ((0, 5),)),
+    )
+    w = ws.Week(
+        (ws.Day((0, 1440), ((0, 20), (1420, 1440))), ws.Day((0, 1440), ((0, 30), (1400, 1440)))),
+        (ws.Job(20, allowed=(1,)),),
+        route=route,
+    )
+    assert ws.audit(w, (1475,))
+    with pytest.raises(ValueError, match="transfer"):
+        ws.audit(w, (1474,))
+    with pytest.raises(ValueError, match="Unmatched"):
+        ws.solve(replace(w, days=(w.days[0], replace(w.days[1], occupied=((0, 29), (1400, 1440))))))
+    with pytest.raises(ValueError, match="mutable"):
+        ws.solve(replace(w, jobs=(replace(w.jobs[0], allowed=[1]),)))  # type: ignore[arg-type]
+
+
+def test_acceptance_reconstructs_both_positions_even_for_a_valid_selection() -> None:
+    from dante.modules.chat.change_basis import Bundle, Step
+    from dante.modules.chat.week import Choice, Proposal, review_choices
+
+    req = parse("Plan from tomorrow for 2 days from 9 to 12: Studio 30 minutes", date(2027, 1, 1))
+    w = ws.Week((ws.Day(req.window),) * 2, (ws.Job(30),))
+    snap = Snapshot(req, w, "week", None)
+    owner, actor, session = uuid7(), uuid7(), uuid7()
+
+    def choice(start: int) -> Choice:
+        (change,) = commands(snap, ws.audit(w, (start,)))
+        step = Step(change=change, subject=None, stamp="basis", summary="review")
+        return Choice(
+            starts=(start,),
+            bundle=Bundle(
+                state="pending",
+                owner=owner,
+                actor=actor,
+                session=session,
+                revision=2,
+                zone="UTC",
+                steps=(step,),
+            ),
+        )
+
+    a, b = choice(540), choice(1980)
+    offer = Proposal(stamp="week", choices=(a, b))
+    checked = review_choices(snap, offer, 2)
+    assert tuple(option.starts for option in checked) == (a.starts, b.starts)
+    for wrong in (
+        a,
+        b.model_copy(update={"starts": (1981,)}),
+        b.model_copy(update={"bundle": a.bundle}),
+        *(
+            b.model_copy(update={"bundle": b.bundle.model_copy(update=edit)})
+            for edit in (
+                {"actor": uuid7()},
+                {"session": uuid7()},
+                {"owner": uuid7()},
+                {"zone": "Asia/Seoul"},
+                {"revision": 1},
+                {"state": "applied"},
+                {"steps": ()},
+            )
+        ),
+    ):
+        with pytest.raises(ProtectedPlanError):
+            review_choices(snap, offer.model_copy(update={"choices": (a, wrong)}), 2)
+    with pytest.raises(ProtectedPlanError):
+        review_choices(snap, offer.model_copy(update={"stamp": "old"}), 2)

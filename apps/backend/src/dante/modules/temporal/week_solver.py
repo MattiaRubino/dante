@@ -105,6 +105,8 @@ class Result:
 
 
 def union(spans: tuple[Span, ...]) -> tuple[Span, ...]:
+    if type(spans) is not tuple or any(type(s) is not tuple or len(s) != 2 for s in spans):
+        raise ValueError("Invalid or mutable intervals")
     result: list[Span] = []
     for left, right in sorted(spans):
         if type(left) is not int or type(right) is not int or not 0 <= left < right <= DAY:
@@ -117,6 +119,8 @@ def union(spans: tuple[Span, ...]) -> tuple[Span, ...]:
 
 
 def validate(w: Week) -> None:
+    if type(w.days) is not tuple or type(w.jobs) is not tuple:
+        raise ValueError("mutable planning envelope")
     if not (
         all(type(n) is int for n in (w.gap, w.limit, w.rest, w.focus_limit, w.free_days))
         and 1 <= len(w.days) <= 7
@@ -129,6 +133,10 @@ def validate(w: Week) -> None:
     ):
         raise ValueError("Invalid planning envelope")
     for day in w.days:
+        if type(day.civil) is not tuple or any(
+            type(c) is not CivilOccupancy or type(c.revision) is not str for c in day.civil
+        ):
+            raise ValueError("Invalid civil occupancy")
         union((day.window,))
         union(day.occupied)
         if any(not c.revision or type(c.blocking) is not bool for c in day.civil) or len(
@@ -142,6 +150,10 @@ def validate(w: Week) -> None:
         ):
             raise ValueError("Invalid coverage")
     for i, job in enumerate(w.jobs):
+        if type(job.preferred_starts) is not tuple or (
+            job.allowed is not None and type(job.allowed) is not tuple
+        ):
+            raise ValueError("mutable job")
         union((job.only,))
         union(job.forbidden)
         if job.preferred_starts and len(job.preferred_starts) != len(w.days):

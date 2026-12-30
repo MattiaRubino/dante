@@ -2000,3 +2000,47 @@ async def test_proven_non_acceptance_requires_a_new_arbitration_and_attempt(
     with pytest.raises(WorkError, match="revision_conflict"):
         await settle_attempt(panel, again, rejected)
     assert (await reserve_next(source.panel, lambda: grants, limit=1)).key is None
+
+
+async def test_live_capacity_versions_the_visible_windows_without_republishing(
+    source: Source,
+) -> None:
+    from dante.modules.temporal.course_plan import Supply
+    from dante.modules.temporal.plan_constraints import Itinerary, Reservation, Resource, Transfer
+
+    svc = source.service()
+    panel = source.panel
+    await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    base = source.course.problem
+    one, two = base.slots
+    slots = (Window(one.start, one.end + 20 * MIN), two)
+
+    def publish(offset: int, *, travel: bool = False) -> None:
+        bookings = tuple(Reservation(a, b, 1) for a, b in ((0, offset), (offset + 70, 90)) if a < b)
+        stock = Resource("facility", 1, (1, 1), bookings)
+        route = (
+            Itinerary("trip", ("X", "X"), (), (Transfer("X", "X", ((0, 0),)),)) if travel else None
+        )
+        supply = Supply(base.owner, base.calendar, base.method, uuid7(), slots, (stock,), route)
+        row = replace(source.course, problem=replace(base, slots=slots, supply=supply))
+        for key in source.pages:
+            source.pages[key] = Snapshot(key, (row,))
+
+    publish(0)
+    (original,) = (await svc.visit(panel)).cards
+    assert original.windows == (one, two)
+    publish(20)
+    (current,) = (await svc.visit(panel)).cards
+    assert current.windows == (Window(one.start + 20 * MIN, one.end + 20 * MIN), two)
+    assert current.ref == original.ref
+    assert current.version != original.version
+    with pytest.raises(WorkError, match="revision_conflict"):
+        await svc.respond(panel, original.ref, original.version, "dismiss")
+    publish(20)
+    assert (await svc.visit(panel)).cards == (current,)
+    publish(20, travel=True)
+    assert not (await svc.visit(panel)).cards
+    publish(20)
+    assert (await svc.visit(panel)).cards == (current,)
+    assert svc.source.counts[Signal.PUBLISHED] == 1
+    assert await panel.unread() == 0

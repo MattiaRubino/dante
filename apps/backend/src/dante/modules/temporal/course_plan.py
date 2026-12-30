@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 from ortools.sat.python import cp_model as cp
 
 from .availability import Window
+from .plan_constraints import Itinerary, Resource, constrain_work, validate_supply, verify_occupancy
 
 MINUTE = timedelta(minutes=1)
 
@@ -50,6 +51,58 @@ class Neighborhood:
     frozen: tuple[Sitting, ...] = ()
     starts: tuple[datetime, ...] | None = None
 
+    def __post_init__(self) -> None:
+        if (
+            type(self.frozen) is not tuple
+            or any(type(s) is not Sitting for s in self.frozen)
+            or (
+                self.starts is not None
+                and (
+                    type(self.starts) is not tuple
+                    or any(type(t) is not datetime for t in self.starts)
+                )
+            )
+        ):
+            raise ValueError("mutable search restrictions")
+
+
+@dataclass(frozen=True, slots=True)
+class Supply:
+    """Owner projection. Signed elapsed minutes from the earliest slot, never wall minutes."""
+
+    owner: UUID
+    calendar: UUID
+    method: UUID
+    revision: UUID
+    slots: tuple[Window, ...]
+    resources: tuple[Resource, ...] = ()
+    route: Itinerary | None = None
+    blocked: tuple[tuple[int, int], ...] = ()  # sorted union of personal occupancy
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.revision, UUID)
+            or not self.revision.int
+            or type(self.slots) is not tuple
+            or not 1 <= len(self.slots) <= 100
+            or any(type(slot) is not Window for slot in self.slots)
+        ):
+            raise ValueError("invalid supply")
+        if type(self.blocked) is not tuple or any(
+            type(span) is not tuple
+            or len(span) != 2
+            or any(type(i) is not int or abs(i) > 2**31 - 1 for i in span)
+            or span[0] >= span[1]
+            or (index > 0 and self.blocked[index - 1][1] >= span[0])
+            for index, span in enumerate(self.blocked)
+        ):
+            raise ValueError("invalid personal occupancy")
+        validate_supply(self.resources, self.route, len(self.slots))
+
+    @property
+    def origin(self) -> datetime:
+        return min(slot.start for slot in self.slots)
+
 
 @dataclass(frozen=True, slots=True)
 class Problem:
@@ -68,9 +121,28 @@ class Problem:
     complete: bool = False
     fixed: tuple[Fixed, ...] = ()
     limits: tuple[LoadLimit, ...] = ()
+    supply: Supply | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         zone = ZoneInfo(self.zone)
+        if (
+            type(self.slots) is not tuple
+            or type(self.fixed) is not tuple
+            or type(self.prohibited) is not frozenset
+            or type(self.limits) is not tuple
+            or any(type(slot) is not Window for slot in self.slots)
+            or any(type(f) is not Fixed or type(f.sitting) is not Sitting for f in self.fixed)
+            or any(type(limit) is not LoadLimit for limit in self.limits)
+        ):
+            raise ValueError("mutable problem")
+        if self.supply is not None and (
+            type(self.supply) is not Supply
+            or self.supply.owner != self.owner
+            or self.supply.method != self.method
+            or self.supply.calendar != self.calendar
+            or self.supply.slots != self.slots
+        ):
+            raise ValueError("incompatible supply")
         if (
             type(self.complete) is not bool
             or (self.exact_count is not None and type(self.exact_count) is not int)
@@ -236,6 +308,17 @@ class Witness:
 
 
 @dataclass(frozen=True, slots=True)
+class SearchEvidence:
+    """Facts from compilation and proven objective bounds, kept at the solver boundary."""
+
+    witness: Witness
+    restrictions: Neighborhood | None
+    excluded: frozenset[frozenset[date]]
+    bounds: tuple[tuple[str, int], ...]
+    counted_by_dose: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Result:
     status: Literal["optimal", "feasible", "impossible", "unknown", "invalid"]
     witness: Witness | None = None
@@ -243,11 +326,14 @@ class Result:
     first_verified_seconds: float | None = field(default=None, compare=False)
     excluded_days: frozenset[frozenset[date]] = frozenset()
     restricted_to: Neighborhood | None = None
+    evidence: SearchEvidence | None = field(default=None, repr=False, compare=False)
 
 
 def verify(problem: Problem, rows: tuple[Sitting, ...]) -> Witness:
     """Reconstruct elapsed time separately from CP variables and objective values."""
     zone = ZoneInfo(problem.zone)
+    if type(rows) is not tuple or any(type(row) is not Sitting for row in rows):
+        raise ValueError("mutable witness")
     used = set()
     active = occupied = peak = 0
     for s in rows:
@@ -289,6 +375,20 @@ def verify(problem: Problem, rows: tuple[Sitting, ...]) -> Witness:
         problem.exact_count is not None and len(rows) != problem.exact_count
     ):
         raise ValueError("wrong dose")
+    if problem.supply:
+        supply = problem.supply
+        origin = supply.origin
+        for sitting in rows:
+            left = (sitting.start - origin) // MINUTE
+            right = (sitting.end - origin) // MINUTE
+            index = bisect_left(supply.blocked, (right,))
+            if index and supply.blocked[index - 1][1] > left:
+                raise ValueError("personal occupancy conflict")
+        verify_occupancy(
+            supply.resources,
+            supply.route,
+            tuple((s.slot, (s.start - origin) // MINUTE, (s.end - origin) // MINUTE) for s in rows),
+        )
     return Witness(problem, rows, active, occupied, peak)
 
 
@@ -368,22 +468,47 @@ def _expand(
     return tuple(steps)
 
 
-def verified_return(problem: Problem, candidate: Result, initial: Neighborhood | None) -> bool:
-    """Check a primary simulation at the consuming boundary, not a variant."""
+def verified_return(
+    problem: Problem,
+    candidate: Result,
+    initial: Neighborhood | None,
+    *,
+    excluded: frozenset[frozenset[date]] = frozenset(),
+) -> bool:
+    """An alternative requires the exact exclusions independently supplied by the consumer."""
     witness = candidate.witness
     scope = candidate.restricted_to
     if (
         candidate.status not in ("feasible", "optimal")
         or witness is None
-        or candidate.excluded_days
+        or candidate.excluded_days != excluded
+        or (excluded and scope is not None)
         or witness.problem != problem
         or candidate.proven not in ((), ("peak",), ("peak", "sittings"))
         or (candidate.status == "optimal") != (len(candidate.proven) == 2)
         or (candidate.proven and (not problem.complete or scope is not None))
     ):
         return False
+    evidence = candidate.evidence
+    objectives = (("peak", witness.peak), ("sittings", len(witness.sittings)))
+    if (
+        evidence is None
+        or evidence.witness != witness
+        or evidence.restrictions != scope
+        or evidence.excluded != candidate.excluded_days
+        or evidence.bounds != objectives[: len(candidate.proven)]
+        or (
+            evidence.counted_by_dose
+            and (
+                candidate.status != "optimal"
+                or witness.peak <= 0
+                or (len(witness.sittings) - 1) * witness.peak >= problem.total
+            )
+        )
+    ):
+        return False
     try:
-        if verify(problem, witness.sittings) != witness:
+        if verify(problem, witness.sittings) != witness or _days(witness) in excluded:
             return False
         if scope is not None:
             if initial is None or (scope != initial and scope not in _expand(problem, initial)):
@@ -429,6 +554,74 @@ def compare_search(problem: Problem, neighborhood: Neighborhood, *, seconds: flo
     return Comparison(
         repair(problem, neighborhood, seconds=seconds), solve(problem, seconds=seconds)
     )
+
+
+def _constrained_starts(
+    m: cp.CpModel,
+    problem: Problem,
+    supply: Supply,
+    pins: dict[int, Sitting],
+    grid: list[datetime] | None,
+    values: list[cp.IntVar],
+    choices: list[cp.IntVar],
+    deadline: float,
+) -> list[cp.IntVar] | None:
+    """A later start can be essential when a resource frees up or a travel band changes."""
+    origin = supply.origin
+    minimum = problem.minimum + problem.preparation
+    offsets = []
+    bounds = []
+    for i, slot in enumerate(problem.slots):
+        if monotonic() >= deadline:
+            return None
+        first = (slot.start - origin) // MINUTE
+        stop = (slot.end - origin) // MINUTE
+        last = stop - minimum
+        if i in pins:
+            start = (pins[i].start - origin) // MINUTE
+            offset = m.new_constant(start)
+        elif last < first:
+            m.add(choices[i] == 0)
+            offset = m.new_constant(first)
+        elif grid is None:
+            offset = m.new_int_var(first, last, "")
+        else:
+            allowed = [
+                (t - origin) // MINUTE
+                for t in grid[bisect_left(grid, slot.start) : bisect_left(grid, slot.end)]
+                if t + minimum * MINUTE <= slot.end
+            ]
+            if not allowed:
+                m.add(choices[i] == 0)
+            offset = m.new_int_var_from_domain(cp.Domain.from_values(allowed or [first]), "")
+        m.add(offset + values[i] + problem.preparation <= stop).only_enforce_if(choices[i])
+        offsets.append(offset)
+        bounds.append((first + minimum, max(first + minimum, stop)))
+    lengths = tuple(x + problem.preparation for x in values)
+    if supply.blocked:
+        personal = [m.new_fixed_size_interval_var(a, b - a, "") for a, b in supply.blocked]
+        for i, offset in enumerate(offsets):
+            if monotonic() >= deadline:
+                return None
+            personal.append(
+                m.new_optional_interval_var(
+                    offset, lengths[i], m.new_int_var(*bounds[i], ""), choices[i], ""
+                )
+            )
+        m.add_no_overlap(personal)
+    if not constrain_work(
+        m,
+        supply.resources,
+        supply.route,
+        offsets,
+        choices,
+        lengths,
+        [minimum] * len(offsets),
+        bounds,
+        deadline,
+    ):
+        return None
+    return offsets
 
 
 def _search(
@@ -492,8 +685,15 @@ def _search(
         starts.append(start)
         m.add(x + problem.preparation * y <= (slot.end - start) // MINUTE)
         m.add(peak >= x)
-    # For unpinned sittings on distinct dates, the earliest allowed start
-    # preserves every objective and shared active-minute ceiling.
+    # Without shared resources the earliest allowed instant preserves both objectives.
+    offsets = None
+    if problem.supply:
+        offsets = _constrained_starts(
+            m, problem, problem.supply, pins, grid, values, choices, deadline.end
+        )
+        if offsets is None:
+            return Result("unknown")
+        origin = problem.supply.origin
     for group in days.values():
         m.add_at_most_one(group)
     for cap in problem.limits:
@@ -510,6 +710,12 @@ def _search(
             sum(1 - sum(group) if day in dates else sum(group) for day, group in days.items()) >= 1
         )
     m.add(sum(values) == problem.total)
+    if problem.supply:
+        # One sitting per local day. These necessary bounds do not assume any
+        # particular placement, resource or completeness of the inventory.
+        count_limit = min(len(days), problem.exact_count or len(days))
+        m.add(peak >= (problem.total + count_limit - 1) // count_limit)
+        m.add(sum(choices) >= (problem.total + problem.maximum - 1) // problem.maximum)
     if problem.exact_count is not None:
         m.add(sum(choices) == problem.exact_count)
     solver = cp.CpSolver()
@@ -517,7 +723,8 @@ def _search(
     solver.parameters.random_seed = 0
     solver.parameters.absolute_gap_limit = 0
     solver.parameters.relative_gap_limit = 0
-    proven = []
+    bounds: list[tuple[str, int]] = []
+    counted_by_dose = False
     witness = None
     first_verified = None
     for label, objective in (("peak", peak), ("sittings", sum(choices))):
@@ -537,6 +744,8 @@ def _search(
             break
         if status not in (cp.OPTIMAL, cp.FEASIBLE):
             return Result("invalid")
+        if offsets is not None:
+            starts = [origin + solver.value(v) * MINUTE for v in offsets]
         rows = tuple(
             Sitting(
                 i,
@@ -566,7 +775,11 @@ def _search(
             first_verified = verified_at - deadline.start
         if local is not None:
             return Result(
-                "feasible", witness, first_verified_seconds=first_verified, restricted_to=local
+                "feasible",
+                witness,
+                first_verified_seconds=first_verified,
+                restricted_to=local,
+                evidence=SearchEvidence(witness, local, exclude, ()),
             )
         cost = witness.peak if label == "peak" else len(rows)
         if (
@@ -575,12 +788,26 @@ def _search(
             or cost != solver.value(objective)
         ):
             break
-        proven.append(label)
+        bounds.append((label, round(solver.best_objective_bound)))
         m.add(objective == cost)
+        if label == "peak" and offsets is not None:
+            required = (problem.total + cost - 1) // cost
+            # The verified witness attains a count lower bound independent
+            # of the resource search. No second route search is then needed.
+            if len(rows) == required and monotonic() < deadline.end:
+                counted_by_dose = complete
+                bounds.append(("sittings", required))
+                break
+            m.add(sum(choices) >= required)
+            for x, present in zip(values, choices, strict=True):
+                m.add(x <= cost * present)
     if witness is None:
         return Result("unknown")
-    if not complete:
-        return Result("feasible", witness, first_verified_seconds=first_verified)
+    proof = tuple(bounds) if complete else ()
     return Result(
-        "optimal" if len(proven) == 2 else "feasible", witness, tuple(proven), first_verified
+        "optimal" if len(proof) == 2 else "feasible",
+        witness,
+        tuple(name for name, _ in proof),
+        first_verified,
+        evidence=SearchEvidence(witness, None, exclude, proof, counted_by_dose),
     )

@@ -767,13 +767,21 @@ def verified_options(
         raise ValueError("invalid preview")
     if not _clauses(snap):
         raise ValueError("unverified planning clause")
+    checked = tuple(ws.audit(snap.week, option.starts) for option in options)
+    if checked != options:
+        raise ValueError("inconsistent plan")
+    return _rank(snap, checked, session, revision)
+
+
+def _rank(
+    snap: Snapshot, options: tuple[ws.Option, ...], session: UUID, revision: int
+) -> tuple[ws.Option, ...]:
     by_ref = {}
     candidates = []
-    for position, option in enumerate(options):
-        checked = ws.audit(snap.week, option.starts)
-        if checked != option or checked.covered != options[0].covered:
+    for position, checked in enumerate(options):
+        if checked.covered != options[0].covered:
             raise ValueError("inconsistent plan")
-        key = option_ref(session, snap.stamp, revision, option.starts)
+        key = option_ref(session, snap.stamp, revision, checked.starts)
         by_ref[key] = checked
         empty = sum(
             n == d.window[1] - d.window[0]
@@ -1098,6 +1106,42 @@ async def preview(
     )
 
 
+def review_choices(snap: Snapshot, proposal: Proposal, revision: int) -> tuple[ws.Option, ...]:
+    """Reconstruct the acknowledged menu without searching for substitutes."""
+    choices = proposal.choices
+    require(
+        1 <= len(choices) <= 2 and revision >= 1 and proposal.stamp == snap.stamp and _clauses(snap)
+    )
+    first = choices[0].bundle
+    reviewed = []
+    for choice in choices:
+        bundle = choice.bundle
+        require(
+            bundle.state == "pending"
+            and bundle.revision == revision
+            and (bundle.owner, bundle.actor, bundle.session, bundle.zone)
+            == (first.owner, first.actor, first.session, first.zone)
+        )
+        try:
+            option = ws.audit(snap.week, choice.starts)
+        except ValueError as exc:
+            raise personal_plan.ProtectedPlanError from exc
+        expected = commands(snap, option)
+        require(len(expected) == len(bundle.steps))
+        for command, step in zip(expected, bundle.steps, strict=True):
+            require(
+                title_key(command.title) == title_key(step.change.title)
+                and command.model_copy(update={"title": step.change.title}) == step.change
+            )
+        reviewed.append(option)
+    options = tuple(reviewed)
+    try:
+        require(_rank(snap, options, first.session, revision) == options)
+    except ValueError as exc:
+        raise personal_plan.ProtectedPlanError from exc
+    return options
+
+
 async def confirm(
     run: Run,
     proposal: Proposal,
@@ -1161,8 +1205,7 @@ async def confirm(
     if proposal.stamp != snap.stamp:
         await _reject_changed(run, choice, snap.root)
     before = await protect_space(run, snap)
-    # Verify the exact selected slots. A fresh optimization could silently replace them.
-    option = ws.audit(snap.week, choice.starts)
+    option = review_choices(snap, proposal, bundle.revision)[index]
     if proposal.equivalent:
         # Reprove both alternatives under the same root lock as the write.
         pair = equivalent_pair(snap, option)
@@ -1170,13 +1213,7 @@ async def confirm(
             len(pair) == 2
             and tuple(p.starts for p in pair) == tuple(c.starts for c in proposal.choices)
         )
-    selected = commands(snap, option)
-    require(len(selected) == len(bundle.steps))
-    for command, step in zip(selected, bundle.steps, strict=True):
-        require(
-            title_key(command.title) == title_key(step.change.title)
-            and command.model_copy(update={"title": step.change.title}) == step.change
-        )
+    selected = tuple(step.change for step in bundle.steps)
     if snap.instance is not None and selected[0].kind == "move":
         plan, expected = await instance_step(
             run, snap, selected[0], parent.chat_ref, parent.turn_ref, bundle.revision

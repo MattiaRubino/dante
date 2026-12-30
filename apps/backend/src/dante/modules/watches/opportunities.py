@@ -19,7 +19,7 @@ from dante.modules.intelligence.application.attention import (
     digest,
 )
 from dante.modules.intelligence.application.automation import Cause
-from dante.modules.temporal.course_plan import Problem, Witness, solve, verify
+from dante.modules.temporal.course_plan import Problem, Witness, solve, verified_return
 
 from .authority import Fence, Owner
 
@@ -156,6 +156,8 @@ def _renderable(record: Candidate) -> bool:
     return (
         record.method_evidence is None
         and p.complete is True
+        # The panel can re-read the proposed intervals, not a site itinerary.
+        and (p.supply is None or p.supply.route is None)
         and (p.total, p.maximum, p.preparation, p.exact_count) == (120, 60, 10, 2)
         and len(p.slots) == 2
         and p.slots[0].end <= p.slots[1].start
@@ -169,9 +171,7 @@ def prepare(record: Candidate, seconds: float) -> Proof | None:
     if record.method_evidence is not None:
         return None
     result = solve(record.problem, seconds=seconds)
-    if result.witness is None:
-        return None
-    return verify(record.problem, result.witness.sittings)
+    return result.witness if verified_return(record.problem, result, None) else None
 
 
 def _prepare_before(row: Candidate, budget: float, deadline: float) -> Proof | None:
