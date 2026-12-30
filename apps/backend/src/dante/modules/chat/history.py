@@ -41,6 +41,7 @@ from . import (
     series_reason,
     summaries,
     week,
+    weekly_goal,
 )
 from .access import private_read
 from .actions import Ticket, changed, instance_button, verified_action
@@ -645,6 +646,26 @@ async def window(
                     telemetry.record(
                         family, bool(brief and brief != head.answer), perf_counter() - started
                     )
+            elif binding.weekly_goal:
+                if (
+                    binding.summary_excluded
+                    and not (scope or month or head.timeline_action)
+                    and head.parent_ref == head.expected_head
+                ):
+                    async with private_read(
+                        db, ctx, idle, head.turn_ref, ReadOperation.SESSIONS
+                    ) as grant:
+                        weekly = await weekly_goal.project(
+                            db,
+                            ctx,
+                            idle,
+                            head.turn_ref,
+                            binding.weekly_goal,
+                            datetime.now(UTC),
+                            head.request_language == "it",
+                            access=grant,
+                        )
+                        brief, activity_options = weekly.text, weekly.options
             elif bool(scope) != bool(month):
                 async with private_read(
                     db, ctx, idle, head.turn_ref, ReadOperation.SESSIONS

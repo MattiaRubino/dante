@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal
-from uuid import UUID, uuid7
+from uuid import UUID, uuid5, uuid7
 
 from sqlalchemy import ColumnElement, any_, bindparam, or_, select
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -358,15 +358,62 @@ async def _reserve(
         return replace(selected, revision=slot.version_ref)
 
 
-async def reconcile(
-    panel: Panel, ref: UUID, revision: UUID, result: Literal["RELEASED", "UNKNOWN", "ACCEPTED"]
+type Settlement = Literal["RELEASED", "UNKNOWN", "ACCEPTED"]
+
+
+@dataclass(frozen=True, slots=True)
+class AttemptReceipt:
+    """Final evidence from the trusted owner. Rejection proves absence of effect."""
+
+    key: UUID
+    attempt: UUID
+    outcome: Literal["ACCEPTED", "REJECTED"]
+
+
+async def settle_attempt(
+    panel: Panel, selection: Selection, receipt: AttemptReceipt | None
 ) -> None:
+    """Settle an existing attempt only. No fallback, send, retry or device selection."""
+    key, attempt = selection.key, selection.revision
+    if not key or not attempt or selection.decision.route is not Route.INTERRUPT:
+        raise WorkError("revision_conflict")
+    result: Settlement = "UNKNOWN"
+    if receipt is not None:
+        if (
+            receipt.key != key
+            or receipt.attempt != attempt
+            or receipt.outcome not in ("ACCEPTED", "REJECTED")
+        ):
+            raise WorkError("revision_conflict")
+        result = "ACCEPTED" if receipt.outcome == "ACCEPTED" else "RELEASED"
+    await _settle(panel, key, attempt, result, correlated=True)
+
+
+async def reconcile(panel: Panel, ref: UUID, revision: UUID, result: Settlement) -> None:
+    """A local reservation can be returned before use. Uncertainty needs evidence."""
+    await _settle(panel, ref, revision, result, correlated=False)
+
+
+async def _settle(
+    panel: Panel, ref: UUID, attempt: UUID, result: Settlement, *, correlated: bool
+) -> None:
+    # Preserve the relationship to the original attempt across process restarts.
+    # This is a version identity only. It grants no right to send or to read.
+    def version(state: Settlement) -> UUID:
+        return uuid5(attempt, f"attention/v1:{ref}:{state}")
+
     async with panel.factory.begin() as db:
         _, now, _ = await panel._scope(db, stop=True)
         slot = await get(db, panel.owner, "SLOT", ref)
-        if not slot or slot.version_ref != revision or slot.state not in ("RESERVED", "UNKNOWN"):
+        if not slot:
+            raise WorkError("revision_conflict")
+        if correlated and slot.state == result and slot.version_ref == version(result):
+            return
+        initial = slot.state == "RESERVED" and slot.version_ref == attempt
+        late = correlated and slot.state == "UNKNOWN" and slot.version_ref == version("UNKNOWN")
+        if not (initial or late):
             raise WorkError("revision_conflict")
         slot.state = result
         # A late acknowledgement must never shorten the occupied interval.
         slot.changed_at = max(now, slot.changed_at)
-        slot.version_ref = uuid7()
+        slot.version_ref = version(result)

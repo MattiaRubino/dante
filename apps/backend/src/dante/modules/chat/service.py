@@ -94,6 +94,8 @@ from . import (
     summaries,
     timeline_titles,
     week,
+    weekly_goal,
+    weekly_language,
 )
 from .access import private_read, require_interactive
 from .ask import ask_day, parse_ask
@@ -312,21 +314,26 @@ async def admit(
                 Conversation.revision,
                 Conversation.deleted,
                 Conversation.head_ref,
-                # The sender supplies no policy. Read only the technical flag at
-                # the locked owner's actual tip, never the preceding text.
-                select(turn_memory_boundary())
-                .where(
-                    Turn.chat_ref == Conversation.chat_ref,
-                    Turn.turn_ref == Conversation.head_ref,
-                    Turn.status == "completed",
-                )
-                .scalar_subquery()
-                .label("memory_boundary"),
+                # Read only routing flags from the current head in the same lookup.
+                turn_memory_boundary().label("memory_boundary"),
+                (
+                    (Turn.model == "boundary")
+                    & func.jsonb_exists(func.jsonb(Turn.presentation_state), "weekly_goal")
+                ).label("weekly_hint"),
                 select(Turn.turn_ref)
                 .where(Turn.chat_ref == Conversation.chat_ref, Turn.request_ref == q.request)
+                .correlate(Conversation)
                 .exists()
                 .label("replay"),
-            ).where(Conversation.account_ref == account, Conversation.client_ref == q.id)
+            )
+            .select_from(Conversation)
+            .outerjoin(
+                Turn,
+                (Turn.chat_ref == Conversation.chat_ref)
+                & (Turn.turn_ref == Conversation.head_ref)
+                & (Turn.status == "completed"),
+            )
+            .where(Conversation.account_ref == account, Conversation.client_ref == q.id)
         )
     ).one_or_none()
     if existing and existing.deleted:
@@ -360,6 +367,9 @@ async def admit(
     goal_request = None
     goal_choice = None
     prior_goal = None
+    prior_week = None
+    weekly_request = None
+    weekly_state = None
     activity_scope = None
     offered_times = None
     reading = None
@@ -653,27 +663,37 @@ async def admit(
             or detail
         )
     ):
+        is_direct = direct_metadata(intake)
+        weekly_request = weekly_language.recognize(q.question, day) if is_direct else None
         goal_request = (
-            monthly_language.recognize(q.question, day) if direct_metadata(intake) else None
+            monthly_language.recognize(q.question, day)
+            if is_direct and not weekly_request
+            else None
         )
         # A partial interpretation cannot drop a qualifier or expose the target
         # to general dialogue. Only a complete source can start either read.
         if (
             not goal_request
             and route != "discussion"
-            and monthly_language.unresolved_target(q.question)
+            and not weekly_request
+            and (monthly_language.unresolved_target(q.question) or weekly_language.hint(q.question))
         ):
             route = "monthly_clarify"
             reading = None
         if (
             not goal_request
+            and not weekly_request
             and existing
             and q.parent
             and not month_change
-            and direct_metadata(intake)
+            and is_direct
         ):
             choice = monthly_language.continuation(q.question, day)
-            if choice is not None or monthly_language.constrained_reply(q.question):
+            if (
+                choice is not None
+                or monthly_language.constrained_reply(q.question)
+                or existing.weekly_hint
+            ):
                 saved = await db.scalar(
                     select(Turn.presentation_state).where(
                         Turn.chat_ref == existing.chat_ref,
@@ -688,14 +708,28 @@ async def admit(
                     )
                 )
                 bound = presentation.stored(saved)
-                if bound.monthly_goal and bound.recorded_month and not bound.activity_time:
+                if (
+                    bound.weekly_goal
+                    and bound.summary_excluded
+                    and (
+                        bound.weekly_goal.activity
+                        or bound.weekly_goal.personal
+                        or (
+                            not (writing or fact or reading or title_query or summary or reason_for)
+                            and route in {"dialogue", "clarify", "interpret"}
+                        )
+                    )
+                    and bound.weekly_goal.accepts(q.question, day)
+                ):
+                    prior_week = bound
+                elif bound.monthly_goal and bound.recorded_month and not bound.activity_time:
                     if choice is None:
                         route = "monthly_clarify"
                         reading = None
                     else:
                         prior_goal = bound
                         goal_choice = choice
-        if goal_request or prior_goal:
+        if goal_request or prior_goal or weekly_request or prior_week:
             reading = fact = None
             route = "fact"
     availability_source = None
@@ -936,6 +970,8 @@ async def admit(
         or reason_for
         or goal_request
         or prior_goal
+        or weekly_request
+        or prior_week
         or route in {"availability", "series_scope"}
     ):
         requested = Operation.READ
@@ -1183,6 +1219,36 @@ async def admit(
                     db, view, idle, c, q, parent, surface, course, now
                 )
                 reply = Reply(message)
+        elif weekly_request or prior_week:
+            summary_excluded = True
+            reply = Reply(activity_time.unavailable(q.language == "it"))
+            async with private_read(db, view, idle, turn, ReadOperation.SESSIONS) as grant:
+                if weekly_request:
+                    weekly_state = await weekly_goal.start(db, view, day, weekly_request)
+                elif prior_week and prior_week.weekly_goal:
+                    if (
+                        not parent
+                        or parent.turn_ref != c.head_ref
+                        or parent.read_zone != view.effective_zone_id
+                    ):
+                        raise problem("conflict")
+                    await db.refresh(parent, ["presentation_state"])
+                    if presentation.stored(parent.presentation_state) != prior_week:
+                        raise problem("conflict")
+                    weekly_state = await weekly_goal.follow(
+                        db, view, idle, turn, now, prior_week.weekly_goal, q.question, access=grant
+                    )
+                if weekly_state and weekly_state.plan.windows:
+                    weekly_view = await weekly_goal.project(
+                        db, view, idle, turn, weekly_state, now, q.language == "it", access=grant
+                    )
+                    weekly_state = weekly_state.model_copy(
+                        update={
+                            "plan": weekly_state.plan.model_copy(
+                                update={"pending": weekly_view.prompt}
+                            ),
+                        }
+                    )
         elif month_change or prior_goal or goal_request:
             # Resolve only the immediate server-side read under the current head
             # lock. Neither a title nor a previous answer establishes scope.
@@ -1629,6 +1695,7 @@ async def admit(
         activity_time=activity_scope,
         recorded_month=recorded_month,
         monthly_goal=goal,
+        weekly_goal=weekly_state,
         period_review=period_review,
         inference=reply.inference if reply else None,
         reply_to=q.presentation_ref,
@@ -1670,6 +1737,7 @@ async def admit(
             display.model_dump_json()
             if display.reply_to
             or display.activity_time
+            or display.weekly_goal
             or display.recorded_month
             or display.inference
             or display.lists

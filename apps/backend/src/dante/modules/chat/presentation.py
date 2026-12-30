@@ -28,6 +28,7 @@ from .course_types import CoursePage
 from .monthly_goal import Goal as MonthlyGoal
 from .preference_reason import Proof as PreferenceProof
 from .series_reason import Proof as SlotProof
+from .weekly_goal import Goal as WeeklyGoal
 
 
 class PeriodWitness(BaseModel):
@@ -74,6 +75,7 @@ class Record(BaseModel):
     # Only for a monthly read across the owner's sessions. Never the total.
     recorded_month: date | None = Field(default=None, exclude_if=lambda value: value is None)
     monthly_goal: MonthlyGoal | None = Field(default=None, exclude_if=lambda value: value is None)
+    weekly_goal: WeeklyGoal | None = Field(default=None, exclude_if=lambda value: value is None)
     daily_generation: int | None = None
     # Branch-local evidence only, never raw text or instructions.
     lists: tuple[UUID, ...] | None = None

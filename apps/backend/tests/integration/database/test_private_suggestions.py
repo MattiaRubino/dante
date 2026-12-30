@@ -1897,3 +1897,106 @@ async def test_stopped_topic_still_accepts_dismissal_but_never_queues_a_new_snoo
     disabled = await peer.preferences(panel)
     await peer.switch(panel, disabled.version, frozenset(Origin), source.policy.revision)
     assert not (await peer.visit(panel)).cards
+
+
+async def test_attempt_receipt_loss_blocks_every_producer_until_correlated_evidence(
+    source: Source,
+) -> None:
+    import socket
+
+    from dante.modules.watches.attention_budget import AttemptReceipt, settle_attempt
+
+    first, _ = await _attention_permissions(source)
+    grants = (first,)
+    panel = source.panel
+    selected = await reserve_next(panel, lambda: grants, limit=1)
+    assert selected.key == first.item.key
+    assert selected.revision
+    key, attempt = first.item.key, selected.revision
+    # The peer records every frame, offers no deduplication and loses the reply.
+    # No external network or real notification. Only synthetic identifiers cross.
+    client, peer = socket.socketpair()
+    with client, peer:
+        client.settimeout(1)
+        peer.settimeout(1)
+        client.sendall(key.bytes + attempt.bytes)
+        client.shutdown(socket.SHUT_WR)
+        with peer.makefile("rb") as stream:
+            assert stream.read() == key.bytes + attempt.bytes
+        peer.shutdown(socket.SHUT_WR)
+        assert client.recv(1) == b""
+
+    # Even loss of the local completion must leave the committed slot occupied.
+    assert (await reserve_next(source.panel, lambda: grants, limit=1)).key is None
+    await settle_attempt(panel, selected, None)
+    async with source.scene.factory.begin() as db:
+        slot = await get(db, panel.owner, "SLOT", key)
+        assert slot
+        assert slot.state == "UNKNOWN"
+        unknown = slot.version_ref
+    assert unknown != attempt
+    with pytest.raises(WorkError, match="revision_conflict"):
+        await reconcile(source.panel, key, unknown, "RELEASED")
+    with pytest.raises(WorkError, match="revision_conflict"):
+        await reconcile(source.panel, key, attempt, "RELEASED")
+    await settle_attempt(source.panel, selected, None)
+    for wrong in (
+        AttemptReceipt(uuid7(), attempt, "REJECTED"),
+        AttemptReceipt(key, unknown, "REJECTED"),
+        AttemptReceipt(key, attempt, "REJECTED"),
+    ):
+        candidate = (
+            replace(selected, revision=unknown)
+            if wrong.attempt == attempt and wrong.key == key
+            else selected
+        )
+        with pytest.raises(WorkError, match="revision_conflict"):
+            await settle_attempt(source.panel, candidate, wrong)
+    source.scene.at += 60 * MIN
+    other = replace(first, item=replace(first.item, origin=Origin.REVIEW, cause_ref=uuid7()))
+    one, two = await asyncio.gather(
+        reserve(source.panel, other.item, lambda: other),
+        reserve_next(source.panel, lambda: grants, limit=1),
+    )
+    assert one.route is Route.DROP
+    assert two.key is None
+    async with source.scene.factory.begin() as db:
+        current = await get(db, panel.owner, "SLOT", key)
+        assert current
+        assert current.version_ref == unknown
+        assert current.state == "UNKNOWN"
+    accepted = AttemptReceipt(key, attempt, "ACCEPTED")
+    await settle_attempt(source.panel, selected, accepted)
+    await settle_attempt(source.panel, selected, accepted)
+    with pytest.raises(WorkError, match="revision_conflict"):
+        await settle_attempt(source.panel, selected, replace(accepted, outcome="REJECTED"))
+    assert (await reserve_next(source.panel, lambda: grants, limit=1)).key is None
+    async with source.scene.factory.begin() as db:
+        final = await get(db, panel.owner, "SLOT", key)
+        assert final
+        assert final.state == "ACCEPTED"
+
+
+async def test_proven_non_acceptance_requires_a_new_arbitration_and_attempt(
+    source: Source,
+) -> None:
+    from dante.modules.watches.attention_budget import AttemptReceipt, settle_attempt
+
+    first, _ = await _attention_permissions(source)
+    panel = source.panel
+    grants = (first,)
+    original = await reserve_next(panel, lambda: grants, limit=1)
+    assert original.revision
+    key = first.item.key
+    rejected = AttemptReceipt(key, original.revision, "REJECTED")
+    await settle_attempt(panel, original, None)
+    await settle_attempt(source.panel, original, rejected)
+    again = await reserve_next(source.panel, lambda: grants, limit=1)
+    assert again.key == key
+    assert again.revision
+    assert again.revision != original.revision
+    with pytest.raises(WorkError, match="revision_conflict"):
+        await settle_attempt(panel, original, rejected)
+    with pytest.raises(WorkError, match="revision_conflict"):
+        await settle_attempt(panel, again, rejected)
+    assert (await reserve_next(source.panel, lambda: grants, limit=1)).key is None

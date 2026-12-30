@@ -58,7 +58,7 @@ _TARGET = re.compile(
     r"(?: (?:di (?:tempo|attività) registrat[oa]|registrat[ei]|recorded|logged|of recorded time))? "
     r"(?P<month>(?:per |in |a |ad |nel |for )?(?:questo mese|il mese scorso|mese scorso|this month|last month|[a-z]+ (?:del )?[0-9]{4}))"
 )
-_SEARCH = re.compile(
+SEARCH = re.compile(
     r"(?:puoi |can you |please )?(?:trova(?:mi)?|cercami|cerca|proponimi|find(?: me)?|look for|suggest) "
     r"(?:(?:un |uno |degli |del |i |gli |a |some |the )?(?:spazi[oi]|tempo|orari|fasce|buchi|time|space|slots?|windows?)"
     r"(?: (?:liber[io]|disponibil[ie]|free|available))?|(?:free|available) (?:slots?|time|windows?))"
@@ -67,7 +67,7 @@ _SEARCH = re.compile(
 )
 
 
-def _clean(text: str) -> str:
+def clean(text: str) -> str:
     if "\n" in text or "\r" in text:
         return ""
     return " ".join(title_key(text).replace("\u2019", "'").split()).rstrip("?.!")
@@ -76,7 +76,7 @@ def _clean(text: str) -> str:
 def unresolved_target(text: str) -> bool:
     """A hint can withhold an incomplete request. It cannot authorize either read."""
     value = " ".join(title_key(text).replace("\u2019", "'").split())
-    return bool(_SEARCH.search(value) and _TARGET.search(value))
+    return bool(SEARCH.search(value) and _TARGET.search(value))
 
 
 def constrained_reply(text: str) -> bool:
@@ -116,7 +116,7 @@ def _days(value: str, today: date) -> tuple[tuple[int, ...], date | None]:
 
 def bands(text: str, today: date) -> tuple[Band, ...]:
     """Consume the entire reply. A malformed second constraint invalidates the first."""
-    value = _clean(text)
+    value = clean(text)
     result = []
     # Each grammar traverses the source once. Preserve pattern priority on
     # ties and skip compact ranges already inside a longer "from ... to ...".
@@ -151,17 +151,17 @@ class Request:
 
 
 def recognize(text: str, today: date) -> Request | None:
-    value = _clean(text)
+    value = clean(text)
     if not value:
         return None
     first = _TARGET.match(value)
-    search = _SEARCH.match(value)
+    search = SEARCH.match(value)
     if first:
         separator = re.match(r"^(?:[,.:] ?| (?:e |and )?)", value[first.end() :])
         if not separator:
             return None
         rest = value[first.end() + separator.end() :]
-        search = _SEARCH.match(rest)
+        search = SEARCH.match(rest)
         if not search:
             return None
         suffix = rest[search.end() :]
@@ -207,7 +207,7 @@ def recognize(text: str, today: date) -> Request | None:
 
 
 def continuation(text: str, today: date) -> bool | tuple[Band, ...] | None:
-    value = _clean(text)
+    value = clean(text)
     if value in {"sì", "si", "yes", "sì grazie", "yes please", "sì, grazie", "yes, please"}:
         return True
     if value in {"no", "no grazie", "no thanks", "no, grazie", "no, thanks"}:

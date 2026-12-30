@@ -19,13 +19,13 @@ from dante.modules.intelligence.application.private_read import (
     ReadOperation,
 )
 from dante.modules.temporal import series_progress
-from dante.modules.temporal.availability_guard import lock_roots
+from dante.modules.temporal.availability_guard import Root, lock_roots
 from dante.modules.temporal.occurrence import (
     OccurrenceCheckpointLimitError,
     OccurrencePersistenceError,
     OccurrenceSourceNotFoundError,
 )
-from dante.modules.temporal.recording_evidence import recorded_window, recordings
+from dante.modules.temporal.recording_evidence import RecordedWindow, recorded_window, recordings
 from dante.modules.temporal.recurring_series_reconciliation import MAX_SERIES_INVENTORY
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.titles import title_expression
@@ -34,16 +34,21 @@ from dante.platform.titles import title_key
 
 from .facts import month_number
 
+_UNRESOLVED = {"quella", "quello", "that", "that one", "questa", "this one"}
 
-class Scope(BaseModel):
+
+class Identity(BaseModel):
     """Server-only purpose and version references. Never a cached duration or title."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
-    month: date
     targets: tuple[UUID, ...]
     basis: str
     chosen: UUID | None
     routine: bool = False
+
+
+class Scope(Identity):
+    month: date
 
 
 def clarification(it: bool) -> str:
@@ -197,10 +202,10 @@ async def _routine_options(
 async def resolve(
     db: AsyncSession, ctx: DanteContext, month: date, title: str, *, routine: bool = False
 ) -> Scope | None:
-    await lock_roots(db, ctx.self_person_ref)
-    if title in {"quella", "quello", "that", "that one", "questa", "this one"}:
-        return None
     if routine:
+        if title in _UNRESOLVED:
+            return None
+        await lock_roots(db, ctx.self_person_ref)
         offered = await routine_options(db, ctx, title=title)
         if not offered:
             return None
@@ -213,18 +218,25 @@ async def resolve(
             basis=basis,
             routine=True,
         )
+    identity = await bind_activity(db, ctx, title)
+    return Scope(month=month, **identity.model_dump()) if identity else None
+
+
+async def bind_activity(db: AsyncSession, ctx: DanteContext, title: str | None) -> Identity | None:
+    """Bind the title once, under the same root as the placement options."""
+    if not title or title in _UNRESOLVED:
+        return None
+    await lock_roots(db, ctx.self_person_ref)
     refs = await matching(db, ctx, title)
     fresh = await options(db, ctx, refs)
     if not fresh:
         return None
-    return Scope(
-        month=month, targets=refs, basis=fresh[0], chosen=refs[0] if len(refs) == 1 else None
-    )
+    return Identity(targets=refs, basis=fresh[0], chosen=refs[0] if len(refs) == 1 else None)
 
 
-async def select_option(
-    db: AsyncSession, ctx: DanteContext, scope: Scope, token: str
-) -> Scope | None:
+async def select_option[T: Identity](
+    db: AsyncSession, ctx: DanteContext, scope: T, token: str
+) -> T | None:
     await lock_roots(db, ctx.self_person_ref)
     if scope.chosen or not scope.targets:
         return None
@@ -244,6 +256,25 @@ async def select_option(
     if len(candidates) != 1:
         return None
     return scope.model_copy(update={"chosen": candidates[0]})
+
+
+async def measure(
+    db: AsyncSession,
+    ctx: DanteContext,
+    chosen: UUID,
+    root: Root,
+    start: datetime,
+    end: datetime,
+    now: datetime,
+) -> RecordedWindow | None:
+    """One authorized activity in one locked inventory, independent of civil period."""
+    try:
+        cut = await recordings(db, ctx, frozenset({chosen}), max_attempts=MAX_SERIES_INVENTORY)
+        if cut.root != root or cut.attempts.keys() != {chosen}:
+            return None
+        return recorded_window(cut, start, end, now)
+    except PermissionError, ValueError:
+        return None
 
 
 async def project(
@@ -330,14 +361,8 @@ async def project(
         return clarification(it), sorted(fresh[1].values())
     if scope.chosen not in scope.targets:
         return unavailable(it), None
-    try:
-        cut = await recordings(
-            db, ctx, frozenset({scope.chosen}), max_attempts=MAX_SERIES_INVENTORY
-        )
-        if cut.root != root or cut.attempts.keys() != {scope.chosen}:
-            return unavailable(it), None
-        measured = recorded_window(cut, start, end, now)
-    except PermissionError, ValueError:
+    measured = await measure(db, ctx, scope.chosen, root, start, end, now)
+    if measured is None:
         return unavailable(it), None
     opened = measured.opened
     completed = measured.closed

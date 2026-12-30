@@ -73,12 +73,15 @@ def _ceil(value: datetime) -> datetime:
     return base + _MIN if base < value else base
 
 
-def _ranges(windows: tuple[Band, ...], now: datetime, zone: str) -> list[Interval]:
+def _ranges(
+    windows: tuple[Band, ...], now: datetime, zone: str, *, stop: date | None = None
+) -> list[Interval]:
     """Union overlapping civil restrictions before counting any elapsed minute."""
     day = now.astimezone(ZoneInfo(zone)).date()
     ranges = []
-    today = day
-    while day.month == today.month:
+    if stop is None:
+        stop = (day.replace(day=28) + timedelta(days=4)).replace(day=1)
+    while day < stop:
         midnight = datetime.combine(day, time())
         for band in windows:
             if band.on != day and day.weekday() not in band.days:
@@ -130,6 +133,8 @@ def _offer(
     current: date,
     zone: str,
     it: bool,
+    *,
+    identity: tuple[object, ...] = (),
 ) -> View:
     label = "Spazi liberi" if it else "Free time"
     if not available:
@@ -155,7 +160,8 @@ def _offer(
             )
         )
     basis = uuid5(
-        goal.session, repr(("split/v1", month, current, zone, goal.minutes, remaining, available))
+        goal.session,
+        repr(("split/v1", month, current, zone, goal.minutes, remaining, available, *identity)),
     )
     if goal.split != basis:
         return View(
@@ -253,8 +259,32 @@ async def project(
             ),
             prompt,
         )
+    return await suggest(db, ctx, idle, turn, goal, header, remaining, month, current, now, it)
+
+
+async def suggest(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    turn: UUID,
+    goal: Goal,
+    header: str,
+    remaining: int,
+    month: date,
+    current: date,
+    now: datetime,
+    it: bool,
+    *,
+    stop: date | None = None,
+    identity: tuple[object, ...] = (),
+) -> View:
+    """Only after the caller has verified the requested scope and duration."""
+    zone = ctx.effective_zone_id
+    unavailable = View(
+        "Non posso verificare tutto il periodo." if it else "I can't verify the entire period."
+    )
     try:
-        ranges = _ranges(goal.windows, now, zone) if goal.windows else []
+        ranges = _ranges(goal.windows, now, zone, stop=stop) if goal.windows else []
     except ValueError:
         ranges = []
     if not ranges:
@@ -278,4 +308,6 @@ async def project(
             floor = _ceil(evidence.observed)
             ranges = [(max(left, floor), right) for left, right in ranges if right > floor]
         available = _intersect(ranges, free_windows(evidence))
-        return _offer(goal, header, available, remaining, month, current, zone, it)
+        return _offer(
+            goal, header, available, remaining, month, current, zone, it, identity=identity
+        )

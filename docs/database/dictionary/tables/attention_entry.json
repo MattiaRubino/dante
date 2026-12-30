@@ -112,7 +112,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Optimistic control revision.",
+        "meaning": "Optimistic control revision. For SLOT the reservation revision identifies one attempt. A settlement version binds its original revision, logical key and outcome for correlated late evidence. No authorization is conveyed by a version.",
         "semantic_type": null,
         "value_contract": "Private attention v1, validated by the owning service and physical constraints."
       },

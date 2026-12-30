@@ -6235,3 +6235,366 @@ async def test_exact_dose_distinguishes_total_addition_and_unresolved_intent(
     assert unchanged.proposal.witness
     assert unchanged.proposal.witness.active == 120
     assert calls == 3
+
+
+async def test_weekly_goal_live_home_decisive_choice_correction_and_split(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from dante.modules.chat import history, service
+    from dante.modules.chat.activity_time import unavailable
+    from dante.modules.temporal import availability
+
+    s = scene
+    key = uuid7()
+    clock = Mock(wraps=datetime)
+    now = datetime(2026, 1, 30, 7, tzinfo=UTC)
+    clock.now.return_value = now
+    monkeypatch.setattr(service, "datetime", clock)
+    monkeypatch.setattr(history, "datetime", clock)
+
+    async def observed(_db: object) -> datetime:
+        return now
+
+    monkeypatch.setattr(availability, "_now", observed)
+    start = now - DAY
+    ref = await create(s, "weekly:focus", start)
+    session = SessionApplication(s.factory)
+    head: UUID | None = None
+
+    async def send(question: str, language: Literal["it", "en"] = "it") -> str:
+        nonlocal head
+        async with s.factory.begin() as db:
+            _, job = await admit(
+                db,
+                s.ctx.principal,
+                ChatSend(
+                    id=key,
+                    request=uuid7(),
+                    question=question,
+                    language=language,
+                    head=head,
+                    parent=head,
+                ),
+                3600,
+                identity=s.ctx,
+            )
+            assert job is None
+        page = await time_window(s, key)
+        assert page.head
+        assert page.head != head
+        head = page.head
+        assert all(t.answer in {unavailable(True), unavailable(False)} for t in page.turns[:-1])
+        return page.turns[-1].answer or ""
+
+    mixed = "Per Focus voglio arrivare a due ore questa settimana, aggiungimi altre due ore."
+    equal = await send(mixed)
+    assert "giorni e orari" in equal
+    assert "120 min" in equal
+    assert "o per" not in equal
+    attempt = await session.write_editor(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="weekly:record",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=start,
+        ended_at=start + 40 * MIN,
+        pause_ranges=[],
+    )
+    assert await send("Voglio arrivare a due ore di Focus questa settimana, quanto mi manca?") == (
+        "Registrati 40 min. Restano 80 min."
+    )
+    assert "Restano 0 min." in await send(
+        "Questa settimana per Focus voglio raggiungere 25 minuti."
+    )
+    assert await send(mixed) == (
+        "Per raggiungere l'obiettivo mancano 80 minuti. Vuoi cercare spazio per 80 o per 120 minuti?"
+    )
+    assert "giorni e orari" in await send("80 minuti")
+    assert "divida" in await send("sabato dalle 9 alle 10 e domenica dalle 9 alle 10")
+    split = await send("Sì")
+    assert "2026-01-31 10:00" in split
+    assert "2026-02-01 09:20" in split
+    from dante.platform.database.mappings.chat import ChatTurnRow
+
+    last = (await time_window(s, key)).turns[-1]
+    async with s.factory.begin() as db:
+        row = await db.get(ChatTurnRow, last.id)
+        assert row
+        assert row.answer == unavailable(True)
+        await db.refresh(row, ["presentation_state"])
+        assert row.presentation_state
+        assert "Focus" not in row.presentation_state
+        assert "09:20" not in row.presentation_state
+        assert not row.timeline_action
+        assert not row.charge
+        assert not await db.scalar(text("SELECT count(*) FROM dante.chat_attempt"))
+    async with s.factory.begin() as db:
+        replay, job = await admit(
+            db,
+            s.ctx.principal,
+            ChatSend(
+                id=key, request=last.request, question="Sì", head=last.parent, parent=last.parent
+            ),
+            3600,
+            identity=s.ctx,
+        )
+        assert replay.turn == last.id
+        assert not replay.timeline_changed
+        assert job is None
+    other = uuid7()
+    await ask_time(s, other, mixed)
+    previous = await time_window(s, other)
+    assert "80 o per 120" in (previous.turns[-1].answer or "")
+    await session.write_editor(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="weekly:correct",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=attempt.session_ref,
+        expected_material_state_ref=attempt.timing_material_state_ref,
+        started_at=start,
+        ended_at=start + 55 * MIN,
+        pause_ranges=[],
+    )
+    fresh = (await time_window(s, key)).turns[-1].answer or ""
+    assert "65 min" in fresh
+    assert "divida" in fresh
+    assert "09:20" not in fresh
+    assert "divida" in await send("sabato dalle 9 alle 10 e domenica dalle 9 alle 10")
+    assert await send("No") == "Registrati 55 min. Restano 65 min."
+    await ask_time(s, other, "80", previous.head)
+    renewed = await time_window(s, other)
+    assert "65 o per 120" in (renewed.turns[-1].answer or "")
+    await ask_time(s, other, "il residuo", renewed.head)
+    assert "Restano 65 min." in ((await time_window(s, other)).turns[-1].answer or "")
+    assert "2026-02-01 10:05" in await send(
+        "Per Focus vorrei totalizzare due ore questa settimana, trovami spazio domenica dalle 9 alle 11"
+    )
+    question = "For Focus I want to reach two hours this week, find me another two hours."
+    assert "65 or 120" in await send(question, "en")
+    assert "65 or 120" in await send("80 minutes", "en")
+    assert "days and times" in await send("120", "en")
+    extra = await send("Sunday from 9 am to 12 pm", "en")
+    assert "2026-02-01 11:00" in extra
+    assert "Which activity" in await send(
+        "I want to reach 100 minutes this week. How much is left?", "en"
+    )
+    assert "45 min remaining" in await send("Focus", "en")
+    assert "45 min remaining" in await send(
+        "I want to log 100 minutes across all activities this week.", "en"
+    )
+    assert "120 min" in await send("Per Focus trovami altre due ore questa settimana.")
+    assert "2026-02-01 11:00" in await send("domenica dalle 9 alle 12")
+    clock.now.return_value = now + 3 * DAY
+    assert (await time_window(s, key)).turns[-1].answer == unavailable(True)
+
+
+async def test_weekly_goal_scope_authority_and_namesakes(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from dante.modules.chat import activity_time, history, service, weekly_goal, weekly_language
+    from dante.modules.chat.access import private_read
+    from dante.modules.intelligence.application.private_read import ReadOperation
+
+    s = scene
+    key = uuid7()
+    clock = Mock(wraps=datetime)
+    now = START + 2 * DAY
+    clock.now.return_value = now
+    monkeypatch.setattr(service, "datetime", clock)
+    monkeypatch.setattr(history, "datetime", clock)
+    owner = s.ctx.self_person_ref
+    session = SessionApplication(s.factory)
+    for i, minutes in enumerate((30, 55)):
+        at = START + i * DAY
+        ref = await create(s, f"week:subject:{i}", at)
+        await session.record_manual(
+            self_person_ref=owner,
+            operation_id=f"week:actual:{i}",
+            activity_ref=ref,
+            started_at=at,
+            ended_at=at + minutes * MIN,
+        )
+    question = "Per Focus voglio arrivare a 100 minuti questa settimana."
+    await ask_time(s, key, question)
+    page = await time_window(s, key)
+    choices = page.turns[-1].activity_options
+    assert choices == ["2026-01-07 · 10:00", "2026-01-08 · 10:00"]
+    assert "85" not in (page.turns[-1].answer or "")
+    await ask_time(s, key, choices[1], page.head)
+    page = await time_window(s, key)
+    assert page.turns[-1].answer == "Registrati 55 min. Restano 45 min."
+    await create(s, "week:new", now)
+    assert (await time_window(s, key)).turns[-1].answer == activity_time.unavailable(True)
+    await ask_time(
+        s, key, "Voglio arrivare a 100 minuti di tempo personale questa settimana.", page.head
+    )
+    page = await time_window(s, key)
+    assert page.turns[-1].answer == "Registrati 85 min. Restano 15 min."
+    turn = uuid7()
+    async with (
+        s.factory.begin() as db,
+        private_read(db, s.ctx, 3600, turn, ReadOperation.SESSIONS) as grant,
+    ):
+        request = weekly_language.recognize(
+            "My goal is 95 minutes of personal time this week.", now.date()
+        )
+        assert request
+        state = await weekly_goal.start(db, s.ctx, now.date(), request)
+        monkeypatch.setattr(
+            weekly_goal, "session_total", AsyncMock(side_effect=AssertionError("unauthorized read"))
+        )
+        for invalid in (
+            replace(grant, request=replace(grant.request, work=uuid7())),
+            replace(grant, request=replace(grant.request, session=uuid7())),
+            replace(grant, request=replace(grant.request, subject=uuid7())),
+            replace(grant, request=replace(grant.request, destination="model")),
+            replace(grant, sources=()),
+        ):
+            result = await weekly_goal.project(
+                db, s.ctx, 3600, turn, state, now, True, access=invalid
+            )
+            assert result == weekly_goal.View(activity_time.unavailable(True))
+
+
+async def test_weekly_goal_scope_duration_and_full_constraints_in_both_languages() -> None:
+    from datetime import date
+
+    from dante.modules.chat.weekly_language import recognize, selection
+
+    today = date(2026, 1, 30)
+    for title in (
+        "Restauro bici",
+        "Montaggio video 3D",
+        "R&D",
+        "Redazione - capitolo 2",
+        "a" * 300,
+    ):
+        for amount, minutes in (
+            ("ventitré minuti", 23),
+            ("un'ora e mezza", 90),
+            ("2h15m", 135),
+            ("a quarter of an hour", 15),
+            ("two hours and thirty minutes", 150),
+        ):
+            for question in (
+                f"Questa settimana per {title}, vorrei totalizzare {amount}. Quanto mi manca?",
+                f"How much time do I need to reach {amount} of {title} this week?",
+                f"Quanto mi manca per raggiungere {amount} di {title} questa settimana?",
+                f"For {title}, my goal this week is {amount}.",
+            ):
+                target = recognize(question, today)
+                assert target, question
+                assert (
+                    target.target,
+                    target.title,
+                    target.extra,
+                    target.personal,
+                    target.search,
+                ) == (
+                    minutes,
+                    title.lower(),
+                    None,
+                    False,
+                    False,
+                )
+    for question in (
+        "Trova spazio per arrivare a 3 ore di Teatro questa settimana, sabato tra le 10 e le 12",
+        "Find time to reach three hours of Teatro this week, Saturday from 10 am to 12 pm",
+        "Per Teatro voglio arrivare a 3 ore questa settimana, trovami spazio per quelle che mancano sabato 10:00-12:00",
+    ):
+        requested = recognize(question, today)
+        assert requested, question
+        assert requested.search
+        assert requested.title == "teatro"
+        assert requested.target == 180
+        (band,) = requested.windows
+        assert (band.days, band.start, band.end) == ((5,), 600, 720)
+    for question in (
+        "Per Teatro voglio raggiungere 3 ore questa settimana, cercami altri 75 minuti",
+        "For Teatro this week I want to reach three hours. Find me 75 more minutes.",
+        "This week for Teatro add 75 minutes, my goal is 3 hours.",
+    ):
+        mixed = recognize(question, today)
+        assert mixed, question
+        assert (mixed.target, mixed.extra, mixed.title) == (180, 75, "teatro")
+    for question in (
+        "Trovami due ore questa settimana",
+        "Find me two hours this week",
+        "Per Teatro trovami due ore questa settimana",
+        "Find me another hour this week",
+        "Voglio raggiungere 60 questa settimana",
+        "My goal is 30 m this week",
+        "Non voglio raggiungere 120 minuti questa settimana",
+        "My goal is 0 hours this week",
+        "I want to log two hours next week",
+        "I want to reach 80 minutes this week, find time today 09:00-11:00 except after ten",
+        "Voglio raggiungere due ore questa settimana, aggiungimi altri 50 minuti ma escludi oggi",
+        "Per Teatro voglio raggiungere 40 minuti di Cucina questa settimana",
+        "Per Teatro voglio raggiungere 1 ora e 65 minuti questa settimana",
+        "For Teatro I want to reach one hour this week and add 25 minutes for Soccer",
+        "Mi ha detto «voglio arrivare a due ore questa settimana»",
+    ):
+        assert recognize(question, today) is None, question
+    assert selection("un'ora e mezza") == 90
+    assert selection("for 75 minutes") == 75
+    assert selection("80 minutes, maybe 120") is None
+
+
+@pytest.mark.parametrize(("month", "day", "hours"), [(3, 23, 167), (10, 19, 169)])
+async def test_weekly_goal_civil_week_clips_activity_and_personal_time_on_both_clock_changes(
+    scene: Scenario,
+    month: int,
+    day: int,
+    hours: int,
+) -> None:
+    from datetime import date
+
+    from dante.modules.chat import weekly_goal, weekly_language
+    from dante.modules.chat.access import private_read
+    from dante.modules.intelligence.application.private_read import ReadOperation
+    from dante.platform.time import local_day_utc_bounds
+
+    s = scene
+    zone = s.ctx.effective_zone_id
+    ref = await create(s, "goal:clock")
+    monday = date(2026, month, day)
+    left = local_day_utc_bounds(monday, zone)[0]
+    right = local_day_utc_bounds(monday + 7 * DAY, zone)[0]
+    assert right - left == hours * 60 * MIN
+    await SessionApplication(s.factory).write_editor(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id=f"goal:clock:{hours}",
+        activity_ref=ref,
+        planned_schedule_ref=None,
+        session_ref=None,
+        expected_material_state_ref=None,
+        started_at=left - 20 * MIN,
+        ended_at=left + 35 * MIN,
+        pause_ranges=[(left - 5 * MIN, left + 5 * MIN)],
+    )
+    turn = uuid7()
+    async with (
+        s.factory.begin() as db,
+        private_read(db, s.ctx, 3600, turn, ReadOperation.SESSIONS) as grant,
+    ):
+        for title in ("Focus", "tempo personale"):
+            question = f"Voglio arrivare a 50 minuti di {title} questa settimana."
+            request = weekly_language.recognize(question, monday)
+            assert request
+            state = await weekly_goal.start(db, s.ctx, monday, request)
+            observed = await weekly_goal.project(
+                db, s.ctx, 3600, turn, state, right - MIN, True, access=grant
+            )
+            assert observed.text == "Registrati 30 min. Restano 20 min."
+            expired = await weekly_goal.project(
+                db, s.ctx, 3600, turn, state, right, True, access=grant
+            )
+            assert "30 min" not in expired.text
