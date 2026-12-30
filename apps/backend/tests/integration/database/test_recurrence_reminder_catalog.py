@@ -9,12 +9,12 @@ from typing import Any
 
 import psycopg
 import pytest
+from tests.integration.database.catalog_support import CANDIDATE_HEAD
 
 from dante.platform.database.mappings import MAPPED_TABLES
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_REVISION = "20261223_222"
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DICTIONARY_ROOT = _REPO_ROOT / "docs" / "database" / "dictionary"
 _B11_C_TABLES = {
@@ -111,7 +111,7 @@ def test_b11_catalog_reconciliation_probe(migrated_database: Any) -> None:
             },
         }
 
-    assert revision == (_CURRENT_REVISION,)
+    assert revision == (CANDIDATE_HEAD,)
     assert topology is not None
     assert live["tables"] >= _B11_C_TABLES
     assert live["routines"] >= _B11_C_ROUTINES

@@ -6,10 +6,10 @@ from typing import Any
 
 import psycopg
 import pytest
+from tests.integration.database.catalog_support import CANDIDATE_HEAD
 
 pytestmark = pytest.mark.postgres
 
-_EXPECTED_REVISION = "20261223_222"
 _SESSION_TABLES = frozenset(
     {
         "session",
@@ -39,7 +39,7 @@ def test_b08_session_catalog_reuses_cp6_and_adds_bounded_subject_capabilities(
     with _admin(migrated_database) as connection:
         revision = connection.execute("SELECT version_num FROM dante.alembic_version").fetchone()
         assert revision is not None
-        assert revision[0] == _EXPECTED_REVISION
+        assert revision[0] == CANDIDATE_HEAD
 
         tables = {
             row[0]

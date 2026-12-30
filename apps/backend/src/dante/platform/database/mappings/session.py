@@ -355,6 +355,11 @@ class SessionEditorOperationRow(Base):
 
     __tablename__ = "session_editor_operation"
     __table_args__ = (
+        Index(
+            "ix_session_editor_operation_session_state",
+            "session_ref",
+            "resulting_material_state_ref",
+        ),
         CheckConstraint(
             "operation_id=btrim(operation_id) AND operation_id<>'' "
             "AND char_length(operation_id)<=200",

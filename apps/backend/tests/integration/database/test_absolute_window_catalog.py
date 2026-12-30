@@ -7,12 +7,12 @@ from typing import Any
 
 import psycopg
 import pytest
+from tests.integration.database.catalog_support import CANDIDATE_HEAD
 
 from dante.platform.database.mappings import MAPPED_TABLES
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_REVISION = "20261223_222"
 _WINDOW_TABLES = {
     "temporal_constraint_window_state",
     "temporal_constraint_window_absolute_state",
@@ -123,7 +123,7 @@ def test_b04_c_window_catalog_probe(migrated_database: Any) -> None:
             )
         }
 
-    assert revision == (_CURRENT_REVISION,)
+    assert revision == (CANDIDATE_HEAD,)
     assert topology is not None
     sys.stdout.write("B04_C_LIVE_TOPOLOGY=" + "|".join(str(value) for value in topology) + "\n")
     assert table_owners == {(table, "dante_owner") for table in _WINDOW_TABLES}

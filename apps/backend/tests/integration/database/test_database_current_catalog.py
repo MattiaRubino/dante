@@ -12,6 +12,7 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import Table
+from tests.integration.database.catalog_support import CANDIDATE_HEAD
 
 from dante.platform.database.mappings import MAPPED_TABLES
 from dante.platform.database.mappings.views import VIEW_METADATA
@@ -19,8 +20,7 @@ from dante.platform.database.metadata import Base
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_REVISION = "20261231_240"
-_CURRENT_TOPOLOGY = (278, 5, 283, 222, 584, 495, 696, 0, 0, 0)
+_CURRENT_TOPOLOGY = (278, 5, 284, 222, 585, 495, 696, 0, 0, 0)
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DICTIONARY_ROOT = _REPO_ROOT / "docs" / "database" / "dictionary"
 
@@ -158,7 +158,7 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
 
     assert environment == ("180006", "UTF8", "63")
     assert topology == _CURRENT_TOPOLOGY
-    assert current_revision == (_CURRENT_REVISION,)
+    assert current_revision == (CANDIDATE_HEAD,)
     assert (len(tables), len(views), len(routines)) == _CURRENT_TOPOLOGY[:3]
     assert live_tables == set(tables)
     assert live_views == set(views)
@@ -285,16 +285,17 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
         "AI-PLAN-RECEIPT",
         "AI-DELEGATION",
         "AI-ATTENTION-PROGRESS",
+        "AI-RECORDING-ORIGINS",
     ]
     assert current["standalone_entries"] == {
         "tables": 278,
         "views": 5,
-        "routines": 283,
-        "total": 566,
+        "routines": 284,
+        "total": 567,
     }
     assert current["embedded_objects"] == {
         "triggers": 222,
-        "physical_indexes": 584,
+        "physical_indexes": 585,
     }
     assert current["constraints"] == {
         "foreign_keys": 495,
@@ -313,4 +314,4 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
 
     config = Config(toml_file=str(_REPO_ROOT / "apps" / "backend" / "pyproject.toml"))
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_heads() == [_CURRENT_REVISION]
+    assert scripts.get_heads() == [CANDIDATE_HEAD]

@@ -315,6 +315,8 @@ def test_exact_disjoint_sources_respect_definition_change_and_combined_permissio
     )
     left = resolve(snapshot(a), a)
     right = resolve(snapshot(b), b)
+    with pytest.raises(ValueError, match="incompatible"):
+        left.convert(replace(metres, scale=Fraction(2)))
 
     def authorize(issued: ToolGrant, items: tuple[Result, ...], target: Unit) -> bool:
         return (

@@ -18,12 +18,14 @@ from dante.modules.intelligence.application.choices import (
 )
 from dante.modules.intelligence.application.criteria import Alternative, comparable, order
 from dante.modules.intelligence.application.estimates import (
+    Acquisition,
     Cohort,
     Estimate,
     Guidance,
     Observation,
     Span,
     State,
+    Trace,
     estimate,
     utc,
 )
@@ -32,7 +34,7 @@ from dante.modules.memory import contributions, declarations, targets
 from dante.modules.memory.owner import locked
 from dante.modules.memory.rules import Resolution, exclusions, overlaps_exclusion, period_decided
 from dante.modules.temporal.availability_guard import Root
-from dante.modules.temporal.recording_evidence import Recordings, recordings
+from dante.modules.temporal.recording_evidence import RecordingOrigin, Recordings, recordings
 
 from .access import current_access
 
@@ -122,6 +124,7 @@ class Basis:
     generation: int
     root: Root
     versions: tuple[tuple[UUID, str], ...] = field(repr=False)
+    origins: tuple[RecordingOrigin, ...] = field(repr=False)
     outcomes: Outcomes | None = field(default=None, repr=False)
 
 
@@ -134,6 +137,7 @@ class Description:
 
 def _read(
     source: Recordings,
+    lineage: dict[UUID, Trace],
     evidence: tuple[contributions.Duration, ...],
     request: Review,
     ref: UUID,
@@ -171,6 +175,7 @@ def _read(
         tuple(r.revision for r in rows),
         active,
         occupied,
+        tuple(lineage[r.session] for r in rows),
     )
 
 
@@ -290,7 +295,7 @@ async def describe_recordings(
     ):
         raise PermissionError("recording basis unavailable")
     _admit_outcomes(grant, await _check_access(db, ctx, grant, publishing=False))
-    source = await recordings(db, ctx, refs)
+    source = await recordings(db, ctx, refs, include_origins=True)
     now = await _check_access(db, ctx, grant, publishing=True)
     _admit_outcomes(grant, now)
     basis = Basis(
@@ -300,6 +305,7 @@ async def describe_recordings(
         owner.memory_generation,
         source.root,
         source.versions,
+        source.origins,
         grant.outcomes,
     )
     scope = contributions.Scope(
@@ -308,8 +314,24 @@ async def describe_recordings(
     groups = contributions.session_groups(scope, source)
     if groups.keys() != refs:
         raise PermissionError("recording basis unavailable")
+    lineage = {
+        o.session: Trace(
+            o.session, o.revision, o.session, Acquisition(o.capture.value), o.corrected
+        )
+        for o in source.origins
+    }
+    if (
+        len(lineage) != len(source.origins)
+        or len(lineage) != sum(len(items) for items in groups.values())
+        or any(
+            row.session not in lineage or lineage[row.session].version != row.revision
+            for attempts in source.attempts.values()
+            for row in attempts
+        )
+    ):
+        raise PermissionError("recording lineage unavailable")
     rows = tuple(
-        _read(source, groups[ref], request, ref, at, now, scope)
+        _read(source, lineage, groups[ref], request, ref, at, now, scope)
         for ref, at in request.opportunities
     )
     rows = _combine(rows, basis, now)

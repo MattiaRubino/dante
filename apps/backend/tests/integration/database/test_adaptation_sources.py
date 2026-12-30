@@ -91,6 +91,122 @@ async def permit(s: Scenario, request: Review) -> RecordingGrant:
         )
 
 
+async def test_origins_track_native_receipts_without_exposing_other_recordings(
+    scene: Scenario,
+) -> None:
+    from dante.modules.temporal.recording_evidence import recordings
+
+    actor = scene.ctx.self_person_ref
+    timer = await create(scene, "capture:live", parts=())
+    manual = await create(scene, "capture:retro", start=START + DAY, parts=())
+    sessions = SessionApplication(scene.factory)
+    recorded = await sessions.record_manual(
+        self_person_ref=actor,
+        operation_id="capture:input",
+        activity_ref=manual,
+        started_at=START,
+        ended_at=END,
+    )
+    started = await sessions.start(
+        self_person_ref=actor,
+        operation_id="capture:begin",
+        subject_kind="activity",
+        subject_native_ref=timer,
+    )
+    request = review(scene, timer, manual)
+    request = replace(
+        request, cohort=replace(request.cohort, window=Span(START - DAY, started.started_at + DAY))
+    )
+    grant = await permit(scene, request)
+    async with scene.factory.begin() as db:
+        plain = await recordings(db, scene.ctx, frozenset({timer, manual}))
+        assert not plain.origins
+        from sqlalchemy import event
+
+        reads: list[str] = []
+
+        def observe(_conn: object, _cursor: object, statement: str, *_: object) -> None:
+            if "list_self_activity_estimate_attempts" in statement:
+                reads.append(statement)
+
+        connection = (await db.connection()).sync_connection
+        event.listen(connection, "before_cursor_execute", observe)
+        try:
+            projected = await recordings(
+                db, scene.ctx, frozenset({timer, manual}), include_origins=True
+            )
+        finally:
+            event.remove(connection, "before_cursor_execute", observe)
+        assert len(reads) == 1
+        assert replace(projected, origins=()) == plain
+        initial = await describe_recordings(db, scene.ctx, request, grant=grant)
+        assert initial.result.opened == 1
+        assert initial.result.observed == 1
+        assert {(o.session, o.capture, o.corrected) for o in initial.basis.origins} == {
+            (started.session_ref, "timer", False),
+            (recorded.session_ref, "manual", False),
+        }
+        query = text(
+            "SELECT session_ref FROM dante.list_self_activity_estimate_attempts(:actor,:ref)"
+        )
+        assert (await db.scalars(query, {"actor": uuid7(), "ref": timer})).all() == []
+        assert (await db.scalars(query, {"actor": actor, "ref": timer})).all() == [
+            started.session_ref
+        ]
+        for table in (
+            "session_editor_operation",
+            "session_start_operation",
+            "session_manual_record_operation",
+        ):
+            assert not await db.scalar(
+                text("SELECT has_table_privilege('dante_runtime', :name, 'SELECT')"),
+                {"name": "dante." + table},
+            )
+    stopped = await sessions.end(
+        self_person_ref=actor,
+        operation_id="capture:stop",
+        session_ref=started.session_ref,
+        expected_material_state_ref=started.timing_material_state_ref,
+    )
+    async with scene.factory.begin() as db:
+        assert await recheck(db, scene.ctx, initial, grant) is None
+        complete = await describe_recordings(db, scene.ctx, request, grant=grant)
+        assert complete.result.observed == 2
+        current = next(o for o in complete.basis.origins if o.session == started.session_ref)
+        assert current.revision == stopped.timing_material_state_ref
+        assert current.capture == "timer"
+        assert not current.corrected
+    for index, item in enumerate((stopped, recorded)):
+        await sessions.write_editor(
+            self_person_ref=actor,
+            operation_id=f"capture:edit:{index}",
+            activity_ref=item.subject_native_ref,
+            planned_schedule_ref=None,
+            session_ref=item.session_ref,
+            expected_material_state_ref=item.timing_material_state_ref,
+            started_at=START,
+            ended_at=END,
+            pause_ranges=[],
+        )
+    async with scene.factory.begin() as db:
+        assert await recheck(db, scene.ctx, complete, grant) is None
+        changed = await describe_recordings(db, scene.ctx, request, grant=grant)
+        assert {(o.session, o.capture, o.corrected) for o in changed.basis.origins} == {
+            (started.session_ref, "timer", True),
+            (recorded.session_ref, "manual", True),
+        }
+        assert changed.result.observed == 2
+        assert changed.result.active == 60
+        assert changed.result.typical == 60
+        assert {ref for ref, _ in changed.result.lineage} == {timer, manual}
+        assert {
+            (item.root, item.kind.value, item.corrected)
+            for _, items in changed.result.lineage
+            for item in items
+        } == {(started.session_ref, "timer", True), (recorded.session_ref, "manual", True)}
+        assert await recheck(db, scene.ctx, changed, grant) is not None
+
+
 async def test_real_correction_replaces_paused_duration_and_stop_blocks_delivery(
     scene: Scenario,
 ) -> None:
@@ -139,6 +255,11 @@ async def test_real_correction_replaces_paused_duration_and_stop_blocks_delivery
         assert before.result.occupied == 60
         assert before.result.observed == 1
         assert before.result.coverage is None
+
+        assert len(before.basis.origins) == 2
+        assert {(item.capture, item.corrected) for item in before.basis.origins} == {
+            ("manual", False)
+        }
     await sessions.write_editor(
         self_person_ref=actor,
         operation_id="m:correct",
@@ -154,6 +275,21 @@ async def test_real_correction_replaces_paused_duration_and_stop_blocks_delivery
         assert await recheck(db, s.ctx, before, grant) is None
         after = await describe_recordings(db, s.ctx, request, grant=grant)
         assert after.result.typical == 60
+
+        assert {item.session for item in after.basis.origins} == {
+            item.session for item in before.basis.origins
+        }
+        assert {item.session for item in after.basis.origins if item.corrected} == {
+            main.session_ref
+        }
+        assert all(item.capture == "manual" for item in after.basis.origins)
+        assert not {item.revision for item in after.basis.origins} & {
+            main.timing_material_state_ref
+        }
+        assert (
+            await recheck(db, s.ctx, replace(after, basis=replace(after.basis, origins=())), grant)
+            is None
+        )
     async with s.factory.begin() as db:
         assert await recheck(db, s.ctx, after, grant) is not None
         assert await recheck(db, s.ctx, after, None) is None
@@ -1699,8 +1835,11 @@ async def test_unset_pause_never_grants_new_recording_estimates(
     from dante.context.contracts import DanteContext
     from dante.modules.temporal.recording_evidence import Recordings, recordings
 
-    async def logout(db: AsyncSession, ctx: DanteContext, refs: frozenset[UUID]) -> Recordings:
-        source = await recordings(db, ctx, refs)
+    async def logout(
+        db: AsyncSession, ctx: DanteContext, refs: frozenset[UUID], *, include_origins: bool
+    ) -> Recordings:
+        assert include_origins
+        source = await recordings(db, ctx, refs, include_origins=True)
         with s.admin() as conn:
             conn.execute("SET LOCAL lock_timeout = '900ms'")
             updated = conn.execute(
@@ -4449,6 +4588,8 @@ async def test_final_outcomes_require_a_live_joint_grant_and_exact_recording_cut
     async with s.factory.begin() as db:
         result = await describe_recordings(db, s.ctx, request, grant=allowed)
         assert result.result.interrupted == 2
+        assert result.result.lineage == native.result.lineage
+        assert result.result.lineage[0][1][0].root == attempt.session_ref
         assert result.result.observed == 0
         assert result.result.typical is None
         assert result.result.active == 40

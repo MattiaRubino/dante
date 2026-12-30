@@ -10,12 +10,12 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy.exc import DBAPIError
+from tests.integration.database.catalog_support import CANDIDATE_HEAD
 
 pytestmark = pytest.mark.postgres
 
 # The current head is forward-only; the earlier B01/B02 downgrade guard
 # fixtures intentionally exercise the last historically reversible snapshot.
-_CURRENT_HEAD = "20261231_240"
 _HISTORICAL_REVERSIBLE_HEAD = "20260917_29"
 _B02_REVISION_PARENT = "20260909_21"
 _B02_SCHEMA_HEAD = "20260909_20"
@@ -161,10 +161,10 @@ def test_fresh_database_reaches_the_single_repository_head(
         assert before == (None,)
 
     script = ScriptDirectory.from_config(alembic_config)
-    assert script.get_heads() == [_CURRENT_HEAD]
+    assert script.get_heads() == [CANDIDATE_HEAD]
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+    assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
 
 
 def test_chat_upgrade_preserves_existing_account_and_is_replayable(
@@ -255,7 +255,7 @@ def test_chat_upgrade_preserves_existing_account_and_is_replayable(
         assert connection.execute("SELECT count(*) FROM dante.watch_command").fetchone() == (0,)
         assert connection.execute("SELECT count(*) FROM dante.private_watch").fetchone() == (0,)
         assert connection.execute("SELECT count(*) FROM dante.chat_attempt").fetchone() == (0,)
-    assert _current_revisions(db) == {_CURRENT_HEAD}
+    assert _current_revisions(db) == {CANDIDATE_HEAD}
 
 
 def test_monthly_projection_upgrade_keeps_unrelated_answers_and_read_identity(
@@ -497,20 +497,95 @@ def test_attention_progress_upgrade_preserves_existing_receipts(
                 conn.execute(query, altered)
 
 
+def test_recording_origin_upgrade_preserves_prior_editor_receipts(
+    provisioned_database: Any,
+    alembic_config: Config,
+) -> None:
+    import asyncio
+    from datetime import timedelta
+
+    from dante.modules.temporal.authoring import TemporalAuthoringApplication
+    from dante.modules.temporal.session_runtime import SessionApplication
+    from dante.platform.database.references import NativeRef
+    from dante.platform.database.runtime import create_database_runtime
+
+    db = provisioned_database
+    command.upgrade(alembic_config, "20261231_240")
+    credentials = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    account = uuid7()
+    with psycopg.connect(**credentials) as conn:
+        conn.execute(
+            "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
+            (account,),
+        )
+        result = conn.execute(
+            "SELECT self_person_ref FROM dante.ensure_account_application_context(%s,%s)",
+            (account, uuid7()),
+        ).fetchone()
+        assert result
+        actor = NativeRef(result[0])
+
+    async def prior() -> UUID:
+        runtime = create_database_runtime(db.runtime_settings())
+        try:
+            created = await TemporalAuthoringApplication(runtime.session_factory).create_activity(
+                self_person_ref=actor,
+                operation_id="existing:activity",
+                title="Archive",
+                session_capture_mode="record_and_live",
+            )
+            activity = created.item.subject_native_ref
+            start = datetime(2026, 1, 1, 10, tzinfo=UTC)
+            await SessionApplication(runtime.session_factory).write_editor(
+                self_person_ref=actor,
+                activity_ref=activity,
+                operation_id="existing:manual",
+                session_ref=None,
+                expected_material_state_ref=None,
+                planned_schedule_ref=None,
+                started_at=start,
+                ended_at=start + timedelta(minutes=33),
+                pause_ranges=[],
+            )
+            return activity
+        finally:
+            await runtime.dispose()
+
+    args = actor, asyncio.run(prior())
+    with psycopg.connect(**credentials) as conn:
+        rows = conn.execute(
+            "SELECT * FROM dante.list_self_activity_session_editor_attempts(%s,%s)", args
+        ).fetchall()
+        assert len(rows) == 1
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**credentials) as conn:
+        query = "SELECT * FROM dante.list_self_activity_estimate_attempts(%s,%s)"
+        assert conn.execute(query, args).fetchall() == [(*rows[0], "manual", False)]
+        # A legacy attempt lacking a receipt cannot be assigned a capture
+        # type from the shape of the interval. Discard this fixture change.
+        with conn.transaction(force_rollback=True):
+            conn.execute(
+                "DELETE FROM dante.session_editor_operation WHERE session_ref=%s", (rows[0][0],)
+            )
+            assert conn.execute(query, args).fetchall() == [(*rows[0], "unknown", False)]
+        assert conn.execute(query, args).fetchall() == [(*rows[0], "manual", False)]
+
+
 def test_current_repository_head_refuses_downgrade_by_design(
     provisioned_database: Any,
     alembic_config: Config,
 ) -> None:
     """Protect the current forward-only migration and its canonical schema."""
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+    assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve verified observation cursors"):
+    with pytest.raises(RuntimeError, match="Preserve recording origin checks"):
         command.downgrade(alembic_config, "-1")
 
-    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+    assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
 
 
 @pytest.mark.parametrize(
@@ -533,6 +608,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20261228_237", "Preserve period review leases"),
         ("20261229_238", "Preserve governed plan receipts"),
         ("20261230_239", "Preserve delegation balances and unresolved reservations"),
+        ("20261231_240", "Preserve verified observation cursors"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(
@@ -1426,7 +1502,7 @@ def test_existing_access_head_converges_forward_to_current_head(
     assert _current_revisions(provisioned_database) == {_ACCESS_HEAD}
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+    assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
 
 
 def test_existing_recovery_head_converges_forward_to_current_head(
@@ -1437,7 +1513,7 @@ def test_existing_recovery_head_converges_forward_to_current_head(
     assert _current_revisions(provisioned_database) == {_RECOVERY_HEAD}
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+    assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
 
 
 def test_existing_pre_vertical_base_converges_forward_to_current_head(
@@ -1448,7 +1524,7 @@ def test_existing_pre_vertical_base_converges_forward_to_current_head(
     assert _current_revisions(provisioned_database) == {_PRE_VERTICAL_BASE_HEAD}
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+    assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
 
 
 def test_existing_recovery_rows_survive_forward_convergence_to_current_head(
@@ -1561,7 +1637,7 @@ def test_existing_recovery_rows_survive_forward_convergence_to_current_head(
     )
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(provisioned_database) == {_CURRENT_HEAD}
+    assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
 
     with psycopg.connect(**connection_kwargs, autocommit=True) as connection:
         connection.execute("SET ROLE dante_owner")
@@ -1693,7 +1769,7 @@ def test_preference_upgrade_preserves_independent_dimensions_and_pause_states(
                     )
 
     command.upgrade(alembic_config, "head")
-    assert _current_revisions(db) == {_CURRENT_HEAD}
+    assert _current_revisions(db) == {CANDIDATE_HEAD}
     with psycopg.connect(**credentials, row_factory=dict_row) as conn:
         for account, person, target, pause, head, zone, end, base, weekly in subjects:
             state = conn.execute(

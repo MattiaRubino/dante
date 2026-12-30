@@ -11,12 +11,12 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from tests.integration.database.catalog_support import CANDIDATE_HEAD
 
 from dante.platform.database.mappings import MAPPED_TABLES
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_REVISION = "20261223_222"
 _B04_STAGE_REVISION = "20260919_36"
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _B04_TABLES = {
@@ -209,7 +209,7 @@ def test_b04_catalog_surface_and_live_topology(
 
     config = Config(toml_file=str(_REPO_ROOT / "apps" / "backend" / "pyproject.toml"))
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_heads() == [_CURRENT_REVISION]
+    assert scripts.get_heads() == [CANDIDATE_HEAD]
 
 
 def test_b04_triggers_and_routine_acl_are_exact(migrated_database: Any) -> None:

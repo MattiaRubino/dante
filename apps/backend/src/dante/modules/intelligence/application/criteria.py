@@ -12,6 +12,36 @@ from uuid import UUID
 from .estimates import Cohort, Estimate, Guidance, Observation, Span, State, estimate, minutes, utc
 
 
+@dataclass(frozen=True, slots=True)
+class Unit:
+    """Conversion to the owner's canonical scale, never inferred from a label."""
+
+    code: str
+    dimension: UUID
+    version: UUID
+    scale: Fraction = Fraction(1)
+
+    def __post_init__(self) -> None:
+        if (
+            not self.code.strip()
+            or not isinstance(self.scale, Fraction)
+            or self.scale <= 0
+            or not isinstance(self.dimension, UUID)
+            or not isinstance(self.version, UUID)
+        ):
+            raise ValueError("invalid unit")
+
+    def convert(self, value: Fraction, target: Unit) -> Fraction:
+        """Only after the owner has established semantic comparability."""
+        if (
+            type(value) not in (int, Fraction)
+            or self.dimension != target.dimension
+            or (self.version == target.version and self != target)
+        ):
+            raise ValueError("incompatible measurement")
+        return value * self.scale / target.scale
+
+
 class Verdict(StrEnum):
     YES = "satisfied"
     NO = "not_satisfied"
@@ -61,6 +91,9 @@ class Bounds:
         return Bounds(
             max(Fraction(), target - self.high) if self.high is not None else Fraction(),
             max(Fraction(), target - self.low),
+            None
+            if self.possible is None
+            else frozenset(max(Fraction(), target - v) for v in self.possible),
         )
 
 

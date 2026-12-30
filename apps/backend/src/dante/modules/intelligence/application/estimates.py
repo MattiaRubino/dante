@@ -1,6 +1,6 @@
 """Request-local E0/E1. Observation units are owner-identified opportunities."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from fractions import Fraction
@@ -80,6 +80,34 @@ class Cohort:
             raise ValueError("empty cohort")
 
 
+class Acquisition(StrEnum):
+    MANUAL = "manual"
+    TIMER = "timer"
+    IMPORT = "import"
+    RECONSTRUCTION = "reconstruction"
+    AUTOMATIC = "automatic"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True, slots=True, order=True, repr=False)
+class Trace:
+    """One authorized source record for one owner-identified fact version."""
+
+    root: UUID
+    version: UUID
+    source: UUID
+    kind: Acquisition
+    corrected: bool
+
+    def __post_init__(self) -> None:
+        if (
+            not all(isinstance(v, UUID) and v.int for v in (self.root, self.version, self.source))
+            or not isinstance(self.kind, Acquisition)
+            or type(self.corrected) is not bool
+        ):
+            raise ValueError("invalid recording lineage")
+
+
 @dataclass(frozen=True, slots=True)
 class Observation:
     # The ref identifies the same unit across imports, devices and corrections.
@@ -93,6 +121,7 @@ class Observation:
     basis: tuple[UUID, ...] = field(default=(), repr=False)
     active: tuple[Span, ...] = field(default=(), repr=False)
     occupied: tuple[Span, ...] = field(default=(), repr=False)
+    lineage: tuple[Trace, ...] = field(default=(), repr=False)
 
     def __post_init__(self) -> None:
         if (
@@ -102,6 +131,19 @@ class Observation:
             or not self.origin.strip()
         ):
             raise ValueError("missing state, origin or revision")
+        if not isinstance(self.lineage, tuple):
+            raise ValueError("invalid observation lineage")
+        if self.lineage:
+            versions = set(self.basis)
+            roots: dict[UUID, tuple[UUID, bool]] = {}
+            if any(
+                not isinstance(item, Trace)
+                or item.version not in versions
+                or roots.setdefault(item.root, (item.version, item.corrected))
+                != (item.version, item.corrected)
+                for item in self.lineage
+            ):
+                raise ValueError("invalid observation lineage")
         # A repeated civil hour may represent two different event or receipt
         # instants. Normalize before comparing deliveries of the same version.
         object.__setattr__(self, "received", utc(self.received))
@@ -144,6 +186,7 @@ class Estimate:
     unverified: int = 0
     # Without a closed inventory an unobserved opportunity cannot be counted.
     absent: int | None = None
+    lineage: tuple[tuple[UUID, tuple[Trace, ...]], ...] = field(default=(), repr=False)
 
     @property
     def resolved(self) -> int:
@@ -161,6 +204,35 @@ class Estimate:
         return self.observed, upper
 
 
+def _latest(rows: tuple[Observation, ...], now: datetime) -> dict[UUID, Observation]:
+    """Resolve revisions before comparing replicas. Never match by time or title."""
+    latest: dict[UUID, Observation] = {}
+    copies: dict[UUID, list[Observation]] = {}
+    for row in rows:
+        if row.received > now:
+            continue
+        prior = latest.get(row.ref)
+        if prior is None or row.revision > prior.revision:
+            latest[row.ref] = row
+            copies.pop(row.ref, None)
+        elif row.revision == prior.revision and row != prior:
+            copies.setdefault(row.ref, []).append(row)
+    for ref, replicas in copies.items():
+        first = latest[ref]
+        roots = {(t.root, t.version, t.corrected) for t in first.lineage}
+        traces = set(first.lineage)
+        for other in replicas:
+            if (
+                not roots
+                or roots != {(t.root, t.version, t.corrected) for t in other.lineage}
+                or replace(other, lineage=first.lineage) != first
+            ):
+                raise ValueError("ambiguous revision")
+            traces.update(other.lineage)
+        latest[ref] = replace(first, lineage=tuple(sorted(traces)))
+    return latest
+
+
 def estimate(
     cohort: Cohort,
     known: datetime,
@@ -175,19 +247,11 @@ def estimate(
     the denominator. The inventory includes expected units without a recording.
     """
     now = utc(known)
-    latest: dict[UUID, Observation] = {}
-    ambiguous: set[UUID] = set()
-    for r in rows:
-        if utc(r.received) > now:
-            continue
-        old = latest.get(r.ref)
-        if old is not None and r.revision == old.revision and r != old:
-            ambiguous.add(r.ref)
-        if old is None or r.revision > old.revision:
-            latest[r.ref] = r
-            ambiguous.discard(r.ref)
-    if ambiguous:
-        raise ValueError("ambiguous revision")
+    latest = _latest(rows, now)
+    # A source record cannot identify two facts or two acquisition modes.
+    lineage = []
+    owners: dict[UUID, UUID] = {}
+    receipts: dict[UUID, Trace] = {}
     sample = []
     excluded = negative = interrupted = opened = unverified = 0
     active: list[Span] = []
@@ -201,6 +265,19 @@ def estimate(
             continue
         if r.state == State.WITHDRAWN or ref in withdrawn or withdrawn.intersection(r.basis):
             continue
+        if r.lineage:
+            # Every root contributing to the aggregate must still have a
+            # permitted receipt. A copy cannot revive a withdrawn root.
+            roots = {item.root for item in r.lineage}
+            live = {item for item in r.lineage if item.source not in withdrawn}
+            if roots & withdrawn or {item.root for item in live} != roots:
+                continue
+            for item in live:
+                if owners.setdefault(item.root, ref) != ref:
+                    raise ValueError("conflicting observation lineage")
+                if receipts.setdefault(item.source, item) != item:
+                    raise ValueError("ambiguous source revision")
+            lineage.append((ref, tuple(sorted(live))))
         stamps.append((ref, r.revision, r.basis))
         if r.state == State.EXCLUDED:
             excluded += 1
@@ -259,4 +336,5 @@ def estimate(
         opened=opened,
         unverified=unverified,
         absent=absent,
+        lineage=tuple(lineage),
     )

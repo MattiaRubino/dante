@@ -11,7 +11,7 @@ from graphlib import CycleError, TopologicalSorter
 from typing import Literal
 from uuid import UUID
 
-from .criteria import Bounds, Verdict
+from .criteria import Bounds, Unit, Verdict
 from .estimates import Cohort, Span, minutes, utc
 
 
@@ -89,6 +89,9 @@ class Criterion:
     authority: UUID
     acceptor: UUID
     target: Range
+    # When populated, the entire conversion table belongs to this rule
+    # revision. A measurement may name a version but never supply a rate.
+    units: tuple[Unit, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "effective", utc(self.effective))
@@ -105,6 +108,15 @@ class Criterion:
             )
         ):
             raise ValueError("invalid criterion")
+        if not isinstance(self.units, tuple) or (
+            self.units
+            and (
+                sum(item.code == self.unit for item in self.units) != 1
+                or len({item.version for item in self.units}) != len(self.units)
+                or len({item.dimension for item in self.units}) != 1
+            )
+        ):
+            raise ValueError("invalid criterion units")
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +205,46 @@ class Proof:
 
 
 @dataclass(frozen=True, slots=True)
+class Correspondence:
+    """Current owner snapshot, not an equivalence inferred from matching titles.
+
+    Each listed successor takes evidence exclusively from its predecessor.
+    Unmapped current units still require their own proofs. Historical proofs
+    retain their original population and revision in the assessment.
+    """
+
+    basis: Basis
+    source: Cohort
+    revision: UUID
+    received: datetime
+    links: tuple[tuple[UUID, UUID], ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "received", utc(self.received))
+        target = self.basis.population
+        if (
+            not isinstance(self.revision, UUID)
+            or not self.revision.int
+            or self.source.revision == target.revision
+            or self.source.subject != target.subject
+            or self.source.family != target.family
+            or self.received > self.basis.known
+            or not isinstance(self.links, tuple)
+            or not self.links
+            or any(
+                not isinstance(pair, tuple)
+                or len(pair) != 2
+                or any(not isinstance(ref, UUID) or not ref.int for ref in pair)
+                for pair in self.links
+            )
+            or len(dict(self.links)) != len(self.links)
+            or len({new for _, new in self.links}) != len(self.links)
+        ):
+            raise ValueError("invalid population correspondence")
+        object.__setattr__(self, "links", tuple(sorted(self.links)))
+
+
+@dataclass(frozen=True, slots=True)
 class Assessment:
     basis: Basis
     measure: Bounds
@@ -200,6 +252,7 @@ class Assessment:
     evidence: tuple[Proof, ...]
     missing: frozenset[UUID]
     accepted: bool | None = None
+    correspondence: Correspondence | None = None
 
     @property
     def closed(self) -> bool:
@@ -219,30 +272,54 @@ class Assessment:
         return self.basis.rule.authority, self.missing
 
 
-def count(basis: Basis, eligible: frozenset[UUID], proofs: tuple[Proof, ...]) -> Assessment:
-    """Binary milestones or countable outcomes on a fixed, exhaustive inventory."""
+def count(
+    basis: Basis,
+    eligible: frozenset[UUID],
+    proofs: tuple[Proof, ...],
+    *,
+    correspondence: Correspondence | None = None,
+) -> Assessment:
+    """Resolve the current inventory, including explicitly replaced units.
+
+    A predecessor cannot still count as a separate live opportunity.
+    Resolve revisions by the mapped target, keeping the original proof.
+    """
     if not isinstance(eligible, frozenset) or any(
         not isinstance(ref, UUID) or not ref.int for ref in eligible
     ):
         raise ValueError("invalid inventory")
+    links = dict(correspondence.links) if correspondence else {}
+    successors = frozenset(links.values())
+    if correspondence and (
+        correspondence.basis != basis
+        or not successors <= eligible
+        or any(old != new and old in eligible for old, new in links.items())
+    ):
+        raise ValueError("invalid population correspondence")
     current: dict[UUID, Proof] = {}
     conflicts: set[UUID] = set()
     for item in proofs:
         if item.received > basis.known or item.authority != basis.rule.authority:
             continue
-        if (
-            item.cohort != basis.population
-            or item.ref not in eligible
-            or item.goal != basis.rule.goal
-            or item.unit != basis.rule.unit
-        ):
+        if item.goal != basis.rule.goal or item.unit != basis.rule.unit:
             raise ValueError("unrelated opportunity")
-        old = current.get(item.ref)
+        if item.cohort == basis.population and item.ref in eligible and item.ref not in successors:
+            ref = item.ref
+        elif (
+            correspondence
+            and item.cohort == correspondence.source
+            and item.ref in links
+            and basis.population.window.start <= item.at < basis.population.window.end
+        ):
+            ref = links[item.ref]
+        else:
+            raise ValueError("unrelated opportunity")
+        old = current.get(ref)
         if old is None or item.revision > old.revision:
-            current[item.ref] = item
-            conflicts.discard(item.ref)
+            current[ref] = item
+            conflicts.discard(ref)
         elif item.revision == old.revision and item != old:
-            conflicts.add(item.ref)
+            conflicts.add(ref)
     if conflicts:
         raise ValueError("conflicting attestation")
     missing = eligible.difference(k for k, v in current.items() if v.outcome is not None)
@@ -253,7 +330,14 @@ def count(basis: Basis, eligible: frozenset[UUID], proofs: tuple[Proof, ...]) ->
         verdict = Verdict.NO
     if verdict == Verdict.NO and basis.known < basis.population.window.end:
         verdict = Verdict.UNKNOWN
-    return Assessment(basis, limits, verdict, tuple(current[k] for k in sorted(current)), missing)
+    return Assessment(
+        basis,
+        limits,
+        verdict,
+        tuple(current[k] for k in sorted(current)),
+        missing,
+        correspondence=correspondence,
+    )
 
 
 def acceptance(
@@ -281,6 +365,7 @@ class IntervalProof:
     value: Fraction
     goal: UUID
     unit: str
+    unit_version: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -293,6 +378,8 @@ class Maintenance:
 def maintenance(basis: Basis, readings: tuple[IntervalProof, ...]) -> Maintenance:
     """Current owner projection. No interpolation between instants, including DST folds."""
     window = basis.population.window
+    units = {unit.version: unit for unit in basis.rule.units}
+    canonical = next((unit for unit in basis.rule.units if unit.code == basis.rule.unit), None)
     valid: list[Span] = []
     violation = False
     for r in readings:
@@ -301,16 +388,23 @@ def maintenance(basis: Basis, readings: tuple[IntervalProof, ...]) -> Maintenanc
         if (
             r.cohort != basis.population
             or r.goal != basis.rule.goal
-            or r.unit != basis.rule.unit
             or utc(r.received) < r.span.end
             or type(r.value) not in (int, Fraction)
         ):
+            raise ValueError("incompatible measurement")
+        value = r.value
+        if canonical is not None:
+            source = units.get(r.unit_version) if r.unit_version else None
+            if source is None or r.unit != source.code:
+                raise ValueError("incompatible measurement")
+            value = source.convert(value, canonical)
+        elif r.unit != basis.rule.unit or r.unit_version is not None:
             raise ValueError("incompatible measurement")
         start = max(r.span.start, window.start)
         end = min(r.span.end, window.end)
         if start > end or start >= window.end or (start == end and r.span.start != r.span.end):
             continue
-        if basis.rule.target.decide(Bounds(r.value, r.value)) == Verdict.NO:
+        if basis.rule.target.decide(Bounds(value, value)) == Verdict.NO:
             violation = True
         elif start < end:
             valid.append(Span(start, end))

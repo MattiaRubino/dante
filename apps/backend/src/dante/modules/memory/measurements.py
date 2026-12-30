@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.criteria import Reading, cumulative
+from dante.modules.intelligence.application.criteria import Unit as Unit
 from dante.modules.intelligence.application.estimates import utc
 from dante.modules.temporal.home_read_plan import prepare_home_read
 
@@ -51,26 +52,6 @@ class Membership:
     member: UUID
     # Only an owner-attested transition counts. A copied status is not a transition.
     completion: bool
-
-
-@dataclass(frozen=True, slots=True)
-class Unit:
-    """Conversion to the owner's canonical scale, never inferred from a label."""
-
-    code: str
-    dimension: UUID
-    version: UUID
-    scale: Fraction = Fraction(1)
-
-    def __post_init__(self) -> None:
-        if (
-            not self.code.strip()
-            or not isinstance(self.scale, Fraction)
-            or self.scale <= 0
-            or not isinstance(self.dimension, UUID)
-            or not isinstance(self.version, UUID)
-        ):
-            raise ValueError("invalid unit")
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,7 +219,7 @@ class Result:
             or self.snapshot.definition.mode in (Mode.CHECKLIST, Mode.REGISTER, Mode.RATIO)
         ):
             raise ValueError("incompatible measurement")
-        return self.amount * original.scale / target.scale
+        return original.convert(self.amount, target)
 
 
 @dataclass(frozen=True, slots=True)
@@ -808,7 +789,7 @@ def combine(
                     or by_root.setdefault(row.ref, row) != row
                 ):
                     raise ValueError("conflicting root")
-                converted = _amount(row) * row.definition.unit.scale / target.scale
+                converted = row.definition.unit.convert(_amount(row), target)
                 if by_episode.setdefault(row.episode, converted) != converted:
                     raise ValueError("conflicting episode")
         amount = sum(by_episode.values(), Fraction())

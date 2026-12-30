@@ -113,7 +113,7 @@ def _problem(grant: SimulationGrant, view: Description) -> Problem | DoseQuestio
         grant.decision,
         repr(
             (
-                "active-dose/v2",
+                "active-dose/v3",
                 grant.mode,
                 (
                     grant.program,
@@ -131,6 +131,10 @@ def _problem(grant: SimulationGrant, view: Description) -> Problem | DoseQuestio
                 sample.cohort,
                 view.basis,
                 view.basis.versions,
+                tuple(
+                    (o.session, o.revision, o.capture.value, o.corrected)
+                    for o in view.basis.origins
+                ),
                 sample.invalidators,
                 remaining.low,
                 tuple((source.source, source.revision) for source in proof.sources),

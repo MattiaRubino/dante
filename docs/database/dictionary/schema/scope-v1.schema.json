@@ -239,7 +239,8 @@
               "AI-PERIOD-WORK",
               "AI-PLAN-RECEIPT",
               "AI-DELEGATION",
-              "AI-ATTENTION-PROGRESS"
+              "AI-ATTENTION-PROGRESS",
+              "AI-RECORDING-ORIGINS"
             ]
           }
         },
@@ -590,7 +591,8 @@
                   "AI-PERIOD-WORK",
                   "AI-PLAN-RECEIPT",
                   "AI-DELEGATION",
-                  "AI-ATTENTION-PROGRESS"
+                  "AI-ATTENTION-PROGRESS",
+                  "AI-RECORDING-ORIGINS"
                 ]
               }
             }

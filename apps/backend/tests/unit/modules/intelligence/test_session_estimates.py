@@ -663,3 +663,52 @@ def test_withdrawn_inventory_never_establishes_a_denominator(size: int) -> None:
         assert actual == estimate(GROUP, NOW, rows)
         assert actual.completions == (size, None)
         assert actual.coverage is None
+
+
+def test_certified_recording_copies_retain_origins_without_extra_minutes() -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.estimates import Acquisition, Trace
+
+    fact = row(23)
+    root = uuid7()
+    version = fact.basis[0]
+    population = proof(fact.ref)
+    for kind in Acquisition:
+        main = Trace(root, version, root, kind, False)
+        copied = Trace(root, version, uuid7(), Acquisition.IMPORT, False)
+        original = replace(fact, lineage=(main,))
+        replica = replace(fact, lineage=(copied,))
+        for order in permutations((original, replica, replica)):
+            result = estimate(GROUP, NOW, order, population=population)
+            assert result.observed == 1
+            assert result.active == 23
+            assert result.coverage == 1
+            assert result.lineage == ((fact.ref, tuple(sorted((main, copied)))),)
+            assert estimate(GROUP, NOW, order, withdrawn=frozenset({copied.source})).lineage == (
+                (fact.ref, (main,)),
+            )
+            for withdrawn in (root, version):
+                lost = estimate(
+                    GROUP, NOW, order, population=population, withdrawn=frozenset({withdrawn})
+                )
+                assert not lost.observed
+                assert not lost.lineage
+                assert lost.expected is None
+        for incompatible in (
+            replace(replica, lineage=(replace(copied, root=uuid7()),)),
+            replace(original, lineage=(replace(main, corrected=True),)),
+            replace(replica, lineage=(replace(copied, corrected=True),)),
+            replace(replica, event=START + timedelta(seconds=1)),
+            fact,
+        ):
+            with pytest.raises(ValueError, match="ambiguous"):
+                estimate(GROUP, NOW, (original, incompatible))
+            fixed = replace(original, revision=2)
+            assert estimate(GROUP, NOW, (original, incompatible, fixed)).observed == 1
+    with pytest.raises(ValueError, match="lineage"):
+        replace(fact, lineage=(replace(main, version=uuid7()),))
+    with pytest.raises(ValueError, match="lineage"):
+        estimate(GROUP, NOW, (original, replace(original, ref=uuid7())))
+    independent = replace(fact, ref=uuid7(), basis=(uuid7(),))
+    assert estimate(GROUP, NOW, (original, independent)).observed == 2

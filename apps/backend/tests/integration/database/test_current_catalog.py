@@ -13,6 +13,7 @@ import psycopg
 import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from tests.integration.database.catalog_support import CANDIDATE_HEAD
 
 from dante.platform.database.mappings import MAPPED_TABLES
 from dante.platform.database.mappings.views import VIEW_METADATA
@@ -20,7 +21,6 @@ from dante.platform.database.metadata import Base
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_REVISION = "20261231_240"
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DICTIONARY_ROOT = _REPO_ROOT / "docs" / "database" / "dictionary"
 _RUNTIME_ROLE = "dante_runtime"
@@ -217,7 +217,7 @@ def test_current_catalog_matches_dictionary_sqlalchemy_and_alembic(
 
     config = Config(toml_file=str(_REPO_ROOT / "apps" / "backend" / "pyproject.toml"))
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_heads() == [_CURRENT_REVISION]
+    assert scripts.get_heads() == [CANDIDATE_HEAD]
 
 
 def _expected_runtime_acl(

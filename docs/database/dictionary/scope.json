@@ -135,17 +135,18 @@
       "AI-PERIOD-WORK",
       "AI-PLAN-RECEIPT",
       "AI-DELEGATION",
-      "AI-ATTENTION-PROGRESS"
+      "AI-ATTENTION-PROGRESS",
+      "AI-RECORDING-ORIGINS"
     ],
     "standalone_entries": {
       "tables": 278,
       "views": 5,
-      "routines": 283,
-      "total": 566
+      "routines": 284,
+      "total": 567
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 584
+      "physical_indexes": 585
     },
     "constraints": {
       "foreign_keys": 495,

@@ -235,6 +235,22 @@
         "valid": true,
         "ready": true,
         "live": true
+      },
+      {
+        "name": "ix_session_editor_operation_session_state",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "session_ref",
+          "resulting_material_state_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Check first and current timing receipts for a Session without scanning other sessions.",
+        "valid": true,
+        "ready": true,
+        "live": true
       }
     ],
     "triggers": [
@@ -294,7 +310,8 @@
       "immutable corrected timing"
     ],
     "test_refs": [
-      "apps/backend/tests/integration/temporal/test_session_recording_editor.py"
+      "apps/backend/tests/integration/temporal/test_session_recording_editor.py",
+      "apps/backend/tests/integration/database/test_adaptation_sources.py"
     ],
     "staged_evidence": []
   }

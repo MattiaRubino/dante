@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -27,6 +28,20 @@ class Attempt:
     active: tuple[tuple[datetime, datetime], ...]
 
 
+class Capture(StrEnum):
+    MANUAL = "manual"
+    TIMER = "timer"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class RecordingOrigin:
+    session: UUID
+    revision: UUID
+    capture: Capture
+    corrected: bool
+
+
 @dataclass(frozen=True, slots=True)
 class Recordings:
     root: Root
@@ -34,6 +49,7 @@ class Recordings:
     attempts: dict[UUID, list[Attempt]] = field(repr=False)
     skipped: frozenset[UUID]
     partial_marks: frozenset[UUID] = frozenset()
+    origins: tuple[RecordingOrigin, ...] = field(default=(), repr=False)
 
     def covers_targets(self) -> bool:
         targets = self.attempts.keys()
@@ -52,6 +68,7 @@ async def recordings(
     *,
     max_attempts: int | None = None,
     include_parts: bool = False,
+    include_origins: bool = False,
 ) -> Recordings:
     """One current cut including empty targets, pauses, revisions and withdrawals."""
     person = ctx.self_person_ref
@@ -92,13 +109,24 @@ async def recordings(
     partial: set[UUID] = set()
     for ref, whole in marks:
         (skipped if whole else partial).add(ref)
-    rows = await db.execute(
+    # Both reads return the same current timing projection. Only a
+    # recording review needs the extra receipt lookups.
+    query = (
         text("""
-        SELECT ref, s.* FROM unnest(CAST(:refs AS uuid[])) AS ref
-        CROSS JOIN LATERAL dante.list_self_activity_session_editor_attempts(:actor,ref) AS s
-        ORDER BY ref, s.started_at, s.session_ref LIMIT CAST(:bound AS integer)
-    """),
-        dict(args, bound=None if max_attempts is None else max_attempts + 1),
+            SELECT ref, s.* FROM unnest(CAST(:refs AS uuid[])) AS ref
+            CROSS JOIN LATERAL dante.list_self_activity_estimate_attempts(:actor,ref) AS s
+            ORDER BY ref, s.started_at, s.session_ref LIMIT CAST(:bound AS integer)
+        """)
+        if include_origins
+        else text("""
+            SELECT ref, s.* FROM unnest(CAST(:refs AS uuid[])) AS ref
+            CROSS JOIN LATERAL dante.list_self_activity_session_editor_attempts(:actor,ref) AS s
+            ORDER BY ref, s.started_at, s.session_ref LIMIT CAST(:bound AS integer)
+        """)
+    )
+    origins = []
+    rows = await db.execute(
+        query, dict(args, bound=None if max_attempts is None else max_attempts + 1)
     )
     attempts: dict[UUID, list[Attempt]] = {ref: [] for ref in owned}
     for n, r in enumerate(rows, 1):
@@ -117,6 +145,15 @@ async def recordings(
                 active.append((cursor, pause.started_at))
                 cursor = pause.ended_at
             active.append((cursor, r.ended_at))
+        if include_origins:
+            origins.append(
+                RecordingOrigin(
+                    r.session_ref,
+                    r.timing_material_state_ref,
+                    Capture(r.capture_origin),
+                    r.corrected,
+                )
+            )
         attempts[r.ref].append(
             Attempt(
                 r.session_ref,
@@ -128,7 +165,12 @@ async def recordings(
             )
         )
     return Recordings(
-        root, tuple(versions.tuples()), attempts, frozenset(skipped), frozenset(partial)
+        root,
+        tuple(versions.tuples()),
+        attempts,
+        frozenset(skipped),
+        frozenset(partial),
+        tuple(origins),
     )
 
 
