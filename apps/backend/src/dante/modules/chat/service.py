@@ -1792,7 +1792,7 @@ async def admit(
                     view,
                     reply.declaration,
                     now,
-                    proposal=DirectPreference(intake, turn),
+                    proposal=DirectPreference(intake, turn, additional=reply.additional),
                 )
             except MemoryConflictError as exc:
                 raise problem("conflict") from exc

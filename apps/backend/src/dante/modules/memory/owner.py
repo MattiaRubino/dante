@@ -63,6 +63,7 @@ from .admission import (
     direct,
     paired,
     period_revision,
+    preference_sources,
     referenced_choice,
     scope_answer,
     series_name,
@@ -411,6 +412,8 @@ async def _verify_proposal(
     command: MemoryChange,
     now: datetime,
     session: UUID,
+    *,
+    part: Intake | None = None,
 ) -> None:
     """Rebuild the approved patch from the current source, never from assistant output."""
     account, person = owner.account_ref, owner.self_person_ref
@@ -564,7 +567,11 @@ async def _verify_proposal(
     pair = paired(original.question, original.created_at, command.zone)
     content = pair.memory if pair else original.question
     joint = None
-    if isinstance(approval, DirectPreference) and not pair and not proof:
+    if part is not None:
+        if not isinstance(approval, DirectPreference) or proof or pair or original.timeline_action:
+            raise MemoryConflictError
+        content = part.text
+    elif isinstance(approval, DirectPreference) and not pair and not proof:
         # Neither the chat projection nor a preceding turn can authorize
         # a partial preference. Reconstruct the entire direct partition.
         joint = habits.combined(original.question, has_parent=original.parent_ref is not None)
@@ -1075,6 +1082,12 @@ def _command_intent(
 ) -> str:
     """Compare equivalent instants while retaining the explicit civil zone and clause."""
     payload = command.model_dump(exclude_none=True, mode="json")
+    if isinstance(proposal, DirectPreference) and proposal.additional:
+        if encoding == "legacy":
+            raise MemoryConflictError
+        payload["additional"] = [
+            change.model_dump(exclude_none=True, mode="json") for change in proposal.additional
+        ]
     payload["changes"] = sorted(payload["changes"], key=lambda x: (x["weekly"], x["dimension"]))
     if encoding == "legacy":
         # Exact pre-transition representation for existing receipts only.
@@ -1171,49 +1184,17 @@ def restorable_erasure(command: MemoryChange) -> bool:
     )
 
 
-async def _apply(
+async def _check_change(
     db: AsyncSession,
     ctx: DanteContext,
+    owner: Owner,
     command: MemoryChange,
     now: datetime,
-    *,
-    restored: UUID | None,
-    restored_format: str | None = None,
-    proposal: ChatApproval | DirectPreference | SeriesPreference | None = None,
-    chat_control: bool = False,
-) -> MemoryResult:
-    if restored is not None and (
-        proposal is not None or chat_control or not restorable_erasure(command)
-    ):
-        raise MemoryConflictError
-    owner = await locked(db, ctx)
+    proposal: ChatApproval | DirectPreference | SeriesPreference | None,
+    chat_control: bool,
+    part: Intake | None,
+) -> tuple[str | None, dict[str, str]]:
     account, person = owner.account_ref, owner.self_person_ref
-    if chat_control and (proposal is not None or command.action not in {"PAUSE", "RESUME"}):
-        raise MemoryConflictError
-    origin = "CHAT" if proposal is not None or chat_control else "SETTINGS"
-    source_ref = (
-        proposal.work
-        if isinstance(proposal, DirectPreference)
-        else proposal.parent
-        if proposal
-        else None
-    )
-    prior = await db.get(Receipt, (account, person, command.request), populate_existing=True)
-    if restored is None and restored_format is not None:
-        raise MemoryConflictError
-    if prior:
-        return _verified_receipt(db, owner, prior, command, proposal, origin, source_ref)
-    encoding, secret = _receipt_key(db, restored_format)
-    digest = _command_intent(
-        account,
-        person,
-        command,
-        proposal,
-        origin,
-        source_ref,
-        encoding=encoding,
-        secret=secret,
-    )
     if command.expected != owner.memory_revision or command.zone != ctx.effective_zone_id:
         raise MemoryConflictError
     # A new weekly choice uses the current calendar. An existing field
@@ -1347,7 +1328,9 @@ async def _apply(
         ):
             raise MemoryConflictError
     if proposal is not None:
-        await _verify_proposal(db, owner, proposal, command, now, ctx.principal.auth_session_ref)
+        await _verify_proposal(
+            db, owner, proposal, command, now, ctx.principal.auth_session_ref, part=part
+        )
     result = None
     if chat_control:
         result = "suspended" if command.action == "PAUSE" else "resumed"
@@ -1374,38 +1357,24 @@ async def _apply(
             result = "corrected" if replaced or command.release else "adopted"
         else:
             raise MemoryConflictError
-    controls = command.control is not None or command.action == "FORGET_ALL"
-    if controls:
-        try:
-            policy = await declarations.load(db, owner)
-        except declarations.InvalidDecisionError as exc:
-            raise MemoryConflictError from exc
-    revision = await _record(
-        db, owner, command.request, digest, command.action, now, result, restored=restored
-    )
-    if controls:
-        try:
-            if command.control:
-                policy = await declarations.change(
-                    db, owner, policy, command.control, revision, now
-                )
-                if command.control.operation in {"UNBLOCK_PERIODS", "ALLOW_PERIODS"}:
-                    policy = policy.model_copy(
-                        update={"periods_since": max(policy.periods_since or now, now)}
-                    )
-            else:
-                await habit_store.forget(db, owner)
-            declarations.store(owner, policy)
-        except declarations.InvalidDecisionError as exc:
-            raise MemoryConflictError from exc
-    if command.action in {"SUMMARIES_ON", "SUMMARIES_OFF"}:
-        if command.action == "SUMMARIES_ON" and owner.memory_paused:
-            raise MemoryConflictError
-        owner.chat_summaries = command.action == "SUMMARIES_ON"
-    if command.action in {"PAUSE", "RESUME"}:
-        owner.memory_paused = command.action == "PAUSE"
-        if owner.memory_paused:
-            await period_choices.retire_checks(db, account)
+    return result, original_zones
+
+
+async def _write_change(
+    db: AsyncSession,
+    owner: Owner,
+    command: MemoryChange,
+    now: datetime,
+    revision: UUID,
+    origin: str,
+    source_ref: UUID | None,
+    original_zones: dict[str, str],
+) -> None:
+    account, person = owner.account_ref, owner.self_person_ref
+    target = command.target
+    scope = [Rule.account_ref == account, Rule.self_person_ref == person]
+    if target:
+        scope.append(targets.column(command.series) == target)
     if not command.series and (
         (command.control and command.control.operation in {"REJECT_PERIODS", "BLOCK_PERIODS"})
         or command.action in {"FORGET", "FORGET_ALL"}
@@ -1428,6 +1397,7 @@ async def _apply(
                 Rule.disposition == "EXCLUDE",
             )
         )
+    supports: list[Support] = []
     for op in command.changes:
         if op.operation in {"REMOVE_OVERRIDE", "RETIRE_BASE", "CANCEL_PENDING"}:
             when = (
@@ -1465,8 +1435,7 @@ async def _apply(
             )
         )
         if source_ref is not None:
-            await db.flush()
-            db.add(
+            supports.append(
                 Support(
                     account_ref=account,
                     self_person_ref=person,
@@ -1477,6 +1446,109 @@ async def _apply(
                     generation=owner.memory_generation,
                 )
             )
+
+    if supports:
+        # All dimensions of one target share the same source. Flush the
+        # fields together before writing their optional explanation links.
+        await db.flush()
+        db.add_all(supports)
+
+
+async def _apply(
+    db: AsyncSession,
+    ctx: DanteContext,
+    command: MemoryChange,
+    now: datetime,
+    *,
+    restored: UUID | None,
+    restored_format: str | None = None,
+    proposal: ChatApproval | DirectPreference | SeriesPreference | None = None,
+    chat_control: bool = False,
+) -> MemoryResult:
+    if restored is not None and (
+        proposal is not None or chat_control or not restorable_erasure(command)
+    ):
+        raise MemoryConflictError
+    owner = await locked(db, ctx)
+    account, person = owner.account_ref, owner.self_person_ref
+    if chat_control and (proposal is not None or command.action not in {"PAUSE", "RESUME"}):
+        raise MemoryConflictError
+    origin = "CHAT" if proposal is not None or chat_control else "SETTINGS"
+    source_ref = (
+        proposal.work
+        if isinstance(proposal, DirectPreference)
+        else proposal.parent
+        if proposal
+        else None
+    )
+    prior = await db.get(Receipt, (account, person, command.request), populate_existing=True)
+    if restored is None and restored_format is not None:
+        raise MemoryConflictError
+    if prior:
+        return _verified_receipt(db, owner, prior, command, proposal, origin, source_ref)
+    encoding, secret = _receipt_key(db, restored_format)
+    digest = _command_intent(
+        account,
+        person,
+        command,
+        proposal,
+        origin,
+        source_ref,
+        encoding=encoding,
+        secret=secret,
+    )
+    commands: tuple[MemoryChange, ...] = (command,)
+    sources: Sequence[Intake | None] = (None,)
+    if isinstance(proposal, DirectPreference) and proposal.additional:
+        commands = (command, *proposal.additional)
+        sources = preference_sources(proposal.turn)
+        if (
+            proposal.proof
+            or len(sources) != len(commands)
+            or len({(c.target, c.series) for c in commands}) != len(commands)
+        ):
+            raise MemoryConflictError
+    # Every target, dimension and source must still be admissible under
+    # the same owner revision. Never publish a prefix or consume a second gesture.
+    checked = [
+        await _check_change(db, ctx, owner, item, now, proposal, chat_control, source)
+        for item, source in zip(commands, sources, strict=True)
+    ]
+    result = "corrected" if any(status == "corrected" for status, _ in checked) else checked[0][0]
+    controls = command.control is not None or command.action == "FORGET_ALL"
+    if controls:
+        try:
+            policy = await declarations.load(db, owner)
+        except declarations.InvalidDecisionError as exc:
+            raise MemoryConflictError from exc
+    revision = await _record(
+        db, owner, command.request, digest, command.action, now, result, restored=restored
+    )
+    if controls:
+        try:
+            if command.control:
+                policy = await declarations.change(
+                    db, owner, policy, command.control, revision, now
+                )
+                if command.control.operation in {"UNBLOCK_PERIODS", "ALLOW_PERIODS"}:
+                    policy = policy.model_copy(
+                        update={"periods_since": max(policy.periods_since or now, now)}
+                    )
+            else:
+                await habit_store.forget(db, owner)
+            declarations.store(owner, policy)
+        except declarations.InvalidDecisionError as exc:
+            raise MemoryConflictError from exc
+    if command.action in {"SUMMARIES_ON", "SUMMARIES_OFF"}:
+        if command.action == "SUMMARIES_ON" and owner.memory_paused:
+            raise MemoryConflictError
+        owner.chat_summaries = command.action == "SUMMARIES_ON"
+    if command.action in {"PAUSE", "RESUME"}:
+        owner.memory_paused = command.action == "PAUSE"
+        if owner.memory_paused:
+            await period_choices.retire_checks(db, account)
+    for item, (_, zones) in zip(commands, checked, strict=True):
+        await _write_change(db, owner, item, now, revision, origin, source_ref, zones)
     await db.flush()
     return MemoryResult(applied=revision, current=revision, replay=False)
 

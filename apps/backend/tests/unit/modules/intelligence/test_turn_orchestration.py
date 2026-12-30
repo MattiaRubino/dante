@@ -969,6 +969,40 @@ def test_alert_prerequisite_is_not_an_independent_read(text: str, locale: str) -
         assert partition(reported, Scope()).graph.parts[0].state is State.INFORMATION_ONLY
 
 
+def test_relative_option_requires_one_anchor_and_one_current_choice() -> None:
+    from dante.modules.chat.course_types import CoursePage, Option
+    from dante.modules.chat.courses import recognize, relative_option
+    from dante.modules.chat.timeline_titles import Entry
+
+    def entry(title: str, start: int, end: int) -> Entry:
+        key = Option(subject=uuid4(), schedule=uuid4(), state_ref=uuid4(), series=None)
+        return Entry(key, title, start, end, False, None, NOW)
+
+    first, last = entry("Workshop", 50, 80), entry("Lesson", 110, 150)
+    page = CoursePage(day=NOW.date(), zone="UTC", revision=1, options=(last.key, first.key))
+    for title, before, after in (
+        ("Intervista", "Quella prima dell\u2019intervista", "Quella dopo l\u2019intervista"),
+        ("Pausa caffè", "Quello prima della pausa caffè", "Quello dopo la pausa caffè"),
+        ("Sound check", "The one before the sound check", "The one after sound check"),
+    ):
+        anchor = entry(title, 80, 110)
+        for query, expected in ((before, first), (after, last)):
+            assert not recognize(query, NOW.date(), linked=False)
+            req = recognize(query, NOW.date(), linked=True)
+            assert req
+            for order in permutations((anchor, first, last)):
+                assert relative_option(req, page, list(order)) == expected
+            for invalid in (
+                [first, last],
+                [first, last, anchor, entry(title, 200, 215)],
+                [anchor, first],
+                [first, last, entry(title, 75, 120)],
+                [first, last, entry(title, 1, 40)],
+                [first, last, entry("Unrelated", 80, 110)],
+            ):
+                assert relative_option(req, page, invalid) is None
+
+
 def test_course_day_selection_is_independent_of_position_and_weekday() -> None:
     from dante.modules.chat.courses import recognize
 
@@ -1325,3 +1359,28 @@ def test_invalid_publication_keeps_last_rule_revision_without_reviving_authority
             maximum=limit,
         )
     assert book.active is live
+
+
+@pytest.mark.parametrize(
+    ("language", "prompt"),
+    [
+        (
+            "it",
+            "Domani mi servirebbe un'ora e mezza libera tra le tre e le quattro del pomeriggio.",
+        ),
+        ("en", "Tomorrow I'd need forty free minutes between three and five."),
+        ("it", "Quando faccio ceramica, mi trovo meglio la sera, per tre quarti d'ora"),
+        ("en", "Morning works better for me. I can spend 40 minutes on rowing."),
+    ],
+)
+def test_unresolved_personal_language_stays_local_without_authority(
+    language: str, prompt: str
+) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    turn = make(prompt, language)
+    assert restricted(turn)
+    assert build(turn) is None
+    assert not restricted(make("Mi serve un libro", "it"))
+    assert not restricted(make("I need a recipe", "en"))
+    assert not restricted(make("I work better with a sketch", "en"))

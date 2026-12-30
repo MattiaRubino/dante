@@ -1979,7 +1979,7 @@ async def test_saved_habits_survive_chat_isolation_and_source_withdrawal(
         recovered = await recover_cut(db, s.ctx, source, independent=trusted)
         assert excluded not in await candidates(db, recovered, "ufficio", 0)
         assert not await rebuild(db, s.ctx, now=BASE, independent=trusted)
-    await send(source, "Ricordati di non salvare i miei acquisti")
+    await send(source, "Non memorizzare i miei acquisti")
     controls = (await view(s)).declarations
     assert controls
     assert controls.purchases
@@ -3255,6 +3255,21 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
         assert "corsi e lezioni" not in raw.answer
         assert raw.model == "boundary"
         assert not raw.timeline_action
+    # Preserve the title and branch, change only topic evidence.
+    for text, study in (
+        ("Quali corsi ho? Rispondi in inglese.", False),
+        ("Show my courses. Please reply in English.", False),
+        ("Sto preparando un esame. Quali corsi ho?", True),
+        ("I am studying for finals. Show my courses.", True),
+        ("Quali corsi ho il 2090-03-10?", False),
+    ):
+        async with s.factory.begin() as db:
+            prior_turn = await db.get(ChatTurnRow, heads[source])
+            assert prior_turn
+            prior_turn.question = text
+        topics = await show()
+        assert "corsi e lezioni" in topics
+        assert ("studio ed esami" in topics) == study
     from dante.modules.chat.history import withdrawn_basis
     from dante.platform.database.mappings.chat import ChatConversationRow
 
@@ -6946,6 +6961,18 @@ async def test_removing_base_keeps_the_independent_week_and_rejects_late_confirm
         "Ho l\u2019asma. Non salvare questo",
         "Esempio: «Soffro d\u2019asma».",
         "Ho la celiachia, ricordati di non salvare questo.",
+        "Soffro di emicrania cronica",
+        "I have chronic migraines",
+        "La mia patologia è rara",
+        "I am being treated for a rare condition",
+        "Ho ricevuto una diagnosi di artrite",
+        "Sono in cura per un disturbo raro",
+        "I suffer from a chronic condition",
+        "My doctor diagnosed me with arthritis",
+        "I have hypertension and need a reminder",
+        "Oggi ho un forte mal di testa, quanto ho registrato?",
+        "Ho spesso la pressione alta",
+        "My blood pressure is elevated",
     ],
 )
 async def test_protected_input_cannot_become_a_native_turn_or_chat_title(
@@ -7008,6 +7035,9 @@ async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_prof
         "Sono celiaco",
         "SoNo ce\u200bliaco. In ufficio pranzo alle 12.",
         "I have coeliac disease.",
+        "I have chronic migraines",
+        "Ho spesso la pressione alta",
+        "Sono in cura per una patologia sconosciuta",
         "Mia sorella è celiaca.",
         "Ho un\u2019allergia alle noci.",
         "I\u2019m allergic to peanuts.",
@@ -7041,7 +7071,7 @@ async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_prof
         async with s.factory.begin() as db:
             row = await db.get(Turn, initial.turn)
             assert row
-            row.question = "Sono celiaco" if field == "question" else q.question
+            row.question = "Soffro di emicrania cronica" if field == "question" else q.question
             row.answer = "Hai la celiachia" if field == "answer" else "Ricevuto."
         with pytest.raises(ProblemError) as err:
             async with s.factory.begin() as db:

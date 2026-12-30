@@ -2,7 +2,7 @@
 
 import re
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -18,13 +18,25 @@ from dante.modules.memory.admission import read_scope
 from dante.modules.temporal import personal_plan
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+from dante.platform.titles import title_key
 
 from . import preferences, presentation
 from .contracts import ChatSend, problem
 from .course_types import CoursePage, Review
 from .timeline_titles import COURSE_LABEL, Entry, IncompleteError, entries_for_day
 
-_SHIFT = {"turno del pomeriggio", "turno pomeridiano", "afternoon shift"}
+_RELATIVE = re.compile(
+    r"(?:(?:quell[oa]|l'opzione|la proposta) (dopo|prima di|prima)"
+    r"|(?:the )?(?:one|option) (after|before)) (.{1,256})"
+)
+_ARTICLE = re.compile(r"^(?:(?:il|lo|la|i|gli|le|the) |l')")
+_BEFORE = re.compile(r"^(?:del |dello |della |dei |degli |delle |dell')")
+
+
+def _reference_keys(phrase: str, *, contracted: bool) -> frozenset[str]:
+    # Preserve both readings when the article might belong to the title.
+    bare = (_BEFORE if contracted else _ARTICLE).sub("", phrase, count=1)
+    return frozenset(title_key(key) for key in (phrase, bare) if key)
 
 
 _IT_DAYS = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
@@ -42,7 +54,7 @@ _CHOICE = re.compile(
 
 @dataclass(frozen=True)
 class Request:
-    kind: Literal["list", "compare", "choose", "after", "duration"]
+    kind: Literal["list", "compare", "choose", "before", "after", "duration"]
     day: date | None = None
     reverse: bool = False
     position: int = 0
@@ -50,6 +62,7 @@ class Request:
     minutes: int = 0
     prices: tuple[Decimal, Decimal] | None = None
     allow_preferences: bool = True
+    anchors: frozenset[str] = field(default=frozenset(), repr=False)
 
 
 def recognize(question: str, today: date, *, linked: bool) -> Request | None:
@@ -106,21 +119,49 @@ def recognize(question: str, today: date, *, linked: bool) -> Request | None:
             position=1 + int(choose[1].startswith("second")),
             weekday=_WEEKDAY.get(choose[2]),
         )
-    if linked and value in {
-        "quella dopo il turno del pomeriggio",
-        "quello dopo il turno del pomeriggio",
-        "the one after the afternoon shift",
-    }:
-        return Request("after")
     if linked and (minutes := one_off_minutes(question)) is not None:
         return Request("duration", minutes=minutes)
+    if linked and _single_line(question) and (relative := _RELATIVE.fullmatch(value)):
+        direction = relative[1] or relative[2]
+        return Request(
+            "before" if direction in {"prima", "prima di", "before"} else "after",
+            anchors=_reference_keys(relative[3], contracted=direction == "prima"),
+            allow_preferences=allow_preferences,
+        )
     return None
 
 
-async def _entries(db: AsyncSession, ctx: DanteContext, day: date) -> list[Entry]:
+def _single_line(text: str) -> bool:
+    return not any(c in text for c in "\r\n;")
+
+
+def _anchor(title: str, keys: frozenset[str]) -> bool:
+    return bool(keys) and title_key(" ".join(title.replace("\u2019", "'").split())) in keys
+
+
+async def _entries(
+    db: AsyncSession, ctx: DanteContext, day: date, anchors: frozenset[str] = frozenset()
+) -> list[Entry]:
     return await entries_for_day(
-        db, ctx, day, lambda title: bool(COURSE_LABEL.search(title)) or title.casefold() in _SHIFT
+        db, ctx, day, lambda title: bool(COURSE_LABEL.search(title)) or _anchor(title, anchors)
     )
+
+
+def relative_option(req: Request, page: CoursePage, entries: list[Entry]) -> Entry | None:
+    anchors = [e for e in entries if _anchor(e.title, req.anchors)]
+    if len(anchors) != 1 or req.kind not in {"after", "before"}:
+        return None
+    options = [e for e in entries if e.key in page.options]
+    if len(options) != len(page.options) or {e.key for e in options} != set(page.options):
+        return None
+    anchor = anchors[0]
+    matches = [
+        e
+        for e in options
+        if e.key != anchor.key
+        and (e.start >= anchor.end if req.kind == "after" else e.end <= anchor.start)
+    ]
+    return matches[0] if len(matches) == 1 else None
 
 
 async def _page(db: AsyncSession, c: Conversation, q: ChatSend, zone: str) -> Turn | date | None:
@@ -373,7 +414,7 @@ async def answer(
         if page.zone != zone or page.revision > c.revision:
             return clarify
         day = page.day
-        entries = await _entries(db, ctx, day)
+        entries = await _entries(db, ctx, day, req.anchors)
         if req.kind == "compare":
             if set(page.options) != {e.key for e in entries if COURSE_LABEL.search(e.title)}:
                 return withdrawn
@@ -403,17 +444,11 @@ async def answer(
                 by_key = {e.key: e for e in entries}
                 entries = [by_key[k] for k in page.options]
             return await _show(db, ctx, day, entries, revision, req, it, now)
-        if req.kind == "after":
-            shifts = [e for e in entries if e.title.casefold() in _SHIFT]
-            if len(shifts) != 1 or not set(page.options).issubset({e.key for e in entries}):
+        if req.kind in {"after", "before"}:
+            match = relative_option(req, page, entries)
+            if not match:
                 return clarify
-            matches = [e for e in entries if e.key in page.options and e.start >= shifts[0].end]
-            if len(matches) != 1:
-                return (
-                    "Quale lezione e quale orario del turno intendi?"
-                    if it
-                    else "Which lesson and shift time do you mean?"
-                ), None
+            picked = match
         else:
             index = None
             if surface:
@@ -435,7 +470,7 @@ async def answer(
             matches = [e for e in entries if e.key == original]
             if len(matches) != 1:
                 return withdrawn
-        picked = matches[0]
+            picked = matches[0]
         if req.weekday is not None and day.weekday() != req.weekday:
             weekday = (_IT_DAYS if it else _EN_DAYS)[req.weekday]
             if day.weekday() > req.weekday:

@@ -34,6 +34,11 @@ class Request:
     preference: PreferenceSplit | None = None
 
 
+_PURCHASE_VETO = re.compile(
+    r"(?:(?:ricordati di |per favore,? )?non (?:salvare|memorizzare|conservare|ricordare|registrare)"
+    r"(?: in memoria)? i miei acquisti"
+    r"|(?:please,? )?(?:don't|do not) (?:save|store|remember|record|keep) my purchases(?: in memory)?)"
+)
 _VETO = r"(?:non (?:salvare|memorizzare) questo|do not save this|don't (?:save|remember) this)"
 _RETRACT = re.compile(rf"(?:(?:anzi|actually)[, ]+)?{_VETO}")
 _EXCLUDE = re.compile(rf"(?:^|[.,;:!] *| (?:e|ma|and|but) ){_VETO}(?=$|[.,;:!]| (?:e|and) )")
@@ -50,12 +55,7 @@ def requires_local_handling(intake: Intake) -> bool:
 
 def recognize(question: str, *, has_parent: bool = False) -> Request | None:
     value = normalized(question)
-    if "?" not in question and value in {
-        "ricordati di non salvare i miei acquisti",
-        "non salvare i miei acquisti",
-        "don't remember my purchases",
-        "do not save my purchases",
-    }:
+    if "?" not in question and _PURCHASE_VETO.fullmatch(value):
         return Request("block_purchase")
     if (
         "?" not in question

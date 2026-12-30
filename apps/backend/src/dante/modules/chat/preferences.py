@@ -22,9 +22,11 @@ from dante.modules.memory.admission import (
     activity_name,
     declaration,
     direct,
+    independent_declarations,
     normalized,
     paired,
     period_revision,
+    preference_sources,
     referenced_choice,
     series_name,
     starts_on,
@@ -97,6 +99,7 @@ class Reply:
     revision: UUID | None = None
     inference: UUID | None = None
     declaration: MemoryChange | None = None
+    additional: tuple[MemoryChange, ...] = ()
     clarify_series: bool = False
     ask_minutes: bool = False
     preference_proof: PreferenceProof | None = None
@@ -148,7 +151,11 @@ def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
         parent and parent.answer in bands.QUESTION and bands.parse(parent.question)
     ):
         return Operation.PREFERENCE
-    if period_revision(q.question) or referenced_choice(q.question):
+    if (
+        period_revision(q.question)
+        or referenced_choice(q.question)
+        or independent_declarations(q.question)
+    ):
         return Operation.PREFERENCE
     choice = declaration(q.question)
     if choice:
@@ -174,6 +181,64 @@ async def preference(
     owner: Owner,
     basis: CommandBasis,
     intake: Intake,
+) -> Reply | None:
+    it = q.language == "it"
+
+    def say(italian: str, english: str) -> Reply:
+        return Reply(italian if it else english)
+
+    if independent_declarations(q.question):
+        if (
+            q.parent != q.head
+            or q.quote
+            or q.source
+            or q.excerpt
+            or q.presentation_ref
+            or q.question != intake.text
+            or basis.operation is not Operation.PREFERENCE
+            or not (parts := preference_sources(intake))
+        ):
+            return say("Non ho effettuato modifiche.", "No changes made.")
+        labels: list[str] = []
+        commands: list[MemoryChange] = []
+        for source in parts:
+            # Independent SET declarations only. Never invoke a control/confirmation
+            # or interpret a partial answer with a different parent.
+            item = await _single_preference(
+                db,
+                ctx,
+                q.model_copy(update={"question": source.text}),
+                None,
+                now,
+                owner,
+                basis,
+                source,
+                in_group=True,
+            )
+            if not item or not item.declaration or item.additional:
+                if item and not item.revision and not item.clarify_series and not item.ask_minutes:
+                    return item
+                return say("Non ho effettuato modifiche.", "No changes made.")
+            commands.append(item.declaration)
+            labels.append(item.text)
+        if len({(c.target, c.series) for c in commands}) != len(commands):
+            return say("Non ho effettuato modifiche.", "No changes made.")
+        return Reply("\n\n".join(labels), declaration=commands[0], additional=tuple(commands[1:]))
+
+    return await _single_preference(db, ctx, q, parent, now, owner, basis, intake, in_group=False)
+
+
+async def _single_preference(
+    db: AsyncSession,
+    ctx: DanteContext,
+    q: ChatSend,
+    parent: Turn | None,
+    now: datetime,
+    owner: Owner,
+    basis: CommandBasis,
+    intake: Intake,
+    *,
+    in_group: bool,
 ) -> Reply | None:
     text = normalized(q.question)
     it = q.language == "it"
@@ -204,6 +269,19 @@ async def preference(
         original.question if original else q.question,
         preceding,
     )
+    if in_group and (
+        not choice
+        or choice.cancel
+        or action
+        or target
+        or deciding
+        or revision
+        or relative
+        or (instruction and instruction.operation != "prefer")
+    ):
+        # A group can return candidate fields only. Even a future overlap
+        # with an imperative grammar must never call a write handler here.
+        return say("Non ho effettuato modifiche.", "No changes made.")
     if not (choice or action or target or deciding or revision or instruction):
         if re.match(
             r"^(?:ricorda(?:ti)? |remember |(?:per|for) .{1,160} (?:preferisco|i prefer|i always prefer|la mia preferenza è|my preference is) )",
@@ -407,7 +485,7 @@ async def preference(
                 )
             else:
                 prior = layers(active, now, now).get((False, "period"))
-                if prior and prior.period == instruction.band:
+                if not in_group and prior and prior.period == instruction.band:
                     return Reply(label)
                 if prior:
                     label += (" · sostituisce " if it else " · replaces ") + _details(prior, it)
@@ -620,7 +698,7 @@ async def preference(
                     else "Cancel only this scheduled change?"
                 )
                 return Reply(label + "\n\n" + prompt, ref, owner.memory_revision)
-            if all(
+            if not in_group and all(
                 (field := current.get((change.weekly, change.dimension))) is not None
                 and (not scheduled or field.since_at == scheduled)
                 and field.disposition == change.operation

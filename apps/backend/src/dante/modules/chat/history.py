@@ -239,6 +239,29 @@ async def tip_for(db: AsyncSession, chat: UUID, branch: UUID) -> UUID:
     return tip
 
 
+# Never trust a cursor as a new root. Follow this tip until membership
+# is proven. From that point walk only the requested number of ancestors.
+_PAGE_QUERY = """
+    WITH RECURSIVE chain AS (
+        SELECT turn_ref,parent_ref,0 AS depth,
+            CASE WHEN CAST(:cursor AS uuid) IS NULL THEN CAST(:count AS integer) - 1
+                 WHEN turn_ref=:cursor THEN CASE WHEN :forward THEN 0 ELSE :count END
+            END AS remaining
+        FROM dante.chat_turn WHERE chat_ref=:chat AND turn_ref=:tip
+        UNION ALL
+        SELECT t.turn_ref,t.parent_ref,chain.depth+1,
+            CASE WHEN t.turn_ref=:cursor THEN CASE WHEN :forward THEN 0 ELSE :count END
+                 ELSE chain.remaining-1 END
+        FROM dante.chat_turn t JOIN chain ON t.turn_ref=chain.parent_ref
+        WHERE t.chat_ref=:chat AND (chain.remaining IS NULL OR chain.remaining>0)
+    )
+    SELECT turn_ref FROM chain WHERE CAST(:cursor AS uuid) IS NULL OR
+        (CASE WHEN :forward THEN -depth ELSE depth END) >
+        (SELECT CASE WHEN :forward THEN -depth ELSE depth END FROM chain WHERE turn_ref=:cursor)
+    ORDER BY CASE WHEN :forward THEN -depth ELSE depth END LIMIT :count
+"""
+
+
 async def path(
     db: AsyncSession,
     chat: UUID,
@@ -250,18 +273,7 @@ async def path(
     # Only IDs pass through recursive work tables. No off-branch prompt or answer leaves SQL.
     ids = list(
         await db.scalars(
-            text("""
-    WITH RECURSIVE chain AS (
-        SELECT turn_ref,parent_ref,0 AS depth FROM dante.chat_turn WHERE chat_ref=:chat AND turn_ref=:tip
-        UNION ALL
-        SELECT t.turn_ref,t.parent_ref,depth+1 FROM dante.chat_turn t JOIN chain ON t.turn_ref=chain.parent_ref
-        WHERE t.chat_ref=:chat AND (CAST(:cursor AS uuid) IS NOT NULL OR depth+1 < :count)
-    )
-    SELECT turn_ref FROM chain WHERE CAST(:cursor AS uuid) IS NULL OR
-        (CASE WHEN :forward THEN -depth ELSE depth END) >
-        (SELECT CASE WHEN :forward THEN -depth ELSE depth END FROM chain WHERE turn_ref=:cursor)
-    ORDER BY CASE WHEN :forward THEN -depth ELSE depth END LIMIT :count
-    """),
+            text(_PAGE_QUERY),
             {"chat": chat, "tip": tip, "cursor": cursor, "forward": forward, "count": limit},
         )
     )

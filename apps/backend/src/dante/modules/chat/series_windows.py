@@ -12,6 +12,7 @@ from dante.modules.temporal.occurrence import (
     CalendarCoordinate,
     OccurrenceApplication,
     RecurrenceHistoryEntry,
+    counted_calendar_preview,
     evaluate_recurrence_history,
 )
 from dante.modules.temporal.personal_plan import ProtectedPlanError
@@ -87,8 +88,13 @@ def preview(spec: CalendarRecurrence, now: datetime, zone: str) -> tuple[Window,
     start = spec.effective_from
     windows: list[Window] = []
     total = 0
-    # Count rules restart at the origin per checkpoint. Include the native
-    # evaluator's two days of lookaround on either side in the work budget.
+    # Each committed checkpoint still revalidates the full prefix. Retain
+    # its cumulative work limit, but avoid recomputing rank during preview.
+    projected = (
+        counted_calendar_preview(spec)
+        if count and spec.clock_basis_code == "named_zone" and spec.zone_id == zone
+        else ()
+    )
     scanned = 0
     while scanned < MAX_SERIES_SCAN_DAYS:
         if start.year >= 9999:
@@ -101,15 +107,22 @@ def preview(spec: CalendarRecurrence, now: datetime, zone: str) -> tuple[Window,
         scanned += (end - (spec.effective_from if count else start)).days + 4
         if scanned > MAX_SERIES_SCAN_DAYS:
             break
-        candidates = evaluate_recurrence_history(
-            history, start_date=start, end_date_exclusive=end, effective_zone_id=zone
-        )
-        coords = tuple(
-            item.coordinate
-            for item in candidates
-            if isinstance(item.coordinate, CalendarCoordinate)
-        )
-        require(len(coords) == len(candidates) and len(set(coords)) == len(coords))
+        if projected:
+            last = total
+            while last < len(projected) and projected[last].generated_date < end:
+                last += 1
+            coords = projected[total:last]
+        else:
+            candidates = evaluate_recurrence_history(
+                history, start_date=start, end_date_exclusive=end, effective_zone_id=zone
+            )
+            coords = tuple(
+                item.coordinate
+                for item in candidates
+                if isinstance(item.coordinate, CalendarCoordinate)
+            )
+            require(len(coords) == len(candidates))
+        require(len(set(coords)) == len(coords))
         if any(c.resolved_at is None or c.resolved_at <= now for c in coords):
             raise RefusalError(
                 "Posso intervenire solo su impegni futuri.", "Only future entries are supported."

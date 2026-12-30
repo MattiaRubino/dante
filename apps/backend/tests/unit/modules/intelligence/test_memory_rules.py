@@ -2428,6 +2428,18 @@ def test_duration_rechecks_the_producer_at_consumption_and_after_iteration(stage
         "Please do not store my next message.",
         "Don\u2019t save what I\u2019m going to say next!",
         "Do not record what I will write next",
+        "Tieni fuori dalla memoria il prossimo messaggio",
+        "Non mettere in memoria il mio prossimo messaggio",
+        "Il mio prossimo messaggio non salvarlo",
+        "Evita di memorizzare il prossimo messaggio",
+        "Per favore, non ricordarti del mio prossimo messaggio",
+        "Quello che ti scrivo adesso non salvarlo",
+        "Please leave my next message out of memory",
+        "Keep my next message out of memory",
+        "Skip saving my next message",
+        "For my next message, do not store it in memory",
+        "Do not put the next message in memory",
+        "Please exclude my next message from memory",
     ],
 )
 def test_prospective_memory_limit_requires_a_standalone_direct_instruction(command: str) -> None:
@@ -3360,3 +3372,96 @@ def test_multiline_personal_groups_after_a_correction_preserve_positions(
     assert not habits.combined(
         text.replace(following, "if possible" if english else "se possibile")
     )
+
+
+def test_purchase_veto_preserves_topic_directness_and_scope() -> None:
+    from dante.modules.chat.personal import recognize
+
+    for command in (
+        "Non salvare i miei acquisti",
+        "Per favore, non memorizzare i miei acquisti",
+        "Don't store my purchases in memory",
+        "Do not remember my purchases",
+    ):
+        control = recognize(command)
+        assert control
+        assert control.kind == "block_purchase"
+        for other in (
+            f"«{command}»",
+            command + "?",
+            command + " if possible",
+            "Non salvare i miei viaggi",
+            "Do not remember my trips",
+        ):
+            result = recognize(other)
+            assert not result or result.kind != "block_purchase"
+
+
+@pytest.mark.parametrize("it", [True, False])
+def test_preference_sources_prove_independent_claims_and_keep_exceptions_local(it: bool) -> None:
+    from dante.modules.memory.admission import preference_sources
+
+    subjects = (
+        ("Cartografia", "Scherma", "Vela", "Teatro", "Musica", "Legatoria")
+        if it
+        else ("Maps", "Fencing", "Sailing", "Theatre", "Music", "Binding")
+    )
+
+    def phrase(name: str, minutes: int) -> str:
+        return (
+            f"Per {name} preferisco {minutes} minuti la sera"
+            if it
+            else f"For {name} I prefer {minutes} minutes in the evening"
+        )
+
+    def claims(value: str) -> tuple[Intake, ...]:
+        return preference_sources(replace(source(value), locale="it" if it else "en"))
+
+    for left in subjects:
+        for right in subjects:
+            if left == right:
+                continue
+            first, second = phrase(left, 45), phrase(right, 30)
+            for separator in (". ", "; ", "\n", ", ", " e " if it else " and "):
+                got = claims(first + separator + second)
+                assert [part.text for part in got] == [first, second]
+                assert all(ActivityClaim.from_source(x) for x in got)
+    a, b = phrase(subjects[0], 45), phrase(subjects[1], 30)
+    exception = (
+        "Questa settimana però preferisco la mattina" if it else "This week I prefer mornings"
+    )
+    extra = a + ". " + exception
+    parts = claims(extra + ". " + b)
+    assert [s.text for s in parts] == [extra, b]
+    assert not preference_sources(source(a + ". " + b, external=True))
+    for other in (
+        f"«{b}»",
+        b + "?",
+        "Non salvare questo",
+        "Do not remember this",
+        "If possible, " + b,
+    ):
+        assert not claims(a + ". " + other)
+
+
+def test_health_boundary_handles_open_clinical_objects_without_claiming_ordinary_messages() -> None:
+    from dante.modules.chat.protected_content import excluded
+
+    for subject in ("X-17", "una patologia rara", "condition number twenty"):
+        for stem in (
+            "Sono in cura per",
+            "Soffro di",
+            "Mi hanno diagnosticato",
+            "I am being treated for",
+            "I suffer from",
+        ):
+            assert excluded(f"«{stem} {subject}». Agenda domani?")
+    for plain in (
+        "Ho un corso di cucina",
+        "I have a meeting",
+        "I have chronic scheduling conflicts",
+        "Oggi ho un colloquio",
+        "What is a migraine?",
+        "Quando si studia la pressione atmosferica?",
+    ):
+        assert not excluded(plain)

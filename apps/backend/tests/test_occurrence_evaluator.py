@@ -69,6 +69,45 @@ def _daily(*, effective_from: date, wall_time: time | None = None) -> CalendarRe
     )
 
 
+@pytest.mark.parametrize(
+    "zone", ["Europe/Rome", "America/New_York", "Australia/Lord_Howe", "Asia/Kathmandu"]
+)
+@pytest.mark.parametrize("weekday", [False, True])
+def test_counted_calendar_projection_matches_native_checkpoints(zone: str, weekday: bool) -> None:
+    from dante.modules.temporal.occurrence import counted_calendar_preview
+
+    start = date(2026, 1, 4)
+    spec = replace(
+        _daily(effective_from=start, wall_time=time(2, 30)),
+        clock_basis_code="named_zone",
+        zone_id=zone,
+        range_kind="expected_count",
+        expected_occurrence_count=150,
+        pattern_code="weekly_weekdays" if weekday else "daily",
+        weekdays=(7,) if weekday else (),
+        nonexistent_local_time_policy="skip_civil_candidate",
+        ambiguous_local_time_policy="earlier",
+    )
+    projected = counted_calendar_preview(spec)
+    assert len(projected) == 150
+    expected: list[OccurrenceCoordinate] = []
+    while start <= projected[-1].generated_date:
+        end = start + timedelta(days=62)
+        expected.extend(
+            item.coordinate
+            for item in evaluate_recurrence_history(
+                (_history(_OLD, spec, 1),),
+                start_date=start,
+                end_date_exclusive=end,
+                effective_zone_id=zone,
+            )
+        )
+        start = end
+    assert tuple(expected) == projected
+    with pytest.raises(OccurrenceInputError):
+        counted_calendar_preview(_daily(effective_from=start))
+
+
 def test_open_allowance_stops_after_730_and_resumes_after_one_renewal() -> None:
     history = (_history(_OLD, _daily(effective_from=date(2026, 1, 1)), 1),)
     boundary = date(2026, 1, 1).toordinal() + 729

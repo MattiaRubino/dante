@@ -22,6 +22,40 @@ _NOUN = (
     r"celiachia|diabete|asma|epilessia|sclerosi multipla|morbo di|depressione|hiv|"
     r"allergi[ae]|intolleranz[ae]"
 )
+# A clinical predicate provides its own evidence even when its object
+# has no entry in our domain vocabulary. Keep generic possession separate:
+# "I have a meeting" and "ho un corso" carry no health signal.
+_CLINICAL_CONTEXT = re.compile(
+    r"\b(?:"
+    r"(?:soffr[oi]|soffre|soffriamo|soffrono) (?:di |d'|del(?:la|le|lo)? |dell')"
+    r"|(?:sono|sei|siamo|è|era|ero) (?:attualmente )?in (?:cura|terapia|trattamento)"
+    r"|(?:mi|gli|le) (?:hanno |ha )?(?:diagnosticat[oa]|prescritt[oa])"
+    r"|(?:ho|ha|hai|avevo) (?:ricevuto )?(?:una |la )?(?:diagnosi|prescrizione medica)"
+    r"|(?:mia|sua|tua) (?:patologia|malattia|terapia|pressione (?:arteriosa|sanguigna)|"
+    r"cartella clinica|condizione medica|storia clinica)"
+    r"|(?:i|we|she|he|they|you) (?:suffer|suffers|suffered) from "
+    r"|(?:am|is|are|was|were|i'm|he's|she's|i've been) (?:being treated for|in treatment for|"
+    r"under medical treatment|on medication|in therapy for)"
+    r"|diagnosed (?:me|us|him|her|them) with "
+    r"|(?:my|his|her|your) (?:blood pressure|blood sugar|medical condition|symptoms|"
+    r"diagnosis|prescription medication|treatment plan|medical history)"
+    r")\b"
+)
+_SYMPTOM = re.compile(
+    r"\b(?:"
+    r"(?:ho|ha|hai|hanno|avevo|aveva|abbiamo|accuso|avverto|mi è stata diagnosticata) "
+    r"(?:(?:spesso|ancora|sempre|anche|il|la|le|lo|un|una|fort[ei]|cronic[oaie]|"
+    r"ricorrent[ei]|acut[oaie]|grave|lieve|dei|delle) |(?:l|un)' ?){0,5}"
+    r"(?:emicrani[ae]|cefale[ae]|mal di (?:testa|schiena|stomaco|gola)|febbre|"
+    r"pressione (?:alta|bassa)|ipertensione|ipotensione|artrite|anemia|ansia|insonnia|"
+    r"depressione|nausea|vertigini|dolor[ei] (?:al|alla|alle|a)|" + _NOUN + r")"
+    r"|(?:i have|i've got|i had|i get|she has|he has|you have|we have|i experience) "
+    r"(?:(?:a|an|the|chronic|severe|acute|recurring|frequent|persistent|mild|recurrent) ){0,4}"
+    r"(?:migraines?|headaches?|back pain|chest pain|fever|high blood pressure|"
+    r"low blood pressure|hypertension|hypotension|arthritis|anemia|anaemia|anxiety|insomnia|"
+    r"nausea|dizziness|asthma|diabetes|allergies|epilepsy|medical condition)"
+    r")\b"
+)
 _DISCLOSURE = re.compile(
     r"\b(?:"
     r"(?:sono|sei|siamo|[èé]|ero|era|sarei|fossi|fosse|sia|essere|"
@@ -47,7 +81,10 @@ def normalized(value: str) -> str:
 
 
 def excluded(value: str | None) -> bool:
-    return bool(value and _DISCLOSURE.search(normalized(value)))
+    if not value:
+        return False
+    text = normalized(value)
+    return any(rule.search(text) for rule in (_DISCLOSURE, _CLINICAL_CONTEXT, _SYMPTOM))
 
 
 def excluded_context(text: str, history: tuple[ConversationExchange, ...]) -> bool:

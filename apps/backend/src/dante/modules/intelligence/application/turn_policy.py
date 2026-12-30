@@ -808,15 +808,32 @@ def instance_request(turn: Intake) -> InstanceRequest | None:
     )
 
 
+# Match the act and its exact prospective scope independently. Do not apply
+# these to quoted spans, conditionals, a topic or the whole conversation.
+_NEXT_IT = (
+    r"(?:il (?:mio )?(?:prossimo messaggio|messaggio successivo)"
+    r"|(?:tutto )?(?:quello|ciò|quel) che (?:sto per (?:dirti|dire|scrivere|scriverti|raccontarti)"
+    r"|ti (?:dirò|scriverò|racconterò|scrivo adesso|scrivo ora)))"
+)
+_NEXT_EN = (
+    r"(?:(?:my|the) next message|what (?:i(?: am|'m) (?:about|going) to |i(?: will|'ll) )"
+    r"(?:tell you|say|write|send)(?: next)?)"
+)
+_RETAIN_IT = r"(?:salva|memorizza|ricorda|registra|conserva)"
+_RETAIN_EN = r"(?:save|store|remember|record|keep)"
 _NEXT_MESSAGE = re.compile(
     r"(?:(?:per favore|per piacere|please),? )?"
-    r"(?:non (?:salvare|memorizzare|ricordare|registrare|conservare|tenere a mente)"
-    r"(?: in memoria)? (?:il (?:mio )?(?:prossimo messaggio|messaggio successivo)"
-    r"|(?:tutto )?(?:quello|ciò|quel) che (?:sto per (?:dirti|dire|scrivere|scriverti|raccontarti)"
-    r"|ti (?:dirò|scriverò|racconterò)))"
-    r"|(?:do not|don't) (?:save|store|remember|record|keep) (?:"
-    r"(?:my|the) next message|what (?:i(?: am|'m) (?:about|going) to |i(?: will|'ll) )"
-    r"(?:tell you|say|write|send)(?: next)?)(?: in memory)?)"
+    rf"(?:(?:non|evita di) (?:{_RETAIN_IT}re(?: in memoria)?|tenere a mente|mettere in memoria) {_NEXT_IT}"
+    rf"|non ricordarti d(?:el|i) (?:mio )?(?:prossimo messaggio|messaggio successivo)"
+    rf"|(?:tieni|lascia) fuori dalla memoria {_NEXT_IT}"
+    rf"|(?:tieni|lascia) {_NEXT_IT} fuori dalla memoria"
+    rf"|escludi {_NEXT_IT} dalla memoria"
+    rf"|{_NEXT_IT},? non {_RETAIN_IT}rlo(?: in memoria)?"
+    rf"|(?:do not|don't) (?:{_RETAIN_EN} {_NEXT_EN}(?: in memory)?|put {_NEXT_EN} in memory)"
+    rf"|(?:keep|leave) {_NEXT_EN} out of memory"
+    rf"|exclude {_NEXT_EN} from memory"
+    rf"|(?:skip|avoid) (?:saving|storing|remembering|recording|keeping) {_NEXT_EN}(?: in memory)?"
+    rf"|for {_NEXT_EN},? (?:do not|don't) {_RETAIN_EN} it(?: in memory)?)"
     r"(?:,? (?:per favore|per piacere|please))?[.!]?"
 )
 

@@ -119,7 +119,8 @@ SPOKEN_REQUEST = (
 # inventory of day, window, request and duration is still required for P2.
 _INDIRECT = re.compile(
     r"\b(?:avrei|avremmo|quando (?:posso|potrei|potremmo)|c['\u2019]è (?:modo|tempo|spazio)|"
-    r"any chance|would i have|could i|could we|is it possible)\b",
+    r"mi serv(?:e|ono|irebbe|irebbero)|ho bisogno di|mi occorr(?:e|ono|erebbe|erebbero)|"
+    r"i(?: would|['\u2019]d)? need|any chance|would i have|could i|could we|is it possible)\b",
     re.I,
 )
 _FIT = re.compile(

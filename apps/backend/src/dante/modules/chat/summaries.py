@@ -36,7 +36,7 @@ _TOPICS = (
         "scheduling",
     ),
     (
-        r"\m(studio|studiare|esam[ei]|inglese|study|exams?|english)\M",
+        r"\m(studio|studiare|esam[ei]|study|studying|exams?)\M",
         "studio ed esami",
         "study and exams",
     ),

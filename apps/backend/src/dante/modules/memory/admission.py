@@ -13,7 +13,7 @@ from dante.modules.intelligence.application import preference_parts
 from dante.modules.intelligence.application.change_intent import Change, changes
 from dante.modules.intelligence.application.interpretation_routes import Verified
 from dante.modules.intelligence.application.timeline_intent import Request, parse, qualified
-from dante.modules.intelligence.application.turn_graph import Intake, accepted_at
+from dante.modules.intelligence.application.turn_graph import Intake, accepted_at, prepare
 from dante.platform.time import local_day_utc_bounds
 
 from .claims import (
@@ -790,6 +790,7 @@ class DirectPreference:
     turn: Intake
     work: UUID
     proof: Verified | None = None
+    additional: tuple[MemoryChange, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -835,3 +836,54 @@ class ActivityClaim:
             and len(command.changes) == len(self.fields)
             and all(value in command.changes for value in self.fields)
         )
+
+
+_CLAUSE_BOUNDARY = re.compile(r"[.;]\s+|\n+|(?:,\s*|\s+(?:e|and)\s+)(?=(?:per|for)\s)", re.I)
+
+
+def independent_declarations(text: str) -> tuple[str, ...]:
+    """Bind the whole message or nothing, preserving each exact source span."""
+    if "?" in text or not _CLAUSE_BOUNDARY.search(text):
+        return ()
+    # The closed memory profile admits at most sixteen claims, including
+    # weekly exceptions. A delimiter in an otherwise valid title is no grant.
+    pieces = list(_CLAUSE_BOUNDARY.finditer(text))
+    if len(pieces) >= 16 or _parse(text):
+        return ()
+    spans: list[tuple[int, int]] = []
+    start = 0
+    boundaries = [(p.start(), p.end()) for p in pieces]
+    boundaries.append((len(text), len(text)))
+    for end, following in boundaries:
+        if _parse(text[start:end]):
+            spans.append((start, end))
+        elif spans and _parse(text[spans[-1][0] : end]):
+            spans[-1] = (spans[-1][0], end)
+        else:
+            return ()
+        start = following
+    return tuple(text[i:j] for i, j in spans) if len(spans) > 1 else ()
+
+
+def preference_sources(turn: Intake) -> tuple[Intake, ...]:
+    """Rebuild the direct source before independently proving each claim."""
+    parts = independent_declarations(turn.text)
+    if not parts or not direct_source(turn):
+        return ()
+    sources = []
+    for part in parts:
+        source = prepare(
+            part,
+            request=turn.request,
+            owner=turn.owner,
+            branch=turn.branch,
+            revision=turn.revision,
+            accepted=turn.accepted,
+            zone=turn.zone,
+            locale=turn.locale,
+        )
+        claim = ActivityClaim.from_source(source)
+        if not claim or claim.erase or not direct_source(source):
+            return ()
+        sources.append(source)
+    return tuple(sources)

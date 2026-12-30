@@ -294,6 +294,43 @@ def test_history_pressure(migrated_database: Any) -> None:
                 following = await window(db, owner, ChatWindow(id=key, after=page.turns[-1].id))
                 assert following.turns == newest.turns
                 searched = perf_counter()
+                from sqlalchemy import text
+
+                from dante.modules.chat.history import _PAGE_QUERY
+
+                for cursor, forward, expected in (
+                    (None, False, 21),
+                    (newest.turns[0].id, False, 41),
+                    (page.turns[-1].id, True, 21),
+                    (newest.tip, False, 22),
+                    (newest.tip, True, 1),
+                ):
+                    plan_rows = await db.scalar(
+                        text("EXPLAIN (ANALYZE,FORMAT JSON) " + _PAGE_QUERY),
+                        {
+                            "chat": chat,
+                            "tip": newest.tip,
+                            "cursor": cursor,
+                            "forward": forward,
+                            "count": 21,
+                        },
+                    )
+                    assert plan_rows
+                    nodes = [plan_rows[0]["Plan"]]
+                    visited = []
+                    while nodes:
+                        node = nodes.pop()
+                        if node["Node Type"] == "Recursive Union":
+                            visited.append(node["Actual Rows"])
+                        nodes.extend(node.get("Plans", []))
+                    assert visited == [expected]
+                for foreign in (
+                    ChatWindow(id=key, before=sibling),
+                    ChatWindow(id=key, after=sibling),
+                ):
+                    with pytest.raises(ProblemError, match="missing"):
+                        await window(db, owner, foreign)
+                search_start = perf_counter()
                 match = (await library(db, owner, ChatQuery(query="needle42", within=key))).items[0]
                 assert match.match
                 result = await window(db, owner, ChatWindow(id=key, branch=match.match))
@@ -369,7 +406,7 @@ def test_history_pressure(migrated_database: Any) -> None:
                     "messages, load/older+newer/search+anchor ms",
                     round(1000 * (opened - start)),
                     round(1000 * (searched - opened)),
-                    round(1000 * (started_context - searched)),
+                    round(1000 * (started_context - search_start)),
                     "page bytes",
                     len(newest.model_dump_json().encode()),
                 )
@@ -3783,8 +3820,16 @@ async def test_series_zone_review_follows_offset_changes_without_creating_occurr
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("anchor_title", "reference"),
+    [
+        ("Turno del pomeriggio", "Quella dopo il turno del pomeriggio"),
+        ("Riunione di redazione", "Quella dopo la riunione di redazione"),
+        ("Choir rehearsal", "The one after the choir rehearsal"),
+    ],
+)
 async def test_home_presentation_proves_one_surface_without_approving_or_reading(
-    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, anchor_title: str, reference: str
 ) -> None:
     from types import SimpleNamespace
 
@@ -4035,7 +4080,7 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
                 )
 
             await place(9, 60, "Corso musica")
-            await place(13, 120, "Turno del pomeriggio")
+            await place(13, 120, anchor_title)
             await place(16, 45, "Laboratorio pittura")
             thursday = datetime(2027, 1, 14, 9, tzinfo=UTC).replace(tzinfo=None)
             await author.create_event(
@@ -4066,7 +4111,7 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
             assert corrected["turns"][-1]["answer"] == october["turns"][-1]["answer"]
             assert not corrected.get("presentation")
             assert "Laboratorio pittura" not in corrected["turns"][-1]["answer"]
-            indirect = await course("Quella dopo il turno del pomeriggio", phone, event["turn"])
+            indirect = await course(reference, phone, event["turn"])
             assert "16:00" in indirect["turns"][-1]["answer"]
             # Edit the original list into a separate variant, then resume
             # the untouched leaf. Only the new domain overlap crosses branches.

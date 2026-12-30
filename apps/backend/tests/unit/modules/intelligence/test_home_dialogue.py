@@ -835,6 +835,36 @@ def test_counted_calendar_uses_native_windows(
         assert [len(w.coordinates) for w in windows] == sizes
 
 
+def test_counted_preview_does_not_rescan_the_elapsed_prefix(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.chat.series_windows import preview, rule
+    from dante.modules.intelligence.application.change_intent import changes
+    from dante.modules.temporal import occurrence
+
+    now = datetime(2027, 1, 1, tzinfo=UTC)
+    command = changes(
+        "Crea routine Ceramica ogni settimana dal 2027-01-08 alle 18 per 730 volte", now.date()
+    )
+    assert command
+    original = occurrence._calendar_phase_matches
+    calls = 0
+    from datetime import date
+
+    from dante.modules.temporal.recurrence import CalendarRecurrence
+
+    def counted(spec: CalendarRecurrence, day: date) -> bool:
+        nonlocal calls
+        calls += 1
+        return original(spec, day)
+
+    monkeypatch.setattr(occurrence, "_calendar_phase_matches", counted)
+    spec = rule(command[1][0], "Europe/Rome")
+    pages = preview(spec, now, "Europe/Rome")
+    assert len(pages) > 1
+    assert calls <= (pages[-1].end - spec.effective_from).days + 2
+
+
 def test_series_uses_civil_anniversary_and_native_dst_without_extra_sessions() -> None:
     from dante.modules.chat.series_windows import preview, rule
     from dante.modules.chat.timeline_checks import RefusalError

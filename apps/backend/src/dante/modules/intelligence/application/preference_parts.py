@@ -104,12 +104,24 @@ def _compact(text: str) -> str:
     return _GAP.sub(" ", text)
 
 
+# Broad personal scheduling signals only. Do not treat colloquial
+# suitability as an instruction to save, or infer the missing subject.
+_SUITABILITY = re.compile(
+    r"\b(?:mi (?:trovo|organizzo) meglio|(?:mi|per me) (?:va|vanno) meglio|"
+    r"(?:works?|suits?) (?:better for me|best for me|me better|me best)|"
+    r"i (?:work|do|feel) (?:better|best))\b",
+    re.I,
+)
+
+
+def _personal_signal(value: str) -> bool:
+    return bool(forms.PREFERENCE_HINT.search(value) or _SUITABILITY.search(value))
+
+
 def restricted(text: str) -> bool:
     # Negative signal only. Home verifies native ownership before using this fence.
     text = _compact(text)
-    return forms.memory_directive(text) or bool(
-        forms.PREFERENCE_HINT.search(text) and _VALUE.search(text)
-    )
+    return forms.memory_directive(text) or bool(_personal_signal(text) and _VALUE.search(text))
 
 
 _DIMENSION_VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD})\b", re.I)
@@ -118,7 +130,7 @@ _DIMENSION_VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD})\b", re.I)
 def fragmented(direct: list[str]) -> bool:
     """A cross-sentence hint with a typed value never joins two claims."""
     direct = [_compact(s) for s in direct]
-    return any(forms.PREFERENCE_HINT.search(s) for s in direct) and any(
+    return any(_personal_signal(s) for s in direct) and any(
         _DIMENSION_VALUE.search(s) for s in direct
     )
 

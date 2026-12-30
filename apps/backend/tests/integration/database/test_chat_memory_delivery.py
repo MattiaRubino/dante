@@ -96,7 +96,9 @@ async def test_personal_predicate_routing_with_qualified_destination(
             assert await profile(other) == before
 
         limit = (
-            "Non memorizzare quello che sto per dirti" if it else "Don't remember my next message"
+            "Tieni fuori dalla memoria il prossimo messaggio"
+            if it
+            else "Please leave my next message out of memory"
         )
         first, answer = await exchange_turn(
             client, message(limit).model_copy(update={"language": language})
@@ -403,6 +405,64 @@ def message(question: str, prior: ChatReceipt | None = None) -> ChatSend:
         head=head,
         parent=head,
     )
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_independent_preferences_share_one_gesture_and_withdrawal(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, language: str
+) -> None:
+    from unittest.mock import AsyncMock
+
+    transport = AsyncMock(side_effect=AssertionError("direct preferences must stay local"))
+    monkeypatch.setattr(home, "exchange", transport)
+    it = language == "it"
+    names = ("Cartografia", "Scherma", "Legatoria") if it else ("Maps", "Fencing", "Binding")
+    refs = {name: uuid7() for name in names}
+    with scene.admin() as conn:
+        for name, ref in refs.items():
+            conn.execute("INSERT INTO dante.activity VALUES (%s)", (ref,))
+            conn.execute(
+                "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,%s,now())",
+                (ref, scene.ctx.self_person_ref, name),
+            )
+
+    def declare(name: str, minutes: int) -> str:
+        return (
+            f"Per {name} preferisco {minutes} minuti"
+            if it
+            else f"For {name} I prefer {minutes} minutes"
+        )
+
+    def ask(text: str, previous: ChatReceipt | None = None) -> ChatSend:
+        return message(text, previous).model_copy(update={"language": language})
+
+    async with clients(scene) as (client, other):
+        await exchange_turn(client, ask(declare(names[0], 24)))
+        before = await profile(other)
+        parts = [declare(name, 37 + i) for i, name in enumerate(names)]
+        # Never leave half a gesture behind on an unknown or duplicate target.
+        for invalid in [declare("Phantom", 30), declare(names[0], 50)]:
+            await exchange_turn(client, ask(parts[0] + ". " + invalid))
+            assert await profile(other) == before
+        request = ask(". ".join(parts) if it else "; ".join(reversed(parts)))
+        receipt, answer = await exchange_turn(client, request)
+        assert all(name in answer for name in names)
+        assert (receipt, answer) == await exchange_turn(client, request)
+        page = await profile(other)
+        assert page.generation == before.generation + 1
+        assert {e.target: e.fields[0].minutes for e in page.entries} == {
+            refs[name]: 37 + i for i, name in enumerate(names)
+        }
+        await exchange_turn(other, ask(declare(names[1], 52)))
+        undo = ask("Anzi, non salvare questo" if it else "Actually, don't save this", receipt)
+        result = await exchange_turn(client, undo)
+        assert await exchange_turn(client, undo) == result
+        restored = await profile(other)
+        assert {e.target: e.fields[0].minutes for e in restored.entries} == {
+            refs[names[0]]: 24,
+            refs[names[1]]: 52,
+        }
+    transport.assert_not_awaited()
 
 
 async def test_withdraw_local_projection_never_replays_previous_value(

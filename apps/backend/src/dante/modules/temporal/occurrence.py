@@ -496,9 +496,9 @@ def _calendar_candidates(
     effective_zone: ZoneInfo,
     max_results: int = MAX_CHECKPOINT_OCCURRENCES + 1,
 ) -> list[OccurrenceCandidate]:
-    scan_start = max(spec.effective_from, start - timedelta(days=2))
-    if spec.range_kind == "expected_count":
-        scan_start = spec.effective_from
+    scan_start = spec.effective_from
+    if spec.range_kind != "expected_count" and start > spec.effective_from:
+        scan_start = start - timedelta(days=min(2, (start - spec.effective_from).days))
     scan_end = end + timedelta(days=2)
     if spec.effective_until is not None:
         scan_end = min(scan_end, spec.effective_until)
@@ -544,6 +544,45 @@ def _calendar_candidates(
                         return results
         value += timedelta(days=1)
     return results
+
+
+def counted_calendar_preview(
+    spec: CalendarRecurrence,
+) -> tuple[CalendarCoordinate, ...]:
+    """Project one immutable counted rule once, in its named civil zone.
+
+    Only for an uncommitted single-state preview. Never supply these results
+    to a checkpoint as authoritative history or reuse them across revisions.
+    """
+    from dante.modules.temporal.recurrence import _validate as validate_recurrence
+
+    validate_recurrence(spec)
+    count = spec.expected_occurrence_count
+    if (
+        spec.range_kind != "expected_count"
+        or not count
+        or not spec.zone_id
+        or spec.clock_basis_code != "named_zone"
+    ):
+        raise OccurrenceInputError("Expected a counted calendar in its own named zone.")
+    start = spec.effective_from
+    # Leave room for the evaluator's forward lookaround. A complete prefix
+    # ends immediately at the last accepted coordinate, including across DST.
+    span = min(_MAX_CALENDAR_SCAN_DAYS, (date.max - start).days) - 2
+    if span <= 0:
+        raise OccurrenceInputError("Calendar range outside the supported horizon.")
+    candidates = _calendar_candidates(
+        UUID(int=0),
+        spec,
+        start,
+        start + timedelta(days=span),
+        _zone(spec.zone_id),
+        max_results=count,
+    )
+    coords = tuple(c.coordinate for c in candidates if isinstance(c.coordinate, CalendarCoordinate))
+    if len(coords) != count:
+        raise OccurrenceInputError("Incomplete counted calendar.")
+    return coords
 
 
 def _ceil_decimal(value: Decimal) -> int:
