@@ -1,0 +1,236 @@
+"""Re-admit one private watch worker against a separately verified protection head.
+
+The host owns serialization of independent revocations, prevention of head
+rollback and exclusion of previous primaries. Its local snapshot must fail
+closed on a lost subscription. This reader cannot open a restored epoch.
+"""
+
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from dante.modules.intelligence.application.capacity import drain_minutes
+
+from .authority import Fence, Owner, Policy, Profile, WorkError, authorized, guard, lock_owner
+from .capacity import Boundary
+from .queue import PublicationBus
+from .recovery import Continuity
+from .runtime import WatchRuntime
+from .worker import Worker
+
+
+def _instant(value: datetime) -> datetime:
+    if not isinstance(value, datetime) or value.utcoffset() is None:
+        raise WorkError("invalid_recovery_clock")
+    return value.astimezone(UTC)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Protection:
+    """Verified private-watch cut. Pending means prepared without owner closure.
+
+    The two retention horizons cover all recoverable copies of this scope,
+    including copies outside the current database. Both ends are exclusive.
+    """
+
+    continuity: Continuity
+    stream: UUID
+    sequence: int
+    segment: UUID
+    pending: frozenset[UUID]
+    recoverable_until: datetime
+    protected_until: datetime
+    version: int = 1
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.version) is not int
+            or self.version != 1
+            or type(self.sequence) is not int
+            or self.sequence < 1
+            or not isinstance(self.stream, UUID)
+            or not isinstance(self.segment, UUID)
+            or not isinstance(self.pending, frozenset)
+            or not all(isinstance(item, UUID) for item in self.pending)
+        ):
+            raise WorkError("invalid_protection_head")
+        for key in ("recoverable_until", "protected_until"):
+            object.__setattr__(self, key, _instant(getattr(self, key)))
+
+    def verify(self, at: datetime) -> None:
+        basis = self.continuity
+        grant = basis.grant
+        if basis.primary_exclusive is not True:
+            raise WorkError("primary_not_exclusive")
+        if basis.restored is not False or basis.commits_complete is not True:
+            raise WorkError("history_gap")
+        if self.pending:
+            raise WorkError("withdrawal_pending")
+        if self.protected_until < self.recoverable_until or at >= self.protected_until:
+            raise WorkError("insufficient_retention")
+        if basis.current(grant.owner, grant.epoch) != grant or at >= grant.valid_until:
+            raise WorkError("unproven_history")
+
+
+@dataclass(frozen=True, slots=True)
+class Sample:
+    """Local, atomic host sample. A gap or a missing measurement denies use."""
+
+    head: Protection
+    at: datetime
+    drift: timedelta | None
+
+
+@dataclass(slots=True)
+class _Guarded:
+    host: Policy
+    execution_boundary: Boundary
+    approved: Protection
+    read: Callable[[], Sample | None]
+    margin: timedelta
+    _last: datetime = field(init=False, default=datetime.min.replace(tzinfo=UTC))
+    _closed: bool = field(init=False, default=False)
+
+    def verify(self) -> datetime:
+        if self._closed:
+            raise WorkError("review_required")
+        grant = self.approved.continuity.grant
+        try:
+            if self.host.current(grant.owner, grant.epoch) != grant:
+                raise WorkError("unproven_history")
+            sample = self.read()
+            if not isinstance(sample, Sample) or not isinstance(sample.head, Protection):
+                raise WorkError("protection_unavailable")
+            at = _instant(sample.at)
+            sample.head.verify(at)
+            if sample.head != self.approved:
+                raise WorkError("protection_changed")
+            if (
+                at < self._last
+                or not isinstance(sample.drift, timedelta)
+                or abs(sample.drift) > self.margin
+            ):
+                raise WorkError("invalid_recovery_clock")
+            self._last = at
+            return at
+        except (ConnectionError, TimeoutError) as exc:
+            self._closed = True
+            raise WorkError("protection_unavailable") from exc
+        except WorkError:
+            self._closed = True
+            raise
+
+    def current(self, owner: Owner, epoch: int) -> Fence | None:
+        grant = self.approved.continuity.grant
+        if (owner, epoch) != (grant.owner, grant.epoch):
+            return None
+        try:
+            self.verify()
+        except WorkError:
+            return None
+        return grant
+
+    def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+        if self.current(fence.owner, fence.epoch) != fence:
+            raise WorkError("unproven_history")
+        return self.host.profile(fence, watch)
+
+
+@dataclass(frozen=True, slots=True)
+class Restart:
+    """Historical readiness sample for this capability only. Never a dispatch grant."""
+
+    worker: Worker
+    database_ready: datetime
+    worker_ready: datetime
+    due: int
+    expired: int
+
+    @asynccontextmanager
+    async def running(
+        self, *, publications: PublicationBus | None = None
+    ) -> AsyncIterator[WatchRuntime]:
+        """Run the same guarded scope in Home. Reread persisted state on each service start."""
+        policy = self.worker.authority
+        if not isinstance(policy, _Guarded):
+            raise WorkError("unproven_history")
+        policy.verify()
+        runtime = WatchRuntime(
+            policy,
+            (self.worker.fence,),
+            publications=publications,
+            execution_boundary=policy.execution_boundary,
+        )
+        async with runtime.running(self.worker.factory):
+            policy.verify()
+            yield runtime
+
+    def drain(self, *, ordinary_per_minute: int, arrivals_per_minute: int) -> int | None:
+        """Homogeneous checks only, after reserving control and recovery resources."""
+        return drain_minutes(self.due, ordinary_per_minute, arrivals_per_minute)
+
+
+# One next actionable check per active mandate, not all its future grid points.
+# A held physical permit survives lease expiry. Readiness is an estimate only.
+_BACKLOG = text("""
+    SELECT count(*) FILTER (WHERE w.deadline <= :at),
+           count(*) FILTER (WHERE w.deadline > :at AND (
+               SELECT c.due_at <= :at AND (c.state = 'DUE' OR c.lease_until <= :at)
+               FROM dante.watch_check c
+               WHERE (c.account_ref,c.self_person_ref,c.watch_ref,c.revision) =
+                     (w.account_ref,w.self_person_ref,w.watch_ref,w.revision)
+                 AND c.state IN ('DUE','HELD')
+               ORDER BY c.slot LIMIT 1
+           ))
+    FROM dante.private_watch w
+    WHERE w.account_ref=:account AND w.self_person_ref=:person
+      AND w.epoch=:epoch AND w.state='ACTIVE'
+""")
+
+
+async def resume(
+    factory: async_sessionmaker[AsyncSession],
+    host: Policy,
+    boundary: Boundary,
+    approved: Protection,
+    read: Callable[[], Sample | None],
+    *,
+    database_ready: datetime,
+    margin: timedelta,
+) -> Restart:
+    """Require the same independent head at selection, after SQL and during work."""
+    ready = _instant(database_ready)
+    if not isinstance(margin, timedelta) or margin < timedelta():
+        raise WorkError("invalid_recovery_clock")
+    approved.verify(ready)
+    policy = _Guarded(host, boundary, approved, read, margin)
+    grant = approved.continuity.grant
+    if policy.verify() < ready:
+        raise WorkError("invalid_recovery_clock")
+    worker = await Worker.start(factory, policy, grant)
+    async with factory.begin() as db:
+        epoch = await guard(db, grant)
+        await lock_owner(db, grant.owner)
+        at = await authorized(db, policy, grant, epoch)
+        if abs(at - policy.verify()) > margin:
+            raise WorkError("invalid_recovery_clock")
+        expired, due = (
+            await db.execute(
+                _BACKLOG,
+                {
+                    "account": grant.owner.account,
+                    "person": grant.owner.person,
+                    "epoch": grant.epoch,
+                    "at": at,
+                },
+            )
+        ).one()
+        at = await authorized(db, policy, grant, epoch)
+        if abs(at - policy.verify()) > margin:
+            raise WorkError("invalid_recovery_clock")
+    return Restart(worker, ready, policy.verify(), due, expired)

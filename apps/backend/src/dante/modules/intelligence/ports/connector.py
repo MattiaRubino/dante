@@ -24,6 +24,20 @@ class PermanentFormatError(Exception):
     """The adapter cannot decode this response under the pinned protocol."""
 
 
+def expired_calendar_cursor(
+    position: Position, *, status_code: int, invalid_sync_token: bool
+) -> Page:
+    """Normalize only Calendar's qualified incremental sync error, never a generic 410."""
+    if (
+        type(status_code) is not int
+        or status_code != 410
+        or invalid_sync_token is not True
+        or position.base is None
+    ):
+        raise PermanentFormatError("unqualified_sync_failure")
+    return Page(position=position, status="expired")
+
+
 class StatusDeferredError(Exception):
     """Authenticated earliest instant for the next check of this operation only."""
 

@@ -14,6 +14,7 @@ from dante.platform.database.mappings.watches import PrivateWatchRow as Watch
 from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
 
 from . import authority as clock
+from . import capacity
 from .attention_recovery import Inventory, inventory
 from .authority import Authority, Fence, Owner, WorkError, authorized, guard, lock_owner
 from .receipts import Proof, load_proofs, plan_receipt
@@ -84,6 +85,9 @@ async def preflight(db: AsyncSession, authority: Authority, f: Fence) -> int:
         if len(refs) < 64:
             break
         cursor = refs[-1]
+    boundary = capacity.configured(authority)
+    if boundary is not None:
+        await capacity.preflight(db, boundary)
     await authorized(db, authority, f, epoch)
     return count
 

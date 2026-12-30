@@ -74,7 +74,11 @@ from dante.modules.intelligence.contracts.connector import (
     Window,
 )
 from dante.modules.intelligence.contracts.context import ContextReadinessState
-from dante.modules.intelligence.ports.connector import PermanentFormatError, StatusDeferredError
+from dante.modules.intelligence.ports.connector import (
+    PermanentFormatError,
+    StatusDeferredError,
+    expired_calendar_cursor,
+)
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
 from dante.modules.temporal.session_runtime import SessionApplication
@@ -2642,3 +2646,94 @@ async def test_old_status_requires_its_own_original_verification_basis(
         assert result.window == initial.window
         assert p.polls == 1
     assert p.sent == [initial.attempt]
+
+
+async def test_malformed_page_cannot_certify_an_empty_calendar(provider: Offline) -> None:
+    p = provider
+    await synchronize(p.hub)
+    assert await current(p.hub)
+    p.fetch = lambda pos: Page(position=pos, checkpoint=uuid7()).model_copy(
+        update={"status": "unknown"}
+    )
+    with pytest.raises(WorkError, match="invalid_chain"):
+        await synchronize(p.hub, force=True)
+    assert await current(p.hub) is None
+    with pytest.raises(WorkError, match="reread_required"):
+        await dispatch(p.hub, p.command)
+    assert not p.sent
+    p.stage(p.event)
+    await synchronize(p.hub)
+    assert p.requests[-1].base is None
+    view = await current(p.hub)
+    assert view
+    assert view.items == (p.event,)
+
+
+async def test_calendar_sync_410_rebuilds_only_affected_collection(provider: Offline) -> None:
+    p = provider
+    other = Offline(p.s)
+    start = BASE - 45 * MIN
+    local = await TemporalAuthoringApplication(p.s.factory).create_activity(
+        self_person_ref=p.s.ctx.self_person_ref,
+        operation_id="calendar:adopted",
+        title="Local activity",
+        placement=AbsoluteIntervalPlacement(starts_at=start, ends_at=start + 30 * MIN),
+        planned_slices=(None,),
+        planned_slice_names=("Local activity",),
+        session_capture_mode="record_and_live",
+    )
+    native = local.item.subject_native_ref
+    p.event = p.event.model_copy(
+        update={"target": p.event.target.model_copy(update={"object_id": native})}
+    )
+    p.command = p.command.model_copy(update={"target": p.event.target})
+    p.stage(p.event)
+    await synchronize(other.hub)
+    unaffected = await current(other.hub)
+    assert unaffected
+    await synchronize(p.hub)
+    before = await current(p.hub)
+    assert before
+    assert before.items == (p.event,)
+    with pytest.raises(PermanentFormatError):
+        expired_calendar_cursor(p.requests[-1], status_code=410, invalid_sync_token=True)
+    continuation = uuid7()
+    staged = Change(
+        target=p.event.target, revision=uuid7(), previous=p.event.revision, state="cancelled"
+    )
+    p.fetch = lambda pos: Page(position=pos, changes=(staged,), more=continuation)
+    await synchronize(p.hub, force=True)
+    delta = p.requests[-1]
+    assert delta.base == before.checkpoint
+    for status, invalid in ((410, False), (403, True), (500, True)):
+        with pytest.raises(PermanentFormatError):
+            expired_calendar_cursor(delta, status_code=status, invalid_sync_token=invalid)
+    p.fetch = lambda pos: expired_calendar_cursor(pos, status_code=410, invalid_sync_token=True)
+    assert await synchronize(p.hub) == ()
+    assert p.requests[-1].continuation == continuation
+    assert p.requests[-1].loading == delta.loading
+    assert await current(p.hub) is None
+    assert await current(other.hub) == unaffected
+    p.fetch = lambda pos: Page(position=pos, status="partial", checkpoint=uuid7())
+    await synchronize(p.hub)
+    retry = p.requests[-1]
+    assert retry.base is None
+    assert retry.continuation is None
+    assert retry.loading != delta.loading
+    assert await current(p.hub) is None
+    with pytest.raises(WorkError, match="reread_required"):
+        await dispatch(p.hub, p.command)
+    assert not p.sent
+    checkpoint = uuid7()
+    p.fetch = lambda pos: Page(position=pos, checkpoint=checkpoint)
+    await synchronize(p.hub)
+    assert p.requests[-1].loading == retry.loading
+    rebuilt = await current(p.hub)
+    assert rebuilt
+    assert rebuilt.checkpoint == checkpoint
+    assert rebuilt.items == ()
+    assert await current(other.hub) == unaffected
+    with p.s.admin() as db:
+        assert db.execute(
+            "SELECT activity_ref FROM dante.activity WHERE activity_ref=%s", (native,)
+        ).fetchone() == (native,)

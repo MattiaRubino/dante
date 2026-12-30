@@ -1,8 +1,9 @@
 """PostgreSQL authority, receipt and recovery boundaries for private work."""
 
 import asyncio
+import os
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, override
 from uuid import UUID, uuid4, uuid7
 
@@ -38,6 +39,7 @@ from dante.modules.watches.queue import Ceiling, Signal, consume
 from dante.modules.watches.receipts import lookup
 from dante.modules.watches.recovery import Continuity, isolate_restored, preflight
 from dante.modules.watches.worker import Claim, Observation, Worker, claim, finish, renew
+from dante.platform.config.database import DatabaseSettings
 from dante.platform.database.mappings.watches import (
     PrivateWatchRow as Watch,
 )
@@ -1335,3 +1337,148 @@ async def test_publication_delivery_reloads_lineage_before_routing(
             (SELECT count(*) FROM dante.watch_publication),(SELECT count(*) FROM dante.private_watch)""").fetchone()
             == (0, 1, 1, 1, 1)
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["envelope", "initial", "continuation", "renew"])
+async def test_last_write_must_still_be_authorized(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    from dante.modules.watches import commands, queue
+    from dante.platform.database.mappings.watches import WatchCommandRow
+
+    s = scene
+    key = await s.envelope()
+    issued = await s.submit(key) if stage in {"continuation", "renew"} else None
+    s.at += 15 * MIN if issued else timedelta()
+    lease = await s.acquire() if stage == "renew" else None
+    module, name = {
+        "envelope": (AsyncSession, "flush"),
+        "initial": (commands, "reserve"),
+        "continuation": (queue, "reserve"),
+        "renew": (AsyncSession, "flush"),
+    }[stage]
+    original = getattr(module, name)
+
+    async def delayed(*args: Any, **kwargs: Any) -> Any:
+        result = await original(*args, **kwargs)
+        if lease:
+            s.at = lease.until
+        else:
+            s.trusted = False
+        return result
+
+    async def attempt() -> None:
+        if stage == "envelope":
+            s.origin = replace(s.origin, clause=uuid7())
+            await s.envelope()
+        elif stage == "initial":
+            await s.submit(key)
+        elif lease:
+            await renew(s.factory, s, lease, 2 * MIN)
+        else:
+            assert issued
+            async with s.factory.begin() as db:
+                await consume(
+                    db, s, s.fence, Signal(issued.watch, uuid7(), 1, 2, 1), live=Ceiling(2, 2)
+                )
+
+    with monkeypatch.context() as layer:
+        layer.setattr(module, name, delayed)
+        with pytest.raises(WorkError, match="expired_claim" if lease else "unproven_history"):
+            await attempt()
+
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(func.count()).select_from(WatchCommandRow)) == 1
+        assert await db.scalar(select(func.count()).select_from(Check)) == int(bool(issued))
+        if lease:
+            assert await db.scalar(select(Check.lease_until)) == lease.until
+        if issued:
+            assert await db.scalar(select(Watch.units)) == 1
+
+
+def _publish_then_exit(settings: DatabaseSettings, token: Claim, sample: Observation) -> None:
+    """A fresh interpreter, no inherited connection and no business reply to the caller."""
+    from dante.modules.watches import authority
+
+    class Issuer:
+        def current(self, owner: Owner, epoch: int) -> Fence | None:
+            f = token.fence
+            return f if (owner, epoch) == (f.owner, f.epoch) else None
+
+        def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+            allowed = (fence, watch) == (token.fence, token.watch)
+            return Profile(
+                15,
+                8,
+                controls=allowed,
+                check=allowed,
+                publish=allowed,
+                expose=allowed,
+                source="AVAILABLE",
+            )
+
+        async def verify(self, db: AsyncSession, claim: Claim, observation: Observation) -> bool:
+            return claim == token and observation == sample
+
+    async def clock(db: AsyncSession) -> datetime:
+        return sample.observed
+
+    async def close() -> None:
+        runtime = create_database_runtime(settings)
+        issuer = Issuer()
+        with pytest.MonkeyPatch.context() as layer:
+            layer.setattr(authority, "now", clock)
+            result = await finish(runtime.session_factory, issuer, token, sample, issuer)
+            assert result == "PUBLISHED"
+
+    asyncio.run(close())
+    # Simulate the crash between a committed publication and its acknowledgement.
+    os._exit(23)
+
+
+@pytest.mark.asyncio
+async def test_worker_process_loss_after_publication_keeps_one_card(scene: Scenario) -> None:
+    import multiprocessing
+
+    s = scene
+    key = await s.envelope()
+    issued = await s.submit(key)
+    s.at += 15 * MIN
+    token = await s.acquire()
+    assert token
+    child = multiprocessing.get_context("spawn").Process(
+        target=_publish_then_exit, args=(s.db.runtime_settings(), token, s.window())
+    )
+    child.start()
+    try:
+        await asyncio.to_thread(child.join, 30)
+        assert child.exitcode == 23
+    finally:
+        if child.is_alive():
+            child.terminate()
+            await asyncio.to_thread(child.join, 5)
+        child.close()
+
+    s.at = token.until
+    issuer = PublicationAccess(s, issued.watch)
+    worker_after_loss = await Worker.start(s.factory, issuer, s.fence)
+    async with s.factory.begin() as db:
+        initial = await lookup(db, issuer, s.fence.owner, key)
+        assert initial.state == "PUBLISHED"
+        assert initial.card is not None
+
+    class NoReplay:
+        async def observe(self, claim: Claim) -> Observation:
+            pytest.fail("a committed publication cannot be observed again")
+
+        async def verify(self, db: AsyncSession, claim: Claim, observation: Observation) -> bool:
+            pytest.fail("no second operation")
+
+    assert await worker_after_loss.run_once(MIN, NoReplay()) is None
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(s.factory, issuer, token, s.window(), s)
+    async with s.factory.begin() as db:
+        assert await lookup(db, issuer, s.fence.owner, key) == initial
+        assert (await db.scalars(select(Publication.card_ref))).all() == [initial.card]
+        assert await db.scalar(select(Watch.units)) == 1

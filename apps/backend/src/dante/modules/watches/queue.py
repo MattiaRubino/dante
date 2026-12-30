@@ -157,7 +157,10 @@ async def consume(
     at = await authorized(db, authority, f, epoch)
     if w.epoch != f.epoch or at >= w.deadline:
         raise WorkError("stale_mandate")
-    return await reserve(db, w, s, live)
+    decision = await reserve(db, w, s, live)
+    if await authorized(db, authority, f, epoch) >= w.deadline:
+        raise WorkError("stale_mandate")
+    return decision
 
 
 # The native grid is a continuation, never an optional child rule.

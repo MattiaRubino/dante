@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID, uuid7
 
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, ValidationError
 
 from dante.modules.intelligence.application.automation import Cause
 from dante.modules.intelligence.application.connector_boundary import reconcile_segments
@@ -325,13 +325,32 @@ async def _publish(
     return tuple(facts)
 
 
+async def _invalidate(tx: Transaction, m: Mirror) -> None:
+    """Drop this chain without promoting its checkpoint or a false empty view."""
+    await save_mirror(
+        tx,
+        m.model_copy(
+            update={
+                "view": None,
+                "loading": None,
+                "seen": (),
+                "gap_since": m.gap_since or tx.at,
+            }
+        ),
+    )
+
+
 async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
     """One bounded page per call. A crash leaves a reclaimable lease and stable position."""
     position = await _claim(hub, force)
     if not position:
         return ()
     try:
-        page = await hub.adapter.page(position)
+        page = Page.model_validate(await hub.adapter.page(position))
+    except ValidationError:
+        # A non-validating model copy can carry an unknown terminal state.
+        # Discard the suspect chain under its original lease, never as an empty result.
+        page = None
     except TimeoutError, ConnectionError:
         page = Page(position=position, status="partial")
     error = None
@@ -347,74 +366,61 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
             or load.until <= tx.at
         ):
             raise WorkError("lost_claim")
-        if page.position != position:
-            raise WorkError("wrong_page")
-        if page.status == "expired" or any(c.state == "hidden" for c in page.changes):
-            await save_mirror(
-                tx,
-                m.model_copy(
-                    update={
-                        "view": None,
-                        "loading": None,
-                        "seen": (),
-                        "gap_since": m.gap_since or tx.at,
-                    }
-                ),
-            )
-            return ()
-        if page.status == "partial":
-            await save_mirror(
-                tx,
-                m.model_copy(
-                    update={"loading": load.model_copy(update={"claim": None, "until": None})}
-                ),
-            )
-            return ()
-        staged = load.staged + page.changes
-        if (
-            (page.more is None) == (page.checkpoint is None)
-            or (page.more is not None and (page.more in load.visited or page.more == position.base))
-            or len(load.visited) >= p.max_pages
-            or len(staged) > p.max_changes
-            or any(
-                c.target.scope != hub.scope
-                or (
-                    c.slot
-                    and (
-                        c.slot.start >= hub.scope.window.end or c.slot.end <= hub.scope.window.start
-                    )
-                )
-                for c in page.changes
-            )
-        ):
+        if page is None:
+            await _invalidate(tx, m)
             error = "invalid_chain"
-        elif page.more is not None:
-            load = load.model_copy(
-                update={
-                    "claim": None,
-                    "until": None,
-                    "staged": staged,
-                    "continuation": page.more,
-                    "visited": (*load.visited, page.more),
-                }
-            )
-            await save_mirror(tx, m.model_copy(update={"loading": load}))
+        elif page.position != position:
+            raise WorkError("wrong_page")
+        elif page.status == "expired" or any(c.state == "hidden" for c in page.changes):
+            await _invalidate(tx, m)
             return ()
-        elif page.checkpoint is not None:
-            try:
-                return await _publish(hub, tx, m, staged, page.checkpoint, load.signal)
-            except WorkError as exc:
-                error = str(exc)
-        # Invalidate the suspect chain without promoting its checkpoint or a false empty view.
-        await save_mirror(
-            tx,
-            m.model_copy(
-                update={
-                    "view": None,
-                    "loading": None,
-                    "seen": (),
-                    "gap_since": m.gap_since or tx.at,
-                }
-            ),
-        )
+        else:
+            if page.status == "partial":
+                await save_mirror(
+                    tx,
+                    m.model_copy(
+                        update={"loading": load.model_copy(update={"claim": None, "until": None})}
+                    ),
+                )
+                return ()
+            staged = load.staged + page.changes
+            if (
+                (page.more is None) == (page.checkpoint is None)
+                or (
+                    page.more is not None
+                    and (page.more in load.visited or page.more == position.base)
+                )
+                or len(load.visited) >= p.max_pages
+                or len(staged) > p.max_changes
+                or any(
+                    c.target.scope != hub.scope
+                    or (
+                        c.slot
+                        and (
+                            c.slot.start >= hub.scope.window.end
+                            or c.slot.end <= hub.scope.window.start
+                        )
+                    )
+                    for c in page.changes
+                )
+            ):
+                error = "invalid_chain"
+            elif page.more is not None:
+                load = load.model_copy(
+                    update={
+                        "claim": None,
+                        "until": None,
+                        "staged": staged,
+                        "continuation": page.more,
+                        "visited": (*load.visited, page.more),
+                    }
+                )
+                await save_mirror(tx, m.model_copy(update={"loading": load}))
+                return ()
+            elif page.checkpoint is not None:
+                try:
+                    return await _publish(hub, tx, m, staged, page.checkpoint, load.signal)
+                except WorkError as exc:
+                    error = str(exc)
+            await _invalidate(tx, m)
     raise WorkError(error)

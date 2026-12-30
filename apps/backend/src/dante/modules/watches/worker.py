@@ -117,6 +117,21 @@ async def cancel_pending(db: AsyncSession, w: Watch) -> None:
     await _cancel_group(db, w.account_ref, w.self_person_ref, (w.watch_ref,))
 
 
+async def _checkpoint(
+    db: AsyncSession,
+    authority: Authority,
+    fence: Fence,
+    epoch: Epoch,
+    until: datetime | None = None,
+) -> datetime:
+    """Recheck against database time after the last potentially blocking write."""
+    await db.flush()
+    at = await authorized(db, authority, fence, epoch)
+    if until is not None and at >= until:
+        raise WorkError("expired_claim")
+    return at
+
+
 async def claim(
     factory: async_sessionmaker[AsyncSession],
     authority: Authority,
@@ -216,6 +231,7 @@ async def _claim(
         if at >= w.deadline:
             w.state = "EXPIRED"
             await cancel_pending(db, w)
+            await _checkpoint(db, authority, f, epoch)
             return None
         until = min(w.deadline, epoch.ends_at, f.valid_until, at + lease)
         permit = None
@@ -242,6 +258,7 @@ async def _claim(
         token = Claim(
             f, w.watch_ref, w.revision, c.check_ref, c.generation, worker, c.lease_until, permit
         )
+        await _checkpoint(db, authority, f, epoch, until)
         return token, started + (token.until - at).total_seconds()
 
 
@@ -294,6 +311,7 @@ async def renew(
         if at >= claim.until or end <= claim.until:
             raise WorkError("invalid_renewal")
         c.lease_until = end
+        await _checkpoint(db, authority, claim.fence, epoch, claim.until)
         return replace(claim, until=end)
 
 
@@ -366,6 +384,7 @@ async def finish(
         if at >= w.deadline:
             w.state = "EXPIRED"
             await cancel_pending(db, w)
+            await _checkpoint(db, authority, f, epoch)
             return w.state
         if at >= claim.until:
             raise WorkError("expired_claim")
@@ -373,6 +392,7 @@ async def finish(
             w.state = "REVOKED" if proof == "REVOKED" else "FAILED"
             w.failure = "SOURCE_REMOVED" if w.state == "FAILED" else None
             await cancel_pending(db, w)
+            await _checkpoint(db, authority, f, epoch, claim.until)
             return w.state
         if isinstance(proof, Observation):
             # A fresh protected evaluation supersedes speculative computation.
@@ -404,6 +424,7 @@ async def finish(
                 w.state = "FAILED"
                 w.failure = "CAPACITY"
                 await cancel_pending(db, w)
+                await _checkpoint(db, authority, f, epoch, claim.until)
                 return w.state
             current = await db.get(
                 Check, (*f.owner.key, w.watch_ref, gap.check), with_for_update=True
@@ -457,6 +478,7 @@ async def finish(
                     w.state = "FAILED"
                     w.failure = "CAPACITY"
                     await cancel_pending(db, w)
+            await _checkpoint(db, authority, f, epoch, claim.until)
             # After the last grid instant only the deadline sweep may expire it.
         state = w.state
     # The card and receipt are already durable. Delivery can neither replay
@@ -493,9 +515,9 @@ class Worker:
     ) -> Worker:
         async with factory.begin() as db:
             await preflight(db, authority, f)
-            boundary = capacity.configured(authority)
-            if boundary is not None:
-                await capacity.preflight(db, boundary)
+        # A local revocation may have arrived while committing the read.
+        if authority.current(f.owner, f.epoch) != f:
+            raise WorkError("unproven_history")
         return cls(factory, authority, f, uuid7())
 
     async def run_once(
@@ -512,6 +534,8 @@ class Worker:
         observed = False
         started = False
         try:
+            if self.authority.current(self.fence.owner, self.fence.epoch) != self.fence:
+                raise WorkError("unproven_history")
             if clock() >= deadline:
                 raise WorkError("expired_claim")
             timer = asyncio.timeout_at(deadline)

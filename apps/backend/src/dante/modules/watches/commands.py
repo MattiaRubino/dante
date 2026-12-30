@@ -91,6 +91,7 @@ async def issue(
     if prior:
         if prior.turn_ref != origin.turn or prior.intent != intent(action):
             raise WorkError("intent_conflict")
+        await authorized(db, authority, f, epoch, control=stop)
         return prior.envelope_ref
     if isinstance(action, Control):
         # The original turn is only an opaque FK. Never require a live chat,
@@ -147,6 +148,8 @@ async def issue(
         )
     )
     await db.flush()
+    if await authorized(db, authority, f, epoch, control=stop) >= expires:
+        raise WorkError("expired_envelope")
     return envelope
 
 
@@ -282,4 +285,7 @@ async def apply(
         receipt = await reserve(db, w, Signal(w.watch_ref, envelope, w.revision, first, 1))
         if receipt.check is None:
             raise WorkError("capacity")
+    checked_at = await authorized(db, authority, f, epoch, control=stop)
+    if not stop and checked_at >= min(cmd.expires_at, w.deadline):
+        raise WorkError("expired_envelope")
     return Receipt(w.watch_ref, decision, w.revision, w.state)

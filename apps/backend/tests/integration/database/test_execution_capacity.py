@@ -468,3 +468,47 @@ async def test_another_account_can_stop_its_watch_under_ordinary_saturation(
     async with first.factory.begin() as db:
         assert await current(db, occupied)
         assert await release(db, occupied, confirmed=True)
+
+
+@pytest.mark.parametrize("stage", ["startup", "reservation", "committed", "successor"])
+async def test_loss_of_authority_at_worker_boundaries_prevents_progress(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    from typing import Any
+
+    from dante.modules.watches import capacity, worker
+
+    s = scene
+    host = Host(s, provision(s))
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    read = NativeRead(s)
+    module, name = {
+        "startup": (capacity, "preflight"),
+        "reservation": (capacity, "reserve"),
+        "committed": (worker, "_claim"),
+        "successor": (worker, "reserve"),
+    }[stage]
+    original = getattr(module, name)
+
+    async def lose(*args: Any, **kwargs: Any) -> Any:
+        result = await original(*args, **kwargs)
+        s.trusted = False
+        return result
+
+    monkeypatch.setattr(module, name, lose)
+    if stage == "startup":
+        with pytest.raises(WorkError, match="unproven_history"):
+            await Worker.start(s.factory, host, s.fence)
+    else:
+        service = await Worker.start(s.factory, host, s.fence)
+        with pytest.raises(WorkError, match="unproven_history"):
+            await service.run_once(MIN, read)
+    assert not s.trusted
+    assert len(read.claims) == int(stage == "successor")
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Slot.permit)) is None
+        (check,) = (await db.scalars(select(Check))).all()
+        assert check.state == ("HELD" if stage in {"committed", "successor"} else "DUE")
+        assert check.observed_at is None
+        assert await db.scalar(select(Card.card_ref)) is None
