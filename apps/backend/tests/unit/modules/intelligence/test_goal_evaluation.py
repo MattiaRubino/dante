@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
+from functools import partial
 from itertools import pairwise, product
 from uuid import uuid7
 
@@ -416,3 +417,173 @@ def test_mixed_criteria_population_preserves_each_successor_under_permutation(si
         assert (
             count(basis, inventory, (*observed, untrusted, late), correspondence=mapping) == updated
         )
+
+
+def test_only_elapsed_uncovered_intervals_can_require_attestation() -> None:
+    basis = resolve(RULE.goal, POP, END, (RULE,))
+    tick = timedelta(microseconds=1)
+    first, second = START + 5 * DAY, START + 7 * DAY
+    fact = IntervalProof(
+        POP, RULE.authority, END, Span(first, second), Fraction(7), RULE.goal, RULE.unit
+    )
+    rows = (
+        fact,
+        replace(fact, span=Span(first - DAY, first)),
+        replace(fact, span=Span(START - DAY, START + DAY)),
+        replace(fact, span=Span(first, first + DAY)),
+        replace(fact, span=Span(second + tick, END)),
+        replace(fact, span=Span(second, second)),
+        replace(fact, authority=uuid7(), span=POP.window),
+        replace(fact, received=END + tick, span=POP.window),
+    )
+    gap = Span(START + DAY, first - DAY)
+    brief = Span(second, second + tick)
+    for evidence in (rows, rows[::-1], rows + rows):
+        result = maintenance(basis, evidence)
+        assert result.request == (RULE.authority, (gap, brief))
+        assert result.required - result.covered == 3 * 1440 + Fraction(1, 60_000_000)
+        assert maintenance(replace(basis, simulation=True), evidence).request is None
+        for violation in (
+            replace(fact, value=Fraction(6)),
+            replace(fact, span=brief, value=Fraction(0)),
+        ):
+            failed = maintenance(basis, (*evidence, violation))
+            assert failed.verdict == Verdict.NO
+            assert failed.request is None
+        fixed = maintenance(basis, (*evidence, replace(fact, span=brief), replace(fact, span=gap)))
+        assert fixed.verdict == Verdict.YES
+        assert fixed.request is None
+    for known in (START - DAY, START, first, second, END + DAY):
+        # A rule is unavailable before its receipt.
+        early = replace(RULE, received=START - DAY)
+        basis_at_cut = resolve(early.goal, POP, known, (early,))
+        cutoff = min(known, END)
+        request = maintenance(basis_at_cut, ()).request
+        assert request == ((early.authority, (Span(START, cutoff),)) if cutoff > START else None)
+    current = replace(basis, known=second)
+    observed = replace(fact, received=second)
+    assert maintenance(current, (observed,)).request == (RULE.authority, (Span(START, first),))
+    ongoing = maintenance(current, (replace(observed, span=Span(START, second)),))
+    assert ongoing.request is None
+    assert ongoing.verdict == Verdict.UNKNOWN
+
+
+def test_margin_requires_a_minimum_a_request_and_proven_capacity() -> None:
+    from dante.modules.intelligence.application.criteria import DoseLimit
+
+    for lo, hi, target in product(range(4), range(4), range(5)):
+        if lo > hi:
+            continue
+        domain = frozenset((Fraction(lo, 3), Fraction(hi, 3)))
+        progress = Bounds(min(domain), max(domain), domain)
+        goal = Fraction(target, 3)
+        doses = {max(Fraction(), goal - v) for v in domain}
+        for requested, capacity in product(
+            (False, True), (None, Fraction(0), Fraction(1, 3), Fraction(1))
+        ):
+            decide = partial(
+                progress.planning_dose,
+                goal,
+                margin_requested=requested,
+                certified_margin_dose=capacity,
+            )
+
+            assert decide(mode="additional") == goal
+            expected = max(doses) if len(doses) == 1 else DoseLimit.PROGRESS
+            if len(doses) > 1 and requested and capacity is not None and capacity >= max(doses):
+                expected = max(doses)
+            assert decide(mode="minimum") == expected
+            exact = (
+                DoseLimit.EXCEEDED
+                if min(domain) > goal
+                else DoseLimit.PROGRESS
+                if len(domain) != 1
+                else max(doses)
+            )
+            assert decide(mode="total") == exact
+            assert decide(mode="unspecified") == (goal if not hi else DoseLimit.MEANING)
+
+
+def test_no_implicit_authority_or_invented_ceiling_for_open_progress() -> None:
+    from typing import Any
+
+    from dante.modules.intelligence.application.criteria import DoseLimit
+
+    progress = Bounds(Fraction(3), None)
+    assert progress.planning_dose(Fraction(2), mode="minimum") == 0
+    assert progress.planning_dose(Fraction(4), mode="minimum") == DoseLimit.PROGRESS
+    assert (
+        progress.planning_dose(
+            Fraction(4), mode="minimum", margin_requested=True, certified_margin_dose=Fraction(1)
+        )
+        == 1
+    )
+    assert (
+        progress.planning_dose(
+            Fraction(4), mode="total", margin_requested=True, certified_margin_dose=Fraction(1)
+        )
+        == DoseLimit.PROGRESS
+    )
+    bad: Any
+    for bad in (False, 1.0, -1, "1"):
+        with pytest.raises(ValueError, match=r"invalid dose|nonnegative progress"):
+            progress.planning_dose(bad, mode="total")
+        with pytest.raises(ValueError, match=r"invalid dose|nonnegative progress"):
+            progress.planning_dose(Fraction(5), mode="minimum", certified_margin_dose=bad)
+    for bad in (1, "yes", None):
+        with pytest.raises(ValueError, match=r"invalid dose|nonnegative progress"):
+            progress.planning_dose(Fraction(5), mode="minimum", margin_requested=bad)
+        with pytest.raises(ValueError, match=r"invalid dose|nonnegative progress"):
+            progress.remaining(Fraction(5), additional=bad)
+        with pytest.raises(ValueError, match=r"invalid dose|nonnegative progress"):
+            progress.planning_dose(Fraction(5), mode=bad)
+
+
+def test_only_immutable_exact_progress_is_admissible() -> None:
+    from typing import Any
+
+    bad: Any
+    for bad in (False, 1.0, "0"):
+        with pytest.raises(ValueError, match="inexact bounds"):
+            Bounds(bad, Fraction(2))
+        with pytest.raises(ValueError, match="inexact bounds"):
+            Bounds(Fraction(0), bad)
+        with pytest.raises(ValueError, match="inconsistent discrete"):
+            Bounds(Fraction(0), Fraction(2), frozenset((bad, Fraction(2))))
+    mutable: Any = {Fraction(0), Fraction(2)}
+    with pytest.raises(ValueError, match="inconsistent discrete"):
+        Bounds(Fraction(0), Fraction(2), mutable)
+
+
+def test_every_partial_coverage_pattern_against_independent_elapsed_slots() -> None:
+    step = timedelta(minutes=17, microseconds=19)
+    slots = tuple(Span(START + k * step, START + (k + 1) * step) for k in range(5))
+    population = replace(POP, window=Span(START, slots[-1].end))
+    facts = tuple(
+        IntervalProof(population, RULE.authority, slot.end, slot, Fraction(7), RULE.goal, RULE.unit)
+        for slot in slots
+    )
+    unit = Fraction(step // timedelta(microseconds=1), 60_000_000)
+    for n in range(len(slots) + 1):
+        basis = resolve(RULE.goal, population, START + n * step, (RULE,))
+        for mask in product((False, True), repeat=len(slots)):
+            evidence = tuple(fact for fact, present in zip(facts, mask, strict=True) if present)
+            result = maintenance(basis, evidence)
+            assert result.covered == sum(mask[:n]) * unit
+            assert result.required == len(slots) * unit
+            assert result.verdict == (
+                Verdict.YES if n == len(slots) and all(mask) else Verdict.UNKNOWN
+            )
+            missing = {slots[i] for i in range(n) if not mask[i]}
+            if not missing:
+                assert result.request is None
+                continue
+            assert result.request is not None
+            authority, gaps = result.request
+            assert authority == RULE.authority
+            assert all(a.end < b.start for a, b in pairwise(gaps))
+            assert all(g.start < g.end <= basis.known for g in gaps)
+            assert {
+                s for s in slots if any(g.start <= s.start and s.end <= g.end for g in gaps)
+            } == missing
+            assert sum((g.end - g.start for g in gaps), timedelta()) == len(missing) * step

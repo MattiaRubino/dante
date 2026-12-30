@@ -373,6 +373,7 @@ class Maintenance:
     covered: Fraction
     required: Fraction
     verdict: Verdict
+    request: tuple[UUID, tuple[Span, ...]] | None = None
 
 
 def maintenance(basis: Basis, readings: tuple[IntervalProof, ...]) -> Maintenance:
@@ -409,9 +410,23 @@ def maintenance(basis: Basis, readings: tuple[IntervalProof, ...]) -> Maintenanc
         elif start < end:
             valid.append(Span(start, end))
     total = minutes((window,))
-    covered = minutes(tuple(valid))
+    # Complement the union once. The future remains unknown but can never
+    # trigger an evidence request. A decisive violation suppresses all requests.
+    elapsed = min(basis.known, window.end)
+    cursor = window.start
+    gaps: list[Span] = []
+    for span in sorted(valid):
+        if cursor < span.start:
+            gaps.append(Span(cursor, span.start))
+        cursor = max(cursor, span.end)
+    if cursor < elapsed:
+        gaps.append(Span(cursor, elapsed))
+    covered = minutes((Span(window.start, max(window.start, elapsed)),)) - minutes(tuple(gaps))
     verdict = Verdict.NO if violation else Verdict.YES if covered == total else Verdict.UNKNOWN
-    return Maintenance(covered, total, verdict)
+    request = None
+    if gaps and not violation and not basis.simulation:
+        request = (basis.rule.authority, tuple(gaps))
+    return Maintenance(covered, total, verdict, request)
 
 
 @dataclass(frozen=True, slots=True)

@@ -6378,7 +6378,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
       "suite": "backend-unit",
       "contract_id": "AI-CRITERIA",
-      "purpose": "Evaluate effective criterion revisions, admissible attestations, exact discrete thresholds, interval coverage, required steps and qualitative progress. Verify exact unit conversions, owner-certified population changes, revocations and reachable residual values across criterion revisions.",
+      "purpose": "Evaluate effective criterion revisions, admissible attestations, exact discrete thresholds, interval coverage, required steps and qualitative progress. Verify exact unit conversions, owner-certified population changes, revocations and reachable residual values across criterion revisions. Check decisive past maintenance gaps and exact, additional or minimum doses against authorization and headroom.",
       "invariant": "Only the applicable owner proof can settle a bounded criterion. Simulations, missing observations and optional work cannot imply acceptance.",
       "status": "QUALIFIED"
     },

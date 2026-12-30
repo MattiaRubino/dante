@@ -48,6 +48,12 @@ class Verdict(StrEnum):
     UNKNOWN = "undetermined"
 
 
+class DoseLimit(StrEnum):
+    MEANING = "total_or_additional"
+    PROGRESS = "indeterminate_progress"
+    EXCEEDED = "exact_target_exceeded"
+
+
 @dataclass(frozen=True, slots=True)
 class Bounds:
     low: Fraction
@@ -55,10 +61,18 @@ class Bounds:
     possible: frozenset[Fraction] | None = None
 
     def __post_init__(self) -> None:
+        if type(self.low) not in (int, Fraction) or (
+            self.high is not None and type(self.high) not in (int, Fraction)
+        ):
+            raise ValueError("inexact bounds")
         if self.high is not None and self.high < self.low:
             raise ValueError("inverted bounds")
         if self.possible is not None and (
-            not self.possible or min(self.possible) != self.low or max(self.possible) != self.high
+            not isinstance(self.possible, frozenset)
+            or not self.possible
+            or any(type(v) not in (int, Fraction) for v in self.possible)
+            or min(self.possible) != self.low
+            or max(self.possible) != self.high
         ):
             raise ValueError("inconsistent discrete values")
 
@@ -84,6 +98,8 @@ class Bounds:
         return Verdict.UNKNOWN
 
     def remaining(self, target: Fraction, *, additional: bool) -> Bounds:
+        if type(additional) is not bool or type(target) not in (int, Fraction):
+            raise ValueError("invalid dose")
         if self.low < 0 or target < 0:
             raise ValueError("nonnegative progress required")
         if additional:
@@ -95,6 +111,50 @@ class Bounds:
             if self.possible is None
             else frozenset(max(Fraction(), target - v) for v in self.possible),
         )
+
+    def planning_dose(
+        self,
+        target: Fraction,
+        *,
+        mode: Literal["total", "minimum", "additional", "unspecified"],
+        margin_requested: bool = False,
+        certified_margin_dose: Fraction | None = None,
+    ) -> Fraction | DoseLimit:
+        """Resolve the quantity only. A margin needs a separate owner safety bound.
+
+        The certificate covers the full proposed dose for every possible progress
+        value under the same constraints. It never authorizes scheduling.
+        """
+        if (
+            mode not in ("total", "minimum", "additional", "unspecified")
+            or type(margin_requested) is not bool
+            or (
+                certified_margin_dose is not None
+                and (
+                    type(certified_margin_dose) not in (int, Fraction) or certified_margin_dose < 0
+                )
+            )
+        ):
+            raise ValueError("invalid dose decision")
+        residual = self.remaining(target, additional=mode == "additional")
+        if mode == "unspecified" and self.high != 0:
+            return DoseLimit.MEANING
+        if mode == "total":
+            if self.low > target:
+                return DoseLimit.EXCEEDED
+            if self.low != self.high:
+                return DoseLimit.PROGRESS
+        if residual.low == residual.high:
+            return residual.low
+        if (
+            mode == "minimum"
+            and margin_requested
+            and certified_margin_dose is not None
+            and residual.high is not None
+            and residual.high <= certified_margin_dose
+        ):
+            return residual.high
+        return DoseLimit.PROGRESS
 
 
 @dataclass(frozen=True, slots=True)

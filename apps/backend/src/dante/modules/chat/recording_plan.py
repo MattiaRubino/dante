@@ -16,7 +16,7 @@ from uuid import UUID, uuid5
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
-from dante.modules.intelligence.application.criteria import Bounds
+from dante.modules.intelligence.application.criteria import Bounds, DoseLimit
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.turn_graph import (
     Link,
@@ -100,12 +100,12 @@ def _problem(grant: SimulationGrant, view: Description) -> Problem | DoseQuestio
         or sample.active < 0
     ):
         return None
-    if grant.mode == "unspecified" and sample.active:
-        return DoseQuestion(grant.decision)
-    remaining = Bounds(sample.active, sample.active).remaining(
-        Fraction(grant.target.total), additional=grant.mode == "additional"
+    dose = Bounds(sample.active, sample.active).planning_dose(
+        Fraction(grant.target.total), mode=grant.mode
     )
-    if remaining.low == 0:
+    if dose is DoseLimit.MEANING:
+        return DoseQuestion(grant.decision)
+    if isinstance(dose, DoseLimit) or dose == 0:
         return None
     # Bind the derived problem to the authorized goal, calendar, method,
     # inventory, recording revisions and generation, even for an equal dose.
@@ -136,12 +136,12 @@ def _problem(grant: SimulationGrant, view: Description) -> Problem | DoseQuestio
                     for o in view.basis.origins
                 ),
                 sample.invalidators,
-                remaining.low,
+                dose,
                 tuple((source.source, source.revision) for source in proof.sources),
             )
         ),
     )
-    return replace(grant.target, revision=revision, total=int(remaining.low))
+    return replace(grant.target, revision=revision, total=int(dose))
 
 
 def _solve_remaining(
