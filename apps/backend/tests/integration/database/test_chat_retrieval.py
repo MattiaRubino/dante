@@ -58,6 +58,7 @@ def test_concurrent_reindex_observes_withdrawal_and_new_revision(
         psycopg.connect(**credentials, autocommit=True) as maintenance,
         psycopg.connect(**credentials) as writer,
         psycopg.connect(**credentials) as barrier,
+        psycopg.connect(**credentials) as late,
         ThreadPoolExecutor(max_workers=1) as pool,
     ):
         reader.execute("SET enable_seqscan=off")
@@ -73,6 +74,10 @@ def test_concurrent_reindex_observes_withdrawal_and_new_revision(
             "UPDATE dante.chat_turn SET question='',answer=NULL,status='deleted' WHERE turn_ref=%s",
             (ids[0],),
         )
+        # Assign an XID before the snapshot, without taking a writer lock on chat_turn.
+        # This transaction will only touch the table after both scans.
+        assigned = late.execute("SELECT pg_current_xact_id()").fetchone()
+        assert assigned
         task = pool.submit(
             maintenance.execute, "REINDEX INDEX CONCURRENTLY dante.ix_chat_dialogue_lexical"
         )
@@ -95,13 +100,41 @@ def test_concurrent_reindex_observes_withdrawal_and_new_revision(
             # Pin the validation horizon, never use that old view for serving.
             barrier.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             assert barrier.execute(state).fetchone() == before
+            assert barrier.execute(
+                "SELECT pg_visible_in_snapshot(%s::xid8, pg_current_snapshot())", assigned
+            ).fetchone() == (False,)
             writer.commit()
             assert not task.done()
             assert reader.execute(state).fetchone() == before
             assert not reader.execute(find, ("retiredterm",)).fetchall()
             assert not reader.execute(find, ("oldterm",)).fetchall()
             assert reader.execute(find, ("revisedterm",)).fetchall() == [(ids[1],)]
+            deadline = monotonic() + 12
+            while not reader.execute(
+                """SELECT 1 FROM pg_stat_progress_create_index
+                   WHERE pid=%s AND relid='dante.chat_turn'::regclass
+                   AND phase='waiting for old snapshots'""",
+                (maintenance.info.backend_pid,),
+            ).fetchone():
+                if task.done():
+                    task.result()
+                    pytest.fail("replacement escaped the validation horizon")
+                if monotonic() > deadline:
+                    pytest.fail("replacement did not finish its scans")
+                sleep(0.02)
+            assert (
+                late.execute(
+                    """UPDATE dante.chat_turn SET question='postscanterm'
+                   WHERE turn_ref=%s RETURNING pg_current_xact_id()""",
+                    (ids[1],),
+                ).fetchone()
+                == assigned
+            )
+            late.commit()
+            assert reader.execute(state).fetchone() == before
+            assert reader.execute(find, ("postscanterm",)).fetchall() == [(ids[1],)]
         finally:
+            late.rollback()
             barrier.rollback()
             writer.rollback()
         task.result(timeout=30)
@@ -109,11 +142,12 @@ def test_concurrent_reindex_observes_withdrawal_and_new_revision(
         assert after
         assert before[0] != after[0]
         assert after[1:] == (True, True, True)
-        plan = reader.execute("EXPLAIN " + find, ("revisedterm",)).fetchall()
+        plan = reader.execute("EXPLAIN " + find, ("postscanterm",)).fetchall()
         assert "ix_chat_dialogue_lexical" in str(plan)
         assert not reader.execute(find, ("retiredterm",)).fetchall()
         assert not reader.execute(find, ("oldterm",)).fetchall()
-        assert reader.execute(find, ("revisedterm",)).fetchall() == [(ids[1],)]
+        assert not reader.execute(find, ("revisedterm",)).fetchall()
+        assert reader.execute(find, ("postscanterm",)).fetchall() == [(ids[1],)]
 
 
 @pytest.mark.asyncio

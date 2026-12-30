@@ -48,6 +48,32 @@ const stopped = {
   impaired: false,
 };
 
+function openPanel(transport: typeof fetch, language: 'it' | 'en') {
+  vi.stubGlobal('fetch', transport);
+  const session = {
+    authenticated: true as const,
+    account_ref: crypto.randomUUID(),
+    auth_session_ref: crypto.randomUUID(),
+    recent_auth_at: '2027-01-14T10:00:00Z',
+    expires_at: '2027-01-15T10:00:00Z',
+    csrf_token: 'test-session',
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NotificationCenter session={session} onOpen={() => {}} />
+    </QueryClientProvider>,
+  );
+  const dialog = document.querySelector('dialog')!;
+  dialog.showModal = () => {
+    dialog.open = true;
+  };
+  const en = language === 'en';
+  fireEvent.click(
+    screen.getByRole('button', { name: en ? 'Notifications' : 'Notifiche' }),
+  );
+  return within(dialog);
+}
+
 async function submit(
   response: () => Promise<Response>,
   language: 'it' | 'en' = 'it',
@@ -107,29 +133,8 @@ async function submit(
       moves: [],
     });
   };
-  vi.stubGlobal('fetch', transport);
-  const session = {
-    authenticated: true as const,
-    account_ref: crypto.randomUUID(),
-    auth_session_ref: crypto.randomUUID(),
-    recent_auth_at: '2027-01-14T10:00:00Z',
-    expires_at: '2027-01-15T10:00:00Z',
-    csrf_token: 'test-session',
-  };
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <NotificationCenter session={session} onOpen={() => {}} />
-    </QueryClientProvider>,
-  );
-  const dialog = document.querySelector('dialog')!;
-  dialog.showModal = () => {
-    dialog.open = true;
-  };
   const en = language === 'en';
-  fireEvent.click(
-    screen.getByRole('button', { name: en ? 'Notifications' : 'Notifiche' }),
-  );
-  const panel = within(dialog);
+  const panel = openPanel(transport, language);
   fireEvent.click(
     panel.getByRole('button', { name: en ? 'Monitoring' : 'Monitoraggi' }),
   );
@@ -301,3 +306,78 @@ it('does not describe an existing watch as inactive if an extension exceeds capa
   expect(panel.getByText('Attivo')).toBeTruthy();
   expect(sent).toEqual([command]);
 });
+
+it.each(['it', 'en'] as const)(
+  'renders and opens the retained move using the panel alone (%s)',
+  async (language) => {
+    await i18n.changeLanguage(language);
+    const ref = crypto.randomUUID();
+    const opens: unknown[] = [];
+    const unexpected: string[] = [];
+    const panel = openPanel((input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      if (url.endsWith('/badge'))
+        return Promise.resolve(Response.json({ unread: opens.length ? 0 : 1 }));
+      if (typeof init?.body === 'string') {
+        const payload: unknown = JSON.parse(init.body);
+        if (url.endsWith('/open-move')) {
+          opens.push(payload);
+          return Promise.resolve(Response.json({ unread: 0 }));
+        }
+        if (
+          url.endsWith('/list') &&
+          NotificationQuery.parse(payload).section === 'notifications'
+        ) {
+          return Promise.resolve(
+            Response.json({
+              items: [],
+              offers: [],
+              more: null,
+              more_offers: null,
+              more_moves: null,
+              moves: [
+                {
+                  ref,
+                  starts: span.start,
+                  ends: span.end,
+                  zone,
+                  opened: opens.length ? deadline : null,
+                },
+              ],
+            }),
+          );
+        }
+      }
+      unexpected.push(url);
+      throw new Error('Unexpected request');
+    }, language);
+    const title =
+      language === 'it' ? 'Spostamento confermato' : 'Move confirmed';
+    const unread = language === 'it' ? 'Da leggere' : 'Unread';
+    const article = within(await panel.findByRole('article'));
+    const card = article.getByRole('button');
+    expect(within(card).getByText(title)).toBeTruthy();
+    expect(within(card).getByText(unread)).toBeTruthy();
+    expect(opens).toEqual([]);
+    expect(panel.queryByText(/Europe\/Rome/)).toBeNull();
+    fireEvent.click(card);
+    const dateTime = new Intl.DateTimeFormat(language, {
+      timeZone: zone,
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    const text =
+      dateTime.format(new Date(span.start)) +
+      ' – ' +
+      dateTime.format(new Date(span.end)) +
+      ' · ' +
+      zone;
+    expect(await panel.findByText(text.replace(/\s/g, ' '))).toBeTruthy();
+    await waitFor(() => expect(panel.queryByText(unread)).toBeNull());
+    const opened = panel.getByRole('button', { name: title });
+    fireEvent.click(opened);
+    fireEvent.click(opened);
+    expect(opens).toEqual([{ ref }]);
+    expect(unexpected).toEqual([]);
+  },
+);

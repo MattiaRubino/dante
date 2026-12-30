@@ -8,7 +8,7 @@ from hashlib import sha256
 from typing import Literal
 from uuid import UUID, uuid7
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import load_only
@@ -458,31 +458,35 @@ async def cards(
     if isinstance(db, HistoricalPlacementSession):
         return ()
     await require_interactive(db, ctx, idle, lock=True)
-    query = select(Row).where(
+    filters = (
         Row.account_ref == ctx.principal.account_ref,
         Row.self_person_ref == ctx.self_person_ref,
         Row.notice_state == "PUBLISHED",
     )
-    if open_ref:
+    # No turn, operation identifier, subject or placement history in the panel.
+    query = select(Row.card_ref, Row.starts_at, Row.ends_at, Row.zone_id, Row.opened_at).where(
+        *filters
+    )
+    if open_ref is not None:
         query = query.where(Row.card_ref == open_ref).with_for_update()
-    elif before:
+    elif before is not None:
         query = query.where(Row.card_ref < before)
-    rows = (
-        await db.scalars(
-            query.order_by(Row.card_ref.desc()).limit(50).execution_options(populate_existing=True)
-        )
-    ).all()
+    rows = (await db.execute(query.order_by(Row.card_ref.desc()).limit(50))).all()
     await require_interactive(db, ctx, idle, lock=True)
     result = []
-    for row in rows:
-        if not row.card_ref:
+    for ref, starts, ends, zone, opened in rows:
+        if ref is None:
             raise ProtectedPlanError
-        if open_ref and not row.opened_at:
-            row.opened_at = await now(db)
-            await db.flush()
-        result.append(
-            MoveCard(row.card_ref, row.starts_at, row.ends_at, row.zone_id, row.opened_at)
-        )
+        if open_ref is not None and opened is None:
+            opened = (
+                await db.execute(
+                    update(Row)
+                    .where(*filters, Row.card_ref == ref, Row.opened_at.is_(None))
+                    .values(opened_at=func.clock_timestamp())
+                    .returning(Row.opened_at)
+                )
+            ).scalar_one()
+        result.append(MoveCard(ref, starts, ends, zone, opened))
     return tuple(result)
 
 

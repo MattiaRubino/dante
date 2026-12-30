@@ -14,7 +14,14 @@ from tests.integration.database.delegation_support import Issuance
 from tests.integration.database.watch_support import BASE, MIN, Scenario
 from tests.integration.database.watch_support import scene as scene
 
-from dante.modules.integrations.availability import SlotPlan, observe_slot
+from dante.modules.integrations.availability import (
+    SlotDisclosure,
+    SlotPlan,
+    SlotSurface,
+    SlotUse,
+    observe_slot,
+    slot_predicate,
+)
 from dante.modules.integrations.delegation import inspect_ledger, install
 from dante.modules.integrations.effects import (
     compare_conflict,
@@ -3061,3 +3068,110 @@ async def test_one_creation_three_checks_and_no_inferred_invoice(
     assert await poll(p.hub, p.creation.ref) == result
     assert len(calls) == 3
     assert p.sent == [pending.attempt]
+
+
+async def test_delegate_receives_only_the_approved_predicate_at_each_surface(
+    provider: Offline,
+) -> None:
+    p, other = provider, Offline(provider.s)
+    plan = calendars(p, other)
+    hubs = p.hub, other.hub
+    use = SlotUse(target=uuid7(), version=uuid7(), recipient=uuid7(), surface=SlotSurface.PROPOSAL)
+    grant = SlotDisclosure(ref=uuid7(), decision=plan, use=use, expires=BASE + MIN)
+    calls: list[Scope] = []
+    p.before_return = lambda: calls.append(p.hub.scope)
+    other.before_return = lambda: calls.append(other.hub.scope)
+    assert await slot_predicate(plan, hubs, use, lambda: None) is None
+    for changed in (
+        use.model_copy(update={"target": uuid7()}),
+        use.model_copy(update={"version": uuid7()}),
+        use.model_copy(update={"recipient": uuid7()}),
+        use.model_copy(update={"surface": SlotSurface.EXPLANATION}),
+        use.model_copy(update={"surface": SlotSurface.NOTICE}),
+        *(use.model_copy(update={"surface": s}) for s in ("index", "telemetry", "proposal")),
+    ):
+        assert await slot_predicate(plan, hubs, changed, lambda: grant) is None
+    for changed_plan in (
+        plan.model_copy(update={"purpose": uuid7()}),
+        plan.model_copy(update={"revision": 2}),
+        plan.model_copy(update={"work": uuid7()}),
+        plan.model_copy(update={"need": uuid7()}),
+        plan.model_copy(update={"slot": SLOT}),
+        plan.model_copy(update={"grants": frozenset({p.grant})}),
+    ):
+        assert await slot_predicate(changed_plan, hubs, use, lambda: grant) is None
+    expired = grant.model_copy(update={"expires": BASE})
+    assert await slot_predicate(plan, hubs, use, lambda: expired) is None
+    explanation = use.model_copy(update={"surface": SlotSurface.EXPLANATION})
+    missing = grant.model_copy(update={"use": explanation})
+    assert await slot_predicate(plan, hubs, explanation, lambda: missing) is None
+    assert not calls
+
+    for surface in SlotSurface:
+        destination = use.model_copy(update={"surface": surface})
+        for slot, expected in ((SLOT, False), (NEXT, True)):
+            decision = plan.model_copy(update={"slot": slot})
+            approved = grant.model_copy(
+                update={
+                    "decision": decision,
+                    "use": destination,
+                    "applied_free": expected if surface is SlotSurface.EXPLANATION else None,
+                }
+            )
+
+            def active(item: SlotDisclosure = approved) -> SlotDisclosure:
+                return item
+
+            # Even with full source access, no timing, source or target metadata is returned.
+            assert await slot_predicate(decision, hubs, destination, active) is expected
+    # The historical constraint no longer holds. Today's availability cannot explain it.
+    changed_basis = missing.model_copy(update={"applied_free": False})
+    assert await slot_predicate(plan, hubs, explanation, lambda: changed_basis) is None
+    assert calls == [p.hub.scope, other.hub.scope] * 7
+    assert not p.sent
+    assert not other.sent
+    assert not p.requests
+    assert not other.requests
+
+
+async def test_delegate_loses_the_conclusion_when_either_permission_changes_in_flight(
+    provider: Offline,
+) -> None:
+    p = provider
+    plan = calendars(p)
+    use = SlotUse(
+        target=uuid7(), version=uuid7(), recipient=uuid7(), surface=SlotSurface.EXPLANATION
+    )
+    grant = SlotDisclosure(
+        ref=uuid7(), decision=plan, use=use, expires=BASE + MIN, applied_free=True
+    )
+    current: SlotDisclosure | None = grant
+    calls = 0
+
+    def live() -> SlotDisclosure | None:
+        return current
+
+    for successor in (
+        None,
+        grant.model_copy(update={"ref": uuid7()}),
+        grant.model_copy(update={"use": use.model_copy(update={"recipient": uuid7()})}),
+        grant.model_copy(update={"decision": plan.model_copy(update={"revision": 2})}),
+    ):
+        current = grant
+
+        def change_permission(next_grant: SlotDisclosure | None = successor) -> None:
+            nonlocal current, calls
+            calls += 1
+            current = next_grant
+
+        p.before_return = change_permission
+        assert await slot_predicate(plan, (p.hub,), use, live) is None
+    assert calls == 4
+    p.before_return = lambda: setattr(p.s, "at", BASE + MIN)
+    assert await slot_predicate(plan, (p.hub,), use, lambda: grant) is None
+    p.s.at = BASE
+    p.before_return = p.revoke
+    assert await slot_predicate(plan, (p.hub,), use, lambda: grant) is None
+    assert not p.active
+    assert not p.sent
+    assert not p.requests

@@ -5,10 +5,12 @@ import json
 import math
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
 from pathlib import Path
+from threading import Lock
 from typing import Any
 from uuid import UUID
 
@@ -300,6 +302,100 @@ def _normalize(vector: list[float]) -> list[float]:
     if not norm or not math.isfinite(norm):
         raise ValueError("invalid vector norm")
     return [v / norm for v in vector]
+
+
+@dataclass(frozen=True, slots=True)
+class VectorGeneration:
+    """One trusted laboratory snapshot. Epoch is the owner's revision, not a row ID."""
+
+    epoch: int
+    corpus: Corpus
+    model: str
+    dimensions: int
+    normalization: str
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.epoch) is not int
+            or self.epoch < 1
+            or type(self.dimensions) is not int
+            or self.dimensions < 1
+            or type(self.model) is not str
+            or not self.model.strip()
+            or type(self.normalization) is not str
+            or not self.normalization.strip()
+            or type(self.corpus.allowed) is not frozenset
+        ):
+            raise ValueError("invalid vector generation")
+
+    def normalize(self, vector: list[float]) -> tuple[float, ...]:
+        if not isinstance(vector, list) or len(vector) != self.dimensions:
+            raise ValueError("incompatible vector dimensions")
+        return tuple(_normalize(vector))
+
+
+@dataclass(frozen=True, slots=True)
+class VectorBatch:
+    generation: VectorGeneration
+    rows: tuple[tuple[Unit, list[float]], ...]
+
+
+class VectorIndex:
+    """Offline exact cosine control. Fail closed during replacement, including old readers."""
+
+    def __init__(self, generation: VectorGeneration) -> None:
+        self._lock = Lock()
+        self._current = generation
+        self._active: dict[Unit, tuple[float, ...]] | None = None
+
+    def advance(self, generation: VectorGeneration) -> None:
+        with self._lock:
+            if generation.epoch <= self._current.epoch:
+                raise ValueError("obsolete vector generation")
+            self._current = generation
+            self._active = None
+
+    def install(self, generation: VectorGeneration, batches: Iterable[VectorBatch]) -> None:
+        """Stage privately. An owner revision during the scan requires a fresh build."""
+        with self._lock:
+            if self._current != generation:
+                raise ValueError("obsolete vector generation")
+        staged: dict[Unit, tuple[float, ...]] = {}
+        for batch in batches:
+            if batch.generation != generation:
+                raise ValueError("incompatible vector generation")
+            for item, vector in batch.rows:
+                if item not in generation.corpus.allowed:
+                    raise ValueError("foreign item")
+                value = generation.normalize(vector)
+                if staged.setdefault(item, value) != value:
+                    raise ValueError("conflicting vector")
+        if staged.keys() != generation.corpus.allowed:
+            raise ValueError("incomplete vector generation")
+        with self._lock:
+            if self._current != generation:
+                raise ValueError("obsolete vector generation")
+            if self._active is not None:
+                if self._active != staged:
+                    raise ValueError("conflicting vector generation")
+                return
+            self._active = staged
+
+    def rank(self, generation: VectorGeneration, query: list[float]) -> tuple[frozenset[Unit], ...]:
+        """Keep ties intact. No distances leave this generation."""
+        with self._lock:
+            active = self._active
+            if generation != self._current or active is None:
+                raise ValueError("unavailable vector generation")
+        vector = generation.normalize(query)
+        groups: dict[float, set[Unit]] = {}
+        for item, row in active.items():
+            groups.setdefault(math.sumprod(vector, row), set()).add(item)
+        result = tuple(frozenset(groups[key]) for key in sorted(groups, reverse=True))
+        with self._lock:
+            if self._active is not active:
+                raise ValueError("obsolete vector generation")
+            return result
 
 
 def cosine(x: list[float], y: list[float]) -> float:

@@ -1,12 +1,13 @@
-"""One private H08 decision on a specific interval, never a reservation or a watch."""
+"""One protected interval decision. Only a separate owner grant can release its predicate."""
 
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from enum import Enum
 from uuid import UUID, uuid7
 
-from pydantic import UUID7, AwareDatetime, PositiveInt, ValidationError
+from pydantic import UUID7, AwareDatetime, Field, PositiveInt, ValidationError
 
 from dante.modules.intelligence.application.connector_boundary import (
     MissingCapabilityError,
@@ -45,6 +46,32 @@ class SlotPlan(Record):
     max_intervals: PositiveInt
     max_bytes: PositiveInt
     decisive: frozenset[Scope] = frozenset()
+
+
+class SlotSurface(Enum):
+    PROPOSAL = "proposal"
+    EXPLANATION = "explanation"
+    NOTICE = "notice"
+
+
+class SlotUse(Record):
+    """Server-resolved target visible to this recipient, including its material revision."""
+
+    target: UUID
+    version: UUID
+    recipient: UUID
+    surface: SlotSurface
+
+
+class SlotDisclosure(Record):
+    """Owner approval for one aggregate, never a raw read or a delivery mandate."""
+
+    ref: UUID7 = Field(repr=False)
+    decision: SlotPlan = Field(repr=False)
+    use: SlotUse = Field(repr=False)
+    expires: AwareDatetime = Field(repr=False)
+    # From the target owner's decision record, only when this condition was applied.
+    applied_free: bool | None = Field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,3 +307,52 @@ async def observe_slot(
         NotPermittedError,
     ):
         return SlotObservation()
+
+
+async def slot_predicate(
+    plan: SlotPlan,
+    hubs: tuple[Hub, ...],
+    use: SlotUse,
+    current: Callable[[], SlotDisclosure | None],
+) -> bool | None:
+    """Resolve the target and aggregate rights together, independently of adapter access.
+
+    The trusted owner returns None unless the target, use and exact question
+    (including source combination) are still authorized. The output is scoped
+    to this invocation. Never forward the private observation or its timestamp.
+    """
+    try:
+        use = SlotUse.model_validate(use)
+        initial = current()
+        if initial is None:
+            return None
+        grant = SlotDisclosure.model_validate(initial)
+        if grant.use != use or grant.decision != SlotPlan.model_validate(plan):
+            return None
+        if use.surface is SlotSurface.EXPLANATION and grant.applied_free is None:
+            return None
+        # Apply the tighter bound to adapter timeouts as well as final release.
+        bounded = grant.decision.model_copy(
+            update={"deadline": min(grant.decision.deadline, grant.expires)}
+        )
+
+        def live() -> SlotPlan | None:
+            value = current()
+            if value is None or SlotDisclosure.model_validate(value) != grant:
+                return None
+            return bounded
+
+        observation = await observe_slot(bounded, hubs, live)
+        if observation.free is None or (
+            grant.applied_free is not None and grant.applied_free is not observation.free
+        ):
+            return None
+        return observation.free if live() is not None else None
+    except (
+        ValidationError,
+        WorkError,
+        NotPermittedError,
+        NeedsReconnectError,
+        MissingCapabilityError,
+    ):
+        return None

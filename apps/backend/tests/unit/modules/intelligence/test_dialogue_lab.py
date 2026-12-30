@@ -1057,3 +1057,79 @@ def test_all_clients_share_the_same_socket_incarnation_until_verified_restart(
         assert restarted.runtime.ready
         assert not old.runtime.ready
     assert not restarted.runtime.ready
+
+
+def test_vector_replacement_excludes_withdrawals_and_never_compares_model_spaces(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections.abc import Iterator
+    from dataclasses import replace
+
+    from tooling.ai_lab.retrieval import Corpus, Unit, VectorBatch, VectorGeneration, VectorIndex
+
+    a, b, c = (Unit(uuid7(), uuid7(), uuid7()) for _ in range(3))
+    corpus = Corpus(uuid7(), uuid7(), uuid7(), frozenset({a, b}))
+    old = VectorGeneration(1, corpus, "alpha", 2, "raw")
+    index = VectorIndex(old)
+    first = VectorBatch(old, ((a, [1.0, 0.0]), (b, [0.0, 1.0])))
+    index.install(old, [first])
+    assert index.rank(old, [1.0, 0.0]) == (frozenset({a}), frozenset({b}))
+    new = replace(old, epoch=2, model="beta")
+    index.advance(new)
+    with pytest.raises(ValueError, match="unavailable"):
+        index.rank(old, [1.0, 0.0])
+    # Same dimensions and cardinality. A is withdrawn, C replaces it during the build.
+    current = replace(
+        new, epoch=3, corpus=replace(corpus, version=uuid7(), allowed=frozenset({b, c}))
+    )
+
+    def interrupted() -> Iterator[VectorBatch]:
+        yield VectorBatch(new, ((a, [1.0, 0.0]),))
+        index.advance(current)
+        yield VectorBatch(new, ((b, [0.0, 1.0]),))
+
+    with pytest.raises(ValueError, match="obsolete"):
+        index.install(new, interrupted())
+    with pytest.raises(ValueError, match="obsolete"):
+        index.advance(old)
+    with pytest.raises(ValueError, match="unavailable"):
+        index.rank(current, [1.0, 0.0])
+    left = VectorBatch(current, ((b, [1.0, 0.0]),))
+    right = VectorBatch(current, ((c, [0.0, 1.0]),))
+    for other in (
+        replace(current, model=old.model),
+        replace(current, normalization="unit"),
+        replace(current, dimensions=3),
+        replace(current, corpus=replace(current.corpus, permission=uuid7())),
+        replace(current, corpus=replace(current.corpus, query=uuid7())),
+        replace(current, corpus=replace(current.corpus, version=uuid7())),
+    ):
+        with pytest.raises(ValueError, match="incompatible"):
+            index.install(current, [left, replace(right, generation=other)])
+    for reason, invalid in (
+        ("incomplete", [left, left]),
+        ("foreign", [left, VectorBatch(current, ((a, [1.0, 0.0]),))]),
+        ("foreign", [left, VectorBatch(current, ((replace(c, version=uuid7()), [1.0, 0.0]),))]),
+        ("conflicting", [left, VectorBatch(current, ((b, [0.0, 1.0]),)), right]),
+        ("dimensions", [left, VectorBatch(current, ((c, [0.0, 1.0, 0.0]),))]),
+    ):
+        with pytest.raises(ValueError, match=reason):
+            index.install(current, invalid)
+    index.install(current, [left, right, left])
+    index.install(current, [right, left])
+    assert index.rank(current, [1.0, 1.0]) == (frozenset({b, c}),)
+    with pytest.raises(ValueError, match="conflicting"):
+        index.install(current, [right, VectorBatch(current, ((b, [1.0, 1.0]),))])
+    assert index.rank(current, [1.0, 0.0]) == (frozenset({b}), frozenset({c}))
+    with pytest.raises(ValueError, match="unavailable"):
+        index.rank(new, [1.0, 0.0])
+
+    normalize = VectorGeneration.normalize
+
+    def revoke_during_read(self: VectorGeneration, vector: list[float]) -> tuple[float, ...]:
+        index.advance(replace(current, epoch=4, corpus=replace(current.corpus, permission=uuid7())))
+        return normalize(self, vector)
+
+    monkeypatch.setattr(VectorGeneration, "normalize", revoke_during_read)
+    with pytest.raises(ValueError, match="obsolete"):
+        index.rank(current, [1.0, 0.0])

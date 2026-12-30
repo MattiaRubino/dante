@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 import pytest
 from psycopg import sql
+from sqlalchemy import event as sql_event
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -23,7 +24,14 @@ from dante.modules.chat import move_recovery as recovery
 from dante.modules.chat.billing import reconcile as settle_charge
 from dante.modules.chat.contracts import ChatChange, ChatOutcomeQuery, ChatSend, MovePart
 from dante.modules.chat.history import change, outcome
-from dante.modules.chat.move_diagnosis import Display, Rendering, inspect_move, publication_report
+from dante.modules.chat.move_diagnosis import (
+    Display,
+    NoticeFact,
+    Rendering,
+    explain_move_notice,
+    inspect_move,
+    publication_report,
+)
 from dante.modules.chat.service import admit
 from dante.modules.intelligence.application.exposure import Kind, Proof
 from dante.modules.intelligence.application.service_report import (
@@ -515,3 +523,113 @@ async def test_resident_loss_does_not_reopen_committed_move_or_duplicate_notice(
     assert local.release(peer, confirmed=True)
     assert local.release(job, confirmed=True)
     assert not local.ready
+
+
+async def test_explanation_rechecks_the_receipt_and_rejects_stronger_or_incomplete_claims(
+    scene: Scenario,
+) -> None:
+    s = scene
+    await _move(s)
+    async with s.factory.begin() as db:
+        native = (await db.scalars(select(Row))).one()
+        turn = UUID(native.operation_id.removeprefix("chat:"))
+        assert native.notice_state == "PENDING"
+        for claim in NoticeFact:
+            assert await explain_move_notice(db, s.ctx, 3600, turn, proposed=(claim,)) == (
+                NoticeFact.ACCEPTED,
+            )
+        assert not await receipt.cards(db, s.ctx, 3600)
+    (notice,) = await receipt.recover(s.factory, s.ctx, 3600)
+    assert notice.card
+    shown = Display(*s.fence.owner.key, notice.card, uuid7(), uuid7())
+    canonical = (NoticeFact.IN_PANEL, NoticeFact.VISIBILITY_UNKNOWN)
+    reversed_order = canonical[::-1]
+    async with s.factory.begin() as db:
+        assert (
+            await explain_move_notice(db, s.ctx, 3600, turn, proposed=reversed_order)
+            == reversed_order
+        )
+        for invalid in (
+            "delivered",
+            ("in_panel", "visibility_unknown"),
+            (NoticeFact.IN_PANEL,),
+            (NoticeFact.IN_PANEL, NoticeFact.IN_PANEL),
+            (NoticeFact.IN_PANEL, NoticeFact.DELIVERED),
+            (NoticeFact.IN_PANEL, NoticeFact.OPENED),
+            (NoticeFact.DISPLAY_OBSERVED, NoticeFact.IN_PANEL),
+            (*canonical, "private"),
+        ):
+            assert await explain_move_notice(db, s.ctx, 3600, turn, proposed=invalid) == canonical
+        assert (
+            await explain_move_notice(db, s.ctx, 3600, turn, (replace(shown, card=uuid7()),))
+            == canonical
+        )
+        assert await explain_move_notice(
+            db, s.ctx, 3600, turn, (shown,), proposed=reversed_order
+        ) == (
+            NoticeFact.IN_PANEL,
+            NoticeFact.DISPLAY_OBSERVED,
+        )
+        assert await receipt.unread(db, s.ctx, 3600) == 1
+        await receipt.cards(db, s.ctx, 3600, open_ref=notice.card)
+        assert await explain_move_notice(db, s.ctx, 3600, turn, proposed=reversed_order) == (
+            NoticeFact.IN_PANEL,
+            NoticeFact.OPENED,
+        )
+    assert not await receipt.recover(s.factory, s.ctx, 3600)
+
+
+async def test_retired_chat_leaves_only_the_authorized_card_without_reading_the_turn(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    s = scene
+    await _move(s)
+    (notice,) = await receipt.recover(s.factory, s.ctx, 3600)
+    assert notice.card
+    turn = UUID(notice.operation.removeprefix("chat:"))
+    async with s.factory.begin() as db:
+        (before,) = await receipt.cards(db, s.ctx, 3600)
+        active = await inspect_move(db, s.ctx, 3600, turn)
+        assert active
+        chat = await db.get(ChatConversationRow, active.billing.chat)
+        assert chat
+        await change(
+            db,
+            s.fence.owner.account,
+            ChatChange(id=s.chat, action="delete", revision=chat.revision, turn=turn),
+        )
+    async with owner_scene(s.db, monkeypatch) as stranger, stranger.factory.begin() as db:
+        assert not await receipt.cards(db, stranger.ctx, 3600, open_ref=notice.card)
+        assert await explain_move_notice(db, stranger.ctx, 3600, turn) is None
+    async with s.factory.begin() as db:
+        assert (
+            await explain_move_notice(db, s.ctx, 3600, turn, proposed=(NoticeFact.IN_PANEL,))
+            is None
+        )
+        connection = (await db.connection()).sync_connection
+        reads: list[str] = []
+
+        def capture(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+            if statement.lstrip().upper().startswith("SELECT"):
+                reads.append(statement.lower())
+
+        sql_event.listen(connection, "before_cursor_execute", capture)
+        try:
+            assert await receipt.cards(db, s.ctx, 3600) == (before,)
+            assert await receipt.cards(db, s.ctx, 3600, before=notice.card) == ()
+            (opened,) = await receipt.cards(db, s.ctx, 3600, open_ref=notice.card)
+            assert opened.opened
+            assert opened == replace(before, opened=opened.opened)
+            assert await receipt.cards(db, s.ctx, 3600, open_ref=notice.card) == (opened,)
+        finally:
+            sql_event.remove(connection, "before_cursor_execute", capture)
+        assert not any("chat_turn" in sql or "chat_conversation" in sql for sql in reads)
+        projections = [sql.split("from")[0] for sql in reads if "plan_move_receipt" in sql]
+        assert len(projections) == 4
+        for projection in projections:
+            assert projection.count("plan_move_receipt.") == 5
+            assert "operation_id" not in projection
+            assert "occurrence_ref" not in projection
+        assert await receipt.unread(db, s.ctx, 3600) == 0
+    assert not await receipt.recover(s.factory, s.ctx, 3600)
