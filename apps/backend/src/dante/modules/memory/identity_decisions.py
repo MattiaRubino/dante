@@ -93,6 +93,14 @@ class Population:
     evidence: frozenset[UUID]
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class StoredIndex:
+    """Native readback. None means invalidated, an empty tuple means built but empty."""
+
+    cut: Cut
+    entries: tuple[tuple[Key, Key], ...] | None
+
+
 class NativeOwner(Protocol):
     """Server-only port. Validate scope, purpose, original records and mandate here.
 
@@ -104,10 +112,14 @@ class NativeOwner(Protocol):
 
     async def receipt(self, db: AsyncSession, expected: Cut, key: UUID) -> Decision | None: ...
 
+    async def read_index(self, db: AsyncSession, expected: Cut) -> StoredIndex:
+        """Read the actual projection from storage, preserving duplicate rows."""
+        ...
+
     async def mandate(
-        self, db: AsyncSession, ctx: DanteContext, change: Decision
+        self, db: AsyncSession, ctx: DanteContext, change: Decision, *, committed: Cut | None = None
     ) -> Mandate | None:
-        """Hold the policy fence through commit. Only the producer can issue this decision."""
+        """Recheck the original command's authorization even after advancing its revision."""
         ...
 
     async def commit_change(
@@ -283,6 +295,10 @@ async def apply(
             raise MemoryConflictError
         await _verify_population(db, native, updated)
         await _admit(db, ctx, idle, updated.cut)
+        if await native.read_index(db, updated.cut) != StoredIndex(updated.cut, None):
+            raise MemoryConflictError
+        if await native.mandate(db, ctx, change, committed=updated.cut) != permission:
+            raise MemoryConflictError
         if not permission.permits(ctx, change, await _now(db)):
             raise MemoryConflictError
     return True
@@ -312,7 +328,17 @@ async def rebuild(
             representatives.update(dict.fromkeys(group, min(group)))
     await require_interactive(db, ctx, idle, lock=True)
     async with db.begin_nested():
-        if not await native.publish(db, expected, representatives):
+        # A writer may modify its input. Keep the independently computed
+        # expectation separate and compare full native keys, not labels or IDs.
+        if not await native.publish(db, expected, representatives.copy()):
+            raise MemoryConflictError
+        stored = await native.read_index(db, expected)
+        if (
+            stored.cut != expected
+            or stored.entries is None
+            or len(stored.entries) != len(representatives)
+            or set(stored.entries) != representatives.items()
+        ):
             raise MemoryConflictError
         await _verify_population(db, native, value)
         await _admit(db, ctx, idle, expected)

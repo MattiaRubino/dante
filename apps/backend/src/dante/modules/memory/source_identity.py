@@ -411,6 +411,7 @@ class References:
         if group is None:
             return None
         episodes: set[UUID] = set()
+        elsewhere: set[UUID] = set()
         if type(limit) is not int or limit <= 0:
             raise ValueError("reference budget")
         for record in records:
@@ -428,11 +429,17 @@ class References:
                 or not originals <= self._cards.keys()
             ):
                 return None
+            # Copies can arrive as separate rows with different native targets.
+            # Once their component splits, a single episode cannot count on
+            # both sides. A conflict outside the requested group is irrelevant.
             if group.isdisjoint(originals):
-                continue
-            if not originals <= group:
+                if episode in episodes:
+                    return None
+                elsewhere.add(episode)
+            elif episode in elsewhere or not originals <= group:
                 return None
-            episodes.add(episode)
+            else:
+                episodes.add(episode)
         self._check()
         return len(episodes)
 

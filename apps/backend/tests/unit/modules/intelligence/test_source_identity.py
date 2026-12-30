@@ -298,3 +298,18 @@ def test_reference_use_binds_role_time_population_and_choice_before_ranking(kind
     assert bridge.resolve(request, grants, direct=combined, limit=2).outcome is Outcome.INCOMPATIBLE
     with pytest.raises(ValueError, match="naive clock"):
         replace(request, at=early.replace(tzinfo=None))
+
+
+@pytest.mark.parametrize("kind", list(Kind))
+def test_repeated_episode_cannot_be_attributed_to_two_components_after_split(kind: Kind) -> None:
+    a, b, c = (card(name, kind) for name in ("Alba", "B", "C"))
+    joined = project((a, b, c), edge(a, b))
+    split = project((a, b, c))
+    first = Episode(CUT, frozenset({a.key}), uuid7())
+    alias = replace(first, originals=frozenset({b.key}))
+    unrelated = Episode(CUT, frozenset({c.key}), uuid7())
+    for order in permutations((first, alias, unrelated)):
+        for target in (a.key, b.key):
+            assert joined.episode_count(target, order, limit=3) == 1
+            assert split.episode_count(target, order, limit=3) is None
+        assert split.episode_count(c.key, order, limit=3) == 1

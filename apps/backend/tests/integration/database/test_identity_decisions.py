@@ -21,6 +21,7 @@ from dante.modules.memory.identity_decisions import (
     Mandate,
     Population,
     Separation,
+    StoredIndex,
     Withdrawal,
     apply,
     rebuild,
@@ -64,8 +65,28 @@ class Source:
         )
         return self.catalog[key] if applied else None
 
+    async def read_index(self, db: AsyncSession, expected: Cut) -> StoredIndex:
+        row = (
+            await db.execute(
+                text("""SELECT revision, representatives FROM native.population
+            WHERE account=:a AND person=:p"""),
+                {"a": expected.scope.account, "p": expected.scope.person},
+            )
+        ).one()
+        cut = replace(self.initial.cut, revision=row.revision)
+        if row.representatives is None:
+            return StoredIndex(cut, None)
+        keys = {c.key.native: c.key for c in self.initial.cards}
+        if len(row.representatives) != len(keys) or not keys.keys() >= set(row.representatives):
+            raise MemoryConflictError
+        pairs = tuple(
+            (card.key, keys[ref])
+            for card, ref in zip(self.initial.cards, row.representatives, strict=True)
+        )
+        return StoredIndex(cut, tuple(reversed(pairs)))
+
     async def mandate(
-        self, db: AsyncSession, ctx: DanteContext, change: Decision
+        self, db: AsyncSession, ctx: DanteContext, change: Decision, *, committed: Cut | None = None
     ) -> Mandate | None:
         row = (
             await db.execute(
@@ -74,7 +95,7 @@ class Source:
                 {
                     "a": ctx.principal.account_ref,
                     "p": ctx.self_person_ref,
-                    "r": change.cut.revision,
+                    "r": (committed or change.cut).revision,
                 },
             )
         ).one_or_none()
@@ -628,3 +649,79 @@ async def test_same_revision_cannot_hide_a_changed_population(
                         db, scene.ctx, 3600, source, inquiry, eligible, label="same title", limit=8
                     )
     assert await source.snapshot(scene) == (initial, None)
+
+
+@pytest.mark.parametrize("fault", ["retained", "policy", "short", "swapped", "mutated_argument"])
+async def test_stored_index_and_policy_cannot_disagree_with_native_population(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    source, ab, _ = await prepare(scene, veto=False)
+    initial = source.initial
+    cut = initial.cut
+    await source.refresh(scene, cut)
+    initial_snapshot = await source.snapshot(scene)
+    assert initial_snapshot[1]
+    async with scene.factory.begin() as db:
+        with monkeypatch.context() as patch:
+            if fault in {"retained", "policy"}:
+                commit = source.commit_change
+
+                async def incorrect(
+                    db: AsyncSession,
+                    change: Decision,
+                    updated: Population,
+                    *,
+                    mandate: Mandate,
+                    separation: Separation | None,
+                ) -> bool:
+                    assert await commit(db, change, updated, mandate=mandate, separation=separation)
+                    if fault == "retained":
+                        await db.execute(
+                            text(
+                                "UPDATE native.population SET representatives=CAST(:old AS uuid[])"
+                            ),
+                            {"old": initial_snapshot[1]},
+                        )
+                    else:
+                        await db.execute(
+                            text("UPDATE native.population SET policy=:other"), {"other": uuid7()}
+                        )
+                    return True
+
+                patch.setattr(source, "commit_change", incorrect)
+                with pytest.raises(MemoryConflictError):
+                    await apply(db, scene.ctx, 3600, source, ab, limit=8)
+            else:
+                publish = source.publish
+
+                async def corrupt(
+                    db: AsyncSession, expected: Cut, representatives: dict[Key, Key]
+                ) -> bool:
+                    if fault == "mutated_argument":
+                        representatives[ab.left] = ab.right
+                    assert await publish(db, expected, representatives)
+                    if fault == "short":
+                        await db.execute(
+                            text(
+                                "UPDATE native.population SET representatives=representatives[1:2]"
+                            )
+                        )
+                    if fault == "swapped":
+                        await db.execute(
+                            text(
+                                "UPDATE native.population SET representatives=ARRAY[representatives[2],representatives[1],representatives[3]]"
+                            )
+                        )
+                    return True
+
+                patch.setattr(source, "publish", corrupt)
+                with pytest.raises(MemoryConflictError):
+                    await rebuild(db, scene.ctx, 3600, source, cut, limit=8)
+    assert await source.snapshot(scene) == initial_snapshot
+    assert await edit(scene, source, ab)
+    current, index = await source.snapshot(scene)
+    assert index is None
+    await source.refresh(scene, current.cut)
+    _, index = await source.snapshot(scene)
+    assert index
+    assert index[0] == index[1] != index[2]
