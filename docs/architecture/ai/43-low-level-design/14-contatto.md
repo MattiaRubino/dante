@@ -148,6 +148,8 @@ Per canali esterni futuri distinguere `intent → attempt → accepted | rejecte
 - Alla revoca interrompere nuove uscite. Se un effetto era già stato accettato esternamente, distinguere tentativo di ritiro, esito e limiti. Nessuna promessa di cancellare quanto è già stato letto.
 - Dopo ripristino riallineare stato delle pubblicazioni, esclusioni, mandati e invii incerti prima di riattivare la coda. Un ripristino che perde le ricevute non rende sicura una ripetizione.
 
+**Ricevuta interna senza deduplicazione.** Nel [registro dell’attenzione](../../../../apps/backend/src/dante/modules/watches/attention_budget.py) distinguere chiave dell’occasione, revisione del tentativo riservato e revisione del suo esito. Dopo una risposta persa conservare il blocco, anche se il primo processo è caduto prima di registrare l’incertezza. Il proprietario può attestare un esito tardivo soltanto per la stessa chiave e lo stesso tentativo. Una seconda ricezione dello stesso esito non sposta l’orologio. Una prova certa di mancata accettazione consente un nuovo arbitraggio, subordinato alle autorizzazioni e al tempo residuo. Non riaprire automaticamente prenotazioni storiche prive di correlazione. [Verifica locale](../../../workstreams/44-implementation-plan/registro.md#ricevuta-interruzione). Il canale esterno rimane fuori dal profilo attivo.
+
 <a id="c14-07"></a>
 
 ## C14-07 · Risposta della persona e governo dell’attenzione

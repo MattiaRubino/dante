@@ -332,6 +332,8 @@ Ordine di condizioni e primo Reply utile nel servizio. Dialogue decide per un tu
 
 ## 07 · Interpreti nativi e modello · REFACTOR
 
+[Obiettivo settimanale](registro.md#obiettivo-settimana) · `weekly_language` compone periodo, traguardo, eventuale aggiunta, soggetto e restrizioni IT/EN. Solo il riferimento verificato in Home determina quali sessioni leggere. La ricerca di tempo libero conserva l’intera durata.
+
 [Spazio libero](registro.md#spazio-settimana) · `availability_language` distingue il tempo richiesto dalla durata che descrive un oggetto. `turn_policy` verifica l’intero turno prima della lettura della settimana o di una durata senza aggettivo entro la fascia. `turn_results` verifica il tempo ancora utilizzabile e le discontinuità. Nessuna estensione del mandato di monitoraggio o del profilo P2.
 
 [H06](../../architecture/ai/43-low-level-design/profili-operativi.md#h06) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [B03](blocchi.md#b03) · [B11](blocchi.md#b11)
@@ -735,6 +737,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 ## 23 · Piani e comandi di dominio · REFACTOR
 
+[Proposta settimanale](registro.md#obiettivo-settimana) · `weekly_goal` usa il calcolo di G19 e la verifica di disponibilità del percorso mensile entro il limite civile della settimana. Rileggere la quantità e le fasce prima della consegna. L’ambito e il consenso alla divisione rimangono legati al turno. Nessun comando di agenda.
+
 [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [B06](blocchi.md#b06) · [B11](blocchi.md#b11)
 
 **Perimetro** — `C/actions.py, changes.py, calendar_changes.py, series_changes.py, recording_changes.py, plan_changes.py, temporal_gateway.py, week.py, T/personal_plan.py, personal_changes.py`
@@ -926,6 +930,8 @@ Dispatch esplicito, azioni autorizzate localmente. Un registro di famiglie Searc
 <a id="g28"></a>
 
 ## 28 · Iniziativa e attenzione · NEW
+
+[Risposta persa](registro.md#ricevuta-interruzione) · G20/G28. `settle_attempt` verifica l’esito rispetto alla prenotazione originale. Nessuna autorizzazione di trasporto proviene dalla revisione della ricevuta.
 
 [Prove di provenienza e termine](registro.md#criteri-vigenti) · `I/application/attention.py` separa dichiarazione e segnali dipendenti, campione e intervallo provato. `watches/opportunities.py` verifica la proiezione personale sui due temi. `watches/suggestions.py` verifica anche le ascendenze sulle ricevute del pannello. Dopo la scrittura ricontrollare il termine sia per la scheda sia per `watches/attention_budget.py`.
 
