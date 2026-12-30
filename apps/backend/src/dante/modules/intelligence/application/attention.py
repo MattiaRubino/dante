@@ -124,9 +124,12 @@ class DiscoveryBasis:
             self.until.utcoffset() is None
             or type(self.generation) is not int
             or self.generation < 1
+            or type(self.mentions) is not tuple
             or not self.mentions
             or any(
-                not isinstance(m.kind, MentionKind)
+                type(m) is not Mention
+                or type(m.ancestors) is not frozenset
+                or not isinstance(m.kind, MentionKind)
                 or not all(isinstance(k, UUID) and k.int for k in (m.root, *m.ancestors))
                 for m in self.mentions
             )
@@ -161,8 +164,13 @@ class DiscoveryBasis:
             or self.conflict is not False
         ):
             return frozenset()
-        direct: set[UUID] = set()
-        disallowed: set[UUID] = set()
+        # Resolve only known ancestors. An external root can still be vetoed
+        # through outputs. Count repeated edges on both sides so every copy
+        # must be justified, regardless of record order.
+        roots = {m.root for m in self.mentions}
+        children: dict[UUID, list[UUID]] = defaultdict(list)
+        unresolved: Counter[UUID] = Counter()
+        blocked: set[UUID] = set()
         for m in self.mentions:
             if (
                 m.kind is not MentionKind.DECLARED
@@ -170,18 +178,23 @@ class DiscoveryBasis:
                 or m.root in outputs
                 or not m.ancestors.isdisjoint(outputs)
             ):
-                disallowed.add(m.root)
-            else:
-                direct.add(m.root)
-        # Owner projections carry transitive roots. A relabelled copy from
-        # a known prompted interaction cannot become independent evidence.
-        blocked = frozenset(disallowed)
-        disallowed.update(
-            m.root
-            for m in self.mentions
-            if m.root in m.ancestors or not m.ancestors.isdisjoint(blocked)
-        )
-        return frozenset(direct - disallowed)
+                blocked.add(m.root)
+            for parent in m.ancestors:
+                if parent in roots:
+                    children[parent].append(m.root)
+                    unresolved[m.root] += 1
+        # Only a complete independent chain can release descendants. Cycles
+        # and their dependants stay unresolved without recursive traversal.
+        ready = [root for root in roots if root not in blocked and not unresolved[root]]
+        direct: set[UUID] = set()
+        while ready:
+            root = ready.pop()
+            direct.add(root)
+            for child in children.get(root, ()):
+                unresolved[child] -= 1
+                if not unresolved[child] and child not in blocked:
+                    ready.append(child)
+        return frozenset(direct)
 
 
 class Route(StrEnum):

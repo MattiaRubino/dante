@@ -1121,6 +1121,57 @@ async def test_panel_final_write_wait_uses_the_exclusive_deadline(
         ) == early
 
 
+async def test_personal_evidence_must_match_the_adopted_method(source: Source) -> None:
+    s = source.scene
+    svc = source.service()
+    target = replace(
+        source.course.problem, minimum=20, maximum=100, preparation=0, exact_count=None
+    )
+    method = adopted_method(
+        target, "private_panel", s.at, minimum=30, maximum=60, preparation=10, count=2
+    )
+    row = replace(source.course, problem=target, method_evidence=method)
+
+    def publish(candidate: Course) -> None:
+        source.pages = {k: Snapshot(k, (candidate,)) for k in source.pages}
+
+    # A declaration for the unbound plan cannot approve different limits
+    # introduced by the adopted method, even if the topic stays unchanged.
+    from dante.modules.intelligence.application.attention import (
+        DiscoveryBasis,
+        Mention,
+        MentionKind,
+    )
+
+    source.policy = replace(source.policy, memory_generation=1)
+    await svc.switch(source.panel, None, frozenset({Origin.DISCOVERY}), source.policy.revision)
+    original_item = row.opportunity
+    basis = DiscoveryBasis(
+        s.fence.owner.person,
+        original_item.key,
+        original_item.material,
+        source.policy.revision,
+        1,
+        BASE + 15 * MIN,
+        False,
+        False,
+        (Mention(uuid7(), MentionKind.DECLARED),),
+    )
+    stale = replace(row, discovery=basis)
+    publish(stale)
+    assert not (await svc.visit(source.panel)).cards
+    effective = method.bind(target, "private_panel", s.at)
+    assert effective
+    updated = replace(row, problem=effective).opportunity
+    assert original_item.material != updated.material
+    row = replace(row, discovery=replace(basis, material=updated.material))
+    publish(row)
+    (card,) = (await svc.visit(source.panel)).cards
+    assert card.ref == updated.key
+    assert card.deadline == basis.until
+    assert await source.panel.unread() == 0
+
+
 @pytest.mark.parametrize("topic", [COURSES, INTERESTS])
 async def test_declared_interest_requires_independent_proof_even_after_preparation(
     source: Source, topic: UUID
@@ -1179,15 +1230,34 @@ async def test_declared_interest_requires_independent_proof_even_after_preparati
     ):
         publish(candidate(course, proof))
         assert not (await svc.visit(source.panel)).cards
+    first, second = source.pages
+    approved = candidate(course, evidence)
+    for conflict in (
+        None,
+        replace(evidence, suppressed=True),
+        replace(evidence, conflict=True),
+        replace(evidence, mentions=(replace(direct, generated=True),)),
+        replace(evidence, mentions=(replace(direct, ancestors=frozenset({previous.ref})),)),
+    ):
+        other = candidate(course, conflict)
+        for left, right in ((approved, other), (other, approved)):
+            for pages in (
+                {first: Snapshot(first, (left, right)), second: Snapshot(second, ())},
+                {first: Snapshot(first, (left,)), second: Snapshot(second, (right,))},
+            ):
+                source.pages = pages
+                assert not (await svc.visit(source.panel)).cards
     publish(candidate(course, evidence))
     await svc.review(s.factory, source, s.fence, next(iter(source.pages)))
     assert s.fence.owner in svc._ready
     publish(candidate(course, replace(evidence, suppressed=True)))
     assert not (await svc.visit(source.panel)).cards
-    publish(candidate(course, evidence))
-    (card,) = (await svc.visit(source.panel)).cards
-    assert card.ref == item.key
-    assert card.deadline == evidence.until
+    longer = candidate(course, replace(evidence, mentions=(direct,), until=evidence.until + MIN))
+    for left, right in ((approved, longer), (longer, approved)):
+        source.pages = {first: Snapshot(first, (left,)), second: Snapshot(second, (right,))}
+        (card,) = (await svc.visit(source.panel)).cards
+        assert card.ref == item.key
+        assert card.deadline == evidence.until
     s.at = evidence.until
     assert not (await svc.visit(source.panel)).cards
     assert svc.source.counts[Signal.PUBLISHED] == 2

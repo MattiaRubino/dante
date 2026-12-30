@@ -1,13 +1,14 @@
 """Read the command and its current proven state without advancing the queue."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.platform.database.mappings.attention import PlanWatchRow
 from dante.platform.database.mappings.watches import (
     PrivateWatchRow as Watch,
 )
@@ -376,3 +377,22 @@ async def confirm_result(
         )
     ):
         raise WorkError("unproven_watch")
+
+
+def plan_receipt(row: PlanWatchRow) -> UUID:
+    """Bind the receipt to the exact published placements, across DB time zones."""
+    if not row.basis_ref or not row.slots or not row.starts or not row.ends:
+        raise WorkError("missing_receipt")
+    return uuid5(
+        row.basis_ref,
+        repr(
+            (
+                "plan-receipt/v1",
+                row.terms_ref,
+                row.position,
+                tuple(row.slots),
+                tuple(t.astimezone(UTC) for t in row.starts),
+                tuple(t.astimezone(UTC) for t in row.ends),
+            )
+        ),
+    )

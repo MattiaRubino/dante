@@ -237,6 +237,35 @@ def test_discovery_copies_share_their_material_root_and_cannot_amplify_a_generat
         assert not facts.direct(ITEM, policy, None, AT, frozenset())
 
 
+def test_discovery_ancestry_preserves_only_independent_roots_in_any_order() -> None:
+    from dante.modules.intelligence.application.attention import (
+        DiscoveryBasis,
+        Mention,
+        MentionKind,
+    )
+
+    policy = uuid7()
+    independent = Mention(uuid7(), MentionKind.DECLARED)
+    chain = [Mention(uuid7(), MentionKind.SYSTEM)]
+    for _ in range(1100):
+        chain.append(Mention(uuid7(), MentionKind.DECLARED, frozenset({chain[-1].root})))
+    a, b = uuid7(), uuid7()
+    chain.extend(
+        (
+            Mention(a, MentionKind.DECLARED, frozenset({b})),
+            Mention(b, MentionKind.DECLARED, frozenset({a})),
+            Mention(uuid7(), MentionKind.DECLARED, frozenset({b})),
+            independent,
+            independent,
+        )
+    )
+    for order in (chain, reversed(chain)):
+        facts = DiscoveryBasis(
+            PERSON, ITEM.key, ITEM.material, policy, 1, AT + MIN, False, False, tuple(order)
+        )
+        assert facts.direct(ITEM, policy, 1, AT, frozenset()) == frozenset({independent.root})
+
+
 def test_panel_checks_both_folds_and_resume_by_instant() -> None:
     from zoneinfo import ZoneInfo
 

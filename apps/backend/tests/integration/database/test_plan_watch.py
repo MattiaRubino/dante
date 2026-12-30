@@ -1,111 +1,39 @@
 """One-shot private plan alerts on PostgreSQL. Only source, issuer and time are injected."""
 
 import asyncio
-from dataclasses import dataclass, replace
-from datetime import timedelta
+from dataclasses import replace
 from threading import Event
 from uuid import UUID, uuid7
 
 import pytest
-import pytest_asyncio
-from tests.integration.database.watch_support import BASE, MIN, Scenario
+from tests.integration.database.watch_support import (
+    MIN,
+    Scenario,
+    plan_source,
+)
+from tests.integration.database.watch_support import (
+    PlanSource as Source,
+)
+from tests.integration.database.watch_support import (
+    plan_request as request,
+)
 from tests.integration.database.watch_support import scene as scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
 
-from dante.modules.temporal import availability
 from dante.modules.temporal.activity import TemporalActivityApplication
-from dante.modules.temporal.availability import Window
 from dante.modules.temporal.course_plan import Problem, Result
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
 from dante.modules.watches import plan_watch as plans
-from dante.modules.watches.authority import Fence, Owner, Profile, WorkError
-from dante.modules.watches.panel import Panel
+from dante.modules.watches import recovery
+from dante.modules.watches.authority import Fence, Owner, WorkError
 from dante.platform.http.problem import ProblemError
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
 
 
-@dataclass
-class Source:
-    scene: Scenario
-    item: plans.Sample
-    enabled: bool = True
-
-    def current(self, owner: Owner, epoch: int) -> Fence | None:
-        return self.scene.current(owner, epoch)
-
-    def profile(self, fence: Fence, watch: UUID | None) -> Profile:
-        # Interval monitoring is deliberately disabled in these tests.
-        return Profile(15, 0)
-
-    @property
-    def panel(self) -> Panel:
-        return Panel(self.scene.factory, self, self.scene.ctx, 100_000_000)
-
-    @property
-    def ref(self) -> UUID:
-        return self.item.terms.ref
-
-    def read(self, fence: Fence, ref: UUID) -> plans.Sample | None:
-        return self.item if self.enabled and fence == self.scene.fence and ref == self.ref else None
-
-    async def activate(self) -> UUID:
-        result = await plans.admit(self.panel, self.ref, self.read)
-        assert result.state == "confirm"
-        assert result.offer
-        self.item = replace(self.item, confirmation=result.offer)
-        confirmed = await plans.admit(self.panel, self.ref, self.read, confirm=result.offer)
-        assert confirmed.state == "active"
-        return result.offer
-
-    async def tick(self) -> plans.Answer:
-        return await plans.sample(self.scene.factory, self, self.scene.fence, self.ref, self.read)
-
-
-def request(s: Scenario, count: int, active: int, prep: int) -> plans.Sample:
-    width = active + prep
-    slots = tuple(
-        Window(BASE + (i + 1) * timedelta(days=1), BASE + (i + 1) * timedelta(days=1) + width * MIN)
-        for i in range(count)
-    )
-    p = Problem(
-        uuid7(),
-        s.ctx.self_person_ref,
-        uuid7(),
-        uuid7(),
-        "Europe/Rome",
-        slots,
-        count * active,
-        1,
-        active,
-        prep,
-        count,
-        complete=True,
-    )
-    terms = plans.Terms(uuid7(), p, BASE + 90 * MIN, 900, "all_sittings")
-    policy = Profile(
-        15, 5, controls=True, admit=True, check=True, publish=True, expose=True, source="AVAILABLE"
-    )
-    return plans.Sample(
-        terms,
-        s.fence,
-        uuid7(),
-        s.at,
-        BASE + 180 * MIN,
-        (Window(slots[-1].end - min(20, width) * MIN, slots[-1].end),),
-        policy,
-    )
-
-
-@pytest_asyncio.fixture
-async def source(scene: Scenario, monkeypatch: pytest.MonkeyPatch) -> Source:
-    with scene.admin() as conn:
-        conn.execute(
-            "UPDATE dante.auth_session SET expires_at=%s WHERE auth_session_ref=%s",
-            (BASE + timedelta(days=500), scene.ctx.principal.auth_session_ref),
-        )
-    monkeypatch.setattr(availability, "_now", scene.clock)
-    return Source(scene, request(scene, 2, 60, 10))
+@pytest.fixture
+def source(scene: Scenario, monkeypatch: pytest.MonkeyPatch) -> Source:
+    return plan_source(scene, monkeypatch)
 
 
 async def test_unclear_change_keeps_current_plan_without_a_watch(source: Source) -> None:
@@ -346,3 +274,8 @@ async def test_incompatible_source_stale_clock_and_inconsistent_receipt(source: 
         db.execute("update dante.plan_watch set basis_ref=%s", (uuid7(),))
     assert (await plans.consult(source.panel, source.ref, source.read)).state == "unavailable"
     assert (await source.tick()).receipt is None
+    with s.admin() as db:
+        db.execute("UPDATE dante.watch_epoch SET state='ISOLATED',generation=generation+1")
+    async with s.factory.begin() as session:
+        with pytest.raises(WorkError, match="invalid_plan_history"):
+            await recovery.read_isolated(session, s.fence.owner, s.fence.epoch)

@@ -17,12 +17,21 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-from tests.integration.database.watch_support import BASE, MIN, SPEC, Scenario, retire_stopped_watch
+from tests.integration.database.watch_support import (
+    BASE,
+    MIN,
+    SPEC,
+    PlanSource,
+    Scenario,
+    plan_request,
+    plan_source,
+    retire_stopped_watch,
+)
 from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.chat.contracts import ChatOutcomeQuery, WatchPart
 from dante.modules.chat.history import outcome
-from dante.modules.watches import worker
+from dante.modules.watches import plan_watch, worker
 from dante.modules.watches.authority import Fence, Owner, Profile, WorkError
 from dante.modules.watches.commands import Control, apply
 from dante.modules.watches.queue import Ceiling, Signal, consume
@@ -452,6 +461,7 @@ async def test_generation_handoff_blocks_stale_completion_and_reuses_the_same_de
 @pytest.mark.asyncio
 async def test_copy_before_revocation_and_publication_cannot_restore_an_old_worker(
     scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A PostgreSQL database copy from before both events, never the owner's databases."""
     s = scene
@@ -478,6 +488,12 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
     async with s.factory.begin() as db:
         with pytest.raises(WorkError, match="isolation_required"):
             await delegation.isolated_head(db, s.fence.owner, s.fence.epoch)
+    monitored = plan_source(s, monkeypatch)
+    # Identical local references in the two families must never mask one another.
+    monitored.item = replace(monitored.item, terms=replace(monitored.item.terms, ref=other.watch))
+    halted = PlanSource(s, plan_request(s, 3, 41, 7))
+    await monitored.activate()
+    await halted.activate()
     source = s.db
     assert source.name.startswith("dante_test_")
     replica = replace(source, name="dante_test_" + uuid4().hex)
@@ -503,6 +519,10 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
         stop = Control(other.watch, 1)
         await s.submit(await s.envelope(stop), stop)
         s.at += 15 * MIN
+        assert (await plan_watch.stop(halted.panel, halted.ref)).state == "stopped"
+        monitored.item = replace(monitored.item, closures=())
+        publication = await monitored.tick()
+        assert publication.receipt
         original = await s.acquire()
         assert original
         assert (
@@ -620,6 +640,9 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
                 with pytest.raises(WorkError, match="unproven_history"):
                     await recovery.reconcile(db, s.fence.owner, s.fence.epoch, final, invalid)
             for damaged in (
+                replace(final, plans=()),
+                replace(final, plans=final.plans + final.plans),
+                replace(final, plans=tuple(replace(p, admission="different") for p in final.plans)),
                 replace(final, entries=final.entries[:1]),
                 replace(final, history=uuid7()),
                 replace(final, entries=final.entries + final.entries),
@@ -642,6 +665,12 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
                         replace(witness, digest=damaged.digest),
                     )
             report = await recovery.reconcile(db, s.fence.owner, s.fence.epoch, final, witness)
+            assert set(report.plan_states) == {
+                (monitored.ref, "PUBLISHED", publication.receipt),
+                (halted.ref, "STOPPED", None),
+            }
+            assert all(p.state == "ACTIVE" and p.card is None for p in earlier.plans)
+            assert len(earlier.plans) == 2
             assert report.withdrawn == (other.watch,)
             assert report.published == ((original.watch, item.card.ref, opened),)
             assert not report.unresolved

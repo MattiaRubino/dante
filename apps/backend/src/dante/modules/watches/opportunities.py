@@ -149,6 +149,18 @@ class Snapshot:
     records: tuple[Candidate, ...]
 
 
+def _valid_until(item: Candidate) -> datetime:
+    return min(item.until, item.discovery.until) if item.discovery else item.until
+
+
+def _retain_shortest(
+    rows: dict[tuple[UUID, UUID], Candidate], key: tuple[UUID, UUID], record: Candidate
+) -> None:
+    previous = rows.setdefault(key, record)
+    if previous is not record and _valid_until(record) < _valid_until(previous):
+        rows[key] = record
+
+
 def _renderable(record: Candidate) -> bool:
     if isinstance(record, Interest):
         return True
@@ -230,28 +242,24 @@ class Coordinator:
         bindings: dict[UUID, tuple[Problem, bool]] = {}
         disputed: set[UUID] = set()
         resolved: dict[int, Course | None] = {}
+        # A plain catalog alias must not erase a denied or shorter-lived
+        # personal binding. Reconcile only sources admitted to this snapshot.
+        bindings_by_key: dict[tuple[UUID, UUID], frozenset[UUID] | None] = {}
+        proofs: dict[int, frozenset[UUID]] = {}
         for page in pages:
             source = page.source
             unique: dict[tuple[UUID, UUID], Candidate] = {}
             local: dict[UUID, tuple[Problem, bool]] = {}
             blocked: set[UUID] = set()
+            provenance: dict[tuple[UUID, UUID], frozenset[UUID] | None] = {}
             for record in page.records:
+                item = record.opportunity
                 if (
-                    not isinstance(record.opportunity.cause_ref, UUID)
-                    or record.opportunity.cause_ref in outputs
-                    or (
-                        record.discovery is not None
-                        and not record.discovery.direct(
-                            record.opportunity,
-                            policy.revision,
-                            policy.memory_generation,
-                            now,
-                            outputs,
-                        )
-                    )
-                    or record.opportunity.topic != self.topic
+                    not isinstance(item.cause_ref, UUID)
+                    or item.cause_ref in outputs
+                    or item.topic != self.topic
                     or record.origin not in policy.origins
-                    or not record.opportunity.eligible(f.owner.person, now)
+                    or not item.eligible(f.owner.person, now)
                 ):
                     self.counts[Signal.BLOCKED] += 1
                     continue
@@ -278,19 +286,29 @@ class Coordinator:
                     binding = record.problem, adopted
                     if local.setdefault(target, binding) != binding:
                         blocked.add(target)
+                # The adopted method can replace the material constraints.
+                # Compare the proof and duplicate keys to the final problem.
+                item = record.opportunity
+                roots = None
+                if record.discovery is not None:
+                    if id(record) not in proofs:
+                        proofs[id(record)] = record.discovery.direct(
+                            item, policy.revision, policy.memory_generation, now, outputs
+                        )
+                    roots = proofs[id(record)]
+                    if not roots:
+                        blocked.add(item.key)
+                        self.counts[Signal.BLOCKED] += 1
+                        continue
+                key = item.key, item.material
+                if provenance.setdefault(key, roots) != roots:
+                    blocked.add(item.key)
                 if not _renderable(record):
                     self.counts[Signal.BLOCKED] += 1
                     continue
-                item = record.opportunity
-                key = item.key, item.material
                 if key in unique or key in by_key:
                     self.counts[Signal.DUPLICATE] += 1
-                previous = unique.get(key)
-                if previous is not None and previous.until != record.until:
-                    # An alias with a different limit cannot extend usefulness.
-                    unique[key] = min(previous, record, key=lambda r: r.until)
-                else:
-                    unique.setdefault(key, record)
+                _retain_shortest(unique, key, record)
                 if len(unique) > policy.per_source:
                     isolated.add(source)
                     self.counts[Signal.ISOLATED] += 1
@@ -300,8 +318,11 @@ class Coordinator:
                 for target, binding in local.items():
                     if bindings.setdefault(target, binding) != binding:
                         disputed.add(target)
+                for key, roots in provenance.items():
+                    if bindings_by_key.setdefault(key, roots) != roots:
+                        disputed.add(key[0])
                 for key, record in unique.items():
-                    by_key.setdefault(key, record)
+                    _retain_shortest(by_key, key, record)
                     batch.append(record.opportunity)
         return tuple(
             by_key[o.key, o.material]

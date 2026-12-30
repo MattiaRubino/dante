@@ -3,7 +3,7 @@
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID, uuid4, uuid7
@@ -21,6 +21,9 @@ from dante.context.contracts import DanteContext
 from dante.context.service import DanteContextService
 from dante.modules.chat.contracts import ChatSend
 from dante.modules.chat.service import admit
+from dante.modules.temporal import availability
+from dante.modules.temporal.availability import Window
+from dante.modules.temporal.course_plan import Problem
 from dante.modules.temporal.recurrence import CalendarRecurrence
 from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
 from dante.modules.temporal.routine_occurrence_materialization import (
@@ -28,8 +31,10 @@ from dante.modules.temporal.routine_occurrence_materialization import (
 )
 from dante.modules.temporal.routine_occurrence_policy import RoutineOccurrencePolicyApplication
 from dante.modules.watches import authority
-from dante.modules.watches.authority import Fence, Owner
+from dante.modules.watches import plan_watch as plans
+from dante.modules.watches.authority import Fence, Owner, Profile
 from dante.modules.watches.commands import Control, Mandate, Origin, Receipt, apply, issue
+from dante.modules.watches.panel import Panel
 from dante.modules.watches.worker import Claim, Observation, claim
 from dante.platform.database.runtime import create_database_runtime
 
@@ -266,3 +271,85 @@ async def materialize_routine(
     )
 
     return routine.source_ref
+
+
+@dataclass
+class PlanSource:
+    scene: Scenario
+    item: plans.Sample
+    enabled: bool = True
+
+    def current(self, owner: Owner, epoch: int) -> Fence | None:
+        return self.scene.current(owner, epoch)
+
+    def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+        # Interval monitoring is deliberately disabled in these tests.
+        return Profile(15, 0)
+
+    @property
+    def panel(self) -> Panel:
+        return Panel(self.scene.factory, self, self.scene.ctx, 100_000_000)
+
+    @property
+    def ref(self) -> UUID:
+        return self.item.terms.ref
+
+    def read(self, fence: Fence, ref: UUID) -> plans.Sample | None:
+        return self.item if self.enabled and fence == self.scene.fence and ref == self.ref else None
+
+    async def activate(self) -> UUID:
+        result = await plans.admit(self.panel, self.ref, self.read)
+        assert result.state == "confirm"
+        assert result.offer
+        self.item = replace(self.item, confirmation=result.offer)
+        confirmed = await plans.admit(self.panel, self.ref, self.read, confirm=result.offer)
+        assert confirmed.state == "active"
+        return result.offer
+
+    async def tick(self) -> plans.Answer:
+        return await plans.sample(self.scene.factory, self, self.scene.fence, self.ref, self.read)
+
+
+def plan_request(s: Scenario, count: int, active: int, prep: int) -> plans.Sample:
+    width = active + prep
+    slots = tuple(
+        Window(BASE + (i + 1) * timedelta(days=1), BASE + (i + 1) * timedelta(days=1) + width * MIN)
+        for i in range(count)
+    )
+    p = Problem(
+        uuid7(),
+        s.ctx.self_person_ref,
+        uuid7(),
+        uuid7(),
+        "Europe/Rome",
+        slots,
+        count * active,
+        1,
+        active,
+        prep,
+        count,
+        complete=True,
+    )
+    terms = plans.Terms(uuid7(), p, BASE + 90 * MIN, 900, "all_sittings")
+    policy = Profile(
+        15, 5, controls=True, admit=True, check=True, publish=True, expose=True, source="AVAILABLE"
+    )
+    return plans.Sample(
+        terms,
+        s.fence,
+        uuid7(),
+        s.at,
+        BASE + 180 * MIN,
+        (Window(slots[-1].end - min(20, width) * MIN, slots[-1].end),),
+        policy,
+    )
+
+
+def plan_source(scene: Scenario, monkeypatch: pytest.MonkeyPatch) -> PlanSource:
+    with scene.admin() as conn:
+        conn.execute(
+            "UPDATE dante.auth_session SET expires_at=%s WHERE auth_session_ref=%s",
+            (BASE + timedelta(days=500), scene.ctx.principal.auth_session_ref),
+        )
+    monkeypatch.setattr(availability, "_now", scene.clock)
+    return PlanSource(scene, plan_request(scene, 2, 60, 10))

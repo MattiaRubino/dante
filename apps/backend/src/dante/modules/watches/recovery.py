@@ -2,19 +2,20 @@
 
 import json
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from uuid import UUID
 
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from dante.platform.database.mappings.attention import PlanWatchRow
 from dante.platform.database.mappings.watches import PrivateWatchRow as Watch
 from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
 
 from . import authority as clock
 from .authority import Authority, Fence, Owner, WorkError, authorized, guard, lock_owner
-from .receipts import Proof, load_proofs
+from .receipts import Proof, load_proofs, plan_receipt
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,6 +180,73 @@ class _Entry:
 
 
 @dataclass(frozen=True, slots=True)
+class _PlanEntry:
+    watch: UUID
+    admission: str
+    position: int
+    changed: datetime
+    state: str
+    card: UUID | None
+
+    @classmethod
+    def from_row(cls, row: PlanWatchRow, root: Epoch) -> _PlanEntry:
+        if (
+            row.history_ref != root.history_ref
+            or row.generation > root.generation
+            or (row.changed_at - row.admitted_at) // timedelta(seconds=row.cadence) < row.position
+            or (row.state == "PUBLISHED" and row.card_ref != plan_receipt(row))
+            or (row.state == "EXPIRED" and row.changed_at < row.deadline)
+        ):
+            raise WorkError("invalid_plan_history")
+        return cls(
+            row.watch_ref,
+            _digest(
+                row.terms_ref,
+                row.generation,
+                row.admitted_at.astimezone(UTC),
+                row.deadline.astimezone(UTC),
+                row.cadence,
+            ),
+            row.position,
+            row.changed_at.astimezone(UTC),
+            row.state,
+            row.card_ref,
+        )
+
+    def extends(self, previous: _PlanEntry) -> bool:
+        if previous.state != "ACTIVE":
+            return self == previous
+        return (
+            self.admission == previous.admission
+            and self.position >= previous.position
+            and self.changed >= previous.changed
+        )
+
+
+async def _plan_inventory(db: AsyncSession, owner: Owner, root: Epoch) -> tuple[_PlanEntry, ...]:
+    """The caller holds the epoch and owner barriers. Do not retain placements."""
+    entries: list[_PlanEntry] = []
+    while True:
+        query = select(PlanWatchRow).where(
+            PlanWatchRow.account_ref == owner.account,
+            PlanWatchRow.self_person_ref == owner.person,
+            PlanWatchRow.epoch == root.epoch,
+        )
+        if entries:
+            query = query.where(PlanWatchRow.watch_ref > entries[-1].watch)
+        batch = (
+            await db.scalars(
+                query.order_by(PlanWatchRow.watch_ref)
+                .limit(64)
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+        entries.extend(_PlanEntry.from_row(row, root) for row in batch)
+        if len(batch) < 64:
+            return tuple(entries)
+
+
+@dataclass(frozen=True, slots=True)
 class IsolatedCut:
     """Canonical evidence from a sealed private channel. Never an issuance grant."""
 
@@ -187,11 +255,12 @@ class IsolatedCut:
     epoch: int
     generation: int
     entries: tuple[_Entry, ...]
+    plans: tuple[_PlanEntry, ...]
 
     @property
     def digest(self) -> str:
         return _digest(
-            "watch-cut-v1",
+            "watch-cut-v2",
             *self.owner.key,
             self.history,
             self.epoch,
@@ -200,6 +269,7 @@ class IsolatedCut:
                 (e.watch, e.revisions, e.state, e.card, e.publication, e.opened)
                 for e in self.entries
             ],
+            [(p.watch, p.admission, p.position, p.changed, p.state, p.card) for p in self.plans],
         )
 
 
@@ -219,6 +289,7 @@ class Reconciliation:
     published: tuple[tuple[UUID, UUID, datetime | None], ...]
     unresolved: tuple[UUID, ...]
     closed: tuple[UUID, ...]
+    plan_states: tuple[tuple[UUID, str, UUID | None], ...]
 
 
 async def isolated_root(db: AsyncSession, owner: Owner, epoch: int) -> Epoch:
@@ -272,7 +343,14 @@ async def read_isolated(db: AsyncSession, owner: Owner, epoch: int) -> IsolatedC
         proofs = await load_proofs(db, owner, dict.fromkeys(refs, epoch), await clock.now(db))
         entries.extend(_Entry.from_proof(proofs[ref]) for ref in refs)
         if len(refs) < 64:
-            return IsolatedCut(owner, root.history_ref, epoch, root.generation, tuple(entries))
+            return IsolatedCut(
+                owner,
+                root.history_ref,
+                epoch,
+                root.generation,
+                tuple(entries),
+                await _plan_inventory(db, owner, root),
+            )
 
 
 async def reconcile(
@@ -294,16 +372,20 @@ async def reconcile(
     if grant.valid_until <= await clock.now(db):
         raise WorkError("unproven_history")
     latest = {e.watch: e for e in final.entries}
+    plans = {entry.watch: entry for entry in final.plans}
     if (
         final.owner != owner
         or final.history != copy.history
         or final.epoch != epoch
         or final.generation < copy.generation
+        or len(plans) != len(final.plans)
+        or any(p.watch not in plans or not plans[p.watch].extends(p) for p in copy.plans)
         or len(latest) != len(final.entries)
         or any(e.watch not in latest or not latest[e.watch].extends(e) for e in copy.entries)
     ):
         raise WorkError("divergent_history")
     return Reconciliation(
+        plan_states=tuple((p.watch, p.state, p.card) for p in final.plans),
         withdrawn=tuple(e.watch for e in final.entries if e.state in ("STOPPED", "REVOKED")),
         published=tuple((e.watch, e.card, e.opened) for e in final.entries if e.card is not None),
         unresolved=tuple(e.watch for e in final.entries if e.state == "ACTIVE"),

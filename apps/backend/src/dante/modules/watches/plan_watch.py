@@ -32,6 +32,7 @@ from dante.platform.database.mappings.attention import PlanWatchRow as Row
 from . import authority
 from .authority import Fence, Policy, Profile, WorkError
 from .panel import Panel
+from .receipts import plan_receipt
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -339,25 +340,6 @@ def _status(row: Row, at: datetime) -> Literal["active", "stopped", "expired", "
     return "active"
 
 
-def _receipt(row: Row) -> UUID:
-    """Bind the receipt to the exact published placements, across DB time zones."""
-    if not row.basis_ref or not row.slots or not row.starts or not row.ends:
-        raise WorkError("missing_receipt")
-    return uuid5(
-        row.basis_ref,
-        repr(
-            (
-                "plan-receipt/v1",
-                row.terms_ref,
-                row.position,
-                tuple(row.slots),
-                tuple(t.astimezone(UTC) for t in row.starts),
-                tuple(t.astimezone(UTC) for t in row.ends),
-            )
-        ),
-    )
-
-
 async def sample(
     factory: async_sessionmaker[AsyncSession],
     policy: Policy,
@@ -435,7 +417,7 @@ async def sample(
                     row.starts = [s.start for s in plan.sittings]
                     row.ends = [s.end for s in plan.sittings]
                     row.basis_ref = p.revision
-                    row.card_ref = _receipt(row)
+                    row.card_ref = plan_receipt(row)
                     row.state = "PUBLISHED"
                 await db.flush()
                 await _final(db, policy, read, snap)
@@ -469,7 +451,7 @@ async def consult(panel: Panel, ref: UUID, read: Reader) -> Answer:
             or not row.ends
             or not row.slots
             or not row.basis_ref
-            or row.card_ref != _receipt(row)
+            or row.card_ref != plan_receipt(row)
             or at >= min(row.starts)
         ):
             return Answer("unavailable")
