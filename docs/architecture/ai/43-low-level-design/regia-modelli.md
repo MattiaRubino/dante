@@ -47,6 +47,7 @@ Separare il [prompt conversazionale di Home](https://github.com/MattiaRubino/dan
 | Profilo | Input minimo | Output e consumatore |
 |---|---|---|
 | Dialogo libero del candidato | Domanda, ramo e contesto necessari autorizzati | Testo verificato per il dialogo. Nessun comando estratto dalla prosa. |
+| [calendar_title_v1](#titolo-calendario) | Una richiesta di calendario con giorno, ora e durata mascherati | Nome letterale completo e operazione da confrontare con la fonte locale prima dell’anteprima. |
 | availability_watch_v1 | Segmenti della richiesta e riferimenti relativi indispensabili | [C07-02](07-contratti.md#c07-02) → risolutore di domanda e avviso. |
 | single_move_interpretation_v1 | Frase, segmenti e riferimenti della vista strettamente necessari | [Schema H07](profili-operativi.md#h07) → anteprima o percorso di azione già ammesso. |
 | memory_claim_v1 | Frase con soggetto, modalità e riferimenti di correzione leciti | [C09-02](09-ammissione.md#c09-02) → candidato per dimensione. Nessuna adozione implicita dal solo output. |
@@ -57,6 +58,17 @@ Separare il [prompt conversazionale di Home](https://github.com/MattiaRubino/dan
 **Istruzioni comuni.** Applicare la [regola linguistica di H18](../42-high-level-design/18-modelli.md#lingua-modelli). Versionare il testo effettivo con lo schema. La [base condivisa](../../../../apps/backend/src/dante/modules/intelligence/application/interpretation.py) riceve il profilo e il nome inglese della lingua di interfaccia. Il testo in ingresso può avere un’altra lingua. Serializzare i dati separatamente. Mantenere riferimenti e citazioni letterali nella proiezione concessa, compresi i segnaposto.
 
 La specializzazione per disponibilità distingue consultazione e condizione di monitoraggio, quella per movimento conserva precedenza dell’anteprima e portata della serie, quella per memoria distingue dichiarazione, correzione e ordine esplicito. [Home](../../../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py) completa le istruzioni con ruoli, granularità e regole di mascheramento comuni a IT ed EN. Nessuna decisione di sicurezza dipende dalla sola osservanza del prompt.
+
+<a id="titolo-calendario"></a>
+
+### Titolo di calendario
+
+Il [contratto del titolo](../../../../apps/backend/src/dante/modules/intelligence/application/interpretation_profiles.py) condivide ammissione, controllo della composizione e trasporto con i tre profili a segmenti. Si applica alla richiesta singola che ha già superato i controlli locali di [Timeline](../../../../apps/backend/src/dante/modules/intelligence/application/timeline_intent.py). La via nativa conserva la precedenza. Le parole del nome non scelgono compito, costo o modello.
+
+- La proiezione contiene soltanto `utterance` con i segnaposto al posto delle coordinate temporali. Il titolo rimane nel testo nella lingua originale. Le istruzioni in inglese viaggiano separate dai dati. Nessuna cronologia, sintesi, risultato personale o strumento.
+- `calendar_title_v1` ammette una sola chiamata sulla composizione esatta per lingua in `DANTE_UAT_INTERPRETATION_ROUTES`. Senza questa abilitazione usare il chiarimento locale esistente. Nessun invio al dialogo, revisione su un secondo modello o passaggio implicito agli altri interpreti. Lo schema richiede solo `operation` e `title`. Per astensione usare `unresolved` con nome vuoto.
+- Prima della partenza e della pubblicazione ricostruire la richiesta dal turno originale e dal giorno locale all’ammissione. Verificare anche la proiezione, la persona, il ramo e l’abilitazione corrente. Una revoca dopo l’invio blocca l’uso della risposta e conserva il costo sostenuto.
+- Il validatore locale controlla operazione, unicità, adiacenza e completezza del nome fino a 160 caratteri, oltre al testo residuo. Attività, evento e spostamento rimangono distinti. Una proposta valida segue la normale anteprima, senza autorizzare la scrittura. La [prova del candidato e le impronte](../../../workstreams/44-implementation-plan/registro.md#titolo-vincolato) distinguono i percorsi effettivamente esercitati.
 
 ### Delega Home con segmenti mascherati
 
@@ -79,7 +91,7 @@ Per [la disponibilità](../../../workstreams/44-implementation-plan/registro.md#
 
 Per gli [estremi in lettere](05-contratti.md#c05-01) si applica la stessa proiezione degli estremi in cifre. Al modello arrivano `from [time]` e `until [time]`. L’istruzione resta in inglese. La prima analisi seleziona il profilo. All’ammissione associare il turno al ramo e alla revisione sotto blocco, confrontare la fonte completa, ricostruire i costituenti e validare la busta prima di risolvere eventuali soggetti. Conservare insieme destinazione, busta e dati necessari alla verifica successiva. Ripetere i controlli di validità prima della pubblicazione.
 
-La [qualificazione delle richieste dirette](../../../workstreams/44-implementation-plan/registro.md#copertura-richieste) comprende i tre profili in italiano e inglese. Ogni nuova chiamata richiede l’impronta esatta della composizione attiva per profilo e lingua in `DANTE_UAT_INTERPRETATION_ROUTES`. Il sintagma verbale di spostamento comprende anche pronomi ed eventuale modale. La cortesia da sola non indica una condizione, un’anteprima o una richiesta successiva. Le impronte precedenti di Availability 8 e 9, Move 7 e 8 e Memory 8 consentono di ricostruire il costo storico. Non abilitano l’invio con i nuovi validatori.
+La [qualificazione delle richieste dirette](../../../workstreams/44-implementation-plan/registro.md#copertura-richieste) comprende i tre profili a segmenti in italiano e inglese. La [verifica del titolo](#titolo-calendario) ha una composizione separata per lingua. Ogni nuova chiamata richiede l’impronta esatta della composizione attiva per profilo e lingua in `DANTE_UAT_INTERPRETATION_ROUTES`. Il sintagma verbale di spostamento comprende anche pronomi ed eventuale modale. La cortesia da sola non indica una condizione, un’anteprima o una richiesta successiva. Le impronte precedenti di Availability 8 e 9, Move 7 e 8 e Memory 8 consentono di ricostruire il costo storico. Non abilitano l’invio con i nuovi validatori.
 
 La [validità settimanale](../../../workstreams/44-implementation-plan/registro.md#regia-settimana) può precedere la seconda dichiarazione, seguire il verbo o chiudere la proposizione. Conservare l’ordine originale delle parti. Formare la seconda affermazione dal primo tra il secondo verbo di preferenza e `[temporary validity]`, anche quando il qualificatore segue entrambi i valori. La direttiva iniziale di memorizzazione o rettifica appartiene soltanto alla base. Memory 7 con `linked-anchors-v5` resta ricostruibile per la spesa storica.
 
@@ -106,7 +118,7 @@ Il [validatore del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6
 5. Verificare che ogni citazione appartenga alla fonte immutabile e che i ruoli coprano anche i divieti. Un vincolo presente nel messaggio e omesso nella proposta blocca la parte dipendente. Risolvere date e oggetti fuori dal modello. Una risposta valida senza autorizzazione non arriva a apply.
 6. Errori interni tipizzati per stadio, codice e percorso dei campi, senza valori liberi nei log. Conservare solo la diagnostica ammessa. Non correggere JSON ritagliando Markdown, completando parentesi o eliminando campi sgraditi.
 
-**Vincoli di dimensione.** Per adapter registrare tetto byte, profondità, nodi, parti, citazione e cifre oltre a token e tempo. Per i tre profili limitare la profondità a quella massima dello schema risolto e la lunghezza della citazione al segmento. Per gli altri massimi prendere il minimo dei limiti qualificati di profilo, endpoint e risorse disponibili. Se il vincolo necessario è assente, disabilitare quella composizione. I limiti dei messaggi in ingresso di ChatSend non sostituiscono i limiti dell’uscita.
+**Vincoli di dimensione.** Per adapter registrare tetto byte, profondità, nodi, parti, citazione e cifre oltre a token e tempo. Per i tre profili a segmenti limitare la profondità a quella massima dello schema risolto e la lunghezza della citazione al segmento. Per gli altri massimi prendere il minimo dei limiti qualificati di profilo, endpoint e risorse disponibili. Se il vincolo necessario è assente, disabilitare quella composizione. I limiti dei messaggi in ingresso di ChatSend non sostituiscono i limiti dell’uscita.
 
 <a id="contesto"></a>
 

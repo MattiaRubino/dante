@@ -300,7 +300,7 @@ Due viste, bozza, lettura paginata, caching circoscritto, BroadcastChannel e pol
 
 ## 06 · Regia del turno · REPLACE
 
-[Copertura delle richieste](registro.md#copertura-richieste) · `turn_graph.py` separa la domanda sul significato da una richiesta diretta. `timeline_intent.qualified` controlla la portata del soggetto anche per preferenze e spostamenti. `interpretation_routes.restricted` può trattenere una richiesta incompleta su più frasi. In `C/service.py` il controllo precede il dialogo anche in modifica e citazione. Solo una proiezione completa può passare a uno dei [tre interpreti qualificati](../../architecture/ai/43-low-level-design/regia-modelli.md).
+[Copertura delle richieste](registro.md#copertura-richieste) · `turn_graph.py` separa la domanda sul significato da una richiesta diretta. `timeline_intent.qualified` controlla la portata del soggetto anche per preferenze e spostamenti. `interpretation_routes.restricted` può trattenere una richiesta incompleta su più frasi. In `C/service.py` il controllo precede il dialogo anche in modifica e citazione. Solo una proiezione completa può passare a uno dei [tre interpreti a segmenti](../../architecture/ai/43-low-level-design/regia-modelli.md). Per il titolo di una proposta di calendario vedere [G14](#g14).
 
 [Chiarimento locale](registro.md#chiarimento-locale) · In `chat.service.admit` il limite di `interpretation_routes.restricted` conserva la richiesta dei parametri di `timeline_intent.incomplete` per il comando diretto. La risposta locale non apre una delega.
 
@@ -477,6 +477,8 @@ La logica della chat seleziona ruoli concreti, istanzia ModelAccessRuntime e usa
 
 Home opt-in con DANTE_UAT_CHAT_ENABLED e percorso di chiave. Responses, ruoli luna/terra/sol, senza strumenti remoti o stato conversazionale provider. Astra nel tariffario non implica attivazione.
 
+[Composizione del titolo](registro.md#titolo-vincolato) · G06, G09, G12, G14 e G30. `timeline_intent.Frame.payload` proietta il solo campo `utterance`. `interpretation_profiles.CalendarProfile` separa il titolo dai profili a segmenti. `home_gateway`, `context_composition` e l’adattatore Home condividono il contratto effettivo. `chat.ledger.Job.matches` rilegge la fonte all’invio e alla pubblicazione. [Condizioni di attivazione](../../architecture/ai/43-low-level-design/regia-modelli.md#titolo-calendario).
+
 **Intervento** — Inventario versionato per servizio e trattamento, separazione ambiente e qualificazione per profilo. Preservare nessun retry implicito e trasporto sostituibile. Il supporto ibrido richiede profili qualificati.
 
 **Dati e dipendenze** — 12, 15, 26. Conservare revisioni e scadenze. Nessuna copia di segreti o abilitazione automatica.
@@ -546,6 +548,8 @@ Task dopo ammissione e, in LOCAL e UAT, recupero di turni creati da oltre 90 sec
 <a id="g18"></a>
 
 ## 18 · Memoria B+C e ritiro · NEW
+
+[Vincoli e preferenze coordinate](registro.md#vincoli-dichiarati) · G06 e G18. `chat.protected_content` controlla il perimetro di esclusione. `chat.protected_intake` separa la clausola e ammette la dichiarazione solo con permesso e vocabolario locale. `preference_language.DECLARATION_START` indica dove cercare. `memory.admission.independent_declarations` conserva la fonte e conta le eccezioni entro il limite di `memory.claims.Profile`. Il titolare ricostruisce tutte le parti prima di scrivere.
 
 [Consolidamento delle scelte](registro.md#lavoro-fasce) · `chat.service.admit` registra il lavoro nella transazione di una scelta ammissibile. `bootstrap.lifespan` governa `memory.period_work`. Per acquisizione, esame e pubblicazione seguire `claim`, `prepare`, `evaluate` e `publish`. `memory.period_choices` ricontrolla la fonte nelle viste. `memory.owner` verifica nuovamente l’adozione e applica i controlli. `memory.evidence.rebuild` scarta questa proiezione ricostruibile. Schema e accessi in [237](../../database/README.md#deferred-period-review).
 
