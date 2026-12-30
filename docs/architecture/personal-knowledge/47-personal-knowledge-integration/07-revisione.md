@@ -30,6 +30,8 @@ Le ancore storiche nel 43 continuano a indirizzare il lettore alla regola condiv
 
 ### Ambiguità risolte nel confronto
 
+- [Riferimento alla stessa attività](../../../workstreams/44-implementation-plan/registro.md#revisione-regia). Confrontare lo spostamento singolo e la dichiarazione autonoma nello stesso turno. La verifica del soggetto è comune, la conferma riguarda lo spostamento. Ripetere con omonimi nello stesso giorno e in giorni diversi, data omessa, orario occupato e identità alterata prima del salvataggio. Confrontare la durata in agenda con il valore del Profilo dopo il rifiuto e dopo la conferma.
+
 - La formula generale sulle eliminazioni in H09 riguardava le preferenze adottate. Il ritiro immediato della sola dichiarazione precedente segue le condizioni più strette di [C09-14](../../ai/43-low-level-design/09-controllo.md#c09-14). Il percorso locale di [Home](../../../../apps/backend/src/dante/modules/chat/personal.py) invoca nel candidato il ritiro del collegamento sulla fonte pertinente. Per [D1](03-consegna.md#perimetro-operativo) il ripensamento personale immediato deve ritirare la voce idonea, mentre eliminare la chat conserva la voce. Non estendere l’eccezione a regole adottate, blocchi massivi o altre fonti.
 - La famiglia di dati nel 45 e il flusso AI nel 42 possono avere lo stesso numero. Nei collegamenti usare PK.F e AI.F secondo [l’indice](../README.md). Identità e numerazione storica dei test restano invariate.
 - Il risultato minimo K20 serve al server. K48 specifica quale parte può arrivare all’esterno. Il profilo di estrazione linguistica di C09-02 non è un formato di scrittura per gli altri due ingressi.

@@ -228,6 +228,8 @@ Ripetere la [verifica delle durate e delle parti](registro.md#durate-e-parti) co
 
 Per i [gruppi misti](registro.md#gruppi-misti) incrociare una o più proposte di calendario con una o più dichiarazioni dirette, permutando ordine e separatori in italiano e inglese. Verificare anche la fonte modificata, il veto tra le parti e il superamento dei limiti dei titolari. Su PostgreSQL distinguere salvataggio personale, anteprima, conferma o rifiuto e ritrasmissione dopo perdita della risposta. Nessuna chiamata al modello sul turno misto.
 
+Per il [referente condiviso](registro.md#revisione-regia) incrociare attività, giorno e omonimi. Verificare la richiesta di chiarimento senza data, la prova ripetuta dal titolare e il rifiuto di un’identità sostituita. Controllare separatamente il testo libero con destinatario anticipato sui profili ammessi e l’assenza di invii per le richieste miste locali.
+
 Per la [ripresa fra turni](registro.md#riferimenti-misti) provare il rinvio con un omonimo letterale presente, poi cambiare la base nel Profilo e ripetere su un altro ramo. Verificare anche la lettura per titolo, la proposta di cancellazione e il ripensamento. Cambiare lingua fra due turni e verificare sia un tipo compatibile sia uno incompatibile. Tenere separati il rinvio alla preferenza adottata e la ricevuta della serie appena creata.
 
 Per i [rinvii riordinati](registro.md#riferimenti-misti) variare anche la posizione della durata, della fascia e della validità. Ripetere lo stesso verbo nella regola e nell’eccezione settimanale. Verificare che ogni ruolo provenga da una posizione distinta e che il ritiro ripristini la preferenza precedente anche in presenza di un orario abituale.

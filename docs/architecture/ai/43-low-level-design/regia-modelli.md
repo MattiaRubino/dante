@@ -72,6 +72,8 @@ Il [contratto del titolo](../../../../apps/backend/src/dante/modules/intelligenc
 
 Per una durata esplicita, il server risolve l’intera quantità prima della proiezione. Frazioni e forme composte occupano un solo `[DURATION]`. In presenza di più durate concorrenti il modello non può scegliere fra loro. La durata della preferenza e quella dell’appuntamento in una richiesta mista appartengono a due parti distinte trattate localmente.
 
+**[Scelta del percorso Home](../../../workstreams/44-implementation-plan/registro.md#revisione-regia).** Dopo le decisioni native, G06 determina l’ammissibilità dei tre interpreti e dell’estrazione del titolo a partire dal turno corrente. Modifiche di un ramo, citazioni, presentazioni, richieste di scrittura e operazioni isolate da un veto non autorizzano una proiezione nuova. L’esclusione dalla memoria impedisce la proiezione personale. Anche la decisione di chiedere il giorno resta locale. Per una preferenza con soggetto anticipato riusare le stesse forme verbali della costruzione con destinatario finale. Richiedere la durata completa, conservare fascia, rettifica ed efficacia e rifiutare destinatari concorrenti. Nessuna estensione del materiale inviabile.
+
 ### Delega Home con segmenti mascherati
 
 L’autorizzazione di prova riguarda una sola combinazione di lingua IT o EN e profilo per tentativo. La composizione include l’impronta delle istruzioni e dello schema effettivo, i controlli semantici, il trattamento dei dati, la tariffa e il limite di un’invocazione. Una configurazione abilitata per il dialogo non abilita automaticamente l’interpretazione. Senza la configurazione esatta la richiesta riservata al profilo resta locale. Nessun recupero mediante invio della frase intatta a un altro modello.
