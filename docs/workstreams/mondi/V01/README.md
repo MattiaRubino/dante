@@ -12,6 +12,7 @@ La seconda dimostrazione cambia nome, icona e colore da due schede, prova Prefer
 
 | Per lavorare su | Riferimento |
 |---|---|
+| Inventario backend, migrazioni e parti riutilizzabili | [Ricognizione DB e codice](inventario-db.md) |
 | Interazione, accessibilità, adattamento, grafica e P01–P08 | [Esperienza](esperienza.md) |
 | Confini, dipendenze, stato, persistenza e ripristino | [HLD e LLD](architettura.md) |
 | Operazioni W01–W08 e gestione degli esiti | [Contratti](contratti.md) |
