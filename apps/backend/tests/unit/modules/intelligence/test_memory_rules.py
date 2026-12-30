@@ -3422,7 +3422,18 @@ def test_preference_sources_prove_independent_claims_and_keep_exceptions_local(i
             if left == right:
                 continue
             first, second = phrase(left, 45), phrase(right, 30)
-            for separator in (". ", "; ", "\n", ", ", " e " if it else " and "):
+            for separator in (
+                ". ",
+                "; ",
+                "\n",
+                ", ",
+                " e " if it else " and ",
+                " e poi " if it else " and then ",
+                ", e " if it else ", and ",
+                "; e poi " if it else "; and then ",
+                "\r\n",
+                ".\n",
+            ):
                 got = claims(first + separator + second)
                 assert [part.text for part in got] == [first, second]
                 assert all(ActivityClaim.from_source(x) for x in got)
@@ -3433,6 +3444,32 @@ def test_preference_sources_prove_independent_claims_and_keep_exceptions_local(i
     extra = a + ". " + exception
     parts = claims(extra + ". " + b)
     assert [s.text for s in parts] == [extra, b]
+    join = " e poi " if it else " and then "
+    title = "Arte e Design" if it else "Arts and Crafts"
+    tagged = ("Ricordati che " if it else "Remember that ") + phrase(title, 23)
+    action = (
+        "Preferisco fare Scultura per 27 minuti"
+        if it
+        else "I prefer doing Sculpture for 27 minutes"
+    )
+    weekly = ("Questa settimana " if it else "This week ") + b
+    for group in ((extra, tagged, action), (a, weekly), (tagged, a, b), (action, tagged)):
+        assert [s.text for s in claims(join.join(group))] == list(group)
+    assert not claims(join.join((a, "se possibile" if it else "if possible", b)))
+    assert not claims(join.join((a, "non salvare" if it else "do not save", b)))
+    assert not claims(join.join((a, exception, b)))
+    # Character offsets and claim budget include the weekly exceptions.
+    varied = b.replace(" ", "\t", 1)
+    assert [s.text for s in claims(join.join((a, varied)))] == [a, varied]
+    batch = [phrase(f"Studio {i}", 19 + i) for i in range(17)]
+    assert len(claims(join.join(batch[:16]))) == 16
+    assert not claims(join.join(batch))
+    for index in (0, 7, 14):
+        with_exception = list(batch[:15])
+        with_exception[index] += ". " + exception
+        assert [s.text for s in claims(join.join(with_exception))] == with_exception
+        assert not claims(join.join([*with_exception, batch[15]]))
+        assert not claims(join.join([batch[15], *with_exception]))
     assert not preference_sources(source(a + ". " + b, external=True))
     for other in (
         f"«{b}»",
@@ -3465,3 +3502,70 @@ def test_health_boundary_handles_open_clinical_objects_without_claiming_ordinary
         "Quando si studia la pressione atmosferica?",
     ):
         assert not excluded(plain)
+
+
+def test_personal_restrictions_stay_local_across_objects_and_speech_acts() -> None:
+    from dante.modules.chat.protected_content import excluded
+
+    for item in ("Zeta-41", "Nadir / EOS", "Ω-12", "la miscela rossa"):
+        for disclosure in (
+            f"Il medico mi ha detto che ho {item}",
+            f"Per ragioni di salute non posso usare {item}",
+            f"Ho avuto una reazione allergica a {item}",
+            f"Il mio allergologo mi ha sconsigliato {item}",
+            f"Non posso più mangiare {item}",
+            f"Non tollero {item} quando lo mangio",
+            f"Quando assumo {item} mi sento male",
+            f"{item} mi provoca una reazione allergica",
+            f"My doctor told me I have {item}",
+            f"I may suffer from {item}",
+            f"We do not suffer from {item}",
+            f"She might be suffering from {item}",
+            f"Potrei soffrire di {item}",
+            f"Non credo di soffrire di {item}",
+            f"Sospetta di soffrire di {item}",
+            f"I cannot eat foods containing {item}",
+            f"I had a severe allergic reaction to {item}",
+            f"My allergist told me to avoid {item}",
+            f"I get sick when I eat {item}",
+            f"For medical reasons I have to avoid {item}",
+            f"I'm intolerant to {item}",
+            f"I've been prescribed {item}",
+        ):
+            for text in (
+                disclosure,
+                f"Agenda domani? «{disclosure}».",
+                f"{disclosure}. For Blue Ridge I prefer 35 minutes",
+                f"Example: {disclosure.upper()}",
+            ):
+                assert excluded(text), text
+    for text in (
+        "Quando suggerisci un ristorante ricordati che ho problemi con la miscela viola.",
+        "I have trouble with the blue mix. Please consider it when you suggest a restaurant.",
+        "Mi hanno diagnosticato: **Zeta**",
+        "I'm **allergic** to the new ingredient.",
+        "I am **being treated for** X-17",
+        "Non posso assumere più il farmaco.",
+        "Il mio medico mi ha prescritto la cura.",
+        "I have an intolerance to something in this meal.",
+        "Non posso mangiare alimenti contenenti la miscela nuova.",
+    ):
+        assert excluded(text), text
+    for plain in (
+        "I prefer plant-based food",
+        "Vorrei un pranzo senza glutine",
+        "Preferisco il pane senza glutine",
+        "Ho problemi con il calendario",
+        "I have trouble with the compiler",
+        "Non tollero i ritardi",
+        "I cannot eat before class",
+        "Non posso mangiare alle 12",
+        "Non posso assumere altre persone",
+        "I cannot eat at home today",
+        "Non posso partecipare alla cena di domani",
+        "I cannot take the train today",
+        "Ho studiato le reazioni allergiche",
+        "What is an allergic reaction?",
+        "Quali sono le cause della celiachia?",
+    ):
+        assert not excluded(plain), plain

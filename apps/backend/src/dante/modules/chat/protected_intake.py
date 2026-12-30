@@ -33,7 +33,7 @@ type Outcome = Literal["recorded", "clarify", "excluded", "permission_required",
 class Term:
     """Trusted local vocabulary. A term never conveys authority or a diagnosis."""
 
-    predicate: Literal["be", "have"]
+    predicate: Literal["be", "have", "suffer_from"]
     phrase: str
     dimension: UUID
     scope: UUID
@@ -129,7 +129,12 @@ async def _branch(
     return "current"
 
 
-_DIRECT = re.compile(r"(sono|ho|i am|i'm|i have|i've got) (.+)")
+# Each vocabulary entry is bound to the exact kind of self-report.
+# A matching object with a different predicate cannot establish the same fact.
+_DIRECT = re.compile(
+    r"(?:(?P<be>(?:io )?sono|i am|i'm)|(?P<have>(?:io )?ho|i have|i've got)|"
+    r"(?P<suffer_from>(?:io )?soffro di|i suffer from)) (?P<phrase>.+)"
+)
 _UNCERTAIN = re.compile(
     r"(?:non sono|non ho|forse sono|forse ho|penso di |credo di |potrei |"
     r"i am not|i'm not|i might |i may |i think |i don't |i do not |i no longer )"
@@ -153,15 +158,19 @@ def _resolve(statement: str, terms: tuple[Term, ...]) -> Term | Literal["clarify
     direct = _DIRECT.fullmatch(statement.removesuffix(".").removesuffix("!"))
     if not direct:
         return "excluded"
-    verb, predicate = direct.groups()
-    kind = "be" if verb in {"sono", "i am", "i'm"} else "have"
-    matches = {term for term in terms if term.predicate == kind and term.phrase == predicate}
+    matches = {
+        term
+        for term in terms
+        if direct[term.predicate] is not None and term.phrase == direct["phrase"]
+    }
     if len(matches) != 1:
         return "clarify"
     return matches.pop()
 
 
-def _parts(question: str, now: datetime, zone: str) -> tuple[str, Ask | None]:
+def _parts(
+    question: str, now: datetime, zone: str, *, terms: tuple[Term, ...] = ()
+) -> tuple[str, Ask | None]:
     # Only a separate, complete native read may run. Never send the remainder
     # to dialogue, use a previous date, resolve a command or infer a target.
     # Preserve line boundaries before folding whitespace. Never split inside a time or date.
@@ -173,10 +182,10 @@ def _parts(question: str, now: datetime, zone: str) -> tuple[str, Ask | None]:
     if len(sections) == 2:
         for i in (0, 1):
             statement, query = sections[i], sections[1 - i]
-            if not protected_content.excluded(statement) or not (
-                _DIRECT.fullmatch(statement)
-                or _UNCERTAIN.match(statement)
-                or re.match(r"(?:mia |mio |lui |lei |my |he |she )", statement)
+            # A local exclusion signal alone cannot prove that the rest of the
+            # clause is unrelated to the read. Require complete coverage.
+            if not protected_content.standalone_report(statement) and not (
+                terms and isinstance(_resolve(statement, terms), Term)
             ):
                 continue
             if protected_content.excluded(query):
@@ -258,7 +267,7 @@ async def submit(
     if branch != "current":
         raise problem("conflict")
     now = datetime.now(UTC)
-    statement, reading = _parts(q.question, now, ctx.effective_zone_id)
+    statement, reading = _parts(q.question, now, ctx.effective_zone_id, terms=channel.vocabulary)
     resolved = _resolve(statement, channel.vocabulary)
     agenda = await _agenda(db, ctx, idle, q, now, reading)
     await health_permission.require_grant(db, ctx, channel.permission)

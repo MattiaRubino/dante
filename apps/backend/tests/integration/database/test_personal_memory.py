@@ -7012,17 +7012,21 @@ async def test_protected_title_is_rejected_before_chat_revision_or_library_chang
     owner = s.ctx.principal.account_ref
     async with s.factory.begin() as db:
         initial = await window(db, owner, ChatWindow(id=s.chat))
-        title = "Sono celiaco"
-        with pytest.raises(ProblemError) as err:
-            await change(
-                db,
-                owner,
-                ChatChange(id=s.chat, action="rename", revision=initial.item.revision, title=title),
-            )
-        assert (err.value.status, err.value.code) == (422, "chat.protected_content")
+        titles = ("Sono celiaco", "I may suffer from Zeta-41", "Non posso mangiare Nadir")
+        for title in titles:
+            with pytest.raises(ProblemError) as err:
+                await change(
+                    db,
+                    owner,
+                    ChatChange(
+                        id=s.chat, action="rename", revision=initial.item.revision, title=title
+                    ),
+                )
+            assert (err.value.status, err.value.code) == (422, "chat.protected_content")
     async with s.factory.begin() as db:
         assert (await window(db, owner, ChatWindow(id=s.chat))).item == initial.item
-        assert not (await library(db, owner, ChatQuery(query=title))).items
+        for title in titles:
+            assert not (await library(db, owner, ChatQuery(query=title))).items
 
 
 async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_profile(
@@ -7038,6 +7042,14 @@ async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_prof
         "I have chronic migraines",
         "Ho spesso la pressione alta",
         "Sono in cura per una patologia sconosciuta",
+        "I cannot eat foods containing Zeta. For Calligraphy I prefer 45 minutes.",
+        "Ho avuto una reazione allergica a X-17. In ufficio pranzo alle 12.",
+        "Per motivi di salute non posso usare la miscela nuova.",
+        "Il mio allergologo mi ha sconsigliato Nadir.",
+        "I get sick when I eat X-17. What is on my calendar?",
+        "Mi suggerisci un ristorante? Ho problemi con la miscela rossa.",
+        "My doctor told me I have K-72.",
+        "I am **allergic** to Zeta.",
         "Mia sorella è celiaca.",
         "Ho un\u2019allergia alle noci.",
         "I\u2019m allergic to peanuts.",
@@ -7067,12 +7079,17 @@ async def test_protected_declaration_never_starts_a_paid_job_or_updates_the_prof
         parent=initial.turn,
         question="Puoi ripetere la risposta precedente?",
     )
-    for field in ("question", "answer"):
+    for field, private in (
+        ("question", "I may suffer from Zeta-41"),
+        ("answer", "I get sick when I eat Nadir"),
+        ("question", "Soffro di emicrania cronica"),
+        ("answer", "Hai la celiachia"),
+    ):
         async with s.factory.begin() as db:
             row = await db.get(Turn, initial.turn)
             assert row
-            row.question = "Soffro di emicrania cronica" if field == "question" else q.question
-            row.answer = "Hai la celiachia" if field == "answer" else "Ricevuto."
+            row.question = private if field == "question" else q.question
+            row.answer = private if field == "answer" else "Ricevuto."
         with pytest.raises(ProblemError) as err:
             async with s.factory.begin() as db:
                 await admit(db, s.ctx.principal, followup, 3600, identity=s.ctx)
@@ -7268,6 +7285,67 @@ async def test_protected_intake_requires_voluntary_self_input_and_live_permissio
     assert (await _submit_private(s, request, channel)).outcome == "permission_required"
     await _health_choice(s, "revoke", resumed)
     assert (await _submit_private(s, second, new)).outcome == "permission_required"
+    assert not seen
+
+
+async def test_protected_predicate_requires_exact_self_report_and_separate_agenda(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = scripted_replies(monkeypatch)
+    grant = await _health_choice(scene, "grant", None)
+    base = _channel(scene, grant)
+    term = intake.Term("suffer_from", "zeta-41", uuid7(), uuid7(), uuid7())
+    second_term = intake.Term("suffer_from", "nadir", uuid7(), uuid7(), uuid7())
+    channel = replace(base, vocabulary=(*base.vocabulary, term, second_term))
+    before = await view(scene)
+    for statement in (
+        "I suffer from something else",
+        "My child suffers from Zeta-41",
+        "I may suffer from Zeta-41",
+        "I suffer from Zeta-41?",
+        "Io soffro di Zeta-41 solo se piove",
+        "Soffro di Zeta-41. Non salvarlo.",
+        "I cannot eat foods containing Zeta-41",
+        "I have had an allergic reaction to Zeta-41",
+        "I was diagnosed with Zeta-41",
+        "I suffer from Zeta-41. Do not remember this.",
+        "«Soffro di Zeta-41»",
+    ):
+        q = ChatSend(id=uuid7(), request=uuid7(), question=statement)
+        result = await _submit_private(scene, q, channel)
+        assert not result.receipt
+        assert not result.agenda
+    for statement in (
+        "Io sono celiaco ma non leggere nulla. Agenda domani?",
+        "Events tomorrow; I suffer from Zeta-41 only if you move it",
+    ):
+        denied = await _submit_private(
+            scene, ChatSend(id=uuid7(), request=uuid7(), question=statement), channel
+        )
+        assert denied.agenda is None
+        assert denied.receipt is None
+    assert (await _retained(scene, grant, channel.keys)).entries == ()
+    for n, (declaration, expected) in enumerate(
+        (
+            ("Io sono celiaco", base.vocabulary[0]),
+            ("Soffro di Zeta-41", term),
+            ("I suffer from Nadir", second_term),
+        )
+    ):
+        q = ChatSend(id=uuid7(), request=uuid7(), question=f"Agenda 2027-03-07? {declaration}.")
+        result = await _submit_private(scene, q, channel)
+        assert result.outcome == "recorded"
+        assert result.receipt
+        assert result.agenda
+        replay = await _submit_private(scene, q, channel)
+        assert replay.receipt == result.receipt
+        assert replay.agenda is None
+        saved = await _retained(scene, grant, channel.keys)
+        assert len(saved.entries) == n + 1
+        assert expected.value in {entry.declaration.value for entry in saved.entries}
+        assert saved.revision == result.receipt
+        channel = replace(channel, expected=result.receipt)
+    assert await view(scene) == before
     assert not seen
 
 
@@ -10262,6 +10340,7 @@ async def test_protected_clause_never_controls_an_independent_native_read(
                 "Sono celiaco; e domani?",
                 "Sono celiaco; agenda domani con le mie preferenze",
                 "Sono celiaco. Cancella tutto",
+                "Sono celiaco ma non leggere nulla. Agenda domani?",
                 "Sono celiaco. Se sì, agenda domani?",
                 "Sono celiaco. Agenda ieri? Agenda domani?",
                 "Sono celiaco.",

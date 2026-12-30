@@ -1385,9 +1385,39 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
 
 
 @pytest.mark.parametrize(
+    "statement",
+    [
+        "Sono celiaco, ma non aprire la mia agenda",
+        "Ho l'asma solo se domani è libero",
+        "Io sono celiaco e non voglio che leggi nulla",
+        "Sono celiaco: per esempio",
+        "I have asthma unless I ask you to stop",
+        "I have asthma and do not read my calendar",
+        "I suffer from K-72 only if you can move it",
+        "I have asthma. Never read my calendar",
+        "Sono celiaco se il risultato è positivo",
+        "I have asthma please skip that request",
+        "Soffro di X-17 evita ogni lettura",
+        "I have asthma instead of checking today",
+        "Sono celiaco qualunque cosa tu faccia",
+    ],
+)
+def test_protected_clause_cannot_lend_authority_across_unresolved_scope(statement: str) -> None:
+    from dante.modules.chat.protected_intake import _parts
+
+    now = datetime(2027, 3, 7, 23, tzinfo=UTC)
+    for query in ("Agenda domani?", "Events tomorrow"):
+        for text in (f"{statement}; {query}", f"{query}; {statement}"):
+            assert _parts(text, now, "Europe/Rome")[1] is None
+
+
+@pytest.mark.parametrize(
     ("declaration", "query", "kind"),
     [
         ("Sono celiaco.", "Che cosa ho domani?", "agenda"),
+        ("Io sono celiaco.", "Che cosa ho domani?", "agenda"),
+        ("Soffro di X-17.", "Eventi domani", "event"),
+        ("I suffer from K-72.", "My activities today", "activity"),
         ("I have asthma.", "What do I have tomorrow?", "agenda"),
         ("Non sono più celiaco.", "Attività oggi", "activity"),
         ("I am not allergic to peanuts.", "My activities today", "activity"),

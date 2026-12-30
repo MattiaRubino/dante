@@ -407,9 +407,12 @@ def message(question: str, prior: ChatReceipt | None = None) -> ChatSend:
     )
 
 
-@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize(
+    ("language", "join"),
+    [("it", ". "), ("en", "; "), ("it", " e poi "), ("en", ", and then ")],
+)
 async def test_independent_preferences_share_one_gesture_and_withdrawal(
-    scene: Scenario, monkeypatch: pytest.MonkeyPatch, language: str
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, language: str, join: str
 ) -> None:
     from unittest.mock import AsyncMock
 
@@ -442,9 +445,9 @@ async def test_independent_preferences_share_one_gesture_and_withdrawal(
         parts = [declare(name, 37 + i) for i, name in enumerate(names)]
         # Never leave half a gesture behind on an unknown or duplicate target.
         for invalid in [declare("Phantom", 30), declare(names[0], 50)]:
-            await exchange_turn(client, ask(parts[0] + ". " + invalid))
+            await exchange_turn(client, ask(parts[0] + join + invalid))
             assert await profile(other) == before
-        request = ask(". ".join(parts) if it else "; ".join(reversed(parts)))
+        request = ask(join.join(parts if it else reversed(parts)))
         receipt, answer = await exchange_turn(client, request)
         assert all(name in answer for name in names)
         assert (receipt, answer) == await exchange_turn(client, request)

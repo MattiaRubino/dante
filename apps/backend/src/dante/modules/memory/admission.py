@@ -17,6 +17,7 @@ from dante.modules.intelligence.application.turn_graph import Intake, accepted_a
 from dante.platform.time import local_day_utc_bounds
 
 from .claims import (
+    MAX_CLAIMS,
     Profile,
     direct_source,
     locate,
@@ -27,6 +28,7 @@ from .claims import (
 )
 from .rules import Dimension, FieldChange, MemoryChange, Period, SeriesKind, expiry
 
+_DECLARATION_LIMIT = 350
 _PERIOD: dict[str, Period] = {
     "al mattino": "morning",
     "la mattina": "morning",
@@ -178,7 +180,7 @@ def _minutes(match: re.Match[str]) -> int | None:
 def _parse(
     text: str, *, reference: bool = False
 ) -> tuple[Choice, re.Match[str], re.Match[str] | None] | None:
-    if len(text) > 350 or "\n" in text or "?" in text:
+    if len(text) > _DECLARATION_LIMIT or "\n" in text or "?" in text:
         return None
     if period_revision(text):
         return None
@@ -221,7 +223,7 @@ def referenced_choice(text: str, *, source: Intake | None = None) -> Choice | No
     """Linguistic candidate only. Require every original role before binding."""
     if not forms.PREFERENCE_HINT.search(text):
         return None
-    if len(text) > 350 or not forms.REFERENCE_HINT.search(" ".join(text.split())):
+    if len(text) > _DECLARATION_LIMIT or not forms.REFERENCE_HINT.search(" ".join(text.split())):
         return None
     parsed = _parse(text, reference=True)
     if not parsed:
@@ -249,7 +251,7 @@ def declaration(text: str) -> Choice | None:
     result = _parse(text)
     if result:
         return result[0]
-    if len(text) > 350 or "?" in text or "\n" in text:
+    if len(text) > _DECLARATION_LIMIT or "?" in text or "\n" in text:
         return None
     match = _CANCEL.fullmatch(normalized(text))
     if not match:
@@ -464,7 +466,7 @@ _REMEMBER = re.compile(r"^(?:ricorda(?:ti)?|remember)\b", re.I)
 def _personal_clause(
     raw: str, offset: int, *, has_parent: bool
 ) -> tuple[str, Choice, tuple[preference_parts.Field, ...]] | None:
-    if len(raw) > 350:
+    if len(raw) > _DECLARATION_LIMIT:
         return None
     # Both operations are local. Only a complete, deterministic decomposition
     # qualifies. No provider, dialogue history or calendar name can fill gaps.
@@ -561,7 +563,7 @@ def preference_splits(
         left = (0, stop)
         right = (gap.end(), len(body))
         other, memo = (left, right) if predicate.start() >= gap.end() else (right, left)
-        if not 0 < memo[1] - memo[0] <= 350 or other[1] <= other[0]:
+        if not 0 < memo[1] - memo[0] <= _DECLARATION_LIMIT or other[1] <= other[0]:
             continue
         raw = body[slice(*memo)]
         if "\n" in raw or "\r" in raw:
@@ -592,7 +594,7 @@ def interior_preference(
         return
     for gap in _SEPARATOR.finditer(text, 0, predicate.start()):
         start = gap.end()
-        if predicate.start() - start >= 350:
+        if predicate.start() - start >= _DECLARATION_LIMIT:
             continue
         lead = text[: gap.start()].rstrip()
         if not lead or not accepts_prefix(lead):
@@ -738,7 +740,7 @@ _REVISE = re.compile(
 
 
 def period_revision(text: str) -> PeriodRevision | None:
-    if len(text) > 350 or "?" in text or "\n" in text:
+    if len(text) > _DECLARATION_LIMIT or "?" in text or "\n" in text:
         return None
     match = _REVISE.fullmatch(normalized(text))
     if not match:
@@ -838,31 +840,38 @@ class ActivityClaim:
         )
 
 
-_CLAUSE_BOUNDARY = re.compile(r"[.;]\s+|\n+|(?:,\s*|\s+(?:e|and)\s+)(?=(?:per|for)\s)", re.I)
-
-
 def independent_declarations(text: str) -> tuple[str, ...]:
     """Bind the whole message or nothing, preserving each exact source span."""
-    if "?" in text or not _CLAUSE_BOUNDARY.search(text):
+    if "?" in text:
         return ()
-    # The closed memory profile admits at most sixteen claims, including
-    # weekly exceptions. A delimiter in an otherwise valid title is no grant.
-    pieces = list(_CLAUSE_BOUNDARY.finditer(text))
-    if len(pieces) >= 16 or _parse(text):
-        return ()
-    spans: list[tuple[int, int]] = []
-    start = 0
-    boundaries = [(p.start(), p.end()) for p in pieces]
-    boundaries.append((len(text), len(text)))
-    for end, following in boundaries:
-        if _parse(text[start:end]):
-            spans.append((start, end))
-        elif spans and _parse(text[spans[-1][0] : end]):
-            spans[-1] = (spans[-1][0], end)
-        else:
+    start = count = 0
+    parts: list[str] = []
+    # The same separators also occur inside titles, values and directives.
+    # Require both a possible new subject and a complete preceding rule.
+    for gap in _SEPARATOR.finditer(text):
+        if gap.start() - start > _DECLARATION_LIMIT:
             return ()
-        start = following
-    return tuple(text[i:j] for i, j in spans) if len(spans) > 1 else ()
+        # Fold whitespace only for lookahead. Source, anchors and offsets
+        # stay on the original turn. Never copy an unbounded suffix.
+        lead = " ".join(text[gap.end() : gap.end() + _DECLARATION_LIMIT].split())
+        if not forms.DECLARATION_START.match(lead):
+            continue
+        part = text[start : gap.start()].rstrip()
+        parsed = _parse(part)
+        if not parsed:
+            continue
+        count += 1 + int(parsed[2] is not None)
+        if count >= MAX_CLAIMS:
+            return ()
+        parts.append(part)
+        start = gap.end()
+    if not parts or _parse(text):
+        return ()
+    last = text[start:]
+    parsed = _parse(last)
+    if not parsed or count + 1 + int(parsed[2] is not None) > MAX_CLAIMS:
+        return ()
+    return (*parts, last)
 
 
 def preference_sources(turn: Intake) -> tuple[Intake, ...]:

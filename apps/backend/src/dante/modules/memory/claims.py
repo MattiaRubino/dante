@@ -63,9 +63,12 @@ class Link(Closed):
     relation: Literal["exception_to", "corrects", "refers_to", "restricts", "unresolved"]
 
 
+MAX_CLAIMS = 16
+
+
 class Profile(Closed):
     profile: Literal["memory_claim_v1"]
-    claims: tuple[Claim, ...] = Field(max_length=16)
+    claims: tuple[Claim, ...] = Field(max_length=MAX_CLAIMS)
     links: tuple[Link, ...] = Field(max_length=32)
 
     @model_validator(mode="after")

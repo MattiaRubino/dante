@@ -234,8 +234,9 @@ _PREFIX = (
     r"(?:(?:ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update)[: ,]+)?"
     rf"(?:(?P<week>{VALIDITY})[, ]+)?"
 )
+_TARGET_LEAD = r"(?:per (?!quanto riguarda )|for )"
 _HEADER = (
-    rf"{_PREFIX}(?:per (?!quanto riguarda )|for )"
+    rf"{_PREFIX}{_TARGET_LEAD}"
     rf"(?P<title>{NAME})[, ]+"
     rf"(?P<attitude>{_NATIVE_ATTITUDE}) (?:sempre )?"
 )
@@ -246,10 +247,11 @@ _END = rf"(?:,? (?P<last>{VALIDITY}))?"
 _ORDERS = preference_orders(NATIVE_AMOUNT, NATIVE_TIME)
 # The verb identifies a preference construction, never the object's type.
 # Both orders use the same evidence, validity and independent owner checks.
-_ACTION = (
-    rf"{_PREFIX}(?P<attitude>{PREFER_IT} (?:studiare|fare)|"
-    rf"{PREFER_EN} (?:studying|doing|to study|to do)) (?P<title>{NAME})[, ]+"
-)
+_ACTION_ATTITUDE = rf"{PREFER_IT} (?:studiare|fare)|{PREFER_EN} (?:studying|doing|to study|to do)"
+_ACTION = rf"{_PREFIX}(?P<attitude>{_ACTION_ATTITUDE}) (?P<title>{NAME})[, ]+"
+# A potential boundary only. Weekly exceptions without their own subject
+# remain attached to their base, even after sentence punctuation.
+DECLARATION_START = re.compile(rf"{_PREFIX}(?:{_TARGET_LEAD}|(?:{_ACTION_ATTITUDE}) )", re.I)
 DECLARATIONS = tuple(
     re.compile(header + order + _END)
     for header, orders in (

@@ -27,13 +27,15 @@ _NOUN = (
 # "I have a meeting" and "ho un corso" carry no health signal.
 _CLINICAL_CONTEXT = re.compile(
     r"\b(?:"
-    r"(?:soffr[oi]|soffre|soffriamo|soffrono) (?:di |d'|del(?:la|le|lo)? |dell')"
+    r"(?:soffr[oi]|soffre|soffriamo|soffrono|soffrire|soffrendo) "
+    r"(?:di |d'|del(?:la|le|lo)? |dell')"
     r"|(?:sono|sei|siamo|è|era|ero) (?:attualmente )?in (?:cura|terapia|trattamento)"
     r"|(?:mi|gli|le) (?:hanno |ha )?(?:diagnosticat[oa]|prescritt[oa])"
     r"|(?:ho|ha|hai|avevo) (?:ricevuto )?(?:una |la )?(?:diagnosi|prescrizione medica)"
     r"|(?:mia|sua|tua) (?:patologia|malattia|terapia|pressione (?:arteriosa|sanguigna)|"
     r"cartella clinica|condizione medica|storia clinica)"
-    r"|(?:i|we|she|he|they|you) (?:suffer|suffers|suffered) from "
+    r"|(?:i|we|she|he|they|you) (?:(?:may|might|could|do|does|did|don't|doesn't|didn't) )?"
+    r"(?:not |no longer )?(?:suffers?|suffered|(?:am |is |are |be )?suffering) from "
     r"|(?:am|is|are|was|were|i'm|he's|she's|i've been) (?:being treated for|in treatment for|"
     r"under medical treatment|on medication|in therapy for)"
     r"|diagnosed (?:me|us|him|her|them) with "
@@ -75,16 +77,99 @@ _DISCLOSURE = re.compile(
 )
 
 
+# Evidence of a personal restriction can be independent of any named
+# condition. Never infer the cause or treat the object as a diagnosis.
+_CLINICIAN = (
+    r"(?:(?:il |la )?(?:mi[oa] |su[oa] |tu[oa] )?(?:medic[oa]|dottor(?:e|essa)?|"
+    r"specialista|allergolog[oa]|pediatra|farmacista)|"
+    r"(?:my |your |his |her |our |their )?(?:doctor|clinician|physician|"
+    r"specialist|allergist|pediatrician|pharmacist))"
+)
+_MEDICAL_REPORT = re.compile(
+    rf"\b(?:{_CLINICIAN} (?:"
+    r"(?:mi|ci|gli|le|ti) (?:ha|aveva) (?:detto|consigliato|sconsigliato|vietato|"
+    r"confermato|prescritto|diagnosticato|raccomandato)|"
+    r"(?:told|advised|warned|diagnosed|prescribed|instructed) (?:me|us|him|her|you|them))"
+    r"|(?:i've|you've|we've|they've|i have|we have|he has|she has) been "
+    r"(?:prescribed|diagnosed|treated for)"
+    r"|(?:per (?:motivi|ragioni) (?:di salute|medici|mediche)|for (?:medical|health) reasons)"
+    r"|(?:ho|ha|hai|hanno|abbiamo) (?:avuto )?(?:una |un' ?)?(?:grave |forte )?"
+    r"(?:reazione allergica|intolleranza|allergia)"
+    r"|(?:i|you|we|they|he|she) (?:have|has|had|experienced|developed) "
+    r"(?:had )?(?:an? )?(?:severe |mild |serious )?(?:allergic reaction|intolerance|allergy)"
+    r"|(?:i'm|i am|he's|she's|is|are|was|were) (?:also |not )?intolerant to"
+    r"|(?:mi|gli|le|ti) (?:causa|provoca|scatena) (?:una |un' ?)?reazione allergica"
+    r")\b"
+)
+# Avoid interpreting an unavailable meal time or location as a food restriction.
+_CONSUMPTION = re.compile(
+    r"\b(?:non (?:posso|può|possiamo|riesco a) (?:più )?(?:mangiare|bere|ingerire|consumare) "
+    r"(?!(?:a|al|alla|alle|all'|in|da|con|per|qui|oggi|domani|adesso|ora|prima|dopo|fuori|lì)\b)"
+    r"|(?:i|we|he|she|they|you) (?:can't|cannot|can not|can no longer|must not) "
+    r"(?:eat|drink|ingest|consume) "
+    r"(?!(?:at|in|out|here|there|with|on|during|before|after|today|tomorrow|now|until|while)\b)"
+    r"|non (?:posso|può|possiamo) (?:più )?assumere (?:più )?(?:il |la |i |le )?"
+    r"(?=farmac[oi]|medicin[ae]|medicinal[ei])"
+    r")(?=\w)"
+)
+# The relationship needs both a personal reaction and relevant context.
+# Neither a food preference nor an ordinary problem alone is evidence.
+_REACTION = re.compile(
+    r"\b(?:non tollero|mi sento male|mi fa stare male|ho problemi con|"
+    r"i (?:have (?:problems?|trouble) with|get sick|feel sick|react badly to))\b"
+)
+_DIET_CONTEXT = re.compile(
+    r"\b(?:mangi(?:o|are|ato)|bev(?:o|uto)|assum(?:o|ere)|ingerisco|"
+    r"ristorant[ei]|ingredient[ei]|aliment[oi]|cib[oi]|pasti|pasto|"
+    r"eat(?:ing)?|ate|drank|drink(?:ing)?|ingest(?:ing)?|restaurants?|ingredients?|foods?|meals?)\b"
+)
+_MARKUP = str.maketrans("", "", "*_\x60~")
+
+
 def normalized(value: str) -> str:
     folded = "".join(ch for ch in normalize("NFKC", value.casefold()) if category(ch) != "Cf")
     return " ".join(folded.replace("\u2019", "'").split())
 
 
+_REPORT_PREFIX = re.compile(r"(?:(?:io|non|forse) |(?:mia|mio|my) \w+ |(?:lui|lei|he|she) )?")
+_REPORT_OBJECT = re.compile(r"(?: (?:a|al|alla|alle|ai|to) [\w-]+)?")
+_SINGLE_OBJECT = re.compile(r"(?:(?:io )?soffro di|i suffer from) [\w-]+")
+
+
+def standalone_report(statement: str) -> bool:
+    """Prove the boundary of one normalized clause, never its truth or admissibility."""
+    body = statement.rstrip(".!?")
+    if _SINGLE_OBJECT.fullmatch(body):
+        return True
+    for pattern in (_DISCLOSURE, _SYMPTOM):
+        match = pattern.search(body)
+        if match and _REPORT_PREFIX.fullmatch(body[: match.start()]):
+            tail = body[match.end() :]
+            if not tail or (
+                re.search(r"\b(?:allergic\w*|allergi[ae]|intollerant[ei])$", match[0])
+                and _REPORT_OBJECT.fullmatch(tail)
+            ):
+                return True
+    return False
+
+
+def _sensitive(text: str) -> bool:
+    return any(
+        rule.search(text)
+        for rule in (_DISCLOSURE, _CLINICAL_CONTEXT, _SYMPTOM, _MEDICAL_REPORT, _CONSUMPTION)
+    ) or bool(_REACTION.search(text) and _DIET_CONTEXT.search(text))
+
+
 def excluded(value: str | None) -> bool:
     if not value:
         return False
+    # This projection is for exclusion only. Positive resolution always
+    # requires the original statement, including any qualifiers and markup.
     text = normalized(value)
-    return any(rule.search(text) for rule in (_DISCLOSURE, _CLINICAL_CONTEXT, _SYMPTOM))
+    if _sensitive(text):
+        return True
+    plain = text.translate(_MARKUP)
+    return plain != text and _sensitive(plain)
 
 
 def excluded_context(text: str, history: tuple[ConversationExchange, ...]) -> bool:
