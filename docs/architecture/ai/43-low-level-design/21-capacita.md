@@ -100,6 +100,8 @@ La conclusione verificata della lettura permette la restituzione anche dopo lo s
 
 **Ritorno del servizio.** Interdire subito i nuovi effetti dei lavori scaduti e revocati. Scartare solo calcoli sostituibili o uscite certamente mai partite. Conservare obblighi e prove di uscite possibili anche dei lavori appena interdetti secondo [C24-05](24-recupero.md#c24-05). Dare precedenza alla riconciliazione rispetto ai nuovi invii dipendenti, poi riattivare le classi a velocità limitata. Le ripetizioni idonee hanno unico responsabile, limite cumulativo, intervalli crescenti con dispersione e scadenza originale. Il circuito passa dalla sospensione a poche sonde innocue e riapertura progressiva. Evitare sonde che eseguono vere operazioni utente o generano spesa fuori budget. Un 429 non distingue da solo quota applicativa, saturazione o limite del fornitore.
 
+Per lo stato delle operazioni del [connettore interno](17-connettori.md#c17-06), conservare l’istante minimo di ripresa comunicato dall’adattatore, normalizzato in UTC. Prima di tale istante restituire lo stato in sospeso senza nuova uscita o consumo. Alla scadenza esclusiva, o esauriti i controlli, segnalare al chiamante che non resta un tentativo utile. Una restrizione osservata durante l'attesa può ridurre il residuo. Un aumento successivo non riapre quello già perso. Nessuna ripetizione automatica del comando. Un riscontro indipendente conclusivo prevale sull’attesa tardiva.
+
 <a id="c21-06"></a>
 
 ## C21-06 · Dimensionamento del modello residente

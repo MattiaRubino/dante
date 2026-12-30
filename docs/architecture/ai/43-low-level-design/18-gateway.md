@@ -21,6 +21,8 @@
 
 Nel candidato [Task](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/dispatch.py#L20-L52) distingue DIALOGUE, EXTRACTION, ANALYSIS e CONSTRAINTS. [ModelTarget](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/contracts/model_access.py#L15-L22) distingue STRUCTURED_INTERPRETATION, GENERAL_REASONING e DEEP_REASONING. Non assumere una corrispondenza uno a uno. Il [percorso Dialogue](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/dialogue.py#L510-L568) prepara anche la richiesta di testo su GENERAL_REASONING. Una nuova capacità strutturata deve essere qualificata sul protocollo effettivamente usato.
 
+Nel percorso Home un comando su una vista verificata conserva il vincolo alla presentazione corrente anche con il modello indisponibile. Il recupero dei prerequisiti usa il budget del bisogno. Una dipendenza obbligatoria assente lascia la prova incompleta. Solo una lettura ammessa che include la dipendenza può chiuderla.
+
 <a id="c18-02"></a>
 
 ## C18-02 · Identità della configurazione e scelta
@@ -83,6 +85,8 @@ Esempio sintetico di decisione prima del dispatch. I numeri non fissano i limiti
 
 Il profilo sintetico sopra richiede comprensione congiunta di più clausole. Il [frame semplice del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/timeline_intent.py#L166-L203) estrae solo operazione e titolo da un perimetro ristretto. Non estendere implicitamente quel frame al nuovo profilo. Se manca un modello sul server idoneo, il vincolo sulla destinazione impedisce l’invio esterno.
 
+La sintesi tra chat in Home resta una proiezione locale. Al momento della lettura verificare titolare, conversazioni, ramo sorgente, revisione, generazione dei permessi e versione della politica sui temi. La riattivazione delle sintesi richiede una nuova richiesta. Il testo visualizzato non entra nella storia predisposta per il modello.
+
 <a id="c18-04"></a>
 
 ## C18-04 · Invocazione, tentativo e riserva
@@ -133,6 +137,8 @@ Prima della conversione a mappa accettare una sola radice completa, limiti di di
 
 Nel profilo iniziale gli strumenti nativi del provider restano disattivati. Un eventuale strumento eseguito interamente dal provider richiede capacità di controllare all'origine trasferimento, effetto e riscontro. Se manca il controllo prima dell'azione, escludere le operazioni conseguenti e usare un adattatore di Dante.
 
+Nel [lettore interno di pagine](../../../../apps/backend/src/dante/modules/intelligence/application/source_pages.py) la chiave del lavoro comprende titolare, soggetto, scopo, predicato, tempi, filtri, interpretazione, edizione e dipendenze richieste. A parità di raccolta, fotografia e cursore, cambiare identificativo, ordine di presentazione o generazione del permesso non costituisce progresso. Rivalidare comunque l’accesso prima della prenotazione. Una fotografia nuova consuma il residuo comune. La chiave vive solo nel budget dell’operazione e non autorizza il riuso dei risultati.
+
 <a id="c18-07"></a>
 
 ## C18-07 · Revisione mirata, arresto e degrado
@@ -148,6 +154,8 @@ Nel profilo iniziale gli strumenti nativi del provider restano disattivati. Un e
 | Chiamata locale in coda oltre la scadenza utile | Annullare se possibile e liberare risorse secondo il riscontro. Non spostare dati verso un provider esterno per liberare la coda. |
 
 Nel [candidato Dialogue](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/dialogue.py#L380-L442) il ciclo ha al massimo due passaggi e controlla motivo, spesa e stop. In [ModelAccess](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/model_access.py#L353-L395) la singola invocazione ammette un solo tentativo. Il limite complessivo non si moltiplica per retry di SDK o proxy. Per un nuovo profilo iniziare con una singola invocazione e abilitare la revisione solo sulla coppia qualificata. Una nuova invocazione ricostruisce la vista e non inserisce nella storia il testo scartato.
+
+Home usa il trasporto HTTP diretto con ripetizioni, reindirizzamenti automatici e proxy d’ambiente disabilitati. Una risposta illeggibile dopo l’invio lascia il costo incerto. Un rifiuto esplicito interrompe la clausola. Un secondo passaggio di dialogo ammesso per una risposta troncata ha una propria invocazione e un proprio costo, collegati allo stesso turno e alla stessa politica. I tre interpreti a destinazione singola escludono questo secondo passaggio.
 
 <a id="c18-08"></a>
 

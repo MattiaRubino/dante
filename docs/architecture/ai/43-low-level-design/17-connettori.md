@@ -133,6 +133,10 @@ Separare tre domande. Lo stato desiderato è presente? Il tentativo di Dante l'h
 
 Se non resta una via affidabile, fermare gli invii e registrare l’operazione da verificare. Permettere una nuova scelta consapevole dove la politica lo ammette, indicando rischio di duplicazione, senza riclassificare il tentativo come fallito. L’annullamento remoto è un’altra operazione, con conseguenze proprie.
 
+Nel [connettore interno](../../../../apps/backend/src/dante/modules/integrations/effects.py) il permesso di leggere lo stato ha durata e numero massimo propri, fissati alla prima ammissione di creazione o modifica. Una ricevuta precedente priva di questi dati consente un nuovo controllo solo se conserva il profilo di verifica originale. La prova indipendente resta ricevibile con l’autorità corrente.
+
+Prima dell’uscita, serializzare per operazione e impegnare un controllo nel [giornale](../../../database/dictionary/tables/connector_record.json). Ricontrollare profilo e termine dopo le scritture. All’uscita dal commit un limite monotono può accorciare l’intervallo. Se il lettore si interrompe con esito incerto, mantenere la presa fino a un riscontro risolutivo. L’attesa imposta segue [C21-05](21-capacita.md#c21-05). Drenare i lettori precedenti prima di abilitare i nuovi campi del documento, perché il parser rifiuta proprietà ignote.
+
 <a id="c17-07"></a>
 
 ## C17-07 · Connessione, segreti e ritiro
