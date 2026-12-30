@@ -1,0 +1,31 @@
+﻿Caso,Scenario,Proprietà simulata,Metodo
+A01,Alimentazione,Tre pasti per quattordici giorni con ID distinti.,test_A01
+A02,Alimentazione,Un pasto spostato nello stesso giorno di un altro conserva l’identità.,test_A02
+A03,Alimentazione,Una variante e un pasto saltato sopravvivono al nuovo piano futuro.,test_A03
+A04,Alimentazione,Una dipendenza futura blocca la rimozione silenziosa.,test_A04
+A05,Alimentazione,Pianificato non significa consumato né saltato.,test_A05
+C01,Corsa,Le proiezioni sovrapposte non raddoppiano una sessione.,test_C01
+C02,Corsa,"Correzione, rilettura e rapporto su 25 km.",test_C02
+C03,Corsa,"Ritento identico dopo risposta persa, senza seconda scrittura.",test_C03
+C04,Corsa,La stessa chiave non può correggere un altro valore.,test_C04
+C05,Corsa,Dopo la revoca il totale composto e la ricevuta non sono accessibili.,test_C05
+C06,Corsa,Una discrepanza fra due letture della stessa corsa ferma il totale.,test_C06
+C07,Corsa,Una fonte di Temporal non diventa una serie locale dopo lo scollegamento.,test_C07
+C08,Corsa,Nessun dato è diverso da una corsa di zero km.,test_C08
+C09,Corsa,La somma non mescola grandezze incompatibili.,test_C09
+P01,Peso,Un solo slot alimenta due viste del modello.,test_P01
+P02,Peso,"Un nuovo modello parte senza storico, anche se usa lo stesso nome.",test_P02
+P03,Peso,"Duplica pagina, modifica periodo sulla copia e conserva la fonte.",test_P03
+P04,Peso,Eliminare il Mondo di origine conserva il dato nel secondo.,test_P04
+P05,Peso,Dopo l’ultimo riferimento si può ricollegare la serie locale.,test_P05
+P06,Peso,Una revoca impedisce di ritrovare la serie locale.,test_P06
+P07,Peso,Un collegamento concorrente invalida il riepilogo di eliminazione.,test_P07
+P08,Peso,Un nuovo valore invalida un impatto calcolato prima della modifica.,test_P08
+P09,Peso,Un Mondo archiviato conserva riferimenti e blocca modifiche.,test_P09
+P10,Peso,Rimuovere la pagina iniziale senza sostituzione fallisce atomicamente.,test_P10
+P11,Peso,L’ultima pagina resta disponibile anche se vuota.,test_P11
+P12,Peso,Spostamento fra Mondi mantiene identità e avanza due revisioni.,test_P12
+P13,Peso,La revisione superata del destinatario non svuota l’origine.,test_P13
+P14,Peso,Un ID di vista già in uso blocca il secondo inserimento.,test_P14
+P15,Peso,Una revoca dopo l’anteprima impedisce il riuso della conferma.,test_P15
+P16,Peso,Bloccare un tentativo di copiare un record di un altro soggetto.,test_P16

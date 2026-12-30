@@ -1,0 +1,5 @@
+valido forma ammessa
+posizione_negativa forma non valida
+attore_iniettato forma non valida
+revisione_assente forma non valida
+stesso_mondo_revisioni_diverse revisioni incompatibili

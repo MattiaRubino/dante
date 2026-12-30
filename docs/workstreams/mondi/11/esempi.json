@@ -1,0 +1,82 @@
+{
+  "valido": {
+    "operationId": "op-1",
+    "action": "moveView",
+    "viewId": "V",
+    "origin": {
+      "worldId": "benessere",
+      "pageId": "storico",
+      "revision": 12
+    },
+    "destination": {
+      "worldId": "corsa",
+      "pageId": "preparazione",
+      "revision": 8
+    },
+    "position": 0
+  },
+  "posizione_negativa": {
+    "operationId": "op-1",
+    "action": "moveView",
+    "viewId": "V",
+    "origin": {
+      "worldId": "benessere",
+      "pageId": "storico",
+      "revision": 12
+    },
+    "destination": {
+      "worldId": "corsa",
+      "pageId": "preparazione",
+      "revision": 8
+    },
+    "position": -1
+  },
+  "attore_iniettato": {
+    "operationId": "op-1",
+    "action": "moveView",
+    "viewId": "V",
+    "origin": {
+      "worldId": "benessere",
+      "pageId": "storico",
+      "revision": 12
+    },
+    "destination": {
+      "worldId": "corsa",
+      "pageId": "preparazione",
+      "revision": 8
+    },
+    "position": 0,
+    "actor": "user"
+  },
+  "revisione_assente": {
+    "operationId": "op-1",
+    "action": "moveView",
+    "viewId": "V",
+    "origin": {
+      "worldId": "benessere",
+      "pageId": "storico",
+      "revision": 12
+    },
+    "destination": {
+      "worldId": "corsa",
+      "pageId": "preparazione"
+    },
+    "position": 0
+  },
+  "stesso_mondo_revisioni_diverse": {
+    "operationId": "op-1",
+    "action": "moveView",
+    "viewId": "V",
+    "origin": {
+      "worldId": "benessere",
+      "pageId": "storico",
+      "revision": 12
+    },
+    "destination": {
+      "worldId": "benessere",
+      "pageId": "preparazione",
+      "revision": 8
+    },
+    "position": 0
+  }
+}
