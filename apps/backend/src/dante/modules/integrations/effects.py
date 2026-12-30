@@ -1,5 +1,6 @@
 """One possible exposure per command. Poll and callback converge on the same row."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -7,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Literal, Protocol, Self, runtime_checkable
 from uuid import UUID, uuid5, uuid7
 
-from pydantic import Field, ValidationError, model_validator
+from pydantic import AwareDatetime, Field, PositiveInt, ValidationError, model_validator
 
 from dante.modules.intelligence.application.connector_boundary import (
     MissingCapabilityError,
@@ -34,6 +35,7 @@ from dante.modules.intelligence.ports.connector import (
     CancellationAdapter,
     CreationAdapter,
     PermanentFormatError,
+    StatusDeferredError,
 )
 from dante.modules.watches.authority import Fence, WorkError
 
@@ -73,6 +75,20 @@ class Cancellation(Record):
     received: bool = False
 
 
+class CheckWindow(Record):
+    """Original operation-specific read allowance, independent of write authority."""
+
+    deadline: AwareDatetime
+    maximum: PositiveInt
+
+    @classmethod
+    def capture(cls, started: datetime, profile: Profile) -> Self:
+        return cls(
+            deadline=started + timedelta(seconds=profile.lifetime_seconds),
+            maximum=profile.max_checks,
+        )
+
+
 class Effect(Record):
     format: Literal[1] = 1
     attempt: Attempt | CreationAttempt
@@ -85,7 +101,10 @@ class Effect(Record):
     revision: UUID | None = None
     observed: Window | None = None
     delivered: bool | None = None
-    checks: int = 0
+    checks: int = Field(default=0, ge=0)
+    window: CheckWindow | None = Field(default=None, exclude_if=lambda value: value is None)
+    checking: bool = Field(default=False, exclude_if=lambda value: not value)
+    retry_at: AwareDatetime | None = Field(default=None, exclude_if=lambda value: value is None)
     quarantined: bool = False
     format_failure: Literal["patch", "status", "create"] | None = Field(
         default=None, exclude_if=lambda value: value is None
@@ -96,6 +115,18 @@ class Effect(Record):
     @model_validator(mode="after")
     def check_attempt_scope(self) -> Self:
         original = self.attempt
+        if self.window and (
+            self.window.deadline <= original.started or self.checks > self.window.maximum
+        ):
+            raise ValueError("invalid_verification_limit")
+        if (self.checking or self.retry_at is not None) and (
+            self.checks == 0
+            or self.window is None
+            or self.resolved
+            or self.quarantined
+            or (self.checking and self.retry_at is not None)
+        ):
+            raise ValueError("invalid_verification_state")
         if self.not_sent and (
             not self.stopped
             or self.state != "rejected"
@@ -128,6 +159,14 @@ class Effect(Record):
     @property
     def resolved(self) -> bool:
         return not self.quarantined and self.state in {"applied", "conflict", "rejected"}
+
+    @property
+    def wait_exceeds_window(self) -> bool:
+        return (
+            self.retry_at is not None
+            and self.window is not None
+            and (self.retry_at >= self.window.deadline or self.checks >= self.window.maximum)
+        )
 
     def merge(self, proof: Proof) -> Effect:
         a = self.attempt
@@ -313,9 +352,11 @@ async def receive(hub: Hub, proof: Proof, *, expected: UUID | None = None) -> Ef
     return await _receive(hub, Proof.model_validate(proof), expected)
 
 
-async def _receive(hub: Hub, proof: Proof, expected: UUID | None) -> Effect:
+async def _receive(
+    hub: Hub, proof: Proof, expected: UUID | None, *, check: int | None = None
+) -> Effect:
     try:
-        return await _record_proof(hub, proof, expected)
+        return await _record_proof(hub, proof, expected, check=check)
     except WorkError as exc:
         if exc.args not in {("stale_generation",), ("unproven_history",)}:
             raise
@@ -329,12 +370,14 @@ async def _receive(hub: Hub, proof: Proof, expected: UUID | None) -> Effect:
             and (current.history, current.owner, current.epoch, current.version)
             == (old.history, old.owner, old.epoch, old.version)
         ):
-            await _record_proof(replace(hub, fence=current), proof, expected, late=True)
+            await _record_proof(
+                replace(hub, fence=current), proof, expected, late=True, check=check
+            )
         raise
 
 
 async def _record_proof(
-    hub: Hub, proof: Proof, expected: UUID | None, *, late: bool = False
+    hub: Hub, proof: Proof, expected: UUID | None, *, late: bool = False, check: int | None = None
 ) -> Effect:
     if hub.adapter.authentic(proof) is not True or (
         expected is not None and expected != proof.command
@@ -344,6 +387,8 @@ async def _record_proof(
         hub.resolve("status", tx.at, "operation_proof")
         prior = await _load(tx, hub, proof.command)
         result = prior.merge(proof)
+        if result.resolved or result.quarantined or (check is not None and prior.checks == check):
+            result = result.model_copy(update={"checking": False, "retry_at": None})
         # Historical success survives a profile change. A later rollback
         # must not turn it into evidence for a different verification route.
         if (
@@ -382,37 +427,99 @@ async def _format_failure(
         if prior.resolved or prior.quarantined:
             return prior
         result = prior.model_copy(
-            update={"quarantined": True, "format_failure": phase, "verification": None}
+            update={
+                "quarantined": True,
+                "format_failure": phase,
+                "verification": None,
+                "checking": False,
+                "retry_at": None,
+            }
         )
         tx.save(await tx.get("EFFECT", key), "EFFECT", key, result)
         return result
 
 
+def _window(hub: Hub, effect: Effect, profile: Profile) -> CheckWindow:
+    original = effect.window
+    if original is None:
+        # A legacy write profile cannot establish a status allowance.
+        if effect.verification is None:
+            raise WorkError("verification_limit")
+        original = CheckWindow.capture(effect.attempt.started, effect.verification.status)
+    live = CheckWindow.capture(effect.attempt.started, profile)
+    return CheckWindow(
+        deadline=min(original.deadline, live.deadline, hub.grant.expires),
+        # A reduced allowance cannot erase checks already spent.
+        maximum=max(effect.checks, min(original.maximum, live.maximum)),
+    )
+
+
+async def _unanswered(hub: Hub, pending: Effect, retry_at: datetime | None) -> Effect:
+    """Only the admitted check can report delay. A racing callback takes precedence."""
+    key = pending.attempt.command.ref
+    async with hub.transaction("status") as tx:
+        prior = await _load(tx, hub, key)
+        if prior.attempt != pending.attempt:
+            raise WorkError("stale_attempt")
+        if not prior.checking or prior.checks != pending.checks:
+            return prior
+        result = prior.model_copy(update={"checking": False, "retry_at": retry_at})
+        tx.save(await tx.get("EFFECT", key), "EFFECT", key, result)
+        return result
+
+
 async def poll(hub: Hub, key: UUID) -> Effect:
+    """One explicit, serialized status read. No command replay or automatic retry."""
+    clock = asyncio.get_running_loop().time
+    started = clock()
     async with hub.transaction("status") as tx:
         profile = hub.resolve("status", tx.at, "operation_proof")
         effect = await _load(tx, hub, key)
         if effect.resolved or effect.quarantined:
             return effect
-        if effect.checks >= profile.max_checks or tx.at >= effect.attempt.started + timedelta(
-            seconds=profile.lifetime_seconds
-        ):
+        window = _window(hub, effect, profile)
+        if not effect.attempt.started <= tx.at < window.deadline:
             raise WorkError("verification_limit")
-        tx.save(
-            await tx.get("EFFECT", key),
-            "EFFECT",
-            key,
-            effect.model_copy(update={"checks": effect.checks + 1}),
+        if effect.checking or (effect.retry_at is not None and tx.at < effect.retry_at):
+            if effect.window != window:
+                effect = effect.model_copy(update={"window": window})
+                tx.save(await tx.get("EFFECT", key), "EFFECT", key, effect)
+            return effect
+        if effect.checks >= window.maximum:
+            raise WorkError("verification_limit")
+
+        def protect(at: datetime) -> None:
+            if (
+                not tx.at <= at < window.deadline
+                or hub.resolve("status", at, "operation_proof") != profile
+            ):
+                raise WorkError("verification_limit")
+
+        tx.protect(protect)
+        pending = effect.model_copy(
+            update={
+                "window": window,
+                "checking": True,
+                "checks": effect.checks + 1,
+                "retry_at": None,
+            }
         )
+        tx.save(await tx.get("EFFECT", key), "EFFECT", key, pending)
+        # A monotonic guard may shorten the database allowance, never extend it.
+        cutoff = started + (min(window.deadline, hub.fence.valid_until) - tx.at).total_seconds()
+    if clock() >= cutoff:
+        return await _unanswered(hub, pending, window.deadline)
     try:
         proof = Proof.model_validate(
             await hub.adapter.status(effect.attempt.correlation, effect.operation)
         )
+    except StatusDeferredError as delay:
+        return await _unanswered(hub, pending, delay.retry_at)
     except PermanentFormatError, ValidationError:
         return await _format_failure(hub, effect.attempt, "status")
     except TimeoutError, ConnectionError:
-        return await inspect_effect(hub, key)
-    return await _receive(hub, proof, key)
+        return await _unanswered(hub, pending, None)
+    return await _receive(hub, proof, key, check=pending.checks)
 
 
 class Comparison(Record):
@@ -621,7 +728,12 @@ async def _dispatch(hub: Hub, command: Command, *, recover: bool) -> Effect:
             deduplicate_until=tx.at + timedelta(seconds=p.lifetime_seconds),
         )
         await delegation.reserve(hub, tx, command, attempt.correlation, initial=True)
-        original = Effect(attempt=attempt, mandate=hub.grant.mandate, verification=verification)
+        original = Effect(
+            attempt=attempt,
+            mandate=hub.grant.mandate,
+            verification=verification,
+            window=CheckWindow.capture(tx.at, verification.status),
+        )
         tx.save(None, "EFFECT", command.ref, original)
         tx.protect(lambda at: _live_patch(hub, tx, at, attempt, mirror, verification))
 
@@ -652,12 +764,12 @@ def _approval(hub: Hub, command: Command | Creation | CancelRequest) -> UUID:
     raise NotPermittedError("approval_required")
 
 
-def _creation(hub: Hub, tx: Transaction, command: Creation) -> tuple[Profile, UUID]:
+def _creation(hub: Hub, tx: Transaction, command: Creation) -> tuple[Profile, Profile, UUID]:
     profile = hub.resolve("create", tx.at, "create_only", "stable_identity", "no_invitations")
-    hub.resolve("status", tx.at, "operation_proof")
+    status = hub.resolve("status", tx.at, "operation_proof")
     if tx.at >= command.expires:
         raise NotPermittedError("expired_command")
-    return profile, _approval(hub, command)
+    return profile, status, _approval(hub, command)
 
 
 async def create(hub: Hub, command: Creation) -> Effect:
@@ -681,7 +793,7 @@ async def _create(hub: Hub, command: Creation, *, recover: bool) -> Effect:
         adapter = hub.adapter
         if not isinstance(adapter, CreationAdapter):
             raise MissingCapabilityError("no_create")
-        profile, approval = _creation(hub, tx, command)
+        profile, status, approval = _creation(hub, tx, command)
         attempt = CreationAttempt(
             command=command,
             correlation=uuid7(),
@@ -692,13 +804,17 @@ async def _create(hub: Hub, command: Creation, *, recover: bool) -> Effect:
             deduplicate_until=tx.at + timedelta(seconds=profile.lifetime_seconds),
         )
         await delegation.reserve(hub, tx, command, attempt.correlation, initial=True)
-        original = Effect(attempt=attempt, mandate=hub.grant.mandate)
+        original = Effect(
+            attempt=attempt,
+            mandate=hub.grant.mandate,
+            window=CheckWindow.capture(tx.at, status),
+        )
         tx.save(None, "EFFECT", command.ref, original)
 
         def check(at: datetime) -> None:
             if not attempt.started <= at < attempt.deduplicate_until or _creation(
                 hub, replace(tx, at=at), command
-            ) != (profile, approval):
+            ) != (profile, status, approval):
                 raise NotPermittedError("stopped")
 
         tx.protect(check)

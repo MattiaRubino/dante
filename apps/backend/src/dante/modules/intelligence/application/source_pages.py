@@ -67,6 +67,25 @@ class Scope:
             and (self.interpretation is None or isinstance(self.interpretation, Interpretation))
         )
 
+    def acquisition_key(self) -> tuple[object, ...]:
+        """Stable within one acquisition budget. Never a cache or an access grant."""
+        need = self.need
+        adoption = need.adoption(self.collection)
+        # Reordering the same page or rotating a grant supplies no new proof.
+        # The collection, snapshot and cursor are bound separately by reserve.
+        return (
+            need.owner,
+            need.subject,
+            need.purpose,
+            need.predicate,
+            need.at,
+            need.known,
+            self.filters,
+            self.interpretation,
+            self.edition,
+            adoption.required if adoption else None,
+        )
+
     def matches(self, other: Scope | None) -> bool:
         # Dataclass equality alone aliases True to 1 and enum values to raw strings.
         return isinstance(other, Scope) and other.valid() and other == self
@@ -142,6 +161,7 @@ def scan(
         or max_changes < 0
     ):
         return blocked(Gap.BUDGET)
+    question = scope.acquisition_key()
     visited: set[str | None] = set()
     cursor = None
     staged: dict[UUID, Change] = {}
@@ -157,7 +177,7 @@ def scan(
         # Reserve the full bounded result once and a page on each read.
         # Sibling readers cannot spend the same headroom while I/O is pending.
         if budget and not budget.reserve(
-            scope.need.ref,
+            question,
             scope.collection,
             scope.snapshot,
             cursor,

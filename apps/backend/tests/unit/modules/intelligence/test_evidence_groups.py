@@ -24,6 +24,7 @@ from dante.modules.intelligence.application.source_pages import (
     Origin,
     Page,
     Scope,
+    Snapshot,
     scan,
 )
 from dante.modules.intelligence.contracts.context import (
@@ -815,3 +816,91 @@ def test_unresolved_challenges_block_examples_and_reject_mutable_scope() -> None
         replace(s.need, sources=set(s.need.sources))  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="unscoped"):
         replace(s.need, sources=frozenset())
+
+
+@pytest.mark.parametrize("concurrent", [False, True])
+def test_one_missing_prerequisite_cannot_be_retried_under_new_call_ids(concurrent: bool) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from dante.modules.intelligence.application.context_composition import AcquisitionBudget
+    from dante.modules.intelligence.application.evidence import Adoption
+
+    base = scope()
+    note = fact()
+    subject = replace(fact(), requires=frozenset({note.ref}))
+    adoption = Adoption(base.collection, uuid7(), uuid7(), NOW, None, NOW, frozenset({note.ref}))
+    original = replace(
+        base, need=replace(base.need, adoptions=(adoption,)), edition=adoption.edition
+    )
+    budget = AcquisitionBudget(pages=2, items=4, deadline=datetime.now(UTC) + DAY)
+    calls: list[bytes] = []
+    barrier = Barrier(2, timeout=5) if concurrent else None
+
+    def read(request: Scope) -> Snapshot:
+        def fetch(cursor: str | None) -> Page:
+            calls.append(request.snapshot)
+            rows = (subject,) if request.snapshot == original.snapshot else (note, subject)
+            return Page(
+                request, cursor, None, tuple(Change(item, Origin.INDEPENDENT, 1) for item in rows)
+            )
+
+        if barrier is not None and request.snapshot == original.snapshot:
+            barrier.wait()
+        return scan(request, fetch, lambda: request, max_pages=1, max_changes=2, budget=budget)
+
+    alias = replace(original, need=replace(original.need, ref=uuid7()))
+    if concurrent:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            attempts = list(pool.map(read, (original, alias)))
+    else:
+        attempts = [read(original), read(alias)]
+    assert calls == [original.snapshot]
+    assert {gap for result in attempts for gap in result.reading.source.gaps} == {
+        Gap.CHALLENGE,
+        Gap.BUDGET,
+    }
+    for result in attempts:
+        assert not result.independent
+        assert not result.reading.facts
+        assert not evaluate(result.reading.need, (result.reading,)).complete
+
+    # A new owner cut can actually supply the prerequisite. Only it can use
+    # the remaining allowance, and no data from the incomplete page is reused.
+    fresh = replace(original, snapshot=b"new-cut")
+    result = read(fresh)
+    assert evaluate(fresh.need, (result.reading,)).complete
+    assert {item.ref for item in result.reading.facts} == {note.ref, subject.ref}
+    assert read(replace(fresh, snapshot=b"third-cut")).reading.source.gaps == {Gap.BUDGET}
+    assert calls == [original.snapshot, fresh.snapshot]
+
+
+def test_acquisition_progress_is_scoped_to_the_question_and_live_evidence() -> None:
+    from dante.modules.intelligence.application.context_composition import AcquisitionBudget
+
+    original = scope()
+    different = (
+        replace(original, need=replace(original.need, subject=uuid7())),
+        replace(original, need=replace(original.need, predicate=Predicate.POSSESSION)),
+        replace(original, need=replace(original.need, at=NOW - DAY)),
+        replace(original, filters=("another authorized range",)),
+        replace(original, interpretation=Interpretation(uuid7(), uuid7())),
+    )
+    budget = AcquisitionBudget(pages=1 + len(different), items=0, deadline=datetime.now(UTC) + DAY)
+    calls: list[Scope] = []
+
+    def read(request: Scope, live: Scope) -> Snapshot:
+        def fetch(cursor: str | None) -> Page:
+            calls.append(request)
+            return Page(request, cursor, None, ())
+
+        return scan(request, fetch, lambda: live, max_pages=1, max_changes=0, budget=budget)
+
+    assert read(original, original).reading.source.closed
+    alias = replace(original, need=replace(original.need, ref=uuid7()))
+    changed = replace(alias, generation=2, policy=2)
+    assert read(alias, changed).reading.source.gaps == {Gap.STALE}
+    assert read(changed, changed).reading.source.gaps == {Gap.BUDGET}
+    for distinct in different:
+        assert read(distinct, distinct).reading.source.closed
+    assert calls == [original, *different]

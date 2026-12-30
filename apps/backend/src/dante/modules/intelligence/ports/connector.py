@@ -1,5 +1,6 @@
 """One call per admitted operation. No implicit retries, endpoint overrides or login tokens."""
 
+from datetime import UTC, datetime
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
@@ -21,6 +22,16 @@ from dante.modules.intelligence.contracts.connector import (
 
 class PermanentFormatError(Exception):
     """The adapter cannot decode this response under the pinned protocol."""
+
+
+class StatusDeferredError(Exception):
+    """Authenticated earliest instant for the next check of this operation only."""
+
+    def __init__(self, retry_at: datetime):
+        if retry_at.utcoffset() is None:
+            raise ValueError("unqualified_retry_time")
+        self.retry_at = retry_at.astimezone(UTC)
+        super().__init__("status_deferred")
 
 
 class CalendarAdapter(Protocol):

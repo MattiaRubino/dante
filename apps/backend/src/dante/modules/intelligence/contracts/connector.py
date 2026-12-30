@@ -32,6 +32,7 @@ class Record(BaseModel):
         "deadline",
         "started",
         "deduplicate_until",
+        "retry_at",
         check_fields=False,
     )
     @classmethod

@@ -3345,11 +3345,51 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
     assert "corsi e lezioni" not in await show()
     await send(dest, request)
     assert "corsi e lezioni" in await show()
+    from dante.modules.chat import presentation, summaries
+
+    async def binding() -> str:
+        async with s.factory.begin() as db:
+            state = await db.scalar(
+                select(ChatTurnRow.presentation_state).where(ChatTurnRow.turn_ref == heads[dest])
+            )
+            key = presentation.stored(state).summary_key
+            assert key
+            return key
+
+    async def check_projection() -> None:
+        # Prepare a normal, unrelated dialogue without ever dispatching it.
+        async with s.factory.begin() as db:
+            followup = ChatSend(
+                id=dest,
+                request=uuid7(),
+                head=heads[dest],
+                parent=heads[dest],
+                question="Spiegami la fotosintesi",
+            )
+            _, job = await admit(db, s.ctx.principal, followup, 3600, identity=s.ctx)
+            assert job
+            assert job.plan.verified()
+            assert not job.plan.history
+            assert not job.plan.selection.refs
+            await db.rollback()
+
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    previous = await binding()
+    await check_projection()
     await setting("SUMMARIES_OFF")
     assert "corsi e lezioni" not in await show()
+    await check_projection()
     await setting("SUMMARIES_ON")
+    assert "corsi e lezioni" not in await show()
+    await check_projection()
     await send(dest, request)
+    assert await binding() != previous
     assert "corsi e lezioni" in await show()
+    with monkeypatch.context() as policy:
+        policy.setattr(summaries, "_POLICY", "test-other-topics")
+        assert "corsi e lezioni" not in await show()
+        await check_projection()
     await control(source, "archive")
     assert "corsi e lezioni" not in await show()
     await control(source, "restore")
@@ -3358,8 +3398,6 @@ async def test_topic_summary_requires_bilateral_access_and_live_source(
     # Retire the source in a second transaction while projection already
     # holds its destination and the previously prepared version binding.
     from typing import Any
-
-    from dante.modules.chat import summaries
 
     original_key = summaries.source_key
     entered = asyncio.Event()

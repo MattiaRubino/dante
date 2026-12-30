@@ -1,7 +1,7 @@
 """One projection per destination. No raw material in exposure receipts."""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -54,7 +54,7 @@ class AcquisitionBudget:
             raise ValueError("invalid acquisition limits")
         self._remaining = (pages, items)
         self._deadline = deadline.astimezone(UTC)
-        self._seen: set[tuple[UUID, UUID, bytes, str | None]] = set()
+        self._seen: set[tuple[Hashable, UUID, bytes, str | None]] = set()
         self._lock = Lock()
 
     def live(self, now: datetime) -> bool:
@@ -62,7 +62,7 @@ class AcquisitionBudget:
 
     def reserve(
         self,
-        need: UUID,
+        need: Hashable,
         scope: UUID,
         revision: bytes,
         page: str | None,
@@ -70,6 +70,7 @@ class AcquisitionBudget:
         items: int,
         now: datetime,
     ) -> bool:
+        # The reader supplies the semantic need, never an attempt identifier.
         key = (need, scope, revision, page)
         with self._lock:
             pages, remaining = self._remaining

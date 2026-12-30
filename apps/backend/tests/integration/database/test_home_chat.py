@@ -507,6 +507,16 @@ def test_provider_accounting_and_restart(
                 entries = await attempts(db, row)
                 assert [e.outcome for e in entries] == states
                 assert len({e.invocation_ref for e in entries}) == len(states)
+                if len(entries) == 2:
+                    first, review = entries
+                    assert first.turn_ref == review.turn_ref == job.turn
+                    assert first.attempt_ref != review.attempt_ref
+                    assert first.route != review.route
+                    assert first.policy == review.policy
+                    assert first.finished_at is not None
+                    assert first.finished_at <= review.created_at
+                    assert first.charge > 0
+                    assert review.charge > 0
                 assert row.charge == sum(e.charge for e in entries)
                 from dante.modules.chat.balance import compare
 
@@ -550,6 +560,13 @@ def test_provider_accounting_and_restart(
                     135000,
                 ),
                 ("Solo numero", [ChatResponse("", "refused", usage)], "refused", ["refused"], 4500),
+                (
+                    "Compare alternatives",
+                    [ChatResponse("", "refused", usage)],
+                    "refused",
+                    ["refused"],
+                    45000,
+                ),
                 (
                     "Test",
                     [ChatResponse("Ho spostato la riunione", "stop", usage)],
@@ -3463,6 +3480,20 @@ async def test_equivalent_options_on_a_new_surface_need_the_new_revision(
             mixed = {**event, field: old[field]}
             assert (await client.post("chat/presented", json=mixed)).status_code == 409
         assert (await client.post("chat/presented", json=event)).status_code == 204
+        # A verified choice must not depend on the state of the model gateway.
+        if new_surface:
+            monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+            monkeypatch.delenv("DANTE_UAT_CHAT_KEY_FILE", raising=False)
+            assert home.enabled()
+        else:
+            assert not home.enabled()
+        calls: list[str] = []
+
+        async def unexpected_dispatch(_: ChatRequest) -> ChatResponse:
+            calls.append("dispatch")
+            pytest.fail("native adoption attempted inference")
+
+        monkeypatch.setattr(home, "dispatch", unexpected_dispatch)
         decision = ChatSend(
             id=chat,
             request=uuid7(),
@@ -3496,6 +3527,11 @@ async def test_equivalent_options_on_a_new_surface_need_the_new_revision(
             assert conn.execute(
                 "SELECT count(*) FROM dante.schedule_revision_operation"
             ).fetchone() == (1,)
+            assert conn.execute("SELECT count(*) FROM dante.chat_attempt").fetchone() == (0,)
+            assert conn.execute(
+                "SELECT sum(reserved), sum(charge) FROM dante.chat_turn"
+            ).fetchone() == (0, 0)
+        assert not calls
 
 
 @pytest.mark.asyncio
@@ -5423,3 +5459,103 @@ async def test_display_retirement_respects_sessions_locks_and_rollback(
             async with s.factory.begin() as db:
                 await presentation_retention.sweep(db, 3600)
             await verify(present=False)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["disconnect", "invalid", "redirect", "denied"])
+async def test_optional_transport_failure_leaves_native_reads_live_across_app_restart(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    """Count complete requests at a local peer, including any client retries or redirects."""
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.intelligence.adapters.outbound.model import provider_http
+    from dante.modules.intelligence.adapters.outbound.model.pricing import ENDPOINT
+
+    arrivals: list[bytes] = []
+    sends: list[str] = []
+    errors: list[Exception] = []
+
+    async def peer(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            async with asyncio.timeout(5):
+                head = await reader.readuntil(b"\r\n\r\n")
+                line, *headers = head.split(b"\r\n")
+                arrivals.append(line)
+                length = next(
+                    int(h.split(b":", 1)[1])
+                    for h in headers
+                    if h.lower().startswith(b"content-length:")
+                )
+                await reader.readexactly(length)
+                if failure == "disconnect":
+                    return
+                response = {
+                    "invalid": b"200 OK\r\nContent-Length: 1\r\n\r\n{",
+                    "redirect": b"307 Temporary Redirect\r\nLocation: /other\r\nContent-Length: 0\r\n\r\n",
+                    "denied": b"403 Forbidden\r\nContent-Length: 0\r\n\r\n",
+                }[failure]
+                writer.write(b"HTTP/1.1 " + response)
+                await writer.drain()
+        except (OSError, EOFError, ValueError, StopIteration, asyncio.LimitOverrunError) as exc:
+            errors.append(exc)
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    post = provider_http.post_home
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setattr(home, "credential", lambda: "local-only")
+    async with await asyncio.start_server(peer, "127.0.0.1", 0) as listener:
+        endpoint = f"http://127.0.0.1:{listener.sockets[0].getsockname()[1]}/test"
+
+        async def local(
+            url: str, *, authorization: str, content: bytes, seconds: float, limit: int
+        ) -> tuple[int, bytes]:
+            sends.append(url)
+            assert authorization == "Bearer local-only"
+            return await post(
+                endpoint, authorization=authorization, content=content, seconds=seconds, limit=limit
+            )
+
+        monkeypatch.setattr(provider_http, "post_home", local)
+        question = ChatSend(id=uuid7(), request=uuid7(), question="Spiegami la fotosintesi")
+        async with owner_scene(migrated_database, monkeypatch) as s:
+            prior = None
+            for _ in range(2):
+                async with clients(s) as (client, _other):
+                    sent = await client.post("chat/send", json=question.model_dump(mode="json"))
+                    assert sent.status_code == 200
+                    turn = UUID(sent.json()["turn"])
+                    assert prior is None or prior == turn
+                    prior = turn
+                    assert not errors
+                    assert arrivals == [b"POST /test HTTP/1.1"]
+                    agenda = ChatSend(
+                        id=uuid7(), request=uuid7(), question="Quando sono libero 2090-03-07?"
+                    )
+                    native = await client.post("chat/send", json=agenda.model_dump(mode="json"))
+                    assert native.status_code == 200
+                    assert not native.json()["timeline_changed"]
+                    view = await client.post("chat/window", json={"id": str(agenda.id)})
+                    assert view.status_code == 200
+                    assert "00:00-24:00" in view.json()["turns"][-1]["answer"]
+                    async with s.factory.begin() as db:
+                        row = await db.get(Turn, turn)
+                        assert row is not None
+                        assert row.answer is None
+                        (entry,) = await attempts(db, row)
+                        assert entry.finished_at is not None
+                        assert entry.charge == row.charge
+                        if failure == "denied":
+                            assert (row.status, entry.outcome, row.charge) == (
+                                "failed",
+                                "rejected",
+                                0,
+                            )
+                        else:
+                            assert (row.status, entry.outcome) == ("unknown", "unknown")
+                            assert entry.charge >= entry.reserved > 0
+                    assert sends == [ENDPOINT]
+                    assert arrivals == [b"POST /test HTTP/1.1"]

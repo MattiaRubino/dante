@@ -5,7 +5,8 @@ import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import timedelta
+from datetime import timedelta, timezone
+from typing import Any
 from uuid import UUID, uuid7
 
 import pytest
@@ -73,7 +74,7 @@ from dante.modules.intelligence.contracts.connector import (
     Window,
 )
 from dante.modules.intelligence.contracts.context import ContextReadinessState
-from dante.modules.intelligence.ports.connector import PermanentFormatError
+from dante.modules.intelligence.ports.connector import PermanentFormatError, StatusDeferredError
 from dante.modules.temporal.authoring import TemporalAuthoringApplication
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
 from dante.modules.temporal.session_runtime import SessionApplication
@@ -1984,7 +1985,6 @@ async def test_local_stop_requires_control_even_with_a_visible_receipt(
 async def test_private_submission_locks_each_journal_row_once_per_transaction(
     provider: Offline,
 ) -> None:
-    from typing import Any
 
     from sqlalchemy import event
     from sqlalchemy.ext.asyncio import AsyncEngine
@@ -2388,3 +2388,257 @@ async def test_live_key_cannot_authorize_first_execution_after_withdrawal(
     assert checks == [pending.attempt.correlation]
     assert seen == [pending.attempt]
     assert executed == []
+
+
+@pytest.mark.parametrize("creation", [False, True])
+async def test_status_reservation_is_single_and_does_not_consume_checks_while_waiting(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+    creation: bool,
+) -> None:
+    p = provider
+    p.extend()
+    p.allow_create = True
+    await synchronize(p.hub)
+    command = p.creation if creation else p.command
+    origin = await submit(p.hub, command)
+    entered, go = asyncio.Event(), asyncio.Event()
+    calls = 0
+
+    async def hold(correlation: UUID, operation: UUID | None) -> Proof:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            entered.set()
+            await go.wait()
+        raise TimeoutError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(p, "status", hold)
+        first = asyncio.create_task(poll(p.hub, command.ref))
+        try:
+            async with asyncio.timeout(6):
+                await entered.wait()
+                other = await poll(replace(p.hub), command.ref)
+                assert calls == 1
+                assert other.checks == 1
+                assert other.attempt == origin.attempt
+        finally:
+            go.set()
+            await first
+    result = await poll(replace(p.hub), command.ref)
+    assert result.checks == 2
+    assert result.resolved
+    assert p.sent == [origin.attempt]
+
+
+async def test_status_verification_rechecks_deadline_after_the_journal_write(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    initial = await submit(p.hub, p.command)
+    write = Transaction.save
+
+    def delayed(tx: Transaction, *args: Any, **kwargs: Any) -> None:
+        write(tx, *args, **kwargs)
+        p.s.at += MIN
+
+    monkeypatch.setattr(Transaction, "save", delayed)
+    with pytest.raises(WorkError, match="verification_limit"):
+        await poll(p.hub, p.command.ref)
+    assert p.polls == 0
+    assert await inspect_effect(p.hub, p.command.ref) == initial
+
+
+@pytest.mark.parametrize("creation", [False, True])
+@pytest.mark.parametrize("seconds", [17, 60, 125])
+async def test_status_delay_is_durable_scoped_and_never_extends_the_operation(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+    creation: bool,
+    seconds: int,
+) -> None:
+    p = provider
+    p.extend()
+    p.allow_create = True
+    await synchronize(p.hub)
+    command = p.creation if creation else p.command
+    key = command.ref
+    admitted = await submit(p.hub, command)
+    not_before = BASE + timedelta(seconds=seconds)
+    calls = 0
+
+    async def defer(correlation: UUID, operation: UUID | None) -> Proof:
+        nonlocal calls
+        calls += 1
+        assert correlation == admitted.attempt.correlation
+        assert operation == p.operation
+        raise StatusDeferredError(not_before.astimezone(timezone(timedelta(hours=-4))))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(p, "status", defer)
+        pending = await poll(p.hub, key)
+        assert not pending.resolved
+        assert not pending.checking
+        assert pending.retry_at == not_before
+        assert pending.wait_exceeds_window is (seconds >= 60)
+        assert pending.checks == 1
+        resumed = replace(p.hub)
+        p.s.at = min(not_before, BASE + MIN) - timedelta(microseconds=1)
+        repeated = await asyncio.gather(*(poll(resumed, key) for _ in range(5)))
+        assert repeated == [pending] * 5
+        assert await submit(resumed, command) == pending
+        assert calls == 1
+    if seconds < 60:
+        p.s.at = not_before
+        final = await poll(resumed, key)
+        assert final.checks == 2
+        assert p.polls == 1
+    else:
+        await stop(resumed, key)
+        # A more permissive status profile cannot extend the original term.
+        relaxed = replace(
+            resumed,
+            inventory=Inventory(
+                tuple(
+                    r.model_copy(update={"lifetime_seconds": 900}) if r.verb == "status" else r
+                    for r in resumed.inventory.profiles
+                )
+            ),
+        )
+        p.s.at = not_before
+        with pytest.raises(WorkError, match="verification_limit"):
+            await poll(relaxed, key)
+        assert p.polls == 0
+        final = await receive(relaxed, p.proof())
+        assert final.stopped
+        assert final.checks == 1
+    assert final.resolved
+    assert final.retry_at is None
+    assert final.state == "applied"
+    assert await poll(resumed, key) == final
+    assert p.sent == [admitted.attempt]
+
+
+async def test_delayed_status_cannot_replace_a_racing_receipt_or_block_another_operation(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    p = provider
+    other = Offline(p.s)
+    await synchronize(p.hub)
+    await synchronize(other.hub)
+    await submit(p.hub, p.command)
+    await submit(other.hub, other.command)
+
+    async def racing(correlation: UUID, operation: UUID | None) -> Proof:
+        assert (await poll(other.hub, other.command.ref)).resolved
+        result = await receive(replace(p.hub), p.proof())
+        assert result.resolved
+        assert not result.checking
+        raise StatusDeferredError(BASE + 5 * MIN)
+
+    monkeypatch.setattr(p, "status", racing)
+    result = await poll(p.hub, p.command.ref)
+    assert result.resolved
+    assert result.retry_at is None
+    assert await inspect_effect(p.hub, p.command.ref) == result
+    assert len(p.sent) == 1
+    assert other.polls == 1
+
+
+async def test_interrupted_status_consumes_one_check_and_waits_for_an_independent_receipt(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    key = p.command.ref
+    await submit(p.hub, p.command)
+
+    async def interrupted(*args: object) -> Proof:
+        raise asyncio.CancelledError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(p, "status", interrupted)
+        with pytest.raises(asyncio.CancelledError):
+            await poll(p.hub, key)
+    current = await poll(replace(p.hub), key)
+    assert current.checking
+    assert current.checks == 1
+    assert not current.resolved
+    assert p.polls == 0
+    final = await receive(p.hub, p.proof())
+    assert final.resolved
+    assert not final.checking
+    assert len(p.sent) == 1
+
+
+@pytest.mark.parametrize("by_count", [False, True])
+async def test_status_delay_respects_a_tighter_profile_after_restart(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch, by_count: bool
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    key = p.command.ref
+    initial = await submit(p.hub, p.command)
+    retry = BASE + timedelta(seconds=20)
+
+    async def defer(*args: object) -> Proof:
+        raise StatusDeferredError(retry)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(p, "status", defer)
+        waiting = await poll(p.hub, key)
+    assert not waiting.wait_exceeds_window
+    limit = {"max_checks": 1} if by_count else {"lifetime_seconds": 19}
+    restricted = replace(
+        p.hub,
+        inventory=Inventory(
+            tuple(
+                r.model_copy(update=limit) if r.verb == "status" else r
+                for r in p.hub.inventory.profiles
+            )
+        ),
+    )
+    limited = await poll(restricted, key)
+    assert limited.wait_exceeds_window
+    assert limited.checks == 1
+    assert limited.retry_at == retry
+    assert await inspect_effect(p.hub, key) == limited
+    p.s.at = retry
+    with pytest.raises(WorkError, match="verification_limit"):
+        await poll(p.hub, key)
+    assert p.polls == 0
+    assert (await receive(p.hub, p.proof())).resolved
+    assert p.sent == [initial.attempt]
+
+
+@pytest.mark.parametrize("creation", [False, True])
+async def test_old_status_requires_its_own_original_verification_basis(
+    provider: Offline, creation: bool
+) -> None:
+    p = provider
+    p.extend()
+    p.allow_create = True
+    await synchronize(p.hub)
+    command = p.creation if creation else p.command
+    initial = await submit(p.hub, command)
+    async with p.hub.transaction("status") as tx:
+        row = await tx.get("EFFECT", command.ref)
+        assert row
+        row.payload = {k: v for k, v in row.payload.items() if k != "window"}
+        row.version_ref = uuid7()
+    if creation:
+        with pytest.raises(WorkError, match="verification_limit"):
+            await poll(p.hub, command.ref)
+        assert p.polls == 0
+        assert (await receive(p.hub, p.proof())).resolved
+    else:
+        result = await poll(p.hub, command.ref)
+        assert result.resolved
+        assert result.window == initial.window
+        assert p.polls == 1
+    assert p.sent == [initial.attempt]

@@ -17,6 +17,8 @@ from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from . import presentation
 
+# Change with the policy that defines eligible sources and topic projection.
+_POLICY = "home-topics/v1"
 _REQUEST = re.compile(
     r"(?:riassumi(?:mi)? (?:l['\u2019]altra chat|la chat)|summari[sz]e (?:the )?(?:other )?chat)"
     r'(?: [«“"]([^»”"]{1,120})[»”"])?(?:,? (?:poi ti dico io|then wait))?[.!?]*',
@@ -114,7 +116,7 @@ async def source_key(
     key = sha256(
         repr(
             (
-                "home-topics/v1",
+                _POLICY,
                 account,
                 generation,
                 dest.chat_ref,
