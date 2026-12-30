@@ -28,7 +28,7 @@
 
 [Blocco A · stato dei monitoraggi](registro.md#regia-incarichi). G06 e G07 separano una durata impossibile da una durata mancante. G20 e G25 condividono la definizione dell’incarico e dei comandi in `watches/mandates.py`. Il lettore `watches/receipts.py` ricostruisce le istruzioni da revisioni e dati nativi. Lo usano il recupero del comando, il pannello e la verifica prima della ripresa. G27 conserva la distinzione tra lettura e monitoraggio. G09 verifica separatamente l’esposizione della card.
 
-[Blocco A · durate e domande di disponibilità](registro.md#regia-durate). G06 e G07 condividono `intelligence/application/availability_language.py` per ricavare i minuti dalle unità della fonte. `turn_policy.py` risolve il turno locale. `interpretation_routes.py` conserva legame, ordine, qualificatori e modalità interrogativa nel profilo mascherato. G08 verifica la composizione linguistica [Availability 10](registro.md#orari-lettere), con rendicontazione separata per i tentativi storici. Restano aperte le costruzioni fuori dal profilo.
+[Blocco A · durate e domande di disponibilità](registro.md#regia-durate). G06 e G07 condividono `intelligence/application/availability_language.py` per ricavare i minuti dalle unità della fonte. `turn_policy.py` risolve il turno locale. `interpretation_routes.py` conserva legame, ordine, qualificatori e modalità interrogativa nel profilo mascherato. G08 verifica la composizione linguistica [Availability 11](registro.md#durate-e-parti), con rendicontazione separata per i tentativi storici. Restano aperte le costruzioni fuori dal profilo.
 
 [Blocco A · fasce e chiarimenti](registro.md#regia-finestre). G06 distingue il segnale di una richiesta incompleta dalla prova per autorizzare la lettura. G07 conserva separatamente i due estremi nel profilo mascherato. In Home, `chat/service.py` verifica il genitore e la revisione sotto blocco. `chat/availability.py` rilegge la ricevuta e ricostruisce la richiesta dal turno originale. `turn_policy.resume_availability` conserva la data e i vincoli, poi G21 rivaluta il calendario corrente. Nessuna ricerca fra conversazioni o dipendenza dalla memoria personale.
 
@@ -299,6 +299,8 @@ Due viste, bozza, lettura paginata, caching circoscritto, BroadcastChannel e pol
 <a id="g06"></a>
 
 ## 06 · Regia del turno · REPLACE
+
+[Durate e parti indipendenti](registro.md#durate-e-parti) · G06, G07, G08, G14, G17 e G18. `duration_language` verifica le quantità complete. `timeline_intent` riconosce le coordinate anticipate e i vincoli sullo spostamento singolo. `change_intent` applica i limiti dell’operazione. `preference_parts` mantiene l’ordine originale della fascia. `turn_policy.exclusion_parts` e `memory.admission` condividono i connettivi. Il veto locale ha precedenza sul salvataggio. La [regia dei modelli](../../architecture/ai/43-low-level-design/regia-modelli.md) distingue le composizioni convalidabili dalle ricevute storiche.
 
 [Copertura delle richieste](registro.md#copertura-richieste) · `turn_graph.py` separa la domanda sul significato da una richiesta diretta. `timeline_intent.qualified` controlla la portata del soggetto anche per preferenze e spostamenti. `interpretation_routes.restricted` può trattenere una richiesta incompleta su più frasi. In `C/service.py` il controllo precede il dialogo anche in modifica e citazione. Solo una proiezione completa può passare a uno dei [tre interpreti a segmenti](../../architecture/ai/43-low-level-design/regia-modelli.md). Per il titolo di una proposta di calendario vedere [G14](#g14).
 
