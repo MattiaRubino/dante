@@ -737,6 +737,10 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 ## 23 · Piani e comandi di dominio · REFACTOR
 
+[Provenienza](registro.md#origini-scoperta) · G19/G28. `attention.DiscoveryBasis` verifica le ascendenze. `watches/opportunities.py` confronta le dichiarazioni dopo l’applicazione del metodo e prima dell’arbitraggio. [Recupero](registro.md#ripresa-piano) · G20/G25. `watches/receipts.py` lega l’identità della ricevuta agli intervalli. `watches/recovery.py` controlla la copia isolata delle due famiglie.
+
+[Condizione sul piano](registro.md#piano-condizionale) · G20/G21/G23/G28. `watches/plan_watch.py` espone ammissione, campione, consultazione e stop al solo produttore interno. `T/plan_projection.py` collega la lettura autorizzata del calendario al problema sia per questo servizio sia per `C/plan_calendar.py`. [Schema dedicato](../../database/README.md#private-plan-watches). Nessun cambiamento ai comandi di Home e al controllo di un intervallo.
+
 [Dalla misura alla consegna](registro.md#piano-risorse) · G19/G21/G23/G28. `C/recording_plan.py` ricostruisce dose, mandato e varianti. `C/plan_calendar.py` applica la lettura autorizzata del periodo per i due ingressi, consuntivi e rettifica mensile. `T/plan_constraints.py` è condiviso da `T/course_plan.py` e `T/week_solver.py`. Il primo tratta anche inizi e durate variabili, il secondo finestre settimanali e dipendenze. `C/week.py` ricontrolla ogni posizione presentata prima dell’adozione. `watches/opportunities.py` verifica il ritorno del motore e `watches/suggestions.py` aggiorna la versione della scheda in base agli intervalli effettivi. Fonti esplicite nel motore, nessuna nuova prenotazione in Home.
 
 [Proposta settimanale](registro.md#obiettivo-settimana) · `weekly_goal` usa il calcolo di G19 e la verifica di disponibilità del percorso mensile entro il limite civile della settimana. Rileggere la quantità e le fasce prima della consegna. L’ambito e il consenso alla divisione rimangono legati al turno. Nessun comando di agenda.

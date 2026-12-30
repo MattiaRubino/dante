@@ -47,6 +47,8 @@ Il manifesto di recupero lega copia, identificatore del cluster, linea temporale
 
 La prova di leggibilità del backup e l’avvio di PostgreSQL costituiscono due passaggi. La riapertura applicativa richiede i successivi. Non collegare una copia di diagnosi a code, autorizzazioni e destinazioni di produzione. Alla chiusura dell’episodio distruggere le copie laterali secondo H19–20, incluse estrazioni temporanee.
 
+**[Incarichi privati](../../../workstreams/44-implementation-plan/registro.md#ripresa-piano).** Dalla revisione 242 il [lettore isolato](../../../../apps/backend/src/dante/modules/watches/recovery.py) include gli incarichi sui piani nella versione `watch-cut-v2`. Una precedente attestazione limitata agli intervalli non copre il nuovo inventario. Verificare anche la famiglia, la base di ammissione, il progresso monotono e la corrispondenza della ricevuta alle collocazioni. Un effetto terminale resta immutabile. Per riaprire servono comunque la custodia e le prove operative previste da H24.
+
 <a id="c24-04"></a>
 
 ## C24-04 · Barriera per ritiri, revoche e dati derivati

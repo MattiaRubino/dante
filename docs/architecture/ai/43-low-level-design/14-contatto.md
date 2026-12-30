@@ -84,6 +84,10 @@ Il riferimento al problema fissa scopo e metodo. Le disponibilità devono essere
 
 **Differenza rispetto a H05.** Restano valide presa in carico, esclusione dei worker superati e pubblicazione unica. Cambiano la condizione di dominio, il costo di osservazione, il certificato di H13 e il vincolo di autorizzazione sulle fonti. Il profilo H07 attuale non deve accettare campi ignoti per simulare questa estensione. Occorrono una versione dedicata e verifica delle capacità prima di offrire il monitoraggio.
 
+**[Prova interna su PostgreSQL](../../../workstreams/44-implementation-plan/registro.md#piano-condizionale).** Il [servizio dedicato](../../../../apps/backend/src/dante/modules/watches/plan_watch.py) riceve dal titolare scopo, finestre, dose, metodo, fuso, limite, cadenza e capacità. Il contratto v1 usa un problema finito completo senza spostamenti, prenotazioni o itinerari. Il primo istante ammesso è successivo o uguale al limite di pubblicazione. Le sole variazioni assorbibili sono occupazioni personali e indisponibilità documentate entro le finestre. Per un cambio di termini o di storia interrompere il controllo e ottenere una nuova autorizzazione. Il campione mancante non attesta un esito negativo.
+
+Il produttore deve risolvere la condizione e fornire una conferma indipendente corrispondente all’offerta. La [posizione](../../../database/dictionary/tables/plan_watch.json) viene riservata prima del calcolo, che si svolge fuori transazione. Una posizione interrotta non prova continuità. Rileggere fonte, calendario e mandato prima della pubblicazione, serializzata con lo stop. Alla consultazione verificare solo le collocazioni originarie, con sessione corrente. Nessuna adozione implicita o ripubblicazione. Il contratto non abilita acquisizione da Home, pianificazione periodica in esercizio o trasporto esterno.
+
 <a id="c14-04"></a>
 
 ## C14-04 · Quando vale ancora la pena agire
@@ -147,6 +151,8 @@ Per canali esterni futuri distinguere `intent → attempt → accepted | rejecte
 - Una notifica sostituibile può invitare il client a sincronizzare il pannello. Non costituisce una garanzia di ricezione singola. Sulla schermata bloccata preferire un richiamo generico quando consentito. Rivalidare il contenuto all’apertura.
 - Alla revoca interrompere nuove uscite. Se un effetto era già stato accettato esternamente, distinguere tentativo di ritiro, esito e limiti. Nessuna promessa di cancellare quanto è già stato letto.
 - Dopo ripristino riallineare stato delle pubblicazioni, esclusioni, mandati e invii incerti prima di riattivare la coda. Un ripristino che perde le ricevute non rende sicura una ripetizione.
+
+**[Inventario dei piani](../../../workstreams/44-implementation-plan/registro.md#ripresa-piano).** Al recupero confrontare separatamente gli incarichi su un intervallo e quelli su un piano, anche se hanno lo stesso riferimento. Conservare le prove di pubblicazione e gli stop successivi alla copia. L’esito del confronto è storico e non abilita la coda.
 
 **Ricevuta interna senza deduplicazione.** Nel [registro dell’attenzione](../../../../apps/backend/src/dante/modules/watches/attention_budget.py) distinguere chiave dell’occasione, revisione del tentativo riservato e revisione del suo esito. Dopo una risposta persa conservare il blocco, anche se il primo processo è caduto prima di registrare l’incertezza. Il proprietario può attestare un esito tardivo soltanto per la stessa chiave e lo stesso tentativo. Una seconda ricezione dello stesso esito non sposta l’orologio. Una prova certa di mancata accettazione consente un nuovo arbitraggio, subordinato alle autorizzazioni e al tempo residuo. Non riaprire automaticamente prenotazioni storiche prive di correlazione. [Verifica locale](../../../workstreams/44-implementation-plan/registro.md#ricevuta-interruzione). Il canale esterno rimane fuori dal profilo attivo.
 
