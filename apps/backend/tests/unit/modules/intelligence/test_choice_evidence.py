@@ -511,6 +511,13 @@ def test_family_review_cannot_pool_roots_or_ignore_a_veto() -> None:
     hidden = replace(item, shown=None, outcome=Outcome.PENDING, responded=None)
     assert run((hidden,)).proposals.hidden == 1
     assert run((hidden,)).proposals.pending == 0
+    from typing import Any
+
+    for invalid_flag in (0, 1, -1, None):
+        malformed: Any = invalid_flag
+        for invalid in (replace(item, vetoed=malformed), replace(item, automatic=malformed)):
+            with pytest.raises(ValueError, match="invalid proposal flags"):
+                run((invalid,))
     for bad in (replace(item, vetoed=True), replace(item, automatic=True)):
         blocked = run((bad,))
         assert "proposal" in blocked.stops
@@ -537,6 +544,15 @@ def test_family_review_cannot_pool_roots_or_ignore_a_veto() -> None:
         run(
             predictions=(
                 replace(trials[0], candidate=replace(trials[0].candidate, actual=Fraction(31))),
+            )
+        )
+    # The complete inventory can match even when each individual root
+    # has been paired with the other decision's prediction.
+    with pytest.raises(ValueError, match="unpaired observation"):
+        run(
+            predictions=tuple(
+                replace(trial, candidate=other.candidate)
+                for trial, other in zip(trials, reversed(trials), strict=True)
             )
         )
     for minutes in (None, Fraction(29)):
@@ -628,3 +644,39 @@ def test_withdrawal_invalidates_same_root_under_another_decision_only_when_known
         assert independent(rows, LIVE, NOW - DAY, P.history) == independent(
             tuple(r for r in rows if r != withdrawal), LIVE, NOW - DAY, P.history
         )
+
+
+def test_exclusions_are_counted_once_without_relabeling_silence_as_choice() -> None:
+    from dante.modules.intelligence.application.adaptation_review import Exclusion
+
+    def fresh() -> Episode:
+        return episode(uuid7(), True, at=NOW)
+
+    cases = (
+        replace(fresh(), cause=Cause.FORCED),
+        replace(fresh(), cause=Cause.DEFAULT),
+        replace(fresh(), default=B.ref),
+        replace(fresh(), cause=Cause.AUTOMATIC),
+        replace(fresh(), cause=Cause.SERVICE),
+        replace(fresh(), cause=Cause.ABSTAINED, selected=None),
+        replace(fresh(), changed=True),
+        replace(fresh(), cause=Cause.COPY),
+        replace(fresh(), selected=None),
+        replace(fresh(), acknowledgements=()),
+        replace(fresh(), actor=uuid7(), cause=Cause.FORCED),
+        replace(fresh(), cause=Cause.WITHDRAWN),
+        replace(fresh(), cause=Cause.FORCED),
+        fresh(),
+    )
+    live = replace(LIVE, removed=frozenset({cases[-2].root}))
+    rows = history()
+    report = compare(rows, cases, NOW, P, live)
+    assert report == compare(rows, cases[::-1], NOW, P, live)
+    assert report.eligible == 1
+    assert report.unsupported == sum(n for _, n in report.exclusions) == len(cases) - 1
+    expected = dict.fromkeys(Exclusion, 1)
+    expected.update({Exclusion.DEFAULT: 2, Exclusion.AUTOMATIC: 2, Exclusion.UNAVAILABLE: 3})
+    assert dict(report.exclusions) == expected
+    denied = compare(rows, cases, NOW, P, replace(LIVE, permitted=False))
+    assert denied.exclusions == ((Exclusion.UNAVAILABLE, len(cases)),)
+    assert not denied.strata

@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal
-from uuid import UUID, uuid5, uuid7
+from uuid import UUID, uuid7
 
 from sqlalchemy import ColumnElement, any_, bindparam, or_, select
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -25,6 +25,7 @@ from dante.modules.intelligence.application.attention import (
 from dante.platform.database.mappings.attention import AttentionEntryRow as Entry
 
 from . import authority
+from .attention_recovery import settlement_version
 from .authority import Fence, Owner, WorkError
 from .panel import Panel
 
@@ -400,7 +401,7 @@ async def _settle(
     # Preserve the relationship to the original attempt across process restarts.
     # This is a version identity only. It grants no right to send or to read.
     def version(state: Settlement) -> UUID:
-        return uuid5(attempt, f"attention/v1:{ref}:{state}")
+        return settlement_version(ref, attempt, state)
 
     async with panel.factory.begin() as db:
         _, now, _ = await panel._scope(db, stop=True)

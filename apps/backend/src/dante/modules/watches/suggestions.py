@@ -74,21 +74,53 @@ async def current_catalog(
     return catalog
 
 
+async def _entries(
+    db: AsyncSession,
+    owner: Owner,
+    kind: Literal["TOPIC", "PANEL"],
+    refs: Iterable[UUID],
+) -> dict[UUID, Entry]:
+    """One bounded lookup per authority check, including after lock reacquisition."""
+    keys = list(dict.fromkeys(refs))
+    if not keys:
+        return {}
+    rows = await db.scalars(
+        select(Entry)
+        .where(
+            Entry.account_ref == owner.account,
+            Entry.self_person_ref == owner.person,
+            Entry.kind == kind,
+            Entry.entry_ref == any_(bindparam("refs", keys, type_=ARRAY(PG_UUID(as_uuid=True)))),
+        )
+        .execution_options(populate_existing=True)
+    )
+    return {row.entry_ref: row for row in rows}
+
+
+def _suppressed(prior: Entry | None, now: datetime) -> bool:
+    return prior is not None and (
+        prior.state == "DISMISSED" or (prior.resume_at is not None and now < prior.resume_at)
+    )
+
+
 async def effective(
     topic_ref: UUID, db: AsyncSession, owner: Owner, catalog: Catalog | None
 ) -> tuple[SuggestionPage, Catalog | None]:
     catalog = await current_catalog(db, owner, catalog)
-    topic = await get(db, owner, "TOPIC", topic_ref)
+    origins = sorted(catalog.origins) if catalog else []
+    keys = {origin: origin_permission(topic_ref, origin) for origin in origins}
+    grants = await _entries(db, owner, "TOPIC", (topic_ref, *keys.values()))
+    topic = grants.get(topic_ref)
     enabled = []
     if topic and topic.state == "ON" and catalog and topic.basis_ref == catalog.revision:
-        for origin in sorted(catalog.origins):
-            grant = await get(db, owner, "TOPIC", origin_permission(topic_ref, origin))
+        for origin, key in keys.items():
+            grant = grants.get(key)
             if grant and grant.state == "ON" and grant.basis_ref == topic.version_ref:
                 enabled.append(origin)
     page = SuggestionPage(
         topic.version_ref if topic else None,
         catalog.revision if catalog else None,
-        tuple(sorted(catalog.origins)) if catalog else (),
+        tuple(origins),
         tuple(enabled),
     )
     return page, replace(catalog, origins=frozenset(enabled)) if catalog and enabled else None
@@ -200,9 +232,10 @@ class Suggestions:
     ) -> dict[UUID, Entry | None]:
         """The owner lock keeps the persisted gates stable through the decision."""
         active: dict[UUID, Entry | None] = {}
-        for source in sorted(catalog.sources):
-            key = uuid5(source, "attention-source:v1")
-            gate = await get(db, f.owner, "TOPIC", key)
+        keys = {source: uuid5(source, "attention-source:v1") for source in sorted(catalog.sources)}
+        gates = await _entries(db, f.owner, "TOPIC", keys.values())
+        for source, key in keys.items():
+            gate = gates.get(key)
             if gate is None or gate.state == "ON":
                 active[source] = gate
         return active
@@ -288,18 +321,10 @@ class Suggestions:
     async def _unsuppressed(
         self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime, *, advance: bool
     ) -> tuple[tuple[Candidate, ...], frozenset[UUID]]:
-        selected = []
         candidates, outputs = await self._snapshot(db, f, catalog, now)
-        for row in candidates:
-            if advance and row.origin is Origin.VISIT:
-                continue
-            prior = await get(db, f.owner, "PANEL", row.opportunity.key)
-            if prior and (
-                prior.state == "DISMISSED" or (prior.resume_at and now < prior.resume_at)
-            ):
-                continue
-            selected.append(row)
-        return tuple(selected), outputs
+        rows = tuple(r for r in candidates if not advance or r.origin is not Origin.VISIT)
+        prior = await _entries(db, f.owner, "PANEL", (r.opportunity.key for r in rows))
+        return tuple(r for r in rows if not _suppressed(prior.get(r.opportunity.key), now)), outputs
 
     @asynccontextmanager
     async def _preparation(self, owner: Owner) -> AsyncIterator[None]:
@@ -379,14 +404,12 @@ class Suggestions:
             settings, live = await effective(self.source.topic, db, f.owner, allowed_at_start)
             if settings.version != version or now >= root.ends_at or live != catalog:
                 return
-            eligible = {}
-            for row, proof in proofs:
-                prior = await get(db, f.owner, "PANEL", row.opportunity.key)
-                if prior and (
-                    prior.state == "DISMISSED" or (prior.resume_at and now < prior.resume_at)
-                ):
-                    continue
-                eligible[row] = proof
+            prior = await _entries(db, f.owner, "PANEL", (r.opportunity.key for r, _ in proofs))
+            eligible = {
+                r: proof
+                for r, proof in proofs
+                if not _suppressed(prior.get(r.opportunity.key), now)
+            }
             if not eligible:
                 return
             gates = await self._active_sources(db, f, catalog)
@@ -584,6 +607,12 @@ class Suggestions:
             pending: dict[Candidate, tuple[Entry | None, tuple[Window, ...], datetime]] = {}
             candidates, outputs = await self._snapshot(db, f, catalog, now)
             still_current = set(candidates)
+            prior = await _entries(
+                db,
+                panel.owner,
+                "PANEL",
+                (r.opportunity.key for r in rows if r in still_current and r in proofs),
+            )
             for row in rows:
                 if row not in still_current:
                     continue
@@ -591,8 +620,8 @@ class Suggestions:
                 if not proof:
                     continue
                 item = row.opportunity
-                old = await get(db, panel.owner, "PANEL", item.key)
-                if old and (old.state == "DISMISSED" or (old.resume_at and old.resume_at > now)):
+                old = prior.get(item.key)
+                if _suppressed(old, now):
                     continue
                 limit = min(item.deadline, catalog.until)
                 if row.discovery is not None:

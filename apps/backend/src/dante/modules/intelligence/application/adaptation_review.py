@@ -7,7 +7,7 @@ from enum import StrEnum
 from fractions import Fraction
 from uuid import UUID
 
-from .choices import Comparison, Episode, Frontier, Policy, rank_tie, vote
+from .choices import Cause, Comparison, Episode, Frontier, Policy, rank_tie, vote
 from .estimates import utc
 
 
@@ -113,6 +113,39 @@ class Stratum:
     adapted_only: int
 
 
+class Exclusion(StrEnum):
+    UNAVAILABLE = "unavailable"
+    FORCED = "forced"
+    DEFAULT = "default"
+    AUTOMATIC = "automatic"
+    ABSTAINED = "abstained"
+    CHANGED = "changed"
+    REPEATED = "repeated"
+    MISSING_SELECTION = "missing_selection"
+    UNSUPPORTED = "unsupported"
+
+
+def _exclusion(row: Episode) -> Exclusion:
+    """One reason per authorized exclusion, without inferring an unobserved intent."""
+    if not row.typed:
+        return Exclusion.UNSUPPORTED
+    if row.cause is Cause.FORCED:
+        return Exclusion.FORCED
+    if row.cause is Cause.DEFAULT or row.default is not None:
+        return Exclusion.DEFAULT
+    if row.cause in (Cause.AUTOMATIC, Cause.SERVICE):
+        return Exclusion.AUTOMATIC
+    if row.cause is Cause.ABSTAINED:
+        return Exclusion.ABSTAINED
+    if row.cause is Cause.COPY:
+        return Exclusion.REPEATED
+    if row.changed:
+        return Exclusion.CHANGED
+    if row.selected is None:
+        return Exclusion.MISSING_SELECTION
+    return Exclusion.UNSUPPORTED
+
+
 @dataclass(frozen=True, slots=True)
 class Paired:
     eligible: int
@@ -123,6 +156,7 @@ class Paired:
     neutral_only: int
     adapted_only: int
     strata: tuple[Stratum, ...]
+    exclusions: tuple[tuple[Exclusion, int], ...]
 
 
 def compare(
@@ -138,7 +172,10 @@ def compare(
     if any(utc(r.received) >= utc(cut) for r in history):
         raise ValueError("future history")
     groups: dict[tuple[UUID, int], Stratum] = {}
-    for row in sorted(holdout, key=lambda x: (utc(x.selected_at), x.decision)):
+    excluded: Counter[Exclusion] = Counter()
+    # Every comparison uses the same fixed history. Only the aggregate
+    # strata need sorting, not all the individual holdout records.
+    for row in holdout:
         if utc(row.selected_at) < utc(cut) or row.decision in decisions or row.root in roots:
             raise ValueError("leaking episode")
         decisions.add(row.decision)
@@ -149,9 +186,15 @@ def compare(
             or row.root in frontier.removed
             or not frontier.authorized
             or utc(row.selected_at) < utc(frontier.since)
-            or not (observed := vote(row))
-            or len(row.offered) != 2
+            or row.actor != frontier.comparison.subject
+            or row.view.audience != frontier.comparison.subject
+            or row.cause is Cause.WITHDRAWN
         ):
+            excluded[Exclusion.UNAVAILABLE] += 1
+            continue
+        observed = vote(row)
+        if observed is None or len(row.offered) != 2:
+            excluded[_exclusion(row)] += 1
             continue
         result = rank_tie(
             row.offered, row.comparison, row.selected_at, policy, frontier, lambda: history
@@ -180,6 +223,7 @@ def compare(
         sum(s.neutral_only for s in strata),
         sum(s.adapted_only for s in strata),
         strata,
+        tuple(sorted(excluded.items())),
     )
 
 
@@ -273,6 +317,8 @@ def _funnel(items: tuple[Proposal, ...], through: datetime) -> Funnel:
     counts: Counter[Outcome] = Counter()
     hidden = vetoed = automatic = 0
     for item in items:
+        if type(item.vetoed) is not bool or type(item.automatic) is not bool:
+            raise ValueError("invalid proposal flags")
         if not isinstance(item.outcome, Outcome) or (
             (item.responded is None) != (item.outcome == Outcome.PENDING)
         ):
@@ -384,6 +430,10 @@ def review_family(
         decisions.add(decision)
 
     for trial in predictions:
+        # Inventory equivalence alone cannot detect two predictions swapped
+        # across roots. Each pair belongs to exactly one observed decision.
+        if trial.reference.decision != trial.candidate.decision:
+            raise ValueError("unpaired observation")
         admit(trial.comparison, trial.root, trial.reference.decision, trial.reference.predicted)
         if utc(trial.reference.observed_at) > utc(plan.through):
             raise ValueError("unknown observation")

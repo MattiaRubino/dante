@@ -494,6 +494,38 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
     halted = PlanSource(s, plan_request(s, 3, 41, 7))
     await monitored.activate()
     await halted.activate()
+    from dante.modules.intelligence.application.attention import Decision, Route
+    from dante.modules.watches import attention_budget as budget
+    from dante.platform.database.mappings.attention import AttentionProgressRow
+
+    # Technical rows exercise the inventory across multiple pages of each ledger.
+    # Actual arbitration and loss of the acknowledgement live in test_private_suggestions.
+    owner = s.fence.owner
+    topic, limit = uuid7(), s.at + 90 * MIN
+    pending = budget.entry(owner, "SLOT", uuid7(), topic, uuid7(), "RESERVED", s.at, limit)
+    selected = budget.Selection(
+        Decision(Route.INTERRUPT, "reserve"), pending.entry_ref, pending.version_ref
+    )
+    hidden = budget.entry(owner, "PANEL", uuid7(), topic, uuid7(), "DISMISSED", s.at, limit)
+    muted = budget.entry(owner, "TOPIC", topic, topic, uuid7(), "OFF", s.at)
+    async with s.factory.begin() as db:
+        db.add_all((pending, hidden, muted))
+        for i in range(65):
+            db.add(budget.entry(owner, "PANEL", uuid7(), topic, uuid7(), "SHOWN", s.at, limit))
+            db.add(
+                AttentionProgressRow(
+                    account_ref=owner.account,
+                    self_person_ref=owner.person,
+                    kind="PERIOD" if i % 2 else "TRANSITION",
+                    stream_ref=uuid7(),
+                    topic_ref=topic,
+                    history_ref=s.fence.history,
+                    through_position=i + 1,
+                    boundary_ref=uuid7(),
+                    batch_ref=uuid7(),
+                    changed_at=s.at,
+                )
+            )
     source = s.db
     assert source.name.startswith("dante_test_")
     replica = replace(source, name="dante_test_" + uuid4().hex)
@@ -532,6 +564,13 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
         from dante.modules.watches.panel import Panel
 
         panel = Panel(s.factory, Exposure(s, original.watch), s.ctx, 3600)
+        await budget.settle_attempt(panel, selected, None)
+        later = budget.entry(owner, "PANEL", uuid7(), topic, uuid7(), "LATER", s.at, limit)
+        later.resume_at = s.at + MIN
+        new_key = uuid7()
+        async with s.factory.begin() as db:
+            db.add(later)
+            db.add(budget.entry(owner, "SLOT", new_key, topic, uuid7(), "RESERVED", s.at, limit))
         item = await panel.read(original.watch)
         assert item.card
         opened = await panel.opened(original.watch, item.card.ref)
@@ -639,7 +678,32 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
             ):
                 with pytest.raises(WorkError, match="unproven_history"):
                     await recovery.reconcile(db, s.fence.owner, s.fence.epoch, final, invalid)
+            ledger = final.attention
+            assert len(ledger.records) == 70
+            assert len(ledger.cursors) == 65
+            assert len(earlier.attention.records) == 68
+            assert earlier.attention.unresolved == (selected.key,)
+            assert set(ledger.unresolved) == {selected.key, new_key}
+
+            def change_state(old: str, new: str) -> recovery.IsolatedCut:
+                records = tuple(
+                    r._replace(state=new, version=uuid7()) if r.state == old else r
+                    for r in ledger.records
+                )
+                return replace(final, attention=replace(ledger, records=records))
+
             for damaged in (
+                replace(final, attention=replace(ledger, records=())),
+                replace(final, attention=replace(ledger, cursors=ledger.cursors[:-1])),
+                replace(final, attention=replace(ledger, records=ledger.records * 2)),
+                replace(
+                    final,
+                    attention=replace(
+                        ledger, cursors=tuple(c._replace(boundary=uuid7()) for c in ledger.cursors)
+                    ),
+                ),
+                change_state("DISMISSED", "SHOWN"),
+                change_state("UNKNOWN", "RELEASED"),
                 replace(final, plans=()),
                 replace(final, plans=final.plans + final.plans),
                 replace(final, plans=tuple(replace(p, admission="different") for p in final.plans)),
@@ -665,6 +729,13 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
                         replace(witness, digest=damaged.digest),
                     )
             report = await recovery.reconcile(db, s.fence.owner, s.fence.epoch, final, witness)
+            assert report.attention == ledger
+            assert ledger.totals.publications == 67
+            assert ledger.totals.deferred == ledger.totals.dismissed == 1
+            assert ledger.totals.unknown == ledger.totals.reserved == 1
+            assert ledger.totals.accepted == ledger.totals.released == 0
+            assert sum(r.state == "LATER" for r in ledger.records) == 1
+            assert sum(r.state == "OFF" for r in ledger.records) == 1
             assert set(report.plan_states) == {
                 (monitored.ref, "PUBLISHED", publication.receipt),
                 (halted.ref, "STOPPED", None),

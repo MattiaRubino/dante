@@ -14,6 +14,7 @@ from dante.platform.database.mappings.watches import PrivateWatchRow as Watch
 from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
 
 from . import authority as clock
+from .attention_recovery import Inventory, inventory
 from .authority import Authority, Fence, Owner, WorkError, authorized, guard, lock_owner
 from .receipts import Proof, load_proofs, plan_receipt
 
@@ -256,11 +257,12 @@ class IsolatedCut:
     generation: int
     entries: tuple[_Entry, ...]
     plans: tuple[_PlanEntry, ...]
+    attention: Inventory
 
     @property
     def digest(self) -> str:
         return _digest(
-            "watch-cut-v2",
+            "watch-cut-v3",
             *self.owner.key,
             self.history,
             self.epoch,
@@ -270,6 +272,8 @@ class IsolatedCut:
                 for e in self.entries
             ],
             [(p.watch, p.admission, p.position, p.changed, p.state, p.card) for p in self.plans],
+            self.attention.records,
+            self.attention.cursors,
         )
 
 
@@ -290,6 +294,7 @@ class Reconciliation:
     unresolved: tuple[UUID, ...]
     closed: tuple[UUID, ...]
     plan_states: tuple[tuple[UUID, str, UUID | None], ...]
+    attention: Inventory
 
 
 async def isolated_root(db: AsyncSession, owner: Owner, epoch: int) -> Epoch:
@@ -350,6 +355,7 @@ async def read_isolated(db: AsyncSession, owner: Owner, epoch: int) -> IsolatedC
                 root.generation,
                 tuple(entries),
                 await _plan_inventory(db, owner, root),
+                await inventory(db, owner),
             )
 
 
@@ -359,6 +365,8 @@ async def reconcile(
     epoch: int,
     final: IsolatedCut,
     witness: Attestation | None,
+    *,
+    attempts: tuple[tuple[UUID, UUID], ...] = (),
 ) -> Reconciliation:
     """Compare a restored copy with independently covered evidence up to fencing.
 
@@ -384,7 +392,9 @@ async def reconcile(
         or any(e.watch not in latest or not latest[e.watch].extends(e) for e in copy.entries)
     ):
         raise WorkError("divergent_history")
+    final.attention.compare(copy.attention, attempts)
     return Reconciliation(
+        attention=final.attention,
         plan_states=tuple((p.watch, p.state, p.card) for p in final.plans),
         withdrawn=tuple(e.watch for e in final.entries if e.state in ("STOPPED", "REVOKED")),
         published=tuple((e.watch, e.card, e.opened) for e in final.entries if e.card is not None),

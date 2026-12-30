@@ -33,6 +33,8 @@ class Signal(StrEnum):
     DUPLICATE = "duplicate"
     ISOLATED = "isolated"
     BLOCKED = "blocked"
+    DISPUTED = "disputed"
+    OVER_BATCH = "over_batch"
     ELIGIBLE = "eligible"
     PUBLISHED = "published"
     DISMISSED = "dismissed"
@@ -40,6 +42,17 @@ class Signal(StrEnum):
     DISABLED = "disabled"
     RECHECK = "recheck"
     EXPIRED = "expired"
+
+
+class Block(StrEnum):
+    """First failed check per examined row. No source or subject labels."""
+
+    SCOPE = "scope"
+    RETURNED_OUTPUT = "returned_output"
+    INELIGIBLE = "ineligible"
+    METHOD = "method"
+    EVIDENCE = "evidence"
+    PRESENTATION = "presentation"
 
 
 @dataclass(frozen=True)
@@ -204,7 +217,12 @@ class Coordinator:
     read: Callable[[Fence, UUID, frozenset[Origin]], Snapshot | None]
     topic: UUID = COURSES
     counts: Counter[Signal] = field(default_factory=Counter, init=False)
+    blocked: Counter[Block] = field(default_factory=Counter, init=False)
     _running: set[Owner] = field(default_factory=set, init=False)
+
+    def _block(self, reason: Block) -> None:
+        self.counts[Signal.BLOCKED] += 1
+        self.blocked[reason] += 1
 
     def snapshots(self, f: Fence, policy: Catalog, isolated: set[UUID]) -> tuple[Snapshot, ...]:
         pages = []
@@ -255,13 +273,18 @@ class Coordinator:
             for record in page.records:
                 item = record.opportunity
                 if (
-                    not isinstance(item.cause_ref, UUID)
-                    or item.cause_ref in outputs
-                    or item.topic != self.topic
+                    item.topic != self.topic
                     or record.origin not in policy.origins
-                    or not item.eligible(f.owner.person, now)
+                    or item.owner != f.owner.person
+                    or item.recipient != f.owner.person
                 ):
-                    self.counts[Signal.BLOCKED] += 1
+                    self._block(Block.SCOPE)
+                    continue
+                if not isinstance(item.cause_ref, UUID) or not item.eligible(f.owner.person, now):
+                    self._block(Block.INELIGIBLE)
+                    continue
+                if item.cause_ref in outputs:
+                    self._block(Block.RETURNED_OUTPUT)
                     continue
                 if isinstance(record, Course):
                     target = record.opportunity.key
@@ -280,7 +303,7 @@ class Coordinator:
                         bound = resolved[identity]
                         if bound is None:
                             blocked.add(target)
-                            self.counts[Signal.BLOCKED] += 1
+                            self._block(Block.METHOD)
                             continue
                         record = bound
                     binding = record.problem, adopted
@@ -298,13 +321,13 @@ class Coordinator:
                     roots = proofs[id(record)]
                     if not roots:
                         blocked.add(item.key)
-                        self.counts[Signal.BLOCKED] += 1
+                        self._block(Block.EVIDENCE)
                         continue
                 key = item.key, item.material
                 if provenance.setdefault(key, roots) != roots:
                     blocked.add(item.key)
                 if not _renderable(record):
-                    self.counts[Signal.BLOCKED] += 1
+                    self._block(Block.PRESENTATION)
                     continue
                 if key in unique or key in by_key:
                     self.counts[Signal.DUPLICATE] += 1
@@ -324,12 +347,14 @@ class Coordinator:
                 for key, record in unique.items():
                     _retain_shortest(by_key, key, record)
                     batch.append(record.opportunity)
-        return tuple(
-            by_key[o.key, o.material]
-            for o in digest(
-                (item for item in batch if item.key not in disputed), f.owner.person, now
-            )[: policy.batch]
-        )
+        # These are decisions per distinct opportunity, not per input row.
+        ranked = digest((item for item in batch if item.key not in disputed), f.owner.person, now)
+        conflicts = len({key for key, _ in by_key}) - len(ranked)
+        if conflicts:
+            self.counts[Signal.DISPUTED] += conflicts
+        if len(ranked) > policy.batch:
+            self.counts[Signal.OVER_BATCH] += len(ranked) - policy.batch
+        return tuple(by_key[o.key, o.material] for o in ranked[: policy.batch])
 
     async def compute(
         self, owner: Owner, rows: tuple[Candidate, ...], policy: Catalog

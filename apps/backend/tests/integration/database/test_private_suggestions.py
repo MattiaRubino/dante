@@ -35,6 +35,7 @@ from dante.modules.watches.availability import Calendar, Profile
 from dante.modules.watches.opportunities import (
     COURSES,
     INTERESTS,
+    Block,
     Candidate,
     Catalog,
     Coordinator,
@@ -151,6 +152,16 @@ async def test_visit_reuses_one_silent_card_and_respects_controls_across_devices
     assert not (await svc.visit(panel)).cards
     assert not svc.source.counts[Signal.DISMISSED]
     assert peer.source.counts[Signal.DISMISSED] == 1
+    from dante.modules.watches import recovery
+    from dante.modules.watches.attention_recovery import Totals
+
+    s = source.scene
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET state='ISOLATED',generation=generation+1")
+    async with s.factory.begin() as session:
+        ledger = (await recovery.read_isolated(session, s.fence.owner, s.fence.epoch)).attention
+        assert ledger.totals == Totals(1, 0, 1, 0, 0, 0, 0)
+        assert not ledger.unresolved
 
 
 async def test_anticipation_cannot_publish_or_survive_a_new_calendar_blocker(
@@ -1048,6 +1059,8 @@ async def test_adopted_method_fences_preparation_and_private_delivery(
         for pair in ((row, invalid), (invalid, row)):
             publish(*pair)
             assert not (await svc.visit(source.panel)).cards
+    assert svc.source.blocked[Block.METHOD] > 0
+    assert svc.source.counts[Signal.DISPUTED] > 0
     publish(row, row)
     compute = Coordinator.compute
 
@@ -1160,6 +1173,7 @@ async def test_personal_evidence_must_match_the_adopted_method(source: Source) -
     stale = replace(row, discovery=basis)
     publish(stale)
     assert not (await svc.visit(source.panel)).cards
+    assert svc.source.blocked[Block.EVIDENCE] > 0
     effective = method.bind(target, "private_panel", s.at)
     assert effective
     updated = replace(row, problem=effective).opportunity
@@ -1562,6 +1576,17 @@ async def test_transition_progress_recovers_only_a_contiguous_authorized_prefix(
     with pytest.raises(WorkError, match="not_permitted"):
         await p.observe(panel, stream, lambda *_: pytest.fail("read without permission"))
     assert not await panel.unread()
+    from dante.modules.watches import recovery
+
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET state='ISOLATED',generation=generation+1")
+    async with s.factory.begin() as session:
+        ledger = (await recovery.read_isolated(session, s.fence.owner, s.fence.epoch)).attention
+        (cursor,) = ledger.cursors
+        assert cursor.ref == stream.ref
+        assert cursor.through == resumed.through
+        assert ledger.totals.publications == 0
+        assert not ledger.unresolved
 
 
 async def test_period_progress_survives_restart_and_reuses_one_reservation(source: Source) -> None:
@@ -2046,6 +2071,31 @@ async def test_attempt_receipt_loss_blocks_every_producer_until_correlated_evide
         assert final
         assert final.state == "ACCEPTED"
 
+    from dante.modules.watches import recovery
+    from dante.modules.watches.attention_recovery import Totals
+
+    s = source.scene
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET state='ISOLATED',generation=generation+1")
+    async with s.factory.begin() as session:
+        actual = (await recovery.read_isolated(session, s.fence.owner, s.fence.epoch)).attention
+    assert actual.totals == Totals(0, 0, 0, 0, 0, 1, 0)
+    assert not actual.unresolved
+    earlier = replace(
+        actual,
+        records=tuple(
+            r._replace(state="UNKNOWN", version=unknown) if r.kind == "SLOT" else r
+            for r in actual.records
+        ),
+    )
+    assert earlier.unresolved == (key,)
+    for hints in ((), ((key, uuid7()),), ((key, attempt), (key, attempt))):
+        with pytest.raises(WorkError, match="divergent_history"):
+            actual.compare(earlier, hints)
+    actual.compare(earlier, ((key, attempt),))
+    with pytest.raises(WorkError, match="divergent_history"):
+        earlier.compare(actual, ())
+
 
 async def test_proven_non_acceptance_requires_a_new_arbitration_and_attempt(
     source: Source,
@@ -2114,3 +2164,114 @@ async def test_live_capacity_versions_the_visible_windows_without_republishing(
     assert (await svc.visit(panel)).cards == (current,)
     assert svc.source.counts[Signal.PUBLISHED] == 1
     assert await panel.unread() == 0
+
+
+async def test_panel_reads_stay_bounded_from_one_to_full_catalog(source: Source) -> None:
+    from sqlalchemy import event
+
+    svc, peer = source.service(), source.service()
+    svc.source.topic = peer.source.topic = INTERESTS
+    panel, scene = source.panel, source.scene
+    await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    engine = scene.factory.kw["bind"].sync_engine
+    reads: list[str] = []
+
+    def track(_connection: object, _cursor: object, statement: str, *args: object) -> None:
+        if statement.lstrip().startswith("SELECT") and "attention_entry" in statement:
+            reads.append(statement)
+
+    def measure() -> int:
+        size = len(reads)
+        reads.clear()
+        return size
+
+    sizes = []
+    for count in (1, 32):
+        sources = tuple(uuid7() for _ in range(count))
+        source.policy = replace(
+            source.policy, sources=frozenset(sources), per_source=1, batch=count
+        )
+        source.pages = {
+            k: Snapshot(
+                k,
+                (
+                    Interest(
+                        replace(source.course.opportunity, topic=INTERESTS, target=uuid7()),
+                        "Evento",
+                        "Spazio",
+                    ),
+                ),
+            )
+            for k in sources
+        }
+        event.listen(engine, "before_cursor_execute", track)
+        try:
+            await svc.review(scene.factory, source, scene.fence, sources[0])
+            review = measure()
+            cards = (await svc.visit(panel)).cards
+            sizes.append((review, measure()))
+        finally:
+            event.remove(engine, "before_cursor_execute", track)
+        assert len(cards) == count
+    assert sizes[0] == sizes[1]
+    assert 0 < sizes[0][0] <= 8
+    assert 0 < sizes[0][1] <= 10
+    await svc.review(scene.factory, source, scene.fence, sources[0])
+    await peer.respond(panel, cards[0].ref, cards[0].version, "dismiss")
+    await peer.respond(panel, cards[1].ref, cards[1].version, "later", "2027-01-14T12:15")
+    assert (await svc.visit(panel)).cards == cards[2:]
+    scene.at += 15 * MIN
+    resumed = (await svc.visit(panel)).cards
+    assert resumed[0].version != cards[1].version
+    assert resumed == (replace(cards[1], version=resumed[0].version), *cards[2:])
+
+
+async def test_panel_diagnostics_distinguish_input_rows_from_disputed_opportunities(
+    source: Source,
+) -> None:
+    s = source.scene
+    item = source.course
+    first, second = source.pages
+    other = replace(item, target=uuid7())
+    policy = replace(source.policy, per_source=2, batch=2)
+    returned = uuid7()
+    pages = (
+        Snapshot(
+            first,
+            (
+                item,
+                item,
+                other,
+                replace(item, cause_ref=returned),
+                replace(item, until=s.at),
+                replace(item, target=uuid7(), problem=replace(item.problem, complete=False)),
+                replace(item, problem=replace(item.problem, owner=uuid7()), cause_ref=returned),
+            ),
+        ),
+        Snapshot(
+            second,
+            (
+                replace(item, problem=replace(item.problem, minimum=25)),
+                replace(item, target=uuid7()),
+            ),
+        ),
+    )
+    for order in (pages, pages[::-1]):
+        evaluator = source.service().source
+        assert (
+            len(evaluator.candidates(s.fence, policy, s.at, set(), order, frozenset({returned})))
+            == 2
+        )
+        assert evaluator.blocked == {
+            Block.SCOPE: 1,
+            Block.RETURNED_OUTPUT: 1,
+            Block.PRESENTATION: 1,
+            Block.INELIGIBLE: 1,
+        }
+        assert evaluator.counts[Signal.BLOCKED] == sum(evaluator.blocked.values())
+        assert evaluator.counts[Signal.DISPUTED] == 1
+        assert evaluator.counts[Signal.OVER_BATCH] == 0
+        clean = (Snapshot(first, (item, other)), Snapshot(second, (replace(item, target=uuid7()),)))
+        assert len(evaluator.candidates(s.fence, policy, s.at, set(), clean, frozenset())) == 2
+        assert evaluator.counts[Signal.DISPUTED] == 1
+        assert evaluator.counts[Signal.OVER_BATCH] == 1
