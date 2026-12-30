@@ -16,10 +16,16 @@ from .adapters.outbound.model.chat import ChatAdapter, ChatRequest, Message
 from .adapters.outbound.model.pricing import ENDPOINT
 from .application.attempts import AttemptBudget, Receipt, Tariff, nano_usd
 from .application.dialogue import Access, Dialogue, Limits
-from .application.dispatch import Check, Coverage, Option, Policy, Request, Task
+from .application.dispatch import Check, Option, Policy, Request, Task
 from .application.gateway import Mandate, Manifest
 from .application.intent import coverage, safe_answer
-from .application.interpretation_profiles import Profile, profile_validator
+from .application.interpretation_profiles import (
+    HOME_PROFILES,
+    HomeProfile,
+    Profile,
+    home_profile,
+    profile_validator,
+)
 from .application.model_access import ModelAccessRuntime
 from .application.strategy import dialogue_policy, dialogue_revisions
 from .contracts.model_access import (
@@ -89,7 +95,7 @@ _QUALIFIED = catalogue()
 _REVIEWS = dialogue_revisions(*(p.digest for p in _QUALIFIED))
 
 
-def interpretation(profile: Profile, language: str) -> Manifest:
+def interpretation(profile: HomeProfile, language: str) -> Manifest:
     return replace(
         _QUALIFIED[0],
         policy=home.profile_policy(profile, language),
@@ -105,7 +111,9 @@ def interpretation(profile: Profile, language: str) -> Manifest:
     )
 
 
-_INTERPRETERS = tuple(interpretation(p, language) for p in Profile for language in ("it", "en"))
+_INTERPRETERS = tuple(
+    interpretation(p, language) for p in HOME_PROFILES for language in ("it", "en")
+)
 
 
 _POLICIES = frozenset(p.policy for p in (*_QUALIFIED, *_INTERPRETERS))
@@ -116,7 +124,7 @@ def known_policy(value: object) -> str:
     return value if type(value) is str and value in _POLICIES else "unavailable"
 
 
-def qualified(profile: Profile, language: str) -> Manifest | None:
+def qualified(profile: HomeProfile, language: str) -> Manifest | None:
     candidate = interpretation(profile, language)
     if candidate not in _INTERPRETERS or not home.interpretation_enabled(candidate.digest):
         return None
@@ -168,7 +176,7 @@ class Admission:
         primary = self.profiles[0]
         if self.first != primary.digest or self.task not in primary.tasks:
             return False
-        if purpose in Profile:
+        if home_profile(purpose) is not None:
             if (
                 self.profiles != (primary,)
                 or primary not in _INTERPRETERS
@@ -195,8 +203,8 @@ class Admission:
         expected = self.first if previous is None else dict(self.revisions).get(previous)
         if digest != expected or (previous is not None and previous != self.first):
             return None
-        if self.scope.purpose in Profile:
-            pinned = qualified(Profile(self.scope.purpose), self.scope.language)
+        if kind := home_profile(self.scope.purpose):
+            pinned = qualified(kind, self.scope.language)
             return (
                 pinned
                 if pinned
@@ -261,6 +269,8 @@ def policy_for(
             runtime, AttemptBudget(LIMITS.turn_usd, profile.tariff), profile.tasks, home_only=True
         )
 
+    if extracting != (destination is not None):
+        raise ValueError("unbound extraction")
     if destination is not None:
         if (
             prior
@@ -284,9 +294,7 @@ def policy_for(
         standard=standard,
         analysis=analysis,
         constraints=constraints,
-        coverage=lambda *_: (
-            Coverage.DIALOGUE if extracting else coverage(question, language, quoted=quoted)
-        ),
+        coverage=lambda *_: coverage(question, language, quoted=quoted),
     )
 
 
@@ -320,8 +328,8 @@ def _review_steps(
 def select(
     scope: Mandate, policy: Policy, task: Task, text: str, history: tuple[ConversationExchange, ...]
 ) -> Admission | None:
-    if scope.purpose in Profile:
-        p = qualified(Profile(scope.purpose), scope.language)
+    if kind := home_profile(scope.purpose):
+        p = qualified(kind, scope.language)
         if (
             not p
             or history
@@ -375,7 +383,7 @@ def dialogue(
     guard: Guard,
     settle: Settlement,
 ) -> Dialogue:
-    destination = admission.profiles[0] if admission.scope.purpose in Profile else None
+    destination = admission.profiles[0] if home_profile(admission.scope.purpose) else None
     policy = policy_for(
         question,
         admission.scope.language,

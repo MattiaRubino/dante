@@ -23,7 +23,7 @@ from dante.modules.intelligence.application.change_intent import incomplete_chan
 from dante.modules.intelligence.application.dialogue import Answer
 from dante.modules.intelligence.application.dispatch import Resolution
 from dante.modules.intelligence.application.interpretation import ProposalError
-from dante.modules.intelligence.application.interpretation_profiles import Profile
+from dante.modules.intelligence.application.interpretation_profiles import CalendarProfile, Profile
 from dante.modules.intelligence.application.interpretation_routes import (
     build as project_interpretation,
 )
@@ -1497,6 +1497,7 @@ async def admit(
         and q.parent == q.head
         else None
     )
+    title_destination = gateway.qualified(CalendarProfile.TITLE, q.language) if frame else None
     historical = None
     if route == "availability" and view and intake and not q.source and not q.quote:
         if availability_source and (
@@ -1514,9 +1515,10 @@ async def admit(
     elif (
         view
         and not reply
-        and not frame
+        and not title_destination
         and (
-            (route == "dialogue" and incomplete(q.question))
+            frame is not None
+            or (route == "dialogue" and incomplete(q.question))
             or (route == "clarify" and local_schedule_gap)
         )
     ):
@@ -1537,25 +1539,22 @@ async def admit(
         plan = None
     elif reply:
         plan = Resolution("native", reply.text)
-    elif admission:
+    elif admission or frame:
+        # Never route a masked payload through dialogue or its model selector.
+        if admission:
+            payload, destination = admission.payload, admission.destination
+        else:
+            if not frame or not title_destination:
+                raise problem("conflict")
+            payload, destination = frame.payload(), title_destination
         plan = prepare(
-            q.model_copy(update={"question": admission.payload}),
+            q.model_copy(update={"question": payload}),
             [],
             account,
             turn,
             now + timedelta(seconds=55),
             extracting=True,
-            destination=admission.destination,
-        )
-    elif frame:
-        # Only the masked utterance goes through the metered extraction path.
-        plan = prepare(
-            q.model_copy(update={"question": frame.prompt()}),
-            [],
-            account,
-            turn,
-            now + timedelta(seconds=55),
-            extracting=True,
+            destination=destination,
         )
     elif candidate is not None:
         if snapshot is not None and (c.chat_ref, c.revision) != (
@@ -1915,12 +1914,8 @@ async def complete(factory: Factory, job: Job) -> None:
                     record(Signal.P2_MATCH if reconciled else Signal.P2_STALE)
             elif job.extraction:
                 ctx, frame = job.extraction
-                local_day = row.created_at.astimezone(ZoneInfo(ctx.effective_zone_id)).date()
-                interpreted = (
-                    frame.resolve(answer.text)
-                    if extraction(row.question, local_day) == frame
-                    else None
-                )
+                # Job.matches re-established the complete original frame under the lock.
+                interpreted = frame.resolve(answer.text)
                 # The provider has no operation ID, approval or direct execution path.
                 # Preserve actual provider identity and costs in the attempt ledger.
                 row.read_zone = ctx.effective_zone_id

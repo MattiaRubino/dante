@@ -1704,13 +1704,102 @@ async def test_timeline_proposals_are_bound_to_live_session_branch_and_current_p
 
 
 @pytest.mark.asyncio
+async def test_masked_title_without_exact_grant_stays_local(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    async with owner_scene(migrated_database, monkeypatch) as scene:
+        monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+        monkeypatch.delenv("DANTE_UAT_INTERPRETATION_ROUTES", raising=False)
+        monkeypatch.setattr(home, "credential", lambda: "unused")
+        for name in ("Officina lunare", "Analizza", "Vincoli", "Constraints", "Version"):
+            message = ChatSend(
+                id=uuid4(),
+                request=uuid4(),
+                question=f"Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata {name}?",
+            )
+            async with scene.factory.begin() as db:
+                receipt, job = await admit(
+                    db, scene.ctx.principal, message, 3600, identity=scene.ctx
+                )
+                assert job is None
+                assert receipt.turn
+                row = await db.get(Turn, receipt.turn)
+                assert row
+                assert row.answer
+                assert not row.timeline_action
+                assert not row.charge
+                assert not await attempts(db, row)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("when", ["before", "after"])
+async def test_calendar_title_revocation_preserves_only_actual_charges(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, when: str
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.application.interpretation_profiles import CalendarProfile
+
+    async with owner_scene(migrated_database, monkeypatch) as scene:
+        monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+        monkeypatch.setattr(home, "credential", lambda: "unused")
+        target = home_gateway.interpretation(CalendarProfile.TITLE, "it")
+        key = "DANTE_UAT_INTERPRETATION_ROUTES"
+        monkeypatch.setenv(key, target.digest)
+        calls = []
+
+        async def send(packet: ChatRequest) -> ChatResponse:
+            calls.append(packet.composition)
+            monkeypatch.delenv(key)
+            return ChatResponse(
+                '{"operation":"activity","title":"Vincoli"}',
+                "stop",
+                ProviderUsageEvidence(
+                    ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+                ),
+            )
+
+        monkeypatch.setattr(home, "exchange", send)
+        q = ChatSend(
+            id=uuid4(),
+            request=uuid4(),
+            question="Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata Vincoli?",
+        )
+        async with scene.factory.begin() as db:
+            receipt, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+            assert job
+            assert receipt.turn
+        if when == "before":
+            monkeypatch.delenv(key)
+        await complete(scene.factory, job)
+        assert calls == ([target.digest] if when == "after" else [])
+        async with scene.factory.begin() as db:
+            row = await db.get(Turn, receipt.turn)
+            assert row
+            assert row.status == "stopped"
+            assert not row.timeline_action
+            assert not row.answer
+            assert bool(row.charge) == (when == "after")
+            assert len(await attempts(db, row)) == len(calls)
+
+
+@pytest.mark.asyncio
 async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_across_owners(
     migrated_database: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from dataclasses import replace
+
     from sqlalchemy.exc import DBAPIError
 
     from dante.context.service import DanteContextService
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.application.interpretation_profiles import CalendarProfile
 
+    dest = home_gateway.interpretation(CalendarProfile.TITLE, "it")
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
     runtime = create_database_runtime(migrated_database.runtime_settings())
     factory = runtime.session_factory
     service = DanteContextService(factory)
@@ -1759,6 +1848,21 @@ async def test_metered_interpretation_cannot_approve_or_invent_and_is_available_
                 assert job
                 assert job.extraction
                 assert receipt.turn
+                _, original = await ledger.locked_turn(db, job)
+                assert job.matches(original)
+                ctx, frame = job.extraction
+                for other in (
+                    replace(frame, day=frame.day + timedelta(days=1)),
+                    replace(frame, minute=frame.minute + 1),
+                    replace(frame, duration=5),
+                    replace(frame, operation="event"),
+                    replace(frame, utterance=frame.utterance + " altro"),
+                ):
+                    assert not replace(job, extraction=(ctx, other)).matches(original)
+                assert not await ledger.authorized(db, replace(job, extraction=None))
+                assert job.plan.admission.first == dest.digest
+                assert not job.plan.history
+                assert job.plan.admission.scope.max_invocations == 1
             await complete(factory, job)
             async with factory.begin() as db:
                 row = await db.get(Turn, receipt.turn)

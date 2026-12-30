@@ -13,6 +13,28 @@ class Profile(StrEnum):
     MEMORY = "memory_claim_v1"
 
 
+class CalendarProfile(StrEnum):
+    """The legacy calendar subject has no authority over segmented claims."""
+
+    TITLE = "calendar_title_v1"
+
+
+type HomeProfile = Profile | CalendarProfile
+HOME_PROFILES: tuple[HomeProfile, ...] = (*Profile, *CalendarProfile)
+
+
+def home_profile(purpose: str) -> HomeProfile | None:
+    return next((profile for profile in HOME_PROFILES if profile.value == purpose), None)
+
+
+TITLE = StructuredOutputContract(
+    CalendarProfile.TITLE,
+    '{"type":"object","additionalProperties":false,"properties":{'
+    '"operation":{"type":"string","enum":["activity","event","move","unresolved"]},'
+    '"title":{"type":"string","maxLength":160}},"required":["operation","title"]}',
+)
+
+
 AVAILABILITY = StructuredOutputContract(
     Profile.AVAILABILITY,
     '{"type":"object","additionalProperties":false,"properties":{"profile":{"type":"string","enum":["availability_watch_v1"]},"parts":{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"segment":{"type":"string"},"quote":{"type":"string"},"role":{"type":"string","enum":["ask","day","window_start","window_end","duration","continuous","when_absent","recheck","publish","at_most_one","private_panel","before","forbid_move","reported","hypothetical","other","unresolved"]},"applies_to":{"type":"string","enum":["query","watch","both","neither","unresolved"]}},"required":["segment","quote","role","applies_to"]}}},"required":["profile","parts"]}',
@@ -27,7 +49,9 @@ MEMORY = StructuredOutputContract(
 )
 
 
-def profile_validator(profile: Profile) -> str:
+def profile_validator(profile: HomeProfile) -> str:
+    if profile is CalendarProfile.TITLE:
+        return "whole-calendar-subject-v1"
     return {
         Profile.MEMORY: "linked-anchors-v7",
         Profile.AVAILABILITY: "anchors-v9",
@@ -35,8 +59,10 @@ def profile_validator(profile: Profile) -> str:
     }[profile]
 
 
-def contract(profile: Profile) -> StructuredOutputContract:
+def contract(profile: HomeProfile) -> StructuredOutputContract:
     match profile:
+        case CalendarProfile.TITLE:
+            return TITLE
         case Profile.AVAILABILITY:
             return AVAILABILITY
         case Profile.MOVE:
@@ -46,7 +72,7 @@ def contract(profile: Profile) -> StructuredOutputContract:
     raise ValueError("unavailable_profile")
 
 
-def response_format(profile: Profile) -> dict[str, Any]:
+def response_format(profile: HomeProfile) -> dict[str, Any]:
     """Strict Responses schema. Keep the independent domain validator authoritative."""
     schema = json.loads(contract(profile).schema_json)
     schema.pop("$schema", None)

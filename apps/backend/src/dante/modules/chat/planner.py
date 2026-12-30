@@ -234,7 +234,7 @@ def prepare(
 ) -> Plan | Resolution:
     branch = rows if isinstance(rows, Branch) else None
     records = rows.rows if isinstance(rows, Branch) else rows
-    if destination and (not extracting or branch is not None):
+    if extracting != (destination is not None) or (extracting and branch is not None):
         raise problem("conflict")
     if extracting and (records or q.quote or q.source or q.excerpt):
         raise problem("conflict")

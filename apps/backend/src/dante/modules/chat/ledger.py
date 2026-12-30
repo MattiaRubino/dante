@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -22,8 +23,9 @@ from dante.modules.intelligence.application.capacity import Schedule
 from dante.modules.intelligence.application.context_composition import Projection
 from dante.modules.intelligence.application.dialogue import Access
 from dante.modules.intelligence.application.interpretation import ProposalError, View
+from dante.modules.intelligence.application.interpretation_profiles import CalendarProfile
 from dante.modules.intelligence.application.private_read import InteractiveAccess
-from dante.modules.intelligence.application.timeline_intent import Frame
+from dante.modules.intelligence.application.timeline_intent import Frame, extraction
 from dante.modules.intelligence.contracts.context import ContextManifest, ExposureState
 from dante.modules.intelligence.contracts.model_access import (
     ProviderAcceptanceCertainty,
@@ -61,6 +63,13 @@ class Job:
     interpretation: Pending | None = None
 
     def matches(self, row: Turn) -> bool:
+        # Rebuild before both dispatch and publication from the locked source,
+        # including the original local day for relative dates.
+        if self.extraction:
+            ctx, frame = self.extraction
+            day = row.created_at.astimezone(ZoneInfo(ctx.effective_zone_id)).date()
+            if extraction(row.question, day) != frame or self.plan.turn.text != frame.payload():
+                return False
         # Keep the original request distinct from a masked or structured projection.
         return (
             row.chat_ref == self.basis.conversation
@@ -103,6 +112,15 @@ async def authorized(db: AsyncSession, job: Job) -> bool:
             or job.plan.history
             or job.plan.admission.first != pending.digest
             or job.plan.admission.scope.purpose != pending.projection.profile.value
+        ):
+            return False
+    elif job.extraction:
+        destination = gateway.qualified(CalendarProfile.TITLE, job.plan.language)
+        if (
+            not destination
+            or job.plan.history
+            or job.plan.admission.scope.purpose != CalendarProfile.TITLE
+            or job.plan.admission.first != destination.digest
         ):
             return False
     elif job.plan.admission.scope.purpose != "dialogue":

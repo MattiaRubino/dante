@@ -1272,6 +1272,99 @@ def test_crossed_admission_cannot_reuse_a_ready_projection(
         ).verified()
 
 
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_calendar_subject_is_data_not_a_model_selection_signal(
+    monkeypatch: pytest.MonkeyPatch, language: Literal["it", "en"]
+) -> None:
+    from dataclasses import replace
+
+    from dante.modules.intelligence import home_gateway as g
+    from dante.modules.intelligence.application.dispatch import Task
+    from dante.modules.intelligence.application.interpretation_profiles import (
+        CalendarProfile,
+        Profile,
+        response_format,
+    )
+    from dante.modules.intelligence.application.timeline_intent import extraction
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    allowed = "DANTE_UAT_INTERPRETATION_ROUTES"
+    kind = CalendarProfile.TITLE
+    other = "it" if language == "en" else "en"
+    destination = g.interpretation(kind, language)
+    alternate = g.interpretation(kind, other)
+    assert destination.digest != alternate.digest
+    assert destination.instructions.replace("Italian", "English") == alternate.instructions.replace(
+        "Italian", "English"
+    )
+    assert destination.policy == f"home-interpret-calendar_title_v1-{language}-1"
+    assert destination.validator == "whole-calendar-subject-v1"
+    assert g.historical_profile(
+        destination.policy, destination.digest, destination.model, destination.tariff.version
+    )
+    for denied in (alternate, *g.catalogue(), *(g.interpretation(p, language) for p in Profile)):
+        monkeypatch.setenv(allowed, denied.digest)
+        assert not g.qualified(kind, language)
+    monkeypatch.setenv(allowed, destination.digest)
+    assert g.qualified(kind, language) == destination
+    now = datetime.now(UTC)
+    for name in ("Vincoli", "Analizza", "Structural Constraints", "Version", "Compare", "Arte Δ"):
+        for verb, operation in (
+            ("add an activity named", "activity"),
+            ("add an event named", "event"),
+            ("move", "move"),
+        ):
+            duration = "" if operation == "move" else " for 45 minutes"
+            text = f"Can you {verb} {name} tomorrow at 14:30{duration}?"
+            frame = extraction(text, now.date())
+            assert frame, text
+            assert frame.operation == operation
+            assert frame.resolve(json.dumps({"operation": operation, "title": name}))
+            assert not frame.resolve('{"operation":"unresolved","title":""}')
+            q = ChatSend(id=uuid7(), request=uuid7(), question=frame.payload(), language=language)
+            deadline = now + timedelta(seconds=55)
+            plan = prepare(
+                q, [], uuid7(), uuid7(), deadline, extracting=True, destination=destination
+            )
+            assert isinstance(plan, Plan)
+            assert plan.verified()
+            assert plan.strategy == Task.EXTRACTION
+            assert plan.admission.profiles == (destination,)
+            assert plan.admission.scope.pinned == destination.digest
+            assert plan.admission.scope.max_invocations == 1
+            assert not plan.admission.revisions
+            assert not plan.history
+            assert not plan.admission.resolve(destination.digest, previous=destination.digest)
+            assert not plan.admission.resolve(alternate.digest)
+            assert plan.admission.resolve(destination.digest) == destination
+            with pytest.raises(ProblemError):
+                prepare(q, [], uuid7(), uuid7(), deadline, extracting=True)
+            wire = ChatRequest(
+                destination.model,
+                (Message("system", destination.instructions), Message("user", q.question)),
+                home.OUTPUT,
+                destination.digest,
+            )
+            body = home.payload(wire)
+            assert body["text"] == {"format": response_format(kind)}
+            assert body["input"] == [{"role": "user", "content": frame.payload()}]
+            assert home._verify_final_body(wire, body)
+            for changed in (
+                replace(wire, composition=None),
+                replace(wire, composition=alternate.digest),
+                replace(
+                    wire, messages=(*wire.messages, Message("assistant", "old"), wire.messages[-1])
+                ),
+            ):
+                with pytest.raises(ValueError, match=r"unapproved interpretation|invalid request"):
+                    home.payload(changed)
+            with pytest.raises(ValueError, match="unapproved interpretation"):
+                home._verify_final_body(
+                    wire, {**body, "text": {"format": response_format(Profile.MOVE)}}
+                )
+
+
 def test_structured_home_only_allows_an_exact_single_current_projection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

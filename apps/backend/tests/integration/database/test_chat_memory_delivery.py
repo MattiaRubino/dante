@@ -1,5 +1,6 @@
 """Authenticated delivery. Only an explicit manual probe may also reach OpenAI."""
 
+import json
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid7
@@ -936,7 +937,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         )
         return
     if "live_title" in metafunc.fixturenames:
-        metafunc.parametrize("live_title", [False, True] if paid and probe == "title" else [False])
+        title_cases = [(False, "it"), (False, "en")]
+        if paid and probe in {"title", "title-en"}:
+            title_cases.append((True, "en" if probe == "title-en" else "it"))
+        metafunc.parametrize(("live_title", "title_language"), title_cases)
         return
     if "transport_mode" not in metafunc.fixturenames:
         return
@@ -1117,25 +1121,41 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
 
 
 async def test_masked_subject_only_proposes_and_replays_once(
-    scene: Scenario, monkeypatch: pytest.MonkeyPatch, live_title: bool
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, live_title: bool, title_language: str
 ) -> None:
     from datetime import date
 
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.application.interpretation_profiles import CalendarProfile
     from dante.modules.intelligence.application.timeline_intent import extraction
 
-    query = "Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata Officina lunare?"
+    it = title_language == "it"
+    title = "Officina lunare" if it else "Structural Constraints"
+    query = (
+        f"Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata {title}?"
+        if it
+        else f"Can you add an activity named {title} on 2090-03-07 at 14:30 for 45 minutes?"
+    )
     frame = extraction(query, date(2027, 1, 1))
     assert frame
-    assert (
-        frame.utterance
-        == "Mi aggiungi per [DATE] [TIME] una attività di [DURATION] chiamata Officina lunare"
+    masked = (
+        f"Mi aggiungi per [DATE] [TIME] una attività di [DURATION] chiamata {title}"
+        if it
+        else f"Can you add an activity named {title} [DATE] [TIME] for [DURATION]"
     )
+    assert frame.utterance == masked
+    destination = home_gateway.interpretation(CalendarProfile.TITLE, title_language)
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", destination.digest)
     packets: list[ChatRequest] = []
     actual = home.exchange
 
     async def exchange(packet: ChatRequest) -> ChatResponse:
+        assert packet.composition == destination.digest
+        assert packet.model == destination.model
+        assert packet.messages[0].content == destination.instructions
+        assert json.loads(packet.messages[-1].content) == {"utterance": masked}
         if packets or private_payload(packet)["input"] != [
-            {"role": "user", "content": frame.prompt()}
+            {"role": "user", "content": frame.payload()}
         ]:
             pytest.fail("unapproved context or second dispatch")
         if home.rate(packet.model).ceiling(home.INPUT, home.OUTPUT) > Decimal("0.10"):
@@ -1155,7 +1175,7 @@ async def test_masked_subject_only_proposes_and_replays_once(
                         "content": [
                             {
                                 "type": "output_text",
-                                "text": '{"operation":"activity","title":"Officina lunare"}',
+                                "text": json.dumps({"operation": "activity", "title": title}),
                             }
                         ],
                     }
@@ -1187,11 +1207,11 @@ async def test_masked_subject_only_proposes_and_replays_once(
         assert not packets
         await private_total(scene)
         prior = await counted_prior(client, prior)
-        cmd = message(query, prior)
+        cmd = message(query, prior).model_copy(update={"language": title_language})
         await lose_response(client, "chat/send", cmd.model_dump(mode="json"))
         receipt, answer = await exchange_turn(client, cmd)
-        assert "Anteprima" in answer
-        assert "Officina lunare" in answer
+        assert ("Anteprima" if it else "Preview") in answer
+        assert title in answer
         assert "14:30" in answer
         assert "15:15" in answer
         assert await exchange_turn(client, cmd) == (receipt, answer)
@@ -1203,6 +1223,8 @@ async def test_masked_subject_only_proposes_and_replays_once(
             )
             assert attempt.outcome == "completed"
             assert attempt.charge > 0
+            assert attempt.route == destination.digest
+            assert attempt.policy == destination.policy
             if live_title:
                 print(  # noqa: T201 - manual probe metrics only
                     "HOME_TITLE",

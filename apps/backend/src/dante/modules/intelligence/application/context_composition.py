@@ -15,7 +15,7 @@ from .conversation import Selection
 from .dialogue import Turn
 from .evidence import dialogue_objective, plan_for_dialogue
 from .gateway import Manifest
-from .interpretation_profiles import Profile, profile_validator, response_format
+from .interpretation_profiles import home_profile, profile_validator, response_format
 
 
 @dataclass(frozen=True, slots=True)
@@ -347,7 +347,7 @@ class Composition:
             for item in document.control_profiles
             if item.partition(":")[0] in {"tool-choice", "schema", "output", "history", "estimator"}
         )
-        structured = p.purpose in Profile
+        structured = home_profile(p.purpose)
         output_mode = "text-only-v1"
         history = "branch-v2"
         treatment = "home-authorized-branch"
@@ -357,7 +357,7 @@ class Composition:
                 len(self.fragments) != 1
                 or self.selection.refs
                 or self.selection.pairs
-                or profile.validator != profile_validator(Profile(p.purpose))
+                or profile.validator != profile_validator(structured)
             ):
                 return None
             output_mode = p.purpose
@@ -365,7 +365,7 @@ class Composition:
             treatment = "masked-constituents-v1"
             schema = sha256(
                 json.dumps(
-                    response_format(Profile(p.purpose)), sort_keys=True, separators=(",", ":")
+                    response_format(structured), sort_keys=True, separators=(",", ":")
                 ).encode()
             ).hexdigest()
         modes = frozenset(harness.feature_modes)

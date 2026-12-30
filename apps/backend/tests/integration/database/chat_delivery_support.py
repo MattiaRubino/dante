@@ -112,6 +112,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         choices=(
             *DIALOGUE_PROBES,
             "title",
+            "title-en",
             *STRUCTURED_PROBES,
         ),
         default="color",
