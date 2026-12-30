@@ -4344,8 +4344,10 @@ async def test_direct_correction_replay_and_context_use_the_committed_activity(
     assert await view(s, at=datetime.now(UTC)) == current
 
 
+@pytest.mark.parametrize("attack", ["single", "omit", "reorder", "substitute"])
 async def test_direct_declaration_rejects_substituted_fields_before_commit(
     scene: Scenario,
+    attack: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from typing import Any
@@ -4354,6 +4356,7 @@ async def test_direct_declaration_rejects_substituted_fields_before_commit(
 
     s = scene
     activity(s)
+    activity(s, "Teatro")
     baseline = await view(s, at=datetime.now(UTC))
     from dante.modules.chat.preferences import preference as route
 
@@ -4361,12 +4364,28 @@ async def test_direct_declaration_rejects_substituted_fields_before_commit(
         reply = await route(*args, **kwargs)
         assert reply
         assert reply.declaration
+        if attack != "single":
+            (second,) = reply.additional
+            if attack == "omit":
+                return replace(reply, additional=())
+            if attack == "reorder":
+                return replace(reply, declaration=second, additional=(reply.declaration,))
+            return replace(
+                reply, additional=(second.model_copy(update={"changes": (duration(90),)}),)
+            )
         return replace(
             reply, declaration=reply.declaration.model_copy(update={"changes": (duration(90),)})
         )
 
     monkeypatch.setattr(service, "preference", substitute)
-    q = ChatSend(id=uuid7(), request=uuid7(), question="Per Inglese preferisco 45 minuti")
+    question = "Per Inglese preferisco 45 minuti"
+    if attack != "single":
+        question = (
+            "Ricordati che per Inglese preferisco 45 minuti. "
+            "Crea evento Delta il 2090-03-07 alle 14 per trenta minuti. "
+            "Ricordati che per Teatro preferisco 35 minuti"
+        )
+    q = ChatSend(id=uuid7(), request=uuid7(), question=question)
     with pytest.raises(ProblemError, match="conflict"):
         async with s.factory.begin() as db:
             await admit(db, s.ctx.principal, q, 3600, identity=s.ctx)

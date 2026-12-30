@@ -51,6 +51,7 @@ from . import bands, contributions, declarations, habit_store, habits, period_ch
 from .admission import (
     ActivityClaim,
     ChatApproval,
+    Coordinated,
     DirectPreference,
     PeriodRevision,
     SeriesName,
@@ -61,9 +62,9 @@ from .admission import (
     detail_answer,
     detail_minutes,
     direct,
-    paired,
+    mixed_turn,
     period_revision,
-    preference_sources,
+    preference_batch,
     referenced_choice,
     scope_answer,
     series_name,
@@ -414,6 +415,7 @@ async def _verify_proposal(
     session: UUID,
     *,
     part: Intake | None = None,
+    group: Coordinated | None = None,
 ) -> None:
     """Rebuild the approved patch from the current source, never from assistant output."""
     account, person = owner.account_ref, owner.self_person_ref
@@ -564,13 +566,29 @@ async def _verify_proposal(
         if not command.inference or inferred != str(command.inference):
             raise MemoryConflictError
         return
-    pair = paired(original.question, original.created_at, command.zone)
+    # For a batch, _apply reconstructed the graph once under the owner lock.
+    # The query above still checks the exact text, instant, zone and revision
+    # for every command. This projection never comes from the caller.
+    pair = group or mixed_turn(original.question, original.created_at, command.zone)
     content = pair.memory if pair else original.question
     joint = None
     if part is not None:
-        if not isinstance(approval, DirectPreference) or proof or pair or original.timeline_action:
+        if not isinstance(approval, DirectPreference) or proof:
+            raise MemoryConflictError
+        if isinstance(pair, Coordinated):
+            # The complete command tuple was zipped with reconstructed sources
+            # before any write. Only that group can coexist with a preview.
+            if (
+                len(pair.declarations) != len(approval.additional) + 1
+                or part.text not in pair.declarations
+            ):
+                raise MemoryConflictError
+        elif pair or original.timeline_action:
             raise MemoryConflictError
         content = part.text
+    elif isinstance(pair, Coordinated) and len(pair.declarations) > 1:
+        # Never accept just the first change of a multi-target statement.
+        raise MemoryConflictError
     elif isinstance(approval, DirectPreference) and not pair and not proof:
         # Neither the chat projection nor a preceding turn can authorize
         # a partial preference. Reconstruct the entire direct partition.
@@ -1193,6 +1211,7 @@ async def _check_change(
     proposal: ChatApproval | DirectPreference | SeriesPreference | None,
     chat_control: bool,
     part: Intake | None,
+    group: Coordinated | None,
 ) -> tuple[str | None, dict[str, str]]:
     account, person = owner.account_ref, owner.self_person_ref
     if command.expected != owner.memory_revision or command.zone != ctx.effective_zone_id:
@@ -1329,7 +1348,14 @@ async def _check_change(
             raise MemoryConflictError
     if proposal is not None:
         await _verify_proposal(
-            db, owner, proposal, command, now, ctx.principal.auth_session_ref, part=part
+            db,
+            owner,
+            proposal,
+            command,
+            now,
+            ctx.principal.auth_session_ref,
+            part=part,
+            group=group,
         )
     result = None
     if chat_control:
@@ -1499,9 +1525,10 @@ async def _apply(
     )
     commands: tuple[MemoryChange, ...] = (command,)
     sources: Sequence[Intake | None] = (None,)
+    group = None
     if isinstance(proposal, DirectPreference) and proposal.additional:
         commands = (command, *proposal.additional)
-        sources = preference_sources(proposal.turn)
+        group, sources = preference_batch(proposal.turn)
         if (
             proposal.proof
             or len(sources) != len(commands)
@@ -1511,7 +1538,7 @@ async def _apply(
     # Every target, dimension and source must still be admissible under
     # the same owner revision. Never publish a prefix or consume a second gesture.
     checked = [
-        await _check_change(db, ctx, owner, item, now, proposal, chat_control, source)
+        await _check_change(db, ctx, owner, item, now, proposal, chat_control, source, group)
         for item, source in zip(commands, sources, strict=True)
     ]
     result = "corrected" if any(status == "corrected" for status, _ in checked) else checked[0][0]

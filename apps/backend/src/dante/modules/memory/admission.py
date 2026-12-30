@@ -8,12 +8,17 @@ from hashlib import sha256
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from dante.modules.intelligence.application import coordinated_turn, preference_parts
 from dante.modules.intelligence.application import preference_language as forms
-from dante.modules.intelligence.application import preference_parts
 from dante.modules.intelligence.application.change_intent import Change, changes
 from dante.modules.intelligence.application.interpretation_routes import Verified
 from dante.modules.intelligence.application.timeline_intent import Request, parse, qualified
-from dante.modules.intelligence.application.turn_graph import Intake, accepted_at, prepare
+from dante.modules.intelligence.application.turn_graph import (
+    ClauseGraph,
+    Intake,
+    accepted_at,
+    prepare,
+)
 from dante.platform.time import local_day_utc_bounds
 
 from .claims import (
@@ -456,10 +461,10 @@ class _Mixed:
 
 # A separator proposes a cut only. Neither its presence nor a verb inside a
 # title establishes a command. Both owners must consume their entire side.
-_SEPARATOR = re.compile(rf"(?:[.;,]|\r?\n)\s*(?:{forms.ADDITIVE})?|(?<!\S){forms.ADDITIVE}", re.I)
+_SEPARATOR = coordinated_turn.SEPARATOR
 _CLAUSE = re.compile(r"[.;]\s+")
 _QUOTED = re.compile(r"""[\r\n?!«»“”"\u2018\x60]|(?:^|\s)'""")
-_REMEMBER = re.compile(r"^(?:ricorda(?:ti)?|remember)\b", re.I)
+_REMEMBER = coordinated_turn.REMEMBER
 
 
 def _personal_clause(
@@ -712,6 +717,96 @@ def paired(text: str, accepted: datetime, zone: str) -> Pair | None:
     return Pair(split.agenda, split.operation, split.memory, split.parts)
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class Coordinated:
+    agenda: str
+    request: Request | None
+    memory: str
+    directives: tuple[coordinated_turn.Directive, ...]
+    anchors: tuple[preference_parts.Field, ...]
+    declarations: tuple[str, ...]
+    original: str
+
+    @property
+    def spans(self) -> tuple[tuple[int, int], ...]:
+        return tuple((p.start, p.end) for p in self.directives)
+
+    def graph(self, turn: Intake) -> ClauseGraph | None:
+        if turn.text != self.original:
+            return None
+        return coordinated_turn.graph(turn, self.directives)
+
+    def separates(self, boundary: int) -> bool:
+        return all(not start < boundary < end for start, end in self.spans)
+
+
+def coordinated(text: str, accepted: datetime, zone: str) -> Coordinated | None:
+    """Rebuild the two owner projections from a completely covered direct turn."""
+    if _unsafe_split(text, independent_lines=True):
+        return None
+    parts = coordinated_turn.partition(text, MAX_CLAIMS)
+    if not parts:
+        return None
+    day = accepted.astimezone(ZoneInfo(zone)).date()
+    agenda = []
+    declarations = []
+    fields: list[preference_parts.Field] = []
+    subjects: set[str] = set()
+    for part in parts:
+        raw = text[part.start : part.end]
+        if "\n" in raw or "\r" in raw:
+            return None
+        if not part.personal:
+            if forms.PREFERENCE_HINT.search(raw) or forms.memory_directive(raw):
+                return None
+            agenda.append(raw)
+            continue
+        claim = _personal_clause(raw, part.start, has_parent=False)
+        if not claim:
+            return None
+        memory, choice, anchors = claim
+        key = normalized(choice.title)
+        if key in subjects or choice.cancel or forms.indirect_subject(key):
+            return None
+        subjects.add(key)
+        declarations.append(memory)
+        fields.extend(anchors)
+    personal = "; ".join(declarations)
+    if len(declarations) > 1 and independent_declarations(personal) != tuple(declarations):
+        return None
+    calendar = coordinated_turn.calendar_projection(agenda, day)
+    if not calendar:
+        return None
+    return Coordinated(
+        calendar.text,
+        calendar.request,
+        personal,
+        parts,
+        tuple(fields),
+        tuple(declarations),
+        text,
+    )
+
+
+def mixed_turn(text: str, accepted: datetime, zone: str) -> Pair | Coordinated | None:
+    return coordinated(text, accepted, zone) or paired(text, accepted, zone)
+
+
+def independent_agenda(
+    text: str, remaining: tuple[str, ...] | None, accepted: datetime, zone: str
+) -> str | None:
+    """Never complete a predicate across a veto, even for interleaved groups."""
+    original = ". ".join(remaining) if remaining else text
+    mixed = mixed_turn(original, accepted, zone) or series_pair(original, accepted, zone)
+    if not mixed:
+        return None
+    if not remaining or len(remaining) == 1 or mixed.agenda in remaining:
+        return mixed.agenda
+    if isinstance(mixed, Coordinated) and mixed.separates(len(remaining[0])):
+        return mixed.agenda
+    return None
+
+
 def anchored(turn: Intake) -> Profile | None:
     parsed = _parse(turn.text)
     return preference_profile(turn, parsed[1], parsed[2]) if parsed else None
@@ -878,11 +973,14 @@ def independent_declarations(text: str) -> tuple[str, ...]:
     return (*parts, last)
 
 
-def preference_sources(turn: Intake) -> tuple[Intake, ...]:
+def preference_batch(turn: Intake) -> tuple[Coordinated | None, tuple[Intake, ...]]:
     """Rebuild the direct source before independently proving each claim."""
-    parts = independent_declarations(turn.text)
-    if not parts or not direct_source(turn):
-        return ()
+    group = coordinated(turn.text, turn.accepted, turn.zone)
+    if not (group.graph(turn) if group else direct_source(turn)):
+        return None, ()
+    parts = group.declarations if group else independent_declarations(turn.text)
+    if len(parts) < 2:
+        return None, ()
     sources = []
     for part in parts:
         source = prepare(
@@ -897,6 +995,10 @@ def preference_sources(turn: Intake) -> tuple[Intake, ...]:
         )
         claim = ActivityClaim.from_source(source)
         if not claim or claim.erase or not direct_source(source):
-            return ()
+            return None, ()
         sources.append(source)
-    return tuple(sources)
+    return group, tuple(sources)
+
+
+def preference_sources(turn: Intake) -> tuple[Intake, ...]:
+    return preference_batch(turn)[1]

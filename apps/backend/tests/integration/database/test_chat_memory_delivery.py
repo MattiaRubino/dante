@@ -3,7 +3,7 @@
 import json
 from decimal import Decimal
 from pathlib import Path
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import httpx2
 import pytest
@@ -406,6 +406,172 @@ def message(question: str, prior: ChatReceipt | None = None) -> ChatSend:
         head=head,
         parent=head,
     )
+
+
+def _mixed_targets(scene: Scenario) -> dict[str, UUID]:
+    refs = {name: uuid7() for name in ("Atlas", "Lab")}
+    with scene.admin() as conn:
+        for name, ref in refs.items():
+            conn.execute("INSERT INTO dante.activity VALUES (%s)", (ref,))
+            conn.execute(
+                "INSERT INTO dante.activity_intention(activity_ref,self_person_ref,title,created_at) VALUES (%s,%s,%s,now())",
+                (ref, scene.ctx.self_person_ref, name),
+            )
+    return refs
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_mixed_groups_distinguish_retraction_from_chat_deletion(
+    scene: Scenario, language: str
+) -> None:
+    refs = _mixed_targets(scene)
+    inventory = _calendar_inventory(scene)
+    it = language == "it"
+    first, second, base, extra, undo = (
+        (
+            "Il 2090-03-07 alle 14, crea evento Officina per 30 minuti",
+            "Crea attività Iris il 2090-03-08 alle 16 per 55 minuti",
+            "Ricordati che per Atlas preferisco 47 minuti",
+            "Ricordati che per Lab preferisco la mattina",
+            "Anzi, non salvare questo",
+        )
+        if it
+        else (
+            "On 2090-03-07 at 14, create event Workshop for 30 minutes",
+            "Create activity Iris on 2090-03-08 at 16 for 55 minutes",
+            "Remember that for Atlas I prefer 47 minutes",
+            "Remember that for Lab I prefer mornings",
+            "Actually, do not save this",
+        )
+    )
+
+    def ask(text: str, previous: ChatReceipt | None = None) -> ChatSend:
+        return message(text, previous).model_copy(update={"language": language})
+
+    async with clients(scene) as (client, other):
+        await exchange_turn(client, ask(base))
+        before = await profile(other)
+        assert before.entries[0].fields[0].minutes == 47
+        query = ask("; ".join((extra, first, base.replace("47", "35"))))
+        tip, preview = await exchange_turn(client, query)
+        assert ("Officina" if it else "Workshop") in preview
+        assert {e.target for e in (await profile(other)).entries} == set(refs.values())
+        retract = ask(undo, tip)
+        result = await exchange_turn(client, retract)
+        assert await exchange_turn(client, retract) == result
+        restored = await profile(other)
+        assert restored.entries == before.entries
+        query = ask(". ".join((first, extra, second)))
+        _, preview = await exchange_turn(client, query)
+        assert ("Confermo tutte le modifiche" if it else "Confirm all changes") in preview
+        saved = await profile(other)
+        assert saved.generation == restored.generation + 1
+        assert {e.target for e in saved.entries} == set(refs.values())
+        page = (await client.post("chat/window", json={"id": str(query.id)})).json()
+        removed = await client.post(
+            "chat/change",
+            json={
+                "id": str(query.id),
+                "turn": page["head"],
+                "revision": page["item"]["revision"],
+                "action": "delete",
+            },
+        )
+        assert removed.status_code == 200
+        assert {
+            e.target: e.fields[0].minutes or e.fields[0].period
+            for e in (await profile(other)).entries
+        } == {refs["Atlas"]: 47, refs["Lab"]: "morning"}
+        assert _calendar_inventory(scene) == inventory
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("approve", [False, True])
+async def test_mixed_groups_preserve_one_personal_revision_and_separate_calendar_decision(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    language: str,
+    approve: bool,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    transport = AsyncMock(side_effect=AssertionError("mixed sources must stay local"))
+    monkeypatch.setattr(home, "exchange", transport)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    refs = _mixed_targets(scene)
+    it = language == "it"
+    calendar = (
+        (
+            "Crea evento Delta il 2090-03-07 alle 14 per trenta minuti",
+            "Crea attività Iris il 2090-03-07 alle 16 per 55 minuti",
+        )
+        if it
+        else (
+            "Create event Delta on 2090-03-07 at 14 for thirty minutes",
+            "Create activity Iris on 2090-03-07 at 16 for 55 minutes",
+        )
+    )
+    personal = (
+        (
+            "Ricordati che per Atlas preferisco venti minuti",
+            "Ricordati che preferisco dedicare un quarto d'ora la sera a Lab",
+        )
+        if it
+        else (
+            "Remember that for Atlas I prefer twenty minutes",
+            "Remember that I prefer to set aside a quarter of an hour in the evening for Lab",
+        )
+    )
+    veto = "Non salvare le mie preferenze" if it else "Do not store my preferences"
+    decision = "Confermo tutte le modifiche" if it else "Confirm all changes"
+
+    def ask(text: str, previous: ChatReceipt | None = None) -> ChatSend:
+        return message(text, previous).model_copy(update={"language": language})
+
+    async with clients(scene) as (client, other):
+        before = await profile(other)
+        inventory = _calendar_inventory(scene)
+        parts = [personal[0], calendar[0], personal[1], calendar[1]]
+        if not it:
+            parts.reverse()
+        missing = ". ".join(parts).replace("Lab", "Absent")
+        failed, _ = await exchange_turn(client, ask(missing))
+        assert await profile(other) == before
+        await exchange_turn(client, ask("No", failed))
+        blocked, preview = await exchange_turn(
+            client, ask(". ".join((*parts[:2], veto, *parts[2:])))
+        )
+        assert decision in preview
+        assert await profile(other) == before
+        await exchange_turn(client, ask("No", blocked))
+        query = ask((".\r\nInoltre, " if it else ", and then ").join(parts))
+        await lose_response(client, "chat/send", query.model_dump(mode="json"))
+        receipt, answer = await exchange_turn(client, query)
+        assert decision in answer
+        for word in (*refs, "Delta", "Iris"):
+            assert word in answer
+        assert await exchange_turn(client, query) == (receipt, answer)
+        saved = await profile(other)
+        assert saved.generation == before.generation + 1
+        assert {
+            entry.target: {field.dimension: field.minutes or field.period for field in entry.fields}
+            for entry in saved.entries
+        } == {refs["Atlas"]: {"minutes": 20}, refs["Lab"]: {"minutes": 15, "period": "evening"}}
+        assert _calendar_inventory(scene) == inventory
+        reply = ask(decision if approve else "No", receipt)
+        finished = await exchange_turn(client, reply, changed=approve)
+        assert await exchange_turn(client, reply, changed=approve) == finished
+        assert _calendar_inventory(scene) == tuple(n + int(approve) for n in inventory)
+        assert await profile(other) == saved
+        async with scene.factory.begin() as db:
+            row = await db.get(ChatTurnRow, receipt.turn)
+            assert row
+            assert row.question == query.question
+            assert row.timeline_action
+            assert len(json.loads(row.timeline_action)["steps"]) == 2
+            assert not row.proposal_revision
+            assert not row.charge
+    transport.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
@@ -3038,7 +3204,6 @@ async def test_independent_calendar_command_with_local_memory_veto(
 
 
 async def test_equivalent_plan_with_veto_does_not_teach_a_preference(scene: Scenario) -> None:
-    from uuid import UUID
 
     from dante.modules.chat import presentation
     from dante.modules.chat.contracts import ChatWindow
@@ -3506,7 +3671,6 @@ async def test_series_delivery_lost_after_personal_retry(
     routine: bool,
 ) -> None:
     from typing import Any
-    from uuid import UUID
 
     from sqlalchemy import text
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -3695,7 +3859,6 @@ async def test_series_read_after_lost_confirmation_recomputes_only_the_authorize
 ) -> None:
     from dataclasses import replace
     from datetime import UTC, date, datetime, time, tzinfo
-    from uuid import UUID
 
     from dante.modules.chat import history, presentation
     from dante.modules.chat.change_basis import Bundle

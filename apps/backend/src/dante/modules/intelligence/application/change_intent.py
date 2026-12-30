@@ -6,8 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from . import duration_language
-from .timeline_intent import _CLOCK, _DAY, minute_value, qualified
+from . import duration_language, preference_language
+from .timeline_intent import _CLOCK, _DAY, minute_value, parse, qualified
 
 Kind = Literal[
     "outcome",
@@ -247,8 +247,22 @@ def as_day(value: str, today: date) -> date:
     )
 
 
+COMMAND_LIMIT = 500
+GROUP_LIMIT = 10
+
+
+_TITLE_RESIDUE = re.compile(
+    r"\b(?:se|if|poi|then|non|not|salvo|tranne|except|senza|every|ogni|alle|dalle|prima|dopo|at|from|before|after|domani|oggi|today|tomorrow|ieri|yesterday|e sposta|and move|e crea|and create|e cancella|e invia)\b|\d{4}-\d\d-\d\d",
+    re.I,
+)
+
+
+def _unsafe_title(title: str) -> bool:
+    return not title or qualified(title) or bool(_TITLE_RESIDUE.search(title))
+
+
 def parse_one(line: str, today: date) -> Change | None:
-    if len(line) > 500:
+    if len(line) > COMMAND_LIMIT:
         return None
     verb, sep, rest = line.partition(" ")
     line = _INF.get(verb.lower(), verb) + sep + rest
@@ -278,16 +292,7 @@ def parse_one(line: str, today: date) -> Change | None:
             )
         ):
             return None
-        if (
-            not title
-            or qualified(title)
-            or qualified(parts.get("value") or "")
-            or re.search(
-                r"\b(?:se|if|poi|then|non|not|salvo|tranne|except|senza|every|ogni|alle|dalle|prima|dopo|at|from|before|after|domani|oggi|today|tomorrow|ieri|yesterday|e sposta|and move|e crea|and create|e cancella|e invia)\b|\d{4}-\d\d-\d\d",
-                title,
-                re.I,
-            )
-        ):
+        if _unsafe_title(title) or qualified(parts.get("value") or ""):
             return None
         try:
             until = date.fromisoformat(parts["until"]) if parts.get("until") else None
@@ -337,6 +342,23 @@ def parse_one(line: str, today: date) -> Change | None:
     return None
 
 
+def _exact_step(line: str, today: date) -> Change | None:
+    """Only convert losslessly representable calendar slots to group steps."""
+    if re.search(r"\b(?:senza|without)\b", line, re.I):
+        return None
+    request = parse(line, today)
+    if not request or request.simulate or request.earliest or _unsafe_title(request.title):
+        return None
+    return Change(
+        kind="move" if request.operation == "move" else "create",
+        title=request.title,
+        event=request.operation == "event",
+        day=request.day,
+        minute=request.minute,
+        minutes=request.duration,
+    )
+
+
 def changes(text: str, today: date) -> tuple[bool, tuple[Change, ...]] | None:
     if any(c in text for c in "\r\n"):
         return None
@@ -345,12 +367,14 @@ def changes(text: str, today: date) -> tuple[bool, tuple[Change, ...]] | None:
         line = _PREFIX.sub("", line).removesuffix("?")
     body = re.sub(r"^(?:simula|simulate|anteprima|preview) (?:di )?", "", line, flags=re.I)
     parts = body.split(";")
-    if len(parts) > 10:
+    if len(parts) > GROUP_LIMIT:
         return None
     result = []
     for part in parts:
         item = parse_one(part.strip(), today)
-        if not item:
+        if not item and len(parts) > 1:
+            item = _exact_step(part.strip(), today)
+        if not item or (len(parts) > 1 and preference_language.indirect_subject(item.title)):
             return None
         result.append(item)
     return body != line, tuple(result)

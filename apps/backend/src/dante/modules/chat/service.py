@@ -41,14 +41,16 @@ from dante.modules.intelligence.application.turn_policy import (
 )
 from dante.modules.memory import contributions, period_choices, period_work
 from dante.modules.memory.admission import (
+    Coordinated,
     DirectPreference,
     Pair,
     clarified_declaration,
     detail_answer,
     direct,
+    independent_agenda,
+    mixed_turn,
     paired,
     series_name,
-    series_pair,
 )
 from dante.modules.memory.owner import (
     MemoryConflictError,
@@ -198,7 +200,7 @@ async def _agenda_preview(
     now: datetime,
     c: Conversation,
     turn: UUID,
-    pair: Pair,
+    pair: Pair | Coordinated,
     idle: int,
 ) -> actions.Result:
     """Issue a preview only. Never reuse the memory operation's command basis."""
@@ -216,11 +218,17 @@ async def _agenda_preview(
         interpreted=pair.request,
         idle=idle,
     )
-    if result is None or (
-        result.ticket
-        and (not isinstance(result.ticket, actions.Ticket) or result.ticket.state != "pending")
-    ):
+    if result is None:
         raise problem("conflict")
+    if result.ticket:
+        ticket = result.ticket
+        expected = actions.Ticket if pair.request is not None else Bundle
+        if (
+            not isinstance(ticket, (actions.Ticket, Bundle))
+            or not isinstance(ticket, expected)
+            or ticket.state != "pending"
+        ):
+            raise problem("conflict")
     return result
 
 
@@ -392,14 +400,10 @@ async def admit(
             and not (q.source or q.quote or q.excerpt or q.presentation_ref)
             and q.parent == q.head
         ):
-            # Never splice a predicate across the veto. When the exclusion
-            # separates two acts, the calendar must occupy one entire side.
-            original = ". ".join(remaining) if remaining else q.question
-            mixed = paired(original, now, view.effective_zone_id) or series_pair(
-                original, now, view.effective_zone_id
+            agenda_only = (
+                independent_agenda(q.question, remaining, now, view.effective_zone_id)
+                or agenda_only
             )
-            if mixed and (not remaining or len(remaining) == 1 or mixed.agenda in remaining):
-                agenda_only = mixed.agenda
         intake = prepare_intake(
             agenda_only or q.question,
             request=q.request,
@@ -573,7 +577,15 @@ async def admit(
                     ):
                         route = "clarify"
                         personal_request = summary = course = fact = reading = None
-                pair = None if series else paired(q.question, now, view.effective_zone_id)
+                pair = (
+                    None
+                    if series or q.presentation_ref
+                    else mixed_turn(q.question, now, view.effective_zone_id)
+                )
+                if isinstance(pair, Coordinated) and not pair.graph(intake):
+                    pair = None
+                    route = "clarify"
+                    personal_request = summary = course = fact = reading = None
                 if pair or series:
                     route = "mixed"
                     personal_request = summary = course = fact = reading = None

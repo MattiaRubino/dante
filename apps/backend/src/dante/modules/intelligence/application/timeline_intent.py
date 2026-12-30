@@ -130,6 +130,19 @@ def _command(line: str) -> tuple[re.Match[str] | None, str, str]:
     return _COMMAND.match(line), day, clock
 
 
+def coordinate_prefix(text: str) -> bool:
+    """A comma after a leading date or clock does not end a directive."""
+    line = " ".join(text.replace("\u2019", "'").split()) + " "
+    for _ in range(2):
+        slot = _LEADING_SLOT.match(line)
+        if not slot:
+            return False
+        line = line[slot.end() :]
+        if not line:
+            return True
+    return False
+
+
 def incomplete(text: str) -> bool:
     """Recognize direct scheduling instructions even when a parameter is missing."""
     line = " ".join(text.replace("\u2019", "'").split())

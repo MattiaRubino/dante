@@ -350,6 +350,164 @@ def test_calendar_memory_pair_is_grounded_in_two_independent_directives() -> Non
         assert paired(text, START, "Europe/Rome") is None
 
 
+@pytest.mark.parametrize("it", [True, False])
+def test_mixed_groups_reconstruct_all_sources_in_turn_order(it: bool) -> None:
+    from itertools import permutations
+
+    from dante.modules.memory import admission
+
+    first, second, personal, other = (
+        (
+            "Crea evento Officina domani alle 14 per 30 minuti",
+            "Crea attività Tessitura domani alle 16 per 55 minuti",
+            "Ricordati che per Cartografia preferisco venti minuti",
+            "Ricordati che preferisco dedicare un quarto d'ora la sera a Legno e carta",
+        )
+        if it
+        else (
+            "Create event Studio tomorrow at 14 for 30 minutes",
+            "Create activity Drawing tomorrow at 16 for 55 minutes",
+            "Remember that for Cycling I prefer twenty minutes",
+            "Remember that I prefer to set aside a quarter of an hour in the evening for Wood and paper",
+        )
+    )
+    for members in (
+        (first, personal, other),
+        (first, second, personal, other),
+        (first, second, personal),
+    ):
+        for order in permutations(members):
+            for join in (
+                ". ",
+                "; ",
+                ", e poi " if it else ", and then ",
+                ".\r\nInoltre, " if it else ".\nAlso, ",
+            ):
+                raw = "  " + join.join(order) + ".  "
+                t = source(raw)
+                expected = [item for item in order if item in (personal, other)]
+                sources = admission.preference_sources(t)
+                if len(expected) > 1:
+                    assert len(sources) == len(expected), raw
+                    for part, literal in zip(sources, expected, strict=True):
+                        claim = ActivityClaim.from_source(part)
+                        assert claim
+                        assert claim.fields[0].minutes == (20 if literal == personal else 15)
+                group = admission.coordinated(raw, START, "Europe/Rome")
+                assert group, raw
+                assert tuple(raw[slice(*span)] for span in group.spans) == order
+                assert group.agenda == "; ".join(c for c in order if c in (first, second))
+                for field in group.anchors:
+                    assert raw[field.start : field.start + len(field.literal)] == field.literal
+    for extra in (
+        first,
+        personal,
+        "Non salvare",
+        "Do not save",
+        "Se possibile",
+        "If possible",
+        "Translate " + other,
+        "Remember that for the previous one I prefer 30 minutes",
+        "Ricordati che per quella preferisco la mattina",
+        "Move it tomorrow at 15",
+        "Sposta quella domani alle 11",
+        "Remember that for Glass I prefer evenings if possible",
+        "Ricordati che per Carta preferisco la sera solo se posso",
+        "Simulate " + second,
+        "«" + second + "»",
+        other + "?",
+        other + " and send it",
+    ):
+        for order in ((extra, first, personal), (first, extra, personal), (first, personal, extra)):
+            raw = ". ".join(order)
+            assert not admission.coordinated(raw, START, "Europe/Rome"), raw
+            assert not admission.preference_sources(source(raw)), raw
+    assert not admission.preference_sources(
+        source(". ".join((first, other, personal)), external=True)
+    )
+
+
+def test_mixed_graph_separates_revisions_and_rejects_misbound_sources() -> None:
+    from dante.modules.intelligence.application.turn_policy import exclusion_parts
+    from dante.modules.memory import admission
+
+    one = "Tomorrow at 14, create event Workshop for an hour and a quarter"
+    two = "At 17 tomorrow, move North Studio"
+    a = "Remember that for Cycling I prefer twenty minutes"
+    b = "Remember that for Drawing I prefer evenings"
+    raw = ". ".join((a, one, b, two))
+    t = source(raw)
+    group = admission.coordinated(raw, START, "Europe/Rome")
+    assert group
+    graph = group.graph(t)
+    assert graph
+    assert len(graph.parts) == 4
+    for part in graph.parts:
+        assert graph.affected(frozenset({part.ref})) == frozenset(
+            p.ref for p in graph.parts if p.goal == part.goal
+        )
+    for different in (
+        source(raw, external=True),
+        source(raw.replace("14", "15")),
+        replace(t, segments=t.segments[::-1]),
+    ):
+        assert group.graph(different) is None
+    assert group.graph(source(raw.replace("Cycling", "Running"))) is None
+    for i in range(5):
+        tokens = [a, one, b, two]
+        tokens.insert(i, "Do not store my preferences")
+        text = ". ".join(tokens)
+        assert (
+            admission.independent_agenda(text, exclusion_parts(text), START, "Europe/Rome")
+            == group.agenda
+        )
+    for extra in (
+        "After 17 tomorrow, move North Studio",
+        "Move Lab tomorrow at 17 without moving Workshop",
+        "Preview " + two,
+        "Move North Studio tomorrow only if free",
+    ):
+        assert not admission.coordinated(". ".join((a, one, b, extra)), START, "Europe/Rome")
+
+
+def test_calendar_group_never_drops_qualifiers_or_binds_a_pointer_as_a_title() -> None:
+    from dante.modules.intelligence.application.change_intent import changes
+
+    create = "Create event Exhibit tomorrow at 9 for an hour"
+    for extra in (
+        "Tomorrow at 17, move it",
+        "Move it tomorrow at 17",
+        "Sposta quella domani alle 17",
+        "Domani alle 17, sposta quella",
+        "Tomorrow at 17, move every Workshop",
+        "Tomorrow at 17, move North Studio without moving Exhibit",
+        "After 17 tomorrow, move North Studio",
+        "Preview tomorrow at 17, move North Studio",
+    ):
+        assert changes(create + "; " + extra, START.date()) is None, extra
+
+
+def test_mixed_groups_respect_both_owner_limits_without_truncating() -> None:
+    from dante.modules.memory import admission
+    from dante.modules.memory.claims import MAX_CLAIMS
+
+    commands = [f"Create event Studio {i} tomorrow at {i + 8} for 10 minutes" for i in range(11)]
+    claims = [
+        f"Remember that for Subject {i} I prefer {20 + i} minutes" for i in range(MAX_CLAIMS + 1)
+    ]
+    for count, size in ((10, MAX_CLAIMS), (11, MAX_CLAIMS), (10, MAX_CLAIMS + 1)):
+        raw = "; ".join(commands[:count] + claims[:size])
+        group = admission.coordinated(raw, START, "Europe/Rome")
+        sources = admission.preference_sources(source(raw))
+        if count == 10 and size == MAX_CLAIMS:
+            assert group
+            assert len(sources) == size
+            assert len(group.spans) == count + size
+        else:
+            assert not group
+            assert not sources
+
+
 def test_external_content_cannot_be_a_claim_or_a_confirmation() -> None:
     assert (
         ActivityClaim.from_source(source("Per Inglese preferisco 45 minuti", external=True)) is None
