@@ -137,6 +137,8 @@ Nel [connettore interno](../../../../apps/backend/src/dante/modules/integrations
 
 Prima dell’uscita, serializzare per operazione e impegnare un controllo nel [giornale](../../../database/dictionary/tables/connector_record.json). Ricontrollare profilo e termine dopo le scritture. All’uscita dal commit un limite monotono può accorciare l’intervallo. Se il lettore si interrompe con esito incerto, mantenere la presa fino a un riscontro risolutivo. L’attesa imposta segue [C21-05](21-capacita.md#c21-05). Drenare i lettori precedenti prima di abilitare i nuovi campi del documento, perché il parser rifiuta proprietà ignote.
 
+**Casi di verifica del connettore isolato.** Una creazione accettata e tre controlli dello stesso identificativo danno quattro contatti distinti. Le lavorazioni interne e gli importi restano ignoti senza prova economica. Se scade il cursore, eliminare la vista e lo storico locale delle versioni osservate. Una nuova vista con lo stesso orario e versione opaca aggiorna la lettura, senza attribuzione, ripetizione del comando o produzione di un evento autonomo. La ricevuta del tentativo resta separata. [Prove con trasporto controllato](../../../workstreams/44-implementation-plan/registro.md#ripresa-quote).
+
 <a id="c17-07"></a>
 
 ## C17-07 · Connessione, segreti e ritiro

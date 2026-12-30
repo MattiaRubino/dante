@@ -169,6 +169,8 @@ La stabilità della copia durante il riscontro esterno non garantisce la disponi
 
 **Confronto delle quantità.** Nello stato di presentazione del turno, quantity_basis identifica la base di un chiarimento e quantity_reply il confronto da ripetere sull’ultima risposta. Sono UUID facoltativi omessi se assenti. La base vincola identità, generazione, sessione, turno, testo e istante d’origine, fuso, soggetto, obiettivo, osservazione, revisione, valore e unità. Per la risposta breve verificare anche la coppia di turni e il testo della scelta. Sono controlli di corrispondenza privati, privi di autorità. Rileggere sempre i dati alla fonte dopo aver verificato gli accessi. Conservare come risposta di cronologia solo la richiesta di ricontrollo. Il messaggio originale mantiene la quantità detta dall’utente. Il rilascio coordinato richiede il ritiro dei lettori incompatibili come per gli altri campi facoltativi.
 
+**Applicazione al monitoraggio privato.** Alla prima adozione bloccare in lettura la conversazione e il turno originali dell’account e verificare la richiesta. Ricontrollare anche se l’involucro era stato emesso prima del ritiro. La sola esistenza della chiave non autorizza il primo avvio. Per un comando già adottato la revisione prova l’esito precedente. Il titolare può ancora controllare l’incarico con la propria autorità corrente, senza recuperare il testo. [Prova di ritiro](../../../workstreams/44-implementation-plan/registro.md#ripresa-quote).
+
 <a id="c19-09"></a>
 
 ## C19-09 · Migrazione ed evoluzione

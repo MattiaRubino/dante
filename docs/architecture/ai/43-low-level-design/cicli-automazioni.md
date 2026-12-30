@@ -109,6 +109,10 @@ Il profilo iniziale per l’espansione **fra regole** ha elenco vuoto e zero pas
 
 **Perché termina.** Una radice non può produrre più nodi del tetto condiviso. Ogni nodo ha scansioni, passi e tentativi limitati e un termine esclusivo. Un ritardo non rigenera alcun limite. Ogni percorso ammesso si esaurisce a condizione che gli accessi abbiano timeout e che il recupero non riapra lavoro concluso. Questo ragionamento delimita gli effetti di una radice. Le raffiche esterne richiedono anche l’isolamento del punto 8.
 
+**Applicazione del limite iniziale.** Anche la prima regola consuma un figlio del padre sintetico. Una radice che dichiara nodi già ammessi e zero figli iniziali non prova lo storico. Ai livelli successivi contare i figli del padre corrente, mantenendo i totali della radice. Il limite corrente può restringere quello fissato prima di impegnare capacità.
+
+**Scansione interna dei monitoraggi.** Per una sequenza immutabile già autorizzata, il proprietario fornisce un lettore locale senza I/O e una posizione legata a incarico e revisione. Nel lock della radice controllare la quota prima di richiedere ogni elemento. Limitare anche le riconsegne per pagina. L’identità della causa decide il riuso della ricevuta. Avanzare la posizione solo dopo commit. Al limite degli esami chiudere senza acquisire il candidato seguente. [Contesa e ripresa](../../../workstreams/44-implementation-plan/registro.md#ripresa-quote).
+
 <a id="transazioni"></a>
 
 ## 5. Confini transazionali e concorrenza PostgreSQL
