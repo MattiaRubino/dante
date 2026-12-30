@@ -21,6 +21,8 @@ Before enabling [coordinated watch workers](../../apps/backend/src/dante/modules
 
 After process loss, compare occupied rows with trusted executor state. Elapsed time, disconnected clients and lost responses do not establish termination. Release only the exact permit after confirmed completion or containment. Preserve unresolved occupancy through restart. After restore keep execution fenced until outstanding work has been independently reconciled. [Operational limits](../architecture/ai/43-low-level-design/21-capacita.md#c21-04).
 
+For a previously cleared private watch scope use the [guarded restart](../../apps/backend/src/dante/modules/watches/resumption.py) with a live local feed from an independent authority. Database readiness and admission of a worker are separate observations. An isolated epoch cannot reopen itself. Recheck the authority after blocking writes, before observing the calendar and when publishing. Count only the earliest actionable check per active mandate, with expired mandates reported separately. [Recovery procedure](../architecture/ai/43-low-level-design/riapertura.md#registro).
+
 ## Shared Home budget recovery
 
 [Revision 243](../../apps/backend/migrations/versions/20270103_243_chat_budget_control.py) adds [chat_budget_control](dictionary/tables/chat_budget_control.json) and its [mapping](../../apps/backend/src/dante/platform/database/mappings/billing.py) in MIG-B. Topology at revision 243 `280|5|284|222|587|496|702`. The ordinary upgrade seeds one open HOME row at generation zero. Runtime has read access only. Missing or isolated control denies chargeable admission and dispatch. A receipt, stop or financial correction remains possible.

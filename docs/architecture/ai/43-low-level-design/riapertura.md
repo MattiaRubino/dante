@@ -60,6 +60,8 @@ Il [runbook esistente](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa39
 
 **Confronto degli incarichi privati isolati.** [Il lettore](../../../../apps/backend/src/dante/modules/watches/recovery.py) ammette una fotografia finale completa della famiglia già isolata con attestazione separata della testa, controllo esclusivo, nuova storia, epoca e generazione superiori. Confronta il prefisso delle revisioni per incarico, stop, pubblicazione e prima apertura. Una voce attiva resta da chiarire. Il rapporto non ricrea card, non contiene testo, non emette comandi e non abilita la riapertura. La sola impronta calcolata dalla copia non attesta la copertura. [La prova locale](../../../workstreams/44-implementation-plan/registro.md#ripresa-incarichi) sostituisce l’attestatore e non qualifica il registro fuori host.
 
+**Dopo la verifica indipendente.** Per una storia già ammessa passare a [resume](../../../../apps/backend/src/dante/modules/watches/resumption.py) concessione, testa approvata, lettore locale aggiornato, perimetro di capacità, margine temporale e disponibilità del database. Tenere separata la data di ammissione dell’esecutore. Per il servizio continuativo usare `Restart.running()` con la stessa politica, senza ripiegare sull’avvio ordinario se il controllo fallisce. La perdita del flusso invalida l’esecutore. Riesaminare il perimetro prima di riprovare. La verifica locale non modifica lo stato delle epoche né certifica il recupero del primario.
+
 <a id="obiettivi"></a>
 
 ## Perdita, tempo e conservazione

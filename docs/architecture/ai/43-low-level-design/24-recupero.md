@@ -71,6 +71,8 @@ La prova di leggibilità del backup e l’avvio di PostgreSQL costituiscono due 
 
 **Chiusura delle derivazioni.** Dal riferimento ritirato seguire contesti materializzati, estratti, indici testuali e vettoriali, memorie, aggregati di apprendimento, spiegazioni, proposte e notifiche. Se la provenienza è incompleta ricostruire l’intera partizione da fonti ammesse. Un oggetto adottato con titolo proprio conserva i fatti operativi legittimi eliminando i collegamenti rivelatori. La durata del registro copre ogni copia tuttora ripristinabile e la sua propagazione. Se la protezione scade prima, ritirare la copia o impedirne la riapertura in quel perimetro.
 
+**Incarichi privati.** La [riammissione](../../../../apps/backend/src/dante/modules/watches/resumption.py) accetta soltanto un perimetro di cui il titolare abbia già verificato la continuità. Alla storia, epoca e generazione collega il flusso di protezione, la sequenza, l’identità del segmento e le preparazioni ancora aperte. L’host garantisce la serializzazione, la continuità del flusso e l’esclusione del primario precedente. Una lacuna, una preparazione irrisolta o una protezione più breve della recuperabilità delle copie sospende l’uso. Se la testa cambia dopo la scansione, anche durante una lettura, occorre una nuova valutazione. Una riconnessione da sola non riabilita il lettore.
+
 <a id="c24-05"></a>
 
 ## C24-05 · Uscite e debito economico oltre il punto di recupero
@@ -107,6 +109,8 @@ Per profili a tetto condiviso ricostruire consumo confermato più massima esposi
 - Applicare i ritiri anche alla ricostruzione. Pubblicare la nuova generazione solo dopo copertura verificata, controllo delle autorizzazioni correnti e passaggio senza perdita delle variazioni concorrenti. Documentare freschezza e limiti. Se il terzo non offre una prenotazione atomica, una sincronizzazione completa non la crea.
 - Invalidare sessioni e cache della vecchia generazione. Il client riconnesso scarica una base nuova. Un vecchio comando offline è una richiesta da rivalutare separatamente, mai una seconda conferma automatica. Una vecchia notifica già consegnata può essere fuori dal controllo di Dante. Il collegamento riapre una vista autorizzata oggi.
 
+**Confine locale.** Il [traduttore](../../../../apps/backend/src/dante/modules/intelligence/ports/connector.py) riconosce 410 soltanto se l’adattatore attesta l’invalidità del token per una lettura incrementale. La [sincronizzazione](../../../../apps/backend/src/dante/modules/integrations/synchronization.py) convalida anche le pagine già costruite dall’adattatore. Una catena malformata decade sotto la sua presa. Una pagina parziale lascia in sospeso la ricostruzione. Per gli incarichi privati una vecchia conferma non migra di storia. Il riuso dello stesso riferimento non produce una nuova conferma. [Evidenza locale](../../../workstreams/44-implementation-plan/registro.md#ripresa-controllata).
+
 <a id="c24-07"></a>
 
 ## C24-07 · Ordine di riapertura e pressione sull’arretrato
@@ -127,6 +131,8 @@ Ogni passaggio produce una decisione per capacità con prove, generazione, limit
 Una lettura esterna necessaria a stabilire la base può precedere la riapertura nativa come intervento isolato e autorizzato. La tabella esprime prerequisiti per l’uso ordinario. La validità di un ambito non si propaga per analogia agli altri.
 
 **Coda di ritorno.** Trattare prima arresti, ritiri e verifiche di possibili danni. Scartare proposte obsolete, raggruppare lavori derivati sostituiti, riesaminare avvisi scaduti e conservare gli obblighi ancora dovuti. Riservare capacità alle richieste nuove e alle riconciliazioni. Con arretrato B omogeneo, arrivi λ e capacità effettiva μ nella stessa unità, il tempo ideale di svuotamento è B/(μ−λ) solo se μ supera λ. A 600 elementi, 5 arrivi e 7 chiusure al minuto sono 300 minuti teorici. Un avviso utile per altri dieci minuti richiede valutazione immediata di fattibilità, senza cambiare canale. Esempio aritmetico, nessuna misura di Dante.
+
+**Misura per il monitoraggio privato.** Alla riapertura distinguere l’istante di disponibilità del database da quello del primo esecutore riammesso. Per ciascun incarico attivo contare al massimo il primo controllo dovuto e riprendibile. Contare a parte le finestre già scadute. Il calcolo di svuotamento usa la capacità ordinaria residua dopo le riserve di controllo. Una presa scaduta non libera il posto fisico di chi potrebbe ancora lavorare.
 
 <a id="c24-08"></a>
 
