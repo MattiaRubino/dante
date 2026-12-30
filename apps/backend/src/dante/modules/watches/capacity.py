@@ -196,8 +196,15 @@ async def release(db: AsyncSession, permit: Permit, *, confirmed: bool) -> bool:
     if confirmed is not True:
         return False
     # A previous revision may still be draining. Never release a successor.
-    await db.get(
+    pool = await db.get(
         Pool, permit.boundary.scope, with_for_update={"key_share": True}, populate_existing=True
     )
+    if pool is None:
+        return False
     removed = await db.scalar(delete(Slot).filter_by(**_match(permit)).returning(Slot.permit))
-    return removed is not None
+    if removed is None:
+        return False
+    # Invalidate pre-release snapshots even if no replacement has been admitted.
+    pool.sequence += 1
+    await db.flush()
+    return True

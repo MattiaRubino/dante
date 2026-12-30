@@ -2275,3 +2275,138 @@ async def test_panel_diagnostics_distinguish_input_rows_from_disputed_opportunit
         assert len(evaluator.candidates(s.fence, policy, s.at, set(), clean, frozenset())) == 2
         assert evaluator.counts[Signal.DISPUTED] == 1
         assert evaluator.counts[Signal.OVER_BATCH] == 1
+
+
+async def test_snapshot_burst_batches_only_matching_source_and_preserves_a_late_change(
+    source: Source, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = source.scene
+    svc = source.service()
+    runtime = WatchRuntime(source, (s.fence,), svc)
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    first, other = source.pages
+    calls: list[UUID] = []
+    entered, go = asyncio.Event(), asyncio.Event()
+    real = Suggestions.review
+
+    async def observe(
+        self: Suggestions, factory: Any, policy: Any, fence: Fence, key: UUID
+    ) -> None:
+        calls.append(key)
+        if key == first and calls.count(first) == 1:
+            entered.set()
+            await go.wait()
+        await real(self, factory, policy, fence, key)
+
+    monkeypatch.setattr(Suggestions, "review", observe)
+
+    async def burst(n: int, key: UUID) -> None:
+        await asyncio.gather(*(runtime.source_changed(s.factory, s.fence, key) for _ in range(n)))
+
+    async with runtime.running(s.factory), asyncio.timeout(10):
+        wave = asyncio.create_task(burst(200, first))
+        try:
+            await entered.wait()
+            assert calls == [first]
+            await burst(13, other)
+            assert calls == [first, other]
+            late = asyncio.create_task(burst(29, first))
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+            assert calls == [first, other]
+            go.set()
+            await asyncio.gather(wave, late)
+            assert calls == [first, other, first]
+            assert svc.source.counts[Signal.PUBLISHED] == 0
+            assert not await source.panel.unread()
+        finally:
+            go.set()
+            await asyncio.gather(wave, return_exceptions=True)
+    await runtime.source_changed(s.factory, s.fence, first)
+    assert calls == [first, other, first]
+
+
+async def test_history_burst_keeps_every_entry_without_turning_a_missing_position_into_a_sample(
+    source: Source,
+) -> None:
+    from dante.modules.intelligence.application.attention import CoverageFact, StateChange
+    from dante.modules.watches import progress as p
+
+    s = source.scene
+    panel = source.panel
+    await source.service().switch(panel, None, frozenset(Origin), source.policy.revision)
+    async with s.factory.begin() as db:
+        topic = await get(db, panel.owner, "TOPIC", COURSES)
+        assert topic
+        stream = p.Stream("TRANSITION", uuid7(), COURSES, topic.version_ref, Origin.DISCOVERY)
+    epoch = uuid7()
+
+    def change(n: int) -> StateChange:
+        at = BASE - timedelta(seconds=60 - n)
+        return StateChange(epoch, n, CoverageFact(stream.ref, at, at, BASE, n % 2 == 1))
+
+    first = change(0)
+    sequence = tuple(change(i) for i in range(1, 41))
+    records = tuple(reversed(sequence)) * 5
+    batch = p.Snapshot(
+        s.fence, stream, uuid7(), BASE + MIN, len(records), 40, p.Transitions(first, records), True
+    )
+    gap = replace(
+        batch, history=p.Transitions(first, tuple(r for r in records if r.position != 22))
+    )
+    with pytest.raises(WorkError, match="incomplete_history"):
+        await p.observe(panel, stream, lambda *_: gap)
+    accepted = await p.observe(panel, stream, lambda *_: batch)
+    assert not accepted.replay
+    assert accepted.entries == sequence[::2]
+    replay = await p.observe(
+        source.panel, stream, lambda *_: replace(batch, history=p.Transitions(first, sequence))
+    )
+    assert replay.replay
+    assert replay.entries == accepted.entries
+    assert replay.through == 40
+    assert not await panel.unread()
+
+
+async def test_snapshot_cancelled_leader_hands_off_and_a_failed_read_does_not_multiply(
+    source: Source,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    s = source.scene
+    runtime = WatchRuntime(source, (s.fence,), source.service())
+    key = next(iter(source.pages))
+    count = 0
+    entered = asyncio.Event()
+
+    async def read(*args: object) -> None:
+        nonlocal count
+        count += 1
+        if count == 1:
+            entered.set()
+            await asyncio.Event().wait()
+        elif count == 3:
+            raise WorkError("source_unavailable")
+
+    monkeypatch.setattr(Suggestions, "review", read)
+
+    async def signal() -> None:
+        await runtime.source_changed(s.factory, s.fence, key)
+
+    async with runtime.running(s.factory), asyncio.timeout(10):
+        leader = asyncio.create_task(signal())
+        followers = [asyncio.create_task(signal()) for _ in range(12)]
+        await entered.wait()
+        followers.pop().cancel()
+        leader.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await leader
+        await asyncio.gather(*followers)
+        assert count == 2
+        failures = await asyncio.gather(*(signal() for _ in range(30)), return_exceptions=True)
+        assert all(
+            isinstance(exc, WorkError) and str(exc) == "source_unavailable" for exc in failures
+        )
+        assert count == 3
+        await signal()
+        assert count == 4
+        assert not runtime._refresh

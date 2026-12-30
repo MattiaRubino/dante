@@ -20,6 +20,15 @@ from .worker import Worker
 
 
 @dataclass(slots=True)
+class _Refresh:
+    """One reader and at most one waiting wave per equivalent snapshot."""
+
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    waiting: asyncio.Future[bool] | None = None
+    users: int = 0
+
+
+@dataclass(slots=True)
 class WatchRuntime:
     """A missing or stopped worker cannot make a promise. Owner controls survive."""
 
@@ -31,13 +40,52 @@ class WatchRuntime:
     execution_boundary: Boundary | None = None
     _ready: set[Fence] = field(default_factory=set, init=False)
 
+    _refresh: dict[tuple[async_sessionmaker[AsyncSession], Fence, UUID], _Refresh] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
     async def source_changed(
         self, factory: async_sessionmaker[AsyncSession], fence: Fence, source: UUID
     ) -> None:
-        """Trusted owner callback. Not a new watch and never triggered by publication."""
-        for service in (self.suggestions, self.interests):
-            if service is not None and fence in self._ready:
-                await service.review(factory, self, fence, source)
+        """Refresh current snapshots only. Ordered transitions go through progress.observe."""
+        if fence not in self._ready or (self.suggestions is None and self.interests is None):
+            return
+        key = factory, fence, source
+        group = self._refresh.get(key)
+        if group is None:
+            group = self._refresh[key] = _Refresh()
+        group.users += 1
+        try:
+            while group.waiting is not None:
+                # A cancelled follower cannot cancel the owner's read. If a
+                # leader is cancelled a remaining caller takes responsibility.
+                if await asyncio.shield(group.waiting):
+                    return
+            result = group.waiting = asyncio.get_running_loop().create_future()
+            try:
+                async with group.lock:
+                    await asyncio.sleep(0)
+                    # Only signals already received can use the upcoming read.
+                    # Later invalidations join a new wave, serialized by lock.
+                    group.waiting = None
+                    for service in (self.suggestions, self.interests):
+                        if service is not None and fence in self._ready:
+                            await service.review(factory, self, fence, source)
+                result.set_result(True)
+            except asyncio.CancelledError:
+                result.set_result(False)
+                raise
+            except Exception as exc:
+                result.set_exception(exc)
+                result.exception()  # The leader also observes a failure with no followers.
+                raise
+            finally:
+                if group.waiting is result:
+                    group.waiting = None
+        finally:
+            group.users -= 1
+            if not group.users:
+                del self._refresh[key]
 
     def current(self, owner: Owner, epoch: int) -> Fence | None:
         return self.policy.current(owner, epoch)

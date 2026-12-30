@@ -1,15 +1,20 @@
 """Cross-engine occupancy and actual watch transitions on disposable PostgreSQL."""
 
 import asyncio
+import multiprocessing
+import os
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import astuple, replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from multiprocessing.connection import Connection
 from typing import override
 from uuid import uuid7
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from tests.integration.database.watch_support import MIN, Scenario
+from tests.integration.database.watch_support import MIN, Scenario, owner_scene
 from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.intelligence.application.capacity import (
@@ -24,6 +29,7 @@ from dante.modules.watches.capacity import Boundary, Permit, current, release, r
 from dante.modules.watches.commands import Control
 from dante.modules.watches.worker import Claim, Observation, Worker, finish, renew
 from dante.modules.watches.worker import claim as claim_check
+from dante.platform.config.database import DatabaseSettings
 from dante.platform.database.mappings.capacity import ExecutionSlotRow as Slot
 from dante.platform.database.mappings.watches import (
     WatchCheckRow as Check,
@@ -337,3 +343,128 @@ async def test_all_claim_paths_bind_the_host_policy_worker_attempt_and_expiry(
     async with s.factory.begin() as db:
         assert await db.scalar(select(Check.state)) == "HELD"
         assert await db.scalar(select(Check.observed_at)) is None
+
+
+def _executor(settings: DatabaseSettings, b: Boundary, pipe: Connection) -> int:
+    """One independent process. No inherited event loop, ORM state or database connection."""
+
+    async def execute() -> int:
+        runtime = create_database_runtime(settings)
+        try:
+            assert await runtime.is_ready()
+            pipe.send(os.getpid())
+            assert pipe.poll(30)
+            d, until = pipe.recv()
+            async with runtime.session_factory.begin() as db:
+                result = await reserve(db, b, d, uuid7(), until)
+            pipe.send(result)
+            if isinstance(result, Permit):
+                # Stay alive without holding any database transaction.
+                assert pipe.poll(30)
+                assert pipe.recv() == "running"
+                pipe.send(result.identity)
+                assert pipe.poll(30)
+                assert pipe.recv() == "stop"
+                async with runtime.session_factory.begin() as db:
+                    assert await release(db, result, confirmed=True)
+            return os.getpid()
+        finally:
+            await runtime.dispose()
+            pipe.close()
+
+    return asyncio.run(execute())
+
+
+async def test_two_processes_serialize_and_expiry_cannot_free_a_live_executor(
+    scene: Scenario,
+) -> None:
+    s = scene
+    b = provision(s)
+    ctx = multiprocessing.get_context("spawn")
+    pipes = [ctx.Pipe() for _ in range(2)]
+
+    def receive(pipe: Connection) -> object:
+        assert pipe.poll(30)
+        return pipe.recv()
+
+    with ProcessPoolExecutor(max_workers=2, mp_context=ctx) as workers:
+        try:
+            jobs = [workers.submit(_executor, s.db.runtime_settings(), b, end) for _, end in pipes]
+            first, second = (parent for parent, _ in pipes)
+            pids = await asyncio.gather(*(asyncio.to_thread(receive, c) for c in (first, second)))
+            assert len(set(pids)) == 2
+            s.at = datetime.now(UTC)
+            for parent, _ in pipes:
+                parent.send((demand(s), s.at + MIN))
+            results = await asyncio.gather(
+                *(asyncio.to_thread(receive, c) for c in (first, second))
+            )
+            (held,) = [p for p in results if isinstance(p, Permit)]
+            assert results.count(Admission.BUSY) == 1
+            leader = pipes[results.index(held)][0]
+            s.at = held.until
+            async with s.factory.begin() as db:
+                assert not await current(db, held)
+            assert await take(s, b, demand(s)) == Admission.BUSY
+            leader.send("running")
+            assert await asyncio.to_thread(receive, leader) == held.identity
+            leader.send("stop")
+            assert await asyncio.gather(*(asyncio.wrap_future(job) for job in jobs)) == pids
+            assert isinstance(await take(s, b, demand(s)), Permit)
+        finally:
+            for parent, end in pipes:
+                parent.close()
+                end.close()
+
+
+async def test_old_snapshot_cannot_certify_progress_after_an_independent_release(
+    scene: Scenario,
+) -> None:
+    s = scene
+    held = await take(s, provision(s), demand(s))
+    assert isinstance(held, Permit)
+    async with s.factory.begin() as prior:
+        await prior.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
+        assert await prior.scalar(select(Slot.permit)) == held.identity
+        async with s.factory.begin() as other:
+            assert await release(other, held, confirmed=True)
+        with pytest.raises(DBAPIError) as changed:
+            await current(prior, held)
+        assert getattr(changed.value.orig, "sqlstate", None) == "40001"
+        await prior.rollback()
+    async with s.factory.begin() as fresh:
+        assert not await current(fresh, held)
+
+
+async def test_another_account_can_stop_its_watch_under_ordinary_saturation(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = scene
+    b = provision(first)
+    ordinary = replace(demand(first), owner=first.fence.owner.account)
+    occupied = await take(first, b, ordinary)
+    assert isinstance(occupied, Permit)
+    with monkeypatch.context() as patch:
+        async with owner_scene(first.db, patch) as second:
+            assert second.fence.owner.account != occupied.owner
+            accepted = await second.submit(await second.envelope())
+            additional = replace(ordinary, attempt=uuid7())
+            assert await take(first, b, additional) == Admission.BUSY
+            stop = Control(accepted.watch, accepted.revision)
+            control = replace(
+                demand(second),
+                control=True,
+                children=0,
+                memory=0,
+                tokens=0,
+                owner=second.fence.owner.account,
+            )
+            grant = await take(second, b, control)
+            assert isinstance(grant, Permit)
+            assert (await second.submit(await second.envelope(stop), stop)).current == "STOPPED"
+            async with second.factory.begin() as db:
+                assert await release(db, grant, confirmed=True)
+    async with first.factory.begin() as db:
+        assert await current(db, occupied)
+        assert await release(db, occupied, confirmed=True)
