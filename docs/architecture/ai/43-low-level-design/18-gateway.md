@@ -122,6 +122,8 @@ Prima della conversione a mappa accettare una sola radice completa, limiti di di
 
 **Punto preciso di integrazione.** [strategy.py](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/strategy.py#L22-L50) usa una funzione sulle coppie di chiavi per uno dei controlli JSON. [structured_output.py](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/apps/backend/src/dante/modules/intelligence/application/structured_output.py#L235-L242) e [timeline_intent.py](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/timeline_intent.py#L176-L200) usano in quei punti una deserializzazione ordinaria. Non dedurre una garanzia uniforme dall'esistenza del solo primo controllo. Verificare il percorso completo dal contenuto ricevuto alla validazione. Questo è un requisito di compatibilità individuato dalla lettura del codice. Non è stato eseguito un test sul comportamento effettivo degli adattatori.
 
+**Confine unario del candidato.** [Trasporto Home](../../../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/provider_http.py), SDK Responses, Gemini HTTP e socket del laboratorio controllano il risultato HTTP prima di interpretare l’oggetto. Accettare solo stato 200, nessun intervallo parziale, tipo JSON se dichiarato e fine regolare. Su Home un oggetto apparentemente concluso seguito dalla perdita del termine del trasferimento produce `incomplete_transfer`. L’accettazione rimane possibile e la spesa incerta. Lo stato incompleto dichiarato dal modello in una risposta completa conserva il proprio significato. Nessuna modalità progressiva abilitata. [Prove](../../../workstreams/44-implementation-plan/registro.md#controlli-esecuzione).
+
 <a id="c18-06"></a>
 
 ## C18-06 · Ciclo degli strumenti
@@ -167,6 +169,8 @@ Per llama.cpp verificare compatibilità del modello GGUF, template di chat, gram
 
 Separare cache di prefisso, risultati di lettura, vettori, risposta e ricevute. Una cache di prefisso non autorizza mantenimento o riuso fra soggetti. Richiedere isolamento e retention compatibili con la destinazione. Il risparmio è attestato dai contatori pertinenti, senza classificare una voce mancante come zero certo. Nessuna cache di risposta generata è prova del completamento di un'azione. Non usare contenuti ritirati durante la ricostruzione di una vista.
 
+**Condivisione del risultato nel motore.** Il [dialogo](../../../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) distingue chi aspetta la stessa esecuzione da chi chiede un risultato già concluso. Durante un cambio del selettore i primi seguono l’operazione già ammessa, finché restano validi accesso, revisione della politica di accesso, fonti, configurazione applicata e validatore. Per il riuso successivo verificare anche la politica di selezione corrente. Una variazione di autorità interrompe entrambi i percorsi. Nessuna nuova generazione automatica. Home mantiene il regime di ricevute esterne e la proiezione per richiesta, senza cache condivisa dei testi.
+
 <a id="c18-09"></a>
 
 ## C18-09 · Qualificazione e ritorno di versione
@@ -176,5 +180,7 @@ Unità di promozione proposta, capacità × configurazione × perimetro dei dati
 Nel confronto concordato isolare inizialmente la configurazione di modello a parità di vista e validatore. Successivamente confrontare a modello fissato l’aggiunta di un revisore mirato. Separare casi con evidenza ideale da casi con fonti reali autorizzate. Valutare per clausola e per lavoro intero perdita dei divieti, correzioni, risposta utile, astensione, costo inclusi scarti, latenza di coda e p95. Non riutilizzare le stesse traduzioni come osservazioni indipendenti.
 
 In caso di deriva o revoca disabilitare le nuove selezioni del profilo coinvolto, rivalutare le richieste in corso e instradare solo su un percorso già qualificato e consentito. Un ritorno di versione non revoca retroattivamente esposizioni precedenti, non riapre effetti e non cancella le riserve ancora incerte.
+
+**Controllo interno di una revisione.** Il [riesame](../../../../apps/backend/src/dante/modules/intelligence/application/gateway.py) richiede controlli predeterminati per scenario, lingua e obbligo. Ogni controllo deve comparire una volta in ciascuna configurazione confrontata. Un divieto perso, un riscontro assente o duplicato o un costo invalido fermano la candidatura. Per il ritorno esplicito controllare la versione di riferimento ancora autorizzata. [Home](../../../../apps/backend/src/dante/modules/intelligence/home_gateway.py) ripete la selezione limitandola alla destinazione esaminata. Il controllo può respingere un candidato. La pubblicazione di una configurazione e la qualificazione delle infrastrutture rimangono separate.
 
 **Raccordo con H19–H22.** Per capacità del modello, preventivo, spesa incerta e conguaglio consultare [C21-06](21-capacita.md#c21-06) e [C22-04](22-risorse.md#c22-04).

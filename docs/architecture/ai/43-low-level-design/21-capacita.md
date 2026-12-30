@@ -121,6 +121,10 @@ Fonte [laboratorio del candidato](https://github.com/MattiaRubino/dante/blob/d4c
 - Per llama.cpp qualificare contesto utile per slot, parallelismo, quantizzazione, offload e prove a cache fredda e calda. Per vLLM distinguere sequenze concorrenti, token per ciclo, prefill e decodifica, memoria KV e ricomputazioni. Batching solo fra richieste compatibili per trattamento e con attesa sostenibile. Riuso dei prefissi privati escluso fra ambiti senza isolamento dimostrato.
 - Una cancellazione del client richiede propagazione al runtime. Se la generazione continua, il costo di occupazione rimane. A esaurimento memoria isolare la configurazione, conservare gli esiti applicativi e interrompere nuovi dispatch finché il processo non è verificato.
 
+**Esecuzione locale del candidato.** Il [controllo del processo](../../../../apps/backend/src/dante/modules/intelligence/application/capacity.py) conserva le occupazioni nel gruppo condiviso anche quando una configurazione viene isolata. La cancellazione toglie subito la facoltà di usare il risultato. Solo la cessazione confermata restituisce capacità. Un processo sostitutivo non può liberare le prese del precedente.
+
+Nel [laboratorio](../../../../apps/backend/tooling/ai_lab/hardware.py) la registrazione sul socket privato segue il controllo del server e del contesto. [Tutti i client](../../../../apps/backend/tooling/ai_lab/transports.py) della stessa istanza condividono una sequenza. Verificare il termine prima di preparazione, tokenizzazione e generazione. Se la risposta completa arriva fuori tempo, conservare il consumo verificato e trattenere il testo. Con esito fisico incerto isolare il processo. La chiusura del proprietario disattiva anche i client esistenti. [Evidenza e limiti](../../../workstreams/44-implementation-plan/registro.md#controlli-esecuzione).
+
 <a id="c21-07"></a>
 
 ## C21-07 · Avvio, arresto e rilascio
