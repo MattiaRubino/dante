@@ -1,0 +1,339 @@
+"""Cross-engine occupancy and actual watch transitions on disposable PostgreSQL."""
+
+import asyncio
+from dataclasses import astuple, replace
+from datetime import timedelta
+from typing import override
+from uuid import uuid7
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from tests.integration.database.watch_support import MIN, Scenario
+from tests.integration.database.watch_support import scene as scene
+
+from dante.modules.intelligence.application.capacity import (
+    Admission,
+    Capacity,
+    Demand,
+    Schedule,
+    Slots,
+)
+from dante.modules.watches.authority import Fence, Owner, WorkError
+from dante.modules.watches.capacity import Boundary, Permit, current, release, reserve
+from dante.modules.watches.commands import Control
+from dante.modules.watches.worker import Claim, Observation, Worker, finish, renew
+from dante.modules.watches.worker import claim as claim_check
+from dante.platform.database.mappings.capacity import ExecutionSlotRow as Slot
+from dante.platform.database.mappings.watches import (
+    WatchCheckRow as Check,
+)
+from dante.platform.database.mappings.watches import (
+    WatchPublicationRow as Card,
+)
+from dante.platform.database.runtime import create_database_runtime
+
+pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
+
+LIMIT = Capacity(4, 1, 1, 1, 1, 100, 100, 16)
+
+
+def provision(s: Scenario, limits: Capacity = LIMIT) -> Boundary:
+    b = Boundary(uuid7(), 3)
+    with s.admin() as conn:
+        conn.execute(
+            "INSERT INTO dante.execution_pool VALUES (%s,%s,0,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (b.scope, b.revision, *astuple(limits)),
+        )
+    return b
+
+
+def demand(s: Scenario) -> Demand:
+    schedule = Schedule(s.at + 5 * MIN, MIN, timedelta(), timedelta())
+    return Demand(uuid7(), uuid7(), schedule, 1, 100, 16)
+
+
+async def take(s: Scenario, b: Boundary, d: Demand) -> Permit | Admission:
+    async with s.factory.begin() as db:
+        return await reserve(db, b, d, uuid7(), s.at + MIN)
+
+
+async def test_last_slot_serializes_independent_engines_and_requires_physical_ack(
+    scene: Scenario,
+) -> None:
+    s = scene
+    b = provision(s)
+    a, other = demand(s), demand(s)
+    # Counterexample: two process-local gates both admit the same final capacity.
+    assert Slots(LIMIT).acquire(a, s.at)
+    assert Slots(LIMIT).acquire(other, s.at)
+    second = create_database_runtime(s.db.runtime_settings())
+    try:
+        barrier = asyncio.Barrier(2)
+
+        async def run(factory: async_sessionmaker[AsyncSession], d: Demand) -> Permit | Admission:
+            async with factory.begin() as db:
+                await db.connection()
+                await barrier.wait()
+                return await reserve(db, b, d, uuid7(), s.at + MIN)
+
+        async with asyncio.timeout(8):
+            pair = await asyncio.gather(run(s.factory, a), run(second.session_factory, other))
+        (held,) = [p for p in pair if isinstance(p, Permit)]
+        assert pair.count(Admission.BUSY) == 1
+        winner, loser = (a, other) if held.attempt == a.attempt else (other, a)
+        assert await take(s, b, winner) == Admission.DUPLICATE
+        assert isinstance(await take(s, provision(s), loser), Permit)
+        async with second.session_factory.begin() as db:
+            assert await current(db, held)
+        s.at = held.until
+        async with second.session_factory.begin() as db:
+            assert not await current(db, held)
+            assert not await release(db, held, confirmed=False)
+            for wrong in (
+                replace(held, worker=uuid7()),
+                replace(held, owner=uuid7()),
+                replace(held, identity=uuid7()),
+                replace(held, until=s.at + MIN),
+                replace(held, boundary=replace(b, revision=4)),
+            ):
+                assert not await release(db, wrong, confirmed=True)
+        assert await take(s, b, loser) == Admission.BUSY
+        async with second.session_factory.begin() as db:
+            assert await release(db, held, confirmed=True)
+        successor = await take(s, b, winner)
+        assert isinstance(successor, Permit)
+        async with s.factory.begin() as db:
+            assert not await release(db, held, confirmed=True)
+            assert await current(db, successor)
+    finally:
+        await second.dispose()
+
+
+async def test_rollback_stale_policy_and_permanent_refusal_do_not_charge_capacity(
+    scene: Scenario,
+) -> None:
+    s = scene
+    b = provision(s)
+    a = demand(s)
+    for wrong in (replace(b, scope=uuid7()), replace(b, revision=4)):
+        with pytest.raises(WorkError, match="unknown_capacity_policy"):
+            await take(s, wrong, a)
+
+    async def abandon() -> None:
+        async with s.factory.begin() as db:
+            assert isinstance(await reserve(db, b, a, uuid7(), s.at + MIN), Permit)
+            raise RuntimeError("abandon")
+
+    with pytest.raises(RuntimeError, match="abandon"):
+        await abandon()
+    for large in (replace(a, children=2), replace(a, memory=17), replace(a, tokens=101)):
+        assert await take(s, b, large) == Admission.TOO_LARGE
+    assert (
+        await take(s, b, replace(a, schedule=replace(a.schedule, work=5 * MIN)))
+        == Admission.EXPIRED
+    )
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Slot.permit)) is None
+    assert isinstance(await take(s, b, a), Permit)
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.execution_pool SET revision=4 WHERE scope=%s", (b.scope,))
+    with pytest.raises(WorkError, match="undrained_capacity"):
+        await take(s, replace(b, revision=4), demand(s))
+
+
+async def test_all_resource_dimensions_share_the_local_rule_and_control_lane(
+    scene: Scenario,
+) -> None:
+    s = scene
+    a = demand(s)
+    peer = replace(demand(s), children=0, memory=1, tokens=1)
+    limits = Capacity(5, 1, 1, 2, 1, 100, 101, 17)
+    b = provision(s, limits)
+    local = Slots(limits)
+    control = replace(peer, control=True, tokens=0, memory=0)
+    for request, expected in (
+        (a, Admission.ACQUIRED),
+        (replace(peer, owner=a.owner), Admission.BUSY),
+        (replace(peer, children=1), Admission.BUSY),
+        (replace(peer, tokens=2), Admission.BUSY),
+        (replace(peer, memory=2), Admission.BUSY),
+        (peer, Admission.ACQUIRED),
+        (replace(peer, attempt=uuid7(), owner=uuid7(), tokens=0, memory=0), Admission.BUSY),
+        (replace(control, attempt=uuid7()), Admission.ACQUIRED),
+        (replace(control, attempt=uuid7()), Admission.BUSY),
+    ):
+        result = await take(s, b, request)
+        assert local.admit(request, s.at) == expected
+        assert (Admission.ACQUIRED if isinstance(result, Permit) else result) == expected
+
+
+class Host:
+    def __init__(self, source: Scenario, boundary: Boundary):
+        self.source = source
+        self.execution_boundary = boundary
+
+    def current(self, owner: Owner, epoch: int) -> Fence | None:
+        return self.source.current(owner, epoch)
+
+
+class NativeRead:
+    def __init__(self, s: Scenario):
+        self.s = s
+        self.claims: list[Claim] = []
+
+    async def observe(self, claim: Claim) -> Observation:
+        self.claims.append(claim)
+        assert claim.permit is not None
+        async with self.s.factory.begin() as db:
+            assert await current(db, claim.permit)
+            assert await db.scalar(select(Check.worker_ref)) == claim.worker
+        return Observation("NO_WINDOW", self.s.at)
+
+    async def verify(self, db: AsyncSession, claim: Claim, observation: Observation) -> bool:
+        return await self.s.verify(db, claim, observation)
+
+
+async def test_contention_never_advances_the_check_and_a_completed_read_returns_capacity(
+    scene: Scenario,
+) -> None:
+    s = scene
+    b = provision(s)
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    worker = await Worker.start(s.factory, Host(s, b), s.fence)
+    read = NativeRead(s)
+    full = await take(s, b, demand(s))
+    assert isinstance(full, Permit)
+    assert await worker.run_once(MIN, read) is None
+    async with s.factory.begin() as db:
+        assert (
+            await db.execute(select(Check.state, Check.generation, Check.worker_ref))
+        ).one() == ("DUE", 0, None)
+        assert await release(db, full, confirmed=True)
+        # No waiting on a busy pool while holding the private owner fence.
+        async with asyncio.timeout(3):
+            assert await worker.run_once(MIN, read) is None
+    assert not read.claims
+    assert await worker.run_once(MIN, read) == "ACTIVE"
+    assert read.claims[0].generation == 1
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Slot.permit)) is None
+        assert (await db.scalars(select(Check.state).order_by(Check.slot))).all() == [
+            "NO_WINDOW",
+            "DUE",
+        ]
+
+
+async def test_control_remains_available_during_work_and_stop_fences_late_publication(
+    scene: Scenario,
+) -> None:
+    s = scene
+    accepted = await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    b = provision(s)
+    settings = s.db.runtime_settings().model_copy(update={"pool_size": 1, "max_overflow": 0})
+    ordinary = create_database_runtime(settings)
+    protected = create_database_runtime(settings)
+
+    class StopDuringRead(NativeRead):
+        @override
+        async def observe(self, claim: Claim) -> Observation:
+            await super().observe(claim)
+            denied = replace(demand(s), owner=s.fence.owner.account, children=0, memory=0, tokens=0)
+            assert await take(s, b, denied) == Admission.BUSY
+            stop = Control(accepted.watch, accepted.revision)
+            reserved = replace(s, factory=protected.session_factory)
+            async with ordinary.engine.connect(), asyncio.timeout(4):
+                control = await take(reserved, b, replace(denied, control=True))
+                assert isinstance(control, Permit)
+                receipt = await reserved.submit(await reserved.envelope(stop), stop)
+                assert receipt.current == "STOPPED"
+            async with s.factory.begin() as db:
+                assert await release(db, control, confirmed=True)
+                assert claim.permit is not None
+                assert await current(db, claim.permit)
+            return s.window()
+
+    try:
+        worker = await Worker.start(ordinary.session_factory, Host(s, b), s.fence)
+        with pytest.raises(WorkError, match="lost_claim"):
+            await worker.run_once(MIN, StopDuringRead(s))
+    finally:
+        await ordinary.dispose()
+        await protected.dispose()
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Slot.permit)) is None
+        assert await db.scalar(select(Card.card_ref)) is None
+        assert await db.scalar(select(Check.state)) == "CANCELLED"
+
+
+async def test_lost_worker_cannot_revive_a_still_running_execution(scene: Scenario) -> None:
+    s = scene
+    b = provision(s)
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    worker = await Worker.start(s.factory, Host(s, b), s.fence)
+
+    class Interrupted(NativeRead):
+        @override
+        async def observe(self, claim: Claim) -> Observation:
+            await super().observe(claim)
+            raise asyncio.CancelledError
+
+    interrupted = Interrupted(s)
+    with pytest.raises(asyncio.CancelledError):
+        await worker.run_once(MIN, interrupted)
+    old = interrupted.claims[0]
+    assert old.permit is not None
+    s.at = old.until
+    restarted = await Worker.start(s.factory, Host(s, b), s.fence)
+    read = NativeRead(s)
+    assert await restarted.run_once(MIN, read) is None
+    assert not read.claims
+    async with s.factory.begin() as db:
+        assert not await current(db, old.permit)
+        assert await db.scalar(select(Check.generation)) == 1
+        assert await release(db, old.permit, confirmed=True)
+    assert await restarted.run_once(MIN, read) == "ACTIVE"
+    assert read.claims[0].generation == 2
+    assert read.claims[0].check == old.check
+
+
+async def test_all_claim_paths_bind_the_host_policy_worker_attempt_and_expiry(
+    scene: Scenario,
+) -> None:
+    s = scene
+    b = provision(s)
+    host = Host(s, b)
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    with pytest.raises(WorkError, match="unknown_capacity_policy"):
+        await Worker.start(s.factory, Host(s, replace(b, revision=1)), s.fence)
+    with pytest.raises(WorkError, match="incompatible_capacity"):
+        await Worker.start(s.factory, Host(s, provision(s, replace(LIMIT, connections=2))), s.fence)
+    token = await claim_check(s.factory, host, s.fence, uuid7(), MIN)
+    assert token is not None
+    permit = token.permit
+    assert permit is not None
+    with pytest.raises(WorkError, match="invalid_renewal"):
+        await renew(s.factory, host, token, 2 * MIN)
+    for wrong in (
+        None,
+        replace(permit, worker=uuid7()),
+        replace(permit, owner=uuid7()),
+        replace(permit, identity=uuid7()),
+        replace(permit, attempt=uuid7()),
+        replace(permit, boundary=replace(b, revision=5)),
+    ):
+        with pytest.raises(WorkError, match="lost_claim"):
+            await finish(
+                s.factory, host, replace(token, permit=wrong), Observation("UNKNOWN", s.at), s
+            )
+    async with s.factory.begin() as db:
+        assert await release(db, permit, confirmed=True)
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(s.factory, host, token, Observation("UNKNOWN", s.at), s)
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Check.state)) == "HELD"
+        assert await db.scalar(select(Check.observed_at)) is None

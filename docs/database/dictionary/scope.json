@@ -138,21 +138,22 @@
       "AI-ATTENTION-PROGRESS",
       "AI-RECORDING-ORIGINS",
       "AI-PLAN-WATCH",
-      "AI-CHARGE-RECOVERY"
+      "AI-CHARGE-RECOVERY",
+      "AI-EXECUTION-CAPACITY"
     ],
     "standalone_entries": {
-      "tables": 280,
+      "tables": 282,
       "views": 5,
       "routines": 284,
-      "total": 569
+      "total": 571
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 587
+      "physical_indexes": 589
     },
     "constraints": {
-      "foreign_keys": 496,
-      "check_constraints": 702
+      "foreign_keys": 497,
+      "check_constraints": 704
     }
   },
   "technical_foundation": {

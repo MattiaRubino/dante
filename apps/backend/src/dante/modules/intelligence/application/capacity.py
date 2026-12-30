@@ -1,7 +1,7 @@
 """C21 bounds for configuration review and request-local admission.
 
-A process gate cannot establish deployment-wide free slots. The durable
-coordinator remains a prerequisite for autonomous or distributed execution.
+The process gate and the durable coordinator share one admission rule.
+Only the coordinator can account for competing executors on other nodes.
 """
 
 from dataclasses import dataclass
@@ -162,6 +162,37 @@ class Admission(StrEnum):
     BUSY = "busy"
 
 
+@dataclass(frozen=True, slots=True)
+class Usage:
+    controls: int
+    ordinary: int
+    owned: int
+    connections: int
+    tokens: int
+    memory: int
+
+    def decide(self, c: Capacity, demand: Demand, now: datetime, *, duplicate: bool) -> Admission:
+        if duplicate:
+            return Admission.DUPLICATE
+        if not demand.schedule.useful(now):
+            return Admission.EXPIRED
+        if demand.control:
+            return Admission.BUSY if self.controls >= c.controls else Admission.ACQUIRED
+        available = c.connections - c.controls - c.occupied_elsewhere
+        required = 1 + demand.children
+        if required > available or demand.tokens > c.sequence_tokens or demand.memory > c.memory:
+            return Admission.TOO_LARGE
+        if (
+            self.ordinary >= c.in_flight
+            or self.owned >= c.per_owner
+            or self.connections + required > available
+            or self.tokens + demand.tokens > c.total_tokens
+            or self.memory + demand.memory > c.memory
+        ):
+            return Admission.BUSY
+        return Admission.ACQUIRED
+
+
 class Slots:
     """Atomic process admission. Only confirmed physical release frees a slot."""
 
@@ -178,35 +209,24 @@ class Slots:
     def admit(self, demand: Demand, now: datetime) -> Admission:
         """Only BUSY is a candidate for another cycle with the same limits."""
         with self._lock:
-            if demand.attempt in self._active:
-                return Admission.DUPLICATE
-            if not demand.schedule.useful(now):
-                return Admission.EXPIRED
-            c = self.capacity
+            usage = Usage(
+                self._controls,
+                len(self._active) - self._controls,
+                self._owners.get(demand.owner, 0),
+                self._connections,
+                self._tokens,
+                self._memory,
+            )
+            result = usage.decide(
+                self.capacity, demand, now, duplicate=demand.attempt in self._active
+            )
+            if result != Admission.ACQUIRED:
+                return result
             if demand.control:
-                if self._controls >= c.controls:
-                    return Admission.BUSY
                 self._controls += 1
             else:
-                available = c.connections - c.controls - c.occupied_elsewhere
-                required = 1 + demand.children
-                if (
-                    required > available
-                    or demand.tokens > c.sequence_tokens
-                    or demand.memory > c.memory
-                ):
-                    return Admission.TOO_LARGE
-                owned = self._owners.get(demand.owner, 0)
-                if (
-                    len(self._active) - self._controls >= c.in_flight
-                    or owned >= c.per_owner
-                    or self._connections + required > available
-                    or self._tokens + demand.tokens > c.total_tokens
-                    or self._memory + demand.memory > c.memory
-                ):
-                    return Admission.BUSY
-                self._owners[demand.owner] = owned + 1
-                self._connections += required
+                self._owners[demand.owner] = usage.owned + 1
+                self._connections += 1 + demand.children
                 self._tokens += demand.tokens
                 self._memory += demand.memory
             self._active[demand.attempt] = demand

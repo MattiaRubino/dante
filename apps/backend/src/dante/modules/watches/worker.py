@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
 from dante.modules.intelligence.application import mandate as auth
+from dante.modules.intelligence.application.capacity import Admission, Demand, Schedule
 from dante.platform.database.mappings.watches import (
     PrivateWatchRow as Watch,
 )
@@ -23,6 +24,7 @@ from dante.platform.database.mappings.watches import (
     WatchPublicationRow as Publication,
 )
 
+from . import capacity
 from .authority import Authority, Fence, Policy, WorkError, authorized, guard, lock_owner
 from .queue import PublicationBus, Published, Signal, position, reserve, root
 from .receipts import Proof, load_proofs
@@ -38,6 +40,7 @@ class Claim:
     generation: int
     worker: UUID
     until: datetime
+    permit: capacity.Permit | None = None
 
     def __post_init__(self) -> None:
         if self.until.utcoffset() is None or any(
@@ -214,11 +217,31 @@ async def _claim(
             w.state = "EXPIRED"
             await cancel_pending(db, w)
             return None
+        until = min(w.deadline, epoch.ends_at, f.valid_until, at + lease)
+        permit = None
+        boundary = capacity.configured(authority)
+        if boundary is not None:
+            demand = Demand(
+                c.check_ref,
+                f.owner.account,
+                Schedule(w.deadline, timedelta(), timedelta(), timedelta()),
+                0,
+                0,
+                0,
+            )
+            grant = await capacity.reserve(db, boundary, demand, worker, until, skip_locked=True)
+            if grant is Admission.TOO_LARGE:
+                raise WorkError("incompatible_capacity")
+            if isinstance(grant, Admission):
+                return None
+            permit = grant
         c.generation += 1
         c.worker_ref = worker
-        c.lease_until = min(w.deadline, epoch.ends_at, f.valid_until, at + lease)
+        c.lease_until = until
         c.state = "HELD"
-        token = Claim(f, w.watch_ref, w.revision, c.check_ref, c.generation, worker, c.lease_until)
+        token = Claim(
+            f, w.watch_ref, w.revision, c.check_ref, c.generation, worker, c.lease_until, permit
+        )
         return token, started + (token.until - at).total_seconds()
 
 
@@ -226,6 +249,16 @@ async def held(
     db: AsyncSession, authority: Authority, claim: Claim, *, closing: bool = False
 ) -> tuple[Epoch, Watch, Check]:
     f = claim.fence
+    permit = claim.permit
+    if capacity.configured(authority) != (permit.boundary if permit else None):
+        raise WorkError("lost_claim")
+    if permit is not None and (
+        permit.worker != claim.worker
+        or permit.attempt != claim.check
+        or permit.owner != f.owner.account
+        or permit.until != claim.until
+    ):
+        raise WorkError("lost_claim")
     epoch = await guard(db, f)
     await lock_owner(db, f.owner)
     w = await root(db, f.owner, claim.watch)
@@ -256,6 +289,8 @@ async def renew(
         epoch, w, c = await held(db, authority, claim)
         at = await authorized(db, authority, claim.fence, epoch)
         end = min(at + lease, w.deadline, epoch.ends_at, claim.fence.valid_until)
+        if claim.permit is not None:
+            raise WorkError("invalid_renewal")
         if at >= claim.until or end <= claim.until:
             raise WorkError("invalid_renewal")
         c.lease_until = end
@@ -325,6 +360,8 @@ async def finish(
         proof: bool | Final = "EXPIRED"
         if await authorized(db, authority, f, epoch) < w.deadline:
             proof = await protection.verify(db, claim, observation)
+        if claim.permit is not None and not await capacity.current(db, claim.permit):
+            raise WorkError("lost_claim")
         at = await authorized(db, authority, f, epoch)
         if at >= w.deadline:
             w.state = "EXPIRED"
@@ -449,10 +486,16 @@ class Worker:
 
     @classmethod
     async def start(
-        cls, factory: async_sessionmaker[AsyncSession], authority: Authority, f: Fence
+        cls,
+        factory: async_sessionmaker[AsyncSession],
+        authority: Authority,
+        f: Fence,
     ) -> Worker:
         async with factory.begin() as db:
             await preflight(db, authority, f)
+            boundary = capacity.configured(authority)
+            if boundary is not None:
+                await capacity.preflight(db, boundary)
         return cls(factory, authority, f, uuid7())
 
     async def run_once(
@@ -463,17 +506,28 @@ class Worker:
             return None
         held, deadline = acquired
         clock = asyncio.get_running_loop().time
-        if clock() >= deadline:
-            raise WorkError("expired_claim")
-        timer = asyncio.timeout_at(deadline)
+        # Expiration removes progress rights, not physical occupancy. A
+        # native observation that returned (even late) has actually stopped.
+        # An interrupted observation without that evidence remains held.
+        observed = False
+        started = False
         try:
-            async with timer:
-                result = await verifier.observe(held)
-        except TimeoutError as error:
-            if not timer.expired():
-                raise
-            raise WorkError("expired_claim") from error
-        # Even a verifier that suppressed cancellation cannot advance T3.
-        if timer.expired() or clock() >= deadline:
-            raise WorkError("expired_claim")
-        return await finish(self.factory, self.authority, held, result, verifier, bus=bus)
+            if clock() >= deadline:
+                raise WorkError("expired_claim")
+            timer = asyncio.timeout_at(deadline)
+            try:
+                async with timer:
+                    started = True
+                    result = await verifier.observe(held)
+                    observed = True
+            except TimeoutError as error:
+                if not timer.expired():
+                    raise
+                raise WorkError("expired_claim") from error
+            if timer.expired() or clock() >= deadline:
+                raise WorkError("expired_claim")
+            return await finish(self.factory, self.authority, held, result, verifier, bus=bus)
+        finally:
+            if held.permit is not None and (observed or not started):
+                async with self.factory.begin() as db:
+                    await capacity.release(db, held.permit, confirmed=True)

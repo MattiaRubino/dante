@@ -1,0 +1,274 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.execution_pool",
+    "type": "table",
+    "schema": "dante",
+    "name": "execution_pool",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Operator limits shared by all workers serving one physical resource boundary.",
+  "classification": {
+    "persistence_role": "execution_pool",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/21-capacita.md",
+      "docs/architecture/ai/43-low-level-design/16-ripresa.md"
+    ],
+    "domain_concepts": [
+      "Authority",
+      "Evidence",
+      "Provenance"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-EXECUTION-CAPACITY",
+    "alembic_revision": "20270104_244",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.capacity",
+      "symbol": "ExecutionPoolRow"
+    },
+    "runtime_acl_stage": "AI-EXECUTION-CAPACITY"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "scope",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable identity shared by every process consuming the same pool.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      },
+      {
+        "name": "revision",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Operator policy revision. Drain before replacement.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      },
+      {
+        "name": "sequence",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Serialization counter for the next physical admission.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      },
+      {
+        "name": "connections",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Total simultaneous connection allowance.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      },
+      {
+        "name": "controls",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Connections dedicated exclusively to control work.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      },
+      {
+        "name": "occupied_elsewhere",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Capacity already reserved outside this dispatcher.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      },
+      {
+        "name": "in_flight",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Maximum ordinary parents at once.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      },
+      {
+        "name": "per_owner",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Ordinary parents per owner.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      },
+      {
+        "name": "sequence_tokens",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Maximum tokens for one sequence.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      },
+      {
+        "name": "total_tokens",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Combined token ceiling.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      },
+      {
+        "name": "memory",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Concurrent memory ceiling in the agreed pool unit.",
+        "semantic_type": null,
+        "value_contract": "Operator limits shared by all workers serving one physical resource boundary."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_execution_pool",
+      "columns": [
+        "scope"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_execution_pool_state",
+        "expression_contract": "revision > 0 AND sequence >= 0 AND controls > 0 AND occupied_elsewhere >= 0 AND connections >= controls AND connections - controls >= occupied_elsewhere AND in_flight > 0 AND per_owner > 0 AND sequence_tokens > 0 AND total_tokens >= sequence_tokens AND memory >= 0",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_execution_pool",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "scope"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Operator limits shared by all workers serving one physical resource boundary.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Operator limits shared by all workers serving one physical resource boundary.",
+    "chronology": "Drain workers before installing the next revision.",
+    "immutability_policy": "Runtime may advance the serialization counter only."
+  },
+  "lifecycle": {
+    "retention": "Keep the limit while any slot is occupied.",
+    "redaction": "No message content, personal characteristics, model input or credential.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Missing profile denies entry."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "sequence"
+        ],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Verify competing admissions, limited runtime grants, expiry, recovery, isolation, rollback and protected controls."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_execution_capacity.py"
+    ],
+    "staged_evidence": []
+  }
+}

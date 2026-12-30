@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .authority import Fence, Owner, WorkError
 from .availability import Calendar, Policy, Profile
+from .capacity import Boundary
 from .queue import PublicationBus
 from .suggestions import Suggestions
 from .worker import Worker
@@ -27,6 +28,7 @@ class WatchRuntime:
     suggestions: Suggestions | None = None
     interests: Suggestions | None = None
     publications: PublicationBus | None = None
+    execution_boundary: Boundary | None = None
     _ready: set[Fence] = field(default_factory=set, init=False)
 
     async def source_changed(

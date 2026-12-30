@@ -602,7 +602,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve shared budget recovery decisions"):
+    with pytest.raises(RuntimeError, match="Preserve physical execution permits"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
@@ -631,6 +631,8 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20261231_240", "Preserve verified observation cursors"),
         ("20270101_241", "Preserve recording origin checks"),
         ("20270102_242", "Preserve plan watch receipts"),
+        ("20270103_243", "Preserve shared budget recovery decisions"),
+        ("20270104_244", "Preserve physical execution permits"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(
@@ -1882,3 +1884,39 @@ def test_charge_quarantine_upgrade_preserves_prior_exposure(
         assert conn.execute("SELECT isolated FROM dante.chat_budget_control").fetchone() == (False,)
         with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
             conn.execute("UPDATE dante.chat_budget_control SET isolated=false")
+
+
+def test_execution_capacity_upgrade_preserves_isolation_without_provisioning_slots(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    db = provisioned_database
+    command.upgrade(alembic_config, "20270103_243")
+    kwargs = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    scope = uuid7()
+    with psycopg.connect(**kwargs) as conn:
+        conn.execute(
+            "UPDATE dante.chat_budget_control SET generation=1, isolated=true, recovery_ref=%s",
+            (scope,),
+        )
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**kwargs) as conn:
+        assert conn.execute(
+            "SELECT generation, isolated, recovery_ref FROM dante.chat_budget_control"
+        ).fetchall() == [(1, True, scope)]
+        assert not conn.execute("SELECT 1 FROM dante.execution_pool").fetchall()
+        assert not conn.execute("SELECT 1 FROM dante.execution_slot").fetchall()
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(
+                "INSERT INTO dante.execution_pool VALUES (%s,1,0,2,2,1,1,1,4,8,1)", (scope,)
+            )
+        conn.execute("INSERT INTO dante.execution_pool VALUES (%s,1,0,2,1,0,1,1,4,8,1)", (scope,))
+        conn.execute("SET LOCAL ROLE dante_runtime")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+            conn.execute("UPDATE dante.execution_pool SET controls=2")
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(
+                """INSERT INTO dante.execution_slot
+                VALUES (%s,%s,%s,%s,%s,1,true,0,1,0,now(),now()+interval '1 minute')""",
+                (scope, uuid7(), uuid7(), uuid7(), uuid7()),
+            )
