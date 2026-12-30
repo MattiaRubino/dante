@@ -53,6 +53,7 @@ from .admission import (
     ChatApproval,
     Coordinated,
     DirectPreference,
+    Pair,
     PeriodRevision,
     SeriesName,
     SeriesPair,
@@ -412,12 +413,13 @@ async def _verify_proposal(
     approval: ChatApproval | DirectPreference | SeriesPreference,
     command: MemoryChange,
     now: datetime,
-    session: UUID,
+    ctx: DanteContext,
     *,
     part: Intake | None = None,
     group: Coordinated | None = None,
 ) -> None:
     """Rebuild the approved patch from the current source, never from assistant output."""
+    session = ctx.principal.auth_session_ref
     account, person = owner.account_ref, owner.self_person_ref
     if command.scheduled_for and command.scheduled_for.astimezone(UTC) <= now.astimezone(UTC):
         raise MemoryConflictError
@@ -641,15 +643,24 @@ async def _verify_proposal(
             source = proof.for_owner(source)
         except ValueError as exc:
             raise MemoryConflictError from exc
-    if (
+    linked = pair if isinstance(pair, Pair) and pair.shared_activity else None
+    if linked and (not isinstance(approval, DirectPreference) or proof or not linked.graph(turn)):
+        raise MemoryConflictError
+    if linked or (
         isinstance(approval, DirectPreference)
         and not proof
         and not pair
         and (content == original.question or (joint is not None and joint.preference.relative))
     ):
         relative = referenced_choice(source.text, source=source)
+        if linked and not relative:
+            raise MemoryConflictError
         if relative:
-            resolved = await previous_preference(db, owner, source, original.parent_ref)
+            resolved = (
+                await targets.on_day(db, ctx, linked.request.title, linked.request.day)
+                if linked
+                else await previous_preference(db, owner, source, original.parent_ref)
+            )
             if not resolved:
                 raise MemoryConflictError
             key = (
@@ -1353,7 +1364,7 @@ async def _check_change(
             proposal,
             command,
             now,
-            ctx.principal.auth_session_ref,
+            ctx,
             part=part,
             group=group,
         )

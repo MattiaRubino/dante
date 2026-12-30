@@ -108,7 +108,9 @@ def calendar_projection(agenda: list[str], day: date) -> Calendar | None:
     return Calendar(calendar, request)
 
 
-def graph(turn: Intake, directives: tuple[Directive, ...]) -> ClauseGraph | None:
+def graph(
+    turn: Intake, directives: tuple[Directive, ...], *, shared_activity: bool = False
+) -> ClauseGraph | None:
     """Bind every source segment to the admitted directives, including separators."""
     if not directives or not direct_source(turn):
         return None
@@ -139,6 +141,11 @@ def graph(turn: Intake, directives: tuple[Directive, ...]) -> ClauseGraph | None
         if group:
             links.append(Link(group[-1].ref, part.ref, Relation.TOGETHER))
         group.append(part)
+    if shared_activity:
+        if len(parts) != 2 or [p.goal for p in parts] != ["propose", "preference"]:
+            return None
+        # The dependency is on identifying the subject, never on adopting the move.
+        links.append(Link(parts[0].ref, parts[1].ref, Relation.REQUIRES))
     plan = ClauseGraph(turn, tuple(parts), tuple(links))
     atomic = frozenset(frozenset(p.ref for p in group) for group in groups.values())
     if len(atomic) != 2 or frozenset(map(frozenset, plan.ordered(atomic=atomic))) != atomic:

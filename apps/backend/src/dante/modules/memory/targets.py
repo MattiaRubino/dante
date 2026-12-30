@@ -1,7 +1,7 @@
 """Owner-scoped identity and inventory for personal preferences."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import (
@@ -22,6 +22,8 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased, load_only
 
+from dante.context.contracts import DanteContext
+from dante.modules.temporal import activity_window
 from dante.platform.database.mappings.activity import ActivityIntentionRow as Activity
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
@@ -171,6 +173,16 @@ async def planning_subjects(
         i: (UUID(ref) if ref is not None else None, bool(banned))
         for i, ref, banned in await db.execute(statement)
     }
+
+
+async def on_day(db: AsyncSession, ctx: DanteContext, title: str, day: date) -> Activity | None:
+    """Bind the same native identity as the move, independently of slot availability."""
+    rows = await activity_window.window(db, ctx, day)
+    matches = activity_window.matching(rows, title)
+    if len(matches) != 1 or not (ref := getattr(matches[0], "activity_ref", None)):
+        return None
+    target = await referenced(db, ctx.self_person_ref, (ref, None))
+    return target if isinstance(target, Activity) else None
 
 
 async def activities(db: AsyncSession, person: UUID, title: str) -> list[Activity]:

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.preference_language import indirect_subject
+from dante.modules.intelligence.application.timeline_intent import Request
 from dante.modules.intelligence.application.turn_graph import Intake, Mode
 from dante.modules.memory import bands, declarations, period_choices
 from dante.modules.memory import targets as subjects
@@ -66,6 +67,11 @@ from .contracts import ChatSend
 from .origin import CommandBasis, Operation
 from .preference_reason import Proof as PreferenceProof
 from .series_reason import Proof as SlotProof
+
+_UNIQUE_ACTIVITY = (
+    "Non trovo una sola attività con questo titolo. Indica il titolo esatto. Non ho modificato nulla.",
+    "I need a unique activity title. Nothing changed.",
+)
 
 _CONTROL = {
     "disattiva la memoria": "pause",
@@ -172,6 +178,12 @@ def requested_operation(q: ChatSend, parent: Turn | None) -> Operation | None:
     return None
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class SharedActivity:
+    move: Request
+    preview_target: UUID | None
+
+
 async def preference(
     db: AsyncSession,
     ctx: DanteContext,
@@ -181,6 +193,8 @@ async def preference(
     owner: Owner,
     basis: CommandBasis,
     intake: Intake,
+    *,
+    shared: SharedActivity | None = None,
 ) -> Reply | None:
     it = q.language == "it"
 
@@ -225,7 +239,9 @@ async def preference(
             return say("Non ho effettuato modifiche.", "No changes made.")
         return Reply("\n\n".join(labels), declaration=commands[0], additional=tuple(commands[1:]))
 
-    return await _single_preference(db, ctx, q, parent, now, owner, basis, intake, in_group=False)
+    return await _single_preference(
+        db, ctx, q, parent, now, owner, basis, intake, in_group=False, shared=shared
+    )
 
 
 async def _single_preference(
@@ -239,6 +255,7 @@ async def _single_preference(
     intake: Intake,
     *,
     in_group: bool,
+    shared: SharedActivity | None = None,
 ) -> Reply | None:
     text = normalized(q.question)
     it = q.language == "it"
@@ -585,7 +602,27 @@ async def _single_preference(
     live = None
     named = series_name(title) if title else None
     explicit_activity = activity_name(title) if title else None
-    if relative:
+    if shared:
+        if (
+            not relative
+            or not referenced_choice(q.question, source=intake)
+            or basis.operation is not Operation.PREFERENCE
+            or q.parent != q.head
+        ):
+            raise MemoryConflictError
+        if shared.preview_target:
+            # The calendar already proved a single match. The owner repeats
+            # that proof under lock before publishing any field.
+            linked = await subjects.referenced(db, actor, (shared.preview_target, None))
+            if not linked or isinstance(linked, subjects.Series):
+                raise MemoryConflictError
+            selected = linked
+        else:
+            # The slot may be busy even though the subject is unambiguous.
+            selected = await subjects.on_day(db, ctx, shared.move.title, shared.move.day)
+        if not selected:
+            return say(*_UNIQUE_ACTIVITY)
+    elif relative:
         if (
             not parent
             or parent.turn_ref != q.parent
@@ -614,10 +651,7 @@ async def _single_preference(
         title = explicit_activity or title
         matches = await subjects.activities(db, actor, title)
         if len(matches) != 1:
-            return say(
-                "Non trovo una sola attività con questo titolo. Indica il titolo esatto. Non ho modificato nulla.",
-                "I need a unique activity title. Nothing changed.",
-            )
+            return say(*_UNIQUE_ACTIVITY)
         selected = matches[0]
         if (
             choice

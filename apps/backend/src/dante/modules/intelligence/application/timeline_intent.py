@@ -30,6 +30,7 @@ class Request:
 _DAY = r"(?:oggi|domani|dopodomani|today|tomorrow|\d{4}-\d\d-\d\d)"
 _CLOCK = r"(?:[01]?[0-9]|2[0-3])(?:[:.][0-5][0-9])?"
 _DURATION = forms.AMOUNT
+_MOVE_VERBS = ("sposta", "spostare", "move", "reschedule")
 _COMMAND = re.compile(
     r"^(?:(?:per favore|please|puoi|potresti|can you|could you) )?"
     r"(?:(simula|simulate|anteprima|preview) (?:di )?)?"
@@ -59,6 +60,22 @@ _QUALIFIER = re.compile(
     r"|(?:e|poi|and|then|also) (?:anche |poi |also |then )?(?:invia|manda|crea|sposta|cancella|elimina|inserisci|aggiungi|modifica|dimentica|avvisami|ricordami|controlla|send|create|move|reschedule|delete|add|forget|notify|check|remind|schedule))\b",
     re.I,
 )
+
+
+_CALENDAR_POINTER = re.compile(
+    r"(?:(?:(?:quest[oa]|(?:la |il )?(?:stess[ao]|precedente)) |(?:quell|l)['\u2019](?:precedente )?)"
+    r"(?:evento|appuntamento|occorrenza)|"
+    r"(?:l['\u2019])?(?:evento|appuntamento|occorrenza) (?:precedente|di prima)|"
+    r"(?:this|that|the same|the previous) (?:appointment|event|occurrence))",
+    re.I,
+)
+
+
+def calendar_pointer(title: str) -> bool:
+    """An unbound pointer cannot identify an existing calendar object by name."""
+    return forms.indirect_subject(title) or bool(
+        _CALENDAR_POINTER.fullmatch(" ".join(title.split()))
+    )
 
 
 def qualified(text: str) -> bool:
@@ -143,11 +160,21 @@ def coordinate_prefix(text: str) -> bool:
     return False
 
 
-def incomplete(text: str) -> bool:
+def incomplete(text: str, *, clock_hint: bool = False) -> bool:
     """Recognize direct scheduling instructions even when a parameter is missing."""
     line = " ".join(text.replace("\u2019", "'").split())
-    command, day, _ = _command(line)
-    return bool(command and (command[3] or day or _DATE.search(line.rstrip(".?"))))
+    command, day, clock = _command(line)
+    if not command:
+        return False
+    if command[3] or day or _DATE.search(line.rstrip(".?")):
+        return True
+    # A clock can justify asking for the missing day, never a partition
+    # or an implicit date. Keep the stricter default for native consumers.
+    return bool(
+        clock_hint
+        and command[2].casefold() in _MOVE_VERBS
+        and (clock or _RESIDUAL_CLOCK.search(command.string, command.end()))
+    )
 
 
 _PROTECTION = re.compile(
@@ -192,7 +219,7 @@ def parse(text: str, today: date) -> Request | None:
     if not cmd:
         return None
     preview, verb, noun = (x.casefold() if x else "" for x in cmd.groups())
-    move = verb in ("sposta", "spostare", "move", "reschedule")
+    move = verb in _MOVE_VERBS
     event = noun in ("evento", "event", "appuntamento", "appointment", "meeting")
     if (move and event) or (not move and not noun):
         return None
@@ -257,7 +284,12 @@ def parse(text: str, today: date) -> Request | None:
         title = title[1:-1].strip()
         if any(c in title for c in ('"', "«", "»")):
             return None
-    elif qualified(title) or _RESIDUAL_CLOCK.search(title) or forms.unresolved_length(title):
+    elif (
+        (move and title == tail and calendar_pointer(title))
+        or qualified(title)
+        or _RESIDUAL_CLOCK.search(title)
+        or forms.unresolved_length(title)
+    ):
         return None
     if (
         not title
@@ -306,9 +338,12 @@ def _whole_subject(line: str, title: str) -> bool:
         return False
     start, end = matches[0].span()
     prefix, suffix = line[:start], line[end:]
-    if prefix.endswith(('"', "«")) and suffix.startswith(('"', "»")):
+    delimited = prefix.endswith(('"', "«")) and suffix.startswith(('"', "»"))
+    if delimited:
         prefix, suffix = prefix[:-1], suffix[1:]
     marker = _NAMING.search(line)
+    if not delimited and not marker and calendar_pointer(title):
+        return False
     if marker and (marker.end() > len(prefix) or prefix[marker.end() :].strip()):
         return False
     if not marker:

@@ -3515,6 +3515,9 @@ def test_time_allocation_keeps_source_roles_and_scope(language: str, target_kind
             f"{period}, {core}",
             f"{core}, {period}",
             f"{predicate} {value} {period} {connector} {title}",
+            f"{'Per' if it else 'For'} {title}, {predicate} {value} {period}",
+            f"{'Per' if it else 'For'} {title} {period} {predicate} {value}",
+            f"{period}, {'per' if it else 'for'} {title} {predicate} {value}",
         ):
             for prefix, suffix, current, extra in (
                 ("", "", value, ""),
@@ -3576,6 +3579,10 @@ def test_time_allocation_keeps_source_roles_and_scope(language: str, target_kind
         "For Wood and forget my name I prefer mornings",
         "For Wood I sometimes prefer mornings",
         "I prefer to spend 3 m on Wood",
+        "For Wood, I prefer to set aside 40 minutes for Maps",
+        "Per Rame, preferisco dedicare venti minuti a Legno",
+        "Per Musica preferisco dedicare la sera",
+        "For Glass I prefer to spend 45 minutes, unless I am busy",
         "I prefer to spend 33 minutes on Wood if I can",
         "Preferisco dedicare 30 minuti a Vetro e cancella Musica",
         "I prefer to spend 35 minutes on Wood, but only on Fridays",

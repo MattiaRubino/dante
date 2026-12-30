@@ -24,10 +24,10 @@ from dante.modules.intelligence.application.turn_policy import instance_request
 from dante.modules.intelligence.application.week_intent import looks_like
 from dante.modules.temporal import application as temporal
 from dante.modules.temporal import authoring, personal_plan
+from dante.modules.temporal.activity_window import matching
 from dante.platform.database.mappings.chat import ChatTurnRow
 from dante.platform.http.problem import ProblemError
 from dante.platform.time import resolve_local_time
-from dante.platform.titles import title_key
 
 from . import changes as group
 from . import course_types, move_receipt, occurrence_move, origin, series_windows, week
@@ -297,11 +297,7 @@ async def propose(
     title = req.title
     duration = req.duration
     if req.operation == "move":
-        matches = [
-            row
-            for row in rows
-            if hasattr(row, "activity_ref") and title_key(row.title) == title_key(title)
-        ]
+        matches = matching(rows, title)
         if not matches:
             raise RefusalError(
                 "Non trovo questa attività nel giorno indicato. Verifica titolo e data.",

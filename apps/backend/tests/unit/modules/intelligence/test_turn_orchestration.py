@@ -1384,3 +1384,200 @@ def test_unresolved_personal_language_stays_local_without_authority(
     assert not restricted(make("Mi serve un libro", "it"))
     assert not restricted(make("I need a recipe", "en"))
     assert not restricted(make("I work better with a sketch", "en"))
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_calendar_reference_is_never_an_implicit_lookup_key(language: str) -> None:
+    from dante.modules.intelligence.application.change_intent import changes
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.intelligence.application.timeline_intent import extraction
+    from dante.modules.intelligence.application.turn_policy import instance_request
+
+    it = language == "it"
+    day = NOW.date()
+    move = "Sposta {} domani alle 14" if it else "Move {} tomorrow at 14"
+    instance = "Sposta solo {} del 2090-03-07 alle 14" if it else "Move only {} on 2090-03-07 at 14"
+    spoken = (
+        "Mi sposti solo {} del 2090-03-07 alle 14?"
+        if it
+        else "Would you move just {} on 2090-03-07 to 14?"
+    )
+    names = (
+        (
+            "quella",
+            "questa attività",
+            "la stessa attività",
+            "la precedente",
+            "quella di prima",
+            "questo evento",
+            "quell'appuntamento",
+            "la stessa occorrenza",
+        )
+        if it
+        else (
+            "it",
+            "this activity",
+            "the same activity",
+            "the previous one",
+            "that one",
+            "this event",
+            "that appointment",
+            "the same occurrence",
+        )
+    )
+    for name in names:
+        text = move.format(name)
+        assert not parse(text, day), text
+        assert not changes(text, day), text
+        assert home_plan(make(text, language), lambda *_: None, quoted=False).route != "propose"
+        assert not instance_request(make(instance.format(name), language))
+        assert not build(make(spoken.format(name), language))
+        frame = extraction(text, day)
+        if frame:
+            import json
+
+            assert not frame.resolve(json.dumps({"operation": "move", "title": name}))
+        explicit = parse(move.format("«" + name + "»"), day)
+        assert explicit
+        assert explicit.title == name
+    literal = "La stessa strada" if it else "This Is It"
+    request = parse(move.format(literal), day)
+    assert request
+    assert request.title == literal
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_home_route_applies_one_gate_to_structured_requests_and_titles(language: str) -> None:
+    from functools import partial
+
+    from dante.modules.intelligence.application.interpretation_routes import home_route
+
+    it = language == "it"
+    subject = make(
+        "Per Legno preferisco dedicare venti minuti"
+        if it
+        else "For Wood I prefer to spend twenty minutes",
+        language,
+    )
+    move = make(
+        "Mi sposti solo Trama del 2090-03-07 alle 14?"
+        if it
+        else "Would you move just Weave on 2090-03-07 to 14?",
+        language,
+    )
+    availability = make(
+        "Domani mi puoi trovare 45 minuti liberi dalle 15 alle 18?"
+        if it
+        else "Tomorrow would you find me 45 free minutes from 3 pm to 6 pm?",
+        language,
+    )
+    title = make(
+        "Mi aggiungi un evento chiamato Trama domani alle 14 per 30 minuti?"
+        if it
+        else "Can you add an event named Weave tomorrow at 14 for 30 minutes?",
+        language,
+    )
+    for current, attached, writing, local, excluded in product((False, True), repeat=5):
+        allowed = current and not (attached or writing or local)
+
+        select = partial(
+            home_route,
+            current=current,
+            contextual=attached,
+            writing=writing,
+            agenda_only=local,
+            memory_excluded=excluded,
+            personal_hint=lambda _: False,
+            native_personal=lambda: False,
+        )
+
+        for source in (subject, move, availability):
+            decision = select(source, "dialogue")
+            expected = (
+                "clarify"
+                if not allowed
+                else "silent"
+                if excluded and source is subject
+                else "interpret"
+            )
+            assert decision.route == expected
+            assert bool(decision.projection) == (expected == "interpret")
+            assert not decision.allow_title
+            for native in ("read", "simulate", "mixed", "discussion", "silent", "personal"):
+                protected = select(source, native)
+                assert protected.route == native
+                assert not protected.projection
+                assert not protected.allow_title
+        for separator in (". ", " e " if it else " and "):
+            undated = make(
+                ("Alle 16, sposta Cera" if it else "At 16, reschedule Wax")
+                + separator
+                + (
+                    "ricorda che per questa attività preferisco 35 minuti"
+                    if it
+                    else "remember that for this activity I prefer 35 minutes"
+                ),
+                language,
+            )
+            gap = select(undated, "dialogue")
+            assert gap.route == "clarify"
+            assert not gap.projection
+            assert not gap.allow_title
+            assert gap.local_schedule_gap == allowed
+        assert select(title, "dialogue").allow_title == allowed
+        assert select(subject, "propose").route == "propose"
+        assert select(move, "propose").route == ("interpret" if allowed else "propose")
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_shared_activity_requires_one_preceding_explicit_move(language: str) -> None:
+    from dante.modules.memory.admission import Pair, mixed_turn
+
+    it = language == "it"
+    move = "Domani alle 16, sposta Rame e argilla" if it else "Tomorrow at 16, move Copper and clay"
+    other = "Sposta Tela domani alle 15" if it else "Move Canvas tomorrow at 15"
+    pointer = "la stessa attività" if it else "the same activity"
+    linked = (
+        f"Ricordati che per {pointer} preferisco riservare venti minuti la sera"
+        if it
+        else f"Remember that for {pointer} I prefer to spend twenty minutes in the evening"
+    )
+    for connector in (". ", "; ", ", e poi " if it else ", and then "):
+        text = move + connector + linked
+        source = make(text, language)
+        pair = mixed_turn(text, source.accepted, source.zone)
+        assert isinstance(pair, Pair)
+        assert pair.shared_activity
+        graph = pair.graph(source)
+        assert graph
+        first, second = graph.parts
+        assert graph.links == (Link(first.ref, second.ref, Relation.REQUIRES),)
+        assert graph.affected(frozenset({first.ref})) == frozenset({first.ref, second.ref})
+        assert graph.affected(frozenset({second.ref})) == frozenset({second.ref})
+        assert not pair.graph(make(text, language, external=True))
+        assert not pair.graph(make(text.replace("16", "14"), language))
+        assert not pair.graph(make(text + (" se libero" if it else " if free"), language))
+        for name in ("Studio 3D", "Beta (A)", "Q7 + R4"):
+            for reference in (
+                ("questa attività", "quell\u2019attività")
+                if it
+                else ("this activity", "that activity")
+            ):
+                variant = text.replace("Rame e argilla" if it else "Copper and clay", name).replace(
+                    pointer, reference
+                )
+                result = mixed_turn(variant, source.accepted, source.zone)
+                assert isinstance(result, Pair), variant
+                assert result.request.title == name
+                assert result.graph(make(variant, language))
+
+        for invalid in (
+            linked + connector + move,
+            other + connector + text,
+            text.replace("Ricordati che " if it else "Remember that ", ""),
+            text.replace(pointer, "quella" if it else "it"),
+            text.replace(pointer, "quella serie" if it else "that series"),
+            "«" + text + "»",
+            text + (" se possibile" if it else " if possible"),
+        ):
+            assert not mixed_turn(invalid, source.accepted, source.zone), invalid

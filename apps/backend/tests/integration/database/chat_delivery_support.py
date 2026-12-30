@@ -40,6 +40,8 @@ STRUCTURED_PROBES = (
     "natural-preference-en",
     "natural-allocation",
     "natural-allocation-en",
+    "natural-topic",
+    "natural-topic-en",
     "natural-inner",
     "natural-inner-en",
     "natural-fronted",

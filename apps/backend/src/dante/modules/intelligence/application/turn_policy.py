@@ -785,7 +785,7 @@ def instance_request(turn: Intake) -> InstanceRequest | None:
         match["target"],
         re.I,
     )
-    if not name or timeline_intent.qualified(name[1]):
+    if not name or timeline_intent.qualified(name[1]) or timeline_intent.calendar_pointer(name[1]):
         return None
     today = turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
     token = name[2].lower()

@@ -23,21 +23,30 @@ _NATIVE = re.compile(
 _TITLE = r"[\w][\w '\u2019+&/()-]{0,159}?"
 # Predicate and complement must agree. Neither a bare amount nor a
 # preposition in an arbitrary title can open a personal claim.
+_ALLOCATION_VERBS = (
+    (rf"{forms.PREFER_IT} (?:dedicare|riservare|destinare)", "a"),
+    (rf"{forms.PREFER_EN} (?:to spend|spending)", "on"),
+    (
+        rf"{forms.PREFER_EN} (?:to (?:devote|allocate|dedicate)|devoting|allocating|dedicating)",
+        "to",
+    ),
+    (rf"{forms.PREFER_EN} (?:to (?:set aside|reserve)|setting aside|reserving)", "for"),
+)
 _ALLOCATION = tuple(
     re.compile(
         rf"(?P<attitude>{predicate}) (?P<duration>{_AMOUNT})(?: (?P<period>{_PERIOD}))? {link} "
         rf"(?P<target>{_TITLE})(?=,|$| (?:{_PERIOD})(?:,| |$))",
         re.I,
     )
-    for predicate, link in (
-        (rf"{forms.PREFER_IT} (?:dedicare|riservare|destinare)", "a"),
-        (rf"{forms.PREFER_EN} (?:to spend|spending)", "on"),
-        (
-            rf"{forms.PREFER_EN} (?:to (?:devote|allocate|dedicate)|devoting|allocating|dedicating)",
-            "to",
-        ),
-        (rf"{forms.PREFER_EN} (?:to (?:set aside|reserve)|setting aside|reserving)", "for"),
-    )
+    for predicate, link in _ALLOCATION_VERBS
+)
+# A preposed topic already fills the target. Require a complete amount
+# after the same allocation predicate, never a second implicit destination.
+_TOPIC_ALLOCATION = re.compile(
+    r"(?P<attitude>"
+    + "|".join(verb for verb, _ in _ALLOCATION_VERBS)
+    + rf") (?P<duration>{_AMOUNT})(?=$|[, ])",
+    re.I,
 )
 _VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD}|[0-9]+)\b", re.I)
 _RESIDUE = re.compile(
@@ -235,6 +244,8 @@ def _scan(
     previous = ""
     while pos < len(text):
         m = _CONTRACTED_POINTER.match(text, pos) if allow_reference else None
+        if not m and "target" in fields and "attitude" not in fields:
+            m = _TOPIC_ALLOCATION.match(text, pos)
         if not m:
             m = _constituent(text, pos, previous)
         if not m or not m.lastgroup:

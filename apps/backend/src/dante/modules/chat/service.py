@@ -23,13 +23,8 @@ from dante.modules.intelligence.application.change_intent import incomplete_chan
 from dante.modules.intelligence.application.dialogue import Answer
 from dante.modules.intelligence.application.dispatch import Resolution
 from dante.modules.intelligence.application.interpretation import ProposalError
-from dante.modules.intelligence.application.interpretation_profiles import CalendarProfile, Profile
-from dante.modules.intelligence.application.interpretation_routes import (
-    build as project_interpretation,
-)
-from dante.modules.intelligence.application.interpretation_routes import (
-    restricted,
-)
+from dante.modules.intelligence.application.interpretation_profiles import CalendarProfile
+from dante.modules.intelligence.application.interpretation_routes import home_route
 from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.timeline_intent import extraction, incomplete
 from dante.modules.intelligence.application.turn_graph import direct_metadata
@@ -582,7 +577,10 @@ async def admit(
                     if series or q.presentation_ref
                     else mixed_turn(q.question, now, view.effective_zone_id)
                 )
-                if isinstance(pair, Coordinated) and not pair.graph(intake):
+                if (
+                    isinstance(pair, Coordinated)
+                    or (isinstance(pair, Pair) and pair.shared_activity)
+                ) and not pair.graph(intake):
                     pair = None
                     route = "clarify"
                     personal_request = summary = course = fact = reading = None
@@ -590,40 +588,23 @@ async def admit(
                     route = "mixed"
                     personal_request = summary = course = fact = reading = None
     candidate_view = None
-    if (
-        # A generic move parser can absorb "just" into a title. Keep a
-        # complete native occurrence first (excluded by project_interpretation).
-        route in {"dialogue", "move", "availability", "clarify", "propose"}
-        and intake
-        and not writing
-        and q.parent == q.head
-        and not (q.source or q.quote or q.excerpt or q.presentation_ref)
-        and agenda_only is None
-        and (candidate_view := project_interpretation(intake))
-        and (route != "propose" or candidate_view.profile is Profile.MOVE)
-    ):
-        route = (
-            "silent"
-            if exclude_from_memory and candidate_view.profile is Profile.MEMORY
-            else "interpret"
+    allow_title = False
+    if intake:
+        disposition = home_route(
+            intake,
+            route,
+            current=q.parent == q.head,
+            contextual=bool(q.source or q.quote or q.excerpt or q.presentation_ref),
+            writing=writing,
+            agenda_only=agenda_only is not None,
+            memory_excluded=exclude_from_memory,
+            personal_hint=personal.requires_local_handling,
+            native_personal=lambda: preferences.requested_operation(q, None) is not None,
         )
-    elif (
-        route == "dialogue"
-        and intake
-        and (restricted(intake) or personal.requires_local_handling(intake))
-        # Edits and replies still protect the current question. Their source
-        # can neither complete a request nor authorize a local write.
-        and (q.source or q.quote or q.excerpt or preferences.requested_operation(q, None) is None)
-    ):
-        # A privacy fence must not erase the existing parameter guidance
-        # for a direct, incomplete scheduling command. Keep extraction off.
-        local_schedule_gap = (
-            q.parent == q.head
-            and not (q.source or q.quote or q.excerpt or q.presentation_ref)
-            and len(intake.segments) == 1
-            and incomplete(q.question)
-        )
-        route = "clarify"
+        route = disposition.route
+        candidate_view = disposition.projection
+        local_schedule_gap = disposition.local_schedule_gap
+        allow_title = disposition.allow_title
     if (
         view
         and existing
@@ -1419,6 +1400,19 @@ async def admit(
                         locale=q.language,
                         external=bool(q.source or q.quote or q.excerpt),
                     )
+                    linked_preview = None
+                    shared = None
+                    if isinstance(pair, Pair) and pair.shared_activity:
+                        linked_preview = await _agenda_preview(
+                            db, view, q, parent, now, c, turn, pair, idle
+                        )
+                        move = linked_preview.ticket
+                        preview_target = None
+                        if move is not None:
+                            if not isinstance(move, actions.Ticket) or not move.source:
+                                raise problem("conflict")
+                            preview_target = move.source.activity
+                        shared = preferences.SharedActivity(pair.request, preview_target)
                     reply = await preference(
                         db,
                         view,
@@ -1428,13 +1422,16 @@ async def admit(
                         owner,
                         basis,
                         claim_source,
+                        shared=shared,
                     )
                 except MemoryConflictError as exc:
                     raise problem("conflict") from exc
                 if pair:
                     if not reply:
                         raise problem("conflict")
-                    preview = await _agenda_preview(db, view, q, parent, now, c, turn, pair, idle)
+                    preview = linked_preview or await _agenda_preview(
+                        db, view, q, parent, now, c, turn, pair, idle
+                    )
                     if reply.revision and isinstance(preview.ticket, actions.Ticket):
                         # One live confirmation at a time. Discard the calendar
                         # ticket and re-evaluate the original request afterwards.
@@ -1500,13 +1497,7 @@ async def admit(
         )
     frame = (
         extraction(q.question, day)
-        if view
-        and route == "dialogue"
-        and gateway.enabled()
-        and not reply
-        and not q.quote
-        and not q.source
-        and q.parent == q.head
+        if view and route == "dialogue" and allow_title and gateway.enabled() and not reply
         else None
     )
     title_destination = gateway.qualified(CalendarProfile.TITLE, q.language) if frame else None

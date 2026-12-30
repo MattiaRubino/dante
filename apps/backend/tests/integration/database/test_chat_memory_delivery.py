@@ -408,6 +408,112 @@ def message(question: str, prior: ChatReceipt | None = None) -> ChatSend:
     )
 
 
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_same_activity_binds_to_the_verified_day_before_any_calendar_consent(
+    scene: Scenario,
+    language: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    transport = AsyncMock(side_effect=AssertionError("shared references stay local"))
+    monkeypatch.setattr(home, "exchange", transport)
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    it = language == "it"
+    title = "Rame e argilla" if it else "Copper and clay"
+    pointer = "la stessa attività" if it else "the same activity"
+    decision = "Confermo" if it else "Confirm"
+
+    def ask(text: str, parent: ChatReceipt | None = None) -> ChatSend:
+        return message(text, parent).model_copy(update={"language": language})
+
+    def linked(hour: int, minutes: int) -> ChatSend:
+        return ask(
+            f"Sposta {title} il 2090-03-07 alle {hour} e ricordati che per {pointer} preferisco {minutes} minuti"
+            if it
+            else f"Move {title} on 2090-03-07 at {hour} and remember that for {pointer} I prefer {minutes} minutes"
+        )
+
+    async with clients(scene) as (client, other):
+
+        async def create(name: str, day: int, hour: int) -> UUID:
+            q = ask(
+                f"Crea attività {name} il 2090-03-{day:02d} alle {hour} per 60 minuti"
+                if it
+                else f"Create activity {name} on 2090-03-{day:02d} at {hour} for 60 minutes"
+            )
+            preview, _ = await exchange_turn(client, q)
+            done, _ = await exchange_turn(client, ask(decision, preview), changed=True)
+            async with scene.factory.begin() as db:
+                row = await db.get(ChatTurnRow, done.turn)
+                assert row
+                assert row.timeline_action
+                return UUID(json.loads(row.timeline_action)["result"])
+
+        namesake = await create(title, 8, 10)
+        before = await profile(other)
+        _, missing = await exchange_turn(client, linked(16, 45))
+        assert ("Indica il titolo" if it else "unique activity title") in missing
+        assert await profile(other) == before
+        ref = await create(title, 7, 10)
+        await create("Atlas", 7, 12)
+        undated = ask(
+            f"Sposta {title} alle 16 e ricordati che per {pointer} preferisco 45 minuti"
+            if it
+            else f"Move {title} to 16 and remember that for {pointer} I prefer 45 minutes"
+        )
+        _, clarification = await exchange_turn(client, undated)
+        assert ("giorno" if it else "date") in clarification
+        assert await profile(other) == before
+        # Replacing a verified ID by a real same-title ID on another day
+        # must fail in the owner transaction, even if the chat was fooled.
+        from dante.modules.chat import preferences
+        from dante.modules.chat.preferences import SharedActivity
+
+        altered = linked(18, 30)
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                preferences,
+                "SharedActivity",
+                lambda move, _: SharedActivity(move, namesake),
+            )
+            refused = await client.post("chat/send", json=altered.model_dump(mode="json"))
+            assert refused.status_code == 409
+        assert await profile(other) == before
+        async with scene.factory.begin() as db:
+            assert not await db.scalar(
+                select(ChatTurnRow).where(ChatTurnRow.request_ref == altered.request)
+            )
+        q = linked(16, 45)
+        preview, answer = await exchange_turn(client, q)
+        assert "10:00-11:00" in answer
+        assert "16:00-17:00" in answer
+        assert "45 min" in answer
+        assert await exchange_turn(client, q) == (preview, answer)
+        saved = await profile(other)
+        assert saved.generation == before.generation + 1
+        (entry,) = saved.entries
+        assert entry.target == ref
+        assert entry.fields[0].minutes == 45
+        await exchange_turn(client, ask("No", preview))
+        assert await profile(other) == saved
+        # A busy destination does not make the antecedent ambiguous.
+        _, blocked = await exchange_turn(client, linked(12, 35))
+        assert "35 min" in blocked
+        assert ("occupato" if it else "occupied") in blocked
+        assert (await profile(other)).entries[0].fields[0].minutes == 35
+        tip, answer = await exchange_turn(client, linked(17, 40))
+        assert "10:00-11:00" in answer
+        assert "17:00-18:00" in answer
+        await exchange_turn(client, ask(decision, tip), changed=True)
+        await create(title, 7, 14)
+        prior = await profile(other)
+        _, ambiguous = await exchange_turn(client, linked(19, 20))
+        assert ("Indica il titolo" if it else "unique activity title") in ambiguous
+        assert await profile(other) == prior
+    transport.assert_not_awaited()
+
+
 def _mixed_targets(scene: Scenario) -> dict[str, UUID]:
     refs = {name: uuid7() for name in ("Atlas", "Lab")}
     with scene.admin() as conn:
@@ -1984,6 +2090,15 @@ async def test_structured_delivery(
         )
         kind = Profile.MEMORY
         roles = "target period attitude duration"
+    elif case == "natural-topic":
+        case = "memory"
+        query = (
+            "For Ceramica, I usually prefer to set aside three quarters of an hour in the evening"
+            if en
+            else "Per Ceramica, di solito preferisco riservare tre quarti d'ora la sera"
+        )
+        kind = Profile.MEMORY
+        roles = "target attitude duration period"
     elif case == "natural-inner":
         case = "memory"
         query = (

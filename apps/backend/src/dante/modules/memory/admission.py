@@ -620,9 +620,11 @@ def interior_preference(
             )
 
 
-def _mixed(text: str, day: date, *, recurring: bool) -> _Mixed | None:
+def _mixed(text: str, day: date, *, recurring: bool, allow_link: bool = False) -> _Mixed | None:
     found = None
-    for part in preference_splits(text, require_directive=not recurring, independent_lines=True):
+    for part in preference_splits(
+        text, require_directive=not recurring, independent_lines=True, has_parent=allow_link
+    ):
         # A line break alone has no authority to split off a calendar
         # operation. Only accept it inside an explicit clause boundary.
         left, right = sorted((part.span, part.remainder))
@@ -642,6 +644,15 @@ def _mixed(text: str, day: date, *, recurring: bool) -> _Mixed | None:
             if not request or request.simulate:
                 continue
             operation = request
+        if part.relative and not (
+            allow_link
+            and isinstance(operation, Request)
+            and operation.operation == "move"
+            and part.remainder[1] <= part.span[0]
+            and not part.choice.cancel
+            and re.search(r"\b(?:activity|attivit[àa])\b", part.choice.title, re.I)
+        ):
+            continue
         if forms.indirect_subject(operation.title):
             continue
         if found:
@@ -707,14 +718,43 @@ class Pair:
     request: Request
     memory: str
     parts: MixedParts
+    linked_source: str | None = None
+
+    @property
+    def shared_activity(self) -> bool:
+        return self.linked_source is not None
+
+    def graph(self, turn: Intake) -> ClauseGraph | None:
+        if (
+            self.linked_source != turn.text
+            or turn.text[slice(*self.parts.agenda)] != self.agenda
+            or turn.text[slice(*self.parts.personal)] != self.memory
+        ):
+            return None
+        return coordinated_turn.graph(
+            turn,
+            (
+                coordinated_turn.Directive(*self.parts.agenda, False),
+                coordinated_turn.Directive(*self.parts.personal, True),
+            ),
+            shared_activity=True,
+        )
 
 
-def paired(text: str, accepted: datetime, zone: str) -> Pair | None:
-    """Two standalone directives only. Reconstruct from the original local day on consent."""
-    split = _mixed(text, accepted.astimezone(ZoneInfo(zone)).date(), recurring=False)
+def paired(text: str, accepted: datetime, zone: str, *, allow_link: bool = False) -> Pair | None:
+    """Separate directives, optionally linked through an explicit activity reference."""
+    split = _mixed(
+        text, accepted.astimezone(ZoneInfo(zone)).date(), recurring=False, allow_link=allow_link
+    )
     if not split or not isinstance(split.operation, Request):
         return None
-    return Pair(split.agenda, split.operation, split.memory, split.parts)
+    return Pair(
+        split.agenda,
+        split.operation,
+        split.memory,
+        split.parts,
+        text if forms.indirect_subject(split.choice.title) else None,
+    )
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -789,7 +829,7 @@ def coordinated(text: str, accepted: datetime, zone: str) -> Coordinated | None:
 
 
 def mixed_turn(text: str, accepted: datetime, zone: str) -> Pair | Coordinated | None:
-    return coordinated(text, accepted, zone) or paired(text, accepted, zone)
+    return coordinated(text, accepted, zone) or paired(text, accepted, zone, allow_link=True)
 
 
 def independent_agenda(

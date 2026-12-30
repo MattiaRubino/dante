@@ -2036,12 +2036,12 @@ def test_retired_prompt_bills_only_its_original_identity(
 
 def test_english_instructions_apply_to_each_home_route() -> None:
     from dante.modules.intelligence import home_gateway as g
-    from dante.modules.intelligence.application.interpretation_profiles import Profile
+    from dante.modules.intelligence.application.interpretation_profiles import HOME_PROFILES
 
     for route in g.catalogue():
         assert "language explicitly requested" in route.instructions
         assert route.instructions == home.SYSTEM
-    for profile in Profile:
+    for profile in HOME_PROFILES:
         it, en = (g.interpretation(profile, lang) for lang in ("it", "en"))
         assert it.instructions.replace("Italian", "English") == en.instructions
         assert it.instructions != en.instructions

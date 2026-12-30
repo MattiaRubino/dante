@@ -6,11 +6,12 @@ by the interpreter is ever used to construct a domain request.
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import UUID
 
 from ..contracts.bounded_json import Bounds
-from . import availability_language, preference_parts
+from . import availability_language, preference_parts, timeline_intent
 from . import turn_policy as native
 from .interpretation import (
     Answer,
@@ -481,3 +482,56 @@ def build(t: Intake) -> Projection | None:
     if profile is Profile.MOVE and not native.instance_request(rebuilt):
         return None
     return Projection(t, profile, tuple(pieces), canonical)
+
+
+@dataclass(frozen=True, slots=True)
+class HomeRoute:
+    """Disposition only. The gateway still verifies the exact authorized profile."""
+
+    route: str
+    projection: Projection | None = None
+    local_schedule_gap: bool = False
+    allow_title: bool = False
+
+
+def home_route(
+    t: Intake,
+    route: str,
+    *,
+    current: bool,
+    contextual: bool,
+    writing: bool,
+    agenda_only: bool,
+    memory_excluded: bool,
+    personal_hint: Callable[[Intake], bool],
+    native_personal: Callable[[], bool],
+) -> HomeRoute:
+    """One eligibility check for masked interpretations and title extraction."""
+    if route not in {"dialogue", "move", "availability", "clarify", "propose"}:
+        return HomeRoute(route)
+    original = current and not contextual and not agenda_only
+    eligible = original and not writing
+    # Native occurrences already took precedence in _calendar. A generic
+    # proposal must not swallow a single-occurrence qualifier as a title.
+    if (
+        eligible
+        and (candidate := build(t))
+        and (route != "propose" or candidate.profile is Profile.MOVE)
+    ):
+        if memory_excluded and candidate.profile is Profile.MEMORY:
+            return HomeRoute("silent")
+        return HomeRoute("interpret", candidate)
+    if route != "dialogue":
+        return HomeRoute(route)
+    if restricted(t) or personal_hint(t):
+        # A reply, edit or presentation can restrict disclosure. It can never
+        # supply a missing subject or grant permission to disclose a new turn.
+        if contextual or not current or not native_personal():
+            gap = (
+                eligible
+                and timeline_intent.incomplete(t.text, clock_hint=True)
+                and direct_source(t)
+            )
+            return HomeRoute("clarify", local_schedule_gap=gap)
+        return HomeRoute(route)
+    return HomeRoute(route, allow_title=eligible and direct_source(t))
