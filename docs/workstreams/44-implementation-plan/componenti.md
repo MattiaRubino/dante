@@ -625,6 +625,8 @@ La [regia dei qualificatori](registro.md#preferenze-personali) conserva i ruoli 
 
 ## 19 · Stime, scelte e criteri · NEW
 
+[Prove mancanti](registro.md#prove-mancanti) · Il valutatore del mantenimento distingue gli intervalli da verificare dalla parte futura. `Bounds.planning_dose` decide se la quantità è determinata. [recording_plan](../../../apps/backend/src/dante/modules/chat/recording_plan.py) usa la decisione per i minuti attivi accertati. Il calcolo di un margine resta interno, senza estensione del mandato del pianificatore o delle forme ammesse da G07.
+
 [Acquisizione e sostituzioni](registro.md#fonti-stime) · Temporal proietta le origini per le sole richieste di stima. [adaptation](../../../apps/backend/src/dante/modules/chat/adaptation.py) le associa alle versioni prima della descrizione e della rilettura. [estimates](../../../apps/backend/src/dante/modules/intelligence/application/estimates.py) risolve copie e ritiri. [goal_evaluation](../../../apps/backend/src/dante/modules/intelligence/application/goal_evaluation.py) controlla corrispondenze fra popolazioni e unità ammesse. [criteria](../../../apps/backend/src/dante/modules/intelligence/application/criteria.py) mantiene i residui discreti e condivide la conversione razionale con Conoscenza personale.
 
 [Criteri vigenti](registro.md#criteri-vigenti) · `I/application/goal_evaluation.py` valuta revisioni, autorità, dipendenze e misure sulla popolazione consegnata dal titolare. `criteria.py` ordina per classi, confronta pesi espliciti e ricalcola una vista dopo rettifica senza comandi. Gli ingressi di calendario in Home restano quelli ammessi.
