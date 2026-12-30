@@ -34,6 +34,10 @@ V06 e V07 possono iniziare per sottoinsiemi verificati. La qualificazione di un 
 
 ## V01 · Primo percorso da provare insieme
 
+[Specifica V01](V01/README.md) · [Interfaccia](V01/esperienza.md) · [HLD e LLD](V01/architettura.md) · [Contratti](V01/contratti.md) · [Verifiche](V01/verifica.md)
+
+La prova grafica V01.2 è stata approvata. Il suffisso del file HTML indica la revisione del mockup. Le sigle nella tabella indicano i passi applicativi ancora da realizzare.
+
 La [specifica di confine](V00/03-primo-percorso.md) descrive risoluzione, transazione e recupero. Le righe seguenti identificano dimostrazioni progressive. I numeri ordinano il lavoro, senza autorizzare scelte visive ancora aperte.
 
 | Passo | Cosa si vede | Cosa deve funzionare sotto | Prova di uscita |
@@ -46,7 +50,7 @@ La [specifica di confine](V00/03-primo-percorso.md) descrive risoluzione, transa
 | V01.4c | Elimino con conseguenze visibili | Impatto corrente, conferma, esclusione dalle letture attive, trattamento dei vecchi link | Ultimo Mondo rimosso, ritorno allo stato vuoto. Un nuovo collegamento invalida l'anteprima |
 | V01.5 | Passo tra panoramica normale e Universo | Stessi dati autorizzati, stessa identità, caricamento parziale e destinazioni equivalenti | La vista semplice rimane usabile senza grafo. Ricerca e ritorno conservano il contesto concordato |
 
-Una prima anteprima di V01.1–3 può contenere dati dimostrativi chiaramente identificati. La lettura reale e il ciclo V01.4 sono la priorità appena scelto il layout. L'elenco separato dalla griglia, metriche a rotazione, archivio e duplicazione richiedono una decisione esplicita. Il grafo iniziale rappresenta utente e Mondi. Eventuali collegamenti tra pagine o Mondi richiederanno dati reali e una semantica dichiarata.
+Una prima anteprima di V01.1–3 può contenere dati dimostrativi chiaramente identificati. La lettura reale e il ciclo V01.4 sono la priorità appena scelto il layout. Le tre viste sono confermate. Le metriche del prototipo sono sintetiche. Archivio e duplicazione restano fuori dal primo percorso. Il grafo iniziale rappresenta utente e Mondi. Eventuali collegamenti tra pagine o Mondi richiederanno dati reali e una semantica dichiarata.
 
 ## V02–V04 · Dall'interno al primo strumento
 

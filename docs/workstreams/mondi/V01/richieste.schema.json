@@ -1,0 +1,409 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "V01 · Buste di verifica dopo normalizzazione",
+  "$defs": {
+    "worldId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "maxLength": 36
+    },
+    "operationId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "maxLength": 36
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^(?![\\s\\S]*[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029])\\S(?:[\\s\\S]*\\S)?$"
+    },
+    "icon": {
+      "enum": [
+        "run",
+        "book-2",
+        "music",
+        "plane",
+        "plant-2",
+        "heart",
+        "camera",
+        "coin",
+        "bike",
+        "mountain",
+        "brush",
+        "language",
+        "dumbbell",
+        "code",
+        "school",
+        "paw",
+        "briefcase",
+        "world",
+        "compass",
+        "rocket",
+        "tools-kitchen-2",
+        "leaf",
+        "home",
+        "target"
+      ]
+    },
+    "color": {
+      "enum": [
+        "#57e0d2",
+        "#ad99ff",
+        "#ff8eb9",
+        "#79baff",
+        "#a3e381",
+        "#ffd07c",
+        "#ff9557",
+        "#7ce0ff",
+        "#ed93ff",
+        "#f87e7c"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "W01"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "collection": {
+              "enum": [
+                "all",
+                "favorites",
+                "recent"
+              ]
+            },
+            "query": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "order": {
+              "enum": [
+                "initial",
+                "latest",
+                "name",
+                "recent"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "cursor": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$",
+              "minLength": 16,
+              "maxLength": 1024
+            }
+          },
+          "required": [
+            "version",
+            "collection",
+            "query",
+            "order",
+            "limit"
+          ],
+          "if": {
+            "properties": {
+              "collection": {
+                "const": "recent"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "order": {
+                "const": "recent"
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "op",
+        "body"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "W02"
+        },
+        "worldId": {
+          "$ref": "#/$defs/worldId"
+        }
+      },
+      "required": [
+        "op",
+        "worldId"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "W03"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "operationId": {
+              "$ref": "#/$defs/operationId"
+            },
+            "name": {
+              "$ref": "#/$defs/name"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            }
+          },
+          "required": [
+            "version",
+            "operationId",
+            "name"
+          ]
+        }
+      },
+      "required": [
+        "op",
+        "body"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "W04"
+        },
+        "worldId": {
+          "$ref": "#/$defs/worldId"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "operationId": {
+              "$ref": "#/$defs/operationId"
+            },
+            "expectedRevision": {
+              "$ref": "#/$defs/revision"
+            },
+            "changes": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "$ref": "#/$defs/name"
+                },
+                "icon": {
+                  "$ref": "#/$defs/icon"
+                },
+                "color": {
+                  "$ref": "#/$defs/color"
+                }
+              },
+              "required": [],
+              "minProperties": 1
+            }
+          },
+          "required": [
+            "version",
+            "operationId",
+            "expectedRevision",
+            "changes"
+          ]
+        }
+      },
+      "required": [
+        "op",
+        "worldId",
+        "body"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "W05"
+        },
+        "worldId": {
+          "$ref": "#/$defs/worldId"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "operationId": {
+              "$ref": "#/$defs/operationId"
+            },
+            "expectedRevision": {
+              "$ref": "#/$defs/revision"
+            }
+          },
+          "required": [
+            "version",
+            "operationId",
+            "expectedRevision"
+          ]
+        }
+      },
+      "required": [
+        "op",
+        "worldId",
+        "body"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "W06"
+        },
+        "worldId": {
+          "$ref": "#/$defs/worldId"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "operationId": {
+              "$ref": "#/$defs/operationId"
+            },
+            "expectedRevision": {
+              "$ref": "#/$defs/revision"
+            },
+            "previewRef": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "version",
+            "operationId",
+            "expectedRevision",
+            "previewRef"
+          ]
+        }
+      },
+      "required": [
+        "op",
+        "worldId",
+        "body"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "W07"
+        },
+        "worldId": {
+          "$ref": "#/$defs/worldId"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "operationId": {
+              "$ref": "#/$defs/operationId"
+            },
+            "expectedPreferenceRevision": {
+              "$ref": "#/$defs/revision"
+            },
+            "favorite": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "version",
+            "operationId",
+            "expectedPreferenceRevision",
+            "favorite"
+          ]
+        }
+      },
+      "required": [
+        "op",
+        "worldId",
+        "body"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "W08"
+        },
+        "worldId": {
+          "$ref": "#/$defs/worldId"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "operationId": {
+              "$ref": "#/$defs/operationId"
+            }
+          },
+          "required": [
+            "version",
+            "operationId"
+          ]
+        }
+      },
+      "required": [
+        "op",
+        "worldId",
+        "body"
+      ]
+    }
+  ]
+}
