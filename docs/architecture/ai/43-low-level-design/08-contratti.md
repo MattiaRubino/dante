@@ -41,6 +41,8 @@ Le associazioni possono vivere in memoria per una sola esecuzione. Per una ripre
 
 ## C08-02 · Dichiarare la prova necessaria
 
+**Riferimento temporale fra opzioni.** Per «prima» o «dopo» con un titolo, rileggere il giorno accessibile della lista e verificare identità e stato delle opzioni. Considerare anche l’articolo come possibile parte del titolo. Occorrono un solo riferimento e una sola opzione distinta che termini entro l’inizio o inizi dalla fine del riferimento. Con dati ambigui o mancanti non scegliere. Nessun titolo di esempio è una costante del dominio. [AC08-10](../../../workstreams/44-implementation-plan/registro.md#audit-ingressi).
+
 Un bisogno è ben definito quando si può stabilire a priori che cosa lo soddisfa, che cosa lo contraddice e quando diventa inutilizzabile. «Recupera contesto utile» non basta. Esempio ridotto per la lista di H08. Le righe illustrano i criteri del bisogno implementabili con i tipi indicati.
 
 | Alias | Domanda e origine | Fonte e garanzia minima | Scadenza o conflitto |

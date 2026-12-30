@@ -113,6 +113,8 @@ Il limite operativo iniziale più prudente, finché manca una classe qualificata
 
 ## C19-06 · Letture, indici e cache
 
+Per paginare una chat, risalire dalla testa del ramo fino a provare l’appartenenza del cursore. Fermarsi a quel punto per i turni successivi, oppure dopo i soli antenati richiesti per la pagina precedente. Risolvere prima le identità e leggere i contenuti soltanto della pagina autorizzata. [Verifica PostgreSQL](../../../workstreams/44-implementation-plan/registro.md#audit-ingressi).
+
 | Bisogno | Accesso candidato | Verifica necessaria |
 |---|---|---|
 | Dettaglio o esito | Prima chiave di proprietario e ID, poi versione. Unicità per comando e per effetto. | Lettura dopo scrittura sull’autorità corrente. Su replica eventuale attendere almeno il punto richiesto o tornare al primario entro budget. |

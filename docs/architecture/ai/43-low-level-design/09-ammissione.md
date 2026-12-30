@@ -49,6 +49,8 @@ Una richiesta «non salvare questa conversazione» è più ampia di «non aggiun
 
 ## C09-02 · Da testo libero a candidato verificabile
 
+Le [preferenze esplicite indipendenti](../../personal-knowledge/46-personal-knowledge-lld/04-acquisizione.md#k16--ingresso-dalla-chat) restano nel percorso locale quando ciascuna dichiarazione è completa. Il limite di 16 affermazioni include le eccezioni. Un indizio di disponibilità o di preferenza senza una lettura completa può impedire il passaggio al dialogo ordinario. Da solo non fornisce alcuna autorizzazione. La qualifica del profilo esterno rimane distinta.
+
 La produzione di candidati segue le garanzie di [H07](07-esecuzione.md#c07-05) ma richiede un profilo distinto da availability_watch_v1. Il riconoscimento di restrizioni e di esplicite richieste di memoria non deve dipendere dal classificatore facoltativo di utilità. Su testo misto conservare anche riferimenti a condizioni, citazioni, antecedenti e correzioni. Se una parte non può lasciare il server, filtrarla prima dell’invio senza amputare il significato delle parti consentite.
 
 **Profilo ristretto proposto · memory_claim_v1.** Esempio del solo risultato linguistico per «Ricordati che per inglese preferisco 45 minuti la sera. Questa settimana però preferisco la mattina». I riferimenti s1 e s2 sono assegnati dal server ai due segmenti originali. L’antecedente implicito della seconda frase viene proposto tramite la relazione fra clausole.
