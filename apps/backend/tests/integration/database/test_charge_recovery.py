@@ -418,3 +418,65 @@ async def test_three_replicas_share_one_sweep_and_retry_only_after_rollback(
         await asyncio.gather(task, return_exceptions=True)
         for rep in replicas:
             await rep.dispose()
+
+
+async def test_invoice_alone_cannot_establish_a_move_or_a_notice(scene: Scenario) -> None:
+    from dante.modules.chat import move_receipt
+    from dante.modules.chat.contracts import ChatOutcomeQuery
+    from dante.modules.chat.history import outcome, recovered_outcome
+    from dante.modules.temporal.personal_plan import ProtectedPlanError
+    from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow
+
+    s = scene
+    account, person = s.fence.owner.key
+    missing = Proof("owner", str(account), str(uuid7()), uuid7(), Kind.FINAL, 9)
+    with pytest.raises(ValueError, match="unmatched_attempt"):
+        async with s.factory.begin() as accounting:
+            await reconcile(accounting, account, uuid7(), missing)
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Turn.charge)) == 0
+        assert await db.scalar(select(Attempt)) is None
+        assert await db.scalar(select(PlanMoveReceiptRow)) is None
+    invocation, invoice = _attempt(s)
+    query = ChatOutcomeQuery(id=s.chat, request=s.origin.request, include_current=True)
+    isolated = move_receipt.historical_sessions(s.factory.kw["bind"], verified=None)
+    with pytest.raises(ProtectedPlanError):
+        move_receipt.historical_sessions(s.factory.kw["bind"], verified=invoice)  # type: ignore[arg-type]
+    corrected = replace(
+        invoice, kind=Kind.SUBSTITUTE, ref="corrected", previous=invoice.ref, nano=8
+    )
+    for fact, total in ((invoice, 3), (invoice, 3), (corrected, 8), (invoice, 8)):
+        async with s.factory.begin() as accounting:
+            assert await reconcile(accounting, account, invocation, fact) == total
+        async with isolated.begin() as db:
+            async with s.factory.begin() as live:
+                report = await recovered_outcome(live, db, s.ctx, 3600, query)
+            assert report.turn_state == "unknown"
+            assert not report.parts
+            assert not report.sync
+            assert await move_receipt.committed_move(
+                db,
+                account,
+                person,
+                s.origin.turn,
+                invoice.attempt,
+                invocation,
+                include_current=True,
+                viewer_zone="UTC",
+            ) == (None, None)
+        assert not await move_receipt.recover(isolated, s.ctx, 3600)
+        async with s.factory.begin() as db:
+            assert await db.scalar(select(Turn.charge)) == total
+            assert await db.scalar(select(PlanMoveReceiptRow)) is None
+            assert await move_receipt.unread(db, s.ctx, 3600) == 0
+            assert not await move_receipt.cards(db, s.ctx, 3600)
+            assert not (await outcome(db, account, query, person=person)).parts
+    with s.admin() as conn:
+        for table in (
+            "schedule_move_accept_operation",
+            "schedule_revision_operation",
+            "plan_move_receipt",
+        ):
+            assert conn.execute(
+                sql.SQL("SELECT count(*) FROM dante.{}").format(sql.Identifier(table))
+            ).fetchone() == (0,)

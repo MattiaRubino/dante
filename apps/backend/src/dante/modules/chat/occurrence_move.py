@@ -21,6 +21,7 @@ from dante.modules.intelligence.application.turn_policy import (
 from dante.modules.temporal import availability, personal_plan
 from dante.modules.temporal.application import TimelineNamedZoneLocalActivityItem
 from dante.modules.temporal.occurrence import CalendarCoordinate, OccurrenceApplication
+from dante.modules.temporal.placement_read import HistoricalPlacementSession
 from dante.modules.temporal.recurrence import CalendarRecurrence, RecurrenceApplication
 from dante.modules.temporal.routine_occurrence_policy import RoutineOccurrencePolicyApplication
 from dante.platform.database.mappings.chat import ChatConversationRow, ChatTurnRow
@@ -212,6 +213,7 @@ async def _checked_preview(
     notify: bool,
     previous: tuple[Offer, UUID] | None = None,
 ) -> tuple[Offer, tuple[availability.Occupation, ...]]:
+    require(not isinstance(db, HistoricalPlacementSession))
     source, routine, rule, stamp, others = await _snapshot(db, ctx, title, start, now)
     end = start + (source.end - source.start)
     require(source.start != start)
@@ -321,6 +323,7 @@ async def apply_reviewed(
     choice_index: int | None = None,
 ) -> move_receipt.Evidence:
     """Consume only a server offer selected by the single or joint command owner."""
+    require(not isinstance(db, HistoricalPlacementSession))
     require(db.in_transaction() and basis.permits(Operation.ACCEPT, parent))
     if not parent.timeline_action:
         raise personal_plan.ProtectedPlanError
@@ -476,6 +479,7 @@ async def inverse_preview(
 
     No authority to move, replay a notice, or invert a compound decision.
     """
+    require(not isinstance(db, HistoricalPlacementSession))
     require(db.in_transaction() and basis.permits(Operation.INVERSE, parent))
     await require_interactive(db, ctx, idle)
     if not parent.timeline_action or not parent.parent_ref:

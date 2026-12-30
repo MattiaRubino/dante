@@ -59,6 +59,7 @@ from dante.modules.memory.owner import (
 from dante.modules.memory.owner import (
     apply_chat as apply_memory,
 )
+from dante.modules.temporal.placement_read import HistoricalPlacementSession
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -136,6 +137,8 @@ async def replay_committed(
     db: AsyncSession, ctx: DanteContext, q: ChatSend, idle: int
 ) -> ChatReceipt:
     """Resolve contention from a fresh snapshot. Never admit a new command here."""
+    if isinstance(db, HistoricalPlacementSession):
+        raise problem("unavailable", 503)
     await require_interactive(db, ctx, idle)
     if protected_content.excluded(q.question) or protected_content.excluded(q.excerpt):
         raise problem("protected_content", 422)
@@ -269,6 +272,8 @@ async def admit(
     require_display: bool = False,
     protected: protected_intake.Channel | None = None,
 ) -> tuple[ChatReceipt | protected_intake.Result, Job | None]:
+    if isinstance(db, HistoricalPlacementSession):
+        raise problem("unavailable", 503)
     account = principal.account_ref
     now = datetime.now(UTC)
     view = identity

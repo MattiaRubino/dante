@@ -14,7 +14,11 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.elements import TextClause
 
-from dante.modules.temporal.placement_read import PlacementWindow, current_placement
+from dante.modules.temporal.placement_read import (
+    HistoricalPlacementSession,
+    PlacementWindow,
+    current_placement,
+)
 from dante.modules.temporal.plan_candidate import PlanCandidateApplication, PlanCandidateView
 from dante.modules.temporal.plan_conflict import PlanConflictStateError
 from dante.platform.database.references import NativeRef
@@ -203,6 +207,8 @@ class PlanAdmissionApplication:
         self, sql: TextClause, values: dict[str, object], decision: _Decision | None
     ) -> dict[str, object]:
         async def run(db: AsyncSession, params: dict[str, object]) -> dict[str, object] | None:
+            if isinstance(db, HistoricalPlacementSession):
+                raise PlanAdmissionBlockedError("Placement history incomplete.")
             if decision:
                 await decision.participant.authorize(db)
             result = (await db.execute(sql, params)).mappings().one_or_none()

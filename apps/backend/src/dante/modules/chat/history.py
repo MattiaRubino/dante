@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 from time import perf_counter
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from dante.modules.memory.owner import (
     prepare_chat_transition,
     withdraw_chat,
 )
+from dante.modules.temporal.placement_read import HistoricalPlacementSession
 from dante.modules.watches.authority import Authority, WorkError
 from dante.modules.watches.receipts import for_turn
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
@@ -184,6 +185,8 @@ def item(c: Conversation, status: str) -> ChatItem:
 
 
 async def library(db: AsyncSession, owner: UUID, q: ChatQuery) -> ChatLibrary:
+    if isinstance(db, HistoricalPlacementSession):
+        raise problem("unavailable", 503)
     await db.flush()
     # Lateral limit de-duplicates matching threads. Inside a thread expose every match.
     rows = await db.execute(
@@ -297,9 +300,67 @@ async def outcome(
     authority: Authority | None = None,
 ) -> ChatOutcomeV1:
     """No recovery worker, dispatch, prompt reconstruction or read acknowledgement."""
+    if isinstance(db, HistoricalPlacementSession):
+        raise problem("unavailable", 503)
+    return await _outcome(db, owner, q, person=person, viewer_zone=viewer_zone, authority=authority)
+
+
+async def recovered_outcome(
+    live: AsyncSession,
+    copy: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    q: ChatOutcomeQuery,
+) -> ChatOutcomeV1:
+    """A retained fact never restores a deleted conversation or its reader's authority.
+
+    The host supplies two short transactions. Only the current owner can
+    authorize release. Do not lock it across a read of the isolated copy.
+    """
+    if isinstance(live, HistoricalPlacementSession) or not isinstance(
+        copy, HistoricalPlacementSession
+    ):
+        raise problem("unavailable", 503)
+    owner = ctx.principal.account_ref
+    accessible = (
+        select(Turn.turn_ref)
+        .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+        .where(
+            Conversation.account_ref == owner,
+            Conversation.client_ref == q.id,
+            Conversation.deleted.is_(False),
+            Turn.request_ref == q.request,
+            Turn.status != "deleted",
+        )
+    )
+    async with private_read(live, ctx, idle, uuid7(), ReadOperation.RECEIPT):
+        turn = await live.scalar(accessible)
+        if turn is None:
+            raise problem("missing", 404)
+        result = await _outcome(
+            copy, owner, q, person=ctx.self_person_ref, viewer_zone=None, authority=None
+        )
+        if (
+            result.turn != turn
+            or await live.scalar(accessible.with_for_update(read=True, of=Conversation)) != turn
+        ):
+            raise problem("missing", 404)
+        return result
+
+
+async def _outcome(
+    db: AsyncSession,
+    owner: UUID,
+    q: ChatOutcomeQuery,
+    *,
+    person: UUID | None,
+    viewer_zone: str | None,
+    authority: Authority | None,
+) -> ChatOutcomeV1:
     # A single scoped read. The text is used only to compare a local action
     # to the displayed turn, never sent through the outcome protocol.
-    row = await db.scalar(
+    isolated = isinstance(db, HistoricalPlacementSession)
+    query = (
         select(Turn)
         .options(
             load_only(
@@ -334,8 +395,10 @@ async def outcome(
             Turn.request_ref == q.request,
             Turn.status != "deleted",
         )
-        .with_for_update(read=True, of=Conversation)
     )
+    if not isolated:
+        query = query.with_for_update(read=True, of=Conversation)
+    row = await db.scalar(query)
     if row is None:
         raise problem("missing", 404)
     turn, state, raw = row.turn_ref, row.status, row.availability_receipt
@@ -343,7 +406,7 @@ async def outcome(
     target, revision, zone = row.proposal_activity_ref, row.proposal_revision, row.read_zone
     action = verified_action(row) if state == "completed" else None
     try:
-        watches = await for_turn(db, authority, owner, turn)
+        watches = () if isolated else await for_turn(db, authority, owner, turn)
     except WorkError as exc:
         raise problem("unavailable", 503) from exc
     if any(w.request != q.request or w.turn != turn for w in watches):
@@ -367,9 +430,15 @@ async def outcome(
         for w in watches
     ]
     sync: list[SyncHint] = []
-    if changed(action):
+    if not isolated and changed(action):
         sync.extend(("timeline", "plan"))
-    if state == "completed" and person is not None and finished is not None:
+    # No previews or derived state on a copy with unknown subsequent history.
+    if (
+        state == "completed"
+        and person is not None
+        and finished is not None
+        and (not isolated or isinstance(action, occurrence_move.Applied))
+    ):
         offers: tuple[occurrence_move.Offer, ...] = ()
         if isinstance(action, occurrence_move.Offer):
             offers = (action,)
@@ -475,7 +544,7 @@ async def outcome(
                         )
     if watches:
         sync.append("watches")
-    if raw is not None:
+    if not isolated and raw is not None:
         receipt = Historical.load(raw)
         receipt.check_history(row)
         if watches:
@@ -523,6 +592,8 @@ async def window(
     surface: UUID | None = None,
     idle: int | None = None,
 ) -> ChatPage:
+    if isinstance(db, HistoricalPlacementSession):
+        raise problem("unavailable", 503)
     c = await owned(db, owner, q.id)
     if not c or c.deleted or not c.head_ref:
         raise problem("missing", 404)

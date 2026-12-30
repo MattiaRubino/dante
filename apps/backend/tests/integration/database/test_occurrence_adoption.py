@@ -27,7 +27,7 @@ from dante.modules.chat.contracts import (
     ChatWindow,
     MovePart,
 )
-from dante.modules.chat.history import change, window
+from dante.modules.chat.history import change, recovered_outcome, window
 from dante.modules.chat.history import outcome as read_outcome
 from dante.modules.chat.origin import CommandBasis, Operation, resolve
 from dante.modules.chat.service import admit
@@ -2508,3 +2508,145 @@ async def test_weekly_preview_reads_one_native_inventory_for_all_creations(
         proposal = week.Proposal.model_validate_json(row.timeline_action)
         assert len(proposal.choices[0].bundle.steps) == 10
         assert reads == 1
+
+
+@pytest.mark.parametrize("published", [False, True])
+async def test_history_gap_preserves_only_the_attested_move(
+    scene: Scenario, published: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = scene
+    await seed(s)
+    account, person = s.fence.owner.key
+    head = s.origin.turn
+    for question in (f"Sposta solo Inglese del {DAY} alle 11:30. Mandami una notifica", "Confermo"):
+        message = ChatSend(id=s.chat, request=uuid7(), parent=head, head=head, question=question)
+        async with s.factory.begin() as db:
+            accepted, job = await admit(
+                db, s.ctx.principal, message, 3600, identity=s.ctx, notices_available=True
+            )
+            assert job is None
+            assert accepted.turn
+            head = accepted.turn
+    assert accepted.timeline_changed
+    query = ChatOutcomeQuery(id=s.chat, request=message.request, include_current=True)
+    async with s.factory.begin() as db:
+        row = (await db.scalars(select(PlanMoveReceiptRow))).one()
+        proof = receipt.CommittedMove.from_receipt(row)
+        assert row.notice_state == "PENDING"
+        live = await read_outcome(db, account, query, person=person)
+        (part,) = live.parts
+        assert isinstance(part, MovePart)
+        assert part.current
+        assert part.result == "committed"
+    if published:
+        assert len(await receipt.recover(s.factory, s.ctx, 3600)) == 1
+    async with s.factory.begin() as db:
+        row = (await db.scalars(select(PlanMoveReceiptRow))).one()
+        card = row.card_ref
+        assert bool(card) == published
+
+    with pytest.raises(ProtectedPlanError):
+        replace(proof, committed_at=proof.committed_at.replace(tzinfo=None))
+    restricted = receipt.historical_sessions(s.factory.kw["bind"], verified=proof)
+    async with restricted.begin() as db:
+        assert await db.scalar(text("SHOW transaction_read_only")) == "on"
+        with pytest.raises(ProblemError, match="unavailable"):
+            await read_outcome(db, account, query, person=person)
+        with pytest.raises(ProblemError, match="unavailable"):
+            await recovered_outcome(db, db, s.ctx, 3600, query)
+        assert await receipt.committed_move(
+            db,
+            account,
+            person,
+            head,
+            proof.proposal,
+            proof.placement,
+            include_current=True,
+            viewer_zone=ZONE,
+        ) == (proof.committed_at, None)
+        for include in (True, False):
+            async with s.factory.begin() as active:
+                result = await recovered_outcome(
+                    active, db, s.ctx, 3600, query.model_copy(update={"include_current": include})
+                )
+            assert result.sync == []
+            (historical,) = result.parts
+            assert isinstance(historical, MovePart)
+            assert historical.result == "committed"
+            assert historical.as_of == proof.committed_at
+            assert historical.current is None
+            assert ("current" in historical.model_fields_set) == include
+        with pytest.raises(ProblemError, match="unavailable"):
+            await window(db, account, ChatWindow(id=s.chat))
+        with pytest.raises(ProblemError, match="unavailable"):
+            await admit(db, s.ctx.principal, message, 3600, identity=s.ctx)
+        with pytest.raises(ProtectedPlanError):
+            await receipt.lookup(db, s.ctx, head, "")
+        assert not await receipt.cards(db, s.ctx, 3600, open_ref=card)
+        assert await receipt.unread(db, s.ctx, 3600) == 0
+        with pytest.raises(ProtectedPlanError):
+            await receipt.settle(db, s.ctx, 3600, proof.operation)
+    assert not await receipt.recover(restricted, s.ctx, 3600)
+    await receipt.publish_requested(restricted, s.ctx, 3600, head)
+    for mismatched in (
+        None,
+        replace(proof, account=uuid7()),
+        replace(proof, person=uuid7()),
+        replace(proof, operation=f"chat:{uuid7()}"),
+        replace(proof, proposal=uuid7()),
+        replace(proof, placement=uuid7()),
+        replace(proof, schedule=uuid7()),
+        replace(proof, occurrence=uuid7()),
+        replace(proof, committed_at=proof.committed_at + timedelta.resolution),
+    ):
+        isolated = receipt.historical_sessions(s.factory.kw["bind"], verified=mismatched)
+        async with isolated.begin() as db:
+            async with s.factory.begin() as active:
+                unproved = await recovered_outcome(active, db, s.ctx, 3600, query)
+            (unknown,) = unproved.parts
+            assert isinstance(unknown, MovePart)
+            assert unknown.result == "uncertain"
+            assert unknown.current is None
+            assert unproved.sync == []
+    async with s.factory.begin() as db:
+        assert await db.scalar(text("SHOW transaction_read_only")) == "off"
+        row = (await db.scalars(select(PlanMoveReceiptRow))).one()
+        assert receipt.CommittedMove.from_receipt(row) == proof
+        assert row.card_ref == card
+        assert row.opened_at is None
+        assert row.notice_state == ("PUBLISHED" if published else "PENDING")
+        assert await read_outcome(db, account, query, person=person) == live
+
+    # A withdrawal can arrive after the copy was read. Only the live
+    # authority can release the result, even if the native fact survives.
+    read_commit = receipt.committed_move
+
+    async def withdraw(*args: Any, **kwargs: Any) -> Any:
+        fact = await read_commit(*args, **kwargs)
+        assert fact == (proof.committed_at, None)
+        async with s.factory.begin() as writer:
+            chat = (await writer.scalars(select(ChatConversationRow))).one()
+            await change(
+                writer,
+                account,
+                ChatChange(id=s.chat, action="delete", revision=chat.revision, turn=head),
+            )
+        return fact
+
+    monkeypatch.setattr(receipt, "committed_move", withdraw)
+    async with restricted.begin() as db, s.factory.begin() as active:
+        with pytest.raises(ProblemError, match="missing"):
+            await recovered_outcome(active, db, s.ctx, 3600, query)
+        # A stable copy still contains the original turn. Recovery was
+        # withheld because the live owner withdrew it, not by coincidence.
+        status = select(ChatTurnRow.status).where(ChatTurnRow.turn_ref == head)
+        assert await db.scalar(status) == "completed"
+        assert await active.scalar(status) == "deleted"
+        with pytest.raises(ProblemError, match="missing"):
+            await recovered_outcome(active, db, s.ctx, 3600, query)
+    async with s.factory.begin() as db:
+        row = (await db.scalars(select(PlanMoveReceiptRow))).one()
+        assert receipt.CommittedMove.from_receipt(row) == proof
+        assert row.card_ref == card
+        assert row.opened_at is None
+        assert row.notice_state == ("PUBLISHED" if published else "PENDING")

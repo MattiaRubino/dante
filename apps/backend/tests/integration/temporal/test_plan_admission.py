@@ -12,6 +12,7 @@ from uuid import UUID, uuid7
 
 import psycopg
 import pytest
+from sqlalchemy import select
 from tests.integration.database.watch_support import owner_scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
 from tests.integration.temporal.test_schedule_create import _seed_self_person
@@ -39,6 +40,7 @@ from dante.modules.temporal.temporal_constraint import (
     AbsoluteBoundaryRule,
     TemporalConstraintApplication,
 )
+from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow
 from dante.platform.database.references import NativeRef, new_native_ref
 from dante.platform.database.runtime import DatabaseRuntime, create_database_runtime
 from dante.platform.http.problem import ProblemError
@@ -535,6 +537,13 @@ async def test_native_decision_commits_one_requested_notice(
         proposal = request.proposal_ref
         assert proposal is not None
         notice = move_receipt.PlanNotice(s.ctx, 3600, delivery, "local")
+        # A recovered proposal is neither a fresh approval nor a delivery grant.
+        held = move_receipt.historical_sessions(runtime.engine, verified=None)
+        diagnostic = PlanAdmissionApplication(held)
+        with pytest.raises(PlanAdmissionBlockedError):
+            await diagnostic.accept(
+                self_ref=actor, review=review, proposal_ref=proposal, follow_up=notice
+            )
         async with s.factory.begin() as db:
             assert await move_receipt.cards(db, s.ctx, 3600) == ()
 
@@ -557,6 +566,29 @@ async def test_native_decision_commits_one_requested_notice(
             assert replace(first, replayed=second.replayed) == second
         assert first.placement_state_ref
         assert first.kind == "committed"
+        with pytest.raises(PlanAdmissionBlockedError):
+            await diagnostic.replay_acceptance(
+                self_ref=actor, review=review, proposal_ref=proposal, follow_up=notice
+            )
+        assert not await move_receipt.recover(held, s.ctx, 3600)
+        async with s.factory.begin() as db:
+            row = (await db.scalars(select(PlanMoveReceiptRow))).one()
+            proof = move_receipt.CommittedMove.from_receipt(row)
+        confirmed = move_receipt.historical_sessions(runtime.engine, verified=proof)
+        for sessions, expected in ((held, None), (confirmed, proof.committed_at)):
+            async with sessions.begin() as db:
+                assert not await move_receipt.cards(db, s.ctx, 3600)
+                assert (
+                    await move_receipt.attested_at(
+                        db,
+                        s.ctx.principal.account_ref,
+                        actor,
+                        f"plan:{proposal}",
+                        proposal,
+                        first.placement_state_ref,
+                    )
+                    == expected
+                )
         assert await service.request(self_ref=actor, review=review) == replace(
             request, replayed=True
         )

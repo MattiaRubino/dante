@@ -11,6 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.platform.time import resolve_local_time, validate_iana_timezone
 
 
+class HistoricalPlacementSession(AsyncSession):
+    """Dedicated host-side diagnosis of an isolated copy with an unverified suffix."""
+
+
 class PlacementWindow(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
     start: AwareDatetime
@@ -51,6 +55,8 @@ async def current_placement(
     occurrence: UUID | None = None,
     viewer_zone: str | None = None,
 ) -> PlacementWindow | None:
+    if isinstance(db, HistoricalPlacementSession):
+        return None
     row = (
         await db.execute(
             _CURRENT, {"person": person, "schedule": schedule, "occurrence": occurrence}

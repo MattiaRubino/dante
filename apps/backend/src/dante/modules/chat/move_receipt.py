@@ -10,12 +10,16 @@ from uuid import UUID, uuid7
 
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import load_only
 
 from dante.context.contracts import DanteContext
 from dante.modules.temporal.personal_plan import ProtectedPlanError, Source
-from dante.modules.temporal.placement_read import PlacementWindow, current_placement
+from dante.modules.temporal.placement_read import (
+    HistoricalPlacementSession,
+    PlacementWindow,
+    current_placement,
+)
 from dante.modules.temporal.plan_admission import PlanAdmissionBlockedError, ReviewedMove
 from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow as Row
 from dante.platform.database.references import NativeRef
@@ -23,6 +27,57 @@ from dante.platform.http.problem import ProblemError
 from dante.platform.time import resolve_local_time
 
 from .access import require_interactive
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class CommittedMove:
+    """Immutable native fact for independent retention. Never a dispatch or disclosure grant."""
+
+    account: UUID
+    person: UUID
+    operation: str
+    proposal: UUID
+    placement: UUID
+    schedule: UUID
+    occurrence: UUID | None
+    committed_at: datetime
+
+    def __post_init__(self) -> None:
+        if self.committed_at.utcoffset() is None:
+            raise ProtectedPlanError
+
+    @classmethod
+    def from_receipt(cls, row: Row) -> CommittedMove:
+        return cls(
+            row.account_ref,
+            row.self_person_ref,
+            row.operation_id,
+            row.proposal_ref,
+            row.result_state,
+            row.schedule_ref,
+            row.occurrence_ref,
+            row.committed_at,
+        )
+
+
+def historical_sessions(
+    engine: AsyncEngine, *, verified: CommittedMove | None
+) -> async_sessionmaker[AsyncSession]:
+    """Trusted recovery host only, after containment and access checks.
+
+    The caller independently verifies the retained commit for this operation.
+    Never construct the witness from a request, a card or the copy being inspected.
+    Use separate connections for accounting. Never serve ordinary traffic here.
+    """
+    if verified is not None and not isinstance(verified, CommittedMove):
+        raise ProtectedPlanError
+    return async_sessionmaker[AsyncSession](
+        engine.execution_options(isolation_level="REPEATABLE READ", postgresql_readonly=True),
+        class_=HistoricalPlacementSession,
+        autobegin=False,
+        expire_on_commit=False,
+        info={"verified_move": verified},
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +102,8 @@ def _digest(value: str) -> str:
 
 
 async def lookup(db: AsyncSession, ctx: DanteContext, turn: UUID, intent: str) -> Evidence | None:
+    if isinstance(db, HistoricalPlacementSession):
+        raise ProtectedPlanError
     row = await db.get(
         Row,
         (ctx.principal.account_ref, ctx.self_person_ref, f"chat:{turn}"),
@@ -57,6 +114,41 @@ async def lookup(db: AsyncSession, ctx: DanteContext, turn: UUID, intent: str) -
     if row.intent_fingerprint != _digest(intent):
         raise ProtectedPlanError
     return _evidence(row)
+
+
+async def attested_at(
+    db: AsyncSession,
+    account: UUID,
+    person: UUID,
+    operation: str,
+    proposal: UUID,
+    placement: UUID,
+) -> datetime | None:
+    """Compare chat or plan evidence without reading a placement, card or charge."""
+    if not isinstance(db, HistoricalPlacementSession):
+        raise ProtectedPlanError
+    proof = db.info.get("verified_move")
+    if not isinstance(proof, CommittedMove) or (
+        proof.account,
+        proof.person,
+        proof.operation,
+        proof.proposal,
+        proof.placement,
+    ) != (account, person, operation, proposal, placement):
+        return None
+    committed: datetime | None = await db.scalar(
+        select(Row.committed_at).where(
+            Row.account_ref == account,
+            Row.self_person_ref == person,
+            Row.operation_id == operation,
+            Row.proposal_ref == proposal,
+            Row.result_state == placement,
+            Row.schedule_ref == proof.schedule,
+            Row.occurrence_ref == proof.occurrence,
+            Row.committed_at == proof.committed_at,
+        )
+    )
+    return committed
 
 
 async def committed_move(
@@ -71,6 +163,8 @@ async def committed_move(
     viewer_zone: str | None,
 ) -> tuple[datetime | None, PlacementWindow | None]:
     """Resolve e1 before consulting the independently readable current placement."""
+    if isinstance(db, HistoricalPlacementSession):
+        return await attested_at(db, owner, person, f"chat:{turn}", proposal, placement), None
     receipt = (
         await db.execute(
             select(Row.committed_at, Row.schedule_ref, Row.occurrence_ref).where(
@@ -106,6 +200,8 @@ async def record(
     result: Source,
     notify: bool,
 ) -> Evidence:
+    if isinstance(db, HistoricalPlacementSession):
+        raise ProtectedPlanError
     zone = ctx.effective_zone_id
     left = resolve_local_time(result.start, zone)
     op = f"chat:{turn}"
@@ -165,6 +261,8 @@ class PlanNotice:
         )
 
     async def authorize(self, db: AsyncSession) -> None:
+        if isinstance(db, HistoricalPlacementSession):
+            raise PlanAdmissionBlockedError("Placement history incomplete.")
         await require_interactive(db, self.ctx, self.idle, lock=True)
 
     async def complete(
@@ -177,6 +275,8 @@ class PlanNotice:
         *,
         replay: bool,
     ) -> None:
+        if isinstance(db, HistoricalPlacementSession):
+            raise PlanAdmissionBlockedError("Placement history incomplete.")
         account = self.ctx.principal.account_ref
         person = self.ctx.self_person_ref
         operation = f"plan:{proposal}"
@@ -247,6 +347,8 @@ async def settle(
     db: AsyncSession, ctx: DanteContext, idle: int, operation: str, *, withdraw: bool = False
 ) -> Evidence:
     """Interactive, local and historical only. Lock before checking the exclusive deadline."""
+    if isinstance(db, HistoricalPlacementSession):
+        raise ProtectedPlanError
     await require_interactive(db, ctx, idle, lock=True)
     row = await db.get(
         Row,
@@ -296,6 +398,8 @@ async def _deliver(
 ) -> tuple[Evidence, ...]:
     """Only panel recovery may consume other turns. Neither path waits for another publisher."""
     async with factory.begin() as db:
+        if isinstance(db, HistoricalPlacementSession):
+            return ()
         await require_interactive(db, ctx, idle, lock=True)
         # Lock and project the bounded batch once. Different workers skip rows
         # already in flight. All deadlines use one post-lock database instant.
@@ -351,6 +455,8 @@ async def cards(
     open_ref: UUID | None = None,
     before: UUID | None = None,
 ) -> tuple[MoveCard, ...]:
+    if isinstance(db, HistoricalPlacementSession):
+        return ()
     await require_interactive(db, ctx, idle, lock=True)
     query = select(Row).where(
         Row.account_ref == ctx.principal.account_ref,
@@ -381,6 +487,8 @@ async def cards(
 
 
 async def unread(db: AsyncSession, ctx: DanteContext, idle: int) -> int:
+    if isinstance(db, HistoricalPlacementSession):
+        return 0
     await require_interactive(db, ctx, idle, lock=True)
     return (
         await db.execute(
