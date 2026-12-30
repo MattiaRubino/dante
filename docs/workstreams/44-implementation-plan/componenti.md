@@ -737,6 +737,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 ## 23 · Piani e comandi di dominio · REFACTOR
 
+[Dalla misura alla consegna](registro.md#piano-risorse) · G19/G21/G23/G28. `C/recording_plan.py` ricostruisce dose, mandato e varianti. `C/plan_calendar.py` applica la lettura autorizzata del periodo per i due ingressi, consuntivi e rettifica mensile. `T/plan_constraints.py` è condiviso da `T/course_plan.py` e `T/week_solver.py`. Il primo tratta anche inizi e durate variabili, il secondo finestre settimanali e dipendenze. `C/week.py` ricontrolla ogni posizione presentata prima dell’adozione. `watches/opportunities.py` verifica il ritorno del motore e `watches/suggestions.py` aggiorna la versione della scheda in base agli intervalli effettivi. Fonti esplicite nel motore, nessuna nuova prenotazione in Home.
+
 [Proposta settimanale](registro.md#obiettivo-settimana) · `weekly_goal` usa il calcolo di G19 e la verifica di disponibilità del percorso mensile entro il limite civile della settimana. Rileggere la quantità e le fasce prima della consegna. L’ambito e il consenso alla divisione rimangono legati al turno. Nessun comando di agenda.
 
 [H12](../../architecture/ai/43-low-level-design/profili-operativi.md#h12) · [H13](../../architecture/ai/43-low-level-design/profili-operativi.md#h13) · [H15](../../architecture/ai/43-low-level-design/profili-operativi.md#h15) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [B06](blocchi.md#b06) · [B11](blocchi.md#b11)
