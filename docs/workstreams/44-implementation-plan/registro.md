@@ -28,28 +28,28 @@
 
 [Cinque tappe e criteri di uscita](chiusura-ai-conoscenza.md#tappe) · [Ricalcolo](chiusura-ai-conoscenza.md#ricalcolo) · [Famiglie F01–F10](#registro-pk) · [Contratti K](#contratti-k) · [Scenari PK](#scenari-pk)
 
-Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno), le [prove di autorità](#autorita-effetti), le [deleghe della Tappa 2](#quote-delega), i [criteri della Tappa 3](#criteri-vigenti), i [vincoli dei piani](#vincoli-piani), le [dipendenze dei piani](#basi-piani), la [verifica del periodo e delle fonti](#piano-intero), i [vincoli derivati e la continuità](#fonti-settimana), il [margine utile e arbitraggio](#tempo-attenzione) e il [controllo del piano](#piano-condizionale), [capacità](#presa-capacita), [profili](#continuita-profili) e [saldo](#ripresa-costi), [prenotazioni condivise](#capacita-condivisa) e [raffiche](#raffiche-letture), [riscontri](#attesa-riscontro), [scelte native](#instradamento-nativo), [proiezioni](#proiezione-revocata) e [continuità di Home](#guasto-fornitore), [ripresa controllata](#ripresa-controllata), schema candidato `20270104_244`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
+Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame della Tappa 1](#riesame-tappa-uno), le [prove di autorità](#autorita-effetti), le [deleghe della Tappa 2](#quote-delega), i [criteri della Tappa 3](#criteri-vigenti), i [vincoli dei piani](#vincoli-piani), le [dipendenze dei piani](#basi-piani), la [verifica del periodo e delle fonti](#piano-intero), i [vincoli derivati e la continuità](#fonti-settimana), il [margine utile e arbitraggio](#tempo-attenzione) e il [controllo del piano](#piano-condizionale), [capacità](#presa-capacita), [profili](#continuita-profili) e [saldo](#ripresa-costi), [prenotazioni condivise](#capacita-condivisa) e [raffiche](#raffiche-letture), [riscontri](#attesa-riscontro), [scelte native](#instradamento-nativo), [proiezioni](#proiezione-revocata) e [continuità di Home](#guasto-fornitore), [ripresa controllata](#ripresa-controllata) e [storia incompleta](#storia-spostamento), schema candidato `20270104_244`. Si contano identificativi di verifica. Uno scenario può esercitare più contratti e un solo difetto può riaprire molte righe. Le quantità misurano il lavoro tracciato. Il peso e la difficoltà delle righe variano.
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 88 | 0 | 81 | 11 | 0 |
-| [Scenari AC](#profili) | 484 | 378 | 0 | 43 | 63 | 0 |
+| [Contratti C](#profili) | 180 | 88 | 0 | 82 | 10 | 0 |
+| [Scenari AC](#profili) | 484 | 380 | 0 | 43 | 61 | 0 |
 | [Varianti V](#varianti) | 50 | 35 | 0 | 11 | 4 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **501** | **2** | **142** | **78** | **0** |
+| **Chat AI** | **723** | **503** | **2** | **143** | **75** | **0** |
 | [Contratti K](#contratti-k) | 48 | 44 | 0 | 4 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **177** | **0** | **5** | **1** | **0** |
-| **Totale** | **906** | **678** | **2** | **147** | **79** | **0** |
+| **Totale** | **906** | **680** | **2** | **148** | **76** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 235 | 0 | 10 | 2 | 0 | 12 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 173 | 0 | 6 | 0 | 0 | 6 |
-| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 133 | 0 | 92 | 44 | 0 | 136 |
+| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 135 | 0 | 93 | 41 | 0 | 134 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 4 | 2 | 37 | 29 | 0 | 68 |
-| **Totale** | **723** | **183** | **906** | **678** | **2** | **147** | **79** | **0** | **228** |
+| **Totale** | **723** | **183** | **906** | **680** | **2** | **148** | **76** | **0** | **226** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -5526,7 +5526,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C24-05 · Uscite e debito economico oltre il punto di recupero](../../architecture/ai/43-low-level-design/24-recupero.md#c24-05) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata, inclusi i [piani](#ripresa-piano). Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). [Confronto dei tentativi di contatto](#ripresa-attenzione) senza riapertura della coda. [Copia](#ripresa-costi) · Isolamento finanziario e confronto interno. Nessuna riapertura operativa. |
 | [C24-06 · Fonti esterne, client e cache](../../architecture/ai/43-low-level-design/24-recupero.md#c24-06) | [G29](componenti.md#g29) | IN PROGRESS | [B13](#esito-b13) · Storia indipendente verificata a ogni transazione. Ripristino operativo escluso in [B14](#esito-b14). [Ripresa](#ripresa-controllata) · Vecchie conferme e ricostruzione della vista nel banco Calendar. Restano integrazioni operative e cache dei dispositivi. |
 | [C24-07 · Ordine di riapertura e pressione sull’arretrato](../../architecture/ai/43-low-level-design/24-recupero.md#c24-07) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Copia precedente a stop e pubblicazione isolata. Attestazioni fuori host e prove operative escluse in [B14](#esito-b14). [Ripresa](#ripresa-controllata) · Controlli dovuti, finestre scadute e riserva di stop. Riavvio progressivo di tutte le capacità ancora aperto. |
-| [C24-08 · Matrice della lezione oc16](../../architecture/ai/43-low-level-design/24-recupero.md#c24-08) | [G23](componenti.md#g23) | TODO | — |
+| [C24-08 · Matrice della lezione oc16](../../architecture/ai/43-low-level-design/24-recupero.md#c24-08) | [G23](componenti.md#g23) | IN PROGRESS | [Storia incompleta](#storia-spostamento) · Verificati fatto storico con seguito incompleto e sola fattura. Restano ricostruzione dell’intera sequenza e riconciliazione delle consegne su copia recuperata. |
 | [C24-09 · Chiusura, responsabilità e misura](../../architecture/ai/43-low-level-design/24-recupero.md#c24-09) | [G26](componenti.md#g26) | IN PROGRESS | [Ripresa](#ripresa-controllata) · Distinti avvio del database e ammissione dell’esecutore. Restano cronologia dell’incidente e qualifica del recupero. |
 | [AC24-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-01 | VERIFIED | [Ripresa](#ripresa-controllata) · Uscita del processo dopo commit. Una card e un solo addebito di lavoro al riavvio. |
 | [AC24-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-01 | VERIFIED | [Ripresa](#ripresa-controllata) · Storia a commit incerti respinta dal lettore privato prima della presa. Prova di promozione fisica esclusa. |
@@ -5545,8 +5545,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC24-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-06 | VERIFIED | [Ripresa](#ripresa-controllata) · Conferma di monitoraggio offline inefficace nella nuova storia. Nuova richiesta distinta. |
 | [AC24-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-07 | VERIFIED | [Ripresa](#ripresa-controllata) · Nessun termine finito a saturazione. Stop ammesso con riserva indipendente. |
 | [AC24-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-07 | VERIFIED | [Ripresa](#ripresa-controllata) · Incarico scaduto registrato come tale senza osservazione né pubblicazione tardiva. |
-| [AC24-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-08 | TODO | — |
-| [AC24-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-08 | TODO | — |
+| [AC24-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-08 | VERIFIED | [Storia incompleta](#storia-spostamento) · Riscontro privato limitato al commit attestato. Nessuna collocazione attuale, conferma o consegna sulla copia. |
+| [AC24-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-08 | VERIFIED | [Storia incompleta](#storia-spostamento) · Fattura non associabile, duplicato e rettifica economica. Nessun movimento di calendario o avviso. |
 | [AC24-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac24) | C24-09 | VERIFIED | [Ripresa](#ripresa-controllata) · Database disponibile e lettore ammesso misurati separatamente. Nessuna estensione di CP07/08. |
 
 <a id="h25"></a>
@@ -6123,6 +6123,29 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **OpenAI reale.** Una prima invocazione della riga di comando con selettore vuoto è stata respinta da pytest prima della rete. Per le sonde iniziali e finali usare lo stesso comando pytest con `-s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, con `natural-clocks` e `natural-clocks-en`. I log `weeklyLiveFinal-CASO.log` registrano 2 PASS sul codice finale, 166300 e 166800 nano-USD, modello `gpt-6-luna`. Con le due iniziali, stima complessiva 0,0006667 USD. Queste prove riguardano il percorso mascherato con estremi in lettere. Le richieste settimanali verificate localmente non richiedono un modello.
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
+
+<a id="storia-spostamento"></a>
+
+### Tappa 4 · Operazione provata e storia successiva incompleta
+
+**Prima delle modifiche su `3284e9db0`.** G04, G23, G25 e G27, AC24-18/19 e C24-08. Su copia isolata un turno, una card e una fattura non provano lo spostamento. Con una prova di commit verificata e legata a titolare, operazione, proposta ed esito, esporre soltanto il fatto storico. Negare orario corrente, sincronizzazione, nuovi comandi e pubblicazione anche se la copia offre una collocazione leggibile. Separare le sessioni di diagnosi dalla contabilità e dalla normale riapertura. Sul database isolato provare anche errore di identità, assenza della prova, stato precedente o divergente, notifica già pubblicata, doppia ricezione e rettifica economica. Ripetere i lettori ordinari e la consegna. Nessuna riapertura esterna, nuova UI o chiamata al modello.
+
+**Prima del raccordo di accesso.** La copia in sola lettura non deve acquisire i blocchi di pubblicazione né autorizzare la propria divulgazione. Verificare identità, disponibilità della chat e turno nella base corrente anche dopo la consultazione. Provare revoca durante la lettura, consultazione su sessione sbagliata, fattura senza tentativo associabile e storno o rettifica che non deve cambiare il risultato funzionale.
+
+**Esito sul codice `62da806b9`.** AC24-18 e AC24-19 verificati sul motore. C24-08 da TODO a IN PROGRESS. Tappa 4 da 133 a 135/269, altre 134 verifiche. Chat AI 503/723, conoscenza personale 177/183, totale 680/906.
+
+- **AC24-18.** La [sessione diagnostica](../../../apps/backend/src/dante/modules/chat/move_receipt.py) usa una transazione PostgreSQL in sola lettura con fotografia stabile. Il [riscontro privato](../../../apps/backend/src/dante/modules/chat/history.py) distingue l’istante del commit dalla collocazione corrente e ricontrolla accesso, conversazione e turno sulla base autorizzata. [Prove](../../../apps/backend/tests/integration/database/test_occurrence_adoption.py) con e senza richiesta del campo corrente, card pendente o già pubblicata, prova assente, difformità di ciascuno degli otto campi, tempo privo di fuso e cancellazione concorrente. La copia vede ancora il turno completato mentre l’autorità corrente lo vede eliminato. Nessuna apertura, nuova pubblicazione o sincronizzazione. Nei [piani](../../../apps/backend/tests/integration/temporal/test_plan_admission.py) il confronto storico si applica alla ricevuta nativa con notifica immediata o differita. Nessuna accettazione o ripetizione dalla sessione diagnostica.
+- **AC24-19.** [Prova contabile](../../../apps/backend/tests/integration/database/test_charge_recovery.py). Fattura priva di tentativo associabile respinta. Con il solo tentativo tecnico a esito ignoto la prova economica, la ripetizione, la rettifica e la riconsegna del primo importo lasciano il saldo rispettivamente a 3, 3, 8, 8 unità di prova. Stato del turno ancora ignoto, nessuna ricevuta di modifica, revisione, conferma o notifica. Il registro contabile usa le proprie transazioni.
+
+**Esecuzione mirata.** WSL, Python 3.14, PostgreSQL 18.6 temporaneo del progetto. Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov` e i selettori riportati. Log locali in `temp/`.
+
+- `tests/integration/database/test_occurrence_adoption.py tests/integration/database/test_charge_recovery.py -k 'history_gap_preserves or invoice_alone'` · 3 FAIL iniziali (`historicalRed.log`). Due letture restituivano ancora la vecchia collocazione. Il percorso della fattura tentava il blocco `FOR SHARE` sulla copia in sola lettura. 3 PASS, 101 esclusi dopo il raccordo con i controlli correnti (`historicalAccess.log`).
+- `tests/integration/database/test_occurrence_adoption.py tests/integration/database/test_charge_recovery.py tests/integration/temporal/test_plan_admission.py -k 'history_gap_preserves or invoice_alone or native_decision_commits_one_requested_notice'` · 7 PASS, 120 esclusi dopo la prima correzione (`historicalGreen.log`), ripetuti dopo il confronto comune a chat e piani e l’isolamento `REPEATABLE READ` con 7 PASS, 120 esclusi (`historicalFinal.log`).
+- `tests/integration/database/test_occurrence_adoption.py tests/integration/database/test_charge_recovery.py tests/integration/temporal/test_plan_admission.py -k 'history_gap_preserves or test_charge_recovery or test_plan_admission or same_question_after_intervening or deleted_chat_cannot_reopen or real_home_confirmation_control or post_commit_notice or logout_fences_replay or recover_private_notice_batch or operator_view_cannot or single_materialized_placement or receipt_write_failure'` · 47 PASS, 80 esclusi (`historicalReg.log`).
+- `tests/integration/database/test_home_chat.py tests/integration/database/test_private_watch.py -k 'turn_outcome_scopes or revoked_entry_precedes or calendar_edits_verify_every_receipt or shadow_balance_reconciles or consumed_alert_cannot or move_receipt_stays_bound or receipt_queue or private_notice or dispatch_requires_current_scope'` · 47 PASS, 167 esclusi (`historicalNeighbors.log`).
+- `tests/unit/modules/intelligence tests/unit/test_architecture_boundaries.py` · 2.659 PASS (`historicalUnit.log`). Le regressioni di sviluppo precedono l’ultima modifica dell’isolamento. Le sette prove finali riesercitano i percorsi modificati. Verifiche strutturali del registro, Ruff e mypy sui nove file Python superate. 606 nomi conformi, 608 file registrati e rilevati, 473 ancora senza revisione generale.
+
+**Limiti.** Sessioni distinte sulla stessa istanza di prova, con prove native selezionate dal banco. Il titolare esterno deve garantire l’autenticità e la custodia della prova, il contenimento e l’autorità corrente. Nessun recupero fisico, ricostruzione integrale della sequenza o riapertura di un servizio. Nessun cambio UI o schema, nessuna chiamata a modelli, nessuna E2E né B14.
 
 <a id="ripresa-controllata"></a>
 

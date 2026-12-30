@@ -147,6 +147,10 @@ Una lettura esterna necessaria a stabilire la base può precedere la riapertura 
 | Manca e1 e compare solo un costo o una card | Tenere l’ambito in conflitto. Nessuna deduzione di commit | Separare la riconciliazione contabile e quella di consegna. |
 | Un altro dispositivo presenta un’approvazione precedente | Rifiutare la base superata | Aggiornare la vista senza riaprire l’invio. |
 
+**Consultazione durante l’isolamento.** Per una storia successiva lacunosa il titolare fornisce al [lettore delle ricevute](../../../../apps/backend/src/dante/modules/chat/move_receipt.py) la prova nativa già verificata indipendentemente. Confrontare account, persona, operazione, proposta, stato materiale risultante, collocazione, eventuale occorrenza e istante del commit. Nella diagnosi della copia l’assenza di riscontro o una discordanza lascia l’esito incerto. Il solo istante divulgabile per lo spostamento provato è quello del commit. Nessun orario corrente, invito a sincronizzare, pulsante di conferma, deposito o apertura di una notifica. Per la consultazione privata in chat [verificare sulla base corrente](../../../../apps/backend/src/dante/modules/chat/history.py) identità e accessibilità del turno anche alla restituzione. Una chat eliminata non torna disponibile. La ricevuta autonoma resta distinta dal testo.
+
+**Riconciliazione economica.** Una fattura può correggere solo il tentativo a cui il titolare contabile sa associarla. Un mancato abbinamento resta da chiarire presso quel titolare. Né la fattura né la successiva correzione forniscono una prova di modifica o di consegna. [Evidenze e limiti](../../../workstreams/44-implementation-plan/registro.md#storia-spostamento).
+
 <a id="c24-09"></a>
 
 ## C24-09 · Chiusura, responsabilità e misura

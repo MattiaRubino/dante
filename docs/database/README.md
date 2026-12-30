@@ -145,6 +145,8 @@ An optional `format_failure` records only the phase of a permanent response form
 
 `20261223_217` adds [plan_move_receipt](dictionary/tables/plan_move_receipt.json). Each accepted proposal binds one native operation and its material result. Deferred publication has an independent deadline, terminal state and opening time. Chat removal leaves the receipt intact.
 
+When the history after a placement commit is incomplete, keep traffic, dispatch and ordinary recovery workers fenced. Use [historical_sessions](../../apps/backend/src/dante/modules/chat/move_receipt.py) only on the isolated connection pool with an independently verified native fact or no proof. It sets PostgreSQL transactions to read-only repeatable read. A live authorization transaction is still required for [private disclosure](../../apps/backend/src/dante/modules/chat/history.py). Reconcile charges on a separate authorized accounting transaction. No recovery flag in the copy, invoice or notice authorizes reopening. [Scope and limitations](../architecture/ai/43-low-level-design/24-recupero.md#c24-08).
+
 ## Private dialogue search on the candidate
 
 `20261223_216` adds one partial GIN expression index on [chat_turn](dictionary/tables/chat_turn.json). The original turn remains authoritative. Its visibility, branch and recipient checks remain mandatory. See [search and rebuild](../workstreams/44-implementation-plan/produttori.md#ricerca-b09).
