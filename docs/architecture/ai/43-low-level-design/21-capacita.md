@@ -73,7 +73,13 @@ All’ammissione dei rami applicare anche [massimi per radice e padre](cicli-aut
 
 Per anticipare promesse periodiche usare un calendario di capacità per classe e intervallo con quote già occupate, margine e calendario di manutenzione. Controllare i picchi simultanei, non soltanto il totale giornaliero. Per durata indefinita concordare una politica di rinnovo e dichiarare limiti di servizio. Rifiutare impegni impossibili da ammettere.
 
-**Capacità locale.** A limiti invariati, soltanto `BUSY` indica che un rilascio può consentire una nuova presa. Distinguere lavoro troppo grande, scaduto e duplicato. Verificare figli, memoria, token, titolare e margine riservato ai controlli con contatori aggiornati nella stessa sezione critica. Confrontare gli istanti in UTC anche nelle ore locali ripetute. La scadenza logica da sola non restituisce capacità fisica. Rimane necessaria la verifica distribuita.
+**Capacità locale.** A limiti invariati, soltanto `BUSY` indica che un rilascio può consentire una nuova presa. Distinguere lavoro troppo grande, scaduto e duplicato. Verificare figli, memoria, token, titolare e margine riservato ai controlli con contatori aggiornati nella stessa sezione critica. Confrontare gli istanti in UTC anche nelle ore locali ripetute. La scadenza logica da sola non restituisce capacità fisica. Il coordinatore condivide la stessa regola di ammissione.
+
+**Controlli nativi con profilo condiviso.** Con la [244](../../../database/README.md#shared-execution-capacity) il titolare configura per ogni gruppo di risorse un’identità e una revisione comuni. La composizione fornisce `WatchRuntime.execution_boundary` a tutti i processi coinvolti. Senza configurazione resta il percorso locale preesistente. Se la configurazione è richiesta, profilo assente, superato o senza posti ordinari impedisce l’avvio del lettore.
+
+La [presa](../../../../apps/backend/src/dante/modules/watches/worker.py) blocca prima il lavoro e poi il limite. Se quest’ultimo è occupato, cede il ciclo senza cambiare la generazione del lavoro. Il [coordinatore](../../../../apps/backend/src/dante/modules/watches/capacity.py) aggrega le sole occupazioni del gruppo, comprese quelle scadute. Il contatore di serializzazione avanza sia alla presa sia alla restituzione. Il tempo speso per acquisire e confermare la presa consuma il residuo. Prima di accettare il risultato verificare di nuovo revisione, identità del permesso, titolare, esecutore, lavoro e termine esclusivo. Una presa coordinata non si rinnova separatamente dal permesso.
+
+La conclusione verificata della lettura permette la restituzione anche dopo lo stop. Un’interruzione senza riscontro mantiene l’occupazione. Per restituirla dopo una perdita del processo occorre provare la cessazione o il contenimento di quella esecuzione. La [prova su processi indipendenti](../../../workstreams/44-implementation-plan/registro.md#capacita-condivisa) copre gli ingressi immediati e uno stop con connessione riservata. La rotazione a credito, le prenotazioni future e la qualifica del dimensionamento restano separate.
 
 <a id="c21-05"></a>
 
@@ -87,6 +93,8 @@ Per anticipare promesse periodiche usare un calendario di capacità per classe e
 | Provider | Applicare tetto per progetto, modello ed endpoint. Rispettare attese indicate e circuito per destinazione. | Le altre destinazioni rimangono indipendenti. Nessuna seconda spesa incerta. |
 | Connettore arrestato | Accorpare richieste di fotografia compatibili. Tenere distinti eventi necessari alla storia. | Non attestare continuità in una finestra non osservata. |
 | Utente molto attivo | Limite di coda, costo e richieste concorrenti sul soggetto di consumo. | Un altro titolare mantiene opportunità di servizio. Un clic duplicato consulta lo stesso stato. |
+
+**Aggiornamenti simultanei.** Per una lettura dello stato attuale, raggruppare solo richieste con la stessa base, autorità, fonte e composizione. Una notifica successiva all’inizio della lettura richiede un altro passaggio. Per la storia certificata restano obbligatorie tutte le posizioni del [prefisso continuo](14-contatto.md#c14-02). [Prove con raffiche e interruzioni](../../../workstreams/44-implementation-plan/registro.md#raffiche-letture).
 
 **Conto dell’arretrato.** Capacità di servizio disponibile 12 unità omogenee/minuto, ingresso ordinario 9, arretrato 180. Con condizioni stabili servono almeno 60 minuti per assorbire la coda, prima di ogni nuova perdita. Se gli arrivi salgono a 12 non si recupera più. Con lavori eterogenei misurare secondi di lavoro per risorsa, età del più vecchio, slack minimo e impegni già scaduti. Un backlog di due job lunghi può essere peggiore di cento brevi.
 

@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270103_243` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270104_244` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -13,9 +13,17 @@
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
 
+## Shared execution capacity
+
+[Revision 244](../../apps/backend/migrations/versions/20270104_244_execution_capacity.py) adds [execution_pool](dictionary/tables/execution_pool.json) and [execution_slot](dictionary/tables/execution_slot.json) with [ORM mappings](../../apps/backend/src/dante/platform/database/mappings/capacity.py) in MIG-B. Candidate topology `282|5|284|222|589|497|704`. Both tables start empty. No process limits or hardware profile are inferred during migration.
+
+Before enabling [coordinated watch workers](../../apps/backend/src/dante/modules/watches/runtime.py), drain older workers. Provision one owner-managed pool per physical resource boundary. Use the same scope, units and revision for all competing workers. Independently partition actual connection capacity for controls and check peak connection counts during rollout. Drain outstanding slots before changing limits and increment the policy revision. Runtime may increment the serialization counter and insert or remove physical permits. It cannot change limits or edit an existing permit.
+
+After process loss, compare occupied rows with trusted executor state. Elapsed time, disconnected clients and lost responses do not establish termination. Release only the exact permit after confirmed completion or containment. Preserve unresolved occupancy through restart. After restore keep execution fenced until outstanding work has been independently reconciled. [Operational limits](../architecture/ai/43-low-level-design/21-capacita.md#c21-04).
+
 ## Shared Home budget recovery
 
-[Revision 243](../../apps/backend/migrations/versions/20270103_243_chat_budget_control.py) adds [chat_budget_control](dictionary/tables/chat_budget_control.json) and its [mapping](../../apps/backend/src/dante/platform/database/mappings/billing.py) in MIG-B. Candidate topology `280|5|284|222|587|496|702`. The ordinary upgrade seeds one open HOME row at generation zero. Runtime has read access only. Missing or isolated control denies chargeable admission and dispatch. A receipt, stop or financial correction remains possible.
+[Revision 243](../../apps/backend/migrations/versions/20270103_243_chat_budget_control.py) adds [chat_budget_control](dictionary/tables/chat_budget_control.json) and its [mapping](../../apps/backend/src/dante/platform/database/mappings/billing.py) in MIG-B. Topology at revision 243 `280|5|284|222|587|496|702`. The ordinary upgrade seeds one open HOME row at generation zero. Runtime has read access only. Missing or isolated control denies chargeable admission and dispatch. A receipt, stop or financial correction remains possible.
 
 Drain older versions before rollout. After a restore keep traffic and workers fenced externally, upgrade the copy if necessary, then commit [operator isolation](../../apps/backend/src/dante/modules/chat/charge_recovery.py) before starting any service. A restored row can predate an isolation decision. Follow the [independent comparison protocol](../architecture/ai/43-low-level-design/24-recupero.md#c24-05) before explicit release. The migration cannot establish independent custody or fence another host.
 
