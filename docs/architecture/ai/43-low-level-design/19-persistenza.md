@@ -135,6 +135,10 @@ Creare una generazione isolata con fotografia coerente o meccanismo equivalente 
 
 Prima di scambiare il riferimento alla generazione attiva confrontare appartenenza, versioni, quantità per ambito, esclusioni, campioni semantici, stato delle dipendenze e punto di avanzamento. Ripetere i controlli di accesso anche sui risultati. La ricerca approssimata con filtro può restituire meno candidati del necessario. Usare scansione esatta entro il perimetro ammesso se sostenibile oppure dichiarare copertura parziale. Nessuna inferenza di assenza. Il ritorno alla generazione precedente è lecito solo se riceve ancora aggiornamenti e ritiri ed è compatibile con le regole attuali.
 
+**Ricerca attiva.** Il GIN lessicale di `chat_turn` usa il protocollo di sostituzione concorrente di PostgreSQL. La [prova di ricostruzione](../../../../apps/backend/tests/integration/database/test_chat_retrieval.py) mantiene una fotografia precedente alla validazione. Una transazione con ID già assegnato modifica il testo soltanto quando il costruttore attende le vecchie fotografie. Controllare il risultato prima e dopo lo scambio, il cambio di OID, le tre condizioni di validità e il piano di lettura. La visibilità degli elementi candidati richiede comunque la [rilettura del ramo autorizzato](10-prove.md#c10-05).
+
+**Solo laboratorio.** Nel [controllo vettoriale esatto](../../../../apps/backend/tooling/ai_lab/retrieval.py) ogni cambio della revisione del titolare sospende la lettura. Identità e versione dei passaggi, perimetro della domanda, permesso, modello, dimensione e normalizzazione vincolano i lotti. Un ritiro durante la scansione richiede una nuova costruzione. Confrontare l’insieme completo prima della pubblicazione locale e l’identità della generazione dopo il calcolo. Restituire gruppi di elementi a pari merito senza distanze. Nessun indice vettoriale persistente è attivo in Home.
+
 <a id="c19-08"></a>
 
 ## C19-08 · Durata e ritiro per famiglia

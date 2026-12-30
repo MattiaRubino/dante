@@ -65,6 +65,10 @@ Risposte standard dai fatti per gli esiti operativi. Una riformulazione opzional
 
 Per una segnalazione di doppia card confrontare soltanto prove di visualizzazione verificate per lo stesso account, persona e pubblicazione. Una ripetizione del medesimo evento conta una volta. Eventi diversi sulla stessa superficie e superfici diverse sono casi distinti. Senza prova la visualizzazione resta ignota anche con deposito confermato. Nessuna inferenza sulla causa del difetto, nessuna marcatura come letta e nessun nuovo invio.
 
+**Motivi e avvisi.** Per una spiegazione delegata usare soltanto la [condizione autorizzata](20-accesso.md#c20-03) che il titolare attesta come determinante. Per l’avviso di uno spostamento il [lettore dedicato](../../../../apps/backend/src/dante/modules/chat/move_diagnosis.py) controlla il turno corrente ed estrae stato, riferimento della card e presenza dell’apertura. Non carica il prospetto dei costi. Prima della pubblicazione è attestabile solo la presa in carico di una richiesta pendente. Dopo il deposito distinguere visibilità ignota, visualizzazione provata e apertura. Una riformulazione può solo riordinare le clausole tipizzate verificate. Qualunque omissione, promessa di consegna, duplicazione o testo libero lascia la versione canonica.
+
+Dopo il ritiro della chat il [pannello](../../../../apps/backend/src/dante/modules/chat/move_receipt.py) legge direttamente le sole ricevute pubblicate per account e persona. La proiezione contiene riferimento della card, inizio, fine, fuso e prima apertura. Aprire il pannello o scorrere le pagine lascia invariata la lettura. Solo l’apertura della singola card registra il primo istante, sotto blocco.
+
 <a id="c23-03"></a>
 
 ## C23-03 · Proiezione diagnostica a elenco chiuso

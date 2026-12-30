@@ -81,6 +81,10 @@ Le classi seguenti sono convenzioni operative iniziali. Si applicano per campo e
 
 La [verifica del ramo](../../../../apps/backend/src/dante/modules/chat/context.py) riguarda la fonte e la sua storia. Il cambio di testa e il ritiro di una fonte sono distinti. La testa corrente è verificata separatamente prima dell’uscita e della pubblicazione. Dopo il ritiro di un contributo non basta tagliare l’elenco delle fonti. Per una sintesi ammessa della parte superstite occorrono una lettura nuova e un nuovo piano.
 
+**Disponibilità per un destinatario distinto.** Il [controllo del motore](../../../../apps/backend/src/dante/modules/integrations/availability.py) richiede al titolare una concessione corrente che unisca visibilità dell’oggetto alla revisione indicata e diritto alla specifica conclusione. Vincolare destinatario, superficie, scopo, intervallo e piano completo delle fonti. Applicare la prima scadenza anche al tempo massimo di lettura. Ripetere i controlli durante l’accesso e alla restituzione. Per una motivazione serve il predicato effettivamente usato nella decisione. Se la nuova lettura lo contraddice, sospendere la spiegazione.
+
+Il risultato ammesso per quella chiamata indica soltanto se la fascia è libera. Nessun identificativo, orario di osservazione, motivo privato o metadato delle fonti accompagna il risultato. Una prova insufficiente e un permesso mancante danno lo stesso esito indeterminato. Proposta, spiegazione e avviso richiedono concessioni distinte. Indice e telemetria sono esclusi. Questo controllo interno non abilita condivisioni in Home né invii.
+
 <a id="c20-04"></a>
 
 ## C20-04 · Ingresso, recupero e strumenti
