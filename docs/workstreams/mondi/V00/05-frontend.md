@@ -40,7 +40,7 @@ Annullare il lavoro di lettura non più utile. Una mutazione può essere stata c
 
 ## 3. Barra, chat e pannelli
 
-Proposta di interazione da mostrare in V01. Tenere un solo proprietario delle dimensioni disponibili. La barra rimane raggiungibile con la chat aperta. Su larghezze ridotte evitare la somma rigida delle larghezze dei pannelli.
+La barra rientra in V01. Gli stati con la chat descrivono il successivo riuso della Home. Tenere un solo proprietario delle dimensioni disponibili. La barra rimane raggiungibile con la chat aperta. Su larghezze ridotte evitare la somma rigida delle larghezze dei pannelli.
 
 | Situazione | Comportamento proposto | Da provare |
 |---|---|---|
@@ -56,9 +56,9 @@ Stabilire le soglie dai contenuti e dalle misurazioni del workspace. Per il dett
 ### Come riusare la chat senza accoppiare Home e Mondi
 
 1. Censire struttura, dipendenze CSS, ID, gestione del focus e composizione della [superficie Home](../../../../apps/web/src/features/home/ui/ai-surface/ai-surface.tsx). I [parametri](../../../../apps/web/src/features/home/ui/ai-surface/surface-types.ts) includono una sessione opzionale. L'assenza di sessione, da sola, non dimostra l'assenza di chiamate.
-2. Per l'anteprima isolata preferire un involucro puramente presentazionale con eventi di espansione, larghezza e chiusura. Condividere solo ciò che è realmente neutro tramite API pubblica o composizione dalla shell. Se l'estrazione richiede modifiche Home non previste, simulare localmente l'aspetto e documentare lo scarto.
-3. Il mock non riceve credenziali, non carica cronologia, non invia testo e non espone pulsanti che pretendono di eseguire operazioni reali. Verificare le chiamate anche all'apertura e alla riapertura. La prova della chat reale appartiene a V08.
-4. In V08 montare una sola superficie di conversazione attiva nel contesto. Risolvere l'eventuale compresenza con il compositore Focus esistente prima di aggiungere un altro destinatario di input. Prevedere un unico percorso di ripristino del focus.
+2. Lasciare la chat invariata in V01. Il riferimento HTML conserva la dimostrazione grafica. Evitare di sviluppare un secondo pannello locale.
+3. Quando la chat Home sarà completa, integrarla tramite un confine pubblico con gli stessi servizi. Provare la parità e le autorizzazioni prima di abilitare capacità Mondi.
+4. Mantenere una sola superficie di conversazione attiva e un unico percorso di ripristino del focus. In V08 qualificare le nuove operazioni specifiche.
 
 ## 4. Dal layout salvato alla superficie visibile
 

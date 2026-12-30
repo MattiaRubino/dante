@@ -19,15 +19,13 @@ flowchart TD
     I -->|invalida| X["Indisponibile"]
     G --> A["Applicazione Mondi"]
     D --> A
-    G --> S["Pannello chat locale"]
-    D --> S
     A --> C["Client pubblico"]
     C --> B["API con sessione"]
     B --> U["Casi d'uso e autorizzazione"]
     U --> P["Transazione PostgreSQL"]
 ```
 
-La raccolta e il dettaglio condividono la cache per identità verificata. La cache non decide l'accesso. Il pannello locale non importa il trasporto AI. Nessun produttore Timeline, job asincrono o indicizzazione di conoscenza personale per la creazione manuale.
+La raccolta e il dettaglio condividono la cache per identità verificata. La cache non decide l’accesso. Nessun nuovo pannello chat, produttore Timeline, job asincrono o indicizzazione di conoscenza personale per la creazione manuale.
 
 | Punto del candidato | Intervento da fare | Vincolo da preservare |
 |---|---|---|
@@ -35,7 +33,7 @@ La raccolta e il dettaglio condividono la cache per identità verificata. La cac
 | [Route dettaglio](../../../../apps/web/src/routes/_app.worlds.$worldId.tsx) | Classificare il parametro prima della risoluzione. Per gli ID personali leggere W02 anche senza passaggio dall'elenco | Mai costruire una fixture da un titolo o un record da un URL |
 | [Fixture](../../../../apps/web/src/features/world-focus/model/world-focus-fixtures.ts) | Isolare i token body, music, travel, study, finance, relationships, work, growth, routine, projects | Conservare il resolver storico e il ritorno Home. Un Mondo chiamato Music resta personale |
 | [API della feature](../../../../apps/web/src/features/world-focus/index.ts) | Esportare catalogo, dettaglio e tipi personali. Isolare i tipi del vecchio descrittore che richiede descrizione | Rispettare i [confini di importazione](../../../../dependency-cruiser.config.mjs) |
-| [Superficie Home](../../../../apps/web/src/features/home/ui/ai-surface/ai-surface.tsx) | Riutilizzare la presentazione solo attraverso un confine pubblico che non avvii una sessione. In alternativa usare un presentatore locale isolato | Un solo focus attivo. Nessuna chiamata a cronologia, streaming o servizi AI |
+| [Superficie Home](../../../../apps/web/src/features/home/ui/ai-surface/ai-surface.tsx) | Invariata. A completamento della Home riutilizzare la chat completa attraverso un confine pubblico | Nessuna chat simulata da costruire. Qualificare successivamente la specializzazione Mondi |
 | [Runtime API](../../../../packages/api-client/src/runtime/client.ts) | Operazioni documentate nel contratto backend, client rigenerato ed esposto dall'entry point | Nessuna modifica manuale ai file generati. Validare il payload prima di accettarlo |
 | [Backend](../../../../apps/backend/README.md) | Modulo Mondi con adattatore HTTP, casi d'uso, regole pure, repository e unità di lavoro | Autorità della sessione attiva, controllo CSRF, DB e gestione errori comuni |
 
@@ -65,7 +63,7 @@ Seguire la [costituzione PostgreSQL](../../../development/backend-cp6-02-postgre
 
 **Scrittura.** Verificare sessione, corpo e autorizzazione. Riservare la chiave con vincolo univoco. Su collisione attendere l'esito concorrente, verificare diritto alla ricevuta, confrontare impronta e restituire l'esito minimo prima di provare la revisione corrente. Un nuovo comando blocca in ordine stabile Mondo, pagina interessata, stato personale e anteprima se coinvolti. Validare nuovamente diritto e basi. Mutare soltanto i campi consentiti. Scrivere la ricevuta e confermare nella stessa transazione. Su errore prima del commit annullare anche la prenotazione. Gestire la cancellazione dell'account secondo il protocollo comune del titolare. Nessun commit parziale.
 
-**Rimozione.** W05 verifica il diritto e descrive la composizione. W06 ripete il calcolo sotto i blocchi concordati con tutti gli scrittori. Se cambiano impatto o revisione, annullare. Se si sceglie rimozione definitiva, eliminare esplicitamente le sole righe possedute, rispettando i vincoli differibili. Se si sceglie cestino, definire prima durata, recupero, stato e trattamento dei link. Vietare il percorso distruttivo finché la scelta non è chiusa. Nessuna fonte Temporal, misura o registrazione è di proprietà della vista.
+**Rimozione definitiva.** W05 verifica il diritto e descrive la composizione. W06 ripete il calcolo sotto i blocchi concordati con tutti gli scrittori. Se cambiano impatto o revisione, annullare. Eliminare le sole righe possedute, rispettando i vincoli differibili. Nessun cestino o ripristino applicativo. Per i futuri legami applicare la [verifica delle dipendenze](eliminazione.md) prima di abilitare il relativo percorso.
 
 ## Introduzione e ritorno
 

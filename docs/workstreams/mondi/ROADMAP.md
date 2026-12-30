@@ -44,13 +44,13 @@ La [specifica di confine](V00/03-primo-percorso.md) descrive risoluzione, transa
 |---|---|---|---|
 | V01.1 | Apertura di /worlds dentro la shell reale | Lettura autorizzata del catalogo, caricamento, assenza di contenuti, errore e ripresa | Una risposta lenta non mostra uno stato vuoto falso. Gli esempi Home restano separati |
 | V01.2 | Barra laterale compatta ed espansa | Ogni comando mostrato ha una destinazione effettiva nella modalità corrente. Focus, tastiera, ritorno e spazio utile | Apertura e chiusura ripetute senza perdita della selezione o pulsanti senza effetto |
-| V01.3 | Pannello chat a sinistra dentro l'area, dalla barra | Stato e geometria reali. Risposte simulate ammesse in anteprima. Nessun invio al servizio AI | Cambio di Mondo e chiusura senza destinazioni errate, doppio focus o traffico chat |
+| V01.3 · differita | Lasciare invariata la chat attuale. Nessun pannello simulato da costruire | A Home completata integrare la stessa chat completa. Le capacità specifiche Mondi arrivano successivamente | Il rinvio non blocca il percorso manuale. Alla ripresa verificare parità con Home e isolamento dei contesti |
 | V01.4a | Creo il primo Mondo e apro il suo interno vuoto | Comando reale, transazione, prima pagina tecnica proposta, navigazione per ID e rilettura | Due invii della stessa intenzione producono un solo Mondo. Il link funziona dopo ricarica |
 | V01.4b | Modifico e torno alla panoramica | Revisione, conflitto, aggiornamento coerente di dettaglio ed elenco | Due schede in conflitto non sovrascrivono il lavoro altrui |
-| V01.4c | Elimino con conseguenze visibili | Impatto corrente, conferma, esclusione dalle letture attive, trattamento dei vecchi link | Ultimo Mondo rimosso, ritorno allo stato vuoto. Un nuovo collegamento invalida l'anteprima |
+| V01.4c | Elimino definitivamente il Mondo, senza cestino | [Impatto e conferma](V01/eliminazione.md), rimozione della struttura e invalidazione dei vecchi link | Ultimo Mondo rimosso, ritorno allo stato vuoto. Un nuovo collegamento invalida l’anteprima |
 | V01.5 | Passo tra panoramica normale e Universo | Stessi dati autorizzati, stessa identità, caricamento parziale e destinazioni equivalenti | La vista semplice rimane usabile senza grafo. Ricerca e ritorno conservano il contesto concordato |
 
-Una prima anteprima di V01.1–3 può contenere dati dimostrativi chiaramente identificati. La lettura reale e il ciclo V01.4 sono la priorità appena scelto il layout. Le tre viste sono confermate. Le metriche del prototipo sono sintetiche. Archivio e duplicazione restano fuori dal primo percorso. Il grafo iniziale rappresenta utente e Mondi. Eventuali collegamenti tra pagine o Mondi richiederanno dati reali e una semantica dichiarata.
+Una prima anteprima di V01.1–2 può contenere dati dimostrativi chiaramente identificati. La lettura reale e il ciclo V01.4 sono la priorità appena scelto il layout. Le tre viste sono confermate. Le metriche del prototipo sono sintetiche. Archivio e duplicazione restano fuori dal primo percorso. Il grafo iniziale rappresenta utente e Mondi. Eventuali collegamenti tra pagine o Mondi richiederanno dati reali e una semantica dichiarata.
 
 ## V02–V04 · Dall'interno al primo strumento
 

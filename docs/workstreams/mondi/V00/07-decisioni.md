@@ -9,7 +9,7 @@
 | Procedere per verticali completi e visibili | Presentare progressivamente il risultato nel contesto Dante, dimostrare la persistenza per ogni dato durevole |
 | Partire dalla pagina dedicata | La Home conserva il suo percorso. Le integrazioni successive richiedono un perimetro esplicito |
 | Creazione manuale indipendente dall'AI | Nessuna attesa di un modello per aprire il Mondo, creare e gestire le proprie pagine |
-| Chat a sinistra richiamabile dalla barra | Interazioni locali funzionanti. Risposte simulate ammesse nella prima fase |
+| Chat a sinistra richiamabile dalla barra | Integrazione differita. Attendere la chat Home completa, riusarla e in seguito aggiungere le funzioni Mondi |
 | Uso quotidiano distinto dalla composizione | Il catalogo degli strumenti appare nel contesto di modifica. In uso prevalgono lettura e registrazione |
 | Più pagine e più rappresentazioni | Una seconda vista può leggere la stessa fonte senza farne una copia |
 | Analisi estesa | Prevedere analisi di strumento, insiemi e intero Mondo. Eventuale sintesi scritta successiva |
@@ -26,7 +26,7 @@ Le raccomandazioni seguenti sono proposte. Per evitare un questionario teorico, 
 | P02 | Dove si arriva dopo Crea? | Aprire il Mondo appena creato. Tornare alla griglia agevola chi ne crea molti in sequenza | Prima della navigazione V01.4 |
 | P03 | Come appare la panoramica al primo ingresso? | Proporre la vista semplice come accesso stabile e Universo selezionabile. Provare entrambe per 0, 1, 6 e molti Mondi prima di stabilire il default | Prima di fissare la gerarchia di V01.5 |
 | P04 | Cosa contiene la barra in ogni modalità? | Panoramica con navigazione e creazione, interno con pagine, modifica con catalogo, chat richiamabile in basso. Confrontare barra persistente e apertura temporanea | Prima dei comandi V01.2 e di ogni estensione |
-| P05 | Come agisce Elimina? | Conferma informata e rimozione della composizione. Scegliere irreversibilità o cestino con periodo definito. Archivio richiede stato e recupero distinti | Prima del modello fisico di rimozione |
+| P05 | Come agisce Elimina? | Decisione confermata. Eliminazione definitiva del Mondo dopo conferma, senza cestino. [Dati e impegni](../V01/eliminazione.md) hanno decisioni distinte | V01.4c per la struttura. Prima del relativo collegamento per ogni fonte |
 | P06 | Quali proprietà personalizzare subito? | Provare nome, icona e colore come candidati. Dimensioni, palette e visibilità dei dati vanno mostrate nel contesto reale | Prima di salvare proprietà grafiche |
 | P07 | Come convivono esempi Home e Mondi personali? | Mantenere i percorsi storici distinti dagli ID reali durante la transizione. In alternativa migrare Home con un proprio perimetro e prove | Prima della risoluzione V01 |
 | P08 | Quali cambiamenti toccano WF0? | Iniziare dentro il workspace. Se lo spazio risulta insufficiente portare una variante misurata con i vincoli specifici che cambierebbero | Prima di modificare una regione protetta nel dettaglio |
@@ -54,7 +54,7 @@ La proposta di una prima pagina tecnica atomica deriva dall'invariante dello Stu
 | Griglia | Risolutore deterministico con ordine leggibile | Prove con strumenti differenti e proiezioni strette prima della scelta definitiva di 24 colonne |
 | Grafo | Proiezione di sola navigazione sulla stessa base della vista semplice | Connessioni aggiuntive solo con tipo di relazione dichiarato e leggibile |
 | Materializzazione degli aggregati | Lettura dalle fonti qualificate, poi ottimizzazione mirata | Misura di costo e prova del ritiro dei derivati prima di introdurre cache persistenti |
-| Collegamento chat | Presentazione isolata fino alla disponibilità del contratto comune | Compatibilità di focus, credenziali, stili e percorso Home prima del riuso reale |
+| Collegamento chat | Nessuna modifica in questa fase. Dopo il completamento in Home integrare la chat completa prima della specializzazione | Compatibilità di focus, credenziali, stili e percorso Home prima del riuso reale |
 
 ## 5. Prima sessione V01
 

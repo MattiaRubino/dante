@@ -4,7 +4,7 @@
 
 ## 1. Scenario di riferimento
 
-Una persona apre Mondi senza dati, osserva lo spazio disponibile, apre e richiude la chat, crea “Inglese”, entra nel Mondo, ricarica, torna alla panoramica, rinomina e infine lo elimina. Il risultato deve dipendere dal backend e dall'account. Il percorso deve poter essere ripetuto con il servizio AI disattivato. In V01 l'interno è volutamente vuoto e identificabile. La gestione di più pagine arriva in V02.
+Una persona apre Mondi senza dati, osserva lo spazio disponibile, crea “Inglese”, entra nel Mondo, ricarica, torna alla panoramica, rinomina e infine lo elimina. Il risultato deve dipendere dal backend e dall'account. Il percorso deve poter essere ripetuto con il servizio AI disattivato. In V01 l'interno è volutamente vuoto e identificabile. La gestione di più pagine arriva in V02.
 
 ### Dal punto di vista della persona
 

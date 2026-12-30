@@ -9,8 +9,8 @@
 | P01 | Nome obbligatorio. Icona e colore preimpostati modificabili. Esempio «Correre i miei primi 10 km» | Nessuna descrizione, categoria, data o AI obbligatoria |
 | P02 | Crea apre il Mondo confermato. Il ritorno conduce alla panoramica | Se la persona è già altrove, evitare di riprendere il controllo della navigazione |
 | P03 | Universo, Griglia, Elenco sempre raggiungibili. Universo come prima vista del riferimento | Una vista resta disponibile se un'altra fallisce. La scelta automatica per numero di Mondi non è prevista |
-| P04 | Barra sotto il titolo fino al bordo inferiore. Compatta, temporanea o fissata. Chat in fondo | Pagine, catalogo strumenti ed editor della lavagna iniziano in verticali successivi |
-| P05 | Riepilogo, Annulla, conferma esplicita. Il Mondo sparisce dalla raccolta attiva | Da decidere la conservazione fisica. Nessuna cancellazione in cascata di fonti esterne |
+| P04 | Barra sotto il titolo fino al bordo inferiore. Compatta, temporanea o fissata | La posizione chat in fondo rimane nel riferimento grafico. Integrazione differita fino a Home completa |
+| P05 | Riepilogo, Annulla, conferma esplicita. Eliminazione definitiva senza cestino | [Decisioni sulle dipendenze](eliminazione.md) separate dalla cancellazione del Mondo |
 | P06 | Nome, simbolo e colore visibili nel modulo e nell'anteprima, modificabili senza cambiare ID | Palette e simboli censiti nello schema. Nessun caricamento di HTML o SVG dall'utente |
 | P07 | La Home conserva i suoi esempi. /worlds mostra i record dell'account | Verificare ingresso storico diretto e ritorno |
 | P08 | Usare la shell attuale. Il dettaglio personale vuoto mostra identità e azioni di gestione | Nessuna riscrittura di WF0 o della topbar |
@@ -26,10 +26,10 @@ Usare le misure del file come riferimento visivo alla dimensione provata. Alline
 | Barra | 66 px compatta, 208 estesa, 45 compatta su schermi fino a 650 px | Altezza piena disponibile. Pulsante chat separato in basso. Se lo spazio verticale è insufficiente, tutte le azioni restano raggiungibili con scorrimento |
 | Espansione | Oltre 1100 px, mouse fermo sulla barra per 230 ms. Apertura in circa 200 ms | Passaggio temporaneo in sovrapposizione, senza ridisporre i nodi. Uscita o Esc chiude. Doppia freccia fissa la barra e riserva lo spazio. Secondo clic la riduce |
 | Touch e tastiera | Comando esplicito, sotto o a 1100 px barra estesa sovrapposta | Non richiedere hover. Il pulsante mantiene il focus. Esc e sfondo richiudono il pannello sovrapposto. Non oscurare il controllo attivo |
-| Chat | A sinistra della barra. Fino a 960 px pannello sopra il contenuto | Una sola istanza. Restituire focus al pulsante, ripristinare posizione e selezione. Non inviare messaggi al backend. Svuotare la conversazione dimostrativa al cambio di account e isolare il destinatario al cambio di Mondo |
+| Chat futura | A sinistra della barra. Fino a 960 px pannello sopra il contenuto nel riferimento grafico | Lasciare la chat invariata. Integrare la versione completa della Home quando pronta e qualificare in seguito le capacità Mondi |
 | Controlli del grafo | Pausa, riduzione, percentuale, ingrandimento, ricentra | Zoom e trascinamento locali. Nessuna modifica dell'ordinamento o dei record. Evitare di catturare lo scorrimento della pagina fuori dal grafo |
 
-Ordine della barra dall'alto verso il basso, dopo l'espansione, «Tutti i Mondi», «Preferiti», «Recenti», «Cerca», «Nuovo Mondo», «Chat Dante». L'azione Cerca apre un campo con ordinamento e azzeramento. Un filtro ricerca nel sottoinsieme scelto. Cambiare vista mantiene query e ordine. Cambiare raccolta rimuove la ricerca come nel prototipo. La stella rimossa in Preferiti sposta il focus sul vicino o sul messaggio di raccolta vuota.
+Ordine della barra nel riferimento grafico dall'alto verso il basso, dopo l'espansione, «Tutti i Mondi», «Preferiti», «Recenti», «Cerca», «Nuovo Mondo», «Chat Dante». L'azione Cerca apre un campo con ordinamento e azzeramento. Un filtro ricerca nel sottoinsieme scelto. Cambiare vista mantiene query e ordine. Cambiare raccolta rimuove la ricerca come nel prototipo. La stella rimossa in Preferiti sposta il focus sul vicino o sul messaggio di raccolta vuota.
 
 ## Rappresentazioni dello stesso risultato
 

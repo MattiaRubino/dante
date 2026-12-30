@@ -26,7 +26,8 @@ L'approvazione riguarda l'aspetto e le interazioni mostrate. I dati sintetici, l
 
 ## Decisioni che incidono sul codice
 
-- Prima lettura e creazione possono procedere indipendentemente dal destino dei dati rimossi. La chiusura di W06 richiede una decisione esplicita su rimozione definitiva o cestino. Il mockup mostra conferma e scomparsa dal catalogo.
+- P05 confermata. Eliminazione definitiva senza cestino. [Impatto su dati e Timeline](eliminazione.md) distingue la struttura dalle dipendenze ancora da decidere.
+- V01.3 differita. Non implementare la chat dimostrativa. Lasciare la situazione attuale fino alla disponibilità della chat completa della Home, poi integrarla e solo dopo aggiungere le funzionalità Mondi.
 - La vista iniziale del prototipo è Universo. Si propone di mantenere l'ultima vista manuale per il contesto attivo. La persistenza tra dispositivi della preferenza rimane da decidere.
 - Il nome è sufficiente. La frase sullo scopo orienta la persona. Aggiungere un campo Scopo richiede una decisione successiva.
 - Durate tecniche, formato delle richieste, paginazione e salvataggio dei recenti sono proposte da integrare con i contratti del candidato effettivo. Il documento non autorizza modifiche a Home, Timeline, AI o memoria.

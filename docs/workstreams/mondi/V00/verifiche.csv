@@ -10,7 +10,7 @@ PV08,V01,M-C04 W04,I05,PostgreSQL,Due aggiornamenti simultanei alla stessa revis
 PV09,V01,M-C04 W04,I11,API,Rinominare con un campo futuro nella composizione,Il campo non coinvolto sopravvive,Da eseguire
 PV10,V01,M-C06 W05 W06,I06,Stack reale,Annullare poi confermare la rimozione dell'ultimo Mondo vuoto,"La prima azione conserva il Mondo, la seconda lo esclude e il vecchio URL è sicuro",Da eseguire
 PV11,V01,M-C13 W02,I10,Browser,"Logout a richiesta pendente, altro account e indietro",Nessun dato o bozza del precedente account,Da eseguire
-PV12,V01,M-C01 W01,I08,Browser,"Aprire, espandere e chiudere barra e chat simulata","Nessun invio al servizio AI, focus recuperato e comandi visibili funzionanti",Da eseguire
+PV12,V01,M-C01 W01,I08,Browser,"Aprire, espandere e chiudere la barra con chat invariata","Nessun nuovo invio al servizio AI, focus recuperato e comandi visibili funzionanti",Da eseguire
 PV13,V01,M-C01 W01,I12,Browser,Cambiare vista a elenco parziale,"Stessi ID, copertura esplicita, creazione fuori dal conteggio",Da eseguire
 PV14,V01,W03 W04 W06,I01,API,"Sessione assente, CSRF non valido, campi di autorità aggiunti",Nessuna scrittura o informazione privata,Da eseguire
 PV15,V02,M-C04 W02,I02,Stack reale,Sostituire pagina iniziale con pagina di un altro Mondo,Rifiuto atomico,Da eseguire
