@@ -8,7 +8,6 @@ The caller still checks native authority, masking, and the proposed graph.
 import re
 from dataclasses import dataclass
 
-from . import duration_language
 from . import preference_language as forms
 from .conversation import CHOICE
 from .timeline_intent import qualified
@@ -26,14 +25,18 @@ _TITLE = r"[\w][\w '\u2019+&/()-]{0,159}?"
 # preposition in an arbitrary title can open a personal claim.
 _ALLOCATION = tuple(
     re.compile(
-        rf"(?P<attitude>{predicate}) (?P<duration>{_AMOUNT}) {link} "
+        rf"(?P<attitude>{predicate}) (?P<duration>{_AMOUNT})(?: (?P<period>{_PERIOD}))? {link} "
         rf"(?P<target>{_TITLE})(?=,|$| (?:{_PERIOD})(?:,| |$))",
         re.I,
     )
     for predicate, link in (
         (rf"{forms.PREFER_IT} (?:dedicare|riservare|destinare)", "a"),
         (rf"{forms.PREFER_EN} (?:to spend|spending)", "on"),
-        (rf"{forms.PREFER_EN} (?:to (?:devote|allocate)|devoting|allocating)", "to"),
+        (
+            rf"{forms.PREFER_EN} (?:to (?:devote|allocate|dedicate)|devoting|allocating|dedicating)",
+            "to",
+        ),
+        (rf"{forms.PREFER_EN} (?:to (?:set aside|reserve)|setting aside|reserving)", "for"),
     )
 )
 _VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD}|[0-9]+)\b", re.I)
@@ -146,20 +149,6 @@ def _unsafe_target(literal: str) -> bool:
 # Unpunctuated values immediately before the predicate are separate
 # constituents. Never cut a final target or a compound/invalid quantity.
 _FRONTED = re.compile(rf" (?:(?P<period>{_PERIOD})|(?P<duration>{_AMOUNT}))$", re.I)
-_CARDINAL = re.compile(duration_language.CARDINAL, re.I)
-
-
-def _fronted(literal: str) -> re.Match[str] | None:
-    """Never split an invalid compound length to recover a plausible tail."""
-    match = _FRONTED.search(literal)
-    if match and match.lastgroup == "duration" and not _valid_duration(match["duration"]):
-        # The coarse two-word cardinal can include the last word of the
-        # title or modifier ("Dawn one hour", "week one hour"). Only
-        # retry within that cardinal, never inside the remainder.
-        number = _CARDINAL.match(literal, match.start("duration"))
-        if number and " " in number[0]:
-            return _FRONTED.match(literal, literal.index(" ", number.start()))
-    return match
 
 
 def _target(
@@ -173,7 +162,7 @@ def _target(
     boundary = _DELIMITER.match(text, match.end())
     leading = "attitude" not in fields and boundary and forms.PREDICATE.match(text, boundary.end())
     while True:
-        if leading and (fronted := _fronted(literal)):
+        if leading and (fronted := _FRONTED.search(literal)):
             part = fronted.lastgroup
             if (
                 not part

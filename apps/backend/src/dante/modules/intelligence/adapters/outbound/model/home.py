@@ -87,9 +87,9 @@ def profile_prompt(profile: HomeProfile, language: str) -> str:
 
 def profile_policy(profile: HomeProfile, language: str) -> str:
     version = (
-        1
+        2
         if profile is CalendarProfile.TITLE
-        else {Profile.MOVE: 9, Profile.AVAILABILITY: 10, Profile.MEMORY: 9}[profile]
+        else {Profile.MOVE: 9, Profile.AVAILABILITY: 11, Profile.MEMORY: 10}[profile]
     )
     return f"home-interpret-{profile.value}-{language}-{version}"
 

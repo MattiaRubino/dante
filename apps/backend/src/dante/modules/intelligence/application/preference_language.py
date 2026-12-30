@@ -4,6 +4,11 @@ import re
 
 from . import duration_language as lengths
 
+ADDITIVE = (
+    r"(?:e(?:\s+(?:poi|anche|in più))?|and(?:\s+(?:then|also))?"
+    r"|(?:inoltre|in più|also|in addition),?)\s+"
+)
+
 DAYS = (
     "lunedì",
     "martedì",
@@ -29,19 +34,14 @@ DATE = (
 BLOCK = r"(?:blocchi da |blocks of |sessioni da |sessions of )?"
 AMOUNT = lengths.AMOUNT
 _DURATION = re.compile(rf"{BLOCK}(?P<value>{AMOUNT})", re.I)
-# A single m outside an explicitly timed context can also mean metres.
-_METRES = re.compile(r"[0-9]+ *m", re.I)
 
 
 def duration(literal: str) -> int | None:
     match = _DURATION.fullmatch(literal)
-    if not match or _METRES.fullmatch(match["value"]):
+    if not match:
         return None
-    try:
-        result = lengths.minutes(match["value"])
-    except ValueError:
-        return None
-    return result if 1 <= result <= 1440 else None
+    result = lengths.explicit_minutes(match["value"])
+    return result if result is not None and 1 <= result <= 1440 else None
 
 
 # A failed duration parse between two connectors cannot become a title.

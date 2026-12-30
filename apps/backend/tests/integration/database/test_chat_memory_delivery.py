@@ -937,10 +937,20 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         )
         return
     if "live_title" in metafunc.fixturenames:
-        title_cases = [(False, "it"), (False, "en")]
-        if paid and probe in {"title", "title-en"}:
-            title_cases.append((True, "en" if probe == "title-en" else "it"))
-        metafunc.parametrize(("live_title", "title_language"), title_cases)
+        title_cases = [
+            (False, lang, style)
+            for lang in ("it", "en")
+            for style in ("title", "title-words", "title-compound")
+        ]
+        if (
+            paid
+            and probe
+            and probe.removesuffix("-en") in {"title", "title-words", "title-compound"}
+        ):
+            title_cases.append(
+                (True, "en" if probe.endswith("-en") else "it", probe.removesuffix("-en"))
+            )
+        metafunc.parametrize(("live_title", "title_language", "title_style"), title_cases)
         return
     if "transport_mode" not in metafunc.fixturenames:
         return
@@ -1121,7 +1131,11 @@ async def test_dialogue_after_personal_write_replays_without_another_dispatch(
 
 
 async def test_masked_subject_only_proposes_and_replays_once(
-    scene: Scenario, monkeypatch: pytest.MonkeyPatch, live_title: bool, title_language: str
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    live_title: bool,
+    title_language: str,
+    title_style: str,
 ) -> None:
     from datetime import date
 
@@ -1131,10 +1145,17 @@ async def test_masked_subject_only_proposes_and_replays_once(
 
     it = title_language == "it"
     title = "Officina lunare" if it else "Structural Constraints"
-    query = (
-        f"Mi aggiungi per il 2090-03-07 alle 14:30 una attività di 45 minuti chiamata {title}?"
+    amount = {
+        "title": "45 minuti" if it else "45 minutes",
+        "title-words": "tre quarti d\u2019ora" if it else "three quarters of an hour",
+        "title-compound": "un\u2019ora e trentacinque minuti"
         if it
-        else f"Can you add an activity named {title} on 2090-03-07 at 14:30 for 45 minutes?"
+        else "one hour and thirty-five minutes",
+    }[title_style]
+    query = (
+        f"Mi aggiungi per il 2090-03-07 alle 14:30 una attività di {amount} chiamata {title}?"
+        if it
+        else f"Can you add an activity named {title} on 2090-03-07 at 14:30 for {amount}?"
     )
     frame = extraction(query, date(2027, 1, 1))
     assert frame
@@ -1213,7 +1234,7 @@ async def test_masked_subject_only_proposes_and_replays_once(
         assert ("Anteprima" if it else "Preview") in answer
         assert title in answer
         assert "14:30" in answer
-        assert "15:15" in answer
+        assert ("16:05" if title_style == "title-compound" else "15:15") in answer
         assert await exchange_turn(client, cmd) == (receipt, answer)
         assert len(packets) == 1
         assert await profile(other) == saved
@@ -1797,6 +1818,15 @@ async def test_structured_delivery(
         )
         kind = Profile.MEMORY
         roles = "target period attitude duration"
+    elif case == "natural-inner":
+        case = "memory"
+        query = (
+            "I usually prefer to set aside three quarters of an hour in the evening for Ceramica"
+            if en
+            else "Di solito preferisco dedicare tre quarti d'ora la sera a Ceramica"
+        )
+        kind = Profile.MEMORY
+        roles = "attitude duration period target"
     elif case == "natural-allocation":
         case = "memory"
         query = (
@@ -2890,14 +2920,14 @@ async def test_structured_delivery(
     ("directive", "veto", "connector", "approve", "title"),
     [
         (
-            "Crea attività Tessitura il 2090-03-07 alle 10 per 38 minuti",
+            "Crea attività Tessitura il 2090-03-07 alle 10 per trentotto minuti",
             "non salvare le mie preferenze",
             ", ma ",
             "Confermo",
             "Tessitura",
         ),
         (
-            "Create event Orchid on 2090-03-07 at 14 for 46 minutes",
+            "Create event Orchid on 2090-03-07 at 14 for forty-six minutes",
             "do not store my preferences",
             " but ",
             "Confirm",
@@ -2912,11 +2942,13 @@ async def test_structured_delivery(
         ),
     ],
 )
+@pytest.mark.parametrize("multiline", [False, True])
 async def test_independent_calendar_command_with_local_memory_veto(
     scene: Scenario,
     monkeypatch: pytest.MonkeyPatch,
     directive: str,
     veto: str,
+    multiline: bool,
     connector: str,
     approve: str,
     title: str,
@@ -2934,6 +2966,10 @@ async def test_independent_calendar_command_with_local_memory_veto(
 
     async with clients(scene) as (client, other):
         before = await profile(other)
+        if not multiline:
+            directive = directive.replace("trentotto minuti", "38 minuti").replace(
+                "forty-six minutes", "46 minutes"
+            )
         ordinary, standard = await exchange_turn(client, cmd(directive))
         assert title in standard
         assert not ordinary.timeline_changed
@@ -2962,7 +2998,8 @@ async def test_independent_calendar_command_with_local_memory_veto(
                 (first, veto, last),
                 (first, last, veto),
             ):
-                guarded = cmd(". ".join(grouped))
+                sep = ".\nAlso, " if lang == "en" else ";\r\nInoltre, "
+                guarded = cmd((sep if multiline else ". ").join(grouped))
                 allowed, preview = await exchange_turn(client, guarded)
                 assert preview == standard
                 assert (allowed, preview) == await exchange_turn(client, guarded)

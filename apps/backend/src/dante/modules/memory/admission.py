@@ -456,8 +456,7 @@ class _Mixed:
 
 # A separator proposes a cut only. Neither its presence nor a verb inside a
 # title establishes a command. Both owners must consume their entire side.
-_JOIN = r"(?:e(?:\s+poi)?|and(?:\s+then)?)\s+"
-_SEPARATOR = re.compile(rf"(?:[.;,]|\r?\n)\s*(?:{_JOIN})?|(?<!\S){_JOIN}", re.I)
+_SEPARATOR = re.compile(rf"(?:[.;,]|\r?\n)\s*(?:{forms.ADDITIVE})?|(?<!\S){forms.ADDITIVE}", re.I)
 _CLAUSE = re.compile(r"[.;]\s+")
 _QUOTED = re.compile(r"""[\r\n?!«»“”"\u2018\x60]|(?:^|\s)'""")
 _REMEMBER = re.compile(r"^(?:ricorda(?:ti)?|remember)\b", re.I)
@@ -618,7 +617,12 @@ def interior_preference(
 
 def _mixed(text: str, day: date, *, recurring: bool) -> _Mixed | None:
     found = None
-    for part in preference_splits(text, require_directive=not recurring):
+    for part in preference_splits(text, require_directive=not recurring, independent_lines=True):
+        # A line break alone has no authority to split off a calendar
+        # operation. Only accept it inside an explicit clause boundary.
+        left, right = sorted((part.span, part.remainder))
+        if not text[left[1] : right[0]].strip():
+            continue
         agenda = text[slice(*part.remainder)]
         if _CLAUSE.search(agenda) or forms.PREFERENCE_HINT.search(agenda):
             continue

@@ -3493,6 +3493,8 @@ def test_time_allocation_keeps_source_roles_and_scope(language: str, target_kind
             ("I usually prefer to spend", "on"),
             ("I prefer devoting", "to"),
             ("I generally prefer to allocate", "to"),
+            ("I prefer to set aside", "for"),
+            ("I prefer dedicating", "to"),
         )
     )
     value = "tre quarti d\u2019ora" if it else "three quarters of an hour"
@@ -3508,7 +3510,12 @@ def test_time_allocation_keeps_source_roles_and_scope(language: str, target_kind
 
     for predicate, connector in predicates:
         core = f"{predicate} {value} {connector} {title}"
-        for base in (f"{core} {period}", f"{period}, {core}", f"{core}, {period}"):
+        for base in (
+            f"{core} {period}",
+            f"{period}, {core}",
+            f"{core}, {period}",
+            f"{predicate} {value} {period} {connector} {title}",
+        ):
             for prefix, suffix, current, extra in (
                 ("", "", value, ""),
                 ("", ", " + revise, shorter, ""),

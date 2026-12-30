@@ -1051,6 +1051,14 @@ def test_local_memory_veto_separates_only_whole_clauses(
     assert memory_exclusion(directive + join + veto + ".") == directive
     assert memory_exclusion(veto + ": " + directive) == directive
     assert memory_exclusion(veto) == ""
+    assert memory_exclusion(directive + join + veto.replace(" ", " \t ")) == directive
+    for sep in (".\n", ";\r\n", ".\nAlso, ", ".\r\nInoltre, "):
+        assert memory_exclusion(directive + sep + veto) == directive
+        assert memory_exclusion(veto + sep + directive) == directive
+    for sep in ("\n", "\r", "\r\n", ".\r", "\nsolo se ", "\nunless "):
+        assert memory_exclusion(directive + sep + veto) == ""
+        assert memory_exclusion(veto + sep + directive) == ""
+    assert memory_exclusion(directive + ".\n" + veto.replace(" ", "\n", 1)) == ""
     assert memory_exclusion("«" + directive + join + veto + "»") == ""
     assert memory_exclusion(directive + join + veto + "?") == ""
     assert memory_exclusion(directive + join + veto + ". " + veto) == ""
@@ -2496,42 +2504,103 @@ def test_mixed_inventory_preserves_each_source_and_only_the_final_values(
     )
     separate = correction + (". I mean, in the morning" if english else ". Mi correggo, la mattina")
     tail = {"week": week, "correct": correction, "plain": "", "separate": separate}[secondary]
-    for prefix in ("", order):
-        memory = (prefix + base + tail).replace(" ", " \t")
-        for join in (
-            ". ",
-            "; ",
-            ", ",
-            " and " if english else " e ",
-            ", and then " if english else ", e poi ",
-        ):
-            for text in (agenda + join + memory, memory + join + agenda):
-                original = f"  {text}.  "
-                pair = (series_pair if recurring else paired)(original, START, "Europe/Rome")
-                if not prefix and not recurring:
-                    assert not pair
-                    continue
-                assert pair, original
-                assert pair.agenda == agenda
-                assert original[slice(*pair.parts.agenda)] == agenda
-                assert original[slice(*pair.parts.personal)] == memory
-                assert pair.parts.agenda != pair.parts.personal
-                assert pair.parts.anchors
-                for field in pair.parts.anchors:
-                    assert original[field.start : field.start + len(field.literal)] == field.literal
-                actual = ActivityClaim.from_source(source(pair.memory))
-                assert actual
-                assert actual.title == name.casefold()
-                assert actual.fields[0].minutes == (
-                    20 if secondary in {"correct", "separate"} else 45
-                )
-                assert actual.fields[1].period == (
-                    "morning" if secondary == "separate" else "evening"
-                )
-                assert len(actual.fields) == 2 + int(secondary == "week")
-                if secondary == "week":
-                    assert actual.fields[-1].weekly
-                    assert actual.fields[-1].period == "morning"
+    commands = [agenda]
+    if not recurring:
+        commands.append(
+            "Tomorrow at 12, schedule event Art and Design for thirty-four minutes"
+            if english
+            else "Domani alle 12, programma attività Tela e Colori per trentaquattro minuti"
+        )
+    for agenda in commands:
+        for prefix in ("", order):
+            memory = (prefix + base + tail).replace(" ", " \t")
+            for join in (
+                ". ",
+                "; ",
+                ", ",
+                " and " if english else " e ",
+                ", and then " if english else ", e poi ",
+                ".\n",
+                ";\r\n",
+                ".\nAlso, " if english else ".\nInoltre, ",
+                " and also " if english else " e in più ",
+            ):
+                for text in (agenda + join + memory, memory + join + agenda):
+                    original = f"  {text}.  "
+                    pair = (series_pair if recurring else paired)(original, START, "Europe/Rome")
+                    if not prefix and not recurring:
+                        assert not pair
+                        continue
+                    assert pair, original
+                    assert pair.agenda == agenda
+                    assert original[slice(*pair.parts.agenda)] == agenda
+                    assert original[slice(*pair.parts.personal)] == memory
+                    assert pair.parts.agenda != pair.parts.personal
+                    assert pair.parts.anchors
+                    for field in pair.parts.anchors:
+                        assert (
+                            original[field.start : field.start + len(field.literal)]
+                            == field.literal
+                        )
+                    actual = ActivityClaim.from_source(source(pair.memory))
+                    assert actual
+                    assert actual.title == name.casefold()
+                    assert actual.fields[0].minutes == (
+                        20 if secondary in {"correct", "separate"} else 45
+                    )
+                    assert actual.fields[1].period == (
+                        "morning" if secondary == "separate" else "evening"
+                    )
+                    assert len(actual.fields) == 2 + int(secondary == "week")
+                    if secondary == "week":
+                        assert actual.fields[-1].weekly
+                        assert actual.fields[-1].period == "morning"
+
+
+@pytest.mark.parametrize("italian", [True, False])
+def test_calendar_cardinals_keep_the_same_scope_in_mixed_turns(italian: bool) -> None:
+    from dante.modules.intelligence.application.duration_language import ENGLISH, ITALIAN
+    from dante.modules.intelligence.application.timeline_intent import extraction, parse
+    from dante.modules.intelligence.application.turn_policy import exclusion_parts
+
+    words = ITALIAN if italian else ENGLISH
+    assert set(words.values()) == set(range(1, 100))
+    if italian:
+        units = ("minuto", "minuti")
+        command = "Crea evento Mosaico domani alle 12 per"
+        personal = "Ricordati che preferisco dedicare ventotto minuti la sera a Tela"
+        veto = "Non memorizzare questa preferenza"
+    else:
+        units = ("minute", "minutes")
+        command = "Create event North Studio tomorrow at 12 for"
+        personal = (
+            "Remember that I prefer to set aside twenty-eight minutes in the evening for Glass"
+        )
+        veto = "Do not store my preferences"
+    for word, minutes in words.items():
+        amount = f"{word} {units[minutes != 1]}"
+        text = f"{command} {amount}"
+        request = parse(text, START.date())
+        assert request, text
+        assert request.duration == minutes
+        frame = extraction(text, START.date())
+        assert frame, text
+        assert frame.duration == minutes
+        assert amount not in frame.utterance
+        for first, last in ((text, personal), (personal, text)):
+            for gap in (". ", ", ", ";\r\n", ".\nInoltre, " if italian else ".\nAlso, "):
+                turn = gap.join((first, last))
+                pair = paired(turn, START, "Europe/Rome")
+                assert pair, turn
+                assert pair.request == request
+                assert pair.agenda == text
+                claim = ActivityClaim.from_source(source(pair.memory))
+                assert claim
+                assert claim.fields[0].minutes == 28
+                assert claim.fields[1].period == "evening"
+                assert exclusion_parts(gap.join((veto, first, last))) == (turn,)
+                assert exclusion_parts(gap.join((first, veto, last))) == (first, last)
+                assert exclusion_parts(gap.join((first, last, veto))) == (turn,)
 
 
 @pytest.mark.parametrize("recurring", [True, False])
@@ -2568,6 +2637,9 @@ def test_mixed_directives_keep_titles_and_reject_dependent_or_unattributed_claim
         memory + " se non piove",
         memory + "?",
         memory + ". Non salvare.",
+        memory + "\r\nNon salvare",
+        memory + ".\nInoltre, " + agenda,
+        memory + "\nse posso",
         memory + ". " + memory,
         memory + ". Anzi 15 minuti per un altro",
         memory + ". Anzi 30 minuti se posso",

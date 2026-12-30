@@ -79,7 +79,11 @@ ITALIAN, ENGLISH = _cardinals()
 _NUMBERS = {**ITALIAN, **ENGLISH, "un": 1, "una": 1, "un'": 1, "a": 1, "an": 1}
 # Match bounded word shapes before dictionary validation. Avoid expanding the
 # regex grammar by hundreds of number alternatives for each position.
-CARDINAL = r"[a-zé]{1,20}(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?"
+# Only an English multiple of ten can introduce a second word. Otherwise
+# scanning a sentence would absorb the word preceding "one hour".
+_TENS = "|".join(word for word, n in ENGLISH.items() if n >= 20 and n % 10 == 0)
+_UNITS = "|".join(word for word, n in ENGLISH.items() if n < 10)
+CARDINAL = rf"(?:(?:{_TENS})[ -](?:{_UNITS})|[a-zé]{{1,20}})"
 _MINUTE = (
     r"(?:[0-9]{1,4} *(?:minut[io]|minutes?|min|m)|(?:" + CARDINAL + r") (?:minut[io]|minutes?))"
 )
@@ -110,6 +114,10 @@ _REMAINDER = "|".join(_REMAINDERS)
 _JOIN = r"(?: (?:e |and )?|(?<=h)(?=[0-9]))"
 _COMPOUND = rf"{_HOUR}(?:{_JOIN}(?:{_MINUTE}|{_REMAINDER}))?"
 AMOUNT = rf"(?:{_FRACTION}|{_COMPOUND}|{_MINUTE})"
+# A correction without a subject may have a second independent delta.
+# Require explicit coordination or compact notation for its remainder.
+_LINKED = r"(?: (?:e|and) |(?<=h)(?=[0-9]))"
+DELTA = rf"(?:{_FRACTION}|{_HOUR}(?:{_LINKED}(?:{_MINUTE}|{_REMAINDER}))?|{_MINUTE})"
 _HOURS = re.compile(rf"({_HOUR})(?:{_JOIN}({_MINUTE}|{_REMAINDER}))?")
 _QUANTITY = re.compile(
     rf"([0-9]+|un'|{CARDINAL})(?: *(?:minutes?|minut[io]|min|m|ore|ora|hours?|h))?"
@@ -146,3 +154,14 @@ def minutes(duration: str, continuous: str = "") -> int:
     if continuous.lower().endswith((" hour", " hours")):
         return _quantity(value) * 60
     return _quantity(value)
+
+
+def explicit_minutes(literal: str) -> int | None:
+    """Resolve a complete amount without applying an owner's range policy."""
+    # A standalone m can mean metres. Keep it only inside a compound time.
+    if not re.fullmatch(AMOUNT, literal, re.I) or re.fullmatch(r"[0-9]+ *m", literal, re.I):
+        return None
+    try:
+        return minutes(literal)
+    except ValueError:
+        return None

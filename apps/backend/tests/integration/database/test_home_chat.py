@@ -1650,13 +1650,13 @@ async def test_timeline_proposals_are_bound_to_live_session_branch_and_current_p
         await author.create_event(
             self_person_ref=first.self_person_ref,
             operation_id="busy",
-            title="Call",
+            title="Officina nord",
             placement=FloatingLocalIntervalPlacement(at, at + timedelta(hours=1)),
         )
         assert "occupato" in await send("Confermo")
         assert "10:00-10:30" in await send(agenda)
         assert "15:00" in await send(
-            "Sposta Inglese il 2090-03-07 dopo le 14 senza spostare la call"
+            "Sposta Inglese il 2090-03-07 dopo le 14 senza spostare l\u2019Officina nord"
         )
         assert "aggiornata" in await send("Confermo", changed=True)
         old = at - timedelta(hours=4)
@@ -1667,7 +1667,10 @@ async def test_timeline_proposals_are_bound_to_live_session_branch_and_current_p
             placement=FloatingLocalIntervalPlacement(old, old + timedelta(hours=1)),
         )
         assert "occupato" in await send("Annulla spostamento")
-        assert "15:00-15:30" in await send(agenda)
+        snapshot = await send(agenda)
+        assert "14:00-15:00" in snapshot
+        assert "Officina nord" in snapshot
+        assert "15:00-15:30" in snapshot
         item = await author.create_activity(
             self_person_ref=first.self_person_ref,
             operation_id="held",

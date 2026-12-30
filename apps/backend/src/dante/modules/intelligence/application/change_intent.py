@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from . import duration_language
 from .timeline_intent import _CLOCK, _DAY, minute_value, qualified
 
 Kind = Literal[
@@ -61,7 +62,10 @@ _NAME = r"(?P<title>[^;<>\x00-\x1f?!\x60]{1,160}?)"
 _TYPE = r"(?:(?:l['\u2019]|la |il |the )?(?P<noun>evento|event|attività|attivita|activity) )?"
 _WHEN = rf" (?:(?:il|di|da|dal|on|from) )?(?P<day>{_DAY})"
 _AT = rf" (?:alle|at|to) (?P<clock>{_CLOCK})"
-_FOR = r" (?:a |per |di |to |for )?(?P<minutes>\d{1,5}) (?:minuti|min|minutes)"
+_FOR = (
+    r" (?:a |per |di |to |for )?"
+    rf"(?:(?P<minutes>\d{{1,5}}) (?:minuti|min|minutes)|(?P<duration>{duration_language.AMOUNT}))"
+)
 _ITEM = _TYPE + _NAME + _WHEN
 _SESSION = r"(?:la |the )?(?:sessione|session) (?:di |per |for )?"
 _REAL = r"(?:la |the )?(?:registrazione|sessione|recording|session) (?:di |per |for )?"
@@ -306,6 +310,10 @@ def parse_one(line: str, today: date) -> Change | None:
                 return None
         minute = minute_value(parts["clock"]) if parts.get("clock") else None
         n = int(parts["minutes"]) if parts.get("minutes") else None
+        if amount := parts.get("duration"):
+            n = duration_language.explicit_minutes(amount)
+            if n is None:
+                return None
         if minute is not None and parts.get("end"):
             n = minute_value(parts["end"]) - minute
         if n is not None and not (0 if kind == "remind" else 1) <= n <= (

@@ -5928,8 +5928,9 @@ async def test_calendar_and_memory_have_independent_decisions_and_live_previews(
 
 @pytest.mark.parametrize("language", ["it", "en"])
 @pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("spoken", [False, True])
 async def test_mixed_personal_revisions_and_calendar_preview_have_independent_receipts(
-    scene: Scenario, language: Literal["it", "en"], reverse: bool
+    scene: Scenario, language: Literal["it", "en"], reverse: bool, spoken: bool
 ) -> None:
     it = language == "it"
     title = "Vetro e Legno" if it else "Glass and Wood"
@@ -5944,6 +5945,24 @@ async def test_mixed_personal_revisions_and_calendar_preview_have_independent_re
         if it
         else f"Remember that I prefer to spend 45 minutes on {title} in the evening"
     )
+    if spoken and reverse:
+        command = (
+            "Domani alle 14, crea evento Incontro per un\u2019ora e un quarto"
+            if it
+            else "Tomorrow at 14, create event Workshop for an hour and a quarter"
+        )
+    elif spoken:
+        command = (
+            "Crea evento Incontro domani alle 14 per un\u2019ora e un quarto"
+            if it
+            else "Create event Workshop tomorrow at 14 for an hour and a quarter"
+        )
+    if spoken:
+        base = (
+            f"Ricordati che preferisco dedicare 45 minuti la sera a {title}"
+            if it
+            else f"Remember that I prefer to set aside 45 minutes in the evening for {title}"
+        )
     for clause, minutes, expected_period in (
         (", anzi 25 minuti" if it else ", actually 25 minutes", 25, "evening"),
         (
@@ -5963,6 +5982,8 @@ async def test_mixed_personal_revisions_and_calendar_preview_have_independent_re
     ):
         personal = base + clause
         join = ", e poi " if it else ", and then "
+        if spoken:
+            join = ".\nInoltre, " if it else ".\r\nAlso, "
         text = join.join((personal, command) if reverse else (command, personal))
         q = ChatSend(id=uuid7(), request=uuid7(), question=text, language=language)
         async with scene.factory.begin() as db:
@@ -5977,6 +5998,7 @@ async def test_mixed_personal_revisions_and_calendar_preview_have_independent_re
             assert not row.proposal_revision
             assert row.answer
             assert f"{minutes} min" in row.answer
+            assert ("15:15" if spoken else "14:30") in row.answer
             assert row.charge == 0
         saved = await view(scene, at=row.created_at)
         (entry,) = saved.entries

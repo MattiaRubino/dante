@@ -18,6 +18,7 @@ from dante.platform.time import (
 from . import availability_language, change_intent, timeline_intent, week_intent
 from .interpretation import Anchor, Candidate, ProposalError
 from .interpretation_profiles import Profile
+from .preference_language import ADDITIVE
 from .turn_graph import ClauseGraph, Intake, Link, Mode, Part, Relation, State, discussion
 
 
@@ -855,11 +856,16 @@ _MEMORY_VETO = re.compile(
     r"\b(?:(?:(?:non (?:salvare|memorizzare|ricordare|registrare)|senza (?:salvare|memorizzare|registrare))"
     r" (?:le (?:mie )?preferenze|questa preferenza|alcuna preferenza|nulla in memoria))"
     r"|(?:(?:(?:do not|don['\u2019]t) (?:save|store|remember|record)|without (?:saving|storing|recording))"
-    r" (?:my preferences|any preferences|this preference|anything in memory)))\b",
+    r" (?:my preferences|any preferences|this preference|anything in memory)))\b".replace(
+        " ", r"\s+"
+    ),
     re.I,
 )
-_BEFORE_VETO = re.compile(r"(?:[.;,]\s*(?:(?:ma|but|e|and)\s+)?|\s+(?:ma|but|e|and)\s+)$", re.I)
-_AFTER_VETO = re.compile(r"^[.;,:]\s*(?:(?:ma|but|e|and)\s+)?", re.I)
+_LINK_VETO = rf"(?:(?:ma|but)\s+|{ADDITIVE})"
+_BEFORE_VETO = re.compile(rf"(?:[.;,]\s*(?:{_LINK_VETO})?|(?<!\S){_LINK_VETO})$", re.I)
+_AFTER_VETO = re.compile(rf"^[.;,:]\s*(?:{_LINK_VETO})?", re.I)
+# A line break may continue an explicit separator, never a predicate.
+_UNBOUND_BREAK = re.compile(r"\r(?!\n)|(?<![.;,:])(?<!\r)\n|(?<![.;,:])\r\n")
 
 
 def exclusion_parts(text: str) -> tuple[str, ...] | None:
@@ -867,7 +873,11 @@ def exclusion_parts(text: str) -> tuple[str, ...] | None:
     matches = list(_MEMORY_VETO.finditer(text))
     if not matches:
         return None
-    if len(matches) != 1 or re.search(r"""[?!«»“”"\x60\r\n]|(?:^|\s)['\u2018]""", text):
+    if (
+        len(matches) != 1
+        or re.search(r"""[?!«»“”"\x60]|(?:^|\s)['\u2018]""", text)
+        or _UNBOUND_BREAK.search(text)
+    ):
         return ()
     if re.search(
         r"\b(?:se|purché|a condizione che|a meno che|if|unless|provided that)\b", text, re.I
@@ -879,7 +889,7 @@ def exclusion_parts(text: str) -> tuple[str, ...] | None:
     if left and not right:
         if sep := _BEFORE_VETO.search(left):
             return (left[: sep.start()].strip(),)
-        if match[0].casefold().startswith(("senza ", "without ")):
+        if match[0].split(maxsplit=1)[0].casefold() in {"senza", "without"}:
             return (left.rstrip(),)
     if right and not left and (sep := _AFTER_VETO.match(right)):
         return (right[sep.end() :].strip(),)

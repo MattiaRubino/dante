@@ -7,7 +7,10 @@ from datetime import date, timedelta
 from typing import Literal
 
 from dante.modules.intelligence.contracts.bounded_json import decode
+from dante.platform.titles import title_key
 
+from . import duration_language
+from . import preference_language as forms
 from .preference_language import PREDICATE, memory_directive
 
 Operation = Literal["activity", "event", "move"]
@@ -26,9 +29,7 @@ class Request:
 
 _DAY = r"(?:oggi|domani|dopodomani|today|tomorrow|\d{4}-\d\d-\d\d)"
 _CLOCK = r"(?:[01]?[0-9]|2[0-3])(?:[:.][0-5][0-9])?"
-_DURATION = (
-    r"(?:[0-9]{1,4} (?:minuti|min|minutes|ore|ora|hours?|h)|mezz'ora|un'ora|half an hour|an hour)"
-)
+_DURATION = forms.AMOUNT
 _COMMAND = re.compile(
     r"^(?:(?:per favore|please|puoi|potresti|can you|could you) )?"
     r"(?:(simula|simulate|anteprima|preview) (?:di )?)?"
@@ -36,12 +37,16 @@ _COMMAND = re.compile(
     r"(?:(?:un[' ]?|una |l'|la |il |an? |the )?(attività|attivita|evento|activity|event|appuntamento|appointment|meeting)\b[: ]*|)",
     re.I,
 )
-_CLOCK_PART = re.compile(
-    rf"(?:alle|dalle|all'|dopo le|at|from|after|to) *({_CLOCK})(?: (?:alle|to|until|-) ({_CLOCK}))?$",
-    re.I,
+_WHEN = (
+    rf"(?:alle|dalle|all'|dopo le|at|from|after|to) *({_CLOCK})(?: (?:alle|to|until|-) ({_CLOCK}))?"
 )
-_LENGTH = re.compile(rf"(?:per |di |da |for )?({_DURATION})$", re.I)
-_DATE = re.compile(rf"(?<!\S)(?:(?:di|il|per|on) )?({_DAY})(?!\S)", re.I)
+_CLOCK_PART = re.compile(_WHEN + "$", re.I)
+_RESIDUAL_CLOCK = re.compile(rf"(?<!\w){_WHEN}(?!\w)", re.I)
+_DAY_SLOT = rf"(?:(?:di|il|per|on) )?({_DAY})"
+_LEADING_SLOT = re.compile(rf"(?:(?P<day>{_DAY_SLOT})|(?P<clock>{_WHEN})),? ", re.I)
+_LENGTH = re.compile(rf"(?<![^ ,])(?:per |di |da |for )?({_DURATION})$", re.I)
+_TYPED_AMOUNT = re.compile(rf"(?<![\w.:])({_DURATION})\b", re.I)
+_DATE = re.compile(rf"(?<!\S){_DAY_SLOT}(?!\S)", re.I)
 _QUALIFIER = re.compile(
     r"\b(?:se|if|unless|purch[eé]|a meno che|a condizione che|provided(?: that)?|as long as|salvo|eccetto|except|tranne|o|oppure|or|instead|otherwise|altrimenti|soltanto|solo|only|non|not|senza|without|invece|a patto che|in caso di|in case of"
     # An unquoted target is not a container for an unresolved predicate,
@@ -75,15 +80,6 @@ def minute_value(value: str) -> int:
     return int(hour) * 60 + int(minutes or 0)
 
 
-def length(value: str) -> int:
-    if value in ("un'ora", "an hour"):
-        return 60
-    if value in ("mezz'ora", "half an hour"):
-        return 30
-    amount, unit = value.split()
-    return int(amount) * (1 if unit.startswith("min") else 60)
-
-
 _ONCE = re.compile(
     r"(?<!\S)(?:solo (?:per )?questa volta|just this once|only this time|"
     r"questa volta(?= ne faccio ))(?=,? |$)"
@@ -107,27 +103,79 @@ def one_off_minutes(text: str) -> int | None:
     else:
         return None
     value = value.removeprefix("ne faccio ")
+    minutes: int | None
     if re.fullmatch(r"[1-9][0-9]{0,3}", value):
         minutes = int(value)
-    elif re.fullmatch(_DURATION, value) and not value.startswith("0"):
-        minutes = length(value)
+    elif re.fullmatch(duration_language.DELTA, value) and not value.startswith("0"):
+        minutes = forms.duration(value)
     else:
         return None
-    return minutes if 0 < minutes < 1440 else None
+    return minutes if minutes is not None and 0 < minutes < 1440 else None
+
+
+def _command(line: str) -> tuple[re.Match[str] | None, str, str]:
+    """Consume only leading typed slots. Keep the rest of the command intact."""
+    day = clock = ""
+    for _ in range(2):
+        slot = _LEADING_SLOT.match(line)
+        if not slot:
+            break
+        if slot["day"] and not day:
+            day = slot["day"]
+        elif slot["clock"] and not clock:
+            clock = slot["clock"]
+        else:
+            return None, "", ""
+        line = line[slot.end() :]
+    return _COMMAND.match(line), day, clock
 
 
 def incomplete(text: str) -> bool:
     """Recognize direct scheduling instructions even when a parameter is missing."""
     line = " ".join(text.replace("\u2019", "'").split())
-    command = _COMMAND.match(line)
-    return bool(command and (command[3] or _DATE.search(line.rstrip(".?"))))
+    command, day, _ = _command(line)
+    return bool(command and (command[3] or day or _DATE.search(line.rstrip(".?"))))
+
+
+_PROTECTION = re.compile(
+    r",? (?:senza toccare altro|without moving anything else|"
+    r"(?:senza (?:spostare|toccare|modificare)|without (?:moving|changing|rescheduling)) "
+    r"(?P<protected>[\w][\w '&/-]{0,159}))$",
+    re.I,
+)
+_ARTICLE = re.compile(r"^(?:(?:il|la|lo|i|gli|le|the) |l')")
+_GUARD_RESIDUE = re.compile(
+    r"\b(?:it|them|that|this|quell[oaie]|quest[oaie]|altro|altra|same|other|"
+    r"and|e|poi|anche|also|then|con|with|alle|at|before|after|prima|dopo|"
+    r"cancella|elimina|delete|remove|send|invia)\b",
+    re.I,
+)
+
+
+def _distinct_guard(title: str, protected: str) -> bool:
+    # Single-activity moves cannot relocate neighbours. A nominal exclusion
+    # never authorizes a second operation or overrides a conflicting target.
+    name = _ARTICLE.sub("", title_key(protected))
+    target = _ARTICLE.sub("", title_key(title))
+    return bool(
+        name
+        and target
+        and name not in target
+        and target not in name
+        and not qualified(name)
+        and not forms.unresolved_subject(name)
+        and not _DATE.search(name)
+        and not _VERBS.search(name)
+        and not _AMBIGUOUS.search(name)
+        and not _GUARD_RESIDUE.search(name)
+    )
 
 
 def parse(text: str, today: date) -> Request | None:
     if len(text) > 360 or any(x in text for x in "\r\n;"):
         return None
     line = " ".join(text.replace("\u2019", "'").split()).rstrip(".")
-    cmd = _COMMAND.match(line)
+    cmd, leading_day, leading_clock = _command(line)
     if not cmd:
         return None
     preview, verb, noun = (x.casefold() if x else "" for x in cmd.groups())
@@ -135,14 +183,14 @@ def parse(text: str, today: date) -> Request | None:
     event = noun in ("evento", "event", "appuntamento", "appointment", "meeting")
     if (move and event) or (not move and not noun):
         return None
-    tail = line[cmd.end() :]
-    if move:
-        tail = re.sub(
-            r",? (?:senza (?:toccare altro|spostare la call)|without moving anything else)$",
-            "",
-            tail,
-            flags=re.I,
-        )
+    tail = cmd.string[cmd.end() :]
+    guard = _PROTECTION.search(tail) if move else None
+    if guard:
+        tail = tail[: guard.start()]
+    if leading_day:
+        tail = leading_day + " " + tail
+    if leading_clock:
+        tail += " " + leading_clock
     if _AMBIGUOUS.search(tail):
         return None
     dates = list(_DATE.finditer(tail))
@@ -166,7 +214,9 @@ def parse(text: str, today: date) -> Request | None:
     for _ in range(2):
         span = _CLOCK_PART.search(tail)
         size = _LENGTH.search(tail)
-        if span and start is None and (not span.start() or tail[span.start() - 1] in " ,"):
+        if span and (not span.start() or tail[span.start() - 1] in " ,"):
+            if start is not None:
+                return None
             start = minute_value(span[1])
             earliest = span[0].lower().startswith(("dopo", "after"))
             if span[2]:
@@ -179,7 +229,9 @@ def parse(text: str, today: date) -> Request | None:
                 duration = minute_value(span[2]) - start
             tail = tail[: span.start()].strip(" ,")
         elif size and duration is None and (not size.start() or tail[size.start() - 1] in " ,"):
-            duration = length(size[1].lower())
+            duration = forms.duration(size[1])
+            if duration is None:
+                return None
             tail = tail[: size.start()].strip(" ,")
         else:
             break
@@ -192,7 +244,7 @@ def parse(text: str, today: date) -> Request | None:
         title = title[1:-1].strip()
         if any(c in title for c in ('"', "«", "»")):
             return None
-    elif qualified(title):
+    elif qualified(title) or _RESIDUAL_CLOCK.search(title) or forms.unresolved_length(title):
         return None
     if (
         not title
@@ -203,6 +255,8 @@ def parse(text: str, today: date) -> Request | None:
             re.I,
         )
     ):
+        return None
+    if guard and guard["protected"] and not _distinct_guard(title, guard["protected"]):
         return None
     return Request(
         "move" if move else "event" if event else "activity",
@@ -334,9 +388,11 @@ def extraction(text: str, today: date) -> Frame | None:
     if len(dates) != 1:
         return None
     clock = re.compile(rf"\b(?:alle |all'|ore |at |to )({_CLOCK})(?![\d.:])\b", re.I)
-    size = re.compile(rf"(?<!\w)({_DURATION})\b", re.I)
+    size = _TYPED_AMOUNT
     clocks = list(clock.finditer(cleaned))
     durations = list(size.finditer(cleaned))
+    if any(forms.duration(match[1]) is None for match in durations):
+        return None
     if len(clocks) != 1 or len(durations) != int(not move):
         return None
     masked = clock.sub("[TIME]", size.sub("[DURATION]", _DATE.sub("[DATE]", cleaned)))

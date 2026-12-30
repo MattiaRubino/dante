@@ -764,6 +764,133 @@ def test_timeline_commands_preserve_explicit_scope_and_reject_clock_changes() ->
         )
 
 
+@pytest.mark.parametrize(
+    ("literal", "expected"),
+    [
+        ("ventitré minuti", 23),
+        ("three quarters of an hour", 45),
+        ("un\u2019ora e un quarto", 75),
+        ("one hour and thirty-five minutes", 95),
+        ("due ore e mezza", 150),
+        ("1h05min", 65),
+        ("forty minutes", 40),
+    ],
+)
+def test_calendar_durations_share_exact_amounts_and_preserve_scope(
+    literal: str, expected: int
+) -> None:
+    from datetime import date
+
+    from dante.modules.intelligence.application.change_intent import changes
+    from dante.modules.intelligence.application.timeline_intent import (
+        extraction,
+        one_off_minutes,
+        parse,
+    )
+
+    day = date(2090, 3, 7)
+    for command in (
+        f"Crea evento Fiera domani alle 14 per {literal}",
+        f"Create activity Glass tomorrow for {literal} at 14",
+    ):
+        result = parse(command, day)
+        assert result
+        assert result.duration == expected
+        frame = extraction(command, day)
+        assert frame
+        assert frame.duration == expected
+        assert literal not in frame.utterance
+        assert frame.utterance.count("[DURATION]") == 1
+    assert one_off_minutes(f"Only this time, {literal}") == expected
+    for cmd in (
+        f"Resize Glass tomorrow to {literal}",
+        f"Promemoria per Fiera domani {literal} prima",
+    ):
+        batch = changes(cmd, day)
+        assert batch
+        assert batch[1][0].minutes == expected
+
+
+def test_calendar_rejects_residual_amounts_and_incompatible_move_guards() -> None:
+    from datetime import date
+
+    from dante.modules.intelligence.application.change_intent import changes
+    from dante.modules.intelligence.application.timeline_intent import extraction, parse
+
+    day = date(2090, 3, 7)
+    for bad in (
+        "zero ore",
+        "24 hours",
+        "25 m",
+        "one hour and sixty minutes",
+        "10081 minutes",
+        "one hour for twenty minutes",
+        "1.5 hours",
+    ):
+        text = f"Create activity Glass tomorrow at 14 for {bad}"
+        assert not parse(text, day)
+        assert not extraction(text, day)
+        assert not changes(f"Resize Glass tomorrow to {bad}", day)
+    for minutes in (0, 10080):
+        result = changes(f"Remind me Glass tomorrow {minutes} minutes before", day)
+        assert result
+        assert result[1][0].minutes == minutes
+    for command in (
+        "Sposta Call domani dopo le 17 senza spostare la call",
+        "Alle 14, sposta dopo le 11 Officina domani",
+        "Move Lab tomorrow at 14 after 16",
+        "Tomorrow after 13, move Lab at 15",
+        "Move the Lab tomorrow at 16 without moving Lab",
+        "Sposta Prova domani alle 14 senza toccare quella",
+        "Move Glass tomorrow at 10 without moving it",
+        "Move Glass tomorrow at 10 without moving Lunch if possible",
+        "Sposta Vetro domani alle 16 senza spostare Pranzo e cancella Cena",
+        "Move Glass tomorrow at 10 without moving Lunch at 12",
+    ):
+        assert not parse(command, day), command
+        assert not extraction(command, day)
+        assert not changes(command, day)
+    for command in (
+        "Sposta Vetro domani dopo le 17 senza spostare la Riunione tecnica",
+        "Move Glass tomorrow after 17 without changing the Studio 3D",
+        "Sposta Vetro domani dopo le 17, senza toccare l\u2019Officina",
+    ):
+        item = parse(command, day)
+        assert item
+        assert item.earliest
+        assert item.title in {"Vetro", "Glass"}
+
+
+@pytest.mark.parametrize(
+    ("day", "clock", "command", "amount"),
+    [
+        ("domani", "alle 13:15", "crea evento Verniciatura", " per un\u2019ora e un quarto"),
+        ("tomorrow", "at 13:15", "schedule activity Wood and Metal", " for an hour and a quarter"),
+        ("on 2090-03-08", "after 13:15", "move Lab", ""),
+        ("il 2090-03-08", "dopo le 13:15", "sposta la revisione", ""),
+    ],
+)
+def test_preposed_coordinates_bind_only_to_one_command(
+    day: str, clock: str, command: str, amount: str
+) -> None:
+    from datetime import date
+
+    from dante.modules.intelligence.application.timeline_intent import parse
+
+    today = date(2090, 3, 7)
+    baseline = parse(f"{command} {day} {clock}{amount}", today)
+    assert baseline
+    for line in (
+        f"{day}, {command} {clock}{amount}",
+        f"{day} {clock}, {command}{amount}",
+        f"{clock} {day} {command}{amount}",
+        f"{clock}, {command} {day}{amount}",
+    ):
+        assert parse(line, today) == baseline
+    for prefix in (day, clock, f"{day} {clock}", "if possible", "non", "example", "when I say"):
+        assert not parse(f"{prefix}, {command} {day} {clock}{amount}", today)
+
+
 def test_precise_timeline_changes_preserve_scope_and_reject_partial_commands() -> None:
     from datetime import date
 
@@ -1298,8 +1425,20 @@ def test_calendar_subject_is_data_not_a_model_selection_signal(
     assert destination.instructions.replace("Italian", "English") == alternate.instructions.replace(
         "Italian", "English"
     )
-    assert destination.policy == f"home-interpret-calendar_title_v1-{language}-1"
-    assert destination.validator == "whole-calendar-subject-v1"
+    previous = {
+        "it": "cabe363a6fbbf358943139198f15423aa2e7bf9110ead12351225dbe3cd18b97",
+        "en": "40122f4e3277307a03c30270b2eb1655a227d674f14734cedb5d23a38b5297b2",
+    }[language]
+    assert g.historical_profile(
+        f"home-interpret-calendar_title_v1-{language}-1",
+        previous,
+        destination.model,
+        destination.tariff.version,
+    )
+    monkeypatch.setenv(allowed, previous)
+    assert not g.qualified(kind, language)
+    assert destination.policy == f"home-interpret-calendar_title_v1-{language}-2"
+    assert destination.validator == "whole-calendar-subject-v2"
     assert g.historical_profile(
         destination.policy, destination.digest, destination.model, destination.tariff.version
     )
@@ -1393,6 +1532,10 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     assert projection
     dest = g.interpretation(Profile.MEMORY, "it")
     old_policies = {
+        "home-interpret-availability_watch_v1-en-10": "6c111cd7bb5a27c2a2dcb1162eca4c30e1c8650de4493be3af74bee068a11d2f",
+        "home-interpret-availability_watch_v1-it-10": "5750195ce037b99c0198cb3808c07e266d88e7741f8b99fd70c4b950ee543ae0",
+        "home-interpret-memory_claim_v1-en-9": "8198c468ea6821f67c0e358c88e1d0316b23becc3762f0ac28def76d32167ab5",
+        "home-interpret-memory_claim_v1-it-9": "a5757af5edd523850faea8f5592082577fdd4f9491dccdca44604f5378a5bbfb",
         "home-interpret-availability_watch_v1-en-9": "a7d42b92eae9d835af13d48871ee940f0975cda8e9ff22c774762cf3c496e87a",
         "home-interpret-availability_watch_v1-it-9": "16df21d5bd5dabf8fa7440a5c80c3dbe8b7ee15b57776bb021e7cc6b16ac8224",
         "home-interpret-single_move_interpretation_v1-en-8": "a922a4b57823001689ea3a7d843a7b8fb2ffb896f805200c6a4ab43f63720c3a",
@@ -1414,7 +1557,7 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
             assert g.historical_profile(policy, prior, current.model, current.tariff.version)
             monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", prior)
             assert not g.qualified(kind, locale)
-    assert dest.validator == "linked-anchors-v7"
+    assert dest.validator == "linked-anchors-v8"
     for locale in ("it", "en"):
         move = g.interpretation(Profile.MOVE, locale)
         assert move.validator == "anchors-v4"
@@ -1432,8 +1575,8 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
         )
         monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", old_policies[legacy])
         assert not g.qualified(Profile.AVAILABILITY, locale)
-        assert current.validator == "anchors-v9"
-        assert current.policy == f"home-interpret-availability_watch_v1-{locale}-10"
+        assert current.validator == "anchors-v10"
+        assert current.policy == f"home-interpret-availability_watch_v1-{locale}-11"
         assert "single slot phrase" in current.instructions
     monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
     assert g.qualified(Profile.MEMORY, "it") == dest
