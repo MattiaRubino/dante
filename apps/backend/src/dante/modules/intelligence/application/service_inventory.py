@@ -23,6 +23,8 @@ class Completion(StrEnum):
     COMPLETED = "completed"
     STOPPED = "stopped"
     FAILED = "failed"
+    REFUSED = "refused"
+    UNKNOWN = "unknown"
     SUPERSEDED = "superseded"
 
 

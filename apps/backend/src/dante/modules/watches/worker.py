@@ -26,6 +26,8 @@ from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
 from dante.platform.database.mappings.watches import (
     WatchPublicationRow as Publication,
 )
+from dante.platform.observability.phases import Axis
+from dante.platform.observability.phases import observe as phase_signal
 
 from . import capacity
 from .authority import Authority, Fence, Policy, WorkError, authorized, guard, lock_owner
@@ -336,6 +338,7 @@ async def _claim(
                 # A busy turn can now persist a ticket. Never commit it after
                 # losing this owner's authority, profile or useful start.
                 if grant is Admission.BUSY:
+                    phase_signal(Axis.CAPACITY, "saturated")
                     checked = await authorized(db, authority, f, epoch)
                     if checked < at or not schedule.useful(checked):
                         raise WorkError("expired_claim")
@@ -346,6 +349,8 @@ async def _claim(
                 return None
             permit = grant
         c.generation += 1
+        if c.generation > 1:
+            phase_signal(Axis.AUTHORITY, "reclaimed")
         c.worker_ref = worker
         c.lease_until = until
         c.state = "HELD"
@@ -468,6 +473,21 @@ def _permit_card(
         raise WorkError("stale_publication")
 
 
+@asynccontextmanager
+async def _committed_check() -> AsyncIterator[list[str]]:
+    """Publish only after a successful transaction, including early exits."""
+    facts: list[str] = []
+    yield facts
+    phase_signal(Axis.PROMISE, "check")
+    for fact in facts:
+        if fact in {"gap", "observed", "source_removed", "capacity"}:
+            phase_signal(Axis.OCCASION, fact)
+        else:
+            if fact == "published":
+                phase_signal(Axis.PROMISE, "publication")
+            phase_signal(Axis.CONTACT, fact)
+
+
 async def finish(
     factory: async_sessionmaker[AsyncSession],
     authority: Authority,
@@ -484,7 +504,7 @@ async def finish(
     timing = claim.timing
     cutoff = claim.cutoff
     deadline = None if local_end is None else local_end - timing.margin.total_seconds()
-    async with _within(deadline), factory.begin() as db:
+    async with _committed_check() as facts, _within(deadline), factory.begin() as db:
         epoch, w, c = await held(db, authority, claim, closing=True)
         proof: bool | Final = "EXPIRED"
         before = await authorized(db, authority, f, epoch)
@@ -502,6 +522,7 @@ async def finish(
         at = await authorized(db, authority, f, epoch)
         if at >= w.deadline:
             w.state = "EXPIRED"
+            facts.append("expired")
             await cancel_pending(db, w)
             await _checkpoint(db, authority, f, epoch)
             return w.state
@@ -510,6 +531,7 @@ async def finish(
         if proof in ("REVOKED", "SOURCE_REMOVED"):
             w.state = "REVOKED" if proof == "REVOKED" else "FAILED"
             w.failure = "SOURCE_REMOVED" if w.state == "FAILED" else None
+            facts.append(proof.lower())
             await cancel_pending(db, w)
             await _checkpoint(db, authority, f, epoch, cutoff)
             return w.state
@@ -523,6 +545,7 @@ async def finish(
         # A late check proves only the actual instant. Preserve missed grid positions.
         last = (observation.observed - w.anchor_at) // timedelta(seconds=w.cadence_seconds)
         if last > c.slot:
+            facts.append("gap")
             release(c, "GAP")
             c.missed_through = last - 1
             await db.execute(
@@ -540,6 +563,7 @@ async def finish(
             )
             gap = await reserve(db, w, Signal(w.watch_ref, c.check_ref, w.revision, last, 1))
             if gap.check is None:
+                facts.extend(("capacity", "failed"))
                 w.state = "FAILED"
                 w.failure = "CAPACITY"
                 await cancel_pending(db, w)
@@ -551,6 +575,7 @@ async def finish(
             if not current or current.state != "DUE":
                 raise WorkError("contested_check")
             c = current
+        facts.extend(("observed", observation.state.lower()))
         release(c, observation.state)
         c.observed_at = observation.observed
         if observation.state == "WINDOW":
@@ -608,6 +633,10 @@ async def finish(
         if deadline is not None and asyncio.get_running_loop().time() >= deadline:
             raise WorkError("expired_claim")
         state = w.state
+        if event is not None:
+            facts.append("published")
+        elif state == "FAILED":
+            facts.extend(("capacity", "failed"))
     # The card and receipt are already durable. Delivery can neither replay
     # the observation nor retract it, even if a listener lost visibility.
     if event is not None and bus is not None and isinstance(authority, Policy):

@@ -34,8 +34,15 @@ from dante.modules.chat.move_diagnosis import (
     publication_report,
 )
 from dante.modules.chat.service import admit
+from dante.modules.chat.service_inventory import snapshot as service_stock
 from dante.modules.intelligence.application.exposure import Kind, Proof
 from dante.modules.intelligence.application.service_health import Condition, Objective
+from dante.modules.intelligence.application.service_inventory import (
+    Acceptance,
+    Destination,
+    Family,
+    Outstanding,
+)
 from dante.modules.intelligence.application.service_report import (
     Exclusion,
     Population,
@@ -333,6 +340,19 @@ async def test_display_replays_and_late_cost_never_recount_a_native_move(
         assert earlier
         assert earlier.billing.balance.confirmed == 4
         assert earlier.billing.balance.exposed == 13
+        held_stock = await service_stock(
+            support,
+            s.ctx,
+            3600,
+            window=timedelta(days=1),
+            age_limit=timedelta(days=1),
+            complete=True,
+            heartbeat=True,
+        )
+        assert held_stock
+        assert held_stock.inventory.outstanding == ((Family.TURN, Outstanding.UNSETTLED, False, 1),)
+        assert held_stock.inventory.attempts == ((Destination.MODEL, Acceptance.UNCERTAIN, 1),)
+        assert str(attempt) not in repr(held_stock)
         assert earlier.rendering == Rendering.REPEATED_ON_SURFACE
         assert earlier.counts == Population(1, 1, 2)
     async with s.factory.begin() as db:
@@ -344,6 +364,18 @@ async def test_display_replays_and_late_cost_never_recount_a_native_move(
         assert later.billing.attempts == (attempt,)
         assert later.billing.balance.confirmed == 4
         assert later.billing.balance.exposed == 0
+        settled_stock = await service_stock(
+            db,
+            s.ctx,
+            3600,
+            window=timedelta(days=1),
+            age_limit=timedelta(days=1),
+            complete=True,
+            heartbeat=True,
+        )
+        assert settled_stock
+        assert not settled_stock.inventory.outstanding
+        assert settled_stock.inventory.attempts == held_stock.inventory.attempts
         assert later == replace(earlier, billing=later.billing)
         assert later.delivery == initial.delivery
         assert later.decision == initial.decision
@@ -673,6 +705,22 @@ async def test_publication_health_uses_one_owner_snapshot_without_certifying_vis
         finally:
             sql_event.remove(connection, "before_cursor_execute", count_receipts)
         assert len(calls) == 1
+        calls.clear()
+        sql_event.listen(connection, "before_cursor_execute", count_receipts)
+        try:
+            owner_stock = await service_stock(
+                db, s.ctx, 3600, window=hour, age_limit=hour, complete=True, heartbeat=False
+            )
+        finally:
+            sql_event.remove(connection, "before_cursor_execute", count_receipts)
+        assert owner_stock
+        assert owner_stock.inventory.check_observer
+        assert owner_stock.inventory.outstanding == ((Family.NOTICE, Outstanding.EFFECT, True, 8),)
+        assert len(calls) == 1
+        assert all(
+            field not in calls[0]
+            for field in ("question", "answer", "card_ref", "quotation", "title")
+        )
         assert result
         assert result.service is Condition.BREACH
         assert result.notification is Condition.BREACH
@@ -710,3 +758,9 @@ async def test_publication_health_uses_one_owner_snapshot_without_certifying_vis
         assert empty.service is Condition.UNCERTAIN
         assert empty.windows.revised.status is Qualification.NOT_APPLICABLE
         assert empty.windows.oldest_unresolved is None
+        isolated = await service_stock(
+            db, stranger.ctx, 3600, window=hour, age_limit=hour, complete=False, heartbeat=True
+        )
+        assert isolated
+        assert not isolated.inventory.complete
+        assert not isolated.inventory.outstanding

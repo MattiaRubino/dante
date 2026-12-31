@@ -19,6 +19,8 @@ from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
 from dante.platform.database.mappings.chat import MemoryCopyRow as Copy
+from dante.platform.observability.phases import Axis
+from dante.platform.observability.phases import observe as phase_signal
 
 from .owner import MemoryConflictError, locked
 
@@ -157,7 +159,12 @@ async def pending(
     await require_interactive(db, ctx, idle, stop=True)
     owner = await locked(db, ctx)
     query = (
-        select(Copy.surface)
+        select(
+            Copy.surface,
+            func.count(),
+            func.min(Copy.expires_at),
+            func.bool_or(Copy.generation != owner.memory_generation),
+        )
         .where(
             Copy.account_ref == owner.account_ref,
             Copy.self_person_ref == owner.self_person_ref,
@@ -167,10 +174,23 @@ async def pending(
                 literal(owner.memory_paused is True),
             ),
         )
-        .distinct()
+        .group_by(Copy.surface)
     )
     await require_interactive(db, ctx, idle, lock=True, stop=True)
-    return frozenset(Surface(x) for x in await db.scalars(query))
+    rows = (await db.execute(query)).all()
+    phase_signal(Axis.RESIDUAL, sum(count for _, count, _, _ in rows))
+    if not rows:
+        phase_signal(Axis.WITHDRAWAL, "clear")
+    for _, _, expiry, changed in rows:
+        if owner.memory_paused:
+            phase_signal(Axis.WITHDRAWAL, "paused")
+        if changed:
+            phase_signal(Axis.WITHDRAWAL, "superseded")
+        if expiry <= now:
+            phase_signal(Axis.WITHDRAWAL, "expired")
+        # A generation change does not reveal the time of the withdrawal.
+        phase_signal(Axis.LAG, int((now - expiry).total_seconds()) if expiry <= now else None)
+    return frozenset(Surface(surface) for surface, _, _, _ in rows)
 
 
 async def acknowledge(
@@ -189,6 +209,7 @@ async def acknowledge(
         return False
     await require_interactive(db, ctx, idle, lock=True, stop=True)
     if verified(h) is not True:
+        phase_signal(Axis.WITHDRAWAL, "conflict")
         raise MemoryConflictError
     return await _consume(db, h)
 
@@ -257,6 +278,7 @@ async def running(
                 async with factory.begin() as db:
                     count = await retire(db, limit=64, drop=drop, instances=instances)
             except SQLAlchemyError:
+                phase_signal(Axis.WITHDRAWAL, "unavailable")
                 logging.getLogger(__name__).warning("memory.cleanup.unavailable")
             await asyncio.sleep(0 if count == 64 else 5)
 

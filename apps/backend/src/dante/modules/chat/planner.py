@@ -41,6 +41,8 @@ from dante.modules.intelligence.contracts.retrieval import RetrievalPlan
 from dante.modules.intelligence.contracts.work import WorkContract
 from dante.modules.intelligence.home_gateway import LIMITS as LIMITS
 from dante.platform.database.mappings.chat import ChatTurnRow
+from dante.platform.observability.phases import Axis
+from dante.platform.observability.phases import observe as phase_signal
 
 from . import clarification
 from .context import Branch, acquisition, fingerprint
@@ -330,6 +332,8 @@ def prepare(
     upstream = {row.turn_ref: row.quote_ref for row in source_rows if row.quote_ref}
     try:
         ceiling = min(gateway.projection_ceiling(), contract.resource_constraints.max_bytes)
+        filtered = False
+        phase_signal(Axis.BEFORE, len(sources))
         if destination:
             selected = select_current_projection(
                 current=current,
@@ -355,6 +359,8 @@ def prepare(
             selected = select(sources, partial=bool(branch and branch.partial))
             denied = _restricted(selected, source_rows, upstream, q.quote, current)
             if denied:
+                filtered = True
+                phase_signal(Axis.COVERAGE, "filtered")
                 # The immediate parent may be the referent even for an elliptical reply.
                 # Never redirect a quotation, review, ordinal or explicit recall.
                 if (
@@ -379,7 +385,15 @@ def prepare(
                     raise problem("protected_context", 422)
                 selected = reduced
     except ValueError as exc:
+        phase_signal(Axis.COVERAGE, "invalid")
         raise problem("length", 422) from exc
+    phase_signal(Axis.AFTER, len(selected.refs))
+    if selected.insufficient_coverage:
+        phase_signal(Axis.COVERAGE, "insufficient")
+    elif selected.readiness == ContextReadinessState.NEEDS_CLARIFICATION:
+        phase_signal(Axis.COVERAGE, "ambiguous")
+    elif not filtered:
+        phase_signal(Axis.COVERAGE, "trimmed" if selected.trimmed else "selected")
     if selected.readiness == ContextReadinessState.NEEDS_CLARIFICATION:
         if selected.insufficient_coverage:
             return Resolution(

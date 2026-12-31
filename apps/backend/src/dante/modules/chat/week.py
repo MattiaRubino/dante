@@ -31,6 +31,8 @@ from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
 from dante.platform.database.mappings.chat import ActivityPreferenceRow, ChatTurnRow
+from dante.platform.observability.phases import Axis
+from dante.platform.observability.phases import observe as phase_signal
 from dante.platform.time import local_day_utc_bounds, resolve_local_time
 from dante.platform.titles import title_key
 
@@ -890,6 +892,7 @@ def verify_owner(run: Run, bundle: Bundle) -> None:
 
 
 async def _reject_changed(run: Run, choice: Choice, root: Root | None) -> Never:
+    phase_signal(Axis.REVISION, "stale")
     # A revision change alone cannot establish unavailability. Check the
     # actual selected intervals, excluding only the reviewed release.
     first = choice.bundle.steps[0] if choice.bundle.steps else None
@@ -966,10 +969,24 @@ async def preview(
             return ws.solve_if_needed(snap.week, req.protected_move, seconds=min(1.5, remaining))
         return ws.solve(snap.week, seconds=min(1.5, remaining))
 
+    phase_signal(
+        Axis.DECISION, "review" if reviewing else "simulation" if req.simulate else "preview"
+    )
     result = await asyncio.to_thread(calculate)
+    phase_signal(Axis.SOLVER, result.status)
+    phase_signal(
+        Axis.COMPARISON,
+        "conditional"
+        if req.protected_move is not None
+        else "compared"
+        if result.compared
+        else "not_compared",
+    )
     # A writer may have committed while search ran without a lock.
     # Discard even a negative answer if the optimistic basis has changed.
-    require(await read_root(run.db, run.actor) == snap.root)
+    current_revision = await read_root(run.db, run.actor) == snap.root
+    phase_signal(Axis.REVISION, "current" if current_revision else "stale")
+    require(current_revision)
     preview_calendar = None
     if result.status in {"optimal", "impossible"}:
         require(_clauses(snap))
@@ -1014,6 +1031,8 @@ async def preview(
     if len(options) == 1 and result.compared:
         options = equivalent_pair(snap, options[0])
         equivalent = len(options) == 2
+        if equivalent:
+            phase_signal(Axis.COMPARISON, "equivalent")
     options = verified_options(snap, options, run.ctx.principal.auth_session_ref, revision)
     if reviewing:
         previous, index = reviewing
@@ -1050,7 +1069,9 @@ async def preview(
         choices.append(Choice(starts=opt.starts, bundle=bundle, instance=instance))
         if steps and not req.simulate:
             prompts.append(run.say(f"«Confermo piano {n}»", f"“Confirm plan {n}”"))
-    require(await read_root(run.db, run.actor) == snap.root)
+    current_revision = await read_root(run.db, run.actor) == snap.root
+    phase_signal(Axis.REVISION, "current" if current_revision else "stale")
+    require(current_revision)
     if monotonic() >= deadline:
         return run.say(
             "Tempo di verifica esaurito. Nessuna modifica.", "Verification timed out. No changes."

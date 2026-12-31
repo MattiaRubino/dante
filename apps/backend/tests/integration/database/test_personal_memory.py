@@ -63,6 +63,7 @@ from dante.platform.database.mappings.chat import (
 )
 from dante.platform.database.runtime import DatabaseRuntime
 from dante.platform.http.problem import ProblemError
+from dante.platform.observability import phases
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
 ZONE = "Europe/Rome"
@@ -10775,13 +10776,32 @@ async def test_personal_copy_withdrawal_survives_disconnect_and_requires_destina
     deleted = await issue(s, removal)
     with pytest.raises(MemoryConflictError):
         await read(staged)
+    from dante.modules.chat.service_inventory import snapshot as service_stock
+
+    async def stock_count() -> int:
+        async with s.factory.begin() as db:
+            report = await service_stock(
+                db, s.ctx, 3600, window=DAY, age_limit=DAY, complete=True, heartbeat=True
+            )
+            assert report
+            if report.pending_copies:
+                assert not report.inventory.complete
+                assert report.unknown_withdrawal_age == report.pending_copies
+            return report.pending_copies
+
+    assert await stock_count() == 2
     expected = frozenset({copies.Surface.EXPORT, copies.Surface.EXTERNAL})
+    baseline, _ = phases.snapshot()
     assert await outstanding() == expected
+    observed, _ = phases.snapshot()
+    for key in ((phases.Axis.LAG, "unknown"), (phases.Axis.WITHDRAWAL, "superseded")):
+        assert observed[key] > baseline.get(key, 0)
     async with s.factory.begin() as db:
         assert await copies.retire(db, limit=1, now=BASE, drop=lambda _: None) == 1
         await db.rollback()
     assert await outstanding() == expected
     assert (await issue(s, removal)).replay
+    assert await stock_count() == 2
     async with s.factory.begin() as db:
         assert await copies.retire(db, limit=1, now=BASE, drop=lambda _: None) == 1
     assert await outstanding() == {copies.Surface.EXTERNAL}
@@ -10800,6 +10820,7 @@ async def test_personal_copy_withdrawal_survives_disconnect_and_requires_destina
             db, s.ctx, remote, idle=3600, verified=lambda proof: proof == remote
         )
     assert not await outstanding()
+    assert await stock_count() == 0
     async with s.factory.begin() as db:
         assert not await copies.acknowledge(db, s.ctx, remote, idle=3600, verified=lambda _: True)
     fresh = await stage()

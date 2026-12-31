@@ -68,6 +68,8 @@ from dante.platform.database.mappings.chat import ChatConversationRow as Convers
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.references import new_native_ref
 from dante.platform.http.problem import ProblemError
+from dante.platform.observability.phases import Axis
+from dante.platform.observability.phases import observe as phase_signal
 from dante.platform.time import InvalidTimeZoneError, validate_iana_timezone
 
 from . import (
@@ -1003,6 +1005,19 @@ async def admit(
             or Operation.DIALOGUE
         )
     basis = origin.resolve(c.chat_ref, c.revision, turn, requested, q, parent)
+    category = (
+        route
+        if route in {"dialogue", "interpret", "mixed", "silent"}
+        else ("clarify" if route in {"clarify", "monthly_clarify"} else "native")
+    )
+    phase_signal(Axis.REQUEST, category)
+    phase_signal(Axis.CLAUSES, len(intake.segments) if intake else None)
+    if basis.origin is origin.Origin.UNRESOLVED:
+        phase_signal(Axis.VERIFICATION, "unresolved")
+    elif category == "clarify":
+        phase_signal(Axis.VERIFICATION, "clarify")
+    elif protect_next or exclude_from_memory:
+        phase_signal(Axis.VERIFICATION, "restricted")
     if basis.origin is origin.Origin.CONTINUATION:
         record(Signal.CONTINUE)
     elif basis.origin is origin.Origin.UNRESOLVED:

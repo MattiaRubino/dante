@@ -49,6 +49,7 @@ from dante.modules.intelligence.contracts.work import WorkContract
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.database.runtime import create_database_runtime
 from dante.platform.http.problem import ProblemError
+from dante.platform.observability import phases
 
 pytestmark = pytest.mark.postgres
 
@@ -3571,12 +3572,20 @@ async def test_position_without_a_display_cannot_adopt_an_internal_plan(
             question="Organizza il 2090-05-04 dalle 9 alle 11: Ceramica 35 minuti",
         )
         async with s.factory.begin() as db:
+            before_plan, _ = phases.snapshot()
             preview, job = await admit(db, s.ctx.principal, request, 3600, identity=s.ctx)
             assert job is None
             assert preview.turn
             row = await db.get(Turn, preview.turn)
             assert row
             assert "Confermo piano 1" in (row.answer or "")
+            after_plan, _ = phases.snapshot()
+            for signal in (
+                (phases.Axis.DECISION, "preview"),
+                (phases.Axis.SOLVER, "optimal"),
+                (phases.Axis.REVISION, "current"),
+            ):
+                assert after_plan[signal] > before_plan.get(signal, 0)
         answer = ChatSend(
             id=request.id,
             request=uuid7(),
@@ -5921,6 +5930,7 @@ async def test_diagnostics_loss_cannot_abort_commit_or_mix_wait_with_service(
             sink = InMemorySpanExporter()
             traces.add_span_processor(SimpleSpanProcessor(sink))
             before = diagnostics.diagnostic_losses()
+            baseline, missed = phases.snapshot()
             try:
                 with traces.get_tracer("test").start_as_current_span("test"):
                     async with factory.begin() as db:
@@ -5935,6 +5945,22 @@ async def test_diagnostics_loss_cannot_abort_commit_or_mix_wait_with_service(
                         assert job
                     await complete(factory, job)
                 after = diagnostics.diagnostic_losses()
+                counters, rejected = phases.snapshot()
+                assert rejected == missed
+                for axis in (
+                    phases.Axis.REQUEST,
+                    phases.Axis.BEFORE,
+                    phases.Axis.AFTER,
+                    phases.Axis.CONTROL,
+                    phases.Axis.ACQUIRE,
+                    phases.Axis.MEASUREMENT,
+                    phases.Axis.TERMINAL,
+                ):
+                    assert any(
+                        value > baseline.get(key, 0)
+                        for key, value in counters.items()
+                        if key[0] == axis
+                    ), axis
                 assert after["log"] > before["log"]
                 assert (after["overflow"] > before["overflow"]) == (sampled and limit == 1)
                 async with factory.begin() as db:

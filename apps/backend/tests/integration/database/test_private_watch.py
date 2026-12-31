@@ -52,6 +52,7 @@ from dante.platform.database.mappings.watches import (
     WatchPublicationRow as Publication,
 )
 from dante.platform.http.problem import ProblemError
+from dante.platform.observability import phases
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
 ASK = (
@@ -895,10 +896,14 @@ async def test_two_observers_recheck_concurrent_insertion_then_publish_one_histo
     s.at += MIN
     leases = await asyncio.gather(s.acquire(), s.acquire())
     (new,) = [item for item in leases if item]
+    published_signal = (phases.Axis.CONTACT, "published")
+    initial = phases.snapshot()[0].get(published_signal, 0)
     with pytest.raises(WorkError, match="lost_claim"):
         await finish(s.factory, access, old, stale, access.calendar)
+    assert phases.snapshot()[0].get(published_signal, 0) == initial
     valid = await access.calendar.observe(new)
     assert await finish(s.factory, access, new, valid, access.calendar) == "PUBLISHED"
+    assert phases.snapshot()[0][published_signal] == initial + 1
     later = await panel.control(uuid4(), Control(a.watch, 1))
     assert later.current == "PUBLISHED"
     assert later.original == "ALREADY_TERMINAL"

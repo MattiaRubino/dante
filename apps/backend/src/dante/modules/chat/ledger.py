@@ -39,6 +39,8 @@ from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.observability.metrics import AI_STAGE_TELEMETRY, AIStage, AIStageTelemetry
+from dante.platform.observability.phases import Axis
+from dante.platform.observability.phases import observe as phase_signal
 
 from . import quota
 from .access import current_access
@@ -286,12 +288,14 @@ class Ledger:
         remaining = timing.wait_seconds(datetime.now(UTC))
         if remaining <= 0:
             return False
+        phase_signal(Axis.AUTHORITY, "waiting")
         # The same remaining time bounds pool, monetary lock and row acquisition.
         try:
             with measure(AIStage.ACQUIRE, self.telemetry):
                 async with asyncio.timeout(remaining):
                     accepted = await self._claim(request)
         except TimeoutError:
+            phase_signal(Axis.CAPACITY, "timeout")
             accepted = False
         if accepted:
             # Commit and pool release can suspend. Revalidate the exact grant
@@ -306,6 +310,15 @@ class Ledger:
                 )
                 is not None
             ):
+                phase_signal(Axis.CAPACITY, "admitted")
+                phase_signal(
+                    Axis.CALL,
+                    "interpretation"
+                    if self.job.interpretation
+                    else "extraction"
+                    if self.job.extraction
+                    else "dialogue",
+                )
                 record(Signal.POSSIBLE)
                 return True
             self.stale = True
@@ -412,6 +425,7 @@ class Ledger:
                 db, job.owner.account_ref, profile, turn=row, review=bool(entries)
             )
             if allocation is None:
+                phase_signal(Axis.CAPACITY, "budget")
                 return False
             if request.deadline <= datetime.now(UTC) or not gateway.enabled():
                 return False
@@ -442,6 +456,7 @@ class Ledger:
         # A committed handoff may have reached the transport even if its
         # response is lost. A refusal by a provider is not proof of no send.
         attempt = request.provider_attempt_id
+        phase_signal(Axis.EXPOSURE, "reserved")
         record(Signal.REDUCED if self.job.plan.selection.trimmed else Signal.FULL)
         checkpoint(
             Checkpoint.DISPATCH,
@@ -583,6 +598,18 @@ class Ledger:
             aggregate(row, entries)
             settled = entry.outcome
         # A receipt is evidence only once the monetary transaction commits.
+        phase_signal(Axis.TERMINAL, outcome.value)
+        phase_signal(Axis.ACCEPTANCE, receipt.acceptance.value)
+        phase_signal(Axis.EXPOSURE, settled)
+        if settled == "conflict":
+            measurement = "conflict"
+        elif settled == "rejected":
+            measurement = "not_accepted"
+        elif usage is not None:
+            measurement = "known" if receipt.amount is not None else "partial"
+        else:
+            measurement = "unknown"
+        phase_signal(Axis.MEASUREMENT, measurement)
         if (
             not receipt.conflict
             and receipt.acceptance is ProviderAcceptanceCertainty.ESTABLISHED

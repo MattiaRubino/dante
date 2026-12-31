@@ -15,6 +15,8 @@ from dante.modules.intelligence.contracts.policy import PolicyBoundary, PolicyDe
 from dante.modules.intelligence.home_gateway import known_policy
 from dante.platform.observability.logging import log_event
 from dante.platform.observability.metrics import AIStage, AIStageTelemetry
+from dante.platform.observability.phases import Axis
+from dante.platform.observability.phases import observe as phase_signal
 
 _LOG = logging.getLogger(__name__)
 
@@ -113,6 +115,11 @@ def record(signal: Signal) -> None:
     else:
         _lost(Loss.UNSUPPORTED)
         phase, result = "diagnostics", "unsupported"
+    if phase == "interpretation":
+        phase_signal(Axis.VERIFICATION, result)
+    elif phase != "diagnostics":
+        phase_signal(Axis.CONTROL, phase)
+        phase_signal(Axis.AUTHORITY, result)
     name = f"chat.authority.{phase}"
     fields = {"outcome": result}
     _log(_LOG, name, fields)
@@ -210,6 +217,8 @@ def measure(stage: AIStage, telemetry: AIStageTelemetry | None = None) -> Iterat
                 except Exception:  # noqa: BLE001 - optional metric sink
                     _lost(Loss.METRIC)
             elapsed = (elapsed_ns + 999_999) // 1_000_000
+            if stage is AIStage.ACQUIRE:
+                phase_signal(Axis.ACQUIRE, elapsed)
             fields = {
                 "outcome": stage.value,
                 "duration_ms": _band(elapsed, _BANDS["duration_ms"]),
