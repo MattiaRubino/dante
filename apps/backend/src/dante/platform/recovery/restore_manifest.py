@@ -104,7 +104,7 @@ def observed_point(
         or promoted_timeline <= backup.timeline
     ):
         raise ValueError("unrelated_recovery")
-    parent, switch = 0, 0
+    parent, switch, source_start = 0, 0, 0
     for line in history.splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -114,9 +114,9 @@ def observed_point(
         timeline, end = int(fields[0]), lsn(fields[1])
         if not parent < timeline < promoted_timeline or end < switch:
             raise ValueError("invalid_timeline_history")
-        parent, switch = timeline, end
+        source_start, parent, switch = switch, timeline, end
     reached = lsn(replay_end)
-    if parent != backup.timeline or switch != reached:
+    if parent != backup.timeline or switch != reached or source_start > backup.end:
         raise ValueError("unproven_recovery_stop")
     return Point(backup, name, reached)
 
@@ -127,15 +127,25 @@ class Build:
     extensions: frozenset[tuple[str, str]]
     schema: str
     application: str
+    catalog: str
 
     def __post_init__(self) -> None:
         if (
             not _positive(self.postgres, 32)
-            or not self.schema
-            or not self.application
+            or not isinstance(self.catalog, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", self.catalog)
+            or not isinstance(self.schema, str)
+            or not self.schema.strip()
+            or not isinstance(self.application, str)
+            or not self.application.strip()
             or not isinstance(self.extensions, frozenset)
             or not self.extensions
-            or not all(k and v for k, v in self.extensions)
+            or any(
+                not isinstance(entry, tuple)
+                or len(entry) != 2
+                or not all(isinstance(part, str) and part.strip() for part in entry)
+                for entry in self.extensions
+            )
             or len(dict(self.extensions)) != len(self.extensions)
         ):
             raise ValueError("invalid_build")
@@ -172,7 +182,13 @@ class Requirement:
     sources: frozenset[Material] | None
 
     def __post_init__(self) -> None:
-        if self.sources is not None and not isinstance(self.sources, frozenset):
+        if not isinstance(self.item, Material) or (
+            self.sources is not None
+            and (
+                not isinstance(self.sources, frozenset)
+                or any(not isinstance(item, Material) for item in self.sources)
+            )
+        ):
             raise ValueError("invalid_sources")
 
 
@@ -182,6 +198,15 @@ class Manifest:
     build: Build
     requirements: tuple[Requirement, ...]
 
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.target, Point)
+            or not isinstance(self.build, Build)
+            or not isinstance(self.requirements, tuple)
+            or any(not isinstance(row, Requirement) for row in self.requirements)
+        ):
+            raise ValueError("invalid_manifest")
+
 
 @dataclass(frozen=True, slots=True)
 class Replay:
@@ -190,6 +215,22 @@ class Replay:
     # Exact versions checked by the object owner, with integrity and access verified.
     available: frozenset[Material]
     keys: frozenset[tuple[UUID, UUID]]
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.reached, Point)
+            or not isinstance(self.build, Build)
+            or not isinstance(self.available, frozenset)
+            or any(not isinstance(item, Material) for item in self.available)
+            or not isinstance(self.keys, frozenset)
+            or any(
+                not isinstance(pair, tuple)
+                or len(pair) != 2
+                or not all(isinstance(ref, UUID) for ref in pair)
+                for pair in self.keys
+            )
+        ):
+            raise ValueError("invalid_replay")
 
 
 @dataclass(frozen=True, slots=True)

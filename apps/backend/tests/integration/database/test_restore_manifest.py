@@ -31,6 +31,7 @@ from dante.modules.watches.resumption import check_clocks
 from dante.platform.database.mappings.chat import ChatConversationRow
 from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow
 from dante.platform.recovery.incident import Timeline, measure
+from dante.platform.recovery.restore_catalog import CATALOG_QUERY
 from dante.platform.recovery.restore_manifest import (
     Backup,
     Build,
@@ -93,14 +94,6 @@ for dir in full gap; do
 done
 """
 
-_CATALOG = """
-SELECT encode(sha256(convert_to(string_agg(
-    json_build_array(c.relname, k.conname, k.convalidated, pg_get_constraintdef(k.oid))::text,
-    chr(10) ORDER BY c.relname, k.conname), 'UTF8')), 'hex')
-FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid
-WHERE c.relnamespace='dante'::regnamespace
-"""
-
 _RESTORE = """
 root=$1
 db=$2
@@ -146,6 +139,7 @@ if ! grep -F 'restore point' "$data/server.log" | grep -Fq "$target"; then
 fi
 psql -X -U postgres -h "$data" -d "$db" -qAt -v ON_ERROR_STOP=1 <<'SQL'
 CHECKPOINT;
+SET search_path = pg_catalog, pg_temp;
 SELECT json_build_object(
     'name', current_setting('recovery_target_name'),
     'timeline', (SELECT timeline_id FROM pg_control_checkpoint()),
@@ -238,13 +232,14 @@ async def _replay(s: Scenario) -> None:
         assert metadata
         cluster, size, version, schema = metadata
         extensions = admin.execute("SELECT extname,extversion FROM pg_extension").fetchall()
-        catalog = admin.execute(_CATALOG).fetchone()
+        admin.execute("SET LOCAL search_path = pg_catalog, pg_temp")
+        catalog = admin.execute(CATALOG_QUERY).fetchone()
         assert catalog
         assert catalog[0]
         assert schema == CANDIDATE_HEAD
     assert int(manifest["System-Identifier"]) == cluster
     base = Backup(uuid7(), cluster, wal_range["Timeline"], lsn(wal_range["End-LSN"]), size)
-    build = Build(int(version), frozenset(extensions), schema, "private-move-reader-v1")
+    build = Build(int(version), frozenset(extensions), schema, "private-move-reader-v1", catalog[0])
     head = await send("Confermo", moved=True)
     async with s.factory.begin() as db:
         row = (await db.scalars(select(PlanMoveReceiptRow))).one()
@@ -304,7 +299,9 @@ async def _replay(s: Scenario) -> None:
     final = Point(base, "after_withdrawal", _point(s, "after_withdrawal"))
     # psql on the private socket. Only the fixture's UUIDs and integer revision are bound.
     query = withdrawal_check(proof).compile(compile_kwargs={"literal_binds": True})
-    script = _RESTORE.replace("WITHDRAWAL_QUERY", str(query)).replace("CATALOG_QUERY", _CATALOG)
+    script = _RESTORE.replace("WITHDRAWAL_QUERY", str(query)).replace(
+        "CATALOG_QUERY", CATALOG_QUERY
+    )
 
     missing = base.filename((middle - 1) // size)
     needed = [base.filename(i) for i in range(base.end // size, (final.end - 1) // size + 1)]
@@ -356,6 +353,7 @@ async def _replay(s: Scenario) -> None:
             frozenset(data["extensions"].items()),
             data["schema"],
             READER_VERSION,
+            data["catalog"],
         )
         replay = Replay(point, observed, frozenset(), frozenset())
         matched = assess(request, archive, replay)
@@ -414,3 +412,38 @@ async def _replay(s: Scenario) -> None:
     async with s.factory.begin() as db:
         (unchanged,) = await move_receipt.cards(db, s.ctx, 3600)
         assert unchanged == opened
+
+
+async def test_same_revision_cannot_hide_a_different_recovery_catalog(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with owner_scene(migrated_database, monkeypatch) as scene:
+        with scene.admin() as conn:
+
+            def fingerprint() -> str:
+                row = conn.execute(CATALOG_QUERY).fetchone()
+                assert row
+                assert re.fullmatch("[0-9a-f]{64}", row[0])
+                return str(row[0])
+
+            conn.execute("SET LOCAL search_path = pg_catalog, pg_temp")
+            expected = fingerprint()
+            missed = []
+            for ddl in (
+                "ALTER TABLE dante.schedule DISABLE TRIGGER av_schedule",
+                "ALTER FUNCTION dante.invalidate_availability() SECURITY INVOKER",
+                "REVOKE EXECUTE ON FUNCTION dante.list_self_scheduled_occurrences(uuid) FROM dante_runtime",
+                "REVOKE UPDATE(answer) ON dante.chat_turn FROM dante_runtime",
+                "REVOKE SELECT ON dante.chat_turn FROM dante_runtime",
+                "ALTER TABLE dante.chat_turn ENABLE ROW LEVEL SECURITY",
+                "CREATE POLICY recovery_probe ON dante.chat_turn FOR SELECT USING (false)",
+                "ALTER TABLE dante.chat_turn ADD COLUMN recovery_marker integer",
+                "ALTER TABLE dante.chat_turn ADD CONSTRAINT recovery_check CHECK (true) NOT VALID",
+                "DROP INDEX dante.ix_chat_turn_quota_history",
+            ):
+                with conn.transaction(force_rollback=True):
+                    conn.execute(ddl)
+                    if fingerprint() == expected:
+                        missed.append(ddl)
+                assert fingerprint() == expected
+            assert not missed

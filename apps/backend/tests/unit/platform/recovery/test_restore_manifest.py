@@ -24,7 +24,9 @@ from dante.platform.recovery.restore_manifest import (
     observed_point,
 )
 
-BUILD = Build(180006, frozenset({("vector", "0.8.6"), ("unaccent", "1.1")}), "head", "reader")
+BUILD = Build(
+    180006, frozenset({("vector", "0.8.6"), ("unaccent", "1.1")}), "head", "reader", "a" * 64
+)
 
 
 @pytest.mark.parametrize("size", [1 << 20, 16 << 20, 1 << 30])
@@ -93,6 +95,7 @@ def test_wrong_copy_or_unobserved_target_never_certifies_replay() -> None:
         replace(BUILD, extensions=frozenset({("vector", "0.8.5")})),
         replace(BUILD, application="older"),
         replace(BUILD, schema="older"),
+        replace(BUILD, catalog="b" * 64),
     ):
         assert not assess(request, archive, replace(observed, build=changed)).database_matched
     with pytest.raises(ValueError, match="invalid_target"):
@@ -300,3 +303,65 @@ def test_observed_stop_requires_the_immediate_parent_and_replayed_byte() -> None
     for history in ("7", "a 1/0", "7 1/0\n7 1/0", "12 1/0", "2 1/1\n7 1/0", "9 0/FF\n7 1/0"):
         with pytest.raises(ValueError, match="invalid_timeline_history"):
             read(history=history)
+
+
+def test_source_timeline_must_have_started_by_backup_end() -> None:
+    base = Backup(uuid7(), 911, 7, lsn("0/FFF00000"), 16 << 20)
+    read = partial(
+        observed_point,
+        base,
+        cluster=911,
+        promoted_timeline=12,
+        name="chosen",
+        replay_end="1/0",
+    )
+    assert read(history="1 0/FFF00000\n7 1/0") == Point(base, "chosen", 1 << 32)
+    with pytest.raises(ValueError, match="unproven_recovery_stop"):
+        read(history="1 0/FFF00001\n7 1/0")
+
+
+def test_reconciliation_cannot_precede_any_attested_source_cut() -> None:
+    base = Backup(uuid7(), 1, 1, 1, 1 << 20)
+    target = Point(base, "canonical", 2501)
+    result = assess(
+        Manifest(target, BUILD, ()),
+        Inventory(base, True, frozenset({base.filename(0)})),
+        Replay(target, BUILD, frozenset(), frozenset()),
+    )
+    at = datetime(2027, 1, 2, tzinfo=UTC)
+    closed = at + timedelta(minutes=5)
+    timeline = Timeline(target, uuid7(), at, at, at, at, at, at, reconciled=closed)
+    a, b = uuid7(), uuid7()
+    observe = partial(
+        measure,
+        result,
+        timeline,
+        sources=frozenset({a, b}),
+        lost=frozenset(),
+        unresolved=frozenset(),
+        inventory_complete=True,
+    )
+    edge = closed.astimezone(ZoneInfo("Europe/Rome"))
+    for left, right in ((a, b), (b, a)):
+        cuts = {left: at - timedelta(minutes=1), right: edge}
+        assert observe(last_intact=cuts).worst_gap == timedelta(minutes=1)
+        cuts[right] += timedelta.resolution
+        with pytest.raises(ValueError, match="incomplete_reconciliation"):
+            observe(last_intact=cuts)
+
+
+def test_manifest_and_observation_require_independent_immutable_evidence() -> None:
+    target = Point(Backup(uuid7(), 1, 1, 1, 1 << 20), "covered", 2)
+    for catalog in ("", "b" * 63, "g" * 64, "b" * 65):
+        with pytest.raises(ValueError, match="invalid_build"):
+            replace(BUILD, catalog=catalog)
+    with pytest.raises(ValueError, match="invalid_manifest"):
+        Manifest(target, None, ())  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="invalid_manifest"):
+        Manifest(target, BUILD, [])  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="invalid_replay"):
+        Replay(target, None, frozenset(), frozenset())  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="invalid_replay"):
+        Replay(target, BUILD, set(), frozenset())  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="invalid_replay"):
+        Replay(target, BUILD, frozenset(), frozenset({(uuid7(), "missing")}))  # type: ignore[arg-type]

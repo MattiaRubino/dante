@@ -253,7 +253,13 @@ def measure(
         raise ValueError("incomplete_reconciliation")
     # Use the earliest intact source and the latest possible impact. Never
     # infer operation counts from elapsed time or bytes of unverified WAL.
-    oldest = min((_utc(at) for at in last_intact.values()), default=None)
+    oldest: datetime | None = None
+    for at in last_intact.values():
+        cut = _utc(at)
+        if timeline.reconciled is not None and cut > timeline.reconciled:
+            raise ValueError("incomplete_reconciliation")
+        if oldest is None or cut < oldest:
+            oldest = cut
     gap = None
     if not missing and oldest is not None and assessment.database_matched:
         gap = max(timedelta(), timeline.latest_impact - oldest)
