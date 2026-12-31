@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import Enum
 from uuid import UUID, uuid7
@@ -23,8 +23,8 @@ from dante.modules.intelligence.contracts.references import ReferenceBindingRequ
 from dante.modules.watches import authority
 from dante.modules.watches.authority import WorkError
 
-from .journal import Hub
-from .synchronization import read_busy
+from .journal import Hub, guard_busy_sources
+from .read_cycle import BusyCycle
 
 
 class SlotPlan(Record):
@@ -212,28 +212,42 @@ class SlotContext:
 
 
 async def _cut(
-    context: SlotContext, hubs: tuple[Hub, ...], current: Callable[[], SlotPlan | None]
-) -> datetime:
+    context: SlotContext,
+    hubs: tuple[Hub, ...],
+    current: Callable[[], SlotPlan | None],
+    cycle: BusyCycle | None = None,
+) -> tuple[datetime, BusyCycle]:
     """One local owner lock. No adapter I/O and no exposure across grants."""
-    first, *others = hubs
-    async with first.transaction("busy") as tx:
-        for hub in others:
-            await hub.ensure_open(replace(tx, connection=hub.scope.link.connection), "busy")
+    async with hubs[0].transaction(None) as tx:
+        await guard_busy_sources(tx, hubs)
         # Sample the authority again after all potentially blocking reads.
         at = await authority.now(tx.db)
+        plan = context.decision
+        reads = cycle or BusyCycle(
+            plan.work,
+            plan.revision,
+            hubs,
+            at,
+            plan.max_calls,
+            context.plan.resource_constraints.max_fragments,
+            context.plan.resource_constraints.max_bytes,
+        )
 
         def authorized(sample: datetime) -> None:
             context.verify(current())
             if not at <= sample < context.decision.deadline:
                 raise WorkError("expired_plan")
             for hub in hubs:
-                if hub.policy.current(hub.fence.owner, hub.fence.epoch) != hub.fence:
+                if (
+                    authority.current_at(hub.policy, hub.fence.owner, hub.fence.epoch, sample)
+                    != hub.fence
+                ):
                     raise WorkError("unproven_history")
-                hub.resolve("busy", sample, "observed_busy", "bounded_free_if_complete")
+            reads.verify(sample)
 
         authorized(at)
         tx.protect(authorized)
-        return at
+        return at, reads
 
 
 def _conclude(
@@ -257,7 +271,11 @@ def _conclude(
 
 
 async def observe_slot(
-    plan: SlotPlan, hubs: tuple[Hub, ...], current: Callable[[], SlotPlan | None]
+    plan: SlotPlan,
+    hubs: tuple[Hub, ...],
+    current: Callable[[], SlotPlan | None],
+    *,
+    parallelism: int = 1,
 ) -> SlotObservation:
     """Private, one-shot reread. The caller supplies the live owner plan.
 
@@ -281,27 +299,11 @@ async def observe_slot(
                 raise WorkError("expired_plan")
             context.verify(current())
 
-        start = await _cut(context, hubs, current)
-        answers = []
-        remaining = context.plan.resource_constraints.max_fragments
-        octets = context.plan.resource_constraints.max_bytes
-
-        def charge(intervals: int, size: int) -> None:
-            nonlocal remaining, octets
-            remaining -= intervals
-            octets -= size
-            if remaining < 0 or octets < 0:
-                raise WorkError("coverage_budget")
-
+        start, cycle = await _cut(context, hubs, current)
         async with asyncio.timeout((plan.deadline - start).total_seconds()):
-            for hub in hubs:
-                try:
-                    answer = await read_busy(hub, check=check, charge=charge)
-                except TimeoutError, ConnectionError:
-                    continue
-                answers.append(answer)
-            at = await _cut(context, hubs, current)
-            return context.release(tuple(answers), start, at, current())
+            answers = await cycle.execute(check, parallelism)
+            at, _ = await _cut(context, hubs, current, cycle)
+            return context.release(answers, start, at, current())
     except (
         TimeoutError,
         ConnectionError,

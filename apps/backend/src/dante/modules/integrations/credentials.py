@@ -31,6 +31,9 @@ class Claim(Record):
     ref: UUID
     connection: UUID
     generation: PositiveInt
+    history: UUID
+    epoch: PositiveInt
+    execution_generation: PositiveInt
     credential_ref: UUID
     recipient: UUID
     grant: UUID

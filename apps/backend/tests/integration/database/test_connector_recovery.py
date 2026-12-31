@@ -3986,15 +3986,20 @@ async def test_managed_access_guards_every_verb_and_preserves_effect_on_retireme
     assert not p.cancellations
     old = await inspect_effect(p.hub, key)
     assert old.stopped
+    # Compare persisted bytes and revision directly. A second serialization of a
+    # frozenset may produce a different array order from the original insert.
+    query = """SELECT version_ref,payload::text FROM dante.connector_record
+            WHERE account_ref=%s AND self_person_ref=%s AND kind='EFFECT' AND entry_ref=%s"""
+    args = (*p.s.fence.owner.key, key)
+    with p.s.admin() as conn:
+        before = conn.execute(query, args).fetchone()
+        assert before is not None
+        assert type(old).model_validate_json(before[1]) == old
     p.disclose = False
     await retire(p.hub)
     await retire(p.hub)
     with p.s.admin() as conn:
-        assert conn.execute(
-            """SELECT payload FROM dante.connector_record
-            WHERE kind='EFFECT' AND entry_ref=%s""",
-            (key,),
-        ).fetchone() == (old.model_dump(mode="json"),)
+        assert conn.execute(query, args).fetchone() == before
     assert len(p.sent) == 1
 
 
@@ -4061,3 +4066,335 @@ async def test_managed_access_expires_during_commit_or_before_contact(
         await read_busy(b.hub)
     with pytest.raises(WorkError, match="access_required"):
         await read_busy(a.hub)
+
+
+async def test_native_reads_correlate_reversed_results_and_refuse_changed_calls(
+    scene: Scenario,
+) -> None:
+    from dante.modules.integrations.read_cycle import BusyCycle
+
+    a, b = Offline(scene), Offline(scene)
+    plan = calendars(a, b)
+    hubs = (a.hub, b.hub)
+
+    def cycle() -> BusyCycle:
+        return BusyCycle(
+            plan.work,
+            plan.revision,
+            hubs,
+            scene.at,
+            plan.max_calls,
+            plan.max_intervals,
+            plan.max_bytes,
+        )
+
+    left, right = await a.busy(a.hub.scope), await b.busy(b.hub.scope)
+    batch = cycle()
+    one, two = batch.calls
+    batch.accept(two, right)
+    batch.accept(one, left)
+    assert batch.results() == (left, right)
+    with pytest.raises(WorkError, match="invalid_read"):
+        batch.accept(two, right)
+    with pytest.raises(WorkError, match="invalid_read"):
+        batch.results()
+    for field in ("invocation", "logical", "attempt", "protocol_id", "revision", "work"):
+        batch = cycle()
+        first = batch.calls[0]
+        altered: dict[str, Any] = {field: 2 if field == "revision" else uuid7()}
+        with pytest.raises(WorkError, match="invalid_read"):
+            batch.accept(replace(first, **altered), left)
+        with pytest.raises(WorkError, match="invalid_read"):
+            batch.results()
+    batch = cycle()
+    with pytest.raises(WorkError, match="invalid_read"):
+        batch.accept(batch.calls[0], right)
+    with pytest.raises(WorkError, match="invalid_read"):
+        BusyCycle(plan.work, plan.revision, (a.hub, a.hub), scene.at, 2, 12, 8192)
+    with pytest.raises(WorkError, match="coverage_budget"):
+        BusyCycle(plan.work, plan.revision, hubs, scene.at, 1, 12, 8192)
+
+
+async def test_native_reads_bound_parallelism_and_stop_siblings(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a, b, c = Offline(scene), Offline(scene), Offline(scene)
+    plan = calendars(a, b, c)
+    hubs = a.hub, b.hub, c.hub
+    started = asyncio.Event()
+    release = asyncio.Event()
+    closed = asyncio.Event()
+    calls: list[Scope] = []
+
+    async def slow(scope: Scope) -> Busy:
+        calls.append(scope)
+        started.set()
+        try:
+            await release.wait()
+            return Busy(scope=scope, observed=scene.at, intervals=(), complete=True)
+        finally:
+            closed.set()
+
+    async def fast(scope: Scope) -> Busy:
+        await started.wait()
+        calls.append(scope)
+        return Busy(scope=scope, observed=scene.at, intervals=(SLOT,), complete=True)
+
+    async def last(scope: Scope) -> Busy:
+        calls.append(scope)
+        release.set()
+        return Busy(scope=scope, observed=scene.at, intervals=(NEXT,), complete=True)
+
+    monkeypatch.setattr(a, "busy", slow)
+    monkeypatch.setattr(b, "busy", fast)
+    monkeypatch.setattr(c, "busy", last)
+
+    async def run(request: SlotPlan) -> bool | None:
+        result = await asyncio.wait_for(
+            observe_slot(request, hubs, issued(request), parallelism=2), 5
+        )
+        return result.free
+
+    assert await run(plan) is False
+    assert calls == [a.hub.scope, b.hub.scope, c.hub.scope]
+    assert closed.is_set()
+    for changes in ({"max_bytes": 1}, {"max_intervals": 1}):
+        closed.clear()
+        started.clear()
+        release.clear()
+        calls.clear()
+        assert await run(plan.model_copy(update=changes)) is None
+        assert closed.is_set()
+        assert len(calls) == (2 if "max_bytes" in changes else 3)
+    calls.clear()
+    started.clear()
+    closed.clear()
+    release.clear()
+
+    async def withdraw(scope: Scope) -> Busy:
+        value = await fast(scope)
+        b.revoke()
+        return value
+
+    monkeypatch.setattr(b, "busy", withdraw)
+    assert await run(plan) is None
+    assert closed.is_set()
+    assert calls == [a.hub.scope, b.hub.scope]
+    assert not any(p.sent for p in (a, b, c))
+
+
+async def test_native_reads_pin_the_profile_before_each_attempt(scene: Scenario) -> None:
+    a, b = Offline(scene), Offline(scene)
+    plan = calendars(a, b)
+    calls = []
+    b.before_return = lambda: calls.append(scene.at)
+
+    def change() -> None:
+        profiles = tuple(
+            p.model_copy(update={"max_changes": p.max_changes + 1})
+            for p in b.hub.inventory.profiles
+        )
+        object.__setattr__(b.hub, "inventory", Inventory(profiles))
+
+    a.before_return = change
+    result = await observe_slot(plan, (a.hub, b.hub), issued(plan))
+    assert result.free is None
+    assert not calls
+
+
+async def test_native_reads_cancellation_drains_both_readers_and_never_replays(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.integrations.read_cycle import BusyCycle
+
+    a, b = Offline(scene), Offline(scene)
+    plan = calendars(a, b)
+    cycle = BusyCycle(plan.work, plan.revision, (a.hub, b.hub), scene.at, 2, 12, 8192)
+    opened: list[Scope] = []
+    closed: list[Scope] = []
+    both = asyncio.Event()
+
+    async def blocked(scope: Scope) -> Busy:
+        opened.append(scope)
+        if len(opened) == 2:
+            both.set()
+        try:
+            await asyncio.Event().wait()
+            raise AssertionError
+        finally:
+            closed.append(scope)
+
+    for p in (a, b):
+        monkeypatch.setattr(p, "busy", blocked)
+    task = asyncio.create_task(cycle.execute(lambda at: None, 2))
+    try:
+        await asyncio.wait_for(both.wait(), 5)
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert set(opened) == set(closed) == {a.hub.scope, b.hub.scope}
+    with pytest.raises(WorkError, match="invalid_read"):
+        await cycle.execute(lambda at: None, 2)
+    assert len(opened) == 2
+
+
+async def test_joint_cut_reads_one_bounded_barrier_set_for_all_calendars(scene: Scenario) -> None:
+    from sqlalchemy import event
+    from sqlalchemy.ext.asyncio import AsyncEngine
+
+    from dante.modules.integrations.renewal import renew_access
+
+    sources = tuple(Managed(scene) for _ in range(4))
+    plan = calendars(*sources)
+    hubs = tuple(p.hub for p in sources)
+    for p in sources:
+        assert await renew_access(p.hub, "busy") == "ready"
+        await synchronize(p.hub)
+    async with scene.factory() as db:
+        engine = db.bind
+        assert isinstance(engine, AsyncEngine)
+    calls: list[str] = []
+
+    def capture(conn: Any, cursor: Any, sql: str, *args: Any) -> None:
+        if "FROM dante.connector_record" in sql and "FOR UPDATE" in sql:
+            calls.append(sql)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", capture)
+    try:
+        assert (await observe_slot(plan, hubs, issued(plan))).free is True
+        assert len(calls) == 2 * len(sources) + 2
+        assert all("jsonb_build_object" in sql for sql in calls)
+        calls.clear()
+        sources[-1].disclose = False
+        assert (await observe_slot(plan, hubs, issued(plan))).free is None
+        assert len(calls) == 1
+        sources[-1].disclose = True
+        await retire(hubs[-1])
+        calls.clear()
+        assert (await observe_slot(plan, hubs, issued(plan))).free is None
+        assert len(calls) == 1
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", capture)
+
+
+@pytest.mark.parametrize("phase", ["renew", "busy", "secondary"])
+async def test_timed_authority_also_guards_egress_and_secondary_sources(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    from dante.modules.integrations.renewal import renew_access
+
+    p = Managed(scene)
+    first = Offline(scene)
+    plan = calendars(first, p)
+    enabled = True
+
+    def at(owner: Owner, epoch: int, sample: Any) -> Fence | None:
+        return p.current(owner, epoch) if enabled else None
+
+    monkeypatch.setattr(p, "current_at", at, raising=False)
+    if phase != "renew":
+        assert await renew_access(p.hub, "busy") == "ready"
+    calls: list[Scope] = []
+    first.before_return = lambda: calls.append(first.hub.scope)
+    p.before_return = lambda: calls.append(p.hub.scope)
+    if phase == "secondary":
+        enabled = False
+        assert (await observe_slot(plan, (first.hub, p.hub), issued(plan))).free is None
+        assert not calls
+        return
+    transaction = Hub.transaction
+
+    @asynccontextmanager
+    async def close_after_commit(hub: Hub, operation: Verb | None) -> AsyncIterator[Transaction]:
+        nonlocal enabled
+        async with transaction(hub, operation) as tx:
+            yield tx
+        enabled = False
+
+    monkeypatch.setattr(Hub, "transaction", close_after_commit)
+    operation = renew_access(p.hub, "busy") if phase == "renew" else read_busy(p.hub)
+    with pytest.raises(WorkError, match="unproven_history"):
+        await operation
+    assert not calls
+    assert len(p.issued) == int(phase == "busy")
+
+
+@pytest.mark.parametrize("state", ["pending", "ready"])
+async def test_access_from_an_old_execution_generation_is_never_reused(
+    scene: Scenario, state: Outcome
+) -> None:
+    from dante.modules.integrations.renewal import renew_access
+
+    p = Managed(scene)
+    p.result = state
+    assert await renew_access(p.hub, "busy") == state
+    old = p.hub
+    with scene.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET generation=2 WHERE generation=1")
+    scene.fence = replace(scene.fence, generation=2)
+    p.hub = replace(old, fence=scene.fence)
+    with pytest.raises(WorkError, match="stale_generation"):
+        await renew_access(old, "busy")
+    with pytest.raises(WorkError, match="stale_generation"):
+        await renew_access(p.hub, "busy", reconcile=state == "pending")
+    with pytest.raises(WorkError, match="stale_generation"):
+        await read_busy(p.hub)
+    assert len(p.issued) == 1
+    assert not p.queries
+    await retire(p.hub)
+    p.reconnect()
+    p.result = "ready"
+    assert await renew_access(p.hub, "busy") == "ready"
+    assert (await read_busy(p.hub)).complete
+
+
+async def test_connector_owner_isolation_on_a_reused_physical_session(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.integrations.renewal import renew_access
+
+    async with scene.factory() as session:
+        engine = session.bind
+        assert isinstance(engine, AsyncEngine)
+    async with owner_scene(scene.db, monkeypatch) as other, engine.connect() as conn:
+        factory = async_sessionmaker(conn, expire_on_commit=False)
+        async with conn.begin():
+            pid = await conn.scalar(text("SELECT pg_backend_pid()"))
+            assert await conn.scalar(text("SELECT current_user")) == "dante_runtime"
+        a, b = Managed(scene), Managed(other)
+        a.hub = replace(a.hub, factory=factory)
+        b.grant = a.grant.model_copy(update={"owner": other.fence.owner.key})
+        b.hub = replace(b.hub, grant=b.grant, inventory=a.hub.inventory, factory=factory)
+        b.event = a.event
+        b.command = a.command
+        key = a.command.ref
+        assert await renew_access(a.hub, "sync") == "ready"
+        await synchronize(a.hub)
+        await submit(a.hub, a.command)
+        with pytest.raises(WorkError, match="access_required"):
+            await read_busy(b.hub)
+        assert await renew_access(b.hub, "busy") == "ready"
+        assert a.issued != b.issued
+        assert await current(b.hub) is None
+        for ref in (key, uuid7()):
+            with pytest.raises(WorkError, match="missing_attempt"):
+                await inspect_effect(b.hub, ref)
+        await synchronize(b.hub)
+        await submit(b.hub, b.command)
+        left = await inspect_effect(a.hub, key)
+        right = await inspect_effect(b.hub, key)
+        assert left.attempt.correlation != right.attempt.correlation
+        assert left.attempt == a.sent[0]
+        assert right.attempt == b.sent[0]
+        await retire(a.hub)
+        with pytest.raises(WorkError, match="retired_connection"):
+            await read_busy(a.hub)
+        assert (await read_busy(b.hub)).complete
+        assert await inspect_effect(b.hub, key) == right
+        async with conn.begin():
+            assert await conn.scalar(text("SELECT pg_backend_pid()")) == pid

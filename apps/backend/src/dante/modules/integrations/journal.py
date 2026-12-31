@@ -9,7 +9,8 @@ from time import monotonic
 from typing import Literal, Protocol
 from uuid import UUID, uuid7
 
-from sqlalchemy import select
+from sqlalchemy import Uuid, any_, bindparam, case, func, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.modules.intelligence.application.connector_boundary import Inventory, NotPermittedError
@@ -157,7 +158,8 @@ class Hub:
             at = tx.at + timedelta(seconds=monotonic() - tx.sampled)
             if (
                 not tx.at <= at < min(tx.epoch_end, self.fence.valid_until)
-                or self.policy.current(self.fence.owner, self.fence.epoch) != self.fence
+                or authority.current_at(self.policy, self.fence.owner, self.fence.epoch, at)
+                != self.fence
             ):
                 raise WorkError("unproven_history")
             for check in checks:
@@ -173,28 +175,41 @@ class Hub:
             raise WorkError("foreign_record")
         row = await tx.get("MIRROR", tx.connection)
         if row:
-            previous = Scope.model_validate_json(json.dumps(row.payload["scope"]))
-            if previous.link.generation > self.scope.link.generation or (
-                previous.link.generation == self.scope.link.generation
-                and (previous.link != self.scope.link or row.payload["retired"])
-            ):
-                raise WorkError("retired_connection")
+            self.check_generation(row.payload)
+
+    def check_generation(self, payload: dict[str, object]) -> None:
+        previous = Scope.model_validate_json(json.dumps(payload.get("scope")))
+        if previous.link.generation > self.scope.link.generation or (
+            previous.link.generation == self.scope.link.generation
+            and (previous.link != self.scope.link or payload.get("retired") is not False)
+        ):
+            raise WorkError("retired_connection")
 
     async def rotation(self, tx: Transaction) -> Rotation | None:
         row = await tx.get("ACCESS", tx.connection)
         if row is None:
             return None
-        rotation = decode(row, Rotation)
+        return self.match_rotation(decode(row, Rotation))
+
+    def match_rotation(self, rotation: Rotation) -> Rotation | None:
         claim = rotation.access.claim
         if claim.generation < self.scope.link.generation:
             return None
+        if (claim.history, claim.epoch, claim.execution_generation) != (
+            self.fence.history,
+            self.fence.epoch,
+            self.fence.generation,
+        ):
+            raise WorkError("stale_generation")
         if not claim.matches(self.grant):
             raise WorkError("stale_connection")
         return rotation
 
     async def ensure_open(self, tx: Transaction, verb: Verb) -> None:
         await self.ensure_generation(tx)
-        rotation = await self.rotation(tx)
+        self.guard_access(tx, verb, await self.rotation(tx))
+
+    def guard_access(self, tx: Transaction, verb: Verb, rotation: Rotation | None) -> None:
         if rotation is None:
             if self.grant.credential_ref is not None or isinstance(self.adapter, ManagedAdapter):
                 raise WorkError("access_required")
@@ -215,10 +230,12 @@ class Hub:
             await authority.lock_owner(db, self.fence.owner)
             sampled = monotonic()
             at = await authority.authorized(db, self.policy, self.fence, root)
-            if verb:
+            if verb and verb != "busy":
                 self.resolve(verb, at)
             tx = Transaction(db, self.fence, at, self.scope.link.connection, sampled, root.ends_at)
-            if verb:
+            if verb == "busy":
+                await guard_busy_sources(tx, (self,))
+            elif verb:
                 await self.ensure_open(tx, verb)
             try:
                 yield tx
@@ -231,3 +248,47 @@ class Hub:
                 tx._checks.clear()
                 tx._locked.clear()
                 tx._loaded.clear()
+
+
+async def guard_busy_sources(tx: Transaction, hubs: tuple[Hub, ...]) -> None:
+    """One bounded projection for the cut. Never hydrate events or cursors here."""
+    if not hubs:
+        return
+    for hub in hubs:
+        if hub.fence != tx.fence or hub.factory is not hubs[0].factory:
+            raise WorkError("foreign_record")
+        if authority.current_at(hub.policy, hub.fence.owner, hub.fence.epoch, tx.at) != hub.fence:
+            raise WorkError("unproven_history")
+        hub.resolve("busy", tx.at, "observed_busy", "bounded_free_if_complete")
+    keys = {hub.scope.link.connection for hub in hubs}
+    projection = case(
+        (Row.kind == "ACCESS", Row.payload),
+        else_=func.jsonb_build_object(
+            "scope", Row.payload["scope"], "retired", Row.payload["retired"]
+        ),
+    )
+    rows = await tx.db.execute(
+        select(Row.entry_ref, Row.connection_ref, Row.history_ref, Row.kind, projection)
+        .where(
+            Row.account_ref == tx.fence.owner.account,
+            Row.self_person_ref == tx.fence.owner.person,
+            Row.kind.in_(("MIRROR", "ACCESS")),
+            Row.entry_ref == any_(bindparam("connections", value=list(keys), type_=ARRAY(Uuid()))),
+        )
+        .with_for_update()
+    )
+    barriers: dict[UUID, dict[str, object]] = {}
+    rotations: dict[UUID, Rotation] = {}
+    for key, connection, history, kind, data in rows:
+        if key != connection or history != tx.fence.history:
+            raise WorkError("foreign_record")
+        if kind == "MIRROR":
+            barriers[key] = data
+        else:
+            rotations[key] = Rotation.model_validate_json(json.dumps(data))
+    for hub in hubs:
+        key = hub.scope.link.connection
+        if key in barriers:
+            hub.check_generation(barriers[key])
+        rotation = hub.match_rotation(rotations[key]) if key in rotations else None
+        hub.guard_access(tx, "busy", rotation)

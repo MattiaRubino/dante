@@ -37,10 +37,10 @@ from dante.modules.intelligence.ports.connector import (
     PermanentFormatError,
     StatusDeferredError,
 )
-from dante.modules.watches.authority import Fence, WorkError
+from dante.modules.watches.authority import Fence, WorkError, current_at
 
 from . import delegation
-from .journal import Hub, Transaction, decode
+from .journal import Hub, Transaction, decode, guard_busy_sources
 from .mirror import Mirror, load_mirror, save_mirror, source_mirror
 
 
@@ -1078,17 +1078,20 @@ async def return_basis(
             or matching[0].slot != attempt.command.desired
         ):
             raise WorkError("reread_required")
-        for source in sources:
-            if source is not hub:
-                await source.ensure_open(
-                    replace(tx, connection=source.scope.link.connection), "busy"
-                )
+        if any(source.factory is not hub.factory for source in sources):
+            raise WorkError("foreign_record")
+        if any(source is hub for source in sources):
+            await hub.ensure_open(tx, "busy")
+        await guard_busy_sources(tx, tuple(source for source in sources if source is not hub))
 
         def protect(at: datetime) -> None:
             if at >= deadline:
                 raise WorkError("expired_plan")
             for source in sources:
-                if source.policy.current(source.fence.owner, source.fence.epoch) != source.fence:
+                if (
+                    current_at(source.policy, source.fence.owner, source.fence.epoch, at)
+                    != source.fence
+                ):
                     raise WorkError("unproven_history")
                 source.resolve("busy", at, "observed_busy", "bounded_free_if_complete")
             hub.resolve("sync", at, "checkpoint", "predecessor")
