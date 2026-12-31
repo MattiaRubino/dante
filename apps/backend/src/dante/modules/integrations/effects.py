@@ -101,6 +101,8 @@ class Effect(Record):
     revision: UUID | None = None
     observed: Window | None = None
     delivered: bool | None = None
+    delivery_disputed: bool = Field(default=False, exclude_if=lambda value: not value)
+    group_error: bool = Field(default=False, exclude_if=lambda value: not value)
     checks: int = Field(default=0, ge=0)
     window: CheckWindow | None = Field(default=None, exclude_if=lambda value: value is None)
     checking: bool = Field(default=False, exclude_if=lambda value: not value)
@@ -115,6 +117,21 @@ class Effect(Record):
     @model_validator(mode="after")
     def check_attempt_scope(self) -> Self:
         original = self.attempt
+        if self.compound and "no_invitations" in original.profile.guarantees:
+            raise ValueError("inconsistent_consequences")
+        if self.delivered is not None or self.delivery_disputed or self.group_error:
+            if (
+                not self.compound
+                or not self.operation
+                or self.state not in {"applied", "rejected", "conflict"}
+            ):
+                raise ValueError("invalid_group_evidence")
+            if (self.delivered is not None or self.delivery_disputed) and (
+                self.state != "applied"
+                or not self.revision
+                or (self.delivery_disputed and self.delivered is not None)
+            ):
+                raise ValueError("invalid_delivery_evidence")
         if self.window and (
             self.window.deadline <= original.started or self.checks > self.window.maximum
         ):
@@ -157,7 +174,12 @@ class Effect(Record):
         return self
 
     @property
+    def compound(self) -> bool:
+        return isinstance(self.attempt, Attempt) and self.attempt.command.invitation
+
+    @property
     def resolved(self) -> bool:
+        """Resolution of the write only. Never infer receipt by a person."""
         return not self.quarantined and self.state in {"applied", "conflict", "rejected"}
 
     @property
@@ -186,21 +208,12 @@ class Effect(Record):
                 and self.state in {"possible", "accepted"}
                 and proof.result in {"applied", "rejected", "conflict"}
                 and (self.operation is None or self.operation == proof.operation)
-                and proof.delivered is None
+                and (self.compound or (proof.delivered is None and not proof.group_error))
             ):
                 return self.model_copy(update={"quarantined": False}).merge(proof)
             return self
-        if (
-            (self.operation is not None and proof.operation != self.operation)
-            or (
-                proof.delivered is not None
-                and (not isinstance(a, Attempt) or not a.command.invitation)
-            )
-            or (
-                self.delivered is not None
-                and proof.delivered is not None
-                and proof.delivered != self.delivered
-            )
+        if (self.operation is not None and proof.operation != self.operation) or (
+            not self.compound and (proof.delivered is not None or proof.group_error)
         ):
             return self.model_copy(update={"quarantined": True})
         if proof.result == "observed":
@@ -210,12 +223,22 @@ class Effect(Record):
             return self
         if self.resolved and (self.state, self.revision) != (proof.result, proof.revision):
             return self.model_copy(update={"quarantined": True})
+        # A dispute about delivery cannot undo a separately proven write.
+        # Neither an older callback nor a missing field can clear the dispute.
+        disputed = self.delivery_disputed or (
+            self.delivered is not None
+            and proof.delivered is not None
+            and proof.delivered != self.delivered
+        )
+        delivered = self.delivered if proof.delivered is None else proof.delivered
         return self.model_copy(
             update={
                 "state": proof.result,
                 "operation": proof.operation,
                 "revision": proof.revision,
-                "delivered": self.delivered if proof.delivered is None else proof.delivered,
+                "delivered": None if disputed else delivered,
+                "delivery_disputed": disputed,
+                "group_error": self.group_error or proof.group_error,
             }
         )
 
@@ -235,6 +258,7 @@ def _verified(tx: Transaction, hub: Hub, effect: Effect, key: UUID) -> Technical
     attempt = effect.attempt
     if (
         not isinstance(attempt, Attempt)
+        or effect.compound
         or not effect.resolved
         or effect.state != "applied"
         or not effect.revision
@@ -293,11 +317,19 @@ async def correlated(tx: Transaction, change: Change, hub: Hub) -> bool:
     )
 
 
-async def _load(tx: Transaction, hub: Hub, key: UUID) -> Effect:
+async def _load(tx: Transaction, hub: Hub, key: UUID, *, control: bool = False) -> Effect:
     row = await tx.get("EFFECT", key)
     if row is None:
         raise WorkError("missing_attempt")
-    return _bound(hub, key, decode(row, Effect))
+    effect = _bound(hub, key, decode(row, Effect))
+    if effect.compound and not control:
+
+        def require_receipts(at: datetime) -> None:
+            hub.resolve("status", at, "operation_proof", "compound_receipts")
+
+        require_receipts(tx.at)
+        tx.protect(require_receipts)
+    return effect
 
 
 def _bound(hub: Hub, key: UUID, effect: Effect) -> Effect:
@@ -316,6 +348,53 @@ def _bound(hub: Hub, key: UUID, effect: Effect) -> Effect:
 async def inspect_effect(hub: Hub, key: UUID) -> Effect:
     async with hub.transaction("status") as tx:
         return await _load(tx, hub, key)
+
+
+Delivery = Literal["not_requested", "unknown", "delivered", "not_delivered", "disputed"]
+
+
+class Consequences(Record):
+    """Owner projection only. No operation identifier, times, invitees or authority to retry."""
+
+    write: Literal["possible", "accepted", "applied", "conflict", "rejected", "unverified"]
+    delivery: Delivery
+    group_error: bool
+    observation_matched: bool | None
+    stopped: bool
+
+
+async def consequences(hub: Hub, key: UUID) -> Consequences:
+    """Read the recorded observation, not a fresh calendar or an acknowledgment by a person."""
+    async with hub.transaction("status") as tx:
+        hub.resolve("status", tx.at, "operation_proof")
+        effect = await _load(tx, hub, key)
+        verified = (
+            not effect.quarantined
+            and (effect.state == "possible" or effect.not_sent or effect.operation is not None)
+            and ((effect.state == "applied") == (effect.revision is not None))
+        )
+        delivery: Delivery
+        if not effect.compound:
+            delivery = "not_requested"
+        elif not verified:
+            delivery = "unknown"
+        elif effect.delivery_disputed:
+            delivery = "disputed"
+        elif effect.delivered is None:
+            delivery = "unknown"
+        else:
+            delivery = "delivered" if effect.delivered else "not_delivered"
+        return Consequences(
+            write=effect.state if verified else "unverified",
+            delivery=delivery,
+            group_error=effect.group_error,
+            observation_matched=(
+                effect.observed == effect.attempt.command.desired
+                if verified and effect.observed is not None
+                else None
+            ),
+            stopped=effect.stopped,
+        )
 
 
 @runtime_checkable
@@ -338,7 +417,7 @@ async def stop(hub: Hub, key: UUID) -> None:
     async with hub.transaction(None) as tx:
         require_control(tx.at)
         tx.protect(require_control)
-        effect = await _load(tx, hub, key)
+        effect = await _load(tx, hub, key, control=True)
         if not effect.stopped:
             tx.save(
                 await tx.get("EFFECT", key),
@@ -386,6 +465,12 @@ async def _record_proof(
     async with hub.transaction("status") as tx:
         hub.resolve("status", tx.at, "operation_proof")
         prior = await _load(tx, hub, proof.command)
+
+        def require_producer(_: datetime) -> None:
+            if hub.adapter.authentic(proof) is not True:
+                raise WorkError("invalid_proof")
+
+        tx.protect(require_producer)
         result = prior.merge(proof)
         if result.resolved or result.quarantined or (check is not None and prior.checks == check):
             result = result.model_copy(update={"checking": False, "retry_at": None})
@@ -407,7 +492,10 @@ async def _record_proof(
                     proof.correlation,
                     applied=result.state == "applied",
                 )
-            if result.state in {"applied", "conflict"} or result.quarantined:
+            if result.quarantined or (
+                result.state in {"applied", "conflict"}
+                and (result.state != prior.state or result.observed != prior.observed)
+            ):
                 mirror = await load_mirror(hub, tx)
                 if mirror.view:
                     await save_mirror(tx, mirror.model_copy(update={"signal": mirror.signal + 1}))
@@ -475,7 +563,8 @@ async def poll(hub: Hub, key: UUID) -> Effect:
     async with hub.transaction("status") as tx:
         profile = hub.resolve("status", tx.at, "operation_proof")
         effect = await _load(tx, hub, key)
-        if effect.resolved or effect.quarantined:
+        # A historical group is receipt-only, even for an accepted operation.
+        if effect.compound or effect.resolved or effect.quarantined:
             return effect
         window = _window(hub, effect, profile)
         if not effect.attempt.started <= tx.at < window.deadline:
@@ -864,6 +953,8 @@ async def cancel_pending(hub: Hub, key: UUID) -> Effect:
     async with hub.transaction("cancel") as tx:
         hub.resolve("status", tx.at, "operation_proof")
         prior = await _load(tx, hub, key)
+        if prior.compound:
+            raise MissingCapabilityError("unprotected_consequence")
         if prior.cancellation:
             return prior
         if prior.operation is None:
@@ -940,6 +1031,7 @@ async def return_basis(
         attempt = prior.attempt
         if not (
             isinstance(attempt, Attempt)
+            and not prior.compound
             and prior.resolved
             and prior.state == "applied"
             and prior.operation

@@ -25,6 +25,7 @@ from dante.modules.integrations.availability import (
 from dante.modules.integrations.delegation import inspect_ledger, install
 from dante.modules.integrations.effects import (
     compare_conflict,
+    consequences,
     dispatch,
     inspect_effect,
     poll,
@@ -636,6 +637,10 @@ async def test_lost_response_and_observed_state_do_not_prove_authorship_or_allow
     p.fetch = lambda pos: Page(position=pos, changes=(opaque,), checkpoint=uuid7())
     assert [f.cause for f in await synchronize(p.hub)] == [Cause.UNKNOWN]
     assert outcome.observed == NEXT
+    summary = await consequences(p.hub, p.command.ref)
+    assert summary.observation_matched is True
+    assert summary.write == "possible"
+    assert summary.delivery == "not_requested"
     assert outcome.state == "possible"
     assert not outcome.resolved
     p.s.at = unknown.attempt.deduplicate_until
@@ -3175,3 +3180,188 @@ async def test_delegate_loses_the_conclusion_when_either_permission_changes_in_f
     assert not p.active
     assert not p.sent
     assert not p.requests
+
+
+async def _historic_group(p: Offline) -> Proof:
+    """An already exposed legacy attempt. Never enable an invitation writer to obtain it."""
+    from dante.modules.integrations.effects import Effect
+
+    profiles = offline_profiles(
+        p.grant.recipient,
+        p.grant.purpose,
+        lifetime_seconds=60,
+        max_pages=4,
+        max_changes=24,
+        max_checks=3,
+        compound_receipts=True,
+    )
+    patch = next(profile for profile in profiles if profile.verb == "patch")
+    p.grant = p.grant.model_copy(
+        update={
+            "operations": frozenset({"status"}),
+            "fields": next(profile.fields for profile in profiles if profile.verb == "status"),
+        }
+    )
+    p.hub = replace(p.hub, grant=p.grant, inventory=Inventory(profiles))
+    p.command = p.command.model_copy(update={"invitation": True})
+    original = Attempt(
+        command=p.command,
+        before=SLOT,
+        grant=p.grant.ref,
+        admission=p.admission,
+        profile=patch.model_copy(update={"guarantees": patch.guarantees - {"no_invitations"}}),
+        correlation=uuid7(),
+        started=BASE,
+        deduplicate_until=BASE + MIN,
+    )
+    async with p.hub.transaction("status") as tx:
+        assert await tx.get("EFFECT", p.command.ref) is None
+        tx.save(None, "EFFECT", p.command.ref, Effect(attempt=original))
+    return Proof(
+        target=p.command.target,
+        command=p.command.ref,
+        correlation=original.correlation,
+        operation=p.operation,
+        result="applied",
+        revision=p.version,
+    )
+
+
+@pytest.mark.parametrize("first", [True, False])
+async def test_delivery_dispute_preserves_the_correlated_write(
+    provider: Offline, first: bool
+) -> None:
+    p = provider
+    receipt = await _historic_group(p)
+    key = receipt.command
+    proof = receipt.model_copy(update={"delivered": first})
+    await receive(p.hub, proof)
+    before = await consequences(p.hub, key)
+    assert before.delivery == ("delivered" if first else "not_delivered")
+    disputed = await receive(p.hub, receipt.model_copy(update={"delivered": not first}))
+    assert disputed.resolved
+    assert disputed.state == "applied"
+    assert disputed.revision == p.version
+    assert disputed.delivered is None
+    assert disputed.delivery_disputed
+    assert await receive(replace(p.hub), proof) == disputed
+    after = await consequences(replace(p.hub), key)
+    assert after.write == "applied"
+    assert after.delivery == "disputed"
+    assert (await poll(p.hub, key)) == disputed
+    assert not p.sent
+    assert p.polls == 0
+
+
+@pytest.mark.parametrize("aggregate", [False, True])
+async def test_compound_receipt_preserves_only_the_attested_member_after_restart(
+    provider: Offline, aggregate: bool
+) -> None:
+    from dante.modules.integrations.effects import Consequences, cancel_pending
+
+    p = provider
+    receipt = await _historic_group(p)
+    key = receipt.command
+    accepted = receipt.model_copy(update={"result": "accepted", "revision": None})
+    await receive(p.hub, accepted)
+    assert (await poll(p.hub, key)).state == "accepted"
+    assert (await consequences(p.hub, key)).delivery == "unknown"
+    if aggregate:
+        await stop(p.hub, key)
+    final = receipt.model_copy(update={"group_error": aggregate})
+    await asyncio.gather(receive(p.hub, final), receive(p.hub, accepted), receive(p.hub, receipt))
+    restart = replace(p.hub)
+    expected = Consequences(
+        write="applied",
+        delivery="unknown",
+        group_error=aggregate,
+        observation_matched=None,
+        stopped=aggregate,
+    )
+    assert await consequences(restart, key) == expected
+    assert await verified_path(restart, key) is None
+    p.s.at += 2 * MIN
+    async with restart.transaction("status") as tx:
+        row = await tx.get("EFFECT", key)
+        assert row
+        version = row.version_ref
+    assert (await receive(restart, final)).resolved
+    assert (await poll(restart, key)).resolved
+    assert await consequences(restart, key) == expected
+    async with restart.transaction("status") as tx:
+        row = await tx.get("EFFECT", key)
+        assert row
+        assert row.version_ref == version
+    for send in (dispatch, submit):
+        with pytest.raises(MissingCapabilityError, match="unprotected_consequence"):
+            await send(restart, p.command)
+    with pytest.raises(NotPermittedError):
+        await submit(restart, p.command.model_copy(update={"invitation": False, "ref": uuid7()}))
+    with pytest.raises(NotPermittedError):
+        await cancel_pending(restart, key)
+    await receive(
+        restart,
+        receipt.model_copy(update={"result": "observed", "revision": None, "observed": SLOT}),
+    )
+    after = await consequences(restart, key)
+    assert after == expected.model_copy(update={"observation_matched": False})
+    with pytest.raises(WorkError, match="uncorrelated"):
+        await receive(
+            restart, receipt.model_copy(update={"correlation": uuid7(), "delivered": True})
+        )
+    assert await consequences(restart, key) == after
+    # A contradiction about the actual write is still decisive.
+    await receive(restart, receipt.model_copy(update={"revision": uuid7()}))
+    assert (await consequences(restart, key)).write == "unverified"
+    p.revoke()
+    with pytest.raises(NotPermittedError):
+        await consequences(restart, key)
+    assert not p.sent
+    assert not p.cancellations
+    assert p.polls == 0
+    assert not p.requests
+
+
+async def test_compound_receipt_requires_authority_through_commit_and_preserves_local_stop(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p = provider
+    original = p.hub.inventory
+    receipt = await _historic_group(p)
+    key = receipt.command
+    unqualified = replace(p.hub, inventory=original)
+    for read in (consequences, poll, inspect_effect):
+        with pytest.raises(MissingCapabilityError, match="unsupported_guarantee"):
+            await read(unqualified, key)
+    with pytest.raises(MissingCapabilityError, match="unsupported_guarantee"):
+        await receive(unqualified, receipt)
+    saved = p.grant
+    p.grant = saved.model_copy(update={"fields": saved.fields - {"delivery"}})
+    narrowed = replace(p.hub, grant=p.grant)
+    with pytest.raises(NotPermittedError, match="field_denied"):
+        await consequences(narrowed, key)
+    await stop(narrowed, key)
+    p.grant = saved
+    # The producer ceases to be trusted while the transaction waits for the owner.
+    original_save = Transaction.save
+
+    def withdraw(tx: Transaction, *args: Any, **kwargs: Any) -> None:
+        original_save(tx, *args, **kwargs)
+        p.valid = False
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Transaction, "save", withdraw)
+        with pytest.raises(WorkError, match="invalid_proof"):
+            await receive(p.hub, receipt)
+    p.valid = True
+    pending = await consequences(replace(p.hub), key)
+    assert pending.stopped
+    assert pending.write == "possible"
+    assert pending.delivery == "unknown"
+    await receive(p.hub, receipt)
+    assert (await consequences(p.hub, key)).write == "applied"
+    p.reconnect()
+    with pytest.raises(WorkError, match="stale_attempt"):
+        await consequences(p.hub, key)
+    assert not p.sent
+    assert p.polls == 0

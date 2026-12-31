@@ -254,6 +254,8 @@ class Proof(Record):
     revision: UUID | None = None
     observed: Window | None = None
     delivered: bool | None = None
+    # A group error is never evidence of a particular member's result.
+    group_error: bool = Field(default=False, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def check_result(self) -> Self:
@@ -261,6 +263,8 @@ class Proof(Record):
             raise ValueError("missing_or_unexpected_version")
         if (self.result == "observed") != (self.observed is not None):
             raise ValueError("missing_or_unexpected_observation")
+        if self.group_error and self.result not in {"applied", "rejected", "conflict"}:
+            raise ValueError("no_terminal_member")
         if self.delivered is not None and self.result != "applied":
             raise ValueError("no_delivery_basis")
         return self

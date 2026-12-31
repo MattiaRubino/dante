@@ -59,6 +59,7 @@ def offline_profiles(
     max_changes: int,
     lifecycle: bool = False,
     segmented: bool = False,
+    compound_receipts: bool = False,
 ) -> tuple[Profile, ...]:
     """Build synthetic capabilities for explicit injection, never registered on startup."""
     return tuple(
@@ -67,9 +68,11 @@ def offline_profiles(
             mode=mode,
             recipient=recipient,
             purpose=purpose,
-            fields=frozenset(fields.split()),
+            fields=frozenset(fields.split())
+            | ({"delivery"} if compound_receipts is True and verb == "status" else set()),
             guarantees=frozenset(claims.split())
-            | ({"split_intersections"} if segmented and verb == "busy" else set()),
+            | ({"split_intersections"} if segmented and verb == "busy" else set())
+            | ({"compound_receipts"} if compound_receipts is True and verb == "status" else set()),
             lifetime_seconds=lifetime_seconds,
             max_checks=max_checks,
             max_pages=max_pages,
@@ -91,13 +94,16 @@ class Inventory:
             raise MissingCapabilityError("ambiguous_profile")
         for p in self.profiles:
             mode, fields, claims = _SHAPES[p.verb]
+            compound = p.verb == "status" and "compound_receipts" in p.guarantees
             if (
                 (p.protocol, p.translator, p.version) != (1, 1, 1)
                 or p.mode != mode
-                or p.fields != frozenset(fields.split())
+                or p.fields != frozenset(fields.split()) | ({"delivery"} if compound else set())
+                or (compound and "operation_proof" not in p.guarantees)
                 or not p.guarantees
                 <= frozenset(claims.split())
                 | ({"split_intersections"} if p.verb == "busy" else set())
+                | ({"compound_receipts"} if compound else set())
             ):
                 raise MissingCapabilityError("unqualified_profile")
 

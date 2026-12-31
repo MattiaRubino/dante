@@ -339,3 +339,69 @@ def test_segmented_calendar_never_loses_parent_or_invents_a_shorter_occupation()
     result = reconcile_segments(bundle.model_copy(update={"partial": empty_parent}))
     assert result.complete
     assert result.intervals == (WINDOW,)
+
+
+def test_compound_status_requires_its_own_scope_without_changing_action_profiles() -> None:
+    dest, purpose = uuid7(), uuid7()
+    scope = source()
+    basic = offline_profiles(
+        dest,
+        purpose,
+        lifetime_seconds=60,
+        max_pages=4,
+        max_changes=24,
+        max_checks=3,
+        lifecycle=True,
+    )
+    extended = offline_profiles(
+        dest,
+        purpose,
+        lifetime_seconds=60,
+        max_pages=4,
+        max_changes=24,
+        max_checks=3,
+        lifecycle=True,
+        compound_receipts=True,
+    )
+    catalog = Inventory(extended)
+    assert [p for p in extended if p.verb != "status"] == [p for p in basic if p.verb != "status"]
+    original = next(p for p in basic if p.verb == "status")
+    status = next(p for p in extended if p.verb == "status")
+    grant = Grant(
+        owner=(uuid7(), uuid7()),
+        ref=uuid7(),
+        scope=scope,
+        recipient=dest,
+        purpose=purpose,
+        operations=frozenset({"status"}),
+        fields=status.fields,
+        expires=AT + MIN,
+    )
+    required = frozenset({"operation_proof", "compound_receipts"})
+    assert catalog.resolve(grant, scope, "status", dest, purpose, AT, required) == status
+    with pytest.raises(MissingCapabilityError):
+        Inventory(basic).resolve(grant, scope, "status", dest, purpose, AT, required)
+    with pytest.raises(NotPermittedError):
+        catalog.resolve(
+            grant.model_copy(update={"fields": original.fields}),
+            scope,
+            "status",
+            dest,
+            purpose,
+            AT,
+            required,
+        )
+    for malformed in (
+        status.model_copy(update={"fields": original.fields}),
+        status.model_copy(update={"guarantees": original.guarantees}),
+        status.model_copy(update={"guarantees": frozenset({"compound_receipts"})}),
+        status.model_copy(update={"fields": status.fields | {"attendees"}}),
+    ):
+        with pytest.raises(MissingCapabilityError, match="unqualified_profile"):
+            Inventory((malformed,))
+    for profile in basic:
+        if profile.verb != "status":
+            with pytest.raises(MissingCapabilityError, match="unqualified_profile"):
+                Inventory(
+                    (profile.model_copy(update={"guarantees": profile.guarantees | required}),)
+                )
