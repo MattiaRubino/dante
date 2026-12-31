@@ -139,6 +139,8 @@ Prima dell’uscita, serializzare per operazione e impegnare un controllo nel [g
 
 **Casi di verifica del connettore isolato.** Una creazione accettata e tre controlli dello stesso identificativo danno quattro contatti distinti. Le lavorazioni interne e gli importi restano ignoti senza prova economica. Se scade il cursore, eliminare la vista e lo storico locale delle versioni osservate. Una nuova vista con lo stesso orario e versione opaca aggiorna la lettura, senza attribuzione, ripetizione del comando o produzione di un evento autonomo. La ricevuta del tentativo resta separata. [Prove con trasporto controllato](../../../workstreams/44-implementation-plan/registro.md#ripresa-quote).
 
+**Rientro di un tentativo composto.** Il profilo di stato deve attestare `operation_proof` e `compound_receipts` con accesso alla consegna. La concessione corrente copre anche il salvataggio dopo l'attesa. Il [lettore](../../../../apps/backend/src/dante/modules/integrations/effects.py) distingue la scrittura correlata, la coincidenza osservata, l'errore del gruppo e la consegna. Due prove discordanti sulla consegna fissano la contestazione anche dopo duplicati e riavvio. Cambiare l'esito finale della scrittura o la sua versione mette invece in quarantena l'attribuzione. Un arresto locale resta possibile. Nessuna promozione del tentativo a invio, ripetizione, annullamento o ritorno. Il profilo storico sintetico e il ricevitore isolato delle [prove](../../../workstreams/44-implementation-plan/registro.md#esiti-connettore) non abilitano inviti.
+
 <a id="c17-07"></a>
 
 ## C17-07 · Connessione, segreti e ritiro

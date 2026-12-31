@@ -55,4 +55,6 @@ All’inizio userei indici PostgreSQL mirati e proiezioni ricostruibili. Per sem
 
 **Scelte da evitare ora.** Database per singolo modulo, partizionamento preventivo, registro universale degli eventi, replica di lettura usata come arbitro dei permessi e duplicazione sistematica del contenuto in ogni coda. La migrazione ad altra tecnologia richiederebbe dimostrare integrità referenziale, ricostruzione, revoca e passo atomico anche durante il passaggio. Per oggi i benefici non compensano l’introduzione di una seconda autorità.
 
+**Passaggio di versione.** La [verifica locale](../43-low-level-design/19-persistenza.md#c19-09) richiede due prove indipendenti. Il vecchio esecutore deve aver cessato il lavoro e gli indici devono essere utilizzabili. Un processo disconnesso o un aggiornamento arrivato alla revisione prevista non bastano.
+
 **Prima della consegna.** [C19-01–09](../43-low-level-design/19-persistenza.md) definiscono chiavi, consistenza, recupero e migrazione. Occorrono riconciliazione con il Dictionary del ramo di consegna, inventario completo delle scritture, tempi per famiglia e verifica PostgreSQL nel processo previsto da Dante. Nessun DDL proposto qui è già installato.

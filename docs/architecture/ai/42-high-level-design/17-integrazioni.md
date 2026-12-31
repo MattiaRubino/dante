@@ -65,6 +65,8 @@ Il segnale può annunciare un cambio senza contenere il valore nuovo. Anche la c
 
 Una libreria comune può gestire tempi, classificazione degli errori e registrazione minima dei tentativi. Evitare di normalizzare un aggiornamento del calendario, un inserimento in un database Notion e una ricerca pubblica come una generica chiamata che «ha risposto 200». La semantica di successo è dell’operazione.
 
+**Esiti composti.** Un errore dell'intero gruppo non annulla la prova su un singolo effetto. Se la modifica è certa ma i riscontri sulla consegna discordano, conservare la modifica e lasciare irrisolta la sola consegna. L'osservazione dello stato corrente non prova chi lo abbia cambiato. [Riconciliazione](../43-low-level-design/17-connettori.md#c17-06).
+
 ## Sostituibilità e limiti rimasti
 
 La parte trasferibile è la richiesta logica, insieme a controlli di copertura, versioni e prove richieste. Identità esterne, finestre di sincronizzazione, politiche sui partecipanti e garanzie di ripetizione restano nell'adattatore. Nel passaggio di provider occorre riallineare le associazioni e conservare la via di riconciliazione dei vecchi tentativi. Vietare il doppio invio di scritture come metodo di confronto. Una lettura di confronto è possibile solo con un proprio perimetro autorizzato.
