@@ -144,6 +144,8 @@ G12/G14/G15/G26. [Uscita Home e diagnosi](registro.md#uscita-e-diagnosi) su `9d8
 
 G03/G04/G09/G10/G11/G12/G14/G20/G25. [Controllo prima dell’uscita](registro.md#controllo-prima-uscita) su `bc70cf4c8`. [C20](../../architecture/ai/43-low-level-design/20-accesso.md#c20-02) separa l’accesso alla fonte dall’esposizione del risultato. Il pannello verifica sessione e titolare, il pianificatore rivaluta i contributi e la rotta, il giornale verifica le basi locali dopo il commit prima delle sei chiamate interne. Nessuna funzione esterna riceve il ramo da ordinare.
 
+G12. [Copertura del tentativo](registro.md#copertura-tentativi). La regia mantiene le clausole indipendenti. Il dialogo può fermare la consegna o la correzione se la prova non basta più. Il recupero di nuove prove rimane al proprietario del bisogno.
+
 G26/G12. [Sequenze residenti](registro.md#sequenze-residenti). Il processo di laboratorio possiede le risorse e i client condividono il controllo di ammissione. [Protocolli unari](registro.md#protocolli-unari). Il trasporto controlla i byte, l’adattatore distingue le parti e l’esito terminale, il consumatore valida schema e significato. Un formato corretto non conferisce autorità.
 
 G27/G29. [Letture native](registro.md#ciclo-letture). [Disponibilità](../../../apps/backend/src/dante/modules/integrations/availability.py) apre il [ciclo](../../../apps/backend/src/dante/modules/integrations/read_cycle.py) per una sola decisione. Il catalogo è quello delle porte di lettura interne. La revisione e le autorizzazioni di ogni fonte restano vincolanti fino al rilascio del predicato.

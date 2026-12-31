@@ -23,6 +23,8 @@ Nel candidato [Task](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa3930
 
 Nel percorso Home un comando su una vista verificata conserva il vincolo alla presentazione corrente anche con il modello indisponibile. Il recupero dei prerequisiti usa il budget del bisogno. Una dipendenza obbligatoria assente lascia la prova incompleta. Solo una lettura ammessa che include la dipendenza può chiuderla.
 
+**Riesame della copertura.** Il [pianificatore Home](../../../../apps/backend/src/dante/modules/chat/planner.py) distingue la risoluzione nativa dal bisogno di un modello prima dell’ammissione. Il [dialogo](../../../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) riesamina il prerequisito della politica prima della consegna e dopo il tentativo, anche se manca un testo completo. Se la decisione non è più valida, trattenere la risposta e impedire una revisione, conservando il consumo attestato. Una ripetizione interna non può usare il turno ripetuto o quelli successivi come prova di sé stessa. Il solo controllo lessicale degli stessi dati immutabili può essere condiviso nella singola proiezione Home. [Prove](../../../workstreams/44-implementation-plan/registro.md#copertura-tentativi).
+
 <a id="c18-02"></a>
 
 ## C18-02 · Identità della configurazione e scelta
