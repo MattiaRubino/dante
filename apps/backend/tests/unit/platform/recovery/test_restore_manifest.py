@@ -21,6 +21,7 @@ from dante.platform.recovery.restore_manifest import (
     Requirement,
     assess,
     lsn,
+    observed_point,
 )
 
 BUILD = Build(180006, frozenset({("vector", "0.8.6"), ("unaccent", "1.1")}), "head", "reader")
@@ -272,3 +273,30 @@ def test_recovery_gap_requires_all_sources_and_never_counts_operations_from_wal(
             unresolved=frozenset(),
             inventory_complete=True,
         )
+
+
+def test_observed_stop_requires_the_immediate_parent_and_replayed_byte() -> None:
+    base = Backup(uuid7(), 911, 7, lsn("0/FFF00000"), 16 << 20)
+    read = partial(
+        observed_point,
+        base,
+        cluster=911,
+        promoted_timeline=12,
+        history="# branches\n1\t0/12\tolder\n  7  1/0  reason containing 8 1/3\n",
+        name="chosen",
+        replay_end="1/0",
+    )
+    assert read() == Point(base, "chosen", 1 << 32)
+    assert read(name="different").name == "different"
+    for other in (0, 910, 912, True):
+        with pytest.raises(ValueError, match="unrelated_recovery"):
+            read(cluster=other)
+    for timeline in (1, 7, 2**32):
+        with pytest.raises(ValueError, match="unrelated_recovery"):
+            read(promoted_timeline=timeline)
+    for history in ("", "1 1/0", "7 1/0\n9 1/0", "7 1/1", "7 0/FFFFFFFF"):
+        with pytest.raises(ValueError, match="unproven_recovery_stop"):
+            read(history=history)
+    for history in ("7", "a 1/0", "7 1/0\n7 1/0", "12 1/0", "2 1/1\n7 1/0", "9 0/FF\n7 1/0"):
+        with pytest.raises(ValueError, match="invalid_timeline_history"):
+            read(history=history)

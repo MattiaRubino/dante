@@ -73,13 +73,52 @@ class Point:
 
     def __post_init__(self) -> None:
         if (
-            not self.name
+            type(self.name) is not str
+            or not self.name
             or "\0" in self.name
             or len(self.name.encode()) >= 64
             or not _positive(self.end, 64)
             or self.end <= self.backup.end
         ):
             raise ValueError("invalid_target")
+
+
+def observed_point(
+    backup: Backup,
+    *,
+    cluster: int,
+    promoted_timeline: int,
+    history: str,
+    name: str,
+    replay_end: str,
+) -> Point:
+    """Bind the promoted copy to its immediate parent, never a matching ancestor.
+
+    Read the current timeline's PostgreSQL history file after promotion. Only
+    the first two fields are structured. The reason is not an identifier.
+    """
+    if (
+        not _positive(cluster, 64)
+        or cluster != backup.cluster
+        or not _positive(promoted_timeline, 32)
+        or promoted_timeline <= backup.timeline
+    ):
+        raise ValueError("unrelated_recovery")
+    parent, switch = 0, 0
+    for line in history.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        fields = line.split(maxsplit=2)
+        if len(fields) < 2 or not re.fullmatch(r"[0-9]{1,10}", fields[0]):
+            raise ValueError("invalid_timeline_history")
+        timeline, end = int(fields[0]), lsn(fields[1])
+        if not parent < timeline < promoted_timeline or end < switch:
+            raise ValueError("invalid_timeline_history")
+        parent, switch = timeline, end
+    reached = lsn(replay_end)
+    if parent != backup.timeline or switch != reached:
+        raise ValueError("unproven_recovery_stop")
+    return Point(backup, name, reached)
 
 
 @dataclass(frozen=True, slots=True)

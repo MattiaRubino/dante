@@ -6,6 +6,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.sql.elements import TextClause
 
+READER_VERSION = "private-move-reader-v1"
+
 
 @dataclass(frozen=True, slots=True, repr=False)
 class RetiredChat:

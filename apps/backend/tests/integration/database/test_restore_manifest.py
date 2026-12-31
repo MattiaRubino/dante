@@ -11,6 +11,7 @@ from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy import select
+from tests.integration.database.catalog_support import CANDIDATE_HEAD
 from tests.integration.database.watch_support import (
     MIN,
     SPEC,
@@ -22,7 +23,7 @@ from tests.integration.database.watch_support import (
 from dante.modules.chat import move_receipt
 from dante.modules.chat.contracts import ChatChange, ChatSend
 from dante.modules.chat.history import change
-from dante.modules.chat.restore import RetiredChat, withdrawal_check
+from dante.modules.chat.restore import READER_VERSION, RetiredChat, withdrawal_check
 from dante.modules.chat.service import admit
 from dante.modules.intelligence.application.capacity import Schedule
 from dante.modules.watches.authority import WorkError
@@ -39,6 +40,7 @@ from dante.platform.recovery.restore_manifest import (
     Replay,
     assess,
     lsn,
+    observed_point,
 )
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
@@ -79,6 +81,7 @@ missing=$2
 shift 2
 for file do
     cp "$PGDATA/pg_wal/$file" "$root/full/$file"
+    cmp "$PGDATA/pg_wal/$file" "$root/full/$file"
     if test "$file" != "$missing"; then
         ln "$root/full/$file" "$root/gap/$file"
     fi
@@ -88,6 +91,14 @@ for dir in full gap; do
         echo "$dir $(basename "$path") $(stat -c %s "$path")"
     done
 done
+"""
+
+_CATALOG = """
+SELECT encode(sha256(convert_to(string_agg(
+    json_build_array(c.relname, k.conname, k.convalidated, pg_get_constraintdef(k.oid))::text,
+    chr(10) ORDER BY c.relname, k.conname), 'UTF8')), 'hex')
+FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid
+WHERE c.relnamespace='dante'::regnamespace
 """
 
 _RESTORE = """
@@ -133,8 +144,14 @@ if ! grep -F 'restore point' "$data/server.log" | grep -Fq "$target"; then
     tail -n 18 "$data/server.log" >&2
     exit 1
 fi
-psql -X -U postgres -h "$data" -d "$db" -At -v ON_ERROR_STOP=1 <<'SQL'
+psql -X -U postgres -h "$data" -d "$db" -qAt -v ON_ERROR_STOP=1 <<'SQL'
+CHECKPOINT;
 SELECT json_build_object(
+    'name', current_setting('recovery_target_name'),
+    'timeline', (SELECT timeline_id FROM pg_control_checkpoint()),
+    'history', (SELECT pg_read_file('pg_wal/'||upper(lpad(to_hex(timeline_id),8,'0'))||'.history')
+                FROM pg_control_checkpoint()),
+    'catalog', (CATALOG_QUERY),
     'cluster', (SELECT system_identifier::text FROM pg_control_system()),
     'end', pg_last_wal_replay_lsn()::text,
     'promoted', NOT pg_is_in_recovery(),
@@ -221,6 +238,10 @@ async def _replay(s: Scenario) -> None:
         assert metadata
         cluster, size, version, schema = metadata
         extensions = admin.execute("SELECT extname,extversion FROM pg_extension").fetchall()
+        catalog = admin.execute(_CATALOG).fetchone()
+        assert catalog
+        assert catalog[0]
+        assert schema == CANDIDATE_HEAD
     assert int(manifest["System-Identifier"]) == cluster
     base = Backup(uuid7(), cluster, wal_range["Timeline"], lsn(wal_range["End-LSN"]), size)
     build = Build(int(version), frozenset(extensions), schema, "private-move-reader-v1")
@@ -283,7 +304,7 @@ async def _replay(s: Scenario) -> None:
     final = Point(base, "after_withdrawal", _point(s, "after_withdrawal"))
     # psql on the private socket. Only the fixture's UUIDs and integer revision are bound.
     query = withdrawal_check(proof).compile(compile_kwargs={"literal_binds": True})
-    script = _RESTORE.replace("WITHDRAWAL_QUERY", str(query))
+    script = _RESTORE.replace("WITHDRAWAL_QUERY", str(query)).replace("CATALOG_QUERY", _CATALOG)
 
     missing = base.filename((middle - 1) // size)
     needed = [base.filename(i) for i in range(base.end // size, (final.end - 1) // size + 1)]
@@ -321,14 +342,22 @@ async def _replay(s: Scenario) -> None:
         assert data["promoted"]
         assert data["archive"] == "off"
         assert data["listen"] == ""
-        assert int(data["cluster"]) == cluster
+        assert data["catalog"] == catalog[0]
+        point = observed_point(
+            base,
+            cluster=int(data["cluster"]),
+            promoted_timeline=data["timeline"],
+            history=data["history"],
+            name=data["name"],
+            replay_end=data["end"],
+        )
         observed = Build(
             int(data["version"]),
             frozenset(data["extensions"].items()),
             data["schema"],
-            build.application,
+            READER_VERSION,
         )
-        replay = Replay(replace(target, end=lsn(data["end"])), observed, frozenset(), frozenset())
+        replay = Replay(point, observed, frozenset(), frozenset())
         matched = assess(request, archive, replay)
         assert matched.database_matched
         card = str(publication.card) if state == "PUBLISHED" else None

@@ -6535,7 +6535,7 @@
       "path": "apps/backend/tests/integration/database/test_restore_manifest.py",
       "suite": "postgresql",
       "contract_id": "P-PLATFORM",
-      "purpose": "Replay a verified physical backup in the disposable PostgreSQL fixture before and after a real private delivery, including a deliberately incomplete archive, a subsequent move and confirmed chat withdrawal. Read the database clock and an outstanding watch after physical replay, compare controlled clock skew against its original deadline and measure database readiness separately from reopening.",
+      "purpose": "Replay a verified physical backup in the disposable PostgreSQL fixture before and after a real private delivery, including a deliberately incomplete archive, a subsequent move and confirmed chat withdrawal. Read the database clock and an outstanding watch after physical replay, compare controlled clock skew against its original deadline and measure database readiness separately from reopening. Read the promoted cluster timeline history, configured name, replay position, reader and constraint catalog independently from the expected point.",
       "invariant": "Missing WAL prevents the selected restore point. Earlier points lack proof of withdrawal. Only the final chain preserves the later placement, original opened card and autonomous personal fact without the chat source.",
       "status": "QUALIFIED"
     },
@@ -6551,7 +6551,7 @@
       "path": "apps/backend/tests/unit/platform/recovery/test_restore_manifest.py",
       "suite": "backend-unit",
       "contract_id": "P-PLATFORM",
-      "purpose": "Vary record boundaries, timeline, environment identity, missing segments, exact object versions, key availability and transitive derivation graphs. Check capability recovery timing on a repeated civil hour and the cross product of incomplete source cuts, unresolved operations and inventory coverage.",
+      "purpose": "Vary record boundaries, timeline, environment identity, missing segments, exact object versions, key availability and transitive derivation graphs. Check capability recovery timing on a repeated civil hour and the cross product of incomplete source cuts, unresolved operations and inventory coverage. Reject an unrelated parent, inconsistent timeline history and an unproven stop even when an ancestor matches.",
       "invariant": "A restored database requires an exact observed target. Only independently verified materials whose entire dependency chain is available can support a recovered use.",
       "status": "QUALIFIED"
     },
