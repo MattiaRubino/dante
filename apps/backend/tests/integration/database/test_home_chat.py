@@ -8,6 +8,7 @@ from itertools import pairwise
 from typing import Any, Literal
 from uuid import UUID, uuid4, uuid7
 
+import httpx2
 import psycopg
 import pytest
 from sqlalchemy import select
@@ -16,6 +17,7 @@ from tooling.ai_lab.dispatch import strategy
 from tooling.ai_lab.routes import candidate, tariff
 
 from dante.auth.contracts import Principal
+from dante.context.contracts import DanteContext
 from dante.modules.chat import ledger, quota
 from dante.modules.chat.context import context
 from dante.modules.chat.contracts import (
@@ -1025,12 +1027,26 @@ def test_context_source_rechecked_before_exposure_and_publication(
                 return job
 
         try:
-            for stage in ("before", "during"):
+            from dataclasses import replace
+
+            from dante.context.service import DanteContextService
+
+            ctx = await DanteContextService(factory).resolve(
+                principal=principal, device_zone_id="Europe/Rome"
+            )
+            for stage in ("before", "during", "after"):
                 calls.clear()
                 pending = None
                 key = uuid4()
                 root = await submit(ChatSend(id=key, request=uuid4(), question="Prima domanda"))
-                await complete(factory, root)
+                initial = await complete(factory, root, review=True)
+                assert initial
+                async with factory.begin() as db:
+                    plain = await ledger.explain_answer(db, ctx, 3600, root.turn, proof=initial)
+                    assert plain
+                    assert plain.basis
+                    assert not plain.basis.history
+                    assert not plain.basis.quotation
                 follow = await submit(
                     ChatSend(
                         id=key,
@@ -1045,9 +1061,70 @@ def test_context_source_rechecked_before_exposure_and_publication(
                 assert root.turn in follow.plan.turn.source_refs
                 if stage == "before":
                     await edit_fixture(root.turn)
-                else:
+                elif stage == "during":
                     pending = root.turn
-                await complete(factory, follow)
+                proof = await complete(factory, follow, review=True)
+                if stage == "after":
+                    assert proof
+                    async with factory.begin() as db:
+                        result = await ledger.explain_answer(
+                            db, ctx, 3600, follow.turn, proof=proof
+                        )
+                        assert result
+                        assert result.basis
+                        assert result.basis.quotation
+                        assert result.basis.history
+                        assert not result.basis.reduced
+                        for stale in (
+                            None,
+                            initial,
+                            replace(proof, session=uuid7()),
+                            replace(proof, attempt=uuid7()),
+                            replace(proof, version=b"other"),
+                            replace(proof, route="other"),
+                            replace(proof, expires=datetime.now(UTC)),
+                        ):
+                            assert (
+                                await ledger.explain_answer(db, ctx, 3600, follow.turn, proof=stale)
+                                == ledger.AnswerEvidence()
+                            )
+                        assert (
+                            await ledger.explain_answer(db, ctx, 3600, uuid7(), proof=proof) is None
+                        )
+                    other = await DanteContextService(factory).resolve(
+                        principal=_principal(migrated_database, monkeypatch),
+                        device_zone_id="Europe/Rome",
+                    )
+                    async with factory.begin() as db:
+                        assert (
+                            await ledger.explain_answer(db, other, 3600, follow.turn, proof=proof)
+                            is None
+                        )
+                    async with factory.begin() as db:
+                        changed = await db.get(Turn, follow.turn)
+                        assert changed
+                        changed.answer = "Changed locally"
+                        await db.flush()
+                        assert (
+                            await ledger.explain_answer(db, ctx, 3600, follow.turn, proof=proof)
+                            == ledger.AnswerEvidence()
+                        )
+                        await db.rollback()
+                    await edit_fixture(root.turn)
+                    async with factory.begin() as db:
+                        assert (
+                            await ledger.explain_answer(db, ctx, 3600, follow.turn, proof=proof)
+                            == ledger.AnswerEvidence()
+                        )
+                    await edit_fixture(follow.turn)
+                    async with factory.begin() as db:
+                        assert (
+                            await ledger.explain_answer(db, ctx, 3600, follow.turn, proof=proof)
+                            is None
+                        )
+                    assert len(calls) == 2
+                    continue
+                assert proof is None
                 async with factory.begin() as db:
                     row = await db.get(Turn, follow.turn)
                     assert row
@@ -3433,6 +3510,19 @@ async def test_reordered_views_repeat_only_a_verified_common_scope(
             assert not any(presentation.stored(page).events for page in pages)
 
 
+async def _view_context(s: Scenario, client: httpx2.AsyncClient) -> DanteContext:
+    from dataclasses import replace
+
+    from dante.context.service import DanteContextService
+
+    response = await client.get("auth/session")
+    assert response.status_code == 200
+    principal = replace(s.ctx.principal, auth_session_ref=UUID(response.json()["auth_session_ref"]))
+    return await DanteContextService(s.factory).resolve(
+        principal=principal, device_zone_id=client.headers["X-Dante-Time-Zone"]
+    )
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("veto", [False, True])
 @pytest.mark.parametrize("new_surface", [True, False])
@@ -3479,8 +3569,19 @@ async def test_equivalent_options_on_a_new_surface_need_the_new_revision(
                     week, "equivalent_pair", lambda snap, first: pair(snap, first)[::-1]
                 )
             first = await send(plan)
+        from dante.modules.chat.contracts import PresentationV1
+        from dante.modules.intelligence.application.week_intent import option_ref
+
         old = first["presentation"]
         assert len(old["ordered_options"]) == 2
+        viewer = await _view_context(s, client)
+        async with s.factory.begin() as db:
+            assert (
+                await presentation.explain_week(
+                    db, viewer, 3600, PresentationV1.model_validate(old)
+                )
+                is None
+            )
         assert (await client.post("chat/presented", json=old)).status_code == 204
         if new_surface:
             client.headers[surface] = str(uuid7())
@@ -3503,6 +3604,26 @@ async def test_equivalent_options_on_a_new_surface_need_the_new_revision(
             mixed = {**event, field: old[field]}
             assert (await client.post("chat/presented", json=mixed)).status_code == 409
         assert (await client.post("chat/presented", json=event)).status_code == 204
+        async with s.factory.begin() as db:
+            evidence = await presentation.explain_week(
+                db, viewer, 3600, PresentationV1.model_validate(event)
+            )
+            assert evidence is not None
+            assert evidence.compared is True
+            assert evidence.equivalent
+            assert len(evidence.jobs) == 2
+            assert evidence.revision == event["revision"]
+            raw = await db.scalar(select(Turn.timeline_action).where(Turn.turn_ref == head))
+            assert raw
+            proposal = week.Proposal.model_validate_json(raw)
+            assert [
+                option_ref(
+                    viewer.principal.auth_session_ref, proposal.stamp, evidence.revision, opt.starts
+                )
+                for opt in evidence.options
+            ] == [UUID(value) for value in event["ordered_options"]]
+            assert {o.moves for o in evidence.options} == {1}
+            assert {o.shift for o in evidence.options} == {60}
         # A verified choice must not depend on the state of the model gateway.
         if new_surface:
             monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
@@ -3643,6 +3764,25 @@ async def test_same_option_id_cannot_cross_revisions_with_different_times(
             assert (await client.post("chat/presented", json=event)).status_code == 204
             events.append(event)
         first, last = events
+        viewer = await _view_context(s, client)
+        from dante.modules.chat.contracts import PresentationV1
+
+        with pytest.raises(ProblemError, match="conflict"):
+            async with s.factory.begin() as db:
+                await presentation.explain_week(
+                    db, s.ctx, 3600, PresentationV1.model_validate(last)
+                )
+        async with s.factory.begin() as db:
+            current = await presentation.explain_week(
+                db, viewer, 3600, PresentationV1.model_validate(last)
+            )
+            assert current is not None
+            assert [o.starts for o in current.options] == [(16 * 60,)]
+        with pytest.raises(ProblemError, match="conflict"):
+            async with s.factory.begin() as db:
+                await presentation.explain_week(
+                    db, viewer, 3600, PresentationV1.model_validate(first)
+                )
         assert first["revision"] != last["revision"]
         assert first["event_ref"] != last["event_ref"]
         choice = ChatSend(
@@ -6580,3 +6720,66 @@ async def test_quota_sparse_window_bounds_work_over_pre_revision_and_current_his
             assert removed < 1000
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupied(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+    from tests.integration.temporal.support.life_area import ensure_test_life_area
+
+    from dante.modules.chat import presentation, week
+    from dante.modules.chat.contracts import PresentationV1
+    from dante.modules.temporal import week_solver
+    from dante.modules.temporal.activity import TemporalActivityApplication
+    from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+    async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (client, _):
+        viewer = await _view_context(s, client)
+        client.headers["X-Dante-Chat-Surface"] = str(uuid7())
+        request = ChatSend(
+            id=uuid7(),
+            request=uuid7(),
+            question="Organizza il 2090-05-04 dalle 16 alle 17: Stampa 60 minuti",
+        )
+        assert (
+            await client.post("chat/send", json=request.model_dump(mode="json"))
+        ).status_code == 200
+        page = (await client.post("chat/window", json={"id": str(request.id)})).json()
+        event = PresentationV1.model_validate(page["presentation"])
+        assert (await client.post("chat/presented", json=page["presentation"])).status_code == 204
+
+        def forbidden(*args: object, **kwargs: object) -> None:
+            pytest.fail("A decision review cannot run the planner again")
+
+        monkeypatch.setattr(week_solver, "solve", forbidden)
+        monkeypatch.setattr(week_solver, "solve_if_needed", forbidden)
+        async with s.factory.begin() as db:
+            review = await presentation.explain_week(db, viewer, 3600, event)
+            assert review
+            assert len(review.options) == 1
+            assert not review.equivalent
+            raw = await db.scalar(select(Turn.timeline_action).where(Turn.turn_ref == event.turn))
+            assert raw
+            proposal = week.Proposal.model_validate_json(raw)
+            legacy = proposal.model_copy(update={"compared": None}).model_dump_json()
+            assert '"compared"' not in legacy
+            assert week.Proposal.model_validate_json(legacy).compared is None
+
+        start = datetime(2090, 5, 4, 14, tzinfo=UTC)
+        await TemporalActivityApplication(s.factory).create_activity_with_schedule(
+            self_person_ref=viewer.self_person_ref,
+            life_area_ref=ensure_test_life_area(s.db, viewer.self_person_ref),
+            operation_id=f"review:{uuid7()}",
+            title="Another activity",
+            placement=AbsoluteIntervalPlacement(start, start + timedelta(minutes=10)),
+        )
+        async with s.factory.begin() as db:
+            assert await presentation.explain_week(db, viewer, 3600, event) is None
+            assert (
+                await db.scalar(select(Turn.timeline_action).where(Turn.turn_ref == event.turn))
+                == raw
+            )

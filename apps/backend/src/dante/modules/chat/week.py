@@ -10,7 +10,7 @@ from typing import Literal, Never
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -85,6 +85,8 @@ class Proposal(TurnAction):
     original: UUID | None = None
     origin_schedule: UUID | None = None
     equivalent: bool = False
+    # Retain the original turn fingerprint for previews issued before comparison evidence.
+    compared: bool | None = Field(default=None, strict=True, exclude_if=lambda value: value is None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -858,7 +860,7 @@ async def original_request(run: Run, parent: ChatTurnRow, proposal: Proposal) ->
     """Never reinterpret yesterday's 'tomorrow' relative to a later reply."""
     source = parent
     if proposal.original:
-        original = await run.db.get(ChatTurnRow, proposal.original)
+        original = await run.db.get(ChatTurnRow, proposal.original, populate_existing=True)
         if (
             not original
             or original.chat_ref != parent.chat_ref
@@ -1124,6 +1126,7 @@ async def preview(
         original=original,
         origin_schedule=snap.release,
         equivalent=equivalent,
+        compared=result.compared,
     )
 
 
@@ -1161,6 +1164,56 @@ def review_choices(snap: Snapshot, proposal: Proposal, revision: int) -> tuple[w
     except ValueError as exc:
         raise personal_plan.ProtectedPlanError from exc
     return options
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class PlanEvidence:
+    """Only constraints and outcomes of the displayed choices, in their original order."""
+
+    revision: int
+    compared: bool | None
+    equivalent: bool
+    conditional_move: bool
+    gap: int
+    rest: int
+    daily_limit: int
+    free_days: int
+    focus_limit: int
+    jobs: tuple[ws.Job, ...]
+    options: tuple[ws.Option, ...]
+
+
+async def explain_choices(run: Run, parent: ChatTurnRow, revision: int) -> PlanEvidence:
+    """Called under the acknowledged page lock. Never optimize again to explain a past choice."""
+    if not parent.timeline_action:
+        raise personal_plan.ProtectedPlanError
+    proposal = Proposal.model_validate_json(parent.timeline_action)
+    require(proposal.matches(parent))
+    _, text = await original_request(run, parent, proposal)
+    request = parse(text, run.now.astimezone(ZoneInfo(run.zone)).date())
+    await lock_roots(run.db, run.actor)
+    snap = await snapshot(run, request)
+    require(snap.release == proposal.origin_schedule)
+    options = review_choices(snap, proposal, revision)
+    if proposal.equivalent:
+        pair = equivalent_pair(snap, options[0])
+        require(len(pair) == 2 and pair == options)
+    require(proposal.compared is not False or len(options) == 1)
+    await protect_space(run, snap)
+    week = snap.week
+    return PlanEvidence(
+        revision,
+        proposal.compared,
+        proposal.equivalent,
+        request.protected_move is not None,
+        week.gap,
+        week.rest,
+        week.limit,
+        week.free_days,
+        week.focus_limit,
+        week.jobs,
+        options,
+    )
 
 
 async def confirm(

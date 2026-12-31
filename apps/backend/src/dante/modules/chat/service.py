@@ -111,6 +111,7 @@ from .contracts import ChatReceipt, ChatSend, problem
 from .diagnostics import Checkpoint, Signal, checkpoint, record
 from .history import owned, path, tip_for
 from .ledger import (
+    AnswerProof,
     Factory,
     Ledger,
     aggregate,
@@ -1919,10 +1920,10 @@ async def execute(ledger: Ledger) -> Answer:
             await asyncio.gather(task, return_exceptions=True)
 
 
-async def complete(factory: Factory, job: Job) -> None:
+async def complete(factory: Factory, job: Job, *, review: bool = False) -> AnswerProof | None:
     # A misdirected worker has no authority even to stop the original turn.
     if job.owner.account_ref != job.plan.turn.scope.account:
-        return
+        return None
     started = monotonic()
     ledger = Ledger(factory, job)
     answer = Answer("cancelled")
@@ -1939,11 +1940,11 @@ async def complete(factory: Factory, job: Job) -> None:
         ):
             if not entries:
                 aggregate(row, entries)
-            return
+            return None
         aggregate(row, entries)
         if c.deleted or c.head_ref != job.turn:
             checkpoint(Checkpoint.SUPERSEDED)
-            return
+            return None
         row.latency_ms = round((monotonic() - started) * 1000)
         row.finished_at = datetime.now(UTC)
         c.revision += 1
@@ -2049,6 +2050,8 @@ async def complete(factory: Factory, job: Job) -> None:
                     if result:
                         row.answer = result.reply.text
                         row.timeline_action = actions.serialize(row, result.ticket)
+            elif review:
+                return ledger.publication_proof(row, entries[-1])
         elif (
             job.interpretation
             and entries
@@ -2070,3 +2073,4 @@ async def complete(factory: Factory, job: Job) -> None:
             row.status = "refused"
         else:
             row.status = "failed"
+    return None

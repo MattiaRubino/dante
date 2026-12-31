@@ -137,6 +137,7 @@ async def test_visit_reuses_one_silent_card_and_respects_controls_across_devices
     with pytest.raises(WorkError, match="invalid_deadline"):
         await peer.respond(panel, card.ref, card.version, "later", "2027-01-14T13:30")
     await peer.respond(panel, card.ref, card.version, "later", "2027-01-14T12:15")
+    assert await svc.explain(panel, card) is None
     assert not (await svc.visit(panel)).cards
     source.scene.at += 15 * MIN
     (again,) = (await svc.visit(panel)).cards
@@ -183,6 +184,7 @@ async def test_anticipation_cannot_publish_or_survive_a_new_calendar_blocker(
         title="Block",
         placement=AbsoluteIntervalPlacement(slot.start, slot.end),
     )
+    assert await svc.explain(source.panel, card) is None
     assert not (await svc.visit(source.panel)).cards
     assert svc.source.counts[Signal.RECHECK] == 1
     assert svc.source.counts[Signal.PUBLISHED] == 1
@@ -2149,11 +2151,15 @@ async def test_live_capacity_versions_the_visible_windows_without_republishing(
     publish(0)
     (original,) = (await svc.visit(panel)).cards
     assert original.windows == (one, two)
+    assert await svc.explain(panel, original) is not None
     publish(20)
+    assert await svc.explain(panel, original) is None
     (current,) = (await svc.visit(panel)).cards
     assert current.windows == (Window(one.start + 20 * MIN, one.end + 20 * MIN), two)
     assert current.ref == original.ref
     assert current.version != original.version
+    assert await svc.explain(panel, original) is None
+    assert await svc.explain(panel, current) is not None
     with pytest.raises(WorkError, match="revision_conflict"):
         await svc.respond(panel, original.ref, original.version, "dismiss")
     publish(20)
@@ -2414,3 +2420,96 @@ async def test_snapshot_cancelled_leader_hands_off_and_a_failed_read_does_not_mu
         await signal()
         assert count == 4
         assert not runtime._refresh
+
+
+@pytest.mark.parametrize("informational", [False, True])
+async def test_explanation_rechecks_the_shown_material_without_republishing_or_learning(
+    source: Source, monkeypatch: pytest.MonkeyPatch, informational: bool
+) -> None:
+    from opentelemetry.context import Context
+    from opentelemetry.sdk.trace import TracerProvider
+    from sqlalchemy import event
+
+    from dante.modules.watches.suggestions import SuggestionEvidence
+
+    panel = source.panel
+    svc = source.service()
+    if informational:
+        svc.source.topic = INTERESTS
+        detail = Interest(
+            replace(source.course.opportunity, topic=INTERESTS), "Discover", "Current"
+        )
+        source.pages = {k: Snapshot(k, (detail,)) for k in source.pages}
+    await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    (card,) = (await svc.visit(panel)).cards
+    peer = source.service()
+    peer.source.topic = svc.source.topic
+
+    async def forbidden(*args: object, **kwargs: object) -> None:
+        pytest.fail("A diagnosis must never start another search")
+
+    monkeypatch.setattr(Coordinator, "compute", forbidden)
+    engine = source.scene.factory.kw["bind"].sync_engine
+    writes = []
+
+    def observe(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        if statement.strip().split()[0].upper() in {"INSERT", "DELETE", "UPDATE"}:
+            writes.append(statement.split()[0])
+
+    event.listen(engine, "before_cursor_execute", observe)
+    try:
+        provider = TracerProvider(shutdown_on_exit=False)
+        try:
+            tracer = provider.get_tracer("test.suggestion.review")
+            with tracer.start_as_current_span("review", context=Context()) as first:
+                evidence = await peer.explain(panel, card)
+            with tracer.start_as_current_span("review", context=Context()) as second:
+                assert await svc.explain(panel, card) == evidence
+            assert first.get_span_context().trace_id != second.get_span_context().trace_id
+        finally:
+            provider.shutdown()
+        assert evidence == SuggestionEvidence(
+            card.origin,
+            card.deadline,
+            len(card.windows),
+            None if informational else source.course.problem.total,
+            None if informational else sum((w.end - w.start) // MIN for w in card.windows),
+            False,
+        )
+        for different in (
+            replace(card, ref=uuid7()),
+            replace(card, version=uuid7()),
+            replace(card, deadline=card.deadline - MIN),
+            replace(card, origin=Origin.VISIT),
+            replace(card, detail="replacement"),
+            replace(card, windows=() if card.windows else source.course.problem.slots),
+        ):
+            assert await peer.explain(panel, different) is None
+        original = source.pages
+        source.pages = {}
+        assert await peer.explain(panel, card) is None
+        assert not peer.source.counts
+        assert not peer.source.blocked
+        source.pages = original
+        assert await peer.explain(panel, card) == evidence
+        original_read = peer.source.read
+        reads = 0
+
+        def withdraw(f: Fence, k: UUID, origins: frozenset[Origin]) -> Snapshot | None:
+            nonlocal reads
+            reads += 1
+            if reads > len(original):
+                return Snapshot(k, ())
+            return original_read(f, k, origins)
+
+        peer.source.read = withdraw
+        assert await peer.explain(panel, card) is None
+        assert reads == 2 * len(original)
+        source.enabled = False
+        assert await peer.explain(panel, card) is None
+        assert reads == 2 * len(original)
+    finally:
+        event.remove(engine, "before_cursor_execute", observe)
+    assert not writes
+    assert not peer.source.counts[Signal.PUBLISHED]
+    assert await panel.unread() == 0

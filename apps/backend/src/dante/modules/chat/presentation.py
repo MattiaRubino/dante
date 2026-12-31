@@ -17,17 +17,21 @@ from dante.modules.intelligence.application.turn_graph import (
     resolve_reference,
 )
 from dante.modules.intelligence.application.week_intent import option_ref
+from dante.modules.temporal.personal_plan import ProtectedPlanError
+from dante.modules.temporal.placement_read import HistoricalPlacementSession
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from . import week
 from .access import require_interactive
 from .activity_time import Scope as ActivityTimeScope
+from .change_basis import Run
 from .contracts import PresentationV1, problem
 from .course_types import CoursePage
 from .monthly_goal import Goal as MonthlyGoal
 from .preference_reason import Proof as PreferenceProof
 from .series_reason import Proof as SlotProof
+from .timeline_checks import RefusalError
 from .weekly_goal import Goal as WeeklyGoal
 
 
@@ -193,9 +197,9 @@ def manifest(
     )
 
 
-async def acknowledge(
-    db: AsyncSession, ctx: DanteContext, idle: int, event: PresentationV1
-) -> None:
+async def _locked_page(
+    db: AsyncSession, ctx: DanteContext, idle: int, event: PresentationV1, *, reading: bool
+) -> Turn:
     # Same lock order as Home changes. A reread never fabricates this event.
     await require_interactive(db, ctx, idle)
     conversation = await db.scalar(
@@ -220,7 +224,7 @@ async def acknowledge(
         # A previous lookup on this session can predate an archive or a
         # revision change. Use the actual row acquired under the lock.
         .execution_options(populate_existing=True)
-        .with_for_update()
+        .with_for_update(read=reading)
     )
     if not conversation:
         raise problem("missing", 404)
@@ -252,13 +256,20 @@ async def acknowledge(
             )
         )
         .execution_options(populate_existing=True)
-        .with_for_update()
+        .with_for_update(read=reading)
     )
     if not turn:
         raise problem("missing", 404)
     await require_interactive(db, ctx, idle, lock=True)
     if manifest(conversation, turn, ctx, event.surface_ref) != event:
         raise problem("conflict")
+    return turn
+
+
+async def acknowledge(
+    db: AsyncSession, ctx: DanteContext, idle: int, event: PresentationV1
+) -> None:
+    turn = await _locked_page(db, ctx, idle, event, reading=False)
     record = stored(turn.presentation_state)
     for previous in record.events:
         if previous.event_ref == event.event_ref:
@@ -274,6 +285,27 @@ async def acknowledge(
     ).model_dump_json()
     await db.flush()
     await require_interactive(db, ctx, idle, lock=True)
+
+
+async def explain_week(
+    db: AsyncSession, ctx: DanteContext, idle: int, event: PresentationV1
+) -> week.PlanEvidence | None:
+    """Only a currently authorized, acknowledged preview. No implicit display or adoption."""
+    if isinstance(db, HistoricalPlacementSession):
+        return None
+    async with db.begin_nested():
+        turn = await _locked_page(db, ctx, idle, event, reading=True)
+        if (turn.read_zone or turn.view_zone_id or ctx.effective_zone_id) != ctx.effective_zone_id:
+            return None
+        try:
+            if event not in stored(turn.presentation_state).events:
+                return None
+            run = await Run.bind(db, ctx, datetime.now(UTC), turn.request_language == "it")
+            evidence = await week.explain_choices(run, turn, event.revision)
+        except ProtectedPlanError, RefusalError, ValueError:
+            return None
+        await require_interactive(db, ctx, idle, lock=True)
+        return evidence
 
 
 async def resolve(

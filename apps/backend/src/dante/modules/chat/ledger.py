@@ -33,6 +33,7 @@ from dante.modules.intelligence.contracts.model_access import (
     ProviderAttemptOutcome,
     ProviderInvocationRequest,
 )
+from dante.modules.temporal.placement_read import HistoricalPlacementSession
 from dante.platform.database.mappings.auth import AccountRow, AuthSessionRow
 from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
@@ -43,7 +44,7 @@ from dante.platform.observability.phases import Axis
 from dante.platform.observability.phases import observe as phase_signal
 
 from . import quota
-from .access import current_access
+from .access import current_access, require_interactive
 from .context import fingerprint, unchanged
 from .diagnostics import Checkpoint, Signal, checkpoint, measure, record
 from .origin import CommandBasis, Operation
@@ -51,6 +52,7 @@ from .origin import CommandBasis, Operation
 if TYPE_CHECKING:
     from .interpretation import Pending
 from .planner import Plan
+from .retrieval import BranchCut
 
 Factory = async_sessionmaker[AsyncSession]
 
@@ -248,6 +250,40 @@ class Ledger:
         self.interpretation_view: View | None = None
         self.projections: dict[UUID, Projection] = {}
         self.manifests: dict[UUID, ContextManifest] = {}
+
+    def publication_proof(self, row: Turn, attempt: Attempt) -> AnswerProof | None:
+        """Only for the verified dialogue publication. No text or model reasoning."""
+        plan = self.job.plan
+        if (
+            row.turn_ref != self.job.turn
+            or attempt.turn_ref != row.turn_ref
+            or row.status != "completed"
+            or not row.answer
+            or self.job.interpretation
+            or self.job.extraction
+            or attempt.outcome != "completed"
+            or not self.publishable(attempt.attempt_ref)
+            or attempt.route != self.projections[attempt.attempt_ref].context.consumer_id
+            or not plan.bundle.valid
+        ):
+            return None
+        return AnswerProof(
+            row.turn_ref,
+            attempt.attempt_ref,
+            attempt.route,
+            self.job.owner.auth_session_ref,
+            self.job.dispatch.expires,
+            self.job.interactive,
+            fingerprint(row, current=True),
+            plan.stamps,
+            plan.cut,
+            AnswerBasis(
+                bool(plan.turn.source_refs),
+                plan.quoted,
+                bool(plan.bundle.counter),
+                plan.selection.trimmed,
+            ),
+        )
 
     def measure_transport(self) -> AbstractContextManager[None]:
         return measure(AIStage.TRANSPORT, self.telemetry)
@@ -621,6 +657,109 @@ class Ledger:
             self.manifests[receipt.attempt] = self.projections[receipt.attempt].receipt(
                 receipt.attempt, ExposureState.ESTABLISHED, datetime.now(UTC)
             )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class AnswerBasis:
+    """Context supplied to the model, never a claim about its private reasoning."""
+
+    history: bool
+    quotation: bool
+    counterevidence: bool
+    reduced: bool
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerEvidence:
+    # None means the original basis is unavailable, not that there were no sources.
+    basis: AnswerBasis | None = None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class AnswerProof:
+    """Trusted, in-process output of one release. Never accept from a client or serialize."""
+
+    turn: UUID
+    attempt: UUID
+    route: str
+    session: UUID
+    expires: datetime
+    access: InteractiveAccess | None
+    version: bytes
+    stamps: tuple[tuple[UUID, bytes], ...]
+    cut: BranchCut | None
+    basis: AnswerBasis
+
+
+async def explain_answer(
+    db: AsyncSession, ctx: DanteContext, idle: int, turn: UUID, *, proof: AnswerProof | None = None
+) -> AnswerEvidence | None:
+    """Consult only the current owner's published dialogue. Never reconstruct lost manifests."""
+    if isinstance(db, HistoricalPlacementSession):
+        return None
+    await require_interactive(db, ctx, idle)
+    query = (
+        select(Turn)
+        .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+        .where(
+            Conversation.account_ref == ctx.principal.account_ref,
+            ~Conversation.deleted,
+            ~Conversation.archived,
+            Turn.turn_ref == turn,
+            Turn.status == "completed",
+            Turn.answer.is_not(None),
+            Turn.read_zone.is_(None),
+            Turn.timeline_action.is_(None),
+            select(Attempt.attempt_ref)
+            .where(Attempt.turn_ref == Turn.turn_ref, Attempt.outcome == "completed")
+            .exists(),
+        )
+        .execution_options(populate_existing=True)
+        .with_for_update(read=True, of=(Conversation, Turn))
+    )
+    if (
+        proof is None
+        or proof.turn != turn
+        or proof.session != ctx.principal.auth_session_ref
+        or proof.expires <= datetime.now(UTC)
+    ):
+        # Without the original publication there is no reason to reload private text.
+        visible = await db.scalar(query.with_only_columns(Turn.turn_ref))
+        await require_interactive(db, ctx, idle, lock=True)
+        return AnswerEvidence() if visible else None
+    row = await db.scalar(query.options(undefer(Turn.presentation_state)))
+    if row is None:
+        return None
+    latest = (
+        await db.execute(
+            select(Attempt.attempt_ref, Attempt.route, Attempt.outcome)
+            .where(Attempt.turn_ref == turn)
+            .order_by(Attempt.ordinal.desc())
+            .limit(1)
+            .with_for_update(read=True)
+        )
+    ).one_or_none()
+    available = (
+        latest == (proof.attempt, proof.route, "completed")
+        and proof.version == fingerprint(row, current=True)
+        and await unchanged(db, row.chat_ref, proof.stamps, proof.cut)
+    )
+    current = await require_interactive(db, ctx, idle, lock=True)
+    now = datetime.now(UTC)
+    if (
+        not available
+        or proof.expires <= now
+        or (
+            proof.access
+            and (
+                proof.access.person != current.person
+                or proof.access.sources != current.sources
+                or proof.access.valid_until <= now
+            )
+        )
+    ):
+        return AnswerEvidence()
+    return AnswerEvidence(proof.basis)
 
 
 async def recover(db: AsyncSession, owner: UUID | None = None) -> int:

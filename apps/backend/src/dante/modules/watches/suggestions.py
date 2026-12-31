@@ -20,7 +20,7 @@ from dante.modules.intelligence.application.attention import (
 )
 from dante.modules.memory import cleanup
 from dante.modules.temporal.availability import Question, Status, Window, assess
-from dante.modules.temporal.course_plan import MINUTE, Witness, verify
+from dante.modules.temporal.course_plan import MINUTE, Sitting, Witness, verify
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Context,
 )
@@ -182,6 +182,50 @@ async def panel_outputs(
     return frozenset(blocked)
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class SuggestionEvidence:
+    """Current support for one shown version. No display, unique cause or permission inferred."""
+
+    origin: Origin
+    deadline: datetime
+    intervals: int
+    active_minutes: int | None
+    occupied_minutes: int | None
+    personal_basis: bool
+
+
+def _material(row: Candidate, windows: tuple[Window, ...]) -> UUID:
+    # The receipt binds actual intervals as well as the offer's bounds.
+    material = row.opportunity.material
+    if isinstance(row, Interest) or windows == row.problem.slots:
+        return material
+    return uuid5(
+        material,
+        "verified-intervals/v1:"
+        + repr(tuple((w.start.isoformat(), w.end.isoformat()) for w in windows)),
+    )
+
+
+def _limit(row: Candidate, catalog: Catalog) -> datetime:
+    limit = min(row.opportunity.deadline, catalog.until)
+    return min(limit, row.discovery.until) if row.discovery else limit
+
+
+async def _free(
+    db: AsyncSession, panel: Panel, windows: tuple[Window, ...], until: datetime
+) -> bool:
+    for window in windows:
+        evidence = await assess(
+            db,
+            panel.ctx,
+            Question(window, (window.end - window.start) // MINUTE, panel.ctx.effective_zone_id),
+            until=until,
+        )
+        if evidence.status != Status.WINDOW or evidence.first != window or evidence.basis is None:
+            return False
+    return True
+
+
 @dataclass(frozen=True, slots=True)
 class Prepared:
     fence: Fence
@@ -271,15 +315,23 @@ class Suggestions:
                 )
         return rows
 
-    async def _snapshot(
-        self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime
-    ) -> tuple[tuple[Candidate, ...], frozenset[UUID]]:
+    async def _inputs(
+        self, db: AsyncSession, f: Fence, catalog: Catalog, *, reader: Coordinator | None = None
+    ) -> tuple[dict[UUID, Entry | None], tuple[Snapshot, ...], set[UUID], frozenset[UUID]]:
         active = await self._active_sources(db, f, catalog)
         isolated: set[UUID] = set()
-        pages = self.source.snapshots(f, replace(catalog, sources=frozenset(active)), isolated)
+        pages = (reader or self.source).snapshots(
+            f, replace(catalog, sources=frozenset(active)), isolated
+        )
         outputs = await panel_outputs(
             db, f.owner, self.source.topic, (r for page in pages for r in page.records), catalog
         )
+        return active, pages, isolated, outputs
+
+    async def _snapshot(
+        self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime
+    ) -> tuple[tuple[Candidate, ...], frozenset[UUID]]:
+        active, pages, isolated, outputs = await self._inputs(db, f, catalog)
         return self._collect(db, f, catalog, now, active, outputs, (pages, isolated)), outputs
 
     async def probe(
@@ -559,6 +611,94 @@ class Suggestions:
         self._ready.pop(panel.owner, None)
         self.source.counts[Signal.SNOOZED if resume else Signal.DISMISSED] += 1
 
+    async def explain(self, panel: Panel, card: HomeSuggestion) -> SuggestionEvidence | None:
+        """Read only. Reprove the exact intervals without searching or publishing substitutes."""
+        async with panel.factory.begin() as db:
+            f, now, until = await panel._scope(db)
+            receipt = (await _entries(db, panel.owner, "PANEL", (card.ref,))).get(card.ref)
+            if (
+                not receipt
+                or receipt.topic_ref != self.source.topic
+                or receipt.state != "SHOWN"
+                or receipt.version_ref != card.version
+                or receipt.use_before != card.deadline
+                or card.zone != panel.ctx.effective_zone_id
+                or not receipt.changed_at <= now < min(until, card.deadline)
+            ):
+                return None
+            base = allowed(panel.policy, self.source, f, now)
+            settings, catalog = await effective(self.source.topic, db, panel.owner, base)
+            if not catalog or card.origin not in settings.origins:
+                return None
+            # A diagnostic reread must not increment discovery counters.
+            reader = replace(self.source)
+            active, pages, isolated, outputs = await self._inputs(db, f, catalog, reader=reader)
+            if isolated:
+                return None
+            candidates = reader.candidates(f, catalog, now, isolated, pages, outputs)
+            row = next((r for r in candidates if r.opportunity.key == card.ref), None)
+            if (
+                isolated
+                or row is None
+                or row.origin is not card.origin
+                or _limit(row, catalog) != card.deadline
+                or _material(row, card.windows) != receipt.basis_ref
+            ):
+                return None
+            witness = None
+            if isinstance(row, Interest):
+                if card.windows or (card.title, card.detail) != (row.title, row.detail):
+                    return None
+            else:
+                problem = row.problem
+                if problem.zone != card.zone or card.title is not None or card.detail is not None:
+                    return None
+                # Renderable panels currently bind one ordered sitting to each non-overlapping slot.
+                if len(card.windows) != len(problem.slots):
+                    return None
+                try:
+                    witness = verify(
+                        problem,
+                        tuple(
+                            Sitting(i, w.start, w.start + problem.preparation * MINUTE, w.end)
+                            for i, w in enumerate(card.windows)
+                        ),
+                    )
+                except ValueError, OverflowError:
+                    return None
+                if not await _free(db, panel, card.windows, min(until, card.deadline)):
+                    return None
+            # Recheck source identity and permissions after all calendar and SQL waits.
+            current, checked, bound = await panel._scope(db)
+            if current != f or not now <= checked < min(bound, until, card.deadline):
+                return None
+            latest, live = await effective(
+                self.source.topic, db, panel.owner, allowed(panel.policy, self.source, f, checked)
+            )
+            if settings != latest or catalog != live:
+                return None
+            at = await authority.now(db)
+            if (
+                not checked <= at < min(bound, until, card.deadline)
+                or panel.policy.current(f.owner, f.epoch) != f
+                or allowed(panel.policy, self.source, f, at) != base
+                or reader.snapshots(f, replace(catalog, sources=frozenset(active)), isolated)
+                != pages
+                or isolated
+            ):
+                return None
+            confirmed = reader.candidates(f, catalog, at, isolated, pages, outputs)
+            if isolated or row not in confirmed:
+                return None
+            return SuggestionEvidence(
+                row.origin,
+                card.deadline,
+                len(card.windows),
+                witness.active if witness else None,
+                witness.occupied if witness else None,
+                row.discovery is not None,
+            )
+
     async def preferences(self, panel: Panel) -> SuggestionPage:
         """Settings never read the catalog contents or authorize publication."""
         async with self._preparation(panel.owner), panel.factory.begin() as db:
@@ -623,9 +763,7 @@ class Suggestions:
                 old = prior.get(item.key)
                 if _suppressed(old, now):
                     continue
-                limit = min(item.deadline, catalog.until)
-                if row.discovery is not None:
-                    limit = min(limit, row.discovery.until)
+                limit = _limit(row, catalog)
                 if now >= limit:
                     continue
                 if isinstance(row, Interest):
@@ -640,22 +778,10 @@ class Suggestions:
                     continue
                 verified = verify(row.problem, proof.sittings)
                 windows = tuple(Window(s.start, s.end) for s in verified.sittings)
-                for window in windows:
-                    evidence = await assess(
-                        db,
-                        panel.ctx,
-                        Question(window, (window.end - window.start) // MINUTE, row.problem.zone),
-                        until=min(limit, until),
-                    )
-                    if (
-                        evidence.status != Status.WINDOW
-                        or evidence.first != window
-                        or evidence.basis is None
-                    ):
-                        self.source.counts[Signal.RECHECK] += 1
-                        break
-                else:
+                if await _free(db, panel, windows, min(limit, until)):
                     pending[row] = (old, windows, limit)
+                else:
+                    self.source.counts[Signal.RECHECK] += 1
             # Re-read even negative dependencies (new blockers) under Temporal writer
             # guards above. No solver or external I/O after this fence.
             active, now, until = await panel._scope(db)
@@ -695,15 +821,7 @@ class Suggestions:
                 if verdict.route is not Route.PANEL:
                     self.source.counts[Signal.EXPIRED if now >= limit else Signal.RECHECK] += 1
                     continue
-                material = item.material
-                # Window bounds belong to the offer. A change of actual start
-                # within those bounds also invalidates a previous response.
-                if not isinstance(row, Interest) and windows != row.problem.slots:
-                    material = uuid5(
-                        item.material,
-                        "verified-intervals/v1:"
-                        + repr(tuple((w.start.isoformat(), w.end.isoformat()) for w in windows)),
-                    )
+                material = _material(row, windows)
                 if old is None:
                     old = entry(
                         panel.owner,
