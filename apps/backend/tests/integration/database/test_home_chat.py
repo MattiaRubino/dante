@@ -274,6 +274,166 @@ def test_private_chat(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -
     asyncio.run(run())
 
 
+def _seed_chat_library(
+    database: Any, owner: UUID
+) -> tuple[list[UUID], list[UUID], UUID, list[UUID]]:
+    other = uuid7()
+    with psycopg.connect(
+        **database.connection_kwargs(database.cluster.admin_user, database.cluster.admin_password)
+    ) as conn:
+        conn.execute(
+            "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now()),(%s,'active',now())",
+            (owner, other),
+        )
+        conn.execute(
+            """WITH seeded AS (
+                INSERT INTO dante.chat_conversation
+                  (chat_ref,account_ref,client_ref,title,pinned,archived,deleted,revision,updated_at,head_ref)
+                SELECT uuidv7(),CASE WHEN mod(i,13)=0 THEN %s::uuid ELSE %s::uuid END,uuidv7(),
+                    CASE WHEN mod(i,17)=0 THEN '' ELSE 'Thread ' || i END,
+                    mod(i,5)<2,mod(i,7)=0,mod(i,17)=0,1,now()-(i/4)*interval '1 second',
+                    CASE WHEN mod(i,19)<>0 AND mod(i,17)<>0 THEN uuidv7() END
+                FROM generate_series(1,10000) AS i
+                RETURNING chat_ref,head_ref
+            )
+            INSERT INTO dante.chat_turn
+              (turn_ref,chat_ref,request_ref,question,answer,status,model,reserved,charge,created_at,finished_at)
+            SELECT head_ref,chat_ref,uuidv7(),'synthetic marker','answer','completed','fixture',0,0,now(),now()
+            FROM seeded WHERE head_ref IS NOT NULL""",
+            (other, owner),
+        )
+        conn.execute("ANALYZE dante.chat_conversation")
+        conn.execute("ANALYZE dante.chat_turn")
+
+        def ordered(account: UUID, archive: bool) -> list[UUID]:
+            return [
+                r[0]
+                for r in conn.execute(
+                    """SELECT client_ref FROM dante.chat_conversation
+                   WHERE account_ref=%s AND archived=%s AND NOT deleted AND head_ref IS NOT NULL
+                   ORDER BY pinned DESC, updated_at DESC, chat_ref""",
+                    (account, archive),
+                )
+            ]
+
+        recent = ordered(owner, False)
+        archive = ordered(owner, True)
+        foreign = ordered(other, False)[0]
+        conn.execute(
+            "UPDATE dante.chat_conversation SET read_ref=head_ref WHERE account_ref=%s AND client_ref=%s",
+            (owner, recent[0]),
+        )
+        # A thread can have more individual hits than an entire result page.
+        matches = sorted(
+            (
+                r[0]
+                for r in conn.execute(
+                    """INSERT INTO dante.chat_turn
+                 (turn_ref,chat_ref,request_ref,question,answer,status,model,reserved,charge,created_at,finished_at)
+               SELECT uuidv7(),chat_ref,uuidv7(),'multiple hits','answer','completed','fixture',0,0,now(),now()
+               FROM dante.chat_conversation CROSS JOIN generate_series(1,63)
+               WHERE account_ref=%s AND client_ref=%s RETURNING turn_ref""",
+                    (owner, archive[0]),
+                )
+            ),
+            reverse=True,
+        )
+        # Equal labels do not merge distinct conversations or authorize a third one.
+        conn.execute(
+            "UPDATE dante.chat_conversation SET title='Thread pair' WHERE client_ref=ANY(%s)",
+            ([recent[0], recent[1], foreign],),
+        )
+        return recent, archive, foreign, matches
+
+
+@pytest.mark.asyncio
+async def test_chat_library_limits_head_lookups_to_the_requested_page(
+    migrated_database: Any,
+) -> None:
+    from sqlalchemy import event
+
+    database = migrated_database
+    owner = uuid7()
+    recent, archive, foreign, matches = _seed_chat_library(database, owner)
+    runtime = create_database_runtime(database.runtime_settings())
+    try:
+        async with runtime.session_factory.begin() as db:
+            connection = await db.connection()
+            calls: list[tuple[str, Any]] = []
+
+            def record(
+                _c: Any, _cursor: Any, sql: str, params: Any, _ctx: Any, _many: bool
+            ) -> None:
+                calls.append((sql, params))
+
+            event.listen(connection.sync_connection, "before_cursor_execute", record)
+            try:
+                first = await library(db, owner, ChatQuery())
+            finally:
+                event.remove(connection.sync_connection, "before_cursor_execute", record)
+            ((sql, params),) = calls
+            plan = (
+                await connection.exec_driver_sql(
+                    "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + sql, params
+                )
+            ).scalar_one()[0]
+            nodes = [plan["Plan"]]
+            visits = {"chat_conversation": 0, "chat_turn": 0}
+            while nodes:
+                node = nodes.pop()
+                relation = node.get("Relation Name")
+                if relation in visits:
+                    visits[relation] += node["Actual Rows"] * node["Actual Loops"]
+                nodes.extend(node.get("Plans", []))
+            print("Library", visits, plan["Plan"]["Shared Hit Blocks"], plan["Execution Time"])  # noqa: T201
+            assert first.more
+            assert [item.id for item in first.items] == recent[:30]
+            assert all(
+                item.unread == (item.id != recent[0])
+                and not item.pending
+                and item.excerpt is None
+                and item.match is None
+                for item in first.items
+            )
+            for archived, keys in ((True, archive), (False, recent)):
+                for offset in (0, 30, len(keys) - 30, len(keys) - 1, len(keys)):
+                    page = await library(db, owner, ChatQuery(archived=archived, offset=offset))
+                    assert [item.id for item in page.items] == keys[offset : offset + 30]
+                    assert page.more == (offset + 30 < len(keys))
+            for needle in ("", "marker"):
+                for key in (foreign, uuid7()):
+                    missing = await library(db, owner, ChatQuery(within=key, query=needle))
+                    assert not missing.items
+                    assert not missing.more
+                hit = await library(db, owner, ChatQuery(within=recent[4], query=needle))
+                assert [item.id for item in hit.items] == [recent[4]]
+                assert bool(hit.items[0].excerpt) == bool(needle)
+            query = ChatQuery(query="Multiple HITS")
+            (thread,) = (await library(db, owner, query)).items
+            assert thread.id == archive[0]
+            assert thread.archived
+            assert thread.match == matches[0]
+            for offset in (0, 1, 30, 33, 60, 63, 1_000_000):
+                page = await library(
+                    db, owner, ChatQuery(query=query.query, within=thread.id, offset=offset)
+                )
+                assert [item.match for item in page.items] == matches[offset : offset + 30]
+                assert page.more == (offset + 30 < len(matches))
+            pair = await library(db, owner, ChatQuery(query="thread PAIR"))
+            assert [item.id for item in pair.items] == recent[:2]
+            assert not pair.more
+            second = await library(db, owner, ChatQuery(query="thread PAIR", offset=1))
+            assert [item.id for item in second.items] == recent[1:2]
+            title = await library(db, owner, ChatQuery(query="Thread"))
+            assert title.more
+            assert all(item.excerpt is None and item.match is None for item in title.items)
+            assert not (await library(db, owner, ChatQuery(query="Thread", within=recent[4]))).items
+            assert 31 <= visits["chat_conversation"] <= 100
+            assert 31 <= visits["chat_turn"] <= 100
+    finally:
+        await runtime.dispose()
+
+
 def test_history_pressure(migrated_database: Any) -> None:
     """C20. Bound first render data independently of deep history; check old anchors."""
     from time import perf_counter

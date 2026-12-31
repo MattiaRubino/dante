@@ -184,44 +184,71 @@ def item(c: Conversation, status: str) -> ChatItem:
     )
 
 
-async def library(db: AsyncSession, owner: UUID, q: ChatQuery) -> ChatLibrary:
-    if isinstance(db, HistoricalPlacementSession):
-        raise problem("unavailable", 503)
-    protected_content.require_noncredential(q.query)
-    await db.flush()
-    # Lateral limit de-duplicates matching threads. Inside a thread expose every match.
-    rows = await db.execute(
-        text("""
+# Walk the owner's library index in order. Resolve the head before counting
+# the page so an unfinished or missing head never consumes a visible slot.
+_LIBRARY_PAGE = text(
+    """
+    SELECT c.client_ref AS id, c.title, c.revision, c.pinned, COALESCE(c.isolated,false) AS isolated,
+           c.archived, c.updated_at AS updated, (h.status='running') AS pending,
+           (h.status='completed' AND c.read_ref IS DISTINCT FROM h.turn_ref) AS unread
+    FROM dante.chat_conversation c
+    JOIN LATERAL (
+        SELECT t.status, t.turn_ref FROM dante.chat_turn t
+        WHERE t.chat_ref=c.chat_ref AND t.turn_ref=c.head_ref
+        LIMIT 1
+    ) h ON true
+    WHERE c.account_ref=:owner AND NOT c.deleted AND c.archived=:archived
+      AND c.head_ref IS NOT NULL AND (CAST(:within AS uuid) IS NULL OR c.client_ref=:within)
+    ORDER BY c.pinned DESC, c.updated_at DESC, c.chat_ref
+    LIMIT 31 OFFSET :skip
+"""
+)
+
+# Search all authorized threads including archived ones. Match titles only
+# across threads. Within a thread apply the offset directly to its turn index.
+_LIBRARY_SEARCH = text(
+    """
     WITH authorized AS MATERIALIZED (
         SELECT chat_ref,client_ref,title,revision,pinned,isolated,archived,updated_at,head_ref,read_ref
         FROM dante.chat_conversation
-        WHERE account_ref=:owner AND NOT deleted
+        WHERE account_ref=:owner AND NOT deleted AND head_ref IS NOT NULL
           AND (CAST(:within AS uuid) IS NULL OR client_ref=:within)
-          AND (:needle<>'' OR archived=:archived)
     )
-    SELECT c.client_ref AS id,c.title,c.revision,c.pinned,COALESCE(c.isolated,false) AS isolated,c.archived,c.updated_at AS updated,
-        (h.status='running') AS pending,
-        (h.status='completed' AND c.read_ref IS DISTINCT FROM h.turn_ref) AS unread,
-        m.turn_ref AS match, substring(m.body FROM greatest(1,m.pos-35) FOR 140) AS excerpt
+    SELECT c.client_ref AS id, c.title, c.revision, c.pinned, COALESCE(c.isolated,false) AS isolated,
+           c.archived, c.updated_at AS updated, (h.status='running') AS pending,
+           (h.status='completed' AND c.read_ref IS DISTINCT FROM h.turn_ref) AS unread,
+           m.turn_ref AS match, substring(m.body FROM greatest(1,m.pos-35) FOR 140) AS excerpt
     FROM authorized c JOIN dante.chat_turn h ON h.chat_ref=c.chat_ref AND h.turn_ref=c.head_ref
     LEFT JOIN LATERAL (
         SELECT t.turn_ref, v.body, strpos(lower(v.body),lower(:needle)) AS pos
         FROM dante.chat_turn t
         CROSS JOIN LATERAL (SELECT t.question || ' ' || coalesce(t.answer,'') AS body) v
-        WHERE :needle<>'' AND t.chat_ref=c.chat_ref AND t.status<>'deleted' AND strpos(lower(v.body),lower(:needle))>0
-        ORDER BY t.turn_ref DESC LIMIT :matches
+        WHERE t.chat_ref=c.chat_ref AND t.status<>'deleted' AND strpos(lower(v.body),lower(:needle))>0
+        ORDER BY t.turn_ref DESC LIMIT :matches OFFSET :turn_skip
     ) m ON true
-    WHERE ((:needle='' AND c.archived=:archived) OR
-           (:needle<>'' AND ((CAST(:within AS uuid) IS NULL AND strpos(lower(c.title),lower(:needle))>0) OR m.turn_ref IS NOT NULL)))
+    WHERE (CAST(:within AS uuid) IS NULL AND strpos(lower(c.title),lower(:needle))>0)
+       OR m.turn_ref IS NOT NULL
     ORDER BY c.pinned DESC,c.updated_at DESC,c.chat_ref,m.turn_ref DESC LIMIT 31 OFFSET :skip
-    """),
+"""
+)
+
+
+async def library(db: AsyncSession, owner: UUID, q: ChatQuery) -> ChatLibrary:
+    if isinstance(db, HistoricalPlacementSession):
+        raise problem("unavailable", 503)
+    protected_content.require_noncredential(q.query)
+    await db.flush()
+    within_search = bool(q.query) and q.within is not None
+    rows = await db.execute(
+        _LIBRARY_SEARCH if q.query else _LIBRARY_PAGE,
         {
             "owner": owner,
             "within": q.within,
             "needle": q.query,
             "archived": q.archived,
-            "skip": q.offset,
-            "matches": 31 + q.offset if q.within else 1,
+            "skip": 0 if within_search else q.offset,
+            "matches": 31 if within_search else 1,
+            "turn_skip": q.offset if within_search else 0,
         },
     )
     hits = [ChatItem.model_validate(dict(r)) for r in rows.mappings()]
