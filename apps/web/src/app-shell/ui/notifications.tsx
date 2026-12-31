@@ -286,6 +286,8 @@ export function NotificationCenter({ session, onOpen }: Props) {
     retry: false,
   });
   const command = useMutation({
+    // Try once now. A reconnect may refresh the view, never replay a gesture.
+    networkMode: 'always',
     mutationFn: (action: Action) => api().act(action),
     retry: false,
     gcTime: 0,

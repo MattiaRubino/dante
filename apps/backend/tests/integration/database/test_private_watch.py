@@ -1222,6 +1222,34 @@ async def test_last_gate_after_claim_prevents_forbidden_publication(
     assert await counts(s) == (1, 0, 0)
 
 
+async def test_disabled_owner_blocks_a_ready_observation_and_future_claims(home: Scenario) -> None:
+    s = home
+    middle = await prepare(s)
+    access = Access(s)
+    await access.panel.confirm(*await offer(s))
+    await open_slot(s, middle)
+    s.at = BASE + 15 * MIN
+    lease = await s.acquire()
+    assert lease
+    result = await access.calendar.observe(lease)
+    assert result.state == "WINDOW"
+
+    with s.admin() as conn:
+        changed = conn.execute(
+            "UPDATE dante.account SET status_code='disabled', disabled_at=clock_timestamp() "
+            "WHERE account_ref=%s AND status_code='active'",
+            (s.ctx.principal.account_ref,),
+        )
+        assert changed.rowcount == 1
+
+    with pytest.raises(WorkError, match="owner_changed"):
+        await finish(s.factory, access, lease, result, access.calendar)
+    s.at += 15 * MIN
+    with pytest.raises(WorkError, match="owner_changed"):
+        await s.acquire()
+    assert await counts(s) == (1, 0, 0)
+
+
 async def test_autonomous_server_recovers_after_logout_without_chat_session(home: Scenario) -> None:
     s = home
     middle = await prepare(s)

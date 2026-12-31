@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
@@ -24,6 +28,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   vi.unstubAllGlobals();
 });
 
@@ -271,67 +276,84 @@ it.each([
   },
 );
 
-it('cancels a pending card opening and ignores a late badge after session replacement', async () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { enabled: false } },
-  });
-  const ref = crypto.randomUUID();
-  let signal: AbortSignal | null | undefined;
-  let resolve!: (response: Response) => void;
-  const delayed = new Promise<Response>((done) => {
-    resolve = done;
-  });
-  const transport: typeof fetch = (input, init) => {
-    const url = input instanceof Request ? input.url : input.toString();
-    if (url.endsWith('/open-move')) {
-      signal = init?.signal;
-      return delayed;
+it.each(['replacement', 'reconnect'] as const)(
+  'does not replay a pending card opening after session %s',
+  async (mode) => {
+    let openings = 0;
+    const client = new QueryClient({
+      defaultOptions: { queries: { enabled: false } },
+    });
+    const ref = crypto.randomUUID();
+    let signal: AbortSignal | null | undefined;
+    let resolve!: (response: Response) => void;
+    const delayed = new Promise<Response>((done) => {
+      resolve = done;
+    });
+    const transport: typeof fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      if (url.endsWith('/open-move')) {
+        openings++;
+        if (mode === 'reconnect')
+          return Promise.reject(new TypeError('offline'));
+        signal = init?.signal;
+        return delayed;
+      }
+      if (url.endsWith('/list'))
+        return Promise.resolve(
+          Response.json({
+            items: [],
+            offers: [],
+            more: null,
+            more_offers: null,
+            more_moves: null,
+            moves: [
+              {
+                ref,
+                starts: '2027-01-14T14:00:00Z',
+                ends: '2027-01-14T16:00:00Z',
+                zone: 'UTC',
+                opened: null,
+              },
+            ],
+          }),
+        );
+      return Promise.resolve(Response.json({ unread: 0 }));
+    };
+    vi.stubGlobal('fetch', transport);
+    await renderTopbar('/home', true, client);
+    const dialog = document.querySelector('dialog')!;
+    dialog.showModal = () => {
+      dialog.open = true;
+    };
+    fireEvent.click(screen.getByRole('button', { name: 'Notifiche' }));
+    const card = await screen.findByText('Spostamento confermato');
+    if (mode === 'reconnect') onlineManager.setOnline(false);
+    fireEvent.click(card);
+    if (mode === 'reconnect') {
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expect(openings).toBe(1);
+      onlineManager.setOnline(true);
+      await client.resumePausedMutations();
+      expect(openings).toBe(1);
+      return;
     }
-    if (url.endsWith('/list'))
-      return Promise.resolve(
-        Response.json({
-          items: [],
-          offers: [],
-          more: null,
-          more_offers: null,
-          more_moves: null,
-          moves: [
-            {
-              ref,
-              starts: '2027-01-14T14:00:00Z',
-              ends: '2027-01-14T16:00:00Z',
-              zone: 'UTC',
-              opened: null,
-            },
-          ],
+    await waitFor(() => expect(signal?.aborted).toBe(false));
+    client.setQueryData(['auth', 'session'], {
+      authenticated: true,
+      account_ref: 'second',
+      auth_session_ref: 'session',
+    });
+    await waitFor(() => expect(dialog.isConnected).toBe(false));
+    expect(signal?.aborted).toBe(true);
+    resolve(Response.json({ unread: 17 }));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await waitFor(() =>
+      expect(
+        client.getQueriesData({
+          queryKey: ['notifications', 'personal', 'session'],
         }),
-      );
-    return Promise.resolve(Response.json({ unread: 0 }));
-  };
-  vi.stubGlobal('fetch', transport);
-  await renderTopbar('/home', true, client);
-  const dialog = document.querySelector('dialog')!;
-  dialog.showModal = () => {
-    dialog.open = true;
-  };
-  fireEvent.click(screen.getByRole('button', { name: 'Notifiche' }));
-  fireEvent.click(await screen.findByText('Spostamento confermato'));
-  await waitFor(() => expect(signal?.aborted).toBe(false));
-  client.setQueryData(['auth', 'session'], {
-    authenticated: true,
-    account_ref: 'second',
-    auth_session_ref: 'session',
-  });
-  await waitFor(() => expect(dialog.isConnected).toBe(false));
-  expect(signal?.aborted).toBe(true);
-  resolve(Response.json({ unread: 17 }));
-  await waitFor(() => expect(client.isMutating()).toBe(0));
-  await waitFor(() =>
-    expect(
-      client.getQueriesData({
-        queryKey: ['notifications', 'personal', 'session'],
-      }),
-    ).toEqual([]),
-  );
-  expect(screen.queryByText('Spostamento confermato')).toBeNull();
-});
+      ).toEqual([]),
+    );
+    expect(screen.queryByText('Spostamento confermato')).toBeNull();
+  },
+);

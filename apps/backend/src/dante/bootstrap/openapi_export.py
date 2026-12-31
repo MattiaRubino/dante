@@ -15,6 +15,7 @@ from dante.bootstrap.app import create_app
 from dante.platform.config.auth import AuthSettings, SmtpSecurity
 from dante.platform.config.database import DatabaseSettings
 from dante.platform.config.settings import Environment, Settings
+from dante.platform.http.problem import PRIVATE_AI_PREFIXES
 
 _EXPORT_PEPPER_KEY_ID = "openapi-password-v1"
 _EXPORT_OTP_KEY_ID = "openapi-signup-otp-v1"
@@ -241,11 +242,12 @@ def _add_response_header(
     headers[name] = _response_header(description)
 
 
-def _annotate_auth_response_headers(document: dict[str, Any]) -> None:
-    """Document response metadata enforced by the Auth request-context boundary."""
+def _annotate_private_response_headers(document: dict[str, Any]) -> None:
+    """Document response metadata enforced by the request-context boundary for Auth and AI."""
     paths = cast(dict[str, Any], document["paths"])
     for path, path_item_value in paths.items():
-        if not path.startswith("/api/v1/auth/"):
+        is_auth = path.startswith("/api/v1/auth/")
+        if not is_auth and not path.startswith(PRIVATE_AI_PREFIXES):
             continue
         path_item = cast(dict[str, Any], path_item_value)
         for method, operation_value in path_item.items():
@@ -262,10 +264,12 @@ def _annotate_auth_response_headers(document: dict[str, Any]) -> None:
                     "Server-authoritative non-secret request correlation identifier."
                 )
                 headers["Cache-Control"] = _response_header(
-                    "Auth responses are never cacheable by shared or browser caches.",
+                    "Auth responses are never cacheable by shared or browser caches."
+                    if is_auth
+                    else "Private responses must not be stored by browsers or shared caches.",
                     const="no-store",
                 )
-                if status == "429":
+                if is_auth and status == "429":
                     headers["Retry-After"] = _response_header(
                         "Minimum delay before another equivalent attempt is useful when supplied."
                     )
@@ -553,7 +557,7 @@ def _annotate_browser_security(document: dict[str, Any]) -> None:
 def _harden_contract(document: dict[str, Any]) -> dict[str, Any]:
     _normalize_problem_media_types(document)
     _require_discriminators(document)
-    _annotate_auth_response_headers(document)
+    _annotate_private_response_headers(document)
     _annotate_browser_security(document)
     _annotate_apple_form_post(document)
     return document

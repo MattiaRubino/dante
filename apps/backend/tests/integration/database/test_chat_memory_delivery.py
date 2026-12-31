@@ -16,10 +16,10 @@ from tests.integration.database.chat_delivery_support import (
     lose_response,
     replay_dialogue,
 )
-from tests.integration.database.watch_support import Scenario
+from tests.integration.database.watch_support import Scenario, owner_scene
 from tests.integration.database.watch_support import scene as scene
 
-from dante.auth.sessions import CSRF_HEADER_NAME
+from dante.auth.sessions import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from dante.modules.chat.contracts import ChatReceipt, ChatSend
 from dante.modules.intelligence.adapters.outbound.model import home
 from dante.modules.intelligence.adapters.outbound.model.chat import ChatRequest, ChatResponse
@@ -36,6 +36,61 @@ async def profile(client: httpx2.AsyncClient) -> MemoryPage:
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     return MemoryPage.model_validate(response.json())
+
+
+async def test_private_surfaces_reauthorize_after_logout_and_owner_change(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads = {
+        "chat/library": {},
+        "memory/list": {"scope": "personal"},
+        "memory/health/permission": {"purpose": "health_proposals"},
+        "notifications/list": {"section": "notifications"},
+        "notifications/badge": {},
+        "suggestions/preferences?topic=courses": {},
+        "suggestions/visit?topic=interests": {},
+    }
+
+    async def read_all(client: httpx2.AsyncClient, status: int, chat: UUID | None) -> None:
+        for path, body in reads.items():
+            reply = await client.post(path, json=body)
+            assert reply.status_code == status, path
+            assert reply.headers["cache-control"] == "no-store", path
+            assert reply.headers["x-request-id"], path
+            if chat is not None and path == "chat/library":
+                assert [item["id"] for item in reply.json()["items"]] == [str(chat)]
+            if status != 200:
+                assert reply.headers["content-type"].startswith("application/problem+json")
+                assert str(scene.chat) not in reply.text
+
+    async with clients(scene) as (first, second):
+        await read_all(first, 200, scene.chat)
+        invalid = await first.post("notifications/list", json={"section": "unknown"})
+        assert invalid.status_code == 422
+        assert invalid.headers["cache-control"] == "no-store"
+        previous = first.cookies[SESSION_COOKIE_NAME]
+        logout = await first.delete("auth/session")
+        assert logout.status_code == 204
+        assert logout.headers["cache-control"] == "no-store"
+        first.cookies.clear()
+        first.cookies.set(SESSION_COOKIE_NAME, previous)
+        await read_all(first, 401, None)
+        await read_all(second, 200, scene.chat)
+
+        async with owner_scene(scene.db, monkeypatch) as other, clients(other) as (new, _):
+            assert other.chat != scene.chat
+            # Reuse the original client, application and database pool.
+            first.cookies.clear()
+            first.cookies.set(SESSION_COOKIE_NAME, new.cookies[SESSION_COOKIE_NAME])
+            bootstrap = await first.get("auth/session")
+            assert bootstrap.status_code == 200
+            first.headers[CSRF_HEADER_NAME] = bootstrap.json()["csrf_token"]
+            await read_all(first, 200, other.chat)
+            foreign = await first.post("chat/library", json={"within": str(scene.chat)})
+            unknown = await first.post("chat/library", json={"within": str(uuid7())})
+            assert foreign.status_code == unknown.status_code == 200
+            assert foreign.json() == unknown.json() == {"items": [], "more": False}
+            assert foreign.headers["cache-control"] == "no-store"
 
 
 @pytest.mark.parametrize("language", ["it", "en"])

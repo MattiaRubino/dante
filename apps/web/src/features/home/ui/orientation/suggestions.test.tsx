@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -26,6 +30,8 @@ const cards = ['Concerto', 'Fotografia'].map((title) => ({
   deadline: '2099-01-01T10:00:00Z',
   windows: [],
 }));
+const dialogPrototype = HTMLDialogElement.prototype;
+const nativeDialog = Object.getOwnPropertyDescriptors(dialogPrototype);
 let reduced = false;
 let visible = cards;
 beforeEach(async () => {
@@ -55,6 +61,12 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
+  for (const key of ['showModal', 'close'] as const) {
+    if (nativeDialog[key])
+      Object.defineProperty(dialogPrototype, key, nativeDialog[key]);
+    else Reflect.deleteProperty(dialogPrototype, key);
+  }
   vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.removeItem('dante.suggestion-interval.' + session.account_ref);
@@ -104,3 +116,81 @@ it('keeps manual navigation with reduced motion or disabled rotation', async () 
   await advance(15000);
   expect(screen.getByText('Fotografia')).toBeTruthy();
 });
+
+it.each(['account_ref', 'auth_session_ref', 'reconnect'] as const)(
+  'prevents stale suggestion commands on %s',
+  async (field) => {
+    Object.defineProperties(dialogPrototype, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const page = (current: typeof session) => (
+      <QueryClientProvider client={client}>
+        <Suggestions session={current} />
+      </QueryClientProvider>
+    );
+    const mounted = render(page(session));
+    await advance(10);
+    fireEvent.click(screen.getByText('Concerto'));
+    await advance(10);
+    const dialog = screen.getByRole('dialog', {
+      name: 'Concerto',
+      hidden: true,
+    });
+    let release!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const fetcher = vi.mocked(fetch);
+    if (field === 'reconnect') {
+      onlineManager.setOnline(false);
+      fetcher.mockRejectedValueOnce(new TypeError('offline'));
+    } else fetcher.mockReturnValueOnce(pending);
+    const discard = Array.from(dialog.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Scarta',
+    );
+    if (!discard) throw new Error('Missing discard action');
+    fireEvent.click(discard);
+    await advance(1);
+    const sent = fetcher.mock.calls.find(
+      ([url]) =>
+        typeof url === 'string' && url.includes('/suggestions/respond'),
+    )?.[1];
+    expect(sent?.cache).toBe('no-store');
+    expect(sent?.signal?.aborted).toBe(false);
+    if (field === 'reconnect') {
+      expect(client.isMutating()).toBe(0);
+      onlineManager.setOnline(true);
+      await client.resumePausedMutations();
+      await advance(10);
+      expect(
+        fetcher.mock.calls.filter(
+          ([url]) =>
+            typeof url === 'string' && url.includes('/suggestions/respond'),
+        ),
+      ).toHaveLength(1);
+      return;
+    }
+    visible = cards.slice(1);
+    mounted.rerender(page({ ...session, [field]: crypto.randomUUID() }));
+    expect(sent?.signal?.aborted).toBe(true);
+    expect(screen.queryByText('Concerto')).toBeNull();
+    release(new Response(null, { status: 204 }));
+    await advance(10);
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(screen.queryByText('Concerto')).toBeNull();
+    expect(screen.getByText('Fotografia')).toBeTruthy();
+  },
+);

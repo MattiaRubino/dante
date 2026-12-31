@@ -12,6 +12,7 @@ import { i18n } from '../../../bootstrap/i18n';
 import { memoryApi } from '../../../platform/api/web-memory-remote';
 import { AccountSettingsDialog } from './account-settings';
 import { MemorySettings } from './memory-settings';
+import { SuggestionSettings } from './suggestion-settings';
 
 afterEach(() => {
   cleanup();
@@ -2186,5 +2187,72 @@ it.each([
     });
     if (series) expect(command).toHaveProperty('series', series);
     else expect(command).not.toHaveProperty('series');
+  },
+);
+
+it.each(['account_ref', 'auth_session_ref'] as const)(
+  'retires pending suggestion preferences on a change of %s',
+  async (field) => {
+    await i18n.changeLanguage('it');
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const first = {
+      account_ref: crypto.randomUUID(),
+      auth_session_ref: crypto.randomUUID(),
+      csrf_token: 'synthetic',
+    };
+    let release!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const fetcher = vi.fn<typeof fetch>(async (url) => {
+      if (typeof url === 'string' && url.includes('/suggestions/topic'))
+        return pending;
+      return Response.json({
+        available: ['discovery'],
+        origins: [],
+        version: null,
+        policy_ref: null,
+        cards: [],
+      });
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const saved = vi.fn();
+    const busy = vi.fn();
+    const view = (session: typeof first) => (
+      <QueryClientProvider client={client}>
+        <SuggestionSettings
+          key={session.account_ref + ':' + session.auth_session_ref}
+          session={session}
+          onBusy={busy}
+          onDirty={vi.fn()}
+          onSaved={saved}
+        />
+      </QueryClientProvider>
+    );
+    const mounted = render(view(first));
+    const option = await waitFor(() => {
+      const input = screen
+        .getAllByRole('checkbox')
+        .find((item) => item.closest('fieldset')?.querySelector('legend'));
+      if (!input) throw new Error('Missing suggestion topic');
+      return input;
+    });
+    fireEvent.click(option);
+    const sent = fetcher.mock.calls.find(
+      ([url]) => typeof url === 'string' && url.includes('/suggestions/topic'),
+    )?.[1];
+    expect(sent?.cache).toBe('no-store');
+    expect(sent?.signal?.aborted).toBe(false);
+    expect(busy.mock.calls).toEqual([[true]]);
+    mounted.rerender(view({ ...first, [field]: crypto.randomUUID() }));
+    expect(sent?.signal?.aborted).toBe(true);
+    await act(async () => {
+      release(new Response(null, { status: 204 }));
+      await pending;
+    });
+    expect(saved).not.toHaveBeenCalled();
+    expect(busy.mock.calls).toEqual([[true]]);
+    expect(invalidate).not.toHaveBeenCalled();
   },
 );

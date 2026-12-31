@@ -54,11 +54,12 @@ export function suggestionsApi(csrf: string) {
         (await fetchPage({ topic }, { signal }, transport)).data,
       );
     },
-    async change(action: SuggestionAction) {
+    async change(this: void, action: SuggestionAction, signal: AbortSignal) {
+      signal.throwIfAborted();
       if ('origins' in action) {
-        await suggestionTopicChange(action, {}, transport);
+        await suggestionTopicChange(action, { signal }, transport);
       } else {
-        await suggestionRespond(action, {}, transport);
+        await suggestionRespond(action, { signal }, transport);
       }
     },
   };

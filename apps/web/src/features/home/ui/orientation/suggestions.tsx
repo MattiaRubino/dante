@@ -11,6 +11,7 @@ import {
   type SuggestionAction,
   type SuggestionSession,
 } from '../../../../platform/api/web-suggestions-remote';
+import { useSuggestionLifetime } from '../../../../platform/api/use-suggestion-lifetime';
 import './suggestions.css';
 
 function useLabels() {
@@ -152,16 +153,26 @@ function Feed({
       ? 0
       : intervalSeconds(session.account_ref),
   );
+  const lifetime = useSuggestionLifetime(session);
   const command = useMutation({
-    mutationFn: (action: SuggestionAction) => api.change(action),
+    // Try once now. A reconnect may refresh the view, never replay a gesture.
+    networkMode: 'always',
+    mutationFn: ({
+      action,
+      signal,
+    }: {
+      action: SuggestionAction;
+      signal: AbortSignal;
+    }) => api.change(action, signal),
     retry: false,
     gcTime: 0,
-    onSuccess: async () => {
+    onSuccess: async (_, { signal }) => {
+      if (signal.aborted) return;
       setOpened(undefined);
       await client.invalidateQueries({ queryKey: key });
     },
-    onError: async (error) => {
-      if (error.message !== 'invalid')
+    onError: async (error, { signal }) => {
+      if (!signal.aborted && error.message !== 'invalid')
         await client.invalidateQueries({ queryKey: key });
     },
   });
@@ -211,15 +222,19 @@ function Feed({
     action: 'later' | 'dismiss' | 'off',
     local_until?: string,
   ) => {
+    const signal = lifetime();
+    if (signal.aborted) return;
+    const send = (payload: SuggestionAction) =>
+      command.mutate({ action: payload, signal });
     if (action === 'off')
-      command.mutate({
+      send({
         topic,
         version: page.version,
         policy_ref: page.policy_ref,
         origins: [],
       });
     else
-      command.mutate({
+      send({
         topic,
         ref: card.ref,
         version: card.version,
@@ -326,7 +341,11 @@ export function Suggestions({
               <span>{label}</span>
             </div>
             {session ? (
-              <Feed session={session} topic={topic} />
+              <Feed
+                key={session.account_ref + ':' + session.auth_session_ref}
+                session={session}
+                topic={topic}
+              />
             ) : (
               <p>{info ? l.emptyIdeas : l.emptyPlans}</p>
             )}

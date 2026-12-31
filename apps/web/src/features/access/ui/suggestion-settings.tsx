@@ -26,7 +26,10 @@ function Topic({
   onSaved,
 }: { topic: SuggestionSubject } & Props) {
   const l = useLabels();
-  const { query, change, refresh } = useSuggestionPreferences(session, topic);
+  const { query, change, refresh, lifetime } = useSuggestionPreferences(
+    session,
+    topic,
+  );
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const data = query.data;
@@ -36,7 +39,8 @@ function Topic({
     discovery: l.allowDiscovery,
   };
   async function toggle(origin: keyof typeof labels) {
-    if (!data || busy) return;
+    const signal = lifetime();
+    if (!data || busy || signal.aborted) return;
     setFailed(false);
     setBusy(true);
     onBusy(true);
@@ -44,19 +48,24 @@ function Topic({
       const origins = data.origins.includes(origin)
         ? data.origins.filter((o) => o !== origin)
         : [...data.origins, origin];
-      await change({
-        topic,
-        version: data.version,
-        policy_ref: data.policy_ref,
-        origins,
-      });
-      onSaved();
+      await change(
+        {
+          topic,
+          version: data.version,
+          policy_ref: data.policy_ref,
+          origins,
+        },
+        signal,
+      );
+      if (!signal.aborted) onSaved();
     } catch {
-      setFailed(true);
+      if (!signal.aborted) setFailed(true);
     } finally {
-      await refresh();
-      setBusy(false);
-      onBusy(false);
+      if (!signal.aborted) await refresh();
+      if (!signal.aborted) {
+        setBusy(false);
+        onBusy(false);
+      }
     }
   }
   return (

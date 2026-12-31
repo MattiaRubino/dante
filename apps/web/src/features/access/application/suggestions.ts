@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSuggestionLifetime } from '../../../platform/api/use-suggestion-lifetime';
 import {
-  type SuggestionAction,
   suggestionKey,
   suggestionsApi,
   type SuggestionSession,
@@ -20,6 +20,7 @@ export function useSuggestionPreferences(
 ) {
   const api = suggestionsApi(session.csrf_token);
   const key = suggestionKey(session, topic);
+  const lifetime = useSuggestionLifetime(session);
   const client = useQueryClient();
   const query = useQuery({
     queryKey: [...key, 'preferences'],
@@ -29,7 +30,8 @@ export function useSuggestionPreferences(
   });
   return {
     query,
-    change: (action: SuggestionAction) => api.change(action),
+    lifetime,
+    change: api.change,
     refresh: () => client.invalidateQueries({ queryKey: key }),
   };
 }

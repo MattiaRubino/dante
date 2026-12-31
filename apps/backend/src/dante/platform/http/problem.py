@@ -19,7 +19,13 @@ from dante.platform.observability.logging import log_event
 from dante.platform.observability.runtime import mark_current_span_error
 
 _LOGGER = logging.getLogger(__name__)
-_PRIVATE_NO_STORE_PREFIXES = ("/api/v1/auth/", "/api/v1/temporal/", "/api/v1/chat/")
+PRIVATE_AI_PREFIXES = (
+    "/api/v1/chat/",
+    "/api/v1/memory/",
+    "/api/v1/notifications/",
+    "/api/v1/suggestions/",
+)
+_PRIVATE_NO_STORE_PREFIXES = ("/api/v1/auth/", "/api/v1/temporal/", *PRIVATE_AI_PREFIXES)
 
 
 class ProblemFieldError(BaseModel):
@@ -156,12 +162,17 @@ class RequestContextMiddleware:
 
         request_id = ensure_request_id(scope)
         path = str(scope.get("path", ""))
+        private = path.startswith(_PRIVATE_NO_STORE_PREFIXES)
+        root = str(scope.get("root_path", "")).rstrip("/")
+        if not private and root and path.startswith(root):
+            # ASGI servers may include the mount point in path.
+            private = path.startswith(_PRIVATE_NO_STORE_PREFIXES, len(root))
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 headers["X-Request-ID"] = request_id
-                if path.startswith(_PRIVATE_NO_STORE_PREFIXES):
+                if private:
                     headers["Cache-Control"] = "no-store"
             await send(message)
 
