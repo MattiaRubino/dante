@@ -6,13 +6,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol
 from uuid import UUID, uuid7
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import or_, select, true, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
 from dante.modules.intelligence.application import mandate as auth
 from dante.modules.intelligence.application.capacity import Admission, Demand, Schedule
+from dante.platform.database.mappings.capacity import ExecutionSlotRow as Slot
 from dante.platform.database.mappings.watches import (
     PrivateWatchRow as Watch,
 )
@@ -194,6 +195,18 @@ async def _claim(
             .correlate(Check)
             .exists()
         )
+        # A retained execution cannot be reclaimed by lease expiry alone.
+        # Exclude it before LIMIT, but keep it in the predecessor check above.
+        # The pool lock still serializes the final admission against races.
+        boundary = capacity.configured(authority)
+        unoccupied = (
+            ~select(Slot.attempt)
+            .where(Slot.scope == boundary.scope, Slot.attempt == Check.check_ref)
+            .correlate(Check)
+            .exists()
+            if boundary is not None
+            else true()
+        )
         pair = (
             await db.execute(
                 select(Watch, Check)
@@ -211,6 +224,7 @@ async def _claim(
                     Watch.state == "ACTIVE",
                     Watch.deadline > at,
                     pending.is_(False),
+                    unoccupied,
                     or_(
                         (Check.state == "DUE") & (Check.due_at <= at),
                         (Check.state == "HELD") & (Check.lease_until <= at),
@@ -235,7 +249,8 @@ async def _claim(
             return None
         until = min(w.deadline, epoch.ends_at, f.valid_until, at + lease)
         permit = None
-        boundary = capacity.configured(authority)
+        if capacity.configured(authority) != boundary:
+            raise WorkError("unknown_capacity_policy")
         if boundary is not None:
             demand = Demand(
                 c.check_ref,

@@ -1,11 +1,15 @@
 """Named recovery points and exact, permission-checked material dependencies."""
 
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from functools import partial
 from itertools import product
 from uuid import uuid7
+from zoneinfo import ZoneInfo
 
 import pytest
 
+from dante.platform.recovery.incident import Elapsed, Timeline, measure
 from dante.platform.recovery.restore_manifest import (
     Backup,
     Build,
@@ -153,3 +157,118 @@ def test_exact_material_or_key_loss_quarantines_all_and_only_dependent_branches(
         assess(replace(request, requirements=(*requirements, requirements[0])), archive, actual)
     assert assess(request, archive, None).blocked == items
     assert assess(request, replace(archive, segments=frozenset()), actual).blocked == items
+
+
+def test_recovery_elapsed_uses_both_impact_bounds_and_distinct_milestones() -> None:
+    rome = ZoneInfo("Europe/Rome")
+    first = datetime(2026, 10, 25, 2, 20, tzinfo=rome)
+    second = first.replace(fold=1)
+    at = second.astimezone(UTC)
+    minute = timedelta(minutes=1)
+    target = Point(Backup(uuid7(), 1, 1, 1, 1 << 20), "covered", 2)
+    event = Timeline(target, uuid7(), first, second, at, database_ready=at + minute)
+    assert event.elapsed("database_ready") == Elapsed(minute, 61 * minute)
+    assert event.elapsed("first_read") is None
+    with pytest.raises(ValueError, match="unverified_read"):
+        replace(event, first_read=at + 2 * minute)
+    with pytest.raises(ValueError, match="unverified_write"):
+        replace(event, first_write=at + 3 * minute)
+    with pytest.raises(ValueError, match="unverified_recovery"):
+        replace(event, outputs_open=at + 4 * minute)
+    with pytest.raises(ValueError, match="invalid_impact_interval"):
+        replace(event, earliest_impact=second, latest_impact=first)
+    with pytest.raises(ValueError, match="invalid_recovery_order"):
+        replace(event, contained=first)
+    with pytest.raises(ValueError, match="invalid_incident_time"):
+        replace(event, detected=at.replace(tzinfo=None))
+    ready = replace(event, contained=at + 3 * minute, first_read=at + 4 * minute)
+    assert ready.elapsed("first_read") == Elapsed(4 * minute, 64 * minute)
+    assert ready.elapsed("outputs_open") is None
+    with pytest.raises(ValueError, match="unverified_write"):
+        replace(ready, first_write=at + 3 * minute)
+    with pytest.raises(ValueError, match="unverified_recovery"):
+        replace(ready, reconciled=at + 3 * minute)
+    recovered = replace(
+        ready, first_write=at + 6 * minute, outputs_open=at + 9 * minute, reconciled=at + 7 * minute
+    )
+    assert recovered.elapsed("outputs_open") == Elapsed(9 * minute, 69 * minute)
+    assert recovered.elapsed("reconciled") == Elapsed(7 * minute, 67 * minute)
+
+
+def test_recovery_gap_requires_all_sources_and_never_counts_operations_from_wal() -> None:
+    base = Backup(uuid7(), 1, 1, 1, 1 << 20)
+    target = Point(base, "canonical", 2501)
+    request = Manifest(target, BUILD, ())
+    archive = Inventory(base, True, frozenset({base.filename(0)}))
+    observed = Replay(target, BUILD, frozenset(), frozenset())
+    matched = assess(request, archive, observed)
+    at = datetime(2027, 1, 3, 0, tzinfo=UTC)
+    minute = timedelta(minutes=1)
+    timeline = Timeline(target, uuid7(), at - minute, at, at, at, at, at)
+    a, b, lost, unknown = uuid7(), uuid7(), uuid7(), uuid7()
+    sources = frozenset((a, b))
+    for present_a, present_b, complete, unresolved in product((False, True), repeat=4):
+        cuts = {}
+        if present_a:
+            cuts[a] = at - 8 * minute
+        if present_b:
+            cuts[b] = at - 11 * minute
+        open_items = frozenset({unknown}) if unresolved else frozenset()
+
+        report = partial(
+            measure,
+            matched,
+            sources=sources,
+            last_intact=cuts,
+            lost=frozenset({lost}),
+            unresolved=open_items,
+            inventory_complete=complete,
+        )
+
+        result = report(timeline)
+        assert result.missing_sources == sources.difference(cuts)
+        assert result.worst_gap == (11 * minute if present_a and present_b else None)
+        assert (result.lost_count, result.unresolved_count) == (1, int(unresolved))
+        assert result.inventory_complete is complete
+        finished = replace(timeline, reconciled=at + minute)
+        if complete and not unresolved and present_a and present_b:
+            assert report(finished).timeline.reconciled == at + minute
+        else:
+            with pytest.raises(ValueError, match="incomplete_reconciliation"):
+                report(finished)
+    uncovered = assess(request, replace(archive, segments=frozenset()), observed)
+    assert uncovered.uncovered_bytes == 2500
+    for invalid, reason in (
+        (uncovered, "unverified_database"),
+        (replace(matched, target=replace(target, name="elsewhere")), "wrong_recovery_point"),
+    ):
+        with pytest.raises(ValueError, match=reason):
+            measure(
+                invalid,
+                timeline,
+                sources=sources,
+                last_intact={},
+                lost=frozenset(),
+                unresolved=frozenset(),
+                inventory_complete=False,
+            )
+    with pytest.raises(ValueError, match="invalid_operation_inventory"):
+        measure(
+            matched,
+            timeline,
+            sources=sources,
+            last_intact={},
+            lost=frozenset({lost}),
+            unresolved=frozenset({lost}),
+            inventory_complete=True,
+        )
+    with pytest.raises(ValueError, match="invalid_recovery_sources"):
+        measure(
+            matched,
+            timeline,
+            sources=sources,
+            last_intact={uuid7(): at},
+            lost=frozenset(),
+            unresolved=frozenset(),
+            inventory_complete=True,
+        )

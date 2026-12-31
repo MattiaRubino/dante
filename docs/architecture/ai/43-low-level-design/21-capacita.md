@@ -58,6 +58,8 @@ Per il [profilo temporale di H14](14-contatto.md#c14-04) verificare lo scarto fr
 
 Scadenze persistite come istanti autorevoli con semantica civile di origine. Tempo trascorso nel processo con orologio monotono. Dopo una ripresa ricalcolare il residuo da scadenza e fonte temporale affidabile. In caso di deriva incompatibile con il margine, sospendere le promesse temporali interessate.
 
+**Applicazione al monitoraggio ripreso.** Il [controllo di autorità](../../../../apps/backend/src/dante/modules/watches/authority.py) fornisce al [lettore protetto](../../../../apps/backend/src/dante/modules/watches/resumption.py) il tempo PostgreSQL già acquisito. Il passaggio attraverso il servizio Home conserva lo stesso controllo. A ogni verifica nella transazione confrontare quel tempo con una lettura locale aggiornata della protezione, indipendentemente dallo scarto dichiarato. Misurare in UTC e accettare l’uguaglianza al margine. Un arretramento di uno dei due orologi, anche entro il margine, o una differenza oltre limite chiude il lettore fino a un nuovo esame. Verificare anche la scadenza della protezione rispetto al più avanzato dei due istanti. La [prova su copia fisica](../../../workstreams/44-implementation-plan/registro.md#tempo-ripristinato) riguarda il veto temporale sul termine originale. Nessuna autorizzazione di riapertura proviene da tale confronto.
+
 <a id="c21-04"></a>
 
 ## C21-04 · Ammissione distribuita e assegnazione equa
@@ -80,6 +82,8 @@ Per anticipare promesse periodiche usare un calendario di capacità per classe e
 La [presa](../../../../apps/backend/src/dante/modules/watches/worker.py) blocca prima il lavoro e poi il limite. Se quest’ultimo è occupato, cede il ciclo senza cambiare la generazione del lavoro. Il [coordinatore](../../../../apps/backend/src/dante/modules/watches/capacity.py) aggrega le sole occupazioni del gruppo, comprese quelle scadute. Il contatore di serializzazione avanza sia alla presa sia alla restituzione. Il tempo speso per acquisire e confermare la presa consuma il residuo. Prima di accettare il risultato verificare di nuovo revisione, identità del permesso, titolare, esecutore, lavoro e termine esclusivo. Una presa coordinata non si rinnova separatamente dal permesso.
 
 La conclusione verificata della lettura permette la restituzione anche dopo lo stop. Un’interruzione senza riscontro mantiene l’occupazione. Per restituirla dopo una perdita del processo occorre provare la cessazione o il contenimento di quella esecuzione. La [prova su processi indipendenti](../../../workstreams/44-implementation-plan/registro.md#capacita-condivisa) copre gli ingressi immediati e uno stop con connessione riservata. La rotazione a credito, le prenotazioni future e la qualifica del dimensionamento restano separate.
+
+**Scelta tra più controlli.** Nella [presa coordinata](../../../../apps/backend/src/dante/modules/watches/worker.py) un tentativo con posto fisico ancora occupato nel gruppo resta predecessore per il suo incarico. Escluderlo prima di selezionare il primo candidato, lasciando concorrere gli altri incarichi in ordine di scadenza. La chiave è la coppia gruppo e tentativo, anche dopo la scadenza logica. La lettura non libera posti né sostituisce la prenotazione serializzata. Se cambia il gruppo durante la selezione, interrompere la presa.
 
 <a id="c21-05"></a>
 

@@ -12,7 +12,7 @@ from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.intelligence.application.capacity import Admission, Demand, Schedule
 from dante.modules.watches import capacity
-from dante.modules.watches.authority import Fence, Owner, Profile, WorkError
+from dante.modules.watches.authority import Fence, Owner, Policy, Profile, WorkError
 from dante.modules.watches.capacity import Boundary, Permit
 from dante.modules.watches.commands import Control
 from dante.modules.watches.recovery import Continuity
@@ -75,12 +75,12 @@ class Host:
         return await self.source.verify(db, claim, observation)
 
 
-def provision(s: Scenario) -> Host:
+def provision(s: Scenario, *, slots: int = 1) -> Host:
     boundary = Boundary(uuid7(), 1)
     with s.admin() as conn:
         conn.execute(
-            "INSERT INTO dante.execution_pool VALUES (%s,1,0,3,1,1,1,1,10,10,1)",
-            (boundary.scope,),
+            "INSERT INTO dante.execution_pool VALUES (%s,1,0,%s,1,1,%s,%s,10,10,1)",
+            (boundary.scope, slots + 2, slots, slots),
         )
     head = Protection(
         Continuity(s.fence, True, True, True, True, False),
@@ -372,3 +372,185 @@ async def test_old_host_sample_cannot_assert_zero_drift(scene: Scenario) -> None
                 database_ready=BASE,
                 margin=MARGIN,
             )
+
+
+@pytest.mark.parametrize("stage", ["claim", "verification", "runtime"])
+async def test_frozen_protection_sample_cannot_authorize_later_database_work(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    from dante.modules.watches.runtime import WatchRuntime
+    from dante.modules.watches.worker import Worker
+
+    s = scene
+    await s.submit(await s.envelope())
+    host = provision(s)
+    s.at += 15 * MIN
+    frozen = host.read()
+    monkeypatch.setattr(host, "read", lambda: frozen)
+    report = await host.restart()
+    worker = report.worker
+    if stage == "runtime":
+        assert isinstance(worker.authority, Policy)
+        runtime = WatchRuntime(worker.authority, (s.fence,), execution_boundary=host.boundary)
+        worker = await Worker.start(s.factory, runtime, s.fence)
+    if stage == "verification":
+        verify = host.verify
+
+        async def stall(db: AsyncSession, claim: Claim, observation: Observation) -> bool:
+            result = await verify(db, claim, observation)
+            s.at += MARGIN + timedelta.resolution
+            return result
+
+        monkeypatch.setattr(host, "verify", stall)
+    else:
+        s.at += MARGIN + timedelta.resolution
+    with pytest.raises(WorkError, match="invalid_recovery_clock"):
+        await worker.run_once(MIN, host)
+    assert host.observations == int(stage == "verification")
+    assert worker.authority.current(s.fence.owner, s.fence.epoch) is None
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(PrivateWatchRow.deadline)) == SPEC.deadline
+        assert await db.scalar(select(WatchCheckRow.generation)) == int(stage == "verification")
+        assert await db.scalar(select(WatchPublicationRow.card_ref)) is None
+        assert await db.scalar(select(ExecutionSlotRow.permit)) is None
+
+
+async def test_database_regression_within_margin_requires_new_assessment(scene: Scenario) -> None:
+    s = scene
+    await s.submit(await s.envelope())
+    host = provision(s)
+    s.at += 15 * MIN
+    sample = host.read()
+    report = await resume(
+        s.factory,
+        host,
+        host.boundary,
+        host.head,
+        lambda: sample,
+        database_ready=BASE,
+        margin=MARGIN,
+    )
+    s.at -= timedelta.resolution
+    with pytest.raises(WorkError, match="invalid_recovery_clock"):
+        await report.worker.run_once(MIN, host)
+    s.at += timedelta.resolution
+    assert report.worker.authority.current(s.fence.owner, s.fence.epoch) is None
+    assert host.observations == 0
+    assert await (await host.restart()).worker.run_once(MIN, host) == "PUBLISHED"
+
+
+@pytest.mark.parametrize("slots", [1, 2])
+async def test_unconfirmed_execution_cannot_hide_independent_due_work(
+    scene: Scenario, slots: int
+) -> None:
+    from dante.modules.watches.worker import claim
+
+    s = scene
+    early = replace(SPEC, deadline=SPEC.deadline - 15 * MIN)
+    first = await s.submit(await s.envelope(early), early)
+    s.origin = replace(s.origin, clause=uuid7())
+    second = await s.submit(await s.envelope())
+    host = provision(s, slots=slots)
+    s.at += 15 * MIN
+    worker = (await host.restart()).worker
+    lost = await claim(s.factory, worker.authority, s.fence, worker.identity, MIN)
+    assert lost is not None
+    assert lost.watch == first.watch
+    assert lost.permit is not None
+    s.at = lost.until
+    report = await host.restart()
+    assert await report.worker.run_once(MIN, host) == ("PUBLISHED" if slots == 2 else None)
+    async with s.factory.begin() as db:
+        assert (await db.scalars(select(ExecutionSlotRow.permit))).all() == [lost.permit.identity]
+        assert (await db.scalars(select(WatchPublicationRow.watch_ref))).all() == (
+            [second.watch] if slots == 2 else []
+        )
+        assert (
+            await db.scalar(
+                select(WatchCheckRow.generation).where(WatchCheckRow.check_ref == lost.check)
+            )
+            == 1
+        )
+        assert await capacity.release(db, lost.permit, confirmed=True)
+    assert (report.due, report.retained, report.expired) == (1, 1, 0)
+    assert report.drain(ordinary_per_minute=2, arrivals_per_minute=0) is None
+    after = await host.restart()
+    assert (after.due, after.retained) == (3 - slots, 0)
+    assert await after.worker.run_once(MIN, host) == "PUBLISHED"
+    async with s.factory.begin() as db:
+        assert (
+            await db.scalar(
+                select(WatchCheckRow.generation).where(WatchCheckRow.check_ref == lost.check)
+            )
+            == 2
+        )
+        assert await db.scalar(select(ExecutionSlotRow.permit)) is None
+
+
+async def test_retained_prefix_does_not_add_round_trips_or_hide_another_pool(
+    scene: Scenario,
+) -> None:
+    from typing import Any
+
+    from sqlalchemy import event
+
+    from dante.modules.watches.worker import claim
+
+    s = scene
+    width = 16
+    host = provision(s, slots=width + 1)
+    other = provision(s)
+    for i in range(width + 1):
+        s.origin = replace(s.origin, clause=uuid7())
+        mandate = replace(SPEC, deadline=SPEC.deadline - (width - i) * MIN)
+        await s.submit(await s.envelope(mandate), mandate)
+    s.at += 15 * MIN
+    worker = (await host.restart()).worker
+    engine = s.factory.kw["bind"].sync_engine
+    calls = 0
+
+    def observe(*args: Any) -> None:
+        nonlocal calls
+        calls += 1
+
+    # Compare identical claim paths with a growing prefix of expired leases.
+    # An unconfirmed physical permit remains charged in its own pool.
+    seen = set()
+    counts = []
+    event.listen(engine, "before_cursor_execute", observe)
+    try:
+        for _ in range(width):
+            calls = 0
+            held = await claim(s.factory, worker.authority, s.fence, worker.identity, MIN)
+            assert held is not None
+            assert held.check not in seen
+            seen.add(held.check)
+            counts.append(calls)
+            s.at = held.until
+    finally:
+        event.remove(engine, "before_cursor_execute", observe)
+    assert counts[0] > 0
+    assert len(set(counts)) == 1
+    async with s.factory.begin() as db:
+        last = (
+            await db.scalars(select(WatchCheckRow.check_ref).where(WatchCheckRow.state == "DUE"))
+        ).one()
+        demand = Demand(
+            last, s.fence.owner.account, Schedule(SPEC.deadline, MIN, MIN, MARGIN), 0, 0, 0
+        )
+        foreign = await capacity.reserve(db, other.boundary, demand, uuid7(), s.at + MIN)
+        assert isinstance(foreign, Permit)
+    report = await host.restart()
+    assert (report.due, report.retained) == (1, width)
+    candidate = await claim(s.factory, worker.authority, s.fence, worker.identity, MIN)
+    assert candidate is not None
+    assert candidate.check == last
+    async with s.factory.begin() as db:
+        assert await capacity.current(db, foreign)
+        assert set(
+            await db.scalars(
+                select(ExecutionSlotRow.attempt).where(
+                    ExecutionSlotRow.scope == host.boundary.scope
+                )
+            )
+        ) == seen | {last}

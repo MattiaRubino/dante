@@ -102,7 +102,11 @@ async def scene(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -> Asyn
 
 @asynccontextmanager
 async def owner_scene(
-    database: Any, monkeypatch: pytest.MonkeyPatch, *, historical_turn: bool = False
+    database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    historical_turn: bool = False,
+    watch_start: datetime = BASE,
 ) -> AsyncIterator[Scenario]:
     """Allow a real owner to commit work at an explicit pre-upgrade revision."""
     runtime = create_database_runtime(database.runtime_settings())
@@ -136,11 +140,11 @@ async def owner_scene(
             principal=actor, device_zone_id="Europe/Rome"
         )
         owner = Owner(actor.account_ref, ctx.self_person_ref)
-        fence = Fence(owner, uuid7(), 1, 1, BASE + 300 * MIN)
+        fence = Fence(owner, uuid7(), 1, 1, watch_start + 300 * MIN)
         with psycopg.connect(**credentials) as conn:
             conn.execute(
                 """INSERT INTO dante.watch_epoch VALUES (%s,%s,1,%s,1,'OPEN',%s,%s,1,1)""",
-                (*owner.key, fence.history, BASE - MIN, BASE + 240 * MIN),
+                (*owner.key, fence.history, watch_start - MIN, watch_start + 240 * MIN),
             )
         q = ChatSend(id=uuid4(), request=uuid4(), question="Agenda 2027-03-07")
         if historical_turn:
@@ -172,7 +176,9 @@ async def owner_scene(
                 assert job is None
                 assert receipt.turn
                 turn = receipt.turn
-        sc = Scenario(database, factory, ctx, fence, Origin(turn, q.request, uuid7()), q.id)
+        sc = Scenario(
+            database, factory, ctx, fence, Origin(turn, q.request, uuid7()), q.id, at=watch_start
+        )
         monkeypatch.setattr(authority, "now", sc.clock)
         yield sc
     finally:

@@ -6,20 +6,30 @@ import re
 import subprocess
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy import select
-from tests.integration.database.watch_support import Scenario, materialize_routine
-from tests.integration.database.watch_support import scene as scene
+from tests.integration.database.watch_support import (
+    MIN,
+    SPEC,
+    Scenario,
+    materialize_routine,
+    owner_scene,
+)
 
 from dante.modules.chat import move_receipt
 from dante.modules.chat.contracts import ChatChange, ChatSend
 from dante.modules.chat.history import change
 from dante.modules.chat.restore import RetiredChat, withdrawal_check
 from dante.modules.chat.service import admit
+from dante.modules.intelligence.application.capacity import Schedule
+from dante.modules.watches.authority import WorkError
+from dante.modules.watches.resumption import check_clocks
 from dante.platform.database.mappings.chat import ChatConversationRow
 from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow
+from dante.platform.recovery.incident import Timeline, measure
 from dante.platform.recovery.restore_manifest import (
     Backup,
     Build,
@@ -134,6 +144,12 @@ SELECT json_build_object(
     'schema', (SELECT version_num FROM dante.alembic_version),
     'extensions', (SELECT json_object_agg(extname,extversion) FROM pg_extension),
     'withdrawn', (WITHDRAWAL_QUERY),
+    'clock', clock_timestamp(),
+    'watches', (SELECT json_agg(json_build_array(
+       w.watch_ref,w.deadline,c.due_at,c.state,c.generation
+    )) FROM dante.private_watch w JOIN dante.watch_check c
+       USING (account_ref,self_person_ref,watch_ref,revision) WHERE w.state='ACTIVE'),
+    'alerts', (SELECT count(*) FROM dante.watch_publication),
     'habits', (SELECT json_agg(json_build_array(entry_ref,revision,minute)) FROM dante.memory_habit),
     'origins', (SELECT count(*) FROM dante.memory_habit_origin),
     'receipts', (SELECT json_agg(json_build_array(
@@ -153,8 +169,21 @@ def _point(s: Scenario, name: str) -> int:
         return lsn(end[0])
 
 
-async def test_named_replay_requires_contiguous_wal_and_preserves_delivery(scene: Scenario) -> None:
-    s = scene
+async def test_named_replay_requires_contiguous_wal_and_preserves_delivery(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Place the first check before the copy, with an absolute deadline well
+    # beyond the entire rehearsal. Use the restored server's own clock below.
+    start = datetime.now(UTC) - 16 * MIN
+    async with owner_scene(migrated_database, monkeypatch, watch_start=start) as s:
+        await _replay(s)
+
+
+async def _replay(s: Scenario) -> None:
+    mandate = replace(
+        SPEC, starts=s.at + 180 * MIN, ends=s.at + 360 * MIN, deadline=s.at + 120 * MIN
+    )
+    watch = await s.submit(await s.envelope(mandate), mandate)
     container = s.db.cluster.container_name
     day = datetime.now(UTC).date() + timedelta(days=12)
     await materialize_routine(s, day, "Laboratorio", s.ctx.effective_zone_id)
@@ -273,6 +302,11 @@ async def test_named_replay_requires_contiguous_wal_and_preserves_delivery(scene
         request = Manifest(target, build, ())
         check = assess(request, archive, None)
         assert not check.database_matched
+        # The rehearsal starts on the source clock. No live incident is inferred.
+        with s.admin() as db:
+            started = db.execute("SELECT clock_timestamp()").fetchone()
+            assert started
+        event = Timeline(target, watch.watch, started[0], started[0], started[0])
         # Run the deliberately impossible target only in this negative rehearsal.
         output = await asyncio.to_thread(
             _inside, container, script, root, s.db.name, target.name, str(base.timeline), folder
@@ -295,10 +329,44 @@ async def test_named_replay_requires_contiguous_wal_and_preserves_delivery(scene
             build.application,
         )
         replay = Replay(replace(target, end=lsn(data["end"])), observed, frozenset(), frozenset())
-        assert assess(request, archive, replay).database_matched
+        matched = assess(request, archive, replay)
+        assert matched.database_matched
         card = str(publication.card) if state == "PUBLISHED" else None
         assert data["habits"] == [[str(habit[0]), str(habit[1]), habit[2]]]
         assert data["withdrawn"] is (target == final)
+        # Rehearse only the timing veto. No worker, authority or publication
+        # on the promoted copy. Inject skew without changing any system clock.
+        ((ref, deadline, due, status, generation),) = data["watches"]
+        assert (ref, status, generation, data["alerts"]) == (str(watch.watch), "DUE", 0, 0)
+        observed_at = datetime.fromisoformat(data["clock"])
+        report = measure(
+            matched,
+            replace(event, database_ready=observed_at),
+            sources=frozenset({base.ref}),
+            last_intact={},
+            lost=frozenset(),
+            unresolved=frozenset(),
+            inventory_complete=False,
+        )
+        timing = report.timeline.elapsed("database_ready")
+        assert timing is not None
+        assert timing.maximum == observed_at - started[0]
+        assert report.timeline.elapsed("first_read") is None
+        assert report.timeline.elapsed("outputs_open") is None
+        assert report.worst_gap is None
+        assert datetime.fromisoformat(due) == s.at + 15 * MIN <= observed_at
+        assert datetime.fromisoformat(deadline) == mandate.deadline
+        margin = timedelta(seconds=2)
+        schedule = Schedule(datetime.fromisoformat(deadline), MIN, MIN, margin)
+        for direction in (-1, 1):
+            aligned = check_clocks(observed_at, observed_at + direction * margin, margin)
+            assert schedule.useful(aligned)
+            assert schedule.slack(aligned) == mandate.deadline - observed_at - 2 * MIN - margin
+            with pytest.raises(WorkError, match="invalid_recovery_clock"):
+                check_clocks(
+                    observed_at, observed_at + direction * (margin + timedelta.resolution), margin
+                )
+        assert not schedule.useful(mandate.deadline)
         if target == final:
             assert data["origins"] == 0
             assert data["receipts"] == [

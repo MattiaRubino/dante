@@ -86,6 +86,14 @@ class Sample:
     drift: timedelta | None
 
 
+def check_clocks(database_at: datetime, host_at: datetime, margin: timedelta) -> datetime:
+    """Compare actual instants, independently of the drift reported by the host."""
+    at = _instant(database_at)
+    if not isinstance(margin, timedelta) or abs(at - _instant(host_at)) > margin:
+        raise WorkError("invalid_recovery_clock")
+    return at
+
+
 @dataclass(slots=True)
 class _Guarded:
     host: Policy
@@ -94,6 +102,7 @@ class _Guarded:
     read: Callable[[], Sample | None]
     margin: timedelta
     _last: datetime = field(init=False, default=datetime.min.replace(tzinfo=UTC))
+    _last_database: datetime | None = field(init=False, default=None)
     _closed: bool = field(init=False, default=False)
 
     def verify(self) -> datetime:
@@ -135,6 +144,24 @@ class _Guarded:
             return None
         return grant
 
+    def current_at(self, owner: Owner, epoch: int, database_at: datetime) -> Fence | None:
+        grant = self.current(owner, epoch)
+        if grant is None:
+            return None
+        # The synchronous call above obtained exactly one fresh host sample.
+        # Neither clock may move backwards, even inside the allowed skew.
+        try:
+            at = check_clocks(database_at, self._last, self.margin)
+            if self._last_database is not None and at < self._last_database:
+                raise WorkError("invalid_recovery_clock")
+            if at > self._last:
+                self.approved.verify(at)
+            self._last_database = at
+        except WorkError:
+            self._closed = True
+            raise
+        return grant
+
     def profile(self, fence: Fence, watch: UUID | None) -> Profile:
         if self.current(fence.owner, fence.epoch) != fence:
             raise WorkError("unproven_history")
@@ -150,6 +177,7 @@ class Restart:
     worker_ready: datetime
     due: int
     expired: int
+    retained: int
 
     @asynccontextmanager
     async def running(
@@ -172,22 +200,29 @@ class Restart:
 
     def drain(self, *, ordinary_per_minute: int, arrivals_per_minute: int) -> int | None:
         """Homogeneous checks only, after reserving control and recovery resources."""
-        return drain_minutes(self.due, ordinary_per_minute, arrivals_per_minute)
+        estimate = drain_minutes(self.due, ordinary_per_minute, arrivals_per_minute)
+        # No finite completion bound for the whole queue without containment.
+        return None if self.retained else estimate
 
 
 # One next actionable check per active mandate, not all its future grid points.
 # A held physical permit survives lease expiry. Readiness is an estimate only.
 _BACKLOG = text("""
     SELECT count(*) FILTER (WHERE w.deadline <= :at),
-           count(*) FILTER (WHERE w.deadline > :at AND (
-               SELECT c.due_at <= :at AND (c.state = 'DUE' OR c.lease_until <= :at)
-               FROM dante.watch_check c
-               WHERE (c.account_ref,c.self_person_ref,c.watch_ref,c.revision) =
-                     (w.account_ref,w.self_person_ref,w.watch_ref,w.revision)
-                 AND c.state IN ('DUE','HELD')
-               ORDER BY c.slot LIMIT 1
-           ))
+           count(*) FILTER (WHERE first_check.check_ref IS NOT NULL AND slot.attempt IS NULL),
+           count(*) FILTER (WHERE slot.attempt IS NOT NULL)
     FROM dante.private_watch w
+    LEFT JOIN LATERAL (
+        SELECT c.check_ref,c.due_at,c.state,c.lease_until
+        FROM dante.watch_check c
+        WHERE (c.account_ref,c.self_person_ref,c.watch_ref,c.revision) =
+              (w.account_ref,w.self_person_ref,w.watch_ref,w.revision)
+          AND c.state IN ('DUE','HELD')
+        ORDER BY c.slot LIMIT 1
+    ) first_check ON w.deadline > :at AND first_check.due_at <= :at
+                     AND (first_check.state='DUE' OR first_check.lease_until <= :at)
+    LEFT JOIN dante.execution_slot slot
+        ON slot.scope=:scope AND slot.attempt=first_check.check_ref
     WHERE w.account_ref=:account AND w.self_person_ref=:person
       AND w.epoch=:epoch AND w.state='ACTIVE'
 """)
@@ -217,20 +252,17 @@ async def resume(
         epoch = await guard(db, grant)
         await lock_owner(db, grant.owner)
         at = await authorized(db, policy, grant, epoch)
-        if abs(at - policy.verify()) > margin:
-            raise WorkError("invalid_recovery_clock")
-        expired, due = (
+        expired, due, retained = (
             await db.execute(
                 _BACKLOG,
                 {
                     "account": grant.owner.account,
                     "person": grant.owner.person,
                     "epoch": grant.epoch,
+                    "scope": boundary.scope,
                     "at": at,
                 },
             )
         ).one()
-        at = await authorized(db, policy, grant, epoch)
-        if abs(at - policy.verify()) > margin:
-            raise WorkError("invalid_recovery_clock")
-    return Restart(worker, ready, policy.verify(), due, expired)
+        await authorized(db, policy, grant, epoch)
+    return Restart(worker, ready, policy.verify(), due, expired, retained)

@@ -5,13 +5,13 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from .authority import Fence, Owner, WorkError
+from .authority import Fence, Owner, WorkError, current_at
 from .availability import Calendar, Policy, Profile
 from .capacity import Boundary
 from .queue import PublicationBus
@@ -89,6 +89,9 @@ class WatchRuntime:
 
     def current(self, owner: Owner, epoch: int) -> Fence | None:
         return self.policy.current(owner, epoch)
+
+    def current_at(self, owner: Owner, epoch: int, database_at: datetime) -> Fence | None:
+        return current_at(self.policy, owner, epoch, database_at)
 
     def profile(self, fence: Fence, watch: UUID | None) -> Profile:
         original = self.policy.profile(fence, watch)

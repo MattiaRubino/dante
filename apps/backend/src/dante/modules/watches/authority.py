@@ -59,6 +59,19 @@ class Authority(Protocol):
         ...
 
 
+@runtime_checkable
+class TimedAuthority(Authority, Protocol):
+    def current_at(self, owner: Owner, epoch: int, database_at: datetime) -> Fence | None:
+        """Check the same live grant against the current transaction's clock sample."""
+        ...
+
+
+def current_at(authority: Authority, owner: Owner, epoch: int, at: datetime) -> Fence | None:
+    if isinstance(authority, TimedAuthority):
+        return authority.current_at(owner, epoch, at)
+    return authority.current(owner, epoch)
+
+
 @dataclass(frozen=True, slots=True)
 class Profile:
     """Independent switches. No authority is recovered from the application database."""
@@ -142,7 +155,7 @@ async def authorized(
 ) -> datetime:
     at = await now(db)
     if (
-        authority.current(f.owner, f.epoch) != f
+        current_at(authority, f.owner, f.epoch, at) != f
         or at >= f.valid_until
         or at < epoch.opens_at
         or (not control and at >= epoch.ends_at)
