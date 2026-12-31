@@ -5,7 +5,7 @@ rollback and exclusion of previous primaries. Its local snapshot must fail
 closed on a lost subscription. This reader cannot open a restored epoch.
 """
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -15,6 +15,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.modules.intelligence.application.capacity import drain_minutes
+from dante.modules.intelligence.application.exposure import count
+from dante.modules.intelligence.application.pressure import Backlog
+from dante.modules.intelligence.application.sizing import Resource
+from dante.platform.recovery.reopening import Opening, Phase, Target
 
 from .authority import Fence, Owner, Policy, Profile, WorkError, authorized, guard, lock_owner
 from .capacity import Boundary
@@ -45,6 +49,7 @@ class Protection:
     pending: frozenset[UUID]
     recoverable_until: datetime
     protected_until: datetime
+    opening: Opening
     version: int = 1
 
     def __post_init__(self) -> None:
@@ -53,6 +58,7 @@ class Protection:
             or self.version != 1
             or type(self.sequence) is not int
             or self.sequence < 1
+            or not isinstance(self.opening, Opening)
             or not isinstance(self.stream, UUID)
             or not isinstance(self.segment, UUID)
             or not isinstance(self.pending, frozenset)
@@ -105,6 +111,22 @@ class _Guarded:
     _last_database: datetime | None = field(init=False, default=None)
     _closed: bool = field(init=False, default=False)
 
+    def _operational(self, at: datetime) -> None:
+        grant = self.approved.continuity.grant
+        boundary = self.execution_boundary
+        target = Target(
+            self.approved.segment,
+            grant.owner.account,
+            grant.owner.person,
+            grant.history,
+            grant.epoch,
+            grant.generation,
+            boundary.scope,
+            boundary.revision,
+        )
+        if not self.approved.opening.permits(target, self.approved.stream, at, Phase.OPERATIONAL):
+            raise WorkError("opening_incomplete")
+
     def verify(self) -> datetime:
         if self._closed:
             raise WorkError("review_required")
@@ -125,6 +147,7 @@ class _Guarded:
                 or abs(sample.drift) > self.margin
             ):
                 raise WorkError("invalid_recovery_clock")
+            self._operational(at)
             self._last = at
             return at
         except (ConnectionError, TimeoutError) as exc:
@@ -156,6 +179,7 @@ class _Guarded:
                 raise WorkError("invalid_recovery_clock")
             if at > self._last:
                 self.approved.verify(at)
+            self._operational(at)
             self._last_database = at
         except WorkError:
             self._closed = True
@@ -202,6 +226,25 @@ class Restart:
             policy.verify()
             yield runtime
 
+    def backlog(self, per_check_us: Mapping[Resource, int] | None = None) -> Backlog:
+        """Only operator-supplied bounds can translate a check to resource time."""
+        service: tuple[tuple[Resource, int], ...] | None = None
+        if not self.due:
+            service = ()
+        elif per_check_us:
+            service = tuple(
+                sorted((key, count(value) * self.due) for key, value in per_check_us.items())
+            )
+        return Backlog(
+            self.due,
+            self.oldest_wait,
+            self.minimum_slack,
+            self.expired,
+            self.retained,
+            self.too_late,
+            service,
+        )
+
     def drain(self, *, ordinary_per_minute: int, arrivals_per_minute: int) -> int | None:
         """Homogeneous checks only, after reserving control and recovery resources."""
         estimate = drain_minutes(self.due, ordinary_per_minute, arrivals_per_minute)
@@ -235,6 +278,7 @@ _BACKLOG = text("""
         ON slot.scope=:scope AND slot.attempt=first_check.check_ref
     WHERE w.account_ref=:account AND w.self_person_ref=:person
       AND w.epoch=:epoch AND w.state='ACTIVE'
+      AND (w.execution_scope IS NULL OR w.execution_scope=:scope)
 """)
 
 

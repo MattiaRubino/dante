@@ -2277,12 +2277,16 @@ async def test_panel_diagnostics_distinguish_input_rows_from_disputed_opportunit
         assert evaluator.counts[Signal.OVER_BATCH] == 1
 
 
+@pytest.mark.parametrize("bounded", [True, False])
 async def test_snapshot_burst_batches_only_matching_source_and_preserves_a_late_change(
-    source: Source, monkeypatch: pytest.MonkeyPatch
+    source: Source, monkeypatch: pytest.MonkeyPatch, bounded: bool
 ) -> None:
+    from dante.modules.watches.deferred import Lane, Limits
+
     s = source.scene
     svc = source.service()
-    runtime = WatchRuntime(source, (s.fence,), svc)
+    lane = Lane(Limits(2, 2, 2, timedelta(seconds=1), timedelta(seconds=8))) if bounded else None
+    runtime = WatchRuntime(source, (s.fence,), svc, refresh_lane=lane)
     await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
     first, other = source.pages
     calls: list[UUID] = []

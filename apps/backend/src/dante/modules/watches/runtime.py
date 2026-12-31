@@ -2,18 +2,21 @@
 
 import asyncio
 import logging
+import secrets
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .authority import Fence, Owner, WorkError, current_at
 from .availability import Calendar, Policy, Profile
 from .capacity import Boundary
+from .deferred import Lane
 from .queue import PublicationBus
 from .rotation import POLL
 from .suggestions import Suggestions
@@ -32,9 +35,38 @@ class _Refresh:
 _LEASE = timedelta(seconds=45)
 
 
-async def _pause(stopping: asyncio.Event) -> None:
+@dataclass(slots=True)
+class _Probes:
+    """One bounded sequence per reader, reset only after a healthy work cycle."""
+
+    until: float | None = None
+    attempts: int = 0
+
+    def next_delay(self, now: float) -> float | None:
+        if self.attempts >= 3:
+            return None
+        if self.until is None:
+            self.until = now + _LEASE.total_seconds()
+        base = POLL.total_seconds()
+        delay = base * ((1 << self.attempts) + secrets.randbelow(1000) / 2000)
+        if now + delay >= self.until:
+            return None
+        self.attempts += 1
+        return delay
+
+
+def _transient(error: Exception) -> bool:
+    if isinstance(error, DBAPIError):
+        code = getattr(error.orig, "sqlstate", None)
+        return error.connection_invalidated or (
+            isinstance(code, str) and (code.startswith("08") or code in {"40001", "40P01", "57P03"})
+        )
+    return isinstance(error, (TimeoutError, PoolTimeout, ConnectionError))
+
+
+async def _pause(stopping: asyncio.Event, delay: float = POLL.total_seconds()) -> None:
     try:
-        async with asyncio.timeout(POLL.total_seconds()):
+        async with asyncio.timeout(delay):
             await stopping.wait()
     except TimeoutError:
         pass
@@ -50,6 +82,7 @@ class WatchRuntime:
     interests: Suggestions | None = None
     publications: PublicationBus | None = None
     execution_boundary: Boundary | None = None
+    refresh_lane: Lane | None = None
     _stop: asyncio.Event | None = field(default=None, init=False, repr=False, compare=False)
     _ready: set[Fence] = field(default_factory=set, init=False)
 
@@ -67,6 +100,7 @@ class WatchRuntime:
             or (self.suggestions is None and self.interests is None)
         ):
             return
+        lifetime = self._stop
         key = factory, fence, source
         group = self._refresh.get(key)
         if group is None:
@@ -80,13 +114,18 @@ class WatchRuntime:
                     return
             result = group.waiting = asyncio.get_running_loop().create_future()
             try:
-                async with group.lock:
+                turn = (
+                    self.refresh_lane.turn(fence.owner.account)
+                    if self.refresh_lane
+                    else nullcontext()
+                )
+                async with group.lock, turn:
                     await asyncio.sleep(0)
                     # Only signals already received can use the upcoming read.
                     # Later invalidations join a new wave, serialized by lock.
                     group.waiting = None
                     for service in (self.suggestions, self.interests):
-                        if self._stop and self._stop.is_set():
+                        if lifetime is not self._stop or (lifetime and lifetime.is_set()):
                             break
                         if service is not None and fence in self._ready:
                             await service.review(factory, self, fence, source)
@@ -129,13 +168,19 @@ class WatchRuntime:
     ) -> None:
         verifier = Calendar(factory, self)
         boundary = self.execution_boundary
+        clock = asyncio.get_running_loop().time
+        probes = _Probes()
         while not stopping.is_set() and self.current(fence.owner, fence.epoch) == fence:
             try:
                 if self.execution_boundary != boundary:
                     raise WorkError("unknown_capacity_policy")
-                async with asyncio.timeout(_LEASE.total_seconds()):
+                # The only half-open probe is preflight. It cannot consume a
+                # check or replay an observation whose outcome is unknown.
+                if probes.until is not None and clock() >= probes.until:
+                    return
+                async with asyncio.timeout_at(probes.until or clock() + _LEASE.total_seconds()):
                     worker = await Worker.start(factory, self, fence)
-                if stopping.is_set():
+                if stopping.is_set() or (probes.until is not None and clock() >= probes.until):
                     return
                 if self.execution_boundary and self.execution_boundary.timing.required >= _LEASE:
                     raise WorkError("incompatible_capacity")
@@ -150,14 +195,20 @@ class WatchRuntime:
                         if str(exc) not in {"lost_claim", "expired_claim", "unavailable"}:
                             raise
                         result = None
+                    else:
+                        if probes.attempts:
+                            probes = _Probes()
                     if result is None:
                         await _pause(stopping)
-            except WorkError, SQLAlchemyError, TimeoutError:
+            except (WorkError, SQLAlchemyError, TimeoutError, ConnectionError) as error:
                 logging.getLogger(__name__).warning("watch.worker.suspended")
+                delay = probes.next_delay(clock()) if _transient(error) else None
             finally:
                 self._ready.discard(fence)
                 started.set()
-            await _pause(stopping)
+            if delay is None:
+                return
+            await _pause(stopping, delay)
 
     @asynccontextmanager
     async def running(self, factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[None]:

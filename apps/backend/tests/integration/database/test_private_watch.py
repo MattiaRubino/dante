@@ -3201,6 +3201,12 @@ async def test_last_check_needs_time_to_close_at_confirmation_and_revision(home:
 
     s = home
     access = TimedAccess(s)
+    # Timed confirmations also need the real shared pool for future checks.
+    with s.admin() as conn:
+        conn.execute(
+            "INSERT INTO dante.execution_pool VALUES (%s,1,0,2,1,0,1,1,1,1,0)",
+            (access.execution_boundary.scope,),
+        )
     await prepare(s)
     s.at = BASE + 15 * MIN - timedelta(seconds=30)
     query, clause = await offer(s)

@@ -12,6 +12,7 @@ from dante.context.contracts import DanteContext
 from dante.modules.chat.access import require_interactive
 from dante.modules.chat.availability import Historical, Terms
 from dante.modules.chat.contracts import ChatOutcomeQuery, ReadPart
+from dante.modules.intelligence.application.future_capacity import Grid
 from dante.modules.temporal.availability import Status, Window, assess
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
@@ -31,7 +32,7 @@ from dante.platform.database.mappings.watches import (
     WatchPublicationRow as Publication,
 )
 
-from . import authority, capacity
+from . import authority, calendar_capacity, capacity
 from .authority import Fence, Owner, WorkError, authorized, guard, lock_owner
 from .availability import Admission, Policy, question
 from .commands import Control, Mandate, Origin, Receipt, apply, issue
@@ -292,6 +293,15 @@ class Panel:
             profile = self.policy.profile(f, None)
             if not profile.ready:
                 return [], None
+            boundary = capacity.configured(self.policy)
+            calendar = None
+            if boundary and boundary.reserved_us:
+                try:
+                    calendar = await calendar_capacity.snapshot(
+                        db, boundary, self.owner.account, now
+                    )
+                except WorkError:
+                    return [], None
             prior = (
                 select(Command.envelope_ref)
                 .where(
@@ -349,6 +359,20 @@ class Panel:
                     and (terms.deadline - now - timedelta.resolution)
                     // timedelta(minutes=terms.cadence)
                     <= profile.capacity
+                    and (
+                        calendar is None
+                        or (
+                            boundary is not None
+                            and calendar.fits(
+                                Grid(
+                                    now + timedelta(minutes=terms.cadence),
+                                    terms.deadline,
+                                    timedelta(minutes=terms.cadence),
+                                    boundary.timing.required,
+                                )
+                            )
+                        )
+                    )
                 ):
                     result.append(Offer(chat, request, part.clause, terms))
             await authorized(db, self.policy, f, epoch)
@@ -656,6 +680,7 @@ class Panel:
                     self.policy, f, first=pending, step=step, deadline=w.deadline, now=now
                 )
             )
+            or not capacity.matches(w, capacity.configured(self.policy))
             or not profile.covers(w, following)
             or now >= w.deadline
             or (following is not None and following + step <= now)

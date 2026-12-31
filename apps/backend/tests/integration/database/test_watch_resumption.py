@@ -24,6 +24,7 @@ from dante.platform.database.mappings.watches import (
     WatchCheckRow,
     WatchPublicationRow,
 )
+from dante.platform.recovery.reopening import REQUIRED, Decision, Opening, Phase, Release, Target
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
 MARGIN = timedelta(seconds=2)
@@ -75,6 +76,35 @@ class Host:
         return await self.source.verify(db, claim, observation)
 
 
+def approved_opening(s: Scenario, boundary: Boundary, issuer: UUID, segment: UUID) -> Opening:
+    grant = s.fence
+    target = Target(
+        segment,
+        grant.owner.account,
+        grant.owner.person,
+        grant.history,
+        grant.epoch,
+        grant.generation,
+        boundary.scope,
+        boundary.revision,
+    )
+    chain: list[Decision] = []
+    for phase in REQUIRED:
+        chain.append(
+            Decision(
+                target,
+                issuer,
+                phase,
+                uuid7(),
+                chain[-1].proof if chain else None,
+                BASE,
+                BASE + 500 * MIN,
+                REQUIRED[phase],
+            )
+        )
+    return Opening(((Release(target, issuer, tuple(chain)), ()),), True)
+
+
 def provision(s: Scenario, *, slots: int = 1) -> Host:
     boundary = Boundary(uuid7(), 1)
     with s.admin() as conn:
@@ -82,14 +112,16 @@ def provision(s: Scenario, *, slots: int = 1) -> Host:
             "INSERT INTO dante.execution_pool VALUES (%s,1,0,%s,1,1,%s,%s,10,10,1)",
             (boundary.scope, slots + 2, slots, slots),
         )
+    issuer, segment = uuid7(), uuid7()
     head = Protection(
         Continuity(s.fence, True, True, True, True, False),
-        uuid7(),
+        issuer,
         15,
-        uuid7(),
+        segment,
         frozenset(),
         BASE + 500 * MIN,
         BASE + 500 * MIN,
+        approved_opening(s, boundary, issuer, segment),
     )
     return Host(s, boundary, head)
 
@@ -310,11 +342,13 @@ async def test_offline_confirmation_cannot_migrate_into_a_reopened_history(scene
     s.fence = replace(s.fence, epoch=2, generation=3, history=replacement)
     with pytest.raises(WorkError, match="unproven_history"):
         await host.restart(previous)
+    issuer, segment = uuid7(), uuid7()
     host.head = replace(
         previous,
         continuity=replace(previous.continuity, grant=s.fence),
-        stream=uuid7(),
-        segment=uuid7(),
+        stream=issuer,
+        segment=segment,
+        opening=approved_opening(s, host.boundary, issuer, segment),
     )
     assert (await host.restart()).due == 0
     assert await s.envelope() == cached
@@ -784,3 +818,206 @@ async def test_interrupted_shutdown_keeps_physical_occupancy_until_confirmation(
         assert await capacity.release(db, token.permit, confirmed=True)
     assert await reopened.worker.run_once(MIN, host) == "PUBLISHED"
     assert host.observations == 1
+
+
+async def test_reopening_needs_every_stage_for_this_account_and_pool_at_each_boundary(
+    scene: Scenario,
+) -> None:
+    s = scene
+    await s.submit(await s.envelope())
+    host = provision(s)
+    s.at += 15 * MIN
+    base = host.head
+    release = base.opening.lanes[0][0]
+    for length in range(len(Phase) - 1):
+        truncated = replace(release, decisions=release.decisions[:length])
+        host.head = replace(base, opening=Opening(((truncated, ()),), True))
+        with pytest.raises(WorkError, match="opening_incomplete"):
+            await host.restart()
+    for wrong in (
+        replace(base, segment=uuid7()),
+        replace(base, stream=uuid7()),
+        replace(
+            base,
+            opening=approved_opening(
+                s, replace(host.boundary, scope=uuid7()), base.stream, base.segment
+            ),
+        ),
+    ):
+        host.head = wrong
+        with pytest.raises(WorkError, match="opening_incomplete"):
+            await host.restart()
+    host.head = base
+    worker = (await host.restart()).worker
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(WatchCheckRow.generation)) == 0
+        assert await db.scalar(select(ExecutionSlotRow.permit)) is None
+
+    # Loss of one requirement while reading invalidates the dependent grant.
+    class Withdrawal:
+        async def observe(self, claim: Claim) -> Observation:
+            damaged = replace(release, decisions=release.decisions[:-1])
+            host.head = replace(base, opening=Opening(((damaged, ()),), True))
+            return s.window()
+
+        async def verify(self, db: AsyncSession, claim: Claim, observation: Observation) -> bool:
+            pytest.fail("lost opening cannot reach publication")
+
+    with pytest.raises(WorkError):
+        await worker.run_once(MIN, Withdrawal())
+    host.head = base
+    assert worker.authority.current(s.fence.owner, s.fence.epoch) is None
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(WatchPublicationRow.card_ref)) is None
+        assert await db.scalar(select(ExecutionSlotRow.permit)) is None
+    s.at += MIN
+    assert await (await host.restart()).worker.run_once(MIN, host) == "PUBLISHED"
+
+
+async def test_progressive_return_respects_live_occupancy_and_independent_control_capacity(
+    scene: Scenario,
+) -> None:
+    from dante.modules.intelligence.application.pressure import Ramp, Rate, pressure
+    from dante.modules.intelligence.application.sizing import Resource
+    from dante.modules.watches.worker import claim
+
+    s = scene
+    for _ in range(3):
+        s.origin = replace(s.origin, clause=uuid7())
+        await s.submit(await s.envelope())
+    host = provision(s, slots=2)
+    s.at += 15 * MIN
+    host.boundary = replace(host.boundary, ramp=Ramp(((s.at + MIN, 1), (s.at + 2 * MIN, 2))))
+    report = await host.restart()
+    assert report.due == 3
+    rates = {Resource.CPU: Rate(11, 1, 1, 2, 1), Resource.IO: Rate(6, 1, 1, 1, 1)}
+    assert pressure([(uuid7(), report.backlog())], rates).minimum_minutes is None
+    load = report.backlog({Resource.CPU: 4, Resource.IO: 2})
+    assert pressure([(uuid7(), load)], rates).minimum_minutes == 3
+    worker = report.worker
+
+    async def take_one() -> Claim | None:
+        return await claim(s.factory, worker.authority, s.fence, worker.identity, 4 * MIN)
+
+    assert await take_one() is None
+    s.at += MIN
+    first = await take_one()
+    assert first is not None
+    assert await take_one() is None
+    s.at += MIN
+    assert await take_one() is not None
+    assert await take_one() is None
+    async with s.factory.begin() as db:
+        control = Demand(
+            uuid7(),
+            s.fence.owner.account,
+            Schedule(s.at + MIN, timedelta(), timedelta(), timedelta()),
+            0,
+            0,
+            0,
+            True,
+        )
+        assert isinstance(
+            await capacity.reserve(db, host.boundary, control, uuid7(), s.at + MIN), Permit
+        )
+        assert len((await db.scalars(select(ExecutionSlotRow.permit))).all()) == 3
+
+
+@pytest.mark.parametrize("failures", [1, 4])
+async def test_probe_budget_fences_admission_until_postgres_preflight_returns(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, failures: int
+) -> None:
+    import asyncio
+    from typing import Any
+
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
+
+    from dante.modules.watches import runtime
+    from dante.modules.watches.worker import Worker
+
+    s = scene
+    await s.submit(await s.envelope())
+    host = provision(s)
+    opened = await host.restart()
+    original = Worker.start
+    calls = 0
+    delays: list[float] = []
+    waiting = asyncio.Event()
+    release = asyncio.Event()
+    done = asyncio.Event()
+
+    async def start(*args: Any) -> Worker:
+        nonlocal calls
+        calls += 1
+        if calls <= failures:
+            if calls == 4:
+                done.set()
+            raise PoolTimeout()
+        return await original(*args)
+
+    async def pause(stop: asyncio.Event, delay: float | None = None) -> None:
+        if delay is None:
+            done.set()
+            await stop.wait()
+            return
+        delays.append(delay)
+        waiting.set()
+        await release.wait()
+
+    monkeypatch.setattr(Worker, "start", staticmethod(start))
+    monkeypatch.setattr(runtime, "_pause", pause)
+    async with asyncio.timeout(5), opened.running() as reader:
+        await waiting.wait()
+        assert not reader.profile(s.fence, None).ready
+        release.set()
+        await done.wait()
+        assert reader.profile(s.fence, None).ready is (failures == 1)
+        assert calls == min(4, failures + 1)
+        assert len(delays) == calls - 1
+        for index, delay in enumerate(delays):
+            assert 5 * 2**index <= delay < 5 * 2**index + 2.5
+        async with s.factory.begin() as db:
+            assert await db.scalar(select(WatchCheckRow.generation)) == 0
+            assert await db.scalar(select(ExecutionSlotRow.permit)) is None
+            assert await db.scalar(select(WatchPublicationRow.watch_ref)) is None
+
+
+async def test_booked_recovery_never_transfers_demand_or_reprices_an_active_mandate(
+    scene: Scenario,
+) -> None:
+    from dante.modules.intelligence.application.pressure import Ramp
+    from dante.modules.watches.commands import apply
+
+    s = scene
+    host = provision(s)
+    other = provision(s)
+    width = timedelta(seconds=8)
+    host.boundary = replace(host.boundary, timing=capacity.Timing(width))
+    key = await s.envelope()
+    admitted = (await host.restart()).worker.authority
+    async with s.factory.begin() as db:
+        receipt = await apply(db, s.ctx, 3600, admitted, s.fence, key, SPEC, protected=s)
+    s.at += 15 * MIN
+    assert (await other.restart()).due == 0
+    assert (await host.restart()).due == 1
+    host.boundary = replace(host.boundary, timing=capacity.Timing(width + timedelta.resolution))
+    with pytest.raises(WorkError, match="incompatible_capacity"):
+        await host.restart()
+    stop = Control(receipt.watch, 1)
+    await s.submit(await s.envelope(stop), stop)
+    host.boundary = replace(host.boundary, timing=capacity.Timing(), ramp=Ramp(((s.at + MIN, 1),)))
+    report = await host.restart()
+    assert report.due == 0
+    s.origin = replace(s.origin, clause=uuid7())
+    next_key = await s.envelope()
+
+    async def create() -> None:
+        async with s.factory.begin() as db:
+            await apply(
+                db, s.ctx, 3600, report.worker.authority, s.fence, next_key, SPEC, protected=s
+            )
+
+    with pytest.raises(WorkError, match="capacity"):
+        await create()
+    s.at += MIN
+    await create()

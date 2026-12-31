@@ -636,6 +636,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20270105_245", "Preserve Home quota evidence"),
         ("20270106_246", "Preserve historical Home quota access paths"),
         ("20270107_247", "Preserve watch rotation and outstanding execution permits"),
+        ("20270108_248", "Preserve private watch capacity commitments"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(
@@ -2023,3 +2024,48 @@ def test_watch_rotation_upgrade_preserves_unconfirmed_work_without_importing_wai
                 VALUES (%s,%s,%s,%s,%s,1,true,0,0,0,now(),now()+interval '1 minute',10)""",
                 (scope, uuid7(), uuid7(), owner, uuid7()),
             )
+
+
+def test_calendar_upgrade_keeps_earlier_watches_unbound(
+    provisioned_database: Any, alembic_config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from tests.integration.database.watch_support import SPEC, owner_scene
+
+    db = provisioned_database
+    command.upgrade(alembic_config, "20270107_247")
+    ref = uuid7()
+
+    async def prior() -> None:
+        async with owner_scene(db, monkeypatch) as s:
+            envelope = await s.envelope()
+            with s.admin() as conn:
+                conn.execute(
+                    """INSERT INTO dante.private_watch
+                (account_ref,self_person_ref,watch_ref,epoch,envelope_ref,revision,state,starts_at,ends_at,duration_seconds,zone,anchor_at,cadence_seconds,deadline,node_limit,unit_limit,exam_limit,nodes,units,exams)
+                VALUES (%s,%s,%s,1,%s,1,'ACTIVE',%s,%s,2700,'Europe/Rome',%s,900,%s,8,8,12,0,0,0)""",
+                    (
+                        *s.fence.owner.key,
+                        ref,
+                        envelope,
+                        SPEC.starts,
+                        SPEC.ends,
+                        s.at,
+                        SPEC.deadline,
+                    ),
+                )
+
+    asyncio.run(prior())
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    kwargs = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    with psycopg.connect(**kwargs) as conn:
+        assert conn.execute(
+            "SELECT watch_ref,deadline,execution_scope,execution_revision,reserved_us FROM dante.private_watch"
+        ).fetchall() == [(ref, SPEC.deadline, None, None, None)]
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute("UPDATE dante.private_watch SET reserved_us=1")
+        conn.execute("SET LOCAL ROLE dante_runtime")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+            conn.execute("UPDATE dante.private_watch SET execution_revision=7")

@@ -80,7 +80,17 @@ async def preflight(db: AsyncSession, authority: Authority, f: Fence) -> int:
             query = query.where(Watch.watch_ref > cursor)
         refs = (await db.scalars(query.order_by(Watch.watch_ref).limit(64))).all()
         at = await authorized(db, authority, f, epoch)
-        await load_proofs(db, f.owner, dict.fromkeys(refs, f.epoch), at)
+        proofs = await load_proofs(db, f.owner, dict.fromkeys(refs, f.epoch), at)
+        configured = capacity.configured(authority)
+        for proof in proofs.values():
+            w = proof.watch
+            if (
+                w.state == "ACTIVE"
+                and w.deadline > at
+                and (configured is None or w.execution_scope == configured.scope)
+                and not capacity.matches(w, configured)
+            ):
+                raise WorkError("incompatible_capacity")
         count += len(refs)
         if len(refs) < 64:
             break
@@ -151,6 +161,11 @@ class _Entry:
                 r.decision,
                 r.recorded_at.astimezone(UTC),
                 r.deadline.astimezone(UTC),
+                *(
+                    (w.execution_scope, w.execution_revision, w.reserved_us)
+                    if w.execution_scope is not None
+                    else ()
+                ),
             )
             for r, c in zip(proof.revisions, proof.commands, strict=True)
         )

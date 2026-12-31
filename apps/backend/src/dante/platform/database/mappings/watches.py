@@ -136,6 +136,20 @@ class PrivateWatchRow(Base):
             "nodes BETWEEN 0 AND node_limit AND units BETWEEN 0 AND unit_limit AND exams BETWEEN nodes AND exam_limit AND node_limit > 0 AND unit_limit > 0 AND exam_limit > 0",
             name="budget",
         ),
+        ForeignKeyConstraint(
+            ["execution_scope"], ["dante.execution_pool.scope"], name="fk_private_watch_pool"
+        ),
+        CheckConstraint(
+            "(execution_scope IS NULL AND execution_revision IS NULL AND reserved_us IS NULL) OR (execution_scope IS NOT NULL AND execution_revision IS NOT NULL AND execution_revision > 0 AND reserved_us IS NOT NULL AND reserved_us > 0 AND reserved_us <= cadence_seconds::numeric * 1000000 AND isfinite(anchor_at) AND isfinite(deadline))",
+            name="calendar",
+        ),
+        Index(
+            "ix_private_watch_calendar",
+            "execution_scope",
+            "state",
+            "deadline",
+            postgresql_where=text("execution_scope IS NOT NULL"),
+        ),
         Index(
             "ix_private_watch_inventory",
             *["account_ref", "self_person_ref", "state", "anchor_at", "watch_ref"],
@@ -165,6 +179,9 @@ class PrivateWatchRow(Base):
     exams: Mapped[int] = mapped_column(BigInteger)
     failure: Mapped[str | None] = mapped_column(Text)
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    execution_scope: Mapped[UUID | None]
+    execution_revision: Mapped[int | None] = mapped_column(BigInteger)
+    reserved_us: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class WatchRevisionRow(Base):

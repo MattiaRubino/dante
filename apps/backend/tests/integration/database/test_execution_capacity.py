@@ -969,3 +969,209 @@ async def test_rotation_contention_between_engines_cannot_consume_the_head_oppor
             )
             assert await release(db, head.permit, confirmed=True)
         assert await run(contender) is not None
+
+
+async def test_calendar_serializes_two_confirmations_without_occupying_a_physical_slot(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.integration.database.watch_support import SPEC
+
+    from dante.modules.watches.capacity import Timing
+    from dante.modules.watches.commands import apply
+
+    a = scene
+    pool = replace(provision(a), timing=Timing(work=timedelta(seconds=30)))
+    async with owner_scene(a.db, monkeypatch) as b:
+        barrier = asyncio.Barrier(2)
+
+        async def submit(s: Scenario) -> str:
+            key = await s.envelope()
+            async with s.factory.begin() as db:
+                await db.connection()
+                await barrier.wait()
+                result = await apply(
+                    db, s.ctx, 3600, Host(s, pool), s.fence, key, SPEC, protected=s
+                )
+                return result.current
+
+        async with asyncio.timeout(8):
+            results = await asyncio.gather(submit(a), submit(b), return_exceptions=True)
+        assert results.count("ACTIVE") == 1
+        assert [str(x) for x in results if isinstance(x, WorkError)] == ["capacity"]
+        async with a.factory.begin() as db:
+            assert len((await db.scalars(select(Check.check_ref))).all()) == 1
+            assert await db.scalar(select(Slot.permit)) is None
+
+
+async def test_calendar_preserves_turns_during_extension_replay_stop_and_maintenance(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.integration.database.watch_support import SPEC
+
+    from dante.modules.intelligence.application.future_capacity import Outage
+    from dante.modules.watches.capacity import Timing
+    from dante.modules.watches.commands import Receipt, apply
+    from dante.platform.database.mappings.watches import PrivateWatchRow
+
+    s = scene
+    pool = replace(provision(s), timing=Timing(work=timedelta(seconds=30)))
+    host = Host(s, pool)
+    short = replace(SPEC, deadline=s.at + 25 * MIN)
+    key = await s.envelope(short)
+    async with s.factory.begin() as db:
+        initial = await apply(db, s.ctx, 3600, host, s.fence, key, short, protected=s)
+    async with owner_scene(s.db, monkeypatch) as b:
+        # The second owner's first check is after the original end.
+        b.at = s.at = s.at + 15 * MIN
+        peer = Host(b, pool)
+        second_key = await b.envelope()
+
+        async def submit_peer() -> Receipt:
+            async with b.factory.begin() as db:
+                return await apply(db, b.ctx, 3600, peer, b.fence, second_key, SPEC, protected=b)
+
+        due = b.at + 45 * MIN
+        peer.execution_boundary = replace(
+            pool, maintenance=(Outage(due + timedelta(seconds=29), due + MIN),)
+        )
+        with pytest.raises(WorkError, match="capacity"):
+            await submit_peer()
+        peer.execution_boundary = replace(
+            pool, maintenance=(Outage(due + timedelta(seconds=30), due + MIN),)
+        )
+        second = await submit_peer()
+        assert await submit_peer() == second
+        change = Control(initial.watch, 1, SPEC.deadline)
+        extension = await s.envelope(change)
+
+        async def extend() -> Receipt:
+            async with s.factory.begin() as db:
+                return await apply(db, s.ctx, 3600, host, s.fence, extension, change)
+
+        with pytest.raises(WorkError, match="capacity"):
+            await extend()
+        async with s.factory.begin() as db:
+            assert (
+                await db.execute(
+                    select(PrivateWatchRow.revision, PrivateWatchRow.deadline).where(
+                        PrivateWatchRow.watch_ref == initial.watch
+                    )
+                )
+            ).one() == (1, short.deadline)
+        stop = Control(second.watch, 1)
+        await b.submit(await b.envelope(stop), stop)
+        assert (await extend()).revision == 2
+        assert (await extend()).revision == 2
+        s.at = b.at = b.at + 15 * MIN
+        for wrong in (
+            s,
+            Host(s, provision(s)),
+            Host(s, replace(pool, revision=2)),
+            Host(s, replace(pool, maintenance=(Outage(s.at, s.at + MIN),))),
+        ):
+            assert await claim_check(s.factory, wrong, s.fence, uuid7(), MIN) is None
+        assert await claim_check(s.factory, host, s.fence, uuid7(), MIN) is not None
+
+
+@pytest.mark.parametrize(("offset", "fits"), [(-1, False), (0, True), (1, True)])
+async def test_calendar_keeps_the_owner_limit_with_free_global_capacity(
+    scene: Scenario, offset: int, fits: bool
+) -> None:
+    from tests.integration.database.watch_support import SPEC
+
+    from dante.modules.watches.capacity import Timing
+    from dante.modules.watches.commands import apply
+
+    s = scene
+    width = timedelta(seconds=13)
+    pool = replace(provision(s, replace(LIMIT, in_flight=2)), timing=Timing(width))
+
+    async def submit() -> None:
+        s.origin = replace(s.origin, clause=uuid7())
+        key = await s.envelope()
+        async with s.factory.begin() as db:
+            await apply(db, s.ctx, 3600, Host(s, pool), s.fence, key, SPEC, protected=s)
+
+    await submit()
+    s.at += width + timedelta(microseconds=offset)
+    if fits:
+        await submit()
+    else:
+        with pytest.raises(WorkError, match="capacity"):
+            await submit()
+
+
+async def test_calendar_late_check_cannot_displace_a_reserved_turn(scene: Scenario) -> None:
+    from tests.integration.database.watch_support import SPEC
+
+    from dante.modules.watches.capacity import Timing
+    from dante.modules.watches.commands import apply
+
+    s = scene
+    width = timedelta(seconds=13)
+    pool = replace(provision(s), timing=Timing(width))
+    host = Host(s, pool)
+    watches = []
+    for _ in range(2):
+        s.origin = replace(s.origin, clause=uuid7())
+        key = await s.envelope()
+        async with s.factory.begin() as db:
+            watches.append(
+                (await apply(db, s.ctx, 3600, host, s.fence, key, SPEC, protected=s)).watch
+            )
+        s.at += width
+    s.at += 15 * MIN - width - timedelta.resolution
+    assert await claim_check(s.factory, host, s.fence, uuid7(), MIN) is None
+    async with s.factory.begin() as db:
+        assert (await db.scalars(select(Check.generation))).all() == [0, 0]
+        assert await db.scalar(select(Slot.permit)) is None
+    s.at += timedelta.resolution
+    claimed = await claim_check(s.factory, host, s.fence, uuid7(), MIN)
+    assert claimed is not None
+    assert claimed.watch == watches[1]
+
+
+async def test_calendar_load_one_snapshot_regardless_of_the_active_population(
+    scene: Scenario,
+) -> None:
+    from typing import Any
+
+    from sqlalchemy import event
+    from tests.integration.database.watch_support import SPEC
+
+    from dante.modules.watches.capacity import Timing
+    from dante.modules.watches.commands import apply
+
+    s = scene
+    size = 48
+    limits = replace(LIMIT, connections=size + 2, in_flight=size, per_owner=size)
+    pool = replace(provision(s, limits), timing=Timing(timedelta(seconds=16)))
+    host = Host(s, pool)
+    engine = s.factory.kw["bind"].sync_engine
+    reads = 0
+
+    def observe(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        nonlocal reads
+        if statement.startswith("SELECT") and "private_watch.execution_scope =" in statement:
+            reads += 1
+
+    event.listen(engine, "before_cursor_execute", observe)
+    try:
+        for index in range(size + 1):
+            s.origin = replace(s.origin, clause=uuid7())
+            key = await s.envelope()
+            async with s.factory.begin() as db:
+                if index == size:
+                    with pytest.raises(WorkError, match="capacity"):
+                        async with db.begin_nested():
+                            await apply(db, s.ctx, 3600, host, s.fence, key, SPEC, protected=s)
+                else:
+                    await apply(db, s.ctx, 3600, host, s.fence, key, SPEC, protected=s)
+            assert reads == index + 1
+    finally:
+        event.remove(engine, "before_cursor_execute", observe)
+    async with s.factory.begin() as db:
+        assert len((await db.scalars(select(Check.check_ref))).all()) == size
+        assert await db.scalar(select(Slot.permit)) is None

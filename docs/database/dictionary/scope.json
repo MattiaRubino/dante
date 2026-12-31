@@ -142,7 +142,8 @@
       "AI-EXECUTION-CAPACITY",
       "AI-HOME-QUOTAS",
       "AI-HOME-QUOTA-HISTORY",
-      "AI-WATCH-ROTATION"
+      "AI-WATCH-ROTATION",
+      "AI-WATCH-CALENDAR"
     ],
     "standalone_entries": {
       "tables": 284,
@@ -152,11 +153,11 @@
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 596
+      "physical_indexes": 597
     },
     "constraints": {
-      "foreign_keys": 500,
-      "check_constraints": 709
+      "foreign_keys": 501,
+      "check_constraints": 710
     }
   },
   "technical_foundation": {

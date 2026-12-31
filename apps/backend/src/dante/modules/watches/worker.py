@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol
 from uuid import UUID, uuid7
 
-from sqlalchemy import or_, select, true, update
+from sqlalchemy import false, func, or_, select, true, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
@@ -228,7 +228,10 @@ async def _claim(
         # A retained execution cannot be reclaimed by lease expiry alone.
         # Exclude it before LIMIT, but keep it in the predecessor check above.
         # The pool lock still serializes the final admission against races.
-        if min(f.valid_until, epoch.ends_at) - at <= timing.required:
+        limit = min(f.valid_until, epoch.ends_at)
+        if boundary is not None:
+            limit = boundary.available_until(at, limit)
+        if limit - at <= timing.required:
             return None
         unoccupied = (
             ~select(Slot.attempt)
@@ -238,6 +241,14 @@ async def _claim(
             if boundary is not None
             else true()
         )
+        # A late predecessor from another mandate must not hide a
+        # currently reserved position for this same account.
+        priority = []
+        if timing.required:
+            phase = func.date_bin(Watch.cadence_seconds * timedelta(seconds=1), at, Watch.anchor_at)
+            priority.append(
+                (Watch.execution_scope.is_not(None) & (phase > at - timing.required)).desc()
+            )
         pair = (
             await db.execute(
                 select(Watch, Check)
@@ -254,6 +265,14 @@ async def _claim(
                     Watch.epoch == f.epoch,
                     Watch.state == "ACTIVE",
                     Watch.deadline > at + timing.required,
+                    or_(
+                        Watch.execution_scope.is_(None),
+                        (Watch.execution_scope == boundary.scope)
+                        & (Watch.execution_revision == boundary.revision)
+                        & (Watch.reserved_us == boundary.reserved_us)
+                        if boundary
+                        else false(),
+                    ),
                     pending.is_(False),
                     unoccupied,
                     or_(
@@ -261,7 +280,7 @@ async def _claim(
                         (Check.state == "HELD") & (Check.lease_until <= at),
                     ),
                 )
-                .order_by(Watch.deadline, Check.due_at, Check.check_ref)
+                .order_by(*priority, Watch.deadline, Check.due_at, Check.check_ref)
                 .limit(1)
                 .with_for_update(skip_locked=True)
             )
@@ -278,7 +297,7 @@ async def _claim(
             await cancel_pending(db, w)
             await _checkpoint(db, authority, f, epoch)
             return None
-        until = min(w.deadline, epoch.ends_at, f.valid_until)
+        until = min(w.deadline, limit)
         left = end - started
         if left <= timing.required.total_seconds() or (stopping and stopping.is_set()):
             return None
@@ -309,6 +328,7 @@ async def _claim(
                 until,
                 skip_locked=True,
                 watch=(f.owner.person, w.watch_ref),
+                cadence=timedelta(seconds=w.cadence_seconds),
             )
             if grant is Admission.TOO_LARGE:
                 raise WorkError("incompatible_capacity")
@@ -363,6 +383,7 @@ async def held(
     if (
         not c
         or w.state != "ACTIVE"
+        or not capacity.matches(w, capacity.configured(authority))
         or w.epoch != f.epoch
         or w.revision != claim.revision
         or c.revision != claim.revision

@@ -246,7 +246,8 @@
               "AI-EXECUTION-CAPACITY",
               "AI-HOME-QUOTAS",
               "AI-HOME-QUOTA-HISTORY",
-              "AI-WATCH-ROTATION"
+              "AI-WATCH-ROTATION",
+              "AI-WATCH-CALENDAR"
             ]
           }
         },
@@ -604,7 +605,8 @@
                   "AI-EXECUTION-CAPACITY",
                   "AI-HOME-QUOTAS",
                   "AI-HOME-QUOTA-HISTORY",
-                  "AI-WATCH-ROTATION"
+                  "AI-WATCH-ROTATION",
+                  "AI-WATCH-CALENDAR"
                 ]
               }
             }

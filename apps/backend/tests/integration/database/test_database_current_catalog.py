@@ -20,7 +20,7 @@ from dante.platform.database.metadata import Base
 
 pytestmark = pytest.mark.postgres
 
-_CURRENT_TOPOLOGY = (284, 5, 284, 222, 596, 500, 709, 0, 0, 0)
+_CURRENT_TOPOLOGY = (284, 5, 284, 222, 597, 501, 710, 0, 0, 0)
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _DICTIONARY_ROOT = _REPO_ROOT / "docs" / "database" / "dictionary"
 
@@ -292,6 +292,7 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
         "AI-HOME-QUOTAS",
         "AI-HOME-QUOTA-HISTORY",
         "AI-WATCH-ROTATION",
+        "AI-WATCH-CALENDAR",
     ]
     assert current["standalone_entries"] == {
         "tables": 284,
@@ -301,11 +302,11 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
     }
     assert current["embedded_objects"] == {
         "triggers": 222,
-        "physical_indexes": 596,
+        "physical_indexes": 597,
     }
     assert current["constraints"] == {
-        "foreign_keys": 500,
-        "check_constraints": 709,
+        "foreign_keys": 501,
+        "check_constraints": 710,
     }
     assert len(MAPPED_TABLES) == len(Base.registry.mappers) == len(Base.metadata.tables) == 284
     assert all(len(mapper.relationships) == 0 for mapper in Base.registry.mappers)

@@ -25,6 +25,7 @@ from dante.platform.database.mappings.watches import (
     WatchRevisionRow as Revision,
 )
 
+from . import calendar_capacity, capacity
 from .authority import Authority, Fence, Policy, WorkError, authorized, guard, lock_owner
 from .capacity import grid_fits
 from .mandates import Control as Control
@@ -208,6 +209,7 @@ async def apply(
     at = await authorized(db, authority, f, epoch, control=stop)
     if not cmd.issued_at <= at < cmd.expires_at:
         raise WorkError("expired_envelope")
+    boundary = capacity.configured(authority)
     if isinstance(action, Mandate):
         if not await _live_turn(db, f, cmd.turn_ref, cmd.request_ref):
             raise WorkError("missing")
@@ -238,6 +240,12 @@ async def apply(
             units=0,
             exams=0,
         )
+        if boundary and boundary.reserved_us:
+            if boundary.timing.required > timedelta(seconds=w.cadence_seconds):
+                raise WorkError("capacity")
+            w.execution_scope = boundary.scope
+            w.execution_revision = boundary.revision
+            w.reserved_us = boundary.reserved_us
         first = 1
         decision = "ACCEPTED"
         db.add(w)
@@ -307,7 +315,10 @@ async def apply(
         receipt = await reserve(db, w, Signal(w.watch_ref, envelope, w.revision, first, 1))
         if receipt.check is None:
             raise WorkError("capacity")
+        await calendar_capacity.book(db, boundary, w, position(w, first), at)
     checked_at = await authorized(db, authority, f, epoch, control=stop)
+    if not stop and capacity.configured(authority) != boundary:
+        raise WorkError("capacity")
     if not stop and checked_at >= min(cmd.expires_at, w.deadline):
         raise WorkError("expired_envelope")
     if not stop and not grid_fits(
