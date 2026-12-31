@@ -73,6 +73,12 @@ Dopo il ritiro della chat il [pannello](../../../../apps/backend/src/dante/modul
 
 **Costo tecnico di un turno.** La [vista privata](../../../../apps/backend/src/dante/modules/chat/cost_diagnosis.py) lega ciascun tentativo alla tariffa storica riconosciuta e all'ultimo movimento disponibile. Conserva l'ordine e indica le posizioni senza tariffa verificabile. L'importo in nanodollari riusa il saldo Home con apertura, riserva, esposizione e conferma distinte. Una rettifica non aggiunge una chiamata. Il ritiro della chat chiude questa consultazione. Nessuna conclusione sul credito commerciale. [Evidenza](../../../workstreams/44-implementation-plan/registro.md#diagnosi-controlli).
 
+**Contesto del dialogo.** Solo su richiesta interna durante il completamento, il [giornale](../../../../apps/backend/src/dante/modules/chat/ledger.py) può restituire una prova transitoria della pubblicazione verificata. Rileggere titolare e sessione, ultimo tentativo concluso, rotta, versione della risposta, ramo e fonti. Distinguere storia fornita, citazione, elementi contrari e selezione ridotta. Nessuna attribuzione di ragionamenti al modello. Se il turno è accessibile ma la prova manca, è scaduta o non coincide più, la base resta sconosciuta. Al ritiro del turno non restituire la vista. Nessuna serializzazione della prova o nuovo archivio di testi.
+
+**Alternative.** Per i piani ancora in anteprima, la [presentazione](../../../../apps/backend/src/dante/modules/chat/presentation.py) esige il riscontro della pagina esatta nella stessa sessione. Il [lettore](../../../../apps/backend/src/dante/modules/chat/week.py) riprova i vincoli e le occupazioni di ciascuna alternativa, nello stesso ordine della pagina anche se cambia l'ordinamento a parità di merito. Distingue il confronto completato da quello interrotto dopo la prima soluzione valida e dall'assenza del dato nelle versioni precedenti. Una sola opzione esposta non prova l'unicità. La diagnosi non conferma il piano.
+
+**Suggerimenti.** Verificare [versione e materiali](../../../../apps/backend/src/dante/modules/watches/suggestions.py) dopo ogni attesa rilevante. Per una proposta riprovare gli intervalli effettivamente mostrati, compresa la preparazione. Per un contenuto informativo verificare la corrispondenza del testo senza restituirlo. Il risultato attesta il sostegno attuale. Non ricostruire una motivazione storica assente. [Prove](../../../workstreams/44-implementation-plan/registro.md#prove-ripresa-diagnosi).
+
 <a id="c23-03"></a>
 
 ## C23-03 · Proiezione diagnostica a elenco chiuso

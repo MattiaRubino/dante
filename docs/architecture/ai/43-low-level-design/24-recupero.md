@@ -19,6 +19,8 @@
 
 **Unità di chiusura.** Dipendenza, partizione di dati, insieme di persone, credenziale condivisa, canale e sua generazione. Se non è possibile delimitare le persone coperte da una chiave o dal buco nel registro, interdire tutto l’insieme superiore. La disponibilità di una vista filtrata non dimostra l’isolamento dei dettagli, degli export o dei job in background.
 
+**Contenimento sul candidato.** Per ciascun segnale conservare riferimento, fonte, ultima prova sana, prima anomalia e rilevazione. Se manca anche la prova sana, lasciare aperto l'estremo iniziale. Il [classificatore](../../../../apps/backend/src/dante/platform/recovery/incident.py) applica le restrizioni cumulativamente. La perdita di fiducia prevale sulla continuità apparente. Copia ripristinata, esclusività o storia non provate bloccano gli ambiti coinvolti. In caso di dipendenza circoscritta o possibile uscita restano al massimo le fasi già ammesse fino alla conciliazione. Il [grafo](../../../../apps/backend/src/dante/platform/recovery/reopening.py) propaga i limiti. Se manca la prova di separazione o una generazione non coincide, chiudere l'intero insieme superiore fornito dal responsabile. L'assenza di ulteriori limitazioni non emette una concessione.
+
 <a id="c24-02"></a>
 
 ## C24-02 · Controllo dell’autorità e isolamento
@@ -54,6 +56,8 @@ La prova di leggibilità del backup e l’avvio di PostgreSQL costituiscono due 
 Per ogni rappresentazione, il titolare fornisce l’identità esatta di oggetto, versione, rappresentazione e generazione della chiave, con integrità e accesso verificati. La provenienza esplicitamente vuota identifica una radice. Una provenienza sconosciuta o ciclica sospende il ramo e i suoi dipendenti, anche se i loro byte sono presenti. I rami indipendenti restano valutabili. La verifica del punto precede ogni uso.
 
 **Controlli privati.** La [ripresa](../../../../apps/backend/src/dante/modules/watches/recovery.py) e la ricostruzione isolata usano lo stesso [controllo per revisione](../../../../apps/backend/src/dante/modules/watches/sampling.py) del pannello. Per ogni osservazione esigere la posizione esatta rispetto all'origine e alla cadenza, la revisione autorizzata, il termine esclusivo e l'istante osservato prima della posizione successiva. Un controllo in ritardo può comprovare solo la posizione effettivamente osservata. Conservare i buchi precedenti. Una corrispondenza richiede la pubblicazione verificabile dello stesso mandato. In caso di incoerenza fermare la ricostruzione. [Prove sul candidato](../../../workstreams/44-implementation-plan/registro.md#diagnosi-controlli).
+
+**Verifica dopo promozione.** Il nome richiesto appartiene alla configurazione del ripristino. Verificare separatamente identificatore del cluster, ultima posizione del replay e punto di diramazione nella storia della linea promossa. Il genitore immediato deve essere la linea della copia. Una linea incontrata soltanto fra gli antenati non basta. Nella [prova fisica isolata](../../../../apps/backend/tests/integration/database/test_restore_manifest.py) confrontare anche i segmenti interi con gli originali e i vincoli applicativi del catalogo, senza aggiornare la copia. [Perimetro e limiti](../../../workstreams/44-implementation-plan/registro.md#prove-ripresa-diagnosi).
 
 <a id="c24-04"></a>
 

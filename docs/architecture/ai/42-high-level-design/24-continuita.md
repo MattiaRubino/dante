@@ -15,6 +15,8 @@
 
 Una sola lezione corrotta suggerisce una copia laterale per ricostruire le prove, seguita da correzione puntuale tramite il proprietario sul presente. Riportare l’intera installazione a ieri per correggere quel record comprometterebbe tutto ciò che è avvenuto dopo. La copia laterale è soggetta agli stessi vincoli di ritiro, accesso e distruzione.
 
+Il [controllo del perimetro](../43-low-level-design/24-recupero.md#c24-01) usa la generazione della capacità interessata. Se la generazione o la separazione fra i titolari non sono dimostrabili, sospendere l'intero insieme potenzialmente colpito. La prova della ricostruzione fisica e quella dell'autorizzazione a ripartire restano distinte.
+
 ## La scelta per Dante
 
 Resta il server con PostgreSQL, monolite modulare e processi separabili. Sul PC si sviluppa. La continuità di produzione dipenderà dalla sistemazione del server, dalle copie fuori dal medesimo dominio di guasto, dalle chiavi recuperabili e dalle prove sulla configurazione reale. Sfrutterei pgBackRest e il percorso di recupero già studiato. La replica interviene se i tempi misurati lo richiedono. Un secondo motore per i job non risolve la perdita di una ricevuta esterna.

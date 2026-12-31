@@ -73,4 +73,6 @@ Il candidato verifica gli [indicatori e i guasti di raccolta](../../../workstrea
 
 Sul candidato la [diagnosi delle fasi e degli incidenti](../../../workstreams/44-implementation-plan/registro.md#produttori-servizio) distingue le osservazioni locali dalle prove del proprietario. Un riavvio conserva lo stato dell'incidente e le consegne pendenti. Il destinatario tecnico deve riconoscere una replica della stessa consegna. L'abilitazione del canale resta una decisione operativa del gestore.
 
+Per spiegare una scelta, distinguere la prova della pagina mostrata dalla possibilità di proporre qualcosa adesso. Conservare l'ordine effettivo delle alternative. Una risposta può restare leggibile quando è scaduta la prova delle fonti. In quel caso dichiarare il limite senza rieseguire la richiesta. [Verifica sul candidato](../../../workstreams/44-implementation-plan/registro.md#prove-ripresa-diagnosi).
+
 Le [specifiche C23](../43-low-level-design/23-osservabilita.md) definiscono la correlazione, gli indicatori, il comportamento con campioni mancanti e le verifiche di un incidente. Le nuove regole di allarme sono proposte. Non è stata modificata la configurazione Grafana.
