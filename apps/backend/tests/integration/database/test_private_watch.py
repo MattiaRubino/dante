@@ -40,7 +40,7 @@ from dante.modules.temporal.schedule import (
 from dante.modules.watches.authority import Fence, Owner, WorkError
 from dante.modules.watches.availability import Calendar, Profile, serve
 from dante.modules.watches.commands import Control
-from dante.modules.watches.panel import Panel, Sampling
+from dante.modules.watches.panel import ContactFact, Panel, Sampling
 from dante.modules.watches.runtime import WatchRuntime
 from dante.modules.watches.worker import Worker, finish
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
@@ -999,6 +999,10 @@ async def test_seven_due_positions_include_one_gap_and_no_observation_at_deadlin
     assert item.state == "EXPIRED"
     assert item.last_valid == BASE + 105 * MIN
     assert item.missed == 1
+    reason = await access.panel.explain(watch.watch)
+    assert reason is not None
+    assert reason.contact is ContactFact.DEADLINE
+    assert (reason.missed, reason.sampling) == (1, Sampling.INCOMPLETE)
     assert item.sampling is Sampling.INCOMPLETE
     assert item.following is None
     async with s.factory.begin() as db:
@@ -1019,6 +1023,10 @@ async def test_complete_sampling_only_attests_the_due_instant_checks(home: Scena
         await worker.run_once(MIN, access.calendar)
     item = await access.panel.read(watch.watch)
     assert item.state == "EXPIRED"
+    reason = await access.panel.explain(watch.watch)
+    assert reason is not None
+    assert reason.contact is ContactFact.DEADLINE
+    assert reason.sampling is Sampling.NO_MATCH_AT_CHECKS
     assert item.sampling is Sampling.NO_MATCH_AT_CHECKS
     assert (item.unknown, item.missed) == (0, 0)
     assert item.card is None
@@ -1122,6 +1130,10 @@ async def test_chat_deletion_preserves_independent_revision_and_stop_fences(home
             await outcome(db, s.ctx.principal.account_ref, q, authority=access)
     (visible,) = await panel.inventory(active=True)
     assert visible.ref == a.watch
+    initial = await panel.explain(a.watch)
+    assert initial is not None
+    assert initial.contact is ContactFact.MONITORING
+    assert initial.revision == 1
     await open_slot(s, middle)
     s.at = BASE + 15 * MIN
     lease = await s.acquire()
@@ -1143,6 +1155,10 @@ async def test_chat_deletion_preserves_independent_revision_and_stop_fences(home
     with pytest.raises(WorkError, match="revision_conflict"):
         await panel.control(uuid4(), Control(a.watch, 1))
     stop = await panel.control(uuid4(), Control(a.watch, 2))
+    final = await panel.explain(a.watch)
+    assert final is not None
+    assert final.contact is ContactFact.STOPPED
+    assert (final.revision, final.deadline) == (3, BASE + 60 * MIN)
     assert stop.current == "STOPPED"
     assert not await panel.inventory(active=True)
     with pytest.raises(WorkError, match="lost_claim"):
@@ -1187,7 +1203,20 @@ async def test_last_gate_after_claim_prevents_forbidden_publication(
     item = await access.panel.read(receipt.watch)
     assert item.last_valid == BASE
     assert item.failure == ("SOURCE_REMOVED" if change_kind == "removed" else None)
+    reason = await access.panel.explain(receipt.watch)
+    assert reason is not None
+    assert (
+        reason.contact
+        is {
+            "revoked": ContactFact.REVOKED,
+            "removed": ContactFact.SOURCE_REMOVED,
+            "late": ContactFact.DEADLINE,
+            "publication": ContactFact.MONITORING,
+            "unknown": ContactFact.MONITORING,
+        }[change_kind]
+    )
     if expected == "ACTIVE":
+        assert (reason.unknown, reason.sampling) == (1, Sampling.INCOMPLETE)
         assert item.unknown == 1
         assert item.impaired
     assert await counts(s) == (1, 0, 0)
@@ -1455,6 +1484,8 @@ async def test_foreign_account_cannot_discover_replay_or_stop_a_watch(home: Scen
     for ref in (receipt.watch, uuid7()):
         with pytest.raises(WorkError, match=r"^missing$"):
             await foreign.read(ref)
+        with pytest.raises(WorkError, match=r"^missing$"):
+            await foreign.explain(ref)
         with pytest.raises(WorkError, match=r"^missing$"):
             await foreign.control(uuid4(), Control(ref, 1))
         with pytest.raises(WorkError, match=r"^missing$"):
@@ -2980,6 +3011,7 @@ async def test_hidden_card_never_rearms_a_watch_after_a_deadline_change(
     (hidden,) = await access.panel.inventory(section="notifications")
     assert hidden.card is None
     assert hidden.state == "PUBLISHED"
+    assert await access.panel.explain(receipt.watch) is None
     assert await access.panel.unread() == 0
     key = uuid7()
     action = Control(receipt.watch, receipt.revision, BASE + 90 * MIN)
@@ -2997,6 +3029,10 @@ async def test_hidden_card_never_rearms_a_watch_after_a_deadline_change(
     assert visible.revision == initial.revision
     assert visible.deadline == initial.deadline
     assert (visible.card.opened is not None) == opened
+    reason = await access.panel.explain(receipt.watch)
+    assert reason is not None
+    assert reason.contact is (ContactFact.OPENING_RECORDED if opened else ContactFact.PUBLISHED)
+    assert reason.sampling is Sampling.PUBLISHED
     assert await access.panel.unread() == int(not opened)
     assert await counts(home) == (1, 1, 1)
 
@@ -3101,6 +3137,9 @@ async def test_distinct_trace_roots_do_not_multiply_a_reclaimed_check(
                     )
         assert len(traces) == workers
         assert len({lease.worker for lease, _ in leases}) == workers
+        explanation = await access.panel.explain(receipt.watch)
+        assert explanation is not None
+        assert explanation.contact is ContactFact.PUBLISHED
         for stale, observation in leases[:-1]:
             with pytest.raises(WorkError, match="lost_claim"):
                 await finish(s.factory, access, stale, observation, access.calendar)
@@ -3238,3 +3277,60 @@ async def test_last_check_needs_time_to_close_at_confirmation_and_revision(home:
     assert item.sampling is Sampling.INCOMPLETE
     assert (await access.panel.confirm(query, clause)).watch == receipt.watch
     assert (await access.panel.control(uuid4(), Control(receipt.watch, 2))).current == "STOPPED"
+
+
+@pytest.mark.parametrize("damage", ["shift", "shift_published", "orphan", "next_position"])
+async def test_restored_sample_requires_its_original_grid_position(
+    home: Scenario, damage: str
+) -> None:
+    middle = await prepare(home)
+    access = Access(home)
+    receipt = await access.panel.confirm(*await offer(home))
+    published = damage == "shift_published"
+    if published:
+        await open_slot(home, middle)
+    home.at += 15 * MIN
+    claim = await home.acquire()
+    assert claim
+    observation = await access.calendar.observe(claim)
+    result = await finish(home.factory, access, claim, observation, access.calendar)
+    assert result == ("PUBLISHED" if published else "ACTIVE")
+    assert (await access.panel.read(receipt.watch)).last_valid == home.at
+    # Inconsistent disposable restore, still satisfying the row-local time checks.
+    with home.admin() as conn:
+        if damage == "orphan":
+            conn.execute(
+                "UPDATE dante.watch_check SET state='WINDOW' WHERE watch_ref=%s AND check_ref=%s",
+                (receipt.watch, claim.check),
+            )
+        elif damage == "next_position":
+            home.at += 15 * MIN
+            conn.execute(
+                "UPDATE dante.watch_check SET observed_at=%s WHERE watch_ref=%s AND check_ref=%s",
+                (home.at, receipt.watch, claim.check),
+            )
+        else:
+            conn.execute(
+                "UPDATE dante.watch_check SET due_at=due_at-interval '1 microsecond' WHERE watch_ref=%s AND check_ref=%s",
+                (receipt.watch, claim.check),
+            )
+    with pytest.raises(WorkError, match="unproven"):
+        await access.panel.explain(receipt.watch)
+    with pytest.raises(WorkError, match="unproven"):
+        await access.panel.read(receipt.watch)
+    with pytest.raises(WorkError, match="unproven"):
+        await access.panel.inventory()
+    assert await access.panel.unread() == 0
+    from dante.modules.watches.recovery import preflight, read_isolated
+
+    with pytest.raises(WorkError, match="unproven"):
+        async with home.factory.begin() as db:
+            await preflight(db, home, home.fence)
+    with home.admin() as conn:
+        conn.execute(
+            "UPDATE dante.watch_epoch SET state='ISOLATED',generation=generation+1 WHERE history_ref=%s",
+            (home.fence.history,),
+        )
+    with pytest.raises(WorkError, match="unproven"):
+        async with home.factory.begin() as db:
+            await read_isolated(db, home.fence.owner, home.fence.epoch)

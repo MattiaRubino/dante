@@ -18,6 +18,7 @@ from . import capacity
 from .attention_recovery import Inventory, inventory
 from .authority import Authority, Fence, Owner, WorkError, authorized, guard, lock_owner
 from .receipts import Proof, load_proofs, plan_receipt
+from .sampling import progress, summarize
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +57,18 @@ async def isolate_restored(db: AsyncSession, history: UUID) -> int:
     return len(result.all())
 
 
+async def _verified_batch(
+    db: AsyncSession, owner: Owner, epochs: dict[UUID, int], at: datetime
+) -> dict[UUID, Proof]:
+    if not epochs:
+        return {}
+    proofs = await load_proofs(db, owner, epochs, at)
+    checks = await progress(db, owner, tuple(epochs), at)
+    for proof in proofs.values():
+        summarize(proof, checks)
+    return proofs
+
+
 async def preflight(db: AsyncSession, authority: Authority, f: Fence) -> int:
     """Validate persisted receipts and quota conservation before a worker can resume.
 
@@ -80,7 +93,7 @@ async def preflight(db: AsyncSession, authority: Authority, f: Fence) -> int:
             query = query.where(Watch.watch_ref > cursor)
         refs = (await db.scalars(query.order_by(Watch.watch_ref).limit(64))).all()
         at = await authorized(db, authority, f, epoch)
-        proofs = await load_proofs(db, f.owner, dict.fromkeys(refs, f.epoch), at)
+        proofs = await _verified_batch(db, f.owner, dict.fromkeys(refs, f.epoch), at)
         configured = capacity.configured(authority)
         for proof in proofs.values():
             w = proof.watch
@@ -364,7 +377,7 @@ async def read_isolated(db: AsyncSession, owner: Owner, epoch: int) -> IsolatedC
         if entries:
             query = query.where(Watch.watch_ref > entries[-1].watch)
         refs = (await db.scalars(query.order_by(Watch.watch_ref).limit(64))).all()
-        proofs = await load_proofs(db, owner, dict.fromkeys(refs, epoch), await clock.now(db))
+        proofs = await _verified_batch(db, owner, dict.fromkeys(refs, epoch), await clock.now(db))
         entries.extend(_Entry.from_proof(proofs[ref]) for ref in refs)
         if len(refs) < 64:
             return IsolatedCut(

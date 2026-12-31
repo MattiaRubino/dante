@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid5
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, Numeric, and_, cast, extract, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.platform.database.mappings.attention import PlanWatchRow
@@ -113,6 +113,20 @@ def _matches_command(w: Watch, revision: Revision, command: Command) -> bool:
     return command.kind == kind(action) and command.intent == intent(action)
 
 
+def on_grid() -> ColumnElement[bool]:
+    """Joined Check, Revision and Watch. PostgreSQL EXTRACT uses exact numeric seconds."""
+    # Multiply as numeric so an inconsistent restored bigint cannot overflow.
+    return and_(
+        Revision.decision != "STOPPED",
+        Revision.recorded_at < Check.due_at,
+        Check.observed_at < Revision.deadline,
+        extract("epoch", Check.due_at) - extract("epoch", Watch.anchor_at)
+        == cast(Check.slot, Numeric) * Watch.cadence_seconds,
+        extract("epoch", Check.observed_at) - extract("epoch", Check.due_at)
+        < Watch.cadence_seconds,
+    )
+
+
 async def load_proofs(
     db: AsyncSession, owner: Owner, epochs: dict[UUID, int], at: datetime
 ) -> dict[UUID, Proof]:
@@ -186,8 +200,10 @@ async def load_proofs(
             raise WorkError("unproven_watch")
         chain.append(revision)
     published = await db.execute(
-        select(Publication, Check)
-        .outerjoin(Check)
+        select(Publication, Check, on_grid())
+        .join_from(Publication, Check)
+        .join_from(Check, Revision)
+        .join_from(Revision, Watch)
         .where(
             Publication.account_ref == owner.account,
             Publication.self_person_ref == owner.person,
@@ -195,7 +211,11 @@ async def load_proofs(
         )
         .execution_options(populate_existing=True)
     )
-    cards = {card.watch_ref: (card, observation) for card, observation in published}
+    cards = {}
+    for card, observation, valid in published:
+        if valid is not True:
+            raise WorkError("unproven_publication")
+        cards[card.watch_ref] = (card, observation)
     result = {}
     for w in roots:
         chain = history[w.watch_ref]

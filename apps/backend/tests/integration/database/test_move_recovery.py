@@ -23,6 +23,7 @@ from dante.modules.chat import move_receipt as receipt
 from dante.modules.chat import move_recovery as recovery
 from dante.modules.chat.billing import reconcile as settle_charge
 from dante.modules.chat.contracts import ChatChange, ChatOutcomeQuery, ChatSend, MovePart
+from dante.modules.chat.cost_diagnosis import explain_cost
 from dante.modules.chat.history import change, outcome
 from dante.modules.chat.move_diagnosis import (
     Display,
@@ -320,6 +321,7 @@ async def test_display_replays_and_late_cost_never_recount_a_native_move(
             await inspect_move(db, s.ctx, 3600, turn, (event, replace(event, surface=uuid7())))
     async with owner_scene(s.db, monkeypatch) as stranger, stranger.factory.begin() as db:
         assert await inspect_move(db, stranger.ctx, 3600, turn, (event, other)) is None
+        assert await explain_cost(db, stranger.ctx, 3600, turn) is None
 
     # Synthetic accounting boundary only. No provider request, no change to e1/e2.
     attempt, invocation = uuid7(), uuid7()
@@ -338,6 +340,14 @@ async def test_display_replays_and_late_cost_never_recount_a_native_move(
     async with s.factory.begin() as support:
         earlier = await inspect_move(support, s.ctx, 3600, turn, (event, other, event))
         assert earlier
+        cost = await explain_cost(support, s.ctx, 3600, turn)
+        assert cost is not None
+        assert cost.nano_usd == earlier.billing.balance
+        assert cost.pricing == (None,)
+        assert cost.unresolved
+        assert (cost.invocations, cost.attempts) == (1, 1)
+        assert await explain_cost(support, s.ctx, 3600, attempt) is None
+        assert await explain_cost(support, s.ctx, 3600, invocation) is None
         assert earlier.billing.balance.confirmed == 4
         assert earlier.billing.balance.exposed == 13
         held_stock = await service_stock(
@@ -376,6 +386,8 @@ async def test_display_replays_and_late_cost_never_recount_a_native_move(
         assert settled_stock
         assert not settled_stock.inventory.outstanding
         assert settled_stock.inventory.attempts == held_stock.inventory.attempts
+        refreshed = await explain_cost(db, s.ctx, 3600, turn)
+        assert refreshed == replace(cost, nano_usd=later.billing.balance)
         assert later == replace(earlier, billing=later.billing)
         assert later.delivery == initial.delivery
         assert later.decision == initial.decision
@@ -389,6 +401,7 @@ async def test_display_replays_and_late_cost_never_recount_a_native_move(
         )
     async with s.factory.begin() as db:
         assert await inspect_move(db, s.ctx, 3600, turn, (event, other)) is None
+        assert await explain_cost(db, s.ctx, 3600, turn) is None
         assert await receipt.unread(db, s.ctx, 3600) == 1
 
 

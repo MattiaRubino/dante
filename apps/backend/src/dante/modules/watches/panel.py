@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from uuid import UUID, uuid5
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.context.contracts import DanteContext
@@ -31,12 +31,14 @@ from dante.platform.database.mappings.watches import (
 from dante.platform.database.mappings.watches import (
     WatchPublicationRow as Publication,
 )
+from dante.platform.database.mappings.watches import WatchRevisionRow as Revision
 
 from . import authority, calendar_capacity, capacity
 from .authority import Fence, Owner, WorkError, authorized, guard, lock_owner
 from .availability import Admission, Policy, question
 from .commands import Control, Mandate, Origin, Receipt, apply, issue
-from .receipts import Proof, confirm_result, load_proofs, lookup
+from .receipts import Proof, confirm_result, load_proofs, lookup, on_grid
+from .sampling import RevisionChecks, progress, summarize
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,82 +95,36 @@ class Item:
         return Sampling.UNRESOLVED
 
 
+class ContactFact(StrEnum):
+    MONITORING = "monitoring"
+    STOPPED = "stopped"
+    REVOKED = "revoked"
+    SOURCE_REMOVED = "source_removed"
+    CAPACITY = "capacity"
+    FAILED = "failed"
+    DEADLINE = "deadline"
+    PUBLISHED = "published"
+    OPENING_RECORDED = "opening_recorded"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class WatchExplanation:
+    """Evidence about an admitted watch. No calendar contents, technical IDs or display claims."""
+
+    revision: int
+    deadline: datetime
+    contact: ContactFact
+    sampling: Sampling
+    missed: int
+    unknown: int
+    impaired: bool
+
+
 @dataclass(frozen=True, slots=True)
 class CheckResult:
     status: Status
     observed: datetime
     first: Window | None
-
-
-@dataclass(frozen=True, slots=True)
-class _RevisionChecks:
-    last: datetime | None
-    following: datetime | None
-    observed: int
-    unknown: int
-    missed: int
-    held_until: datetime | None
-
-
-async def _progress(
-    db: AsyncSession, owner: Owner, refs: tuple[UUID, ...]
-) -> dict[tuple[UUID, int], _RevisionChecks]:
-    """Aggregate by functional revision, without fetching each technical attempt."""
-    rows = await db.execute(
-        select(
-            Check.watch_ref,
-            Check.revision,
-            func.max(Check.observed_at).filter(Check.state.in_(("NO_WINDOW", "WINDOW"))),
-            func.min(Check.due_at).filter(Check.state.in_(("DUE", "HELD"))),
-            func.count(Check.observed_at),
-            func.max(Check.lease_until).filter(Check.state == "HELD"),
-            func.count().filter(Check.state == "UNKNOWN"),
-            func.sum(Check.missed_through - Check.slot + 1).filter(Check.state == "GAP"),
-        )
-        .where(
-            Check.account_ref == owner.account,
-            Check.self_person_ref == owner.person,
-            Check.watch_ref.in_(refs),
-        )
-        .group_by(Check.watch_ref, Check.revision)
-    )
-    return {
-        (ref, rev): _RevisionChecks(last, due, observed, unknown, int(gaps or 0), held_until)
-        for ref, rev, last, due, observed, held_until, unknown, gaps in rows
-    }
-
-
-def _summarize(
-    proof: Proof, checks: dict[tuple[UUID, int], _RevisionChecks]
-) -> tuple[datetime, datetime | None, int, int]:
-    w = proof.watch
-    last = w.anchor_at
-    step = timedelta(seconds=w.cadence_seconds)
-    missed = unknown = 0
-    following = None
-    for revision in proof.revisions:
-        if revision.decision == "STOPPED":
-            continue
-        row = checks.get((w.watch_ref, revision.revision))
-        if row is None:
-            raise WorkError("unproven_watch")
-        if row.last is not None:
-            last = max(last, row.last)
-        unknown += row.unknown
-        if revision.revision < w.revision or w.state == "EXPIRED":
-            # A cancelled reservation may overlap a skipped range or a later
-            # reservation. Count elapsed grid positions once, not once per row.
-            end = revision.deadline - timedelta.resolution
-            if revision.revision < w.revision:
-                end = min(end, proof.revisions[revision.revision].recorded_at)
-            elapsed = (end - w.anchor_at) // step - (revision.recorded_at - w.anchor_at) // step
-            if elapsed < row.observed or row.following is not None:
-                raise WorkError("unproven_watch")
-            missed += elapsed - row.observed
-        else:
-            missed += row.missed
-            following = row.following
-    return last, following, missed, unknown
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,7 +206,16 @@ class Panel:
                     & (Publication.account_ref == Watch.account_ref)
                     & (Publication.self_person_ref == Watch.self_person_ref),
                 )
-                .where(*pending)
+                .join_from(Publication, Check)
+                .join_from(Check, Revision)
+                .where(
+                    *pending,
+                    on_grid(),
+                    Check.revision == Watch.revision,
+                    Check.state == "WINDOW",
+                    Check.observed_at <= Publication.decided_at,
+                    Publication.decided_at < Watch.deadline,
+                )
             )
             at = await authority.now(db)
             total = 0
@@ -583,7 +548,7 @@ class Panel:
             fences[epoch], _, _ = await self._scope(db, epoch, stop=True)
         at = await authority.now(db)
         proofs = await load_proofs(db, self.owner, epochs, at)
-        stats = await _progress(db, self.owner, tuple(epochs))
+        stats = await progress(db, self.owner, tuple(epochs), at)
         if section != "history" and any(
             p.card and self.policy.profile(fences[p.watch.epoch], ref).can_show_card
             for ref, p in proofs.items()
@@ -639,10 +604,44 @@ class Panel:
             item, _ = await self._single(db, ref)
             return item
 
+    async def explain(self, ref: UUID) -> WatchExplanation | None:
+        """Read current authorized evidence without opening, resampling or extending a watch."""
+        async with self.factory.begin() as db:
+            item, _ = await self._single(db, ref)
+            if item.state == "PUBLISHED":
+                if item.card is None:
+                    return None
+                contact = (
+                    ContactFact.OPENING_RECORDED
+                    if item.card.opened is not None
+                    else ContactFact.PUBLISHED
+                )
+            elif item.state == "FAILED":
+                contact = {
+                    "CAPACITY": ContactFact.CAPACITY,
+                    "SOURCE_REMOVED": ContactFact.SOURCE_REMOVED,
+                }.get(item.failure or "", ContactFact.FAILED)
+            else:
+                contact = {
+                    "ACTIVE": ContactFact.MONITORING,
+                    "STOPPED": ContactFact.STOPPED,
+                    "REVOKED": ContactFact.REVOKED,
+                    "EXPIRED": ContactFact.DEADLINE,
+                }[item.state]
+            return WatchExplanation(
+                item.revision,
+                item.deadline,
+                contact,
+                item.sampling,
+                item.missed,
+                item.unknown,
+                item.impaired,
+            )
+
     def _item(
         self,
         proof: Proof,
-        checks: dict[tuple[UUID, int], _RevisionChecks],
+        checks: dict[tuple[UUID, int], RevisionChecks],
         f: Fence,
         now: datetime,
         *,
@@ -651,7 +650,7 @@ class Panel:
         w = proof.watch
         ref = w.watch_ref
         profile = self.policy.profile(f, ref)
-        last, following, missed, unknown = _summarize(proof, checks)
+        last, following, missed, unknown = summarize(proof, checks)
         card = None
         pub = proof.card
         if pub and not history and profile.can_show_card:

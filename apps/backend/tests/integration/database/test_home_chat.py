@@ -5778,7 +5778,11 @@ async def test_proved_provider_refusal_is_independent_of_metering_and_late_proof
     monkeypatch.setattr(Ledger, "settle", check)
     monkeypatch.setattr(home, "exchange", exchange)
     try:
-        await DanteContextService(factory).resolve(principal=actor, device_zone_id="Europe/Rome")
+        from dante.modules.chat.cost_diagnosis import Pricing, explain_cost
+
+        ctx = await DanteContextService(factory).resolve(
+            principal=actor, device_zone_id="Europe/Rome"
+        )
         for usage in (
             {
                 "input_tokens": 20,
@@ -5809,6 +5813,12 @@ async def test_proved_provider_refusal_is_independent_of_metering_and_late_proof
                 assert entry.attempt_ref == checked[-1][1].attempt
                 attempt, invocation, held = entry.attempt_ref, entry.invocation_ref, entry.reserved
                 line = {x.turn: x async for x in compare(db)}[job.turn]
+                cost = await explain_cost(db, ctx, 3600, job.turn)
+                assert cost is not None
+                assert (cost.attempts, cost.invocations) == (1, 1)
+                assert cost.pricing == (Pricing(entry.policy, entry.tariff),)
+                assert cost.nano_usd == line.balance
+                assert cost.unresolved == line.unresolved
                 if usage and "total_tokens" in usage:
                     assert entry.input_tokens == 20
                     assert entry.output_tokens == 5
@@ -5848,6 +5858,11 @@ async def test_proved_provider_refusal_is_independent_of_metering_and_late_proof
                     after = next(d for d in (await inventory(db)).debits if d.attempt == attempt)
                     assert after.follows(before)
                     assert after.amount == line.balance
+                    updated = await explain_cost(db, ctx, 3600, job.turn)
+                    assert updated is not None
+                    assert updated.nano_usd == line.balance
+                    assert updated.pricing == cost.pricing
+                    assert updated.unresolved == (kind == Kind.PARTIAL)
                     before = after
         assert len({receipt.attempt for _, receipt in checked}) == 3
         first, measured = checked[0]
@@ -6341,6 +6356,8 @@ async def test_quota_each_dimension_survives_rollback_and_is_rechecked_before_ne
 async def test_quota_review_obeys_both_windows_and_counts_attempts_once(
     migrated_database: Any, monkeypatch: pytest.MonkeyPatch, restricted: str
 ) -> None:
+    from dante.context.service import DanteContextService
+    from dante.modules.chat.cost_diagnosis import explain_cost
     from dante.modules.chat.quota import Usage, _usage
 
     actor = _principal(migrated_database, monkeypatch)
@@ -6364,6 +6381,9 @@ async def test_quota_review_obeys_both_windows_and_counts_attempts_once(
 
     monkeypatch.setattr(home, "exchange", exchange)
     try:
+        ctx = await DanteContextService(factory).resolve(
+            principal=actor, device_zone_id="Europe/Rome"
+        )
         _set_limits(
             migrated_database, 2, window=120, project_calls=1 if restricted == "issued" else 2
         )
@@ -6372,12 +6392,24 @@ async def test_quota_review_obeys_both_windows_and_counts_attempts_once(
                 db, actor, ChatSend(id=uuid4(), request=uuid4(), question="Solo HH:MM"), 3600
             )
             assert job
+        async with factory.begin() as db:
+            pending = await explain_cost(db, ctx, 3600, job.turn)
+            assert pending is not None
+            assert pending.attempts == pending.invocations == 0
+            assert pending.nano_usd.reserved > 0
+            assert pending.nano_usd.confirmed == 0
         await complete(factory, job)
         async with factory.begin() as db:
             row = await db.get(Turn, job.turn)
             assert row
             entries = await attempts(db, row)
             expected = 2 if restricted == "neither" else 1
+            cost = await explain_cost(db, ctx, 3600, job.turn)
+            assert cost is not None
+            assert cost.attempts == cost.invocations == expected
+            assert cost.nano_usd.confirmed == cost.nano_usd.total == row.charge
+            assert not cost.unresolved
+            assert [v.tariff for v in cost.pricing if v] == [e.tariff for e in entries]
             assert len(entries) == len(calls) == expected
             assert [e.quota_revision for e in entries] == [2, 3][:expected]
             assert row.charge == sum(e.charge for e in entries)
