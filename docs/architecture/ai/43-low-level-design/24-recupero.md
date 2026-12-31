@@ -144,6 +144,8 @@ Per la [ripresa del monitoraggio](../../../../apps/backend/src/dante/modules/wat
 
 **Pressione sui monitoraggi privati.** Alla [ripresa](../../../../apps/backend/src/dante/modules/watches/resumption.py) misurare separatamente i controlli scaduti e quelli ancora entro il termine per cui non resta tempo sufficiente con i [limiti dichiarati](21-capacita.md#c21-03). In presenza di lavoro tardivo o capacità trattenuta non indicare un tempo finito di smaltimento. I controlli ancora utili restano candidabili.
 
+**Ripresa dopo contesa.** Una [posizione di attesa](21-capacita.md#c21-04) non prova la cessazione di un'esecuzione né concede la facoltà di riprenderla. Nella stessa fotografia PostgreSQL dei controlli dovuti, misurare l'età del più vecchio e il minimo scarto dall'ultima partenza utile, anche negativo. Escludere le esecuzioni trattenute e le finestre scadute. Senza elementi osservabili i due valori sono assenti. Sommare lavoro e chiusura solo per i controlli ancora eseguibili. Il saldo di lavoro è zero a coda utile vuota e ignoto su coda utile senza stima.
+
 <a id="c24-08"></a>
 
 ## C24-08 · Matrice della lezione oc16

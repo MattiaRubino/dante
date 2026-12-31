@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270106_246` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270107_247` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -18,6 +18,12 @@
 The [physical recovery test](../../apps/backend/tests/integration/database/test_restore_manifest.py) runs only in the disposable PostgreSQL fixture. It verifies a streaming base backup, restores named points on private Unix sockets with archiving disabled and checks loss of an intermediate WAL segment. Restored copies never run application workers. A matched database position alone cannot authorize reopening. The [withdrawal check](../../apps/backend/src/dante/modules/chat/restore.py) requires independent confirmation and a fresh read of chat and memory dependencies. [Scope and evidence](../workstreams/44-implementation-plan/registro.md#manifesto-ripristino). No schema, privilege or operational recovery policy changes.
 
 The [offline panel reconciliation](../../apps/backend/src/dante/modules/chat/move_recovery.py) requires the table owner, a dedicated READ COMMITTED transaction, excluded producers and an independently attested final panel head. It takes a non-waiting SHARE ROW EXCLUSIVE table lock, streams one owner's receipts and updates only the four delivery columns under a savepoint. Reread the inventory before accepting it. Missing native operations require separate replay. [Private diagnostics](../../apps/backend/src/dante/modules/chat/move_diagnosis.py) read the latest charge proof per attempt and count publications by exclusive deadline independently of first opening. [Evidence](../workstreams/44-implementation-plan/registro.md#consegna-oltre-copia). No new grants or migrations.
+
+## Shared watch rotation
+
+[Revision 247](../../apps/backend/migrations/versions/20270107_247_watch_rotation.py) adds [watch_rotation](dictionary/tables/watch_rotation.json) and a nullable estimate on [execution_slot](dictionary/tables/execution_slot.json). The candidate topology is `284|5|284|222|596|500|709`. Existing physical permits retain their identity and have no inferred service debit. The queue starts empty. No service is enabled by the migration.
+
+Drain previous readers before enabling rotation for a pool. Apply the forward revision before starting new readers. Use the same revision and timing bounds throughout the pool. Reconcile outstanding permits independently after recovery. Changing the pool revision invalidates previous turns, without clearing physical occupancy. Retire expired rows during the next rotation or by owner maintenance when decommissioning an idle pool. A ticket authorizes no dispatch. See [scheduling](../architecture/ai/43-low-level-design/21-capacita.md#c21-04) and [isolated evidence](../workstreams/44-implementation-plan/registro.md#rotazione-lettori).
 
 ## Shared Home quotas
 
