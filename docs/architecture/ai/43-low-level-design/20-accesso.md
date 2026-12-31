@@ -150,6 +150,8 @@ La [barriera di revoca di Access/Auth](https://github.com/MattiaRubino/dante/blo
 
 La riattivazione di una connessione o un nuovo login non ripristina una delega revocata. Un'azione inversa richiede una nuova operazione. Se manca la fonte delle revoche aggiornata dopo ripristino, applicare C19-08 e isolare le famiglie interessate.
 
+**Esercizio sul candidato.** Il [lettore nativo](../../../../apps/backend/src/dante/modules/watches/runtime.py) riapre il lavoro solo dopo verifica della storia e del titolare. Ripetendo una conferma dopo il riavvio si rilegge l’incarico originario nel suo stato corrente. Né il nuovo accesso né la ripetizione rimuovono uno stop. La disabilitazione del conto prima del deposito impedisce la pubblicazione, una nuova presa e il ritorno in servizio del lettore per quel titolare. [Prova di revoca e ripresa](../../../workstreams/44-implementation-plan/registro.md#superfici-private).
+
 <a id="c20-07"></a>
 
 ## C20-07 · Superfici, cache e pubblicazione
@@ -162,6 +164,10 @@ Prima della pubblicazione ricontrollare titolare del canale, dispositivo o conte
 - Errori, metriche e tracce contengono famiglia operativa, versione della politica, categoria di esito e correlazione opaca circoscritta. Evitare testo, query con valori, credenziali, intestazioni, ID personali come etichette, stack o messaggi remoti grezzi. Proteggere anche il registro minimo degli accessi e limitarne la consultazione.
 
 **Cambio di sessione nel client web.** [AppShell](../../../../apps/web/src/app-shell/ui/app-shell.tsx) delimita le viste private con la coppia account e sessione. Cambiare anche un solo riferimento o uscire dismette la vista precedente, inclusi ricerca e pannelli. Interrompere osservazioni e comandi di chat e Notifiche, anche durante il recupero. Una risposta tardiva non può ripopolare il contatore o la nuova vista. Chiudere soltanto il pannello della chat interrompe l’osservazione, lasciando concludere il comando. Home riceve risposte complete. Il flusso incrementale di token resta fuori dalla prova.
+
+**Applicazione locale.** Il [middleware HTTP](../../../../apps/backend/src/dante/platform/http/problem.py) applica `Cache-Control: no-store` e la correlazione della richiesta a Chat, Memoria, Notifiche e Suggerimenti, compresi risposte senza corpo ed errori. L’[esportazione OpenAPI](../../../../apps/backend/src/dante/bootstrap/openapi_export.py) usa le stesse famiglie. La singola operazione non può indebolire la direttiva. Il client richiede la stessa protezione.
+
+[Home](../../../../apps/web/src/features/home/ui/orientation/suggestions.tsx) e [Impostazioni](../../../../apps/web/src/features/access/ui/suggestion-settings.tsx) associano anche le modifiche dei suggerimenti alla vista di origine. Alla sua dismissione interrompere l’attesa e ignorare il risultato tardivo, senza dedurre il ritiro di una scrittura. Il cambio di sessione comprende lo stesso account. [Prove con due sessioni e due titolari](../../../workstreams/44-implementation-plan/registro.md#superfici-private).
 
 <a id="c20-08"></a>
 

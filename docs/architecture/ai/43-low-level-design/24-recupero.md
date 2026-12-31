@@ -137,6 +137,8 @@ Per profili a tetto condiviso ricostruire consumo confermato più massima esposi
 
 **Accesso dopo il passaggio.** Prima del riuso confrontare anche storia, epoca e generazione di esercizio della presa. Al cambio di generazione interdire sia il materiale disponibile sia il controllo di una rotazione incerta precedente. Il ritiro locale può precedere una nuova connessione autorizzata. [Prove sul connettore](../../../workstreams/44-implementation-plan/registro.md#ciclo-letture). Questo controllo locale da solo non isola il vecchio nodo dalla rete.
 
+**Riconnessione del client web.** Per i comandi di [Notifiche](../../../../apps/web/src/app-shell/ui/notifications.tsx) e [Suggerimenti](../../../../apps/web/src/features/home/ui/orientation/suggestions.tsx) eseguire un solo tentativo al gesto. Disabilitare anche l’attesa automatica della rete prima del primo invio. Alla riconnessione è consentito aggiornare la vista autorizzata. La [prova del client](../../../workstreams/44-implementation-plan/registro.md#superfici-private) non attesta la revoca della generazione precedente su dispositivi o nodi esterni.
+
 <a id="c24-07"></a>
 
 ## C24-07 · Ordine di riapertura e pressione sull’arretrato
