@@ -25,6 +25,7 @@ from dante.auth.sessions import (
 from dante.bootstrap.app import create_app
 from dante.context.contracts import DanteContext
 from dante.modules.chat.contracts import ChatReceipt, ChatSend, ChatWindow, PresentationV1
+from dante.modules.watches.runtime import WatchRuntime
 from dante.platform.config.auth import AuthSettings, SmtpSecurity
 from dante.platform.config.settings import Environment, Settings
 from dante.platform.database.mappings.chat import ChatAttemptRow, ChatTurnRow
@@ -208,6 +209,9 @@ async def clients(s: Scenario) -> AsyncIterator[tuple[httpx2.AsyncClient, httpx2
 @asynccontextmanager
 async def clients_with_engine(
     s: Scenario,
+    *,
+    watches: WatchRuntime | None = None,
+    session_seconds: int | None = None,
 ) -> AsyncIterator[tuple[httpx2.AsyncClient, httpx2.AsyncClient, AsyncEngine]]:
     pepper_id = "test-password-v1"
     auth = AuthSettings(
@@ -223,8 +227,8 @@ async def clients_with_engine(
         smtp_port=9,
         smtp_security=SmtpSecurity.PLAIN,
         smtp_from_address="no-reply@dante.test",
-        session_max_age_seconds=3600,
-        session_idle_timeout_seconds=600,
+        session_max_age_seconds=session_seconds or 3600,
+        session_idle_timeout_seconds=session_seconds or 600,
         kdf_max_concurrency=1,
         kdf_max_queue_depth=1,
         kdf_queue_timeout_seconds=2,
@@ -238,7 +242,8 @@ async def clients_with_engine(
             debug=False,
             database=s.db.runtime_settings(),
             auth=auth,
-        )
+        ),
+        watches=watches,
     )
 
     def client() -> httpx2.AsyncClient:
@@ -253,25 +258,34 @@ async def clients_with_engine(
             },
         )
 
-    async with app.router.lifespan_context(app), client() as a, client() as b:
-        for actor in (a, b):
-            session = uuid7()
-            secret = generate_session_secret()
-            with s.admin() as conn:
+    # Seed both credentials before starting the background reader. A synchronous
+    # fixture insert must never wait for an account lock held by this event loop.
+    sessions = (uuid7(), uuid7())
+    async with client() as a, client() as b:
+        with s.admin() as conn:
+            for actor, session in zip((a, b), sessions, strict=True):
+                secret = generate_session_secret()
                 conn.execute(
                     """INSERT INTO dante.auth_session
                         (auth_session_ref,account_ref,secret_verifier,created_at,authenticated_at,
                          recent_auth_at,last_user_activity_at,expires_at)
-                       VALUES (%s,%s,%s,now(),now(),now(),now(),now()+interval '1 hour')""",
-                    (session, s.ctx.principal.account_ref, session_secret_verifier(secret)),
+                       VALUES (%s,%s,%s,now(),now(),now(),now(),now()+make_interval(secs => %s))""",
+                    (
+                        session,
+                        s.ctx.principal.account_ref,
+                        session_secret_verifier(secret),
+                        auth.session_max_age_seconds,
+                    ),
                 )
-            actor.cookies.set(SESSION_COOKIE_NAME, secret.get_secret_value())
-            bootstrap = await actor.get("auth/session")
-            assert bootstrap.status_code == 200
-            assert bootstrap.json()["auth_session_ref"] == str(session)
-            actor.headers[CSRF_HEADER_NAME] = bootstrap.json()["csrf_token"]
-        assert a.headers[CSRF_HEADER_NAME] != b.headers[CSRF_HEADER_NAME]
-        yield a, b, app.state.database_runtime.engine
+                actor.cookies.set(SESSION_COOKIE_NAME, secret.get_secret_value())
+        async with app.router.lifespan_context(app):
+            for actor, session in zip((a, b), sessions, strict=True):
+                bootstrap = await actor.get("auth/session")
+                assert bootstrap.status_code == 200
+                assert bootstrap.json()["auth_session_ref"] == str(session)
+                actor.headers[CSRF_HEADER_NAME] = bootstrap.json()["csrf_token"]
+            assert a.headers[CSRF_HEADER_NAME] != b.headers[CSRF_HEADER_NAME]
+            yield a, b, app.state.database_runtime.engine
 
 
 async def lose_response(client: httpx2.AsyncClient, path: str, body: dict[str, object]) -> None:

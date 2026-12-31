@@ -1222,6 +1222,98 @@ async def test_last_gate_after_claim_prevents_forbidden_publication(
     assert await counts(s) == (1, 0, 0)
 
 
+@pytest.mark.parametrize("stopped", [False, True])
+async def test_native_monitor_survives_only_its_authorized_restart(
+    home: Scenario, stopped: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients_with_engine
+
+    from dante.modules.watches.queue import PublicationBus
+
+    s = home
+    # Auth uses wall time. The calendar fixture simulates an independent business day.
+    session_seconds = 3600 + max(0, int((s.at - datetime.now(UTC)).total_seconds()))
+    middle = await prepare(s)
+    access = Access(s)
+    request = {"id": str(uuid4()), "request": str(uuid4())}
+    runtime = WatchRuntime(access, (s.fence,))
+    async with clients_with_engine(s, watches=runtime, session_seconds=session_seconds) as (
+        first,
+        second,
+        _,
+    ):
+        assert runtime.profile(s.fence, None).ready
+        sent = await first.post("chat/send", json={**request, "question": ASK})
+        assert sent.status_code == 200
+        outcome_response = await first.post("chat/outcome", json=request)
+        assert outcome_response.status_code == 200
+        read, watch = outcome_response.json()["parts"]
+        assert read["result"] == "NO_WINDOW"
+        assert watch["admission"] == "UNRESOLVED"
+        consent = {**request, "clause": watch["clause"]}
+        admitted = await first.post("notifications/confirm", json=consent)
+        assert admitted.status_code == 200
+        assert admitted.headers["cache-control"] == "no-store"
+        receipt = admitted.json()
+        assert receipt["current"] == "ACTIVE"
+        assert (await first.delete("auth/session")).status_code == 204
+        stop = {"ref": receipt["watch"], "revision": receipt["revision"], "request": str(uuid4())}
+        assert (await first.post("notifications/stop", json=stop)).status_code == 401
+        if stopped:
+            reply = await second.post("notifications/stop", json=stop)
+            assert reply.status_code == 200
+            assert reply.json()["current"] == "STOPPED"
+        assert (await second.delete("auth/session")).status_code == 204
+    assert not runtime.profile(s.fence, None).ready
+    # Retire the independent fixture session as well as both HTTP sessions.
+    with s.admin() as conn:
+        conn.execute(
+            "UPDATE dante.auth_session SET revoked_at=clock_timestamp(),revocation_reason_code='logout' "
+            "WHERE auth_session_ref=%s",
+            (s.ctx.principal.auth_session_ref,),
+        )
+        assert conn.execute(
+            "SELECT count(*) FROM dante.auth_session WHERE account_ref=%s AND revoked_at IS NULL",
+            (s.ctx.principal.account_ref,),
+        ).fetchone() == (0,)
+    assert await counts(s) == (1, 0, 0)
+    await open_slot(s, middle)
+    s.at += 15 * MIN
+    published = asyncio.Event()
+    real_emit = PublicationBus.emit
+
+    async def observe_publication(*args: Any, **kwargs: Any) -> Any:
+        result = await real_emit(*args, **kwargs)
+        published.set()
+        return result
+
+    monkeypatch.setattr(PublicationBus, "emit", observe_publication)
+    restarted = WatchRuntime(access, (s.fence,), publications=PublicationBus(frozenset()))
+    async with clients_with_engine(s, watches=restarted, session_seconds=session_seconds) as (
+        reader,
+        _,
+        _engine,
+    ):
+        assert restarted.profile(s.fence, None).ready
+        if not stopped:
+            async with asyncio.timeout(10):
+                await published.wait()
+        replay = await reader.post("notifications/confirm", json=consent)
+        assert replay.status_code == 200
+        assert replay.json()["watch"] == receipt["watch"]
+        assert replay.json()["current"] == ("STOPPED" if stopped else "PUBLISHED")
+        badge = await reader.post("notifications/badge")
+        assert badge.status_code == 200
+        assert badge.headers["cache-control"] == "no-store"
+        assert badge.json() == {"unread": 0 if stopped else 1}
+        page = await reader.post("notifications/list", json={"section": "notifications"})
+        assert page.status_code == 200
+        assert [item["ref"] for item in page.json()["items"]] == (
+            [] if stopped else [receipt["watch"]]
+        )
+    assert await counts(s) == ((1, 0, 0) if stopped else (1, 1, 1))
+
+
 async def test_disabled_owner_blocks_a_ready_observation_and_future_claims(home: Scenario) -> None:
     s = home
     middle = await prepare(s)
@@ -1247,6 +1339,9 @@ async def test_disabled_owner_blocks_a_ready_observation_and_future_claims(home:
     s.at += 15 * MIN
     with pytest.raises(WorkError, match="owner_changed"):
         await s.acquire()
+    restarted = WatchRuntime(access, (s.fence,))
+    async with restarted.running(s.factory):
+        assert not restarted.profile(s.fence, None).ready
     assert await counts(s) == (1, 0, 0)
 
 
