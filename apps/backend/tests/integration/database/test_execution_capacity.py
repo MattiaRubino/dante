@@ -650,3 +650,322 @@ async def test_final_verification_wait_rolls_back_without_abandoning_a_completed
         assert await db.scalar(select(Card.card_ref)) is None
     s.at += MIN
     assert await worker.run_once(MIN, NativeRead(s)) == "ACTIVE"
+
+
+async def test_rotation_prevents_a_faster_replica_from_overtaking_a_waiting_owner(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    a = scene
+    b = provision(a)
+    async with owner_scene(a.db, monkeypatch) as other:
+        await a.submit(await a.envelope())
+        await other.submit(await other.envelope())
+        a.at = other.at = a.at + 15 * MIN
+        first, second = Host(a, b), Host(other, b)
+        full = await take(a, b, demand(a))
+        assert isinstance(full, Permit)
+        for _ in range(2):
+            assert await claim_check(other.factory, second, other.fence, uuid7(), MIN) is None
+        async with a.factory.begin() as db:
+            assert await release(db, full, confirmed=True)
+        assert await claim_check(a.factory, first, a.fence, uuid7(), MIN) is None
+        won = await claim_check(other.factory, second, other.fence, uuid7(), MIN)
+        assert won is not None
+        assert won.permit is not None
+        async with other.factory.begin() as db:
+            assert await release(db, won.permit, confirmed=True)
+        resumed = await claim_check(a.factory, first, a.fence, uuid7(), MIN)
+        assert resumed is not None
+        assert resumed.permit is not None
+
+
+@pytest.mark.parametrize(
+    "change", ["stop", "expiry", "revision", "different_pool", "spare", "at_limit", "retired"]
+)
+async def test_rotation_cannot_block_available_capacity_for_an_ineligible_peer(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    change: str,
+) -> None:
+    from dante.modules.watches.rotation import POLL
+
+    a = scene
+    pool = provision(a, replace(LIMIT, in_flight=2) if change in {"spare", "at_limit"} else LIMIT)
+    async with owner_scene(a.db, monkeypatch) as b:
+        await a.submit(await a.envelope())
+        queued = await b.submit(await b.envelope())
+        a.at = b.at = a.at + 15 * MIN
+        holder = await take(a, pool, demand(a))
+        assert isinstance(holder, Permit)
+        assert await claim_check(b.factory, Host(b, pool), b.fence, uuid7(), MIN) is None
+        async with a.factory.begin() as db:
+            assert await release(db, holder, confirmed=True)
+        if change == "stop":
+            stop = Control(queued.watch, queued.revision)
+            await b.submit(await b.envelope(stop), stop)
+        elif change == "expiry":
+            a.at = b.at = a.at + 2 * POLL
+        elif change == "revision":
+            with a.admin() as conn:
+                conn.execute(
+                    "UPDATE dante.execution_pool SET revision=revision+1 WHERE scope=%s",
+                    (pool.scope,),
+                )
+            pool = replace(pool, revision=pool.revision + 1)
+        elif change == "different_pool":
+            pool = provision(a)
+        elif change == "at_limit":
+            peer = replace(demand(a), owner=b.fence.owner.account, children=0)
+            assert isinstance(await take(a, pool, peer), Permit)
+        elif change == "retired":
+            with a.admin() as conn:
+                conn.execute(
+                    "UPDATE dante.watch_epoch SET state='ISOLATED' WHERE account_ref=%s",
+                    (b.fence.owner.account,),
+                )
+        acquired = await claim_check(a.factory, Host(a, pool), a.fence, uuid7(), MIN)
+        assert acquired is not None
+        assert acquired.permit is not None
+        if change == "spare":
+            reserved = await claim_check(b.factory, Host(b, pool), b.fence, uuid7(), MIN)
+            assert reserved is not None
+            assert reserved.permit is not None
+
+
+@pytest.mark.parametrize(
+    ("seconds", "balance"), [(1, 750000), (4, 0), (6, -500000), (12, -1000000)]
+)
+async def test_rotation_settles_elapsed_service_once_only_after_physical_release(
+    scene: Scenario,
+    seconds: int,
+    balance: int,
+) -> None:
+    from dante.modules.watches.capacity import Timing
+    from dante.platform.database.mappings.capacity import WatchRotationRow as Turn
+
+    s = scene
+    pool = replace(
+        provision(s),
+        timing=Timing(timedelta(seconds=3), timedelta(seconds=1), timedelta(seconds=1)),
+    )
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    claim = await claim_check(s.factory, Host(s, pool), s.fence, uuid7(), MIN)
+    assert claim is not None
+    permit = claim.permit
+    assert permit is not None
+    s.at += timedelta(seconds=seconds)
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Slot.watch_service_us)) == 4000000
+        assert not await release(db, permit, confirmed=False)
+        assert not await release(db, replace(permit, identity=uuid7()), confirmed=True)
+        assert await db.scalar(select(Turn.credit)) == 0
+        assert await release(db, permit, confirmed=True)
+        await db.rollback()
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Turn.credit)) == 0
+        assert await release(db, permit, confirmed=True)
+        assert not await release(db, permit, confirmed=True)
+    async with s.factory.begin() as db:
+        assert (await db.execute(select(Turn.credit, Turn.watch_ref, Turn.attempt))).one() == (
+            balance,
+            None,
+            None,
+        )
+
+
+async def test_rotation_does_not_create_a_waiter_if_authority_is_lost_on_busy(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from typing import Any
+
+    from dante.modules.watches import capacity
+    from dante.platform.database.mappings.capacity import WatchRotationRow as Turn
+
+    s = scene
+    pool = provision(s)
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    held = await take(s, pool, demand(s))
+    assert isinstance(held, Permit)
+    original = capacity.reserve
+
+    async def lose(*args: Any, **kwargs: Any) -> Admission | Permit:
+        result = await original(*args, **kwargs)
+        assert result == Admission.BUSY
+        s.trusted = False
+        return result
+
+    monkeypatch.setattr(capacity, "reserve", lose)
+    with pytest.raises(WorkError):
+        await claim_check(s.factory, Host(s, pool), s.fence, uuid7(), MIN)
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Turn.ticket)) is None
+        assert await db.scalar(select(Slot.permit)) == held.identity
+        assert await db.scalar(select(Check.generation)) == 0
+
+
+async def test_rotation_survives_reordered_retries_and_reserves_the_control_lane(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.platform.database.mappings.capacity import WatchRotationRow as Turn
+
+    a = scene
+    pool = provision(a)
+    async with owner_scene(a.db, monkeypatch) as b, owner_scene(a.db, monkeypatch) as c:
+        people = (a, b, c)
+        for s in people:
+            for _ in range(3):
+                s.origin = replace(s.origin, clause=uuid7())
+                await s.submit(await s.envelope())
+        a.at = b.at = c.at = a.at + 15 * MIN
+
+        async def attempt(s: Scenario) -> Claim | None:
+            return await claim_check(s.factory, Host(s, pool), s.fence, uuid7(), MIN)
+
+        full = await take(a, pool, demand(a))
+        assert isinstance(full, Permit)
+        for s in people:
+            assert await attempt(s) is None
+        query = select(Turn.owner_ref, Turn.ticket).order_by(Turn.owner_ref)
+        async with a.factory.begin() as db:
+            tickets = (await db.execute(query)).all()
+        for s in (c, b, c, a, b, c):
+            assert await attempt(s) is None
+        async with a.factory.begin() as db:
+            assert (await db.execute(query)).all() == tickets
+            assert len(tickets) == 3
+            assert await release(db, full, confirmed=True)
+        control = await take(
+            a,
+            pool,
+            replace(
+                demand(a), owner=c.fence.owner.account, control=True, children=0, memory=0, tokens=0
+            ),
+        )
+        assert isinstance(control, Permit)
+        for i in range(6):
+            owner = people[i % 3]
+            for other in reversed(people):
+                if other is not owner:
+                    assert await attempt(other) is None
+            grant = await attempt(owner)
+            assert grant is not None
+            assert grant.permit is not None
+            assert grant.permit.owner == owner.fence.owner.account
+            # Re-enter before the other two can run. This must not buy priority.
+            assert await attempt(owner) is None
+            async with owner.factory.begin() as db:
+                assert await current(db, control)
+                assert await release(db, grant.permit, confirmed=True)
+        async with a.factory.begin() as db:
+            assert await release(db, control, confirmed=True)
+
+
+async def test_rotation_overrun_yields_one_turn_without_excluding_a_large_owner(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.watches.capacity import Timing
+    from dante.platform.database.mappings.capacity import WatchRotationRow as Turn
+
+    a = scene
+    pool = replace(provision(a), timing=Timing(work=timedelta(seconds=2)))
+    async with owner_scene(a.db, monkeypatch) as b:
+        for s in (a, b):
+            for _ in range(2):
+                s.origin = replace(s.origin, clause=uuid7())
+                await s.submit(await s.envelope())
+        a.at = b.at = a.at + 15 * MIN
+
+        async def submit(s: Scenario) -> Claim | None:
+            return await claim_check(s.factory, Host(s, pool), s.fence, uuid7(), MIN)
+
+        earlier = await submit(a)
+        assert earlier is not None
+        assert earlier.permit is not None
+        a.at = b.at = a.at + timedelta(seconds=6)
+        async with a.factory.begin() as db:
+            assert await release(db, earlier.permit, confirmed=True)
+        full = await take(a, pool, demand(a))
+        assert isinstance(full, Permit)
+        for s in (a, b):
+            assert await submit(s) is None
+        async with a.factory.begin() as db:
+            assert await release(db, full, confirmed=True)
+        # A queued first, but owes a turn from its previous overrun.
+        assert await submit(a) is None
+        short = await submit(b)
+        assert short is not None
+        assert short.permit is not None
+        a.at = b.at = a.at + timedelta(seconds=2)
+        async with b.factory.begin() as db:
+            assert await release(db, short.permit, confirmed=True)
+            assert (
+                await db.scalar(select(Turn.credit).where(Turn.owner_ref == a.fence.owner.account))
+                == 0
+            )
+        assert await submit(b) is None
+        assert await submit(a) is not None
+
+
+async def test_rotation_contention_between_engines_cannot_consume_the_head_opportunity(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.platform.database.mappings.capacity import WatchRotationRow as Turn
+
+    first = scene
+    pool = provision(first)
+    async with owner_scene(first.db, monkeypatch) as contender:
+        for s in (first, contender):
+            await s.submit(await s.envelope())
+        first.at = contender.at = first.at + 15 * MIN
+
+        async def run(s: Scenario) -> Claim | None:
+            return await claim_check(s.factory, Host(s, pool), s.fence, uuid7(), MIN)
+
+        full = await take(first, pool, demand(first))
+        assert isinstance(full, Permit)
+        assert await run(first) is None
+        async with first.factory.begin() as db:
+            prior = await db.scalar(select(Turn.ticket))
+            assert prior is not None
+            assert await release(db, full, confirmed=True)
+        barrier = asyncio.Barrier(2)
+
+        async def race(s: Scenario) -> Claim | None:
+            await barrier.wait()
+            return await run(s)
+
+        async with asyncio.timeout(8):
+            follower, head = await asyncio.gather(race(contender), race(first))
+        assert follower is None
+        if head is None:
+            # SKIP LOCKED is allowed to give up a busy scan. It must leave the
+            # original ticket intact, even if the follower won the pool lock.
+            async with first.factory.begin() as db:
+                assert (
+                    await db.scalar(
+                        select(Turn.ticket).where(Turn.owner_ref == first.fence.owner.account)
+                    )
+                    == prior
+                )
+            head = await run(first)
+        assert head is not None
+        assert head.permit is not None
+        async with contender.factory.begin() as db:
+            assert (await db.scalars(select(Slot.owner_ref))).all() == [first.fence.owner.account]
+            assert (
+                await db.scalar(
+                    select(Check.generation).where(
+                        Check.account_ref == contender.fence.owner.account
+                    )
+                )
+                == 0
+            )
+            assert await release(db, head.permit, confirmed=True)
+        assert await run(contender) is not None

@@ -41,6 +41,10 @@ class ExecutionSlotRow(Base):
             "revision > 0 AND children >= 0 AND tokens >= 0 AND memory >= 0 AND (NOT control OR (children = 0 AND tokens = 0 AND memory = 0)) AND isfinite(started_at) AND isfinite(valid_until) AND started_at < valid_until",
             name="state",
         ),
+        CheckConstraint(
+            "watch_service_us IS NULL OR (watch_service_us >= 0 AND NOT control AND children = 0 AND tokens = 0 AND memory = 0)",
+            name="watch_cost",
+        ),
     )
 
     scope: Mapped[UUID] = mapped_column(primary_key=True)
@@ -55,3 +59,27 @@ class ExecutionSlotRow(Base):
     memory: Mapped[int] = mapped_column(BigInteger)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    watch_service_us: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class WatchRotationRow(Base):
+    __tablename__ = "watch_rotation"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["scope"], ["dante.execution_pool.scope"], name="fk_watch_rotation_pool"
+        ),
+        CheckConstraint(
+            "revision > 0 AND ticket > 0 AND credit BETWEEN -1000000 AND 1000000 AND isfinite(expires_at) AND ((person_ref IS NULL AND watch_ref IS NULL AND attempt IS NULL) OR (person_ref IS NOT NULL AND watch_ref IS NOT NULL AND attempt IS NOT NULL))",
+            name="state",
+        ),
+    )
+
+    scope: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[int] = mapped_column(BigInteger)
+    ticket: Mapped[int] = mapped_column(BigInteger)
+    credit: Mapped[int] = mapped_column(BigInteger)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    person_ref: Mapped[UUID | None]
+    watch_ref: Mapped[UUID | None]
+    attempt: Mapped[UUID | None]

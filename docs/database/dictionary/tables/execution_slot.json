@@ -185,6 +185,18 @@
         "meaning": "Exclusive end of logical progress rights. Never implies physical release.",
         "semantic_type": null,
         "value_contract": "Physical occupancy retained across process loss until the exact execution is confirmed stopped."
+      },
+      {
+        "name": "watch_service_us",
+        "postgres_type": "bigint",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Estimated service in microseconds at native watch admission.",
+        "semantic_type": null,
+        "value_contract": "Null for prior or unrelated work, zero for homogeneous service without timing estimates."
       }
     ],
     "primary_key": {
@@ -228,6 +240,14 @@
       {
         "name": "ck_execution_slot_state",
         "expression_contract": "revision > 0 AND children >= 0 AND tokens >= 0 AND memory >= 0 AND (NOT control OR (children = 0 AND tokens = 0 AND memory = 0)) AND isfinite(started_at) AND isfinite(valid_until) AND started_at < valid_until",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_execution_slot_watch_cost",
+        "expression_contract": "watch_service_us IS NULL OR (watch_service_us >= 0 AND NOT control AND children = 0 AND tokens = 0 AND memory = 0)",
         "reason": "Reject structurally invalid or impossible persisted state.",
         "enforced": true,
         "validated": true,

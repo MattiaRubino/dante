@@ -15,6 +15,7 @@ from .authority import Fence, Owner, WorkError, current_at
 from .availability import Calendar, Policy, Profile
 from .capacity import Boundary
 from .queue import PublicationBus
+from .rotation import POLL
 from .suggestions import Suggestions
 from .worker import Worker
 
@@ -33,7 +34,7 @@ _LEASE = timedelta(seconds=45)
 
 async def _pause(stopping: asyncio.Event) -> None:
     try:
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(POLL.total_seconds()):
             await stopping.wait()
     except TimeoutError:
         pass

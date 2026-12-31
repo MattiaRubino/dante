@@ -141,21 +141,22 @@
       "AI-CHARGE-RECOVERY",
       "AI-EXECUTION-CAPACITY",
       "AI-HOME-QUOTAS",
-      "AI-HOME-QUOTA-HISTORY"
+      "AI-HOME-QUOTA-HISTORY",
+      "AI-WATCH-ROTATION"
     ],
     "standalone_entries": {
-      "tables": 283,
+      "tables": 284,
       "views": 5,
       "routines": 284,
-      "total": 572
+      "total": 573
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 595
+      "physical_indexes": 596
     },
     "constraints": {
-      "foreign_keys": 499,
-      "check_constraints": 707
+      "foreign_keys": 500,
+      "check_constraints": 709
     }
   },
   "technical_foundation": {

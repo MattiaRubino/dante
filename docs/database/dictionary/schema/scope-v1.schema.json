@@ -245,7 +245,8 @@
               "AI-CHARGE-RECOVERY",
               "AI-EXECUTION-CAPACITY",
               "AI-HOME-QUOTAS",
-              "AI-HOME-QUOTA-HISTORY"
+              "AI-HOME-QUOTA-HISTORY",
+              "AI-WATCH-ROTATION"
             ]
           }
         },
@@ -602,7 +603,8 @@
                   "AI-CHARGE-RECOVERY",
                   "AI-EXECUTION-CAPACITY",
                   "AI-HOME-QUOTAS",
-                  "AI-HOME-QUOTA-HISTORY"
+                  "AI-HOME-QUOTA-HISTORY",
+                  "AI-WATCH-ROTATION"
                 ]
               }
             }

@@ -232,6 +232,8 @@ async def test_no_finite_drain_at_saturation_and_stop_still_has_capacity(scene: 
         assert isinstance(ordinary, Permit)
     report = await host.restart()
     assert report.due == 1
+    assert report.oldest_wait == timedelta()
+    assert report.service_us is None
     for rate in (0, 1, 7, 253):
         for incoming in (rate, rate + 1):
             assert report.drain(ordinary_per_minute=rate, arrivals_per_minute=incoming) is None
@@ -255,6 +257,7 @@ async def test_no_finite_drain_at_saturation_and_stop_still_has_capacity(scene: 
         assert await capacity.release(db, ordinary, confirmed=True)
     after = await host.restart()
     assert after.drain(ordinary_per_minute=0, arrivals_per_minute=1) == 0
+    assert (after.oldest_wait, after.minimum_slack, after.service_us) == (None, None, 0)
     assert host.observations == 0
 
 
@@ -473,6 +476,8 @@ async def test_unconfirmed_execution_cannot_hide_independent_due_work(
         )
         assert await capacity.release(db, lost.permit, confirmed=True)
     assert (report.due, report.retained, report.expired) == (1, 1, 0)
+    assert report.minimum_slack == SPEC.deadline - s.at
+    assert report.oldest_wait == MIN
     assert report.drain(ordinary_per_minute=2, arrivals_per_minute=0) is None
     after = await host.restart()
     assert (after.due, after.retained) == (3 - slots, 0)
@@ -633,6 +638,9 @@ async def test_last_useful_start_filters_only_the_late_mandate_after_restart(
     s.at = early.deadline - timing.required + timedelta(microseconds=offset)
     opened = await host.restart()
     assert (opened.due, opened.too_late, opened.expired, opened.retained) == (2 - late, late, 0, 0)
+    assert opened.oldest_wait == s.at - (BASE + 15 * MIN)
+    assert opened.minimum_slack == timedelta(microseconds=-offset)
+    assert opened.service_us == 27_000_000 * (2 - late)
     assert opened.drain(ordinary_per_minute=2, arrivals_per_minute=0) == (None if late else 1)
     if late:
         assert await opened.worker.run_once(MIN, host) == "PUBLISHED"

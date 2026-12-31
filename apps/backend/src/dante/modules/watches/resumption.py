@@ -179,6 +179,9 @@ class Restart:
     expired: int
     retained: int
     too_late: int = 0
+    oldest_wait: timedelta | None = None
+    minimum_slack: timedelta | None = None
+    service_us: int | None = None
 
     @asynccontextmanager
     async def running(
@@ -214,7 +217,10 @@ _BACKLOG = text("""
                             AND least(w.deadline, :authority_end) > :earliest_finish),
            count(*) FILTER (WHERE slot.attempt IS NOT NULL),
            count(*) FILTER (WHERE first_check.check_ref IS NOT NULL AND slot.attempt IS NULL
-                            AND least(w.deadline, :authority_end) <= :earliest_finish)
+                            AND least(w.deadline, :authority_end) <= :earliest_finish),
+           min(first_check.due_at) FILTER (WHERE slot.attempt IS NULL),
+           min(least(w.deadline, :authority_end))
+               FILTER (WHERE first_check.check_ref IS NOT NULL AND slot.attempt IS NULL)
     FROM dante.private_watch w
     LEFT JOIN LATERAL (
         SELECT c.check_ref,c.due_at,c.state,c.lease_until
@@ -259,7 +265,7 @@ async def resume(
         limit = min(grant.valid_until, epoch.ends_at)
         # Clamp before adding even an unserviceably large configured budget.
         earliest = at + min(boundary.timing.required, limit - at)
-        expired, due, retained, too_late = (
+        expired, due, retained, too_late, oldest, closest = (
             await db.execute(
                 _BACKLOG,
                 {
@@ -274,4 +280,20 @@ async def resume(
             )
         ).one()
         await authorized(db, policy, grant, epoch)
-    return Restart(worker, ready, policy.verify(), due, expired, retained, too_late)
+    # Measure at the same database instant as eligibility. Age and slack
+    # include late work, never a run still physically occupied. Service
+    # excludes the safety margin and counts only feasible native checks.
+    timing = boundary.timing
+    service_us = (timing.work + timing.closing) // timedelta.resolution
+    return Restart(
+        worker,
+        ready,
+        policy.verify(),
+        due,
+        expired,
+        retained,
+        too_late,
+        oldest_wait=None if oldest is None else at - oldest,
+        minimum_slack=None if closest is None else closest - at - timing.required,
+        service_us=due * service_us if service_us or not due else None,
+    )

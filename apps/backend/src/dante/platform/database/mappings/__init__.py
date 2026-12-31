@@ -94,6 +94,7 @@ MAPPED_TABLES: tuple[Table, ...] = cast(
         billing.ChatQuotaPolicyRow.__table__,
         capacity.ExecutionPoolRow.__table__,
         capacity.ExecutionSlotRow.__table__,
+        capacity.WatchRotationRow.__table__,
         identity.LivingReferentRow.__table__,
         identity.AssetRow.__table__,
         identity.PlaceRow.__table__,

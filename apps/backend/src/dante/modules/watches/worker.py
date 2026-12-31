@@ -301,10 +301,28 @@ async def _claim(
                 0,
                 0,
             )
-            grant = await capacity.reserve(db, boundary, demand, worker, until, skip_locked=True)
+            grant = await capacity.reserve(
+                db,
+                boundary,
+                demand,
+                worker,
+                until,
+                skip_locked=True,
+                watch=(f.owner.person, w.watch_ref),
+            )
             if grant is Admission.TOO_LARGE:
                 raise WorkError("incompatible_capacity")
             if isinstance(grant, Admission):
+                # A busy turn can now persist a ticket. Never commit it after
+                # losing this owner's authority, profile or useful start.
+                if grant is Admission.BUSY:
+                    checked = await authorized(db, authority, f, epoch)
+                    if checked < at or not schedule.useful(checked):
+                        raise WorkError("expired_claim")
+                    if capacity.configured(authority) != boundary:
+                        raise WorkError("unknown_capacity_policy")
+                    if stopping and stopping.is_set():
+                        raise WorkError("unavailable")
                 return None
             permit = grant
         c.generation += 1

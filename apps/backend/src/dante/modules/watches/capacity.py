@@ -22,7 +22,7 @@ from dante.modules.intelligence.application.capacity import (
 from dante.platform.database.mappings.capacity import ExecutionPoolRow as Pool
 from dante.platform.database.mappings.capacity import ExecutionSlotRow as Slot
 
-from . import authority
+from . import authority, rotation
 from .authority import WorkError
 
 
@@ -161,6 +161,7 @@ async def reserve(
     until: datetime,
     *,
     skip_locked: bool = False,
+    watch: tuple[UUID, UUID] | None = None,
 ) -> Admission | Permit:
     """Reserve inside T2, after locking the work. Commit before computation."""
     if not db.in_transaction():
@@ -210,10 +211,26 @@ async def reserve(
     if now >= until:
         return Admission.EXPIRED
     decision = usage.decide(limits, demand, now, duplicate=bool(row[6]))
-    if decision != Admission.ACQUIRED:
+    if decision not in (Admission.ACQUIRED, Admission.BUSY):
         return decision
+    service = None
+    if watch is not None:
+        if demand.control or demand.children or demand.memory or demand.tokens:
+            raise WorkError("incompatible_capacity")
+        places = min(
+            limits.in_flight - usage.ordinary,
+            limits.connections - limits.occupied_elsewhere - limits.controls - usage.connections,
+        )
+        if not await rotation.take(
+            db, pool, demand, now, until, watch, places if decision == Admission.ACQUIRED else 0
+        ):
+            return Admission.BUSY
+        service = (demand.schedule.work + demand.schedule.closing) // timedelta.resolution
+    elif decision != Admission.ACQUIRED:
+        return decision
+    else:
+        pool.sequence += 1
     permit = Permit(boundary, demand.attempt, demand.owner, worker, uuid7(), until)
-    pool.sequence += 1
     db.add(
         Slot(
             scope=pool.scope,
@@ -227,6 +244,7 @@ async def reserve(
             tokens=demand.tokens,
             memory=demand.memory,
             started_at=now,
+            watch_service_us=service,
             valid_until=until,
         )
     )
@@ -263,9 +281,25 @@ async def release(db: AsyncSession, permit: Permit, *, confirmed: bool) -> bool:
     )
     if pool is None:
         return False
-    removed = await db.scalar(delete(Slot).filter_by(**_match(permit)).returning(Slot.permit))
+    removed = (
+        await db.execute(
+            delete(Slot)
+            .filter_by(**_match(permit))
+            .returning(Slot.started_at, Slot.watch_service_us)
+        )
+    ).one_or_none()
     if removed is None:
         return False
+    if removed.watch_service_us:
+        await rotation.settle(
+            db,
+            pool.scope,
+            permit.owner,
+            permit.boundary.revision,
+            removed.started_at,
+            await authority.now(db),
+            removed.watch_service_us,
+        )
     # Invalidate pre-release snapshots even if no replacement has been admitted.
     pool.sequence += 1
     await db.flush()

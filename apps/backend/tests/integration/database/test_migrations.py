@@ -635,6 +635,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20270104_244", "Preserve physical execution permits"),
         ("20270105_245", "Preserve Home quota evidence"),
         ("20270106_246", "Preserve historical Home quota access paths"),
+        ("20270107_247", "Preserve watch rotation and outstanding execution permits"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(
@@ -1975,3 +1976,50 @@ def test_quota_upgrade_keeps_historical_charges_without_inventing_an_allocation(
         ):
             with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
                 conn.execute(sql)
+
+
+def test_watch_rotation_upgrade_preserves_unconfirmed_work_without_importing_waiters(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    db = provisioned_database
+    command.upgrade(alembic_config, "20270106_246")
+    kwargs = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    scope, owner, permit = uuid7(), uuid7(), uuid7()
+    with psycopg.connect(**kwargs) as conn:
+        conn.execute("INSERT INTO dante.execution_pool VALUES (%s,1,7,2,1,0,1,1,4,8,1)", (scope,))
+        conn.execute(
+            """INSERT INTO dante.execution_slot
+          VALUES (%s,%s,%s,%s,%s,1,false,0,0,0,now()-interval '2 minutes',now()-interval '1 minute')""",
+            (scope, uuid7(), permit, owner, uuid7()),
+        )
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**kwargs) as conn:
+        conn.execute("SET LOCAL ROLE dante_runtime")
+        assert conn.execute(
+            "SELECT permit,watch_service_us FROM dante.execution_slot"
+        ).fetchall() == [(permit, None)]
+        assert not conn.execute("SELECT 1 FROM dante.watch_rotation").fetchall()
+        conn.execute(
+            "INSERT INTO dante.watch_rotation VALUES (%s,%s,1,8,0,now(),NULL,NULL,NULL)",
+            (scope, owner),
+        )
+        for change in (
+            "UPDATE dante.watch_rotation SET credit=-1000001",
+            "UPDATE dante.watch_rotation SET credit=1000001",
+            "UPDATE dante.watch_rotation SET ticket=0",
+            "UPDATE dante.watch_rotation SET expires_at='infinity'",
+            "UPDATE dante.watch_rotation SET attempt=owner_ref",
+        ):
+            with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+                conn.execute(change)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+            conn.execute("UPDATE dante.watch_rotation SET owner_ref=scope")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+            conn.execute("UPDATE dante.execution_slot SET watch_service_us=1")
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(
+                """INSERT INTO dante.execution_slot
+                VALUES (%s,%s,%s,%s,%s,1,true,0,0,0,now(),now()+interval '1 minute',10)""",
+                (scope, uuid7(), uuid7(), owner, uuid7()),
+            )
