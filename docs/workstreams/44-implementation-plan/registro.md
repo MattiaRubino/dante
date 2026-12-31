@@ -32,24 +32,24 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 89 | 0 | 87 | 4 | 0 |
+| [Contratti C](#profili) | 180 | 92 | 0 | 84 | 4 | 0 |
 | [Scenari AC](#profili) | 484 | 430 | 0 | 25 | 29 | 0 |
 | [Varianti V](#varianti) | 50 | 45 | 0 | 4 | 1 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **564** | **2** | **123** | **34** | **0** |
+| **Chat AI** | **723** | **567** | **2** | **120** | **34** | **0** |
 | [Contratti K](#contratti-k) | 48 | 44 | 0 | 4 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **177** | **0** | **5** | **1** | **0** |
-| **Totale** | **906** | **741** | **2** | **128** | **35** | **0** |
+| **Totale** | **906** | **744** | **2** | **125** | **35** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 235 | 0 | 10 | 2 | 0 | 12 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 173 | 0 | 6 | 0 | 0 | 6 |
-| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 196 | 0 | 73 | 0 | 0 | 73 |
+| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 199 | 0 | 70 | 0 | 0 | 70 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 4 | 2 | 37 | 29 | 0 | 68 |
-| **Totale** | **723** | **183** | **906** | **741** | **2** | **128** | **35** | **0** | **165** |
+| **Totale** | **723** | **183** | **906** | **744** | **2** | **125** | **35** | **0** | **162** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -5446,14 +5446,14 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
 | [C22-01 · Profilo e versione della politica](../../architecture/ai/43-low-level-design/22-risorse.md#c22-01) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. [Continuità](#continuita-profili) · Anteprima e seguito coperto. |
-| [C22-02 · Dimensioni, granularità e finestre](../../architecture/ai/43-low-level-design/22-risorse.md#c22-02) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. |
-| [C22-03 · Contratto tariffario e normalizzazione](../../architecture/ai/43-low-level-design/22-risorse.md#c22-03) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. [Continuità](#continuita-profili) · Profilo corrente verificato all’uscita. |
-| [C22-04 · Riscontro quantitativo sul candidato](../../architecture/ai/43-low-level-design/22-risorse.md#c22-04) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. |
-| [C22-05 · Riserva atomica su più limiti](../../architecture/ai/43-low-level-design/22-risorse.md#c22-05) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). |
-| [C22-06 · Esito incerto e rettifiche](../../architecture/ai/43-low-level-design/22-risorse.md#c22-06) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). |
-| [C22-07 · Lavori lunghi, limiti e cambio di profilo](../../architecture/ai/43-low-level-design/22-risorse.md#c22-07) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. [Continuità](#continuita-profili) · Continuità del mandato confermato nel motore. |
+| [C22-02 · Dimensioni, granularità e finestre](../../architecture/ai/43-low-level-design/22-risorse.md#c22-02) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. [Quote](#conti-profili) · Finestre fisse e civili indicizzate, griglia a ora ripetuta. Restano finestre mobili e dimensioni distribuite. |
+| [C22-03 · Contratto tariffario e normalizzazione](../../architecture/ai/43-low-level-design/22-risorse.md#c22-03) | [G15](componenti.md#g15) | IN PROGRESS | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. [Continuità](#continuita-profili) · Profilo corrente verificato all’uscita. [Quote](#conti-profili) · Consumi senza strumenti e prezzi storici verificati al riavvio. Restano versione risolta e intervallo di validità del fornitore oltre gli alias UAT. |
+| [C22-04 · Riscontro quantitativo sul candidato](../../architecture/ai/43-low-level-design/22-risorse.md#c22-04) | [G15](componenti.md#g15) | VERIFIED | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. [Quote](#conti-profili) · Massimi congelati, soglia esatta di revisione, saldo e riserva per tentativo su PostgreSQL. |
+| [C22-05 · Riserva atomica su più limiti](../../architecture/ai/43-low-level-design/22-risorse.md#c22-05) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). [Quote](#conti-profili) · Trasferimento locale ricontrollato dopo rettifica anche su altra via. Resta la presa persistente su tutti i limiti. |
+| [C22-06 · Esito incerto e rettifiche](../../architecture/ai/43-low-level-design/22-risorse.md#c22-06) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). [Quote](#conti-profili) · Esposizione prudente sulle prove incompatibili. Restano qualificazione esterna e procedura di eccezione. |
+| [C22-07 · Lavori lunghi, limiti e cambio di profilo](../../architecture/ai/43-low-level-design/22-risorse.md#c22-07) | [G15](componenti.md#g15) | VERIFIED | [B04](#esito-b04) · Unica riserva UAT, lettore affiancato e movimenti simulati. Commutazione e recupero in B05. [Continuità](#continuita-profili) · Continuità del mandato confermato nel motore. [Quote](#conti-profili) · Griglia del monitoraggio privato, revisione, ripresa e ultima verifica di pubblicazione. Verificato anche il mandato distinto di piano. |
 | [C22-08 · Migrazione del registro e riconciliazione aggregata](../../architecture/ai/43-low-level-design/22-risorse.md#c22-08) | [G15](componenti.md#g15) | IN PROGRESS | [B05](#esito-b05) · Unico saldo Home, catena dei riscontri tardivi e rettifiche. Nessun fornitore aggiunto in [B13](#esito-b13). Vedi [percorso F](verifiche.md#percorsi-b14). [Copia](#ripresa-costi) · Proiezione di progetto e rettifiche concorrenti. |
-| [C22-09 · Misurazione e criteri di revisione](../../architecture/ai/43-low-level-design/22-risorse.md#c22-09) | [G30](componenti.md#g30) | IN PROGRESS | [B04](#esito-b04) · Coorti sintetiche separate per famiglia e configurazione. [B10](#esito-b10) aggiunge il confronto temporale. Vedi [consegna locale](#esito-b14). |
+| [C22-09 · Misurazione e criteri di revisione](../../architecture/ai/43-low-level-design/22-risorse.md#c22-09) | [G30](componenti.md#g30) | VERIFIED | [B04](#esito-b04) · Coorti sintetiche separate per famiglia e configurazione. [B10](#esito-b10) aggiunge il confronto temporale. Vedi [consegna locale](#esito-b14). [Quote](#conti-profili) · Confronto interno appaiato, scarto dal preventivo, costo per promessa e per risultato netto. Nessuna classifica commerciale. |
 | [AC22-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-01 | VERIFIED | [Profili](#continuita-profili) · Il credito non estende l’anteprima. |
 | [AC22-02](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-01 | VERIFIED | [Profili](#continuita-profili) · Ricevuta, stop e controllo coperto accessibili senza inferenza. |
 | [AC22-03](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac22) | C22-02 | VERIFIED | [B04](#esito-b04) · Quota token esaurita senza consumo di chiamate. |
@@ -6123,6 +6123,32 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **OpenAI reale.** Una prima invocazione della riga di comando con selettore vuoto è stata respinta da pytest prima della rete. Per le sonde iniziali e finali usare lo stesso comando pytest con `-s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, con `natural-clocks` e `natural-clocks-en`. I log `weeklyLiveFinal-CASO.log` registrano 2 PASS sul codice finale, 166300 e 166800 nano-USD, modello `gpt-6-luna`. Con le due iniziali, stima complessiva 0,0006667 USD. Queste prove riguardano il percorso mascherato con estremi in lettere. Le richieste settimanali verificate localmente non richiedono un modello.
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
+
+<a id="conti-profili"></a>
+
+### Tappa 4 · Massimi Home, saldi e rettifiche
+
+**Prima delle modifiche su `9294dad29`.** G15/G30, C22. Confrontare i massimi congelati per profilo con il mandato e il registro PostgreSQL, incluse precisione decimale ridotta, ultima unità disponibile e uso non quotato. Riprodurre la rettifica tardiva fra riserva e trasferimento, confrontare i saldi con un ricalcolo indipendente e verificare i limiti temporali anche al cambio d'ora. Prove mirate del gateway, della regia, della contabilità e del recupero. Nessuna estensione delle rotte o dei prezzi.
+
+**Estensione prima della modifica ai monitoraggi.** C22-07, C14 e C16. Confrontare il termine escluso della griglia con il numero di controlli coperti, alla conferma, alla revisione, prima della lettura e alle due verifiche di pubblicazione. Provare cambio di cadenza, riduzione sufficiente e insufficiente a parità di credito nullo, ritiro del permesso e ripresa. Conservare stop, ricevute e comportamento di indisponibilità già approvato.
+
+**Esito su `1c6f91e82`.** C22-04, C22-07 e C22-09 verificati. Tappa 4 da 196 a 199 su 269, 70 aperti. Il confronto economico è interno. Nessuna estensione del perimetro di consegna.
+
+| Contratto | Prova ed esito |
+|---|---|
+| C22-04 | [Gateway](../../../apps/backend/tests/unit/modules/intelligence/test_gateway.py) IT/EN. Massimi in nanodollari 3.264.000, 32.640.000, 65.280.000. Per la revisione Sol sono ammissibili 34.720.000 già impegnati, una sola unità ulteriore impedisce l'invio. Importi esatti anche a precisione decimale due. [PostgreSQL](../../../apps/backend/tests/integration/database/test_home_chat.py) distingue il massimo iniziale dal costo dei tentativi, anche al riavvio senza invio. |
+| C22-07 | [Monitoraggi](../../../apps/backend/tests/integration/database/test_private_watch.py) e [piani](../../../apps/backend/tests/integration/database/test_plan_watch.py). Il controllo all'ammissione precede le sette scadenze autonome nell'intervallo di due ore. Sette unità disponibili bastano, sei no. Cambio di cadenza, permesso assente, perdita durante l'ultima attesa, revisione, arresto, ripresa alla posizione seguente e nessuna nuova inferenza con credito nullo. Il limite corrente non estende quello confermato. |
+| C22-09 | [Confronti](../../../apps/backend/tests/unit/modules/intelligence/test_exposure.py) su casi sintetici. Il miglioramento di un caso e il peggioramento di un altro non generano un guadagno netto. Lo scarto distingue sforamenti e importi a rischio. Due incarichi, uno senza avviso dovuto e uno con consegna ignota, costano da 10 a 26 unità per adempimento. Con consegna tardiva da 20 a 26, rettificata in tempo da 10 a 13. Popolazione incompleta o denominatore nullo senza valore. |
+| C22-02/03/05/06 | Prove parziali. Finestre civili anche a ora ripetuta, 96 sequenze con confronto indipendente dei saldi su due periodi e cinque unità, superamenti di denaro o token tra riserva e trasferimento, registrazione fallita e conflitti. Rilettura del listino storico anche a catalogo attivo vuoto. Restano i limiti e le prove esterne indicati nelle singole righe. |
+
+**Regressioni e riproduzione.** Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov`. Esecuzioni sovrapposte, da non sommare. Prima delle correzioni 12 casi unitari e 5 sui monitoraggi fallivano. La regressione sull'abbassamento del limite ha richiesto il ricalcolo del residuo dagli impegni effettivi. La prova senza tentativi ha richiesto di distinguere massimo storico e addebito. Ricostruire il listino ritirato senza modelli attivi falliva prima di separare i riferimenti storici.
+
+- `tests/unit/modules/intelligence` 2.743 superate. Ruff, formato e mypy sui 16 file Python, nomi e integrità del registro superati. Il controllo strutturale non qualifica i 471 file ancora da riesaminare.
+- PostgreSQL temporaneo. `tests/integration/database/test_home_chat.py -k "provider_accounting_and_restart or project_budget_serializes or receipt or tariff or ceiling or exposure or budget or late_charge"` 47 superate. Dopo la separazione del listino, 15 superate su `test_charge_recovery.py` e i tre casi di `test_home_chat.py` su contabilità e riavvio, ultima ammissione concorrente e saldo storico.
+- `tests/integration/database/test_private_watch.py -k "remaining_grid or publication_rechecks_authority or credit_loss or last_gate_after_claim or confirmation_rechecks_source or late_restart or chat_deletion_preserves or competing_deadlines or autonomous_server or distinct_trace_roots or grid_revision or global_confirmation or two_observers_recheck or card_visibility_rechecked"` 32 superate. `tests/integration/database/test_private_watch.py::test_grid_revision_respects_current_ceiling_and_preserves_stop tests/integration/database/test_{watch_resumption,plan_watch,durable_work,execution_capacity}.py` 84 superate.
+- OpenAI reale con soli ingressi sintetici, tetto 0,10 USD per esecuzione. `-s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k 'structured_delivery and live-' --home-delivery-openai-usd=0.10 --home-delivery-probe=natural-preference` e suffisso `-en`, un caso superato per lingua prima delle simulazioni e ripetuto dopo le modifiche, incluso il listino finale. Il tetto non è il costo fatturato. Le correzioni tardive restano prove controllate.
+- Lettura locale di `Forecast.balance` dopo allocazione e regolazione finale di 100 e 10.000 posizioni sul medesimo limite. Importo verificato 4 unità per posizione. Mediana di sette lotti di 20.000 letture con `perf_counter_ns` in WSL rispettivamente 496 e 495 ns per lettura. Misura indicativa in memoria, esclusi contesa, PostgreSQL, rete e tempi di caricamento.
+- E2E e validazione globale B14 non eseguite.
 
 <a id="tempo-ripristinato"></a>
 

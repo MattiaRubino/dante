@@ -61,6 +61,8 @@ Per un provider con campi disgiunti costruire prima il totale corretto. Per uso 
 
 **Home.** Confrontare versione e valori della tariffa, costi di cache e limiti di ingresso e uscita con il profilo qualificato anche per gli interpreti. Se durata della cache, strumenti o configurazione non corrispondono, escludere la via prima della rete. Il profilo storico resta leggibile per la regolazione di un tentativo già avvenuto.
 
+**Listino storico.** Per regolare i tentativi ritirati ricostruire ruolo, tariffa e massimo dal [listino datato](../../../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/pricing.py) anche se il modello esce dal catalogo attivo. Un contatore `tool_use_tokens` presente nel profilo senza strumenti richiede lo zero intero. Bloccare la qualificazione del contenuto se il consumo non è interpretabile. Un rifiuto esplicito può ancora attestare l'esposizione con consumo ignoto. L'alias di sviluppo non prova la versione effettivamente servita in produzione.
+
 <a id="c22-04"></a>
 
 ## C22-04 · Riscontro quantitativo sul candidato
@@ -79,6 +81,8 @@ Con `context_tokens = 19.968`, uscita 1.536, [prezzi congelati](https://github.c
 
 Le tariffe sono una fotografia del candidato. Nei profili futuri non affidarsi al troncamento per convertire frazioni non rappresentabili. Riservare arrotondando prudentemente verso l’alto alla precisione del registro, conservare l’importo esatto e distinguere il conguaglio di fatturazione. Una configurazione trovata nel dizionario prezzi ma assente dalle rotte ammesse non diventa selezionabile.
 
+**Verifica riproducibile.** Confrontare i massimi degli interpreti e del dialogo in entrambe le lingue con i rispettivi lettori storici. Ripetere sul residuo esatto e con una unità in meno anche a precisione decimale ridotta. Al riavvio distinguere il massimo originario conservato per controllo, la somma delle riserve dei tentativi effettivi e l'importo ancora impegnato. In assenza provata di invio il primo può essere positivo anche quando l'ultimo è zero. [Riscontro sul candidato](../../../workstreams/44-implementation-plan/registro.md#conti-profili).
+
 <a id="c22-05"></a>
 
 ## C22-05 · Riserva atomica su più limiti
@@ -96,6 +100,8 @@ Per una dimensione additiva e una finestra il margine è `limite_effettivo − c
 5. Se cade la condizione prima di qualunque invio dimostrabile, restituire la parte non necessaria al genitore attivo oppure alla disponibilità. Se l’invio è possibile mantenere l'esposizione. La scadenza della presa non libera da sola un costo sconosciuto.
 
 **Contesa.** Due account hanno individualmente margine per 0,065280 ma il progetto condiviso ha 0,090000. La prima ammissione lascia 0,024720. La seconda fallisce su quel tetto e non deve consumare il budget del secondo account. Se il servizio viene saturato dal lock globale, valutare porzioni di capacità preassegnate e riconciliabili. Mai concedere a ogni replica l’intero residuo.
+
+**Confronto locale.** Il [registro di previsione](../../../../apps/backend/src/dante/modules/intelligence/application/exposure.py) indicizza finestre per ambito e unità, tentativi e saldi. Sotto lo stesso lock ricontrolla il predecessore anche al trasferimento. Un superamento tardivo in denaro o token impedisce la spesa dipendente anche su una via diversa. Confrontare le scadenze come istanti UTC. Il registro locale non concede facoltà di invio e non sostituisce il proprietario PostgreSQL.
 
 <a id="c22-06"></a>
 
@@ -141,6 +147,8 @@ Un aumento del piano apre nuove opzioni nei passi futuri idonei. Una riduzione n
 
 **Incarico già confermato.** Distinguere il permesso di accettare nuovi incarichi dalla capacità di onorare quelli in corso. Alla presa e alla pubblicazione verificare ancora condizioni, fonti, diritti, cadenza, termine e copertura. L’esaurimento del credito di inferenza lascia accessibili ricevuta, arresto e seguito già coperto. Se viene meno la capacità necessaria, conservare l’esito di indisponibilità previsto. [Prove sui profili](../../../workstreams/44-implementation-plan/registro.md#continuita-profili).
 
+**Griglia dei controlli.** Il [profilo di esecuzione](../../../../apps/backend/src/dante/modules/watches/authority.py) considera il controllo pendente già impegnato e aggiunge solo le posizioni successive strettamente anteriori al termine. Applicare separatamente il minimo fra limite vigente e originario a nodi, unità ed esami già consumati più quelli necessari. Una revisione non azzera i consumi. Rileggere la copertura prima di accedere alla disponibilità, nella verifica finale e attorno alla pubblicazione. Se manca, nessuna lettura protetta o nuova scheda, conservare l'esito ignoto dove il controllo è dovuto e l'indicazione di copertura ridotta. La ripresa non colma retroattivamente l'intervallo. Il monitoraggio dei piani mantiene la sua riserva distinta.
+
 <a id="c22-08"></a>
 
 ## C22-08 · Migrazione del registro e riconciliazione aggregata
@@ -167,5 +175,9 @@ Per famiglia e configurazione confrontare almeno richieste ammissibili ricevute,
 - **Scarto di preventivo** per tariffa, configurazione e causa. Un limite superato richiede revisione della sicurezza del preventivo prima di ulteriori spese comparabili.
 - **Costo di promessa mantenuta** per periodo, includendo controlli senza novità, osservazione, ripartenze e consegna. Per un monitoraggio senza occasione contare la copertura dovuta e ottenuta, non soltanto il numero di notifiche.
 - **Spesa di qualità aggiuntiva** misurata sul guadagno della seconda analisi rispetto a una configurazione fissa equivalente, includendo latenza, casi peggiorati, salti di tariffa e lavoro evitato. Confrontare le stesse famiglie di richieste e i medesimi permessi.
+
+**Calcolo interno.** Nel [confronto economico](../../../../apps/backend/src/dante/modules/intelligence/application/cost_report.py) accoppiare una volta ciascun caso fra due strategie, a famiglia e permessi identici. Separare regressioni, guadagni, lavoro in più e lavoro evitato. Per la differenza di costo sottrarre gli estremi opposti. Lo scarto dal preventivo comprende i costi locali e conserva sia sforamenti accertati sia rischi aperti. Nessuna promozione automatica.
+
+Per ogni incarico e periodo aggregare una sola volta controlli, osservazione, ripartenze e consegna. Riusare le [classificazioni di servizio](../../../../apps/backend/src/dante/modules/intelligence/application/service_report.py) per le revisioni note alla data di lettura. Una promessa mantenuta richiede tutti gli stadi dovuti in tempo. Una pubblicazione non dovuta non annulla il controllo. L'estremo inferiore del costo unitario include tra i possibili adempimenti quelli ancora irrisolti. L'estremo superiore usa soltanto gli adempimenti certi. Con popolazione incompleta o nessun adempimento certo lasciare il rapporto indisponibile.
 
 Il [confronto H18](../42-high-level-design/18-modelli.md) resta un precedente sintetico. Prezzi, piano commerciale, dimensioni dei limiti e scelta di modelli in produzione rimangono aperti. Il titolare non deve scegliere una tariffa per rendere possibile questo disegno.
