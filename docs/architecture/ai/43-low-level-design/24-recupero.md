@@ -146,6 +146,12 @@ Per la [ripresa del monitoraggio](../../../../apps/backend/src/dante/modules/wat
 
 **Ripresa dopo contesa.** Una [posizione di attesa](21-capacita.md#c21-04) non prova la cessazione di un'esecuzione né concede la facoltà di riprenderla. Nella stessa fotografia PostgreSQL dei controlli dovuti, misurare l'età del più vecchio e il minimo scarto dall'ultima partenza utile, anche negativo. Escludere le esecuzioni trattenute e le finestre scadute. Senza elementi osservabili i due valori sono assenti. Sommare lavoro e chiusura solo per i controlli ancora eseguibili. Il saldo di lavoro è zero a coda utile vuota e ignoto su coda utile senza stima.
 
+**Concessione del lettore ripristinato.** L'autorità indipendente fornisce la [sequenza delle sei decisioni](../../../../apps/backend/src/dante/platform/recovery/reopening.py) per segmento, titolare, persona, storia, epoca, generazione, gruppo e revisione. Richiedere ogni prova, con riferimento alla precedente, in ordine e ancora valida, sia sul campione dell'autorità sia sull'ora del database. Un prerequisito mancante limita anche i dipendenti. Un ciclo non giustifica l'apertura. In assenza di separazione dimostrata vale la fase più restrittiva. All'interruzione riesaminare esplicitamente la protezione prima di riprendere.
+
+**Pressione per risorsa.** Dallo stesso istante di misura raccogliere coorti disgiunte. Un duplicato identico conta una volta. Rifiutare campioni divergenti per la stessa coorte. Per ogni risorsa sommare il lavoro in microsecondi e sottrarre alla capacità al minuto le riserve di controllo, riconciliazione, richieste interattive e arrivi ordinari. Il [tempo minimo teorico](../../../../apps/backend/src/dante/modules/intelligence/application/pressure.py) è il massimo dei rapporti tra lavoro e capacità residua. Se manca un costo o una misura necessaria, la risorsa è satura o restano esecuzioni trattenute o già troppo tardive, lasciare il tempo indeterminato. Mantenere visibili separatamente età, margine e scaduti.
+
+Un piano di rientro autorizzato può aumentare a gradini il tetto ordinario, a partire da zero. Ogni presa ricontrolla il tetto, le occupazioni fisiche e le riserve sul gruppo PostgreSQL. Il trascorrere del tempo da solo non apre una fase. [Evidenze locali](../../../workstreams/44-implementation-plan/registro.md#capacita-futura).
+
 <a id="c24-08"></a>
 
 ## C24-08 · Matrice della lezione oc16

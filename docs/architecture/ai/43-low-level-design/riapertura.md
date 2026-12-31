@@ -64,6 +64,12 @@ Il [runbook esistente](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa39
 
 <a id="obiettivi"></a>
 
+### Rientro del lettore privato
+
+La protezione consegnata al [lettore ripristinato](../../../../apps/backend/src/dante/modules/watches/resumption.py) comprende la concessione per capacità descritta in [C24-07](24-recupero.md#c24-07). Il responsabile esterno attesta le prove, le dipendenze e l'eventuale separazione. Il lettore esige la fase operativa completa per il proprio gruppo anche dopo la prima verifica. Mantiene chiusa la sessione dopo perdita di continuità, scadenza o sostituzione del campione approvato. La perdita durante una lettura impedisce di pubblicarne il risultato. Una copia locale non può attribuirsi nuove decisioni.
+
+La misura di ripresa considera gli incarichi del gruppo e quelli precedenti privi di prenotazione. Un impegno attivo di un altro gruppo resta a quel gruppo. Una durata o revisione incompatibile dello stesso gruppo ferma la ripresa. Per le misure e i limiti vedere [le verifiche](../../../workstreams/44-implementation-plan/registro.md#capacita-futura).
+
 ## Perdita, tempo e conservazione
 
 | Famiglia | Obiettivo di integrità nel progetto | Evidenza da ottenere per fissare un valore di esercizio |
