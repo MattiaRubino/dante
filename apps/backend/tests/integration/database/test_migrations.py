@@ -637,6 +637,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20270106_246", "Preserve historical Home quota access paths"),
         ("20270107_247", "Preserve watch rotation and outstanding execution permits"),
         ("20270108_248", "Preserve private watch capacity commitments"),
+        ("20270109_249", "Preserve operational incident state and pending delivery"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(
@@ -2069,3 +2070,30 @@ def test_calendar_upgrade_keeps_earlier_watches_unbound(
         conn.execute("SET LOCAL ROLE dante_runtime")
         with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
             conn.execute("UPDATE dante.private_watch SET execution_revision=7")
+
+
+def test_incident_upgrade_preserves_existing_service_data_and_starts_without_alerts(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    db = provisioned_database
+    command.upgrade(alembic_config, "20270108_248")
+    kwargs = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    with psycopg.connect(**kwargs) as conn:
+        before = conn.execute("SELECT count(*) FROM dante.private_watch").fetchone()
+        assert conn.execute("SELECT to_regclass('dante.service_alert')").fetchone() == (None,)
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**kwargs) as conn:
+        assert conn.execute("SELECT count(*) FROM dante.private_watch").fetchone() == before
+        assert conn.execute("SELECT count(*) FROM dante.service_incident").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM dante.service_alert").fetchone() == (0,)
+        conn.execute("SET LOCAL ROLE dante_runtime")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+            conn.execute("DELETE FROM dante.service_incident")
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(
+                """INSERT INTO dante.service_incident
+                (environment,service_ref,owner_ref,fault,observed_at,condition,severity,impact,reconciled,inhibited)
+                VALUES ('dev',%s,%s,'service',now(),'breach',1,'{}',false,false)""",
+                (uuid7(), uuid7()),
+            )

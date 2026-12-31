@@ -1,12 +1,21 @@
 """Real loopback OTLP messages and loss accounting under backpressure."""
 
 from collections.abc import Iterator
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
 from typing import override
+from uuid import uuid4
 
 import pytest
+from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.resources import Resource
 from opentelemetry.trace import SpanKind, Status, StatusCode
+from tooling.ai_lab.service_series import qualify
 
 from dante.modules.chat.diagnostics import (
     Checkpoint,
@@ -15,6 +24,23 @@ from dante.modules.chat.diagnostics import (
     exportable_event,
     measure,
     record,
+)
+from dante.modules.intelligence.application.service_inventory import (
+    Acceptance,
+    Completion,
+    Destination,
+    Family,
+    Outstanding,
+    Stock,
+    Terminal,
+    inventory,
+)
+from dante.modules.intelligence.application.service_report import (
+    Exclusion,
+    Finding,
+    Obligation,
+    Stage,
+    cohorts,
 )
 from dante.platform.config.observability import ObservabilitySettings
 from dante.platform.observability.metrics import (
@@ -255,3 +281,137 @@ async def test_failed_flush_cannot_skip_other_shutdown_steps(
     assert runtime.health.snapshot().shutdown_failures == 1
     assert runtime.health.snapshot().unaccounted is None
     assert {kind for kind, _ in collector.received} == {"/v1/traces", "/v1/metrics"}
+
+
+def test_closed_cut_preserves_original_counters_and_owner_stock_on_the_wire(
+    collector: Collector,
+) -> None:
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    deadline = start + timedelta(seconds=30)
+    end = deadline + timedelta(seconds=40)
+    identity = uuid4()
+    work = Terminal(identity, Family.CHANGE, Completion.COMPLETED, deadline)
+    dispatch = Terminal(identity, Destination.MODEL, Acceptance.UNCERTAIN, deadline)
+    stock = inventory(
+        (work, dispatch, work, dispatch),
+        [
+            Stock(identity, Family.CHANGE, kind, start, 1, deadline, True)
+            for kind in (Outstanding.EFFECT, Outstanding.PROJECTION, Outstanding.UNSETTLED)
+        ],
+        start=start,
+        end=end,
+        as_of=end,
+        age_limit=end - start,
+        complete=True,
+        heartbeat=True,
+    )
+    promise = Obligation(identity, uuid4(), Stage.PUBLICATION, deadline)
+    history = cohorts(
+        (promise, replace(promise, occasion=uuid4(), excluded=Exclusion.STOPPED)),
+        (Finding(promise, 1, end, start),),
+        stage=Stage.PUBLICATION,
+        start=start,
+        recent=deadline,
+        end=end,
+        as_of=end,
+        complete=True,
+        heartbeat=True,
+    )
+    assert history.revised.timely == 1
+    reader = PeriodicExportingMetricReader(
+        OTLPMetricExporter(endpoint=collector.endpoint + "/v1/metrics"),
+        export_interval_millis=300000,
+    )
+    provider = MeterProvider(
+        metric_readers=[reader],
+        resource=Resource({"service.name": "local"}),
+        shutdown_on_exit=False,
+    )
+    try:
+        meter = provider.get_meter("offline")
+        for invalid in (
+            replace(stock, complete=False),
+            replace(stock, check_observer=True),
+            replace(stock, as_of=end + timedelta(seconds=1)),
+            replace(stock, attempts=stock.attempts * 2),
+        ):
+            with pytest.raises(
+                ValueError, match=r"unqualified_inventory|unqualified_history|invalid_point"
+            ):
+                qualify(meter, invalid, (history,))
+        with pytest.raises(ValueError, match="unqualified_history"):
+            qualify(meter, stock, (replace(history, initial=None),))
+        with pytest.raises(ValueError, match="invalid_point"):
+            qualify(meter, stock, (history, history))
+        provider.force_flush()
+        assert not collector.received
+        qualify(meter, stock, (history,))
+        AIStageTelemetry(meter).record(AIStage.ACQUIRE, 200_000_000)
+        for _ in range(2):
+            provider.force_flush()
+        assert len(collector.received) == 2
+        for path, data in collector.received:
+            assert path == "/v1/metrics"
+            assert str(identity).encode() not in data
+            assert identity.bytes not in data
+            request = ExportMetricsServiceRequest.FromString(data)
+            metrics = request.resource_metrics[0].scope_metrics[0].metrics
+            actual = {}
+            for metric in metrics:
+                kind = metric.WhichOneof("data")
+                if kind == "sum":
+                    assert metric.sum.is_monotonic
+                for point in getattr(metric, kind).data_points:
+                    labels = tuple(sorted((a.key, a.value.string_value) for a in point.attributes))
+                    key = (metric.name, kind, metric.unit, labels)
+                    assert key not in actual
+                    if kind == "histogram":
+                        assert point.count == 1
+                        actual[key] = point.sum
+                    else:
+                        actual[key] = getattr(point, point.WhichOneof("value"))
+            expected: dict[tuple[str, str, str, tuple[tuple[str, str], ...]], float] = {
+                (
+                    "dante.ai.work.completed",
+                    "sum",
+                    "1",
+                    (("family", "change"), ("outcome", "completed")),
+                ): 1,
+                (
+                    "dante.ai.dispatch.attempts",
+                    "sum",
+                    "1",
+                    (("acceptance", "uncertain"), ("destination", "model")),
+                ): 1,
+                (
+                    "dante.ai.effect.unresolved",
+                    "gauge",
+                    "1",
+                    (("age", "older"), ("family", "change")),
+                ): 1,
+                (
+                    "dante.ai.resources.held",
+                    "gauge",
+                    "1",
+                    (("age", "older"), ("family", "change"), ("state", "unsettled")),
+                ): 1,
+                ("dante.ai.projection.lag", "gauge", "s", (("family", "change"),)): 70,
+                (
+                    "dante.ai.stage.duration",
+                    "histogram",
+                    "s",
+                    (("path", "home"), ("stage", "acquire")),
+                ): 0.2,
+                **{
+                    (
+                        "dante.ai.promise.due",
+                        "sum",
+                        "1",
+                        (("outcome", outcome), ("stage", "publication")),
+                    ): int(outcome in {"unknown", "stopped"})
+                    for outcome in ("unknown", "stopped", "timely", "late", "missed")
+                },
+            }
+            assert actual == expected
+    finally:
+        provider.shutdown()

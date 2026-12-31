@@ -1,0 +1,340 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.service_alert",
+    "type": "table",
+    "schema": "dante",
+    "name": "service_alert",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload.",
+  "classification": {
+    "persistence_role": "service_alert",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/42-high-level-design/23-diagnosi.md",
+      "docs/architecture/ai/43-low-level-design/23-osservabilita.md",
+      "docs/development/observability-runbook.md"
+    ],
+    "domain_concepts": [
+      "Authority",
+      "Evidence",
+      "Verification"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-SERVICE-INCIDENT",
+    "alembic_revision": "20270109_249",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.service_incident",
+      "symbol": "ServiceAlertRow"
+    },
+    "runtime_acl_stage": "AI-SERVICE-INCIDENT"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "environment",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Operational deployment. Only production events may be enqueued.",
+        "semantic_type": null,
+        "value_contract": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload."
+      },
+      {
+        "name": "service_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Registered technical service.",
+        "semantic_type": null,
+        "value_contract": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload."
+      },
+      {
+        "name": "owner_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Registered operational recipient, never an account.",
+        "semantic_type": null,
+        "value_contract": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload."
+      },
+      {
+        "name": "fault",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Closed incident class.",
+        "semantic_type": null,
+        "value_contract": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload."
+      },
+      {
+        "name": "observed_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Effective observation instant in the group.",
+        "semantic_type": null,
+        "value_contract": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload."
+      },
+      {
+        "name": "delivery_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Stable idempotency key across claims.",
+        "semantic_type": null,
+        "value_contract": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload."
+      },
+      {
+        "name": "action",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Open, update or resolution.",
+        "semantic_type": null,
+        "value_contract": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload."
+      },
+      {
+        "name": "severity",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Nonnegative operating severity at this transition.",
+        "semantic_type": null,
+        "value_contract": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload."
+      },
+      {
+        "name": "lease_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Fresh exclusive dispatch generation.",
+        "semantic_type": null,
+        "value_contract": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload."
+      },
+      {
+        "name": "lease_until",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exclusive claim expiry.",
+        "semantic_type": null,
+        "value_contract": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_service_alert",
+      "columns": [
+        "environment",
+        "service_ref",
+        "owner_ref",
+        "fault",
+        "observed_at"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_service_alert_group",
+        "columns": [
+          "environment",
+          "service_ref",
+          "owner_ref",
+          "fault"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "service_incident",
+          "columns": [
+            "environment",
+            "service_ref",
+            "owner_ref",
+            "fault"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "An alert belongs to one technical service group."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_service_alert_delivery",
+        "columns": [
+          "delivery_ref"
+        ],
+        "reason": "A stable identity for retries.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_service_alert_state",
+        "expression_contract": "uuid_extract_version(delivery_ref) IS NOT DISTINCT FROM 7 AND isfinite(observed_at) AND action IN ('open','update','resolved') AND severity >= 0 AND ((lease_ref IS NULL AND lease_until IS NULL) OR (lease_ref IS NOT NULL AND uuid_extract_version(lease_ref) IS NOT DISTINCT FROM 7 AND lease_until IS NOT NULL AND isfinite(lease_until) AND lease_until > observed_at))",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_service_alert",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "environment",
+          "service_ref",
+          "owner_ref",
+          "fault",
+          "observed_at"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_service_alert_delivery",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "delivery_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "A stable identity for retries.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Ordered, unacknowledged operational transitions. No customer notification or arbitrary payload.",
+    "chronology": "Latest observation instant orders transitions. Replays produce no new work.",
+    "immutability_policy": "Group identity is immutable. Pending delivery facts are immutable except the lease."
+  },
+  "lifecycle": {
+    "retention": "Delete only after matching acknowledgment of the current delivery lease.",
+    "redaction": "No message content, personal characteristics, model input or credential.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Acknowledgment removes only one matching pending delivery."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "DELETE",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "lease_ref",
+          "lease_until"
+        ],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Verify replay, concurrent workers, rollback, scoped delivery, lost acknowledgment and recovery."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_service_incident.py"
+    ],
+    "staged_evidence": []
+  }
+}

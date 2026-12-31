@@ -143,21 +143,22 @@
       "AI-HOME-QUOTAS",
       "AI-HOME-QUOTA-HISTORY",
       "AI-WATCH-ROTATION",
-      "AI-WATCH-CALENDAR"
+      "AI-WATCH-CALENDAR",
+      "AI-SERVICE-INCIDENT"
     ],
     "standalone_entries": {
-      "tables": 284,
+      "tables": 286,
       "views": 5,
       "routines": 284,
-      "total": 573
+      "total": 575
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 597
+      "physical_indexes": 600
     },
     "constraints": {
-      "foreign_keys": 501,
-      "check_constraints": 710
+      "foreign_keys": 502,
+      "check_constraints": 712
     }
   },
   "technical_foundation": {

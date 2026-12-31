@@ -1,0 +1,332 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.service_incident",
+    "type": "table",
+    "schema": "dante",
+    "name": "service_incident",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "One current technical reading and escalation baseline per approved production service group.",
+  "classification": {
+    "persistence_role": "service_incident",
+    "canonicality": "technical",
+    "family": "intelligence"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/architecture/ai/42-high-level-design/23-diagnosi.md",
+      "docs/architecture/ai/43-low-level-design/23-osservabilita.md",
+      "docs/development/observability-runbook.md"
+    ],
+    "domain_concepts": [
+      "Authority",
+      "Evidence",
+      "Verification"
+    ],
+    "logical_families": [
+      "Intelligence"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "AI-SERVICE-INCIDENT",
+    "alembic_revision": "20270109_249",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.service_incident",
+      "symbol": "ServiceIncidentRow"
+    },
+    "runtime_acl_stage": "AI-SERVICE-INCIDENT"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "environment",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Operational deployment. Only production events may be enqueued.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "service_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Registered technical service.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "owner_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Registered operational recipient, never an account.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "fault",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Closed incident class.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "observed_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Effective observation instant in the group.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "condition",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Latest qualified condition.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "severity",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Nonnegative operating severity.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "impact",
+        "postgres_type": "uuid[]",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Set of approved impact classes without subject identities.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "reconciled",
+        "postgres_type": "boolean",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "The owner accounted for residual obligations.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "inhibited",
+        "postgres_type": "boolean",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Derived alarm inhibited by a parent.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "announced_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Last queued breach instant.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "announced_severity",
+        "postgres_type": "bigint",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Severity at the last queued breach.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "announced_impact",
+        "postgres_type": "uuid[]",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Approved impact classes at the last queued breach.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      },
+      {
+        "name": "stable_since",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Beginning of continuous reconciled recovery.",
+        "semantic_type": null,
+        "value_contract": "One current technical reading and escalation baseline per approved production service group."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_service_incident",
+      "columns": [
+        "environment",
+        "service_ref",
+        "owner_ref",
+        "fault"
+      ],
+      "reason": "Stable database row identity.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_service_incident_state",
+        "expression_contract": "environment = 'prod' AND fault IN ('service','source','notification','access','duplicate','stale_worker') AND isfinite(observed_at) AND condition IN ('breach','clear','uncertain') AND severity >= 0 AND coalesce(array_ndims(impact),1) = 1 AND array_position(impact,NULL) IS NULL AND (stable_since IS NULL OR (isfinite(stable_since) AND stable_since <= observed_at AND condition = 'clear' AND reconciled AND announced_at IS NOT NULL)) AND ((announced_at IS NULL AND announced_severity IS NULL AND announced_impact IS NULL) OR (announced_at IS NOT NULL AND isfinite(announced_at) AND announced_at <= observed_at AND announced_severity IS NOT NULL AND announced_severity >= 0 AND announced_impact IS NOT NULL AND coalesce(array_ndims(announced_impact),1) = 1 AND array_position(announced_impact,NULL) IS NULL))",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_service_incident",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "environment",
+          "service_ref",
+          "owner_ref",
+          "fault"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "One current technical reading and escalation baseline per approved production service group.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "One current technical reading and escalation baseline per approved production service group.",
+    "chronology": "Latest observation instant orders transitions. Replays produce no new work.",
+    "immutability_policy": "Group identity is immutable. Pending delivery facts are immutable except the lease."
+  },
+  "lifecycle": {
+    "retention": "Keep the last reading as a replay fence for the service lifetime.",
+    "redaction": "No message content, personal characteristics, model input or credential.",
+    "retirement_tombstone": null,
+    "delete_behavior": "No runtime deletion of service state."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "UPDATE",
+        "columns": [
+          "observed_at",
+          "condition",
+          "severity",
+          "impact",
+          "reconciled",
+          "inhibited",
+          "announced_at",
+          "announced_severity",
+          "announced_impact",
+          "stable_since"
+        ],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Verify replay, concurrent workers, rollback, scoped delivery, lost acknowledgment and recovery."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_migrations.py",
+      "apps/backend/tests/integration/database/test_service_incident.py"
+    ],
+    "staged_evidence": []
+  }
+}

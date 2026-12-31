@@ -247,7 +247,8 @@
               "AI-HOME-QUOTAS",
               "AI-HOME-QUOTA-HISTORY",
               "AI-WATCH-ROTATION",
-              "AI-WATCH-CALENDAR"
+              "AI-WATCH-CALENDAR",
+              "AI-SERVICE-INCIDENT"
             ]
           }
         },
@@ -606,7 +607,8 @@
                   "AI-HOME-QUOTAS",
                   "AI-HOME-QUOTA-HISTORY",
                   "AI-WATCH-ROTATION",
-                  "AI-WATCH-CALENDAR"
+                  "AI-WATCH-CALENDAR",
+                  "AI-SERVICE-INCIDENT"
                 ]
               }
             }
