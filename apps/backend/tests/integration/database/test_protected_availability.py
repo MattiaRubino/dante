@@ -912,3 +912,96 @@ async def test_real_dual_zone_placement_spans_both_passages_in_the_owner_invento
         assert (actual.origin, actual.destination) == (ZONE, "UTC")
         assert actual.interval == Window(start, end)
         assert actual.interval.end - actual.interval.start == 90 * MIN
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "change",
+    [
+        "conditional",
+        "column",
+        "function",
+        "path",
+        "invoker",
+    ],
+)
+async def test_partial_writer_never_certifies_an_empty_or_retained_window(
+    calendar: Calendar, change: str
+) -> None:
+    """Disposable catalog drift. Keep names, routine signature, arguments and event bits."""
+    prior = await calendar.read()
+    assert prior.status is Status.WINDOW
+    trigger = change in {"conditional", "column"}
+    with calendar.admin() as conn:
+        if trigger:
+            restore = """CREATE OR REPLACE TRIGGER av_schedule AFTER INSERT OR UPDATE OR DELETE
+                ON dante.schedule FOR EACH ROW
+                EXECUTE FUNCTION dante.invalidate_availability('subject_native_ref','subject')"""
+            if change == "conditional":
+                conn.execute("""CREATE OR REPLACE TRIGGER av_schedule AFTER INSERT OR UPDATE OR DELETE
+                ON dante.schedule FOR EACH ROW WHEN (false)
+                EXECUTE FUNCTION dante.invalidate_availability('subject_native_ref','subject')""")
+            else:
+                conn.execute("""CREATE OR REPLACE TRIGGER av_schedule AFTER INSERT OR UPDATE OF schedule_ref OR DELETE
+                ON dante.schedule FOR EACH ROW
+                EXECUTE FUNCTION dante.invalidate_availability('subject_native_ref','subject')""")
+        else:
+            row = conn.execute(
+                "SELECT pg_get_functiondef('dante.invalidate_availability()'::regprocedure)"
+            ).fetchone()
+            assert row
+            restore = row[0]
+            if change == "function":
+                conn.execute("""CREATE OR REPLACE FUNCTION dante.invalidate_availability() RETURNS trigger
+                   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, dante, pg_temp
+                   AS $$ BEGIN RETURN NULL; END $$""")
+            elif change == "path":
+                conn.execute(
+                    "ALTER FUNCTION dante.invalidate_availability() SET search_path TO pg_catalog, dante"
+                )
+            else:
+                conn.execute("ALTER FUNCTION dante.invalidate_availability() SECURITY INVOKER")
+    try:
+        reading = await calendar.read()
+        assert reading.status is Status.UNKNOWN
+        assert reading.limit == "writer"
+        assert reading.basis is None
+        assert reading.first is None
+        async with calendar.factory.begin() as db:
+            assert not await verify(db, calendar.ctx, prior, until=DEADLINE)
+    finally:
+        with calendar.admin() as conn:
+            conn.execute(psycopg.sql.SQL(restore))
+    assert (await calendar.read()).status is Status.WINDOW
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("occupied", [True, False])
+async def test_last_authorization_wait_counts_towards_availability_deadline(
+    calendar: Calendar, monkeypatch: pytest.MonkeyPatch, occupied: bool
+) -> None:
+    if occupied:
+        await calendar.create()
+    async with calendar.factory.begin() as db:
+        scalar = db.scalar
+        accesses = 0
+
+        async def sample(session: AsyncSession) -> datetime:
+            assert session is db
+            return DEADLINE if accesses >= 3 else DEADLINE - timedelta(seconds=1)
+
+        async def read(query: Any, *args: Any, **kwargs: Any) -> Any:
+            nonlocal accesses
+            result = await scalar(query, *args, **kwargs)
+            if query is availability._ACCESS:
+                accesses += 1
+            return result
+
+        monkeypatch.setattr(availability, "_now", sample)
+        monkeypatch.setattr(db, "scalar", read)
+        result = await assess(db, calendar.ctx, QUESTION, until=DEADLINE)
+        assert accesses == 3
+        assert result.status is Status.UNKNOWN
+        assert result.limit == "deadline"
+        assert result.first is None
+        assert result.basis is None

@@ -268,18 +268,30 @@ def _block(row: RowMapping, request: Question) -> Occupation | None:
 
 # Fingerprint of the 111 Dictionary bindings, ordered by table name (C).
 # Each entry is table:hex(NUL-terminated trigger arguments), comma separated.
-# Neither a matching object count nor an enabled trigger with a different
-# ownership route suffices. Admin operations that
-# disable an equivalent writer must first drain strong readers.
+# The second fingerprint binds the actual PL/pgSQL body to revision 210.
+# Check the definition once per inventory, not per trigger. Maintenance must
+# still drain strong readers before changing any binding or its function.
 _COVERED = text("""
- SELECT count(*)=111 AND
+ SELECT EXISTS (
+   SELECT FROM pg_catalog.pg_proc p
+   JOIN pg_catalog.pg_language l ON l.oid=p.prolang
+   WHERE p.oid=to_regprocedure('dante.invalidate_availability()')
+     AND p.prosecdef AND p.provolatile='v' AND l.lanname='plpgsql'
+     AND p.proconfig=ARRAY['search_path=pg_catalog, dante, pg_temp']
+     AND encode(sha256(convert_to(replace(p.prosrc, chr(13)||chr(10), chr(10)), 'UTF8')), 'hex')
+        = '1b116e5b5c1fde81761291e5327f9204877d3a02c3b3f46fc9629e13f2ea30bc'
+ ) AND count(*)=111 AND
      encode(sha256(convert_to(string_agg(c.relname||':'||encode(t.tgargs,'hex'),
        ',' ORDER BY c.relname COLLATE "C"),'UTF8')),'hex')
        = 'c91c4e8b6a2848d404e4fe583ebb7f540b39a46b1a68bbb56387701debe4cb1e' AND bool_and(t.tgenabled='O' AND t.tgname='av_'||c.relname
-     AND t.tgtype=CASE WHEN c.relname='person' THEN 5 ELSE 29 END)
+     AND t.tgqual IS NULL AND cardinality(t.tgattr)=0
+     AND NOT t.tgisinternal AND NOT t.tgdeferrable
+     AND t.tgtype=CASE WHEN c.relname='person' THEN 5 ELSE 29 END) AS covered,
+     EXISTS(SELECT FROM dante.availability_cycle
+            WHERE self_person_ref=:actor AND phase='pending') AS pending
  FROM pg_catalog.pg_trigger t
  JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid
- WHERE t.tgfoid='dante.invalidate_availability()'::regprocedure
+ WHERE t.tgfoid=to_regprocedure('dante.invalidate_availability()')
    AND c.relnamespace='dante'::regnamespace
 """)
 _ACCESS = text("""
@@ -368,13 +380,10 @@ async def _assess(
         return AvailabilityEvidence(Status.DENIED, at)
     if at >= deadline:
         return AvailabilityEvidence(Status.UNKNOWN, at, limit="deadline")
-    if not await db.scalar(_COVERED):
+    covered, pending = (await db.execute(_COVERED, params)).one()
+    if not covered:
         return AvailabilityEvidence(Status.UNKNOWN, at, limit="writer")
-    if await db.scalar(
-        text("""SELECT EXISTS(SELECT FROM dante.availability_cycle
-            WHERE self_person_ref=:actor AND phase='pending')"""),
-        params,
-    ):
+    if pending:
         return AvailabilityEvidence(Status.UNKNOWN, at, limit="pending")
     zone = ZoneInfo(request.zone)
     if max(request.before, request.after) > timedelta(days=MAX_TIMELINE_WINDOW_DAYS):
@@ -397,11 +406,13 @@ async def _assess(
         return AvailabilityEvidence(Status.UNKNOWN, at, limit=str(exc))
     except ValueError, ZoneInfoNotFoundError, OverflowError, OccurrenceCheckpointLimitError:
         return AvailabilityEvidence(Status.UNKNOWN, at, limit="unresolved")
+    # The last access check can itself wait. Date the proof after that wait.
+    current_revision = await db.scalar(access, params)
     at = await _now(db)
+    if current_revision != revision:
+        return AvailabilityEvidence(Status.DENIED, at)
     if at >= deadline:
         return AvailabilityEvidence(Status.UNKNOWN, at, limit="deadline")
-    if await db.scalar(access, params) != revision:
-        return AvailabilityEvidence(Status.DENIED, at)
     basis = Basis(
         roots,
         account,
