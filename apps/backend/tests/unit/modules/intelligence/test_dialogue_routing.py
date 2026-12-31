@@ -165,6 +165,16 @@ def test_comparison_through_mocked_provider(
         "action",
         "history",
         "clock_step",
+        "evidence_admission",
+        "evidence_expired",
+        "evidence_native",
+        "evidence_repair",
+        "evidence_truncated",
+        "evidence_verify",
+        "evidence_replay",
+        "evidence_native_stale",
+        "evidence_native_changed",
+        "evidence_native_to_model",
         "twice",
         "wrong_scope",
         "native",
@@ -232,12 +242,20 @@ async def test_dispatch_preserves_authority_and_attempt_boundaries(
     signal = ModelCancellationSignal()
     seen: list[ChatRequest] = []
     revoked = False
+    coverage_state: Coverage | Resolution = Coverage.DIALOGUE
     arrived = asyncio.Event()
     release = asyncio.Event()
 
     async def transport(request: ChatRequest) -> ChatResponse:
-        nonlocal revoked
+        nonlocal revoked, coverage_state
         seen.append(request)
+        if event.startswith("evidence_"):
+            if event == "evidence_native":
+                coverage_state = Resolution("native", "not approved for this invocation")
+            if event == "evidence_expired":
+                coverage_state = Coverage.STALE
+            if event in {"evidence_repair", "evidence_truncated"}:
+                coverage_state = Coverage.INCOMPLETE
         if event == "revoked":
             revoked = True
         if event == "cancelled":
@@ -249,12 +267,25 @@ async def test_dispatch_preserves_authority_and_attempt_boundaries(
             arrived.set()
             await release.wait()
             return ChatResponse("16:04", "stop", usage)
-        if event == "truncated" and len(seen) == 1:
+        if event in {"truncated", "evidence_truncated"} and len(seen) == 1:
             return ChatResponse("", "length", usage)
         if event == "action":
             return ChatResponse('{"executed":true}', "stop", usage)
         return ChatResponse(
-            "22:98" if event == "twice" or (len(seen) == 1 and event != "history") else "16:04",
+            "22:98"
+            if event == "twice"
+            or (
+                len(seen) == 1
+                and event
+                not in {
+                    "history",
+                    "evidence_expired",
+                    "evidence_replay",
+                    "evidence_verify",
+                    "evidence_native",
+                }
+            )
+            else "16:04",
             "stop",
             usage,
         )
@@ -278,6 +309,9 @@ async def test_dispatch_preserves_authority_and_attempt_boundaries(
     a, b, c = option("luna"), option("terra"), option("qwen")
 
     def resolve(t: Turn, _h: tuple[ConversationExchange, ...]) -> Request | Resolution:
+        nonlocal coverage_state
+        if event == "evidence_admission":
+            coverage_state = Coverage.AMBIGUOUS
         if event in {"native", "clarify", "abstain"}:
             return Resolution(event, "5" if event == "native" else None)
         return replace(interpret(t.text), pinned_digest=a.digest if event == "pinned" else None)
@@ -292,6 +326,16 @@ async def test_dispatch_preserves_authority_and_attempt_boundaries(
             return plan(Grid((0,), 1))
         return Coverage.DIALOGUE if event in {"swap", "mixed"} else Coverage(event)
 
+    if event.startswith("evidence_"):
+
+        def current_coverage(
+            t: Turn, history: tuple[ConversationExchange, ...]
+        ) -> Coverage | Resolution:
+            assert not history
+            assert t.position == 1
+            return coverage_state
+
+        policy = replace(policy, coverage=current_coverage)
     if event in {"incomplete", "ambiguous", "stale", "swap", "mixed"}:
         policy = dialogue_policy(
             revision="swap",
@@ -317,12 +361,19 @@ async def test_dispatch_preserves_authority_and_attempt_boundaries(
         )
 
     maximum = b.budget.tariff.ceiling(4096, 256) if event == "cost" else Decimal("0.03")
+
+    def verify(t: Turn, text: str) -> bool:
+        nonlocal coverage_state
+        if event == "evidence_verify":
+            coverage_state = Coverage.AMBIGUOUS
+        return True
+
     chat = Dialogue(
         a.runtime,
         a.budget,
         Limits(4096, 768, 8192, maximum),
         access,
-        lambda *_: True,
+        verify,
         policy=policy,
     )
     turn = Turn(
@@ -371,7 +422,39 @@ async def test_dispatch_preserves_authority_and_attempt_boundaries(
             assert len(a.budget.receipts) == 1
         assert len(b.budget.receipts) == 1
         return
+    if event.startswith("evidence_native_"):
+        coverage_state = Resolution("native", "verified")
+        initial = await chat.run(turn, signal)
+        assert initial.text == "verified"
+        assert await chat.run(turn) == initial
+        if event == "evidence_native_stale":
+            coverage_state = Coverage.STALE
+        elif event == "evidence_native_changed":
+            coverage_state = Resolution("native", "changed")
+        else:
+            coverage_state = Coverage.DIALOGUE
+        replayed = await chat.run(turn)
+        assert replayed.text is None
+        assert replayed.reason == "access_changed"
+        assert not seen
+        assert not a.budget.receipts
+        assert not b.budget.receipts
+        return
     result = await chat.run(turn, signal)
+    if event.startswith("evidence_"):
+        if event == "evidence_replay":
+            assert result.text == "16:04"
+            coverage_state = Coverage.STALE
+            result = await chat.run(turn)
+        assert result.text is None
+        assert result.reason == "access_changed"
+        attempts = int(event != "evidence_admission")
+        assert len(seen) == attempts
+        assert len(a.budget.receipts) == attempts
+        assert not b.budget.receipts
+        if attempts:
+            assert a.budget.receipts[0].amount is not None
+        return
     if event == "history":
         next_turn = replace(
             turn,

@@ -896,3 +896,31 @@ def test_only_eligible_destinations_measure_private_input(
             result = gw.select(scope, policy, task, query, ())
             assert (result is not None) == ok
             assert measured == [target.model]
+
+
+@pytest.mark.parametrize(
+    ("language", "question"), [("it", "Spiegami le maree"), ("en", "Explain tides")]
+)
+def test_home_coverage_is_lazy_and_scoped_to_one_projection(
+    monkeypatch: pytest.MonkeyPatch, language: str, question: str
+) -> None:
+    from unittest.mock import Mock
+
+    from dante.modules.intelligence.application.dialogue import Turn
+    from dante.modules.intelligence.application.dispatch import Coverage, Resolution
+
+    visits: list[tuple[str, str, bool]] = []
+
+    def inspect(text: str, locale: str, *, quoted: bool) -> Coverage | Resolution:
+        visits.append((text, locale, quoted))
+        return Coverage.DIALOGUE if not quoted else Coverage.AMBIGUOUS
+
+    monkeypatch.setattr(gw, "coverage", inspect)
+    turn = Mock(spec=Turn)
+    first = gw.policy_for(question, language, False)
+    second = gw.policy_for(question, language, True)
+    assert visits == []
+    for _ in range(5):
+        assert first.prerequisite(turn, ()) is None
+        assert second.prerequisite(turn, ()) == Resolution("clarify")
+    assert visits == [(question, language, False), (question, language, True)]

@@ -136,16 +136,21 @@ class Policy:
         None
     )
 
+    def prerequisite(
+        self, turn: Turn, history: tuple[ConversationExchange, ...]
+    ) -> Resolution | None:
+        """Read current evidence only. Never invoke a selector or acquire a source here."""
+        if self.coverage is None:
+            return None
+        status = self.coverage(turn, history)
+        if status is Coverage.DIALOGUE:
+            return None
+        if isinstance(status, Resolution):
+            return status
+        return Resolution("clarify" if status is Coverage.AMBIGUOUS else "abstain")
+
     def decide(self, turn: Turn, history: tuple[ConversationExchange, ...]) -> Request | Resolution:
-        if self.coverage is not None:
-            status = self.coverage(turn, history)
-            if isinstance(status, Resolution):
-                return status
-            if status is Coverage.AMBIGUOUS:
-                return Resolution("clarify")
-            if status is not Coverage.DIALOGUE:
-                return Resolution("abstain")
-        return self.resolve(turn, history)
+        return self.prerequisite(turn, history) or self.resolve(turn, history)
 
     def __post_init__(self) -> None:
         ids = {o.digest for o in self.options}

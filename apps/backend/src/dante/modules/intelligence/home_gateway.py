@@ -10,6 +10,7 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import cache
 from hashlib import sha256
 from uuid import UUID
 
@@ -18,7 +19,7 @@ from .adapters.outbound.model.chat import ChatAdapter, ChatRequest, ChatResponse
 from .adapters.outbound.model.pricing import ENDPOINT, SHORT_20261219_BY_MODEL
 from .application.attempts import AttemptBudget, Receipt, Tariff, nano_usd
 from .application.dialogue import Access, Dialogue, Limits
-from .application.dispatch import Check, Option, Policy, Request, Task
+from .application.dispatch import Check, Coverage, Option, Policy, Request, Resolution, Task
 from .application.gateway import Mandate, Manifest, ProfileReview
 from .application.intent import coverage, safe_answer
 from .application.interpretation_profiles import (
@@ -317,6 +318,13 @@ def policy_for(
             ),
             (option(destination),),
         )
+
+    # This gate depends only on the immutable user projection. Do not repeat
+    # lexical scans at every handoff. Access, budget and sources remain live.
+    @cache
+    def disposition() -> Coverage | Resolution:
+        return coverage(question, language, quoted=quoted)
+
     standard, analysis, constraints = map(option, catalogue())
     return dialogue_policy(
         revision=REVISION,
@@ -325,7 +333,7 @@ def policy_for(
         standard=standard,
         analysis=analysis,
         constraints=constraints,
-        coverage=lambda *_: coverage(question, language, quoted=quoted),
+        coverage=lambda *_: disposition(),
     )
 
 

@@ -339,6 +339,26 @@ class Dialogue:
             answer = await asyncio.shield(record.result)
             if not self._current(record, self.access(turn), replay=replay):
                 return Answer("access_changed")
+            policy = record.composition.policy
+            if (
+                answer.text is not None
+                and turn.operation == "dialogue"
+                and policy
+                and policy.coverage is not None
+            ):
+                # The completed turn and later exchanges cannot justify their own replay.
+                prior = tuple(
+                    p
+                    for p in self._history.get(turn.scope, ())[: turn.position - 1]
+                    if p.position in record.access.allowed_positions
+                )
+                if answer.steps:
+                    changed = policy.prerequisite(turn, prior) is not None
+                else:
+                    # Re-evaluate the read-only disposition, never execute a new task.
+                    changed = policy.decide(turn, prior) != Resolution("native", answer.text)
+                if changed:
+                    return Answer("access_changed")
             return answer
 
         history = self._history.get(turn.scope, ())
@@ -524,6 +544,15 @@ class Dialogue:
             current = self.access(turn)
             if not self._current(record, current):
                 return "access_changed"
+            # After selection a new disposition can only veto this attempt.
+            # Do not publish a replacement native answer or silently change task.
+            policy = record.composition.policy
+            if (
+                decision is not None
+                and policy is not None
+                and policy.prerequisite(turn, history) is not None
+            ):
+                return "access_changed"
             return None
 
         mark("admission")
@@ -669,11 +698,13 @@ class Dialogue:
             > limits.context_tokens
         ):
             return replace(answer, reason="usage_invalid")
-        if result.outcome is not ModelInvocationOutcome.COMPLETED or not result.output_text:
-            return replace(answer, reason=result.outcome.value)
+        # A truncated answer can trigger another dispatch. Recheck even without
+        # output, after settlement so a lost prerequisite cannot erase spend.
         reason = blocked()
         if reason:
             return replace(answer, reason=reason)
+        if result.outcome is not ModelInvocationOutcome.COMPLETED or not result.output_text:
+            return replace(answer, reason=result.outcome.value)
         text = result.output_text
         valid = (
             (
