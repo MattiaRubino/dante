@@ -6517,7 +6517,7 @@
       "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Prove shared Home accounting under concurrent corrections, process loss and recovery from an earlier PostgreSQL copy with independent inventory evidence.  Prove one global scanner and takeover after rollback on three independent PostgreSQL pools. Prove a late invoice and its correction cannot establish native placement or notification authority. Exercise historical route recognition beyond the restored cut, stale dispatch, concurrent callback and polling processes, corrections, expiry during settlement and post-commit diagnostics. Require matching quota policy and original technical allocation evidence for recovery, even at identical balances. Require a time-bounded accountable decision on the current unresolved monetary head, including concurrent replay and a later independent correction. Verify process ceiling agreement, full signed-bigint turn capacity, overrun rejection and exact replay after correction. Verify scope agreement before using or extending an accounting chain and retain exposure for unrepresentable historical usage. Require the original reported cache reads, cache writes and reasoning counts, including unknown versus zero, before releasing a restored project. Bound physical statements for current and historical balances and detect a replacement across stream batches without reading message text.",
+      "purpose": "Prove shared Home accounting under concurrent corrections, process loss and recovery from an earlier PostgreSQL copy with independent inventory evidence.  Prove one global scanner and takeover after rollback on three independent PostgreSQL pools. Prove a late invoice and its correction cannot establish native placement or notification authority. Exercise historical route recognition beyond the restored cut, stale dispatch, concurrent callback and polling processes, corrections, expiry during settlement and post-commit diagnostics. Require matching quota policy and original technical allocation evidence for recovery, even at identical balances. Require a time-bounded accountable decision on the current unresolved monetary head, including concurrent replay and a later independent correction. Verify process ceiling agreement, full signed-bigint turn capacity, overrun rejection and exact replay after correction. Verify scope agreement before using or extending an accounting chain and retain exposure for unrepresentable historical usage. Require the original reported cache reads, cache writes and reasoning counts, including unknown versus zero, before releasing a restored project. Bound physical statements for current and historical balances and detect a replacement across stream batches without reading message text. Verify independently signed receipts across isolation, concurrent delivery, rollback on withdrawal and separately authorized inventory comparison and release.",
       "invariant": "Each attempted debit contributes once. Missing or divergent inventory keeps new paid work fenced across sessions without preventing a verified correction.",
       "status": "QUALIFIED"
     },
@@ -6599,6 +6599,14 @@
       "contract_id": "AI-DIAGNOSIS",
       "purpose": "Exercise logical work, attempts and read populations and deadline-based cohorts across stages, corrections and source health.",
       "invariant": "Retries and replay must not inflate due obligations. Incomplete inventories cannot establish rates, and a silent telemetry source never proves lack of work.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_accounting_evidence.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Verify signed Home accounting envelopes, delegated purposes, exact units, validity, correction lineage and revocation without database access.",
+      "invariant": "Only the current pinned issuer for the intended purpose and recovery generation can deliver a bounded, unambiguous monetary fact. Poll and callback preserve the source identity.",
       "status": "QUALIFIED"
     }
   ]

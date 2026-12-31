@@ -4,6 +4,7 @@ Only the accounting owner can submit a verified billing fact. No HTTP entry
 point, publication, fresh claim or dispatch authority is attached to a proof.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import Enum
@@ -21,6 +22,7 @@ from dante.modules.intelligence.home_gateway import recovery_reference
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Context,
 )
+from dante.platform.database.mappings.billing import ChatBudgetControlRow as Control
 from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
@@ -35,6 +37,20 @@ class Channel(Enum):
     POLL = "poll"
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class DeliveryWindow:
+    """Receiver cut, independent of the generation that incurred the expense."""
+
+    valid_from: datetime
+    generation: int
+    recovery: UUID | None
+    current: Callable[[], bool]
+    quarantine_only: bool
+
+    def permits(self, at: datetime) -> bool:
+        return self.valid_from <= at and self.current() is True
+
+
 @dataclass(frozen=True, slots=True)
 class VerifiedCharge:
     """Authenticated accounting fact. Never a dispatch or publication grant."""
@@ -44,6 +60,7 @@ class VerifiedCharge:
     profile: str
     proof: Proof
     valid_until: datetime
+    window: DeliveryWindow | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +171,8 @@ async def _commit_charge(
         started = await db.scalar(select(func.clock_timestamp()))
         if started is None or started >= fact.valid_until:
             raise ValueError("expired_delivery")
+        if fact.window is not None and not fact.window.permits(started):
+            raise ValueError("unverified_delivery")
         if decision and started < decision.deadline:
             raise ValueError("premature_exception")
         held, changed = await _apply(
@@ -163,10 +182,13 @@ async def _commit_charge(
             proof,
             expected_profile=fact.profile,
             decision=decision,
+            window=fact.window,
         )
         finished = await db.scalar(select(func.clock_timestamp()))
         if finished is None or not started <= finished < fact.valid_until:
             raise ValueError("expired_delivery")
+        if fact.window is not None and not fact.window.permits(finished):
+            raise ValueError("unverified_delivery")
     record(Signal.CHARGE_RECEIPT if changed else Signal.CHARGE_REPLAY)
     return held
 
@@ -196,6 +218,7 @@ async def _apply(
     *,
     expected_profile: str | None,
     decision: ExceptionDecision | None = None,
+    window: DeliveryWindow | None = None,
 ) -> tuple[int, bool]:
     if (
         proof.scope != str(account)
@@ -207,6 +230,18 @@ async def _apply(
     key = identity(proof.source, proof.ref)
     predecessor = identity(proof.source, proof.previous) if proof.previous else None
     await lock_budget(db)
+    if window is not None:
+        control = await db.get(Control, "HOME", populate_existing=True)
+        if (
+            control is None
+            or (window.quarantine_only and not control.isolated)
+            or (control.generation, control.recovery_ref)
+            != (
+                window.generation,
+                window.recovery,
+            )
+        ):
+            raise ValueError("stale_delivery")
     pair = (
         await db.execute(
             select(Turn, Context.self_person_ref)

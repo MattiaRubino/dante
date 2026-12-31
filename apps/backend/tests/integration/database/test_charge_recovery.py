@@ -7,7 +7,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from multiprocessing.connection import Connection
-from typing import override
+from typing import Any, override
 from uuid import UUID, uuid4, uuid7
 
 import psycopg
@@ -20,6 +20,7 @@ from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.chat import charge_recovery as recovery
 from dante.modules.chat import ledger
+from dante.modules.chat.accounting_evidence import AccountingAuthority, Grant, Purpose
 from dante.modules.chat.balance import compare
 from dante.modules.chat.billing import Channel, VerifiedCharge, receive_charge, reconcile
 from dante.modules.chat.contracts import ChatSend
@@ -186,6 +187,23 @@ async def test_quarantined_copy_cannot_forget_a_later_accounts_attempt(
                 )
             deadline = datetime.now(UTC) + timedelta(days=1)
             proof = recovery.Attestation(ticket, final.digest, deadline, True, True, True)
+            grant, (statement, partial) = await _signed(
+                Purpose.INVENTORY,
+                ticket,
+                None,
+                _coverage(final),
+                {**_coverage(final), "exhaustive": False},
+            )
+            verifier = AccountingAuthority(lambda: grant)
+            verified = await verifier.compare(factory, final, statement)
+            assert verified.pending == verified.missing == (debit.attempt,)
+            assert verified.balance == Balance(confirmed=6, exposed=profile.maximum)
+            with pytest.raises(recovery.RecoveryError, match="unverified_inventory"):
+                await verifier.compare(factory, final, statement, release=True)
+            with pytest.raises(recovery.RecoveryError, match="unproven_history"):
+                await verifier.compare(factory, final, partial)
+            with pytest.raises(recovery.RecoveryError, match="unproven_history"):
+                await verifier.compare(factory, backup, statement)
             async with factory.begin() as db:
                 for invalid in (
                     None,
@@ -591,6 +609,309 @@ async def test_unknown_historical_route_keeps_paid_project_closed_even_after_inv
             assert not await ledger.affordable(db, 0)
             assert await db.scalar(select(Attempt.attempt_ref)) == receipt.attempt
             assert await db.scalar(select(Turn.answer)) is None
+    finally:
+        await operator.dispose()
+
+
+def _accounting_issuer(
+    kid: UUID, messages: tuple[dict[str, Any], ...]
+) -> tuple[int, str, str, tuple[bytes, ...]]:
+    """Ephemeral test issuer. Its signing key never leaves the child process."""
+    from joserfc import jwt
+    from joserfc.jwk import ECKey
+
+    key = ECKey.generate_key()
+    public = key.as_dict(private=False)
+    x, y = public["x"], public["y"]
+    assert isinstance(x, str)
+    assert isinstance(y, str)
+    documents = tuple(
+        jwt.encode({"alg": "ES256", "kid": str(kid)}, message, key, algorithms=["ES256"]).encode()
+        for message in messages
+    )
+    return os.getpid(), x, y, documents
+
+
+async def _signed(
+    purpose: Purpose,
+    ticket: recovery.Quarantine | None,
+    account: UUID | None,
+    *records: dict[str, Any],
+) -> tuple[Grant, tuple[bytes, ...]]:
+    issuer, project, kid, source = uuid7(), uuid7(), uuid7(), uuid7()
+    now = datetime.now(UTC)
+    generation = ticket.generation if ticket else 0
+    ref = ticket.recovery if ticket else None
+    envelope = {
+        "schema_id": "home-accounting-v1",
+        "iss": str(issuer),
+        "aud": str(project),
+        "source": str(source),
+        "purpose": purpose.value,
+        "generation": generation,
+        "recovery": str(ref) if ref else None,
+        "iat": int(now.timestamp()) - 5,
+        "exp": int(now.timestamp()) + 3600,
+    }
+    messages = tuple({**envelope, **record} for record in records)
+    with ProcessPoolExecutor(
+        max_workers=1, mp_context=multiprocessing.get_context("spawn")
+    ) as workers:
+        pid, x, y, documents = await asyncio.wrap_future(
+            workers.submit(_accounting_issuer, kid, messages)
+        )
+    assert pid != os.getpid()
+    return Grant(
+        issuer,
+        project,
+        kid,
+        x,
+        y,
+        purpose,
+        source,
+        generation,
+        ref,
+        now - timedelta(minutes=1),
+        now + timedelta(hours=2),
+        account,
+    ), documents
+
+
+def _receipt_fields(account: UUID, invocation: UUID, profile: str, proof: Proof) -> dict[str, Any]:
+    return {
+        "account": str(account),
+        "invocation": str(invocation),
+        "profile": profile,
+        "attempt": str(proof.attempt),
+        "ref": proof.ref,
+        "kind": proof.kind.value,
+        "unit": "usd_nano",
+        "amount": proof.nano,
+        "previous": proof.previous,
+    }
+
+
+async def test_signed_late_callback_uses_only_the_current_quarantine(
+    scene: Scenario, caplog: pytest.LogCaptureFixture
+) -> None:
+    import logging
+
+    from sqlalchemy import func
+
+    from dante.modules.chat.billing import identity
+    from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
+    from dante.platform.database.mappings.watches import PrivateWatchRow, WatchPublicationRow
+
+    s = scene
+    account = s.fence.owner.account
+    invocation, receipt = _priced_attempt(s)
+    async with s.factory.begin() as db:
+        initial = await recovery.inventory(db)
+    (debit,) = initial.debits
+    assert debit.profile
+    caplog.set_level(logging.INFO, logger="dante.modules.chat.diagnostics")
+    charge = _receipt_fields(account, invocation, debit.profile, receipt)
+    grant, (callback, poll, correction, wrong) = await _signed(
+        Purpose.CALLBACK,
+        None,
+        account,
+        charge,
+        {**charge, "purpose": "poll"},
+        {
+            **charge,
+            "ref": "late-adjustment",
+            "kind": "increment",
+            "previous": receipt.ref,
+            "amount": 4,
+        },
+        {**charge, "invocation": str(uuid7())},
+    )
+    operator = create_async_engine(
+        s.db.sqlalchemy_url(s.db.cluster.admin_user, s.db.cluster.admin_password)
+    )
+    factory = async_sessionmaker(operator)
+    try:
+        async with factory.begin() as db:
+            ticket = await recovery.isolate(db, uuid7(), expected=0)
+        with pytest.raises(ValueError, match="stale_delivery"):
+            await receive_charge(
+                s.factory, AccountingAuthority(lambda: grant), Channel.CALLBACK, callback
+            )
+        current = replace(grant, receive_into=ticket)
+        authority = AccountingAuthority(lambda: current)
+        with pytest.raises(ValueError, match="unmatched_attempt"):
+            await receive_charge(s.factory, authority, Channel.CALLBACK, wrong)
+        with pytest.raises(ValueError, match="unverified_delivery"):
+            await receive_charge(s.factory, authority, Channel.CALLBACK, poll)
+        async with s.factory.begin() as db:
+            assert await recovery.inventory(db) == initial
+        polling = replace(current, purpose=Purpose.POLL)
+        outcomes = await asyncio.gather(
+            receive_charge(s.factory, authority, Channel.CALLBACK, callback),
+            receive_charge(s.factory, AccountingAuthority(lambda: polling), Channel.POLL, poll),
+        )
+        assert tuple(outcomes) == (3, 3)
+        assert await receive_charge(s.factory, authority, Channel.CALLBACK, correction) == 7
+        async with factory.begin() as db:
+            await recovery.isolate(db, uuid7(), expected=ticket.generation)
+        with pytest.raises(ValueError, match="stale_delivery"):
+            await receive_charge(s.factory, authority, Channel.CALLBACK, callback)
+        async with s.factory.begin() as db:
+            rows = (await db.scalars(select(Movement).order_by(Movement.ordinal))).all()
+            assert [(r.ordinal, r.previous, r.confirmed) for r in rows] == [(1, None, 3), (2, 1, 7)]
+            assert rows[0].identity == identity(str(grant.source), receipt.ref)
+            outcomes_seen = [
+                getattr(entry, "dante_fields", None)
+                for entry in caplog.records
+                if entry.msg == "chat.authority.receipt"
+            ]
+            assert outcomes_seen.count({"outcome": "charge_reconciled"}) == 2
+            assert outcomes_seen.count({"outcome": "charge_replayed"}) == 1
+            assert len(outcomes_seen) == 3
+            assert not await ledger.affordable(db, 0)
+            for table, expected in (
+                (Attempt, 1),
+                (Turn, 1),
+                (PrivateWatchRow, 0),
+                (WatchPublicationRow, 0),
+            ):
+                assert await db.scalar(select(func.count()).select_from(table)) == expected
+            turn = await db.get(Turn, s.origin.turn)
+            assert turn
+            assert turn.status == "unknown"
+            assert turn.answer is None
+    finally:
+        await operator.dispose()
+
+
+async def test_signed_exception_withdrawn_after_flush_cannot_leave_a_charge(
+    scene: Scenario,
+) -> None:
+    from sqlalchemy import event
+    from sqlalchemy.orm import Session
+
+    from dante.modules.chat.billing import decide_charge
+    from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
+
+    s = scene
+    invocation, receipt = _priced_attempt(s)
+    with s.admin() as conn:
+        conn.execute(
+            """UPDATE dante.chat_attempt SET created_at=now()-interval '3 days',
+                     finished_at=now()-interval '2 days' WHERE attempt_ref=%s""",
+            (receipt.attempt,),
+        )
+    async with s.factory.begin() as db:
+        opening = await recovery.inventory(db)
+    (debit,) = opening.debits
+    assert debit.profile
+    decision = _receipt_fields(debit.account, invocation, debit.profile, receipt)
+    decision.update(
+        responsible=str(uuid7()),
+        reason=str(uuid7()),
+        evidence=str(uuid7()),
+        head=None,
+        deadline=int(datetime.now(UTC).timestamp()) - 86400,
+    )
+    grant, (signed,) = await _signed(Purpose.EXCEPTION, None, debit.account, decision)
+    live: Grant | None = grant
+    authority = AccountingAuthority(lambda: live)
+
+    def withdraw(session: Session, _context: Any) -> None:
+        nonlocal live
+        if any(isinstance(o, Movement) for o in session.new):
+            live = None
+
+    event.listen(Session, "after_flush", withdraw)
+    try:
+        with pytest.raises(ValueError, match="unverified_delivery"):
+            await decide_charge(s.factory, authority, signed)
+    finally:
+        event.remove(Session, "after_flush", withdraw)
+    async with s.factory.begin() as db:
+        assert await recovery.inventory(db) == opening
+    fresh = AccountingAuthority(lambda: grant)
+    assert await decide_charge(s.factory, fresh, signed) == 3
+    assert await decide_charge(s.factory, fresh, signed) == 3
+    async with s.factory.begin() as db:
+        (movement,) = (await db.scalars(select(Movement))).all()
+        assert movement.amount == 3
+        assert movement.kind == "final"
+
+
+def _coverage(final: recovery.Inventory, *, release: bool = False) -> dict[str, Any]:
+    return {
+        "inventory": "home-charges:v4:usd_nano",
+        "digest": final.digest,
+        "exhaustive": True,
+        "prior_workers_fenced": True,
+        "release_approved": release,
+    }
+
+
+async def test_signed_release_must_remain_authorized_through_commit(scene: Scenario) -> None:
+    from sqlalchemy import event
+    from sqlalchemy.orm import Session
+
+    s = scene
+    invocation, receipt = _priced_attempt(s)
+    async with s.factory.begin() as db:
+        await reconcile(db, s.fence.owner.account, invocation, receipt)
+    operator = create_async_engine(
+        s.db.sqlalchemy_url(s.db.cluster.admin_user, s.db.cluster.admin_password)
+    )
+    factory = async_sessionmaker(operator)
+    try:
+        async with factory.begin() as db:
+            ticket = await recovery.isolate(db, uuid7(), expected=0)
+            cut = await recovery.inventory(db)
+        fields = _coverage(cut, release=True)
+        grant, (approval, review, unfenced, future) = await _signed(
+            Purpose.RELEASE,
+            ticket,
+            None,
+            fields,
+            _coverage(cut),
+            {**fields, "prior_workers_fenced": False},
+            {**fields, "iat": int(datetime.now(UTC).timestamp()) + 600},
+        )
+        live: Grant | None = grant
+        authority = AccountingAuthority(lambda: live)
+        for document, code in (
+            (review, "unverified_inventory"),
+            (unfenced, "unproven_history"),
+            (future, "unverified_inventory"),
+        ):
+            with pytest.raises(recovery.RecoveryError, match=code):
+                await authority.compare(factory, cut, document, release=True)
+
+        def withdraw(session: Session, _context: Any) -> None:
+            nonlocal live
+            if any(isinstance(row, Control) and not row.isolated for row in session.dirty):
+                live = None
+
+        event.listen(Session, "after_flush", withdraw)
+        try:
+            with pytest.raises(recovery.RecoveryError, match="unverified_inventory"):
+                await authority.compare(factory, cut, approval, release=True)
+        finally:
+            event.remove(Session, "after_flush", withdraw)
+        async with factory.begin() as db:
+            assert await db.scalar(select(Control.isolated))
+            assert await db.scalar(select(Control.verified)) is None
+        authorized = AccountingAuthority(lambda: grant)
+        report = await authorized.compare(factory, cut, approval, release=True)
+        assert report.aligned
+        assert report.balance == Balance(confirmed=3)
+        async with factory.begin() as db:
+            assert await db.scalar(select(Control.isolated)) is False
+            assert await db.scalar(select(Control.verified)) == cut.digest
+        with pytest.raises(recovery.RecoveryError, match="isolation_required"):
+            await authorized.compare(factory, cut, approval, release=True)
+        async with factory.begin() as db:
+            await recovery.isolate(db, uuid7(), expected=ticket.generation)
+        with pytest.raises(recovery.RecoveryError, match="unproven_history"):
+            await authorized.compare(factory, cut, approval, release=True)
     finally:
         await operator.dispose()
 
