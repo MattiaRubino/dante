@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Protocol
 
+from dante.modules.intelligence.contracts.bounded_json import decode
 from dante.modules.intelligence.contracts.model_access import (
     ProviderAcceptanceCertainty,
     ProviderAttemptOutcome,
@@ -100,8 +100,8 @@ class OpenAIResponsesWireRequest:
             raise ValueError("structured_output_name must be non-empty")
         if self.structured_output_schema_json is not None:
             try:
-                schema = json.loads(self.structured_output_schema_json)
-            except json.JSONDecodeError as exc:
+                schema = decode(self.structured_output_schema_json)
+            except ValueError as exc:
                 raise ValueError("structured_output_schema_json must contain valid JSON") from exc
             if not isinstance(schema, dict):
                 raise ValueError("structured_output_schema_json must contain a JSON object")
@@ -318,6 +318,29 @@ class OpenAIResponsesAdapter:
         completed_at: datetime,
     ) -> ProviderAttemptResult:
         usage = _usage_from_response(response)
+        if response.status is OpenAIResponseStatus.INCOMPLETE:
+            # Partial prose is diagnostic only. Even valid JSON from a truncated
+            # generation must never become a structured candidate.
+            text = response.output_text
+            return ProviderAttemptResult(
+                provider_attempt_id=request.provider_attempt_id,
+                model_invocation_id=request.model_invocation_id,
+                outcome=ProviderAttemptOutcome.INCOMPLETE,
+                acceptance=ProviderAcceptanceCertainty.ESTABLISHED,
+                usage=usage,
+                started_at=started_at,
+                completed_at=completed_at,
+                provider_request_id=response.request_id,
+                provider_response_id=response.response_id,
+                provider_status=response.status.value,
+                finish_reason="provider_incomplete",
+                output_text=text
+                if request.structured_output is None
+                and text
+                and text.strip()
+                and response.refusal_reason is None
+                else None,
+            )
         if response.refusal_reason is not None:
             if response.output_text is not None:
                 return self._invalid_response(
@@ -341,7 +364,7 @@ class OpenAIResponsesAdapter:
                 refusal_reason=response.refusal_reason,
             )
 
-        if response.output_text is None:
+        if response.output_text is None or not response.output_text.strip():
             return self._invalid_response(
                 request,
                 response,
@@ -353,8 +376,8 @@ class OpenAIResponsesAdapter:
 
         if request.structured_output is not None:
             try:
-                parsed = json.loads(response.output_text)
-            except json.JSONDecodeError:
+                parsed = decode(response.output_text)
+            except ValueError:
                 return self._invalid_response(
                     request,
                     response,
@@ -378,15 +401,11 @@ class OpenAIResponsesAdapter:
             output_text = response.output_text
             structured_output_json = None
 
-        outcome = (
-            ProviderAttemptOutcome.COMPLETED
-            if response.status is OpenAIResponseStatus.COMPLETED
-            else ProviderAttemptOutcome.INCOMPLETE
-        )
         return ProviderAttemptResult(
             provider_attempt_id=request.provider_attempt_id,
             model_invocation_id=request.model_invocation_id,
-            outcome=outcome,
+            outcome=ProviderAttemptOutcome.COMPLETED,
+            provider_status=response.status.value,
             acceptance=ProviderAcceptanceCertainty.ESTABLISHED,
             usage=usage,
             started_at=started_at,

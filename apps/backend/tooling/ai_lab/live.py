@@ -16,6 +16,8 @@ from dante.modules.intelligence.adapters.outbound.model.chat import (
     ChatResponse,
 )
 from dante.modules.intelligence.adapters.outbound.model.home import parse_response
+from dante.modules.intelligence.adapters.outbound.model.provider_http import complete_envelope
+from dante.modules.intelligence.contracts.bounded_json import decode
 from tooling.ai_lab.deep_cases import deep_scripts
 from tooling.ai_lab.dispatch_cases import groups
 from tooling.ai_lab.ledger import DurableBudget
@@ -226,14 +228,20 @@ class LiveResponses:
                     request_id=response.headers.get("x-request-id"),
                 )
                 response.raise_for_status()
-                result = parse_response(response.json(), self.model)
+                if not complete_envelope(response.status_code, response.headers):
+                    raise ValueError("incomplete response")
+                body = decode(response.content)
+                if not isinstance(body, dict):
+                    raise ValueError("invalid response")
+                result = parse_response(body, self.model)
                 if self.replay:
                     self.replay.generated = result.text
                 else:
                     self.history.append(result.text)
                 self.metrics["returned_model"] = self.model
                 return result
-        except (http.HTTPError, ValueError, TypeError, KeyError, IndexError) as err:
-            raise ConnectionError("provider outcome uncertain") from err
+        except http.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError:
+            pass
         finally:
             self.metrics["total_ms"] = round((monotonic() - t) * 1000, 2)
+        raise ConnectionError("provider outcome uncertain")

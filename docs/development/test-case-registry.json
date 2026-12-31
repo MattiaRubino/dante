@@ -2666,7 +2666,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_gemini_http_transport.py",
       "suite": "backend-unit",
       "contract_id": "AI-MODEL-TRANSPORT",
-      "purpose": "Verify stateless Gemini request serialization, response metadata, terminal states and provider error handling through the private HTTP port. Reject unregistered error codes and echoed headers and detach vendor decoding errors. Reject unqualified success envelopes before parsing a Gemini result.",
+      "purpose": "Verify stateless Gemini request serialization, response metadata, terminal states and provider error handling through the private HTTP port. Reject unregistered error codes and echoed headers and detach vendor decoding errors. Reject unqualified success envelopes before parsing a Gemini result. Reject ambiguous raw JSON and mixed outputs before text projection.",
       "invariant": "A unary request disables storage and tool use. Responses tolerate missing identifiers without exposing upstream error messages.",
       "status": "QUALIFIED"
     },
@@ -2675,7 +2675,7 @@
       "suite": "backend-unit",
       "contract_id": "P-OTHER",
       "candidate_behavior": "gemini interactions adapter py",
-      "purpose": "",
+      "purpose": "Reject ambiguous or unbounded structured output after provider acceptance.",
       "invariant": "",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
@@ -2694,7 +2694,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise route isolation, token limits, SDK serialization, mocked Responses, paired and twelve-turn dialogue history, independent batches and spending, synthetic Home context probes, a fixed discussion batch with manual review, an isolated translation of a mixed example and open-ended clarification screens with a single admitted attempt, durable recovery, GPU sampling, retrieval ties and vector counts with distractors, reference answers and ledger reconciliation. Measure stage losses and complete evidence groups on paired, permission-equivalent retrieval samples without exporting private references. Check weighted rank fusion within the authorized corpus, mandatory corrections and vector compatibility. Bound local execution by the effective deadline and share quarantine across clients. Check cancellation, memory loss, partial transport and fresh startup. Exercise isolated vector generation replacement and invalidate obsolete permissions, model spaces and source revisions before ranking. Pin the verified physical slot layout, shared parallel admission, cancellation and memory limits for the offline hardware lab.",
+      "purpose": "Exercise route isolation, token limits, SDK serialization, mocked Responses, paired and twelve-turn dialogue history, independent batches and spending, synthetic Home context probes, a fixed discussion batch with manual review, an isolated translation of a mixed example and open-ended clarification screens with a single admitted attempt, durable recovery, GPU sampling, retrieval ties and vector counts with distractors, reference answers and ledger reconciliation. Measure stage losses and complete evidence groups on paired, permission-equivalent retrieval samples without exporting private references. Check weighted rank fusion within the authorized corpus, mandatory corrections and vector compatibility. Bound local execution by the effective deadline and share quarantine across clients. Check cancellation, memory loss, partial transport and fresh startup. Exercise isolated vector generation replacement and invalidate obsolete permissions, model spaces and source revisions before ranking. Pin the verified physical slot layout, shared parallel admission, cancellation and memory limits for the offline hardware lab. Reject ambiguous raw JSON and mixed outputs before text projection.",
       "invariant": "Tests use no network or credentials. Dispatch requires authorization and a persisted reservation. No silent retry, stored prompt, lost reservation or duplicate settlement.",
       "status": "QUALIFIED"
     },
@@ -2749,7 +2749,7 @@
       "suite": "backend-unit",
       "contract_id": "P-OTHER",
       "candidate_behavior": "openai responses adapter py",
-      "purpose": "",
+      "purpose": "Reject ambiguous or unbounded structured output after provider acceptance.",
       "invariant": "",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
@@ -2758,7 +2758,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_openai_sdk_transport.py",
       "suite": "backend-unit",
       "contract_id": "AI-MODEL-TRANSPORT",
-      "purpose": "Exercise plain and structured serialization with the installed OpenAI SDK, refusal of hidden retries, and echoed failures under debug logging and an active span. Check success metadata before parsing plain and structured responses, including partial transfers.",
+      "purpose": "Exercise plain and structured serialization with the installed OpenAI SDK, refusal of hidden retries, and echoed failures under debug logging and an active span. Check success metadata before parsing plain and structured responses, including partial transfers. Reject ambiguous raw JSON and mixed outputs before text projection.",
       "invariant": "A unary attempt disables storage, streaming and tools. Errors retain only the classified outcome and bounded reference without propagating body, credentials, ambient trace or vendor exception.",
       "status": "QUALIFIED"
     },

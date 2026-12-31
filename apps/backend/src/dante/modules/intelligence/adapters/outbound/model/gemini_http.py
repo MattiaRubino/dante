@@ -14,6 +14,7 @@ from dante.modules.intelligence.adapters.outbound.model.gemini_interactions impo
     GeminiTransportError,
     GeminiTransportErrorKind,
 )
+from dante.modules.intelligence.contracts.bounded_json import decode
 
 from . import provider_http
 
@@ -117,17 +118,27 @@ def _model_output_text(payload: dict[str, object]) -> str | None:
         return None
     chunks: list[str] = []
     for step in steps:
+        if isinstance(step, dict) and step.get("type") == "thought":
+            continue
         if not isinstance(step, dict) or step.get("type") != "model_output":
-            continue
+            raise GeminiTransportError(
+                GeminiTransportErrorKind.INVALID_RESPONSE, code="unexpected_step"
+            )
         content = step.get("content")
-        if not isinstance(content, list):
-            continue
+        if not isinstance(content, list) or not content:
+            raise GeminiTransportError(
+                GeminiTransportErrorKind.INVALID_RESPONSE, code="invalid_content"
+            )
         for block in content:
-            if not isinstance(block, dict) or block.get("type") != "text":
-                continue
-            text = block.get("text")
-            if isinstance(text, str):
-                chunks.append(text)
+            if (
+                not isinstance(block, dict)
+                or block.get("type") != "text"
+                or not isinstance(block.get("text"), str)
+            ):
+                raise GeminiTransportError(
+                    GeminiTransportErrorKind.INVALID_RESPONSE, code="unexpected_part"
+                )
+            chunks.append(block["text"])
     if not chunks:
         return None
     return "".join(chunks)
@@ -218,7 +229,7 @@ def _parse_response(response: provider_http.HttpResponse) -> GeminiInteractionsW
             GeminiTransportErrorKind.CONNECTION, code="incomplete_transfer", request_id=request_id
         )
     try:
-        payload = response.json()
+        payload = decode(response.content)
     except ValueError:
         pass
     else:
@@ -259,7 +270,9 @@ def _parse_document(
         status=status,
         interaction_id=_optional_text(document.get("id"), field="invalid_interaction_id"),
         request_id=request_id,
-        output_text=_model_output_text(document),
+        output_text=_model_output_text(document)
+        if status is GeminiInteractionStatus.COMPLETED
+        else None,
         input_tokens=_optional_nonnegative_int(usage.get("total_input_tokens")),
         output_tokens=_optional_nonnegative_int(usage.get("total_output_tokens")),
         thought_tokens=_optional_nonnegative_int(usage.get("total_thought_tokens")),

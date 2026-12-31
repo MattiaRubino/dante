@@ -306,3 +306,119 @@ async def test_sdk_accepts_only_complete_unary_envelopes(
         assert len(seen) == 1
     finally:
         await transport.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("structured", [False, True])
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "duplicate",
+        "tool",
+        "mixed",
+        "role",
+        "partial",
+        "nonfinite",
+        "usage",
+        "wrong_model",
+        "incomplete_mixed",
+    ],
+)
+async def test_sdk_rejects_ambiguous_documents_before_projection(
+    defect: str, structured: bool
+) -> None:
+    calls = 0
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        raw = (
+            b'{"id":"resp_fake","status":"completed","object":"response","output":['
+            b'{"type":"message","role":"assistant","content":['
+            b'{"type":"output_text","text":"hidden-example"}]}]}'
+        )
+        if defect == "duplicate":
+            raw = raw.replace(b'"text":', rb'"text":"prior","t\u0065xt":')
+        elif defect == "tool":
+            raw = raw.replace(b'"output":[', b'"output":[{"type":"function_call"},')
+        elif defect == "mixed":
+            raw = raw.replace(b'"content":[', b'"content":[{"type":"audio"},')
+        elif defect == "role":
+            raw = raw.replace(b'"assistant"', b'"user"')
+        elif defect == "usage":
+            raw = raw.replace(
+                b'"id":', b'"usage":{"input_tokens":true,"output_tokens":2,"total_tokens":3},"id":'
+            )
+        elif defect == "wrong_model":
+            raw = raw.replace(b'"id":', b'"model":"unqualified","id":')
+        elif defect == "incomplete_mixed":
+            raw = raw.replace(b'"completed"', b'"incomplete"').replace(
+                b'"output":[', b'"output":[{"type":"function_call"},'
+            )
+        elif defect == "partial":
+            raw = raw.replace(b'"role":', b'"status":"incomplete","role":')
+        else:
+            raw = raw.replace(b'"id":', b'"metric":1e999,"id":')
+        return httpx2.Response(200, headers={"content-type": "application/json"}, content=raw)
+
+    client = AsyncOpenAI(
+        api_key="synthetic",
+        base_url=_BASE_URL,
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)),
+    )
+    transport = OpenAISDKResponsesTransport(client)
+    try:
+        with pytest.raises(OpenAITransportError) as failure:
+            await transport.create(_wire_request(structured=structured))
+        assert failure.value.kind is OpenAITransportErrorKind.INVALID_RESPONSE
+        assert failure.value.code == "invalid_response_document"
+        assert failure.value.__context__ is None
+        assert "hidden-example" not in repr(failure.value)
+        assert calls == 1
+    finally:
+        await transport.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outcome", ["refusal", "text", "incomplete"])
+async def test_sdk_validates_terminal_parts_and_keeps_metering(outcome: str) -> None:
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        part = (
+            {"type": "refusal", "refusal": "not available"}
+            if outcome == "refusal"
+            else {"type": "output_text", "text": "verified"}
+        )
+        status = "incomplete" if outcome == "incomplete" else "completed"
+        return httpx2.Response(
+            200,
+            headers={"x-request-id": "req_example"},
+            json={
+                "id": "resp_example",
+                "status": status,
+                "model": OPENAI_TERRA_MODEL,
+                "object": "response",
+                "output": [
+                    {"type": "reasoning", "summary": []},
+                    {"type": "message", "role": "assistant", "status": status, "content": [part]},
+                ],
+                "usage": {"input_tokens": 11, "output_tokens": 2, "total_tokens": 13},
+            },
+        )
+
+    client = AsyncOpenAI(
+        api_key="synthetic",
+        base_url=_BASE_URL,
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(respond)),
+    )
+    transport = OpenAISDKResponsesTransport(client)
+    try:
+        result = await transport.create(_wire_request())
+        assert result.status.value == ("incomplete" if outcome == "incomplete" else "completed")
+        assert result.refusal_reason == ("not available" if outcome == "refusal" else None)
+        assert result.output_text == (None if outcome == "refusal" else "verified")
+        assert result.total_tokens == 13
+        assert result.request_id == "req_example"
+    finally:
+        await transport.close()

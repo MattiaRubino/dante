@@ -17,6 +17,7 @@ from dante.modules.intelligence.adapters.outbound.model.chat import (
     Message,
 )
 from dante.modules.intelligence.application.sizing import distribution
+from dante.modules.intelligence.contracts.bounded_json import decode
 
 from .hardware import WEIGHTS, Server, active_slots, check_headroom, serve
 from .transports import LocalChat
@@ -86,11 +87,9 @@ def exact_code(text: str, expected: str, structured: bool) -> bool:
     if not structured:
         return text.strip() == expected
     try:
-        # Keep duplicate keys observable, including repeated identical values.
-        parsed: object = json.loads(text, object_pairs_hook=tuple)
-    except ValueError, RecursionError:
+        return decode(text) == {"code": expected}
+    except ValueError:
         return False
-    return parsed == (("code", expected),)
 
 
 async def run_one(client: LocalChat, index: int, long: bool) -> Trial:

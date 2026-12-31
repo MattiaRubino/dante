@@ -243,10 +243,21 @@ async def test_structured_output_is_json_object_checked_before_normalization() -
 
 
 @pytest.mark.asyncio
-async def test_invalid_structured_output_fails_closed_after_provider_acceptance() -> None:
+@pytest.mark.parametrize(
+    "body",
+    [
+        "not-json",
+        r'{"items":[{"x":1,"\u0078":2}]}',
+        '{"n":1e999}',
+        '{"n":NaN}',
+        '{"a":' + "[" * 70 + "0" + "]" * 70 + "}",
+        "{}{}",
+    ],
+)
+async def test_invalid_structured_output_fails_closed_after_provider_acceptance(body: str) -> None:
     structured = StructuredOutputContract(name="answer", schema_json='{"type":"object"}')
     request = _request(structured_output=structured)
-    transport = ScriptedOpenAITransport(response=_response(output_text="not-json"))
+    transport = ScriptedOpenAITransport(response=_response(output_text=body))
     result = await OpenAIResponsesAdapter(transport, clock=lambda: _NOW).invoke(request)
 
     assert result.outcome is ProviderAttemptOutcome.INVALID_RESPONSE
@@ -265,3 +276,22 @@ async def test_missing_usage_is_unknown_not_zero() -> None:
 
     assert result.usage.state is ProviderUsageState.UNKNOWN
     assert result.usage.total_tokens is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [None, '{"ok":', '{"ok":true}', "  "])
+async def test_incomplete_json_preserves_metering_but_never_supplies_an_object(
+    body: str | None,
+) -> None:
+    request = _request(
+        structured_output=StructuredOutputContract(name="answer", schema_json='{"type":"object"}')
+    )
+    transport = ScriptedOpenAITransport(
+        response=_response(status=OpenAIResponseStatus.INCOMPLETE, output_text=body)
+    )
+    result = await OpenAIResponsesAdapter(transport, clock=lambda: _NOW).invoke(request)
+    assert result.outcome is ProviderAttemptOutcome.INCOMPLETE
+    assert result.structured_output_json is result.output_text is None
+    assert result.provider_status == "incomplete"
+    assert result.usage.total_tokens == 14
+    assert result.provider_request_id == "req_test"

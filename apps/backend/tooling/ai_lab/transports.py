@@ -31,6 +31,7 @@ from dante.modules.intelligence.application.capacity import (
     Schedule,
     Slots,
 )
+from dante.modules.intelligence.contracts.bounded_json import decode
 from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
     ProviderUsageState,
@@ -172,7 +173,10 @@ class LocalChat:
             reply.raise_for_status()
             if not complete_envelope(reply.status_code, reply.headers):
                 raise IncompleteTransferError
-            body = reply.json()
+            try:
+                body = decode(reply.content)
+            except ValueError:
+                raise IncompleteTransferError from None
             if not isinstance(body, dict) or "error" in body:
                 raise IncompleteTransferError
             # Template and tokenization have their own terminal response.
@@ -220,7 +224,7 @@ class LocalChat:
                 "/tokenize",
                 {"content": template["prompt"], "add_special": True, "parse_special": True},
             )
-        )["tokens"]
+        ).get("tokens")
         if (
             not isinstance(tokens, list)
             or not tokens
@@ -238,25 +242,37 @@ class LocalChat:
                 "cache_prompt": False,
             },
         )
-        if data.get("model") != self.model:
-            raise ValueError("model mismatch")
-        (choice,) = data["choices"]
-        message = choice["message"]
+        choices = data.get("choices")
         if (
-            message.get("role") != "assistant"
-            or message.get("tool_calls")
-            or choice["finish_reason"] not in ("stop", "length")
+            data.get("model") != self.model
+            or not isinstance(choices, list)
+            or len(choices) != 1
+            or not isinstance(choices[0], dict)
         ):
-            raise ValueError("unexpected output")
+            raise IncompleteTransferError
+        choice = choices[0]
+        message = choice.get("message")
+        if (
+            not isinstance(message, dict)
+            or message.get("role") != "assistant"
+            or not isinstance(message.get("content"), str)
+            or message.get("tool_calls") not in (None, [])
+            or message.get("function_call") is not None
+            or message.get("refusal") is not None
+            or message.get("audio") is not None
+            or choice.get("finish_reason") not in ("stop", "length")
+        ):
+            raise IncompleteTransferError
         usage = verified_usage(data.get("usage"), self.context, request.max_tokens)
+        timings = data.get("timings")
         self.timings = {
             key: float(v)
-            for key, v in data.get("timings", {}).items()
+            for key, v in (timings if isinstance(timings, dict) else {}).items()
             if key in {"prompt_ms", "predicted_ms", "predicted_per_second"}
             and isinstance(v, (float, int))
         }
         return ChatResponse(
-            message["content"] if isinstance(message.get("content"), str) else "",
+            message["content"],
             choice["finish_reason"],
             usage,
         )

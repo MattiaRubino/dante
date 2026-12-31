@@ -154,8 +154,19 @@ async def test_native_adapter_preserves_exact_binding_and_detailed_usage() -> No
 
 
 @pytest.mark.asyncio
-async def test_invalid_structured_json_is_normalized_not_promoted() -> None:
-    transport = _ScriptedTransport(response=_response("Here is the JSON"))
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Here is the JSON",
+        r'{"items":[{"x":1,"\u0078":2}]}',
+        '{"n":1e999}',
+        '{"n":NaN}',
+        '{"a":' + "[" * 70 + "0" + "]" * 70 + "}",
+        "{}{}",
+    ],
+)
+async def test_invalid_structured_json_is_normalized_not_promoted(body: str) -> None:
+    transport = _ScriptedTransport(response=_response(body))
     result = await GeminiInteractionsAdapter(transport, clock=_clock).invoke(_request())
 
     assert result.outcome is ProviderAttemptOutcome.INVALID_RESPONSE
@@ -243,3 +254,20 @@ async def test_response_model_or_service_tier_mismatch_fails_closed() -> None:
     tier_result = await GeminiInteractionsAdapter(tier_transport, clock=_clock).invoke(_request())
     assert tier_result.outcome is ProviderAttemptOutcome.INVALID_RESPONSE
     assert tier_result.error_code == "provider_service_tier_mismatch"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("structured", [False, True])
+async def test_unexpected_tool_usage_prevents_publication_but_keeps_metering(
+    structured: bool,
+) -> None:
+    from dataclasses import replace
+
+    response = replace(_response(), tool_use_tokens=2)
+    result = await GeminiInteractionsAdapter(
+        _ScriptedTransport(response=response), clock=_clock
+    ).invoke(_request(structured=structured))
+    assert result.outcome is ProviderAttemptOutcome.INVALID_RESPONSE
+    assert result.output_text is result.structured_output_json is None
+    assert result.usage.tool_use_tokens == 2
+    assert result.provider_response_id == "interaction-1"

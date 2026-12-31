@@ -273,3 +273,36 @@ async def test_incomplete_envelope_precedes_parsing(status: int, headers: dict[s
     assert failure.value.kind is GeminiTransportErrorKind.CONNECTION
     assert failure.value.code == "incomplete_transfer"
     assert len(client.calls) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("structured", [False, True])
+@pytest.mark.parametrize("defect", ["duplicate", "tool", "mixed", "nonfinite", "empty_part"])
+async def test_http_rejects_ambiguous_documents_before_projection(
+    defect: str, structured: bool
+) -> None:
+    raw = (
+        b'{"status":"completed","steps":[{"type":"model_output","content":['
+        b'{"type":"text","text":"hidden-example"}]}]}'
+    )
+    if defect == "duplicate":
+        raw = raw.replace(b'"text":', rb'"text":"prior","t\u0065xt":')
+    elif defect == "tool":
+        raw = raw.replace(b'"steps":[', b'"steps":[{"type":"function_call"},')
+    elif defect == "mixed":
+        raw = raw.replace(b'"content":[', b'"content":[{"type":"audio"},')
+    elif defect == "empty_part":
+        raw = raw.replace(b'"content":[', b'"content":[{"type":"text"},')
+    else:
+        raw = raw.replace(b'"status":', b'"metric":NaN,"status":')
+    response = _Response(200, {})
+    response.content = raw
+    client = _Client(response)
+    with pytest.raises(GeminiTransportError) as failure:
+        await GeminiInteractionsHttpTransport("synthetic", client=client).create(
+            _request(structured=structured)
+        )
+    assert failure.value.kind is GeminiTransportErrorKind.INVALID_RESPONSE
+    assert failure.value.__context__ is None
+    assert "hidden-example" not in repr(failure.value)
+    assert len(client.calls) == 1

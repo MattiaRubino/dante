@@ -6,13 +6,13 @@ or publication authority.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Protocol
 
+from dante.modules.intelligence.contracts.bounded_json import decode
 from dante.modules.intelligence.contracts.model_access import (
     ProviderAcceptanceCertainty,
     ProviderAttemptOutcome,
@@ -234,7 +234,7 @@ class GeminiInteractionsAdapter:
         timeout_seconds = (request.deadline - started_at).total_seconds()
         structured_schema: dict[str, object] | None = None
         if request.structured_output is not None:
-            loaded = json.loads(request.structured_output.schema_json)
+            loaded = decode(request.structured_output.schema_json)
             if not isinstance(loaded, dict):
                 return self._preflight_invalid_request(
                     request,
@@ -449,7 +449,11 @@ class GeminiInteractionsAdapter:
                 finish_reason=finish_reason,
                 error_code=response.error_code,
             )
-        if response.output_text is None:
+        if response.tool_use_tokens:
+            return self._invalid_response(
+                request, response, usage, started_at, completed_at, code="unexpected_tool_usage"
+            )
+        if response.output_text is None or not response.output_text.strip():
             return self._invalid_response(
                 request,
                 response,
@@ -461,8 +465,8 @@ class GeminiInteractionsAdapter:
 
         if request.structured_output is not None:
             try:
-                json.loads(response.output_text)
-            except json.JSONDecodeError:
+                decode(response.output_text)
+            except ValueError:
                 return self._invalid_response(
                     request,
                     response,

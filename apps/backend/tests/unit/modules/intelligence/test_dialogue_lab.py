@@ -344,7 +344,7 @@ def test_interrupted_batch_holds_spend_and_deduplicates_late_usage(tmp_path: Pat
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("outcome", ["completed", "timeout", "429", "tiny"])
+@pytest.mark.parametrize("outcome", ["completed", "timeout", "429", "tiny", "duplicate", "partial"])
 async def test_live_boundary_with_mock_transport(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
 ) -> None:
@@ -367,6 +367,31 @@ async def test_live_boundary_with_mock_transport(
         assert data["input"][-1]["content"] == CASES[calls - 1][1]
         if outcome == "timeout":
             raise httpx2.ReadTimeout("interrupted")
+        if outcome in {"duplicate", "partial"}:
+            body = json.dumps(
+                {
+                    "status": "completed",
+                    "model": "gpt-6-luna",
+                    "service_tier": "default",
+                    "usage": {
+                        "input_tokens": 100,
+                        "output_tokens": 30,
+                        "total_tokens": 130,
+                        "input_tokens_details": {"cached_tokens": 0},
+                        "output_tokens_details": {"reasoning_tokens": 17},
+                    },
+                    "output": [
+                        {
+                            "type": "message",
+                            "role": "assistant",
+                            "content": [{"type": "output_text", "text": CASES[calls - 1][2]}],
+                        }
+                    ],
+                }
+            ).encode()
+            if outcome == "duplicate":
+                body = body.replace(b'"status":', b'"status":"incomplete","status":')
+            return httpx2.Response(206 if outcome == "partial" else 200, content=body)
         if outcome == "429":
             return httpx2.Response(429)
         return httpx2.Response(
@@ -936,7 +961,21 @@ def test_embedding_batch_rejects_mismatched_metadata_or_invalid_vectors() -> Non
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("fault", ["cancel", "oom", "partial", "clock", "late", "missing"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "cancel",
+        "oom",
+        "partial",
+        "clock",
+        "late",
+        "missing",
+        "duplicate",
+        "refusal",
+        "function_call",
+        "bad_choices",
+    ],
+)
 async def test_resident_loss_or_expiry_never_dispatches_a_replacement(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
 ) -> None:
@@ -979,6 +1018,18 @@ async def test_resident_loss_or_expiry_never_dispatches_a_replacement(
             await asyncio.Event().wait()
         if fault == "late":
             Clock.at = until
+        if fault in {"duplicate", "refusal", "function_call", "bad_choices"}:
+            raw = (
+                b'{"model":"private","choices":[{"message":{"role":"assistant","content":"hidden"},'
+                b'"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1,"total_tokens":4}}'
+            )
+            if fault == "duplicate":
+                raw = raw.replace(b'"content":', b'"content":"other","content":')
+            elif fault == "bad_choices":
+                raw = raw.replace(b'"choices":', b'"invalid":')
+            else:
+                raw = raw.replace(b'"content":', b'"' + fault.encode() + b'":"rejected","content":')
+            return httpx2.Response(200, content=raw)
         return httpx2.Response(
             206 if fault == "partial" else 200,
             json={
@@ -1023,7 +1074,15 @@ async def test_resident_loss_or_expiry_never_dispatches_a_replacement(
         else:
             with pytest.raises(ConnectionError):
                 await local.exchange(client, req)
-        if fault in {"oom", "cancel", "partial"}:
+        if fault in {
+            "oom",
+            "cancel",
+            "partial",
+            "duplicate",
+            "refusal",
+            "function_call",
+            "bad_choices",
+        }:
             assert not local.runtime.ready
             with pytest.raises(ChatPreflightError, match="unavailable"):
                 await local.exchange(client, req)
