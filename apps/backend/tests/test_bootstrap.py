@@ -563,3 +563,30 @@ def test_copy_cleanup_receives_configured_receipt_keys_before_serving(
         assert states == ["started"]
     assert states == ["started", "stopped"]
     assert runtime.disposed
+
+
+def test_failed_auth_bootstrap_cannot_start_background_consumers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections.abc import AsyncIterator
+    from contextlib import asynccontextmanager
+
+    database, _, _ = _install_fake_runtimes(monkeypatch, ready=True)
+    starts = []
+
+    @asynccontextmanager
+    async def background(*args: object, **kwargs: object) -> AsyncIterator[None]:
+        starts.append(True)
+        yield
+
+    async def unavailable(**kwargs: object) -> None:
+        raise RuntimeError("auth_unavailable")
+
+    monkeypatch.setattr(_lifespan_module, "recovery_worker", background)
+    for service in ("cleanup", "presentation_retention", "period_work"):
+        monkeypatch.setattr(getattr(_lifespan_module, service), "running", background)
+    monkeypatch.setattr(_lifespan_module, "create_auth_runtime", unavailable)
+    with pytest.raises(RuntimeError, match="auth_unavailable"), TestClient(create_app(_settings())):
+        pytest.fail("invalid startup reached HTTP admission")
+    assert database.disposed
+    assert starts == []

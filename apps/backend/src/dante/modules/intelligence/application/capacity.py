@@ -24,7 +24,15 @@ class Process:
     def peak(self, *, updating: bool) -> int:
         replicas = count(self.replicas)
         extra = count(self.extra_during_update)
-        if not self.role or any(not count(size) for size, _ in self.engines):
+        if (
+            type(updating) is not bool
+            or not self.role
+            or not isinstance(self.engines, tuple)
+            or any(
+                not isinstance(engine, tuple) or len(engine) != 2 or not count(engine[0])
+                for engine in self.engines
+            )
+        ):
             raise ValueError("unbounded_process")
         return (replicas + (extra if updating else 0)) * sum(
             size + count(overflow) for size, overflow in self.engines

@@ -23,6 +23,15 @@ _RUNTIME_IDENTITY = "dante_runtime"
 _TRUSTED_SEARCH_PATH = "pg_catalog,dante,pg_temp"
 
 
+def runtime_identity(session_user: str, current_user: str, search_path: str) -> bool:
+    """Compare the effective identity and namespace on the sampled connection."""
+    return (
+        session_user == _RUNTIME_IDENTITY
+        and current_user == _RUNTIME_IDENTITY
+        and search_path.replace(" ", "") == _TRUSTED_SEARCH_PATH
+    )
+
+
 async def writable_primary(session: AsyncSession) -> bool:
     """Check the very transaction used to resolve an uncertain commit."""
     return (
@@ -53,6 +62,7 @@ class DatabaseRuntime:
     readiness_timeout_seconds: float
     telemetry: DatabaseTelemetry | None = None
     detach_telemetry: Callable[[], None] | None = None
+    pool_limits: tuple[int, int] | None = None
 
     async def is_ready(self) -> bool:
         """Check reachability plus the fail-closed runtime DB identity contract."""
@@ -68,12 +78,7 @@ class DatabaseRuntime:
                             )
                         )
                     ).one()
-                    normalized_search_path = str(row[2]).replace(" ", "")
-                    ready = bool(
-                        row[0] == _RUNTIME_IDENTITY
-                        and row[1] == _RUNTIME_IDENTITY
-                        and normalized_search_path == _TRUSTED_SEARCH_PATH
-                    )
+                    ready = runtime_identity(row[0], row[1], row[2])
                     return ready
         except OSError, SQLAlchemyError, TimeoutError:
             return False
@@ -132,4 +137,5 @@ def create_database_runtime(
         readiness_timeout_seconds=settings.readiness_timeout_seconds,
         telemetry=telemetry,
         detach_telemetry=detach_telemetry,
+        pool_limits=(settings.pool_size, settings.max_overflow),
     )

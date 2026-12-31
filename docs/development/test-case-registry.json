@@ -921,9 +921,9 @@
       "path": "apps/backend/tests/integration/database/test_runtime.py",
       "suite": "postgresql",
       "contract_id": "P-DATABASE",
-      "candidate_behavior": "runtime py",
-      "purpose": "",
-      "invariant": "",
+      "candidate_behavior": "process database connectivity and startup admission",
+      "purpose": "Exercise real login, schema compatibility across upgrade, cluster ceilings, identity and format changes, checkout deadlines and saturation of a separate background engine during a private watch stop.",
+      "invariant": "A deployment that cannot prove pool capacity fails before consumption. Saturating its background pool cannot exhaust the foreground engine.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
     },
@@ -2181,7 +2181,7 @@
       "suite": "backend-contract-or-unit",
       "contract_id": "P-OTHER",
       "candidate_behavior": "application bootstrap and HTTP lifecycle",
-      "purpose": "Verify memory receipt key rotation reaches session factories before automatic copy cleanup starts and that cleanup stops before disposal. Exercise startup, health, production schema exposure and public HTTP behavior through the FastAPI application.",
+      "purpose": "Reject background startup on a failed authentication bootstrap. Verify memory receipt key rotation reaches session factories before automatic copy cleanup starts and that cleanup stops before disposal. Exercise startup, health, production schema exposure and public HTTP behavior through the FastAPI application.",
       "invariant": "Startup prepares included routes and collects temporary cycles before the first request without building OpenAPI. Readiness still reflects the database runtime.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
@@ -6228,6 +6228,14 @@
       "status": "QUALIFIED"
     },
     {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_process_inventory.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Exercise versioned process budgets, overlapping revisions, engine ceilings, pending work and result pairs, reserved connections, credential isolation and host resource limits.",
+      "invariant": "Neither steady state nor a rollout can spend privileged headroom or leave a pending format without an eligible reader.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
@@ -6495,7 +6503,7 @@
       "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise independent protection heads, pending revocations, retention gaps, loss of subscription, clock drift and bounded restart of private watch workers on disposable PostgreSQL. Fence frozen or regressing clocks through the direct and wrapped worker, preserve retained permits and verify that independent ready work requires no additional SQL round trips as the blocked prefix grows. Recompute useful starts on recovery, enforce native phase budgets and distinguish draining from interrupted execution. Measure age, minimum slack and service work on the same recovery sample without counting retained executions as new service. Withdraw individual opening proofs, ramp admission against live occupancy, measure resource pressure and bound transient reader probes against the original clock.",
+      "purpose": "Exercise independent protection heads, pending revocations, retention gaps, loss of subscription, clock drift and bounded restart of private watch workers on disposable PostgreSQL. Fence frozen or regressing clocks through the direct and wrapped worker, preserve retained permits and verify that independent ready work requires no additional SQL round trips as the blocked prefix grows. Recompute useful starts on recovery, enforce native phase budgets and distinguish draining from interrupted execution. Measure age, minimum slack and service work on the same recovery sample without counting retained executions as new service. Withdraw individual opening proofs, ramp admission against live occupancy, measure resource pressure and bound transient reader probes against the original clock. A shorter operator drain cannot renew a work lease or release an interrupted observation without evidence. Apply a local concurrency cap to simultaneous owners before physical reservation and verify the queue bound, two publications and slot release.",
       "invariant": "A healthy database never substitutes for the current host grant. Only an unchanged covered scope can resume. Expired work stays silent and an ordinary backlog cannot consume the control lane.",
       "status": "QUALIFIED"
     },

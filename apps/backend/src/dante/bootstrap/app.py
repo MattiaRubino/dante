@@ -10,6 +10,7 @@ from dante.auth.dependencies import AuthRequestBodyLimitMiddleware, BrowserAuthS
 from dante.auth.m5_api import router as auth_m5_router
 from dante.auth.m5_passkey_api import router as auth_m5_passkey_router
 from dante.auth.m5_provider_api import router as auth_m5_provider_router
+from dante.bootstrap.capacity import Deployment
 from dante.bootstrap.lifespan import lifespan
 from dante.modules.chat.api import router as chat_router
 from dante.modules.memory.api import router as memory_router
@@ -88,9 +89,16 @@ from dante.platform.observability.middleware import ObservabilityMiddleware
 from dante.platform.observability.runtime import create_observability_runtime
 
 
-def create_app(settings: Settings | None = None, *, watches: WatchRuntime | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    watches: WatchRuntime | None = None,
+    deployment: Deployment | None = None,
+) -> FastAPI:
     """Create a fully validated DANTE backend application instance."""
     effective_settings = settings if settings is not None else Settings()
+    if deployment is not None:
+        deployment.bind(effective_settings, reader=watches is not None)
     expose_openapi = effective_settings.env is not Environment.PROD
     observability_runtime = create_observability_runtime(
         settings=effective_settings.observability,
@@ -109,6 +117,7 @@ def create_app(settings: Settings | None = None, *, watches: WatchRuntime | None
         lifespan=lifespan,
     )
     app.state.settings = effective_settings
+    app.state.deployment = deployment
     app.state.watch_authority = watches if expose_openapi else None
     app.state.observability_runtime = observability_runtime
 

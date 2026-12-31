@@ -35,6 +35,42 @@ class _Refresh:
 _LEASE = timedelta(seconds=45)
 
 
+@dataclass(frozen=True, slots=True)
+class ReaderLimits:
+    in_flight: int
+    waiting: int
+    timeout: timedelta
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.in_flight) is not int
+            or self.in_flight < 1
+            or type(self.waiting) is not int
+            or self.waiting < 0
+            or self.timeout <= timedelta()
+        ):
+            raise WorkError("invalid_reader_limits")
+
+
+@dataclass(slots=True)
+class _Batch:
+    slots: asyncio.Semaphore | None
+    lease: timedelta
+    admitted: asyncio.Event = field(default_factory=asyncio.Event)
+
+    @asynccontextmanager
+    async def turn(self, until: float) -> AsyncIterator[None]:
+        if self.slots is None:
+            yield
+            return
+        async with asyncio.timeout_at(until):
+            await self.slots.acquire()
+        try:
+            yield
+        finally:
+            self.slots.release()
+
+
 @dataclass(slots=True)
 class _Probes:
     """One bounded sequence per reader, reset only after a healthy work cycle."""
@@ -165,6 +201,7 @@ class WatchRuntime:
         fence: Fence,
         started: asyncio.Event,
         stopping: asyncio.Event,
+        batch: _Batch,
     ) -> None:
         verifier = Calendar(factory, self)
         boundary = self.execution_boundary
@@ -178,19 +215,38 @@ class WatchRuntime:
                 # check or replay an observation whose outcome is unknown.
                 if probes.until is not None and clock() >= probes.until:
                     return
-                async with asyncio.timeout_at(probes.until or clock() + _LEASE.total_seconds()):
+                cutoff = clock() + batch.lease.total_seconds()
+                if probes.until is not None:
+                    cutoff = min(cutoff, probes.until)
+                async with asyncio.timeout_at(cutoff), batch.turn(cutoff):
                     worker = await Worker.start(factory, self, fence)
                 if stopping.is_set() or (probes.until is not None and clock() >= probes.until):
                     return
-                if self.execution_boundary and self.execution_boundary.timing.required >= _LEASE:
+                if (
+                    self.execution_boundary
+                    and self.execution_boundary.timing.required >= batch.lease
+                ):
                     raise WorkError("incompatible_capacity")
                 self._ready.add(fence)
                 started.set()
+                await batch.admitted.wait()
                 while not stopping.is_set() and self.current(fence.owner, fence.epoch) == fence:
                     try:
-                        result = await worker.run_once(
-                            _LEASE, verifier, bus=self.publications, stopping=stopping
-                        )
+                        cutoff = clock() + batch.lease.total_seconds()
+                        async with batch.turn(cutoff):
+                            if stopping.is_set():
+                                return
+                            remaining = cutoff - clock()
+                            if remaining <= 0:
+                                raise TimeoutError
+                            lease = (
+                                timedelta(seconds=remaining)
+                                if batch.slots is not None
+                                else batch.lease
+                            )
+                            result = await worker.run_once(
+                                lease, verifier, bus=self.publications, stopping=stopping
+                            )
                     except WorkError as exc:
                         if str(exc) not in {"lost_claim", "expired_claim", "unavailable"}:
                             raise
@@ -211,32 +267,56 @@ class WatchRuntime:
             await _pause(stopping, delay)
 
     @asynccontextmanager
-    async def running(self, factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[None]:
+    async def running(
+        self,
+        factory: async_sessionmaker[AsyncSession],
+        *,
+        drain: timedelta = _LEASE,
+        limits: ReaderLimits | None = None,
+    ) -> AsyncIterator[None]:
+        if drain <= timedelta():
+            raise WorkError("invalid_drain")
         if self._stop is not None:
             raise WorkError("already_running")
+        active = [f for f in dict.fromkeys(self.grants) if self.current(f.owner, f.epoch) == f]
+        if limits and len(active) > limits.in_flight + limits.waiting:
+            raise WorkError("reader_queue_full")
+        batch = _Batch(
+            asyncio.Semaphore(limits.in_flight) if limits else None,
+            min(_LEASE, limits.timeout) if limits else _LEASE,
+        )
         self._stop = stopping = asyncio.Event()
         tasks = []
+        starts = []
         try:
-            for fence in set(self.grants):
-                if self.current(fence.owner, fence.epoch) != fence:
-                    continue
+            for fence in active:
                 started = asyncio.Event()
-                task = asyncio.create_task(self._run(factory, fence, started, stopping))
+                task = asyncio.create_task(self._run(factory, fence, started, stopping, batch))
                 tasks.append(task)
 
                 def notify(_: asyncio.Task[None], event: asyncio.Event = started) -> None:
                     event.set()
 
                 task.add_done_callback(notify)
-                await started.wait()
+                if limits is None:
+                    batch.admitted.set()
+                    await started.wait()
+                else:
+                    starts.append(started)
+            if starts:
+                # A fast reader cannot occupy a local slot while its peers
+                # are still verifying receipts. No DB lock crosses this barrier.
+                await asyncio.gather(*(event.wait() for event in starts))
+                batch.admitted.set()
             yield
         finally:
             # Disable admission immediately. Checks already running may finish
             # within the original lease. An interrupted read retains its slot.
             stopping.set()
+            batch.admitted.set()
             try:
                 if tasks:
-                    await asyncio.wait(tasks, timeout=_LEASE.total_seconds())
+                    await asyncio.wait(tasks, timeout=min(_LEASE, drain).total_seconds())
             finally:
                 for task in tasks:
                     if not task.done():

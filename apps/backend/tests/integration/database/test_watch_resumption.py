@@ -774,10 +774,12 @@ async def test_reader_refuses_incompatible_timing_and_can_restart_when_requalifi
     assert await opened.worker.run_once(2 * MIN, host) == "PUBLISHED"
 
 
+@pytest.mark.parametrize("shorter_drain", [False, True])
 async def test_interrupted_shutdown_keeps_physical_occupancy_until_confirmation(
-    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, shorter_drain: bool
 ) -> None:
     import asyncio
+    from contextlib import AbstractAsyncContextManager
 
     from dante.modules.watches import runtime
 
@@ -801,10 +803,18 @@ async def test_interrupted_shutdown_keeps_physical_occupancy_until_confirmation(
             raise AssertionError("no response was supplied")
 
     monkeypatch.setattr(runtime, "Calendar", lambda *_: Paused())
-    monkeypatch.setattr(runtime, "_LEASE", timedelta(seconds=1))
-    async with asyncio.timeout(6):
-        async with report.running():
-            await entered.wait()
+    running: AbstractAsyncContextManager[object]
+    if shorter_drain:
+        assert isinstance(report.worker.authority, Policy)
+        reader = runtime.WatchRuntime(
+            report.worker.authority, (s.fence,), execution_boundary=host.boundary
+        )
+        running = reader.running(s.factory, drain=timedelta(milliseconds=40))
+    else:
+        monkeypatch.setattr(runtime, "_LEASE", timedelta(seconds=1))
+        running = report.running()
+    async with asyncio.timeout(6), running:
+        await entered.wait()
     assert interrupted.is_set()
     (token,) = received
     assert token.permit
@@ -1021,3 +1031,86 @@ async def test_booked_recovery_never_transfers_demand_or_reprices_an_active_mand
         await create()
     s.at += MIN
     await create()
+
+
+@pytest.mark.parametrize("parallel", [1, 2])
+async def test_local_reader_budget_limits_two_owners_without_occupying_a_waiting_slot(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, parallel: int
+) -> None:
+    import asyncio
+
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.watches import runtime
+
+    a = scene
+    async with owner_scene(a.db, monkeypatch) as b:
+        host = provision(a, slots=2)
+        for user in (a, b):
+            await user.submit(await user.envelope())
+        a.at = b.at = BASE + 15 * MIN
+        sources = {user.fence.owner: user for user in (a, b)}
+        entered = asyncio.Event()
+        leave = asyncio.Event()
+        both = asyncio.Event()
+        seen: set[Owner] = set()
+        active = peak = 0
+
+        class PolicyPair:
+            def current(self, owner: Owner, epoch: int) -> Fence | None:
+                return sources[owner].current(owner, epoch)
+
+            def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+                return host.profile(fence, watch)
+
+        class Reader:
+            async def observe(self, claim: Claim) -> Observation:
+                nonlocal active, peak
+                active += 1
+                peak = max(peak, active)
+                seen.add(claim.fence.owner)
+                if active == parallel:
+                    entered.set()
+                if len(seen) == 2:
+                    both.set()
+                try:
+                    assert claim.until <= a.at + timedelta(seconds=10)
+                    await leave.wait()
+                    return sources[claim.fence.owner].window()
+                finally:
+                    active -= 1
+
+            async def verify(
+                self, db: AsyncSession, claim: Claim, observation: Observation
+            ) -> bool:
+                return await sources[claim.fence.owner].verify(db, claim, observation)
+
+        monkeypatch.setattr(runtime, "Calendar", lambda *_: Reader())
+        service = runtime.WatchRuntime(
+            PolicyPair(), (a.fence, b.fence, a.fence), execution_boundary=host.boundary
+        )
+        with pytest.raises(WorkError, match="reader_queue_full"):
+            async with service.running(a.factory, limits=runtime.ReaderLimits(1, 0, MIN)):
+                pytest.fail("unbounded waiting cohort")
+        async with a.factory.begin() as db:
+            assert (await db.scalars(select(WatchCheckRow.generation))).all() == [0, 0]
+        limits = runtime.ReaderLimits(parallel, 2 - parallel, timedelta(seconds=10))
+        async with (
+            asyncio.timeout(8),
+            service.running(a.factory, limits=limits, drain=timedelta(seconds=2)),
+        ):
+            try:
+                await entered.wait()
+                assert all(service.profile(user.fence, None).ready for user in (a, b))
+                async with a.factory.begin() as db:
+                    assert (
+                        len((await db.scalars(select(ExecutionSlotRow.permit))).all()) == parallel
+                    )
+            finally:
+                leave.set()
+            await both.wait()
+        assert peak == parallel
+        assert seen == set(sources)
+        async with a.factory.begin() as db:
+            assert await db.scalar(select(ExecutionSlotRow.permit)) is None
+            assert len((await db.scalars(select(WatchPublicationRow.card_ref))).all()) == 2
