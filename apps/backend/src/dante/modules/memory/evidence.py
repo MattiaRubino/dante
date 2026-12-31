@@ -22,6 +22,9 @@ from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.dispatch import Task
 from dante.modules.intelligence.application.interpretation_profiles import Profile
 from dante.modules.intelligence.home_gateway import interpretation_origins
+from dante.platform.database.mappings.application_context import (
+    AccountApplicationContextRow as Owner,
+)
 from dante.platform.database.mappings.chat import (
     ActivityPreferenceRow as Rule,
 )
@@ -232,6 +235,15 @@ class Checkpoint:
     status: Literal["PREPARED", "COMMITTED"]
     manifest: str
 
+    def matches(self, owner: Owner) -> bool:
+        return (
+            self.status == "COMMITTED"
+            and type(self.generation) is int
+            and self.generation == owner.memory_generation
+            and self.revision == owner.memory_revision
+            and (self.account, self.person) == (owner.account_ref, owner.self_person_ref)
+        )
+
 
 async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
     """Fingerprint a consistent cut for independent custody before any restore.
@@ -239,17 +251,16 @@ async def manifest(db: AsyncSession, ctx: DanteContext) -> str:
     A generation alone cannot distinguish a partial import mixing old fields or
     support links with a current account header. Never include conversation text.
     """
-    return await _manifest(db, ctx, mode="snapshot")
+    return await _manifest(db, await locked(db, ctx), mode="snapshot")
 
 
 async def _manifest(
-    db: AsyncSession, ctx: DanteContext, *, mode: Literal["snapshot", "rebuild", "recheck"]
+    db: AsyncSession, owner: Owner, *, mode: Literal["snapshot", "rebuild", "recheck"]
 ) -> str:
     # Parent links are bound by the exact manifest already checked at
     # rebuild. Receipt readers depend on the *current* session, not on
     # stored rows, so check them again in the existing ordered scan.
     verify_history = mode != "snapshot"
-    owner = await locked(db, ctx)
     account, person = owner.account_ref, owner.self_person_ref
     digest = sha256()
 
@@ -395,10 +406,11 @@ def _local_handles(account: UUID, person: UUID) -> tuple[ColumnElement[bool], ..
 
 async def verify_quarantine(db: AsyncSession, ctx: DanteContext, expected: Checkpoint) -> None:
     """Compare again under the owner lock. Do not repair a changed copy here."""
+    owner = await locked(db, ctx)
     if (
-        expected.status != "COMMITTED"
-        or (expected.account, expected.person) != (ctx.principal.account_ref, ctx.self_person_ref)
-        or await _manifest(db, ctx, mode="recheck") != expected.manifest
+        not isinstance(expected, Checkpoint)
+        or not expected.matches(owner)
+        or await _manifest(db, owner, mode="recheck") != expected.manifest
     ):
         raise MemoryConflictError
     # Neither disposable work nor local handles are part of the durable
@@ -430,20 +442,13 @@ async def rebuild(
     """
     owner = await locked(db, ctx)
     if (
-        not independent
-        or (pending is not None and pending != independent)
-        or independent.status != "COMMITTED"
-        or (independent.account, independent.person, independent.generation, independent.revision)
-        != (
-            owner.account_ref,
-            owner.self_person_ref,
-            owner.memory_generation,
-            owner.memory_revision,
-        )
+        not isinstance(independent, Checkpoint)
+        or not independent.matches(owner)
+        or (pending is not None and (pending != independent or not pending.matches(owner)))
     ):
         raise MemoryConflictError
     account, person = owner.account_ref, owner.self_person_ref
-    if independent.manifest != await _manifest(db, ctx, mode="rebuild"):
+    if independent.manifest != await _manifest(db, owner, mode="rebuild"):
         raise MemoryConflictError
     # A pause suppresses projection, never verification. Generation one
     # alone may contain migrated fields without a corresponding command.

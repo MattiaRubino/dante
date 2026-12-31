@@ -14172,3 +14172,72 @@ async def test_weekly_source_open_dimensions_and_ambiguous_restrictions(scene: S
     assert not (await read("Tessitura 32 minutes")).civil
     with pytest.raises(RefusalError):
         await read("Tessitura")
+
+
+async def test_quarantine_rechecks_full_checkpoint_with_identical_manifest(scene: Scenario) -> None:
+    from dante.modules.memory.evidence import verify_quarantine
+
+    for changed in (False, True):
+        if changed:
+            await issue(scene, edit(activity(scene, "Workshop"), None, duration(47)))
+        trusted = await _original_checkpoint(scene)
+        async with scene.factory.begin() as db:
+            await verify_quarantine(db, scene.ctx, trusted)
+            for stale in (
+                replace(trusted, generation=trusted.generation + 1),
+                replace(trusted, revision=uuid7()),
+                replace(trusted, status="PREPARED"),
+                replace(trusted, person=uuid7()),
+                replace(trusted, account=uuid7()),
+                replace(trusted, generation=True),
+            ):
+                with pytest.raises(MemoryConflictError):
+                    await verify_quarantine(db, scene.ctx, stale)
+                with pytest.raises(MemoryConflictError):
+                    await rebuild(db, scene.ctx, independent=stale, now=BASE)
+            assert await manifest(db, scene.ctx) == trusted.manifest
+
+
+async def test_rebuild_uses_one_locked_owner_snapshot(scene: Scenario) -> None:
+    trusted = await _original_checkpoint(scene)
+    locks = 0
+
+    def observe(_conn: object, _cursor: object, sql: str, *args: object) -> None:
+        nonlocal locks
+        if "account_application_context" in sql and "FOR UPDATE" in sql:
+            locks += 1
+
+    async with scene.factory.begin() as db:
+        conn = await db.connection()
+        orm_event.listen(conn.sync_connection, "before_cursor_execute", observe)
+        try:
+            assert not await rebuild(db, scene.ctx, now=BASE, independent=trusted)
+        finally:
+            orm_event.remove(conn.sync_connection, "before_cursor_execute", observe)
+    assert locks == 1
+
+
+async def test_restored_health_withdrawal_requires_exact_authorized_choice() -> None:
+    from dante.modules.memory.recovery import Withdrawal
+
+    choice = permissions.HealthPermissionChoice(
+        purpose="health_proposals",
+        notice_version=1,
+        decision="revoke",
+        confirm_erasure=True,
+        expected=uuid7(),
+        request=uuid7(),
+    )
+    revision = uuid7()
+    assert Withdrawal(choice, revision, BASE).command == choice
+    for changes in (
+        {"purpose": "other"},
+        {"notice_version": 2},
+        {"notice_version": True},
+        {"confirm_erasure": 1},
+        {"request": str(uuid7())},
+        {"decision": "resume"},
+        {"expected": None},
+    ):
+        with pytest.raises(MemoryConflictError):
+            Withdrawal(choice.model_copy(update=changes), revision, BASE)

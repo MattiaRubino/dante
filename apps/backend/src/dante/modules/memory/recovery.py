@@ -38,14 +38,25 @@ class Withdrawal:
             )
             or not isinstance(self.revision, UUID)
             or self.revision.version != 7
+            or not isinstance(self.recorded, datetime)
             or self.recorded.utcoffset() is None
-            or not change.confirm_erasure
-            or (isinstance(change, MemoryChange) and not owner.restorable_erasure(change))
-            or (
-                isinstance(change, health_permission.HealthPermissionChoice)
-                and change.decision != "revoke"
-            )
+            or not isinstance(change, (MemoryChange, health_permission.HealthPermissionChoice))
+            or change.confirm_erasure is not True
         ):
+            raise MemoryConflictError
+        if isinstance(change, MemoryChange):
+            if not owner.restorable_erasure(change):
+                raise MemoryConflictError
+            return
+        # Internal copies can bypass Pydantic construction. A historical
+        # revocation must refer to an existing permission under this notice.
+        try:
+            checked = health_permission.HealthPermissionChoice.model_validate(
+                dict(change), strict=True
+            )
+        except ValueError:
+            raise MemoryConflictError from None
+        if checked.decision != "revoke" or checked.expected is None:
             raise MemoryConflictError
 
 
@@ -85,10 +96,7 @@ async def reconcile(
             raise MemoryConflictError
         original = await manifest(db, ctx)
         if original != trusted.latest.manifest:
-            if original != trusted.base.manifest or (
-                current.memory_generation,
-                current.memory_revision,
-            ) != (trusted.base.generation, trusted.base.revision):
+            if original != trusted.base.manifest or not trusted.base.matches(current):
                 raise MemoryConflictError
             for event in trusted.withdrawals:
                 command = event.command
