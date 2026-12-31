@@ -69,6 +69,10 @@ Per una segnalazione di doppia card confrontare soltanto prove di visualizzazion
 
 Dopo il ritiro della chat il [pannello](../../../../apps/backend/src/dante/modules/chat/move_receipt.py) legge direttamente le sole ricevute pubblicate per account e persona. La proiezione contiene riferimento della card, inizio, fine, fuso e prima apertura. Aprire il pannello o scorrere le pagine lascia invariata la lettura. Solo l’apertura della singola card registra il primo istante, sotto blocco.
 
+**Monitoraggio privato.** La [spiegazione interna](../../../../apps/backend/src/dante/modules/watches/panel.py) ripete la lettura del proprietario. Mostra al chiamante autorizzato revisione, termine, stato del contatto, lacune e copertura. Una serie di controlli negativi vale solo per gli istanti osservati. Lo stato di apertura richiede la prova della singola card. Se la pubblicazione non è più visibile, la spiegazione non la ricostruisce. Non apre la card e non interroga il calendario. Per la griglia si applica anche la [verifica in ripresa](24-recupero.md#c24-03).
+
+**Costo tecnico di un turno.** La [vista privata](../../../../apps/backend/src/dante/modules/chat/cost_diagnosis.py) lega ciascun tentativo alla tariffa storica riconosciuta e all'ultimo movimento disponibile. Conserva l'ordine e indica le posizioni senza tariffa verificabile. L'importo in nanodollari riusa il saldo Home con apertura, riserva, esposizione e conferma distinte. Una rettifica non aggiunge una chiamata. Il ritiro della chat chiude questa consultazione. Nessuna conclusione sul credito commerciale. [Evidenza](../../../workstreams/44-implementation-plan/registro.md#diagnosi-controlli).
+
 <a id="c23-03"></a>
 
 ## C23-03 · Proiezione diagnostica a elenco chiuso

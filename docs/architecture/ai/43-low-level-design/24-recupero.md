@@ -53,6 +53,8 @@ La prova di leggibilità del backup e l’avvio di PostgreSQL costituiscono due 
 
 Per ogni rappresentazione, il titolare fornisce l’identità esatta di oggetto, versione, rappresentazione e generazione della chiave, con integrità e accesso verificati. La provenienza esplicitamente vuota identifica una radice. Una provenienza sconosciuta o ciclica sospende il ramo e i suoi dipendenti, anche se i loro byte sono presenti. I rami indipendenti restano valutabili. La verifica del punto precede ogni uso.
 
+**Controlli privati.** La [ripresa](../../../../apps/backend/src/dante/modules/watches/recovery.py) e la ricostruzione isolata usano lo stesso [controllo per revisione](../../../../apps/backend/src/dante/modules/watches/sampling.py) del pannello. Per ogni osservazione esigere la posizione esatta rispetto all'origine e alla cadenza, la revisione autorizzata, il termine esclusivo e l'istante osservato prima della posizione successiva. Un controllo in ritardo può comprovare solo la posizione effettivamente osservata. Conservare i buchi precedenti. Una corrispondenza richiede la pubblicazione verificabile dello stesso mandato. In caso di incoerenza fermare la ricostruzione. [Prove sul candidato](../../../workstreams/44-implementation-plan/registro.md#diagnosi-controlli).
+
 <a id="c24-04"></a>
 
 ## C24-04 · Barriera per ritiri, revoche e dati derivati
