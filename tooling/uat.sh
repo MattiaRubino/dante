@@ -221,6 +221,7 @@ if [[ $1 == update ]]; then
     coordinated_release
 elif [[ $1 == init ]]; then
     compose run --rm --no-deps -T provision
+    require_ready_indexes uat
 else
     require_reference
     prod up -d --wait --wait-timeout 120 prod-db

@@ -279,6 +279,10 @@ def test_clean_reference_has_separate_storage_keys_and_no_external_route() -> No
     [
         ("revision", "Revision mismatch"),
         ("ddl", "Schema drift"),
+        ("uat-index", "Unusable indexes on uat"),
+        ("prod-index", "Unusable indexes on prod"),
+        ("empty", "Unusable indexes"),
+        ("error", "Could not verify indexes"),
         ("extension", "Extension versions differ"),
         ("account", "Unexpected account"),
         ("none", "verified at head"),
@@ -302,6 +306,13 @@ def test_database_check_detects_drift_without_reading_user_data(drift: str, expe
             }
             db_sql() {
                 case "$1 $3" in
+                    *pg_index*)
+                        case $DRIFT in
+                            "$1-index") echo f ;;
+                            empty) echo ;;
+                            error) exit 2 ;;
+                            *) echo t ;;
+                        esac ;;
                     "prod SELECT NOT EXISTS"*) [[ $DRIFT == account ]] && echo f || echo t ;;
                     "prod SELECT version_num"*) [[ $DRIFT == revision ]] && echo old || echo head ;;
                     "uat SELECT version_num"*) echo head ;;
@@ -390,6 +401,7 @@ def test_coordinated_home_migration_checks_both_sides_of_provision(
         source infra/uat/databases.sh
         fail() { exit 1; }
         db_sql() {
+            if [[ $3 == *pg_index* ]]; then echo t; return; fi
             [[ $1 == uat && $3 == *pg_stat_activity* ]] || exit 4
             echo checked >&2
             if [[ $DRAINED == late ]]; then
@@ -552,7 +564,21 @@ def test_unfinished_home_transition_blocks_stale_activation(tmp_path: Path, acti
     assert not (tmp_path / "calls").exists()
 
 
-@pytest.mark.parametrize("failure", ["early", "prepare", "late", "activate", "stale", "none"])
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "early",
+        "prepare",
+        "late",
+        "uat-before",
+        "prod-before",
+        "uat-after",
+        "prod-after",
+        "activate",
+        "stale",
+        "none",
+    ],
+)
 def test_interrupted_home_activation_requires_rechecking_both_sides(
     tmp_path: Path, failure: str
 ) -> None:
@@ -580,9 +606,29 @@ def test_interrupted_home_activation_requires_rechecking_both_sides(
                 if [[ $fault == late && -v FINISHED ]]; then exit 6; fi
             }
             compose() { [[ -d $state/home-update.pending ]]; [[ $fault != prepare ]] || exit 4; }
-            prod() { :; }
-            check_pair() { FINISHED=1; }
+            prod() { FINISHED=1; }
+            verify_database() { :; }
+            require_reference() { :; }
+            prod_identity() { :; }
+            repository_head() { echo head; }
+            schema_digest() { printf '%064d' 0; }
+            db_sql() {
+                case "$3" in
+                    *pg_index*)
+                        if [[ $fault == "$1-before" && ! -v FINISHED ||
+                              $fault == "$1-after" && -v FINISHED ]]; then
+                            echo f
+                        else
+                            echo t
+                        fi ;;
+                    "SELECT version_num"*) echo head ;;
+                    "SELECT extname"*) echo current ;;
+                    "SELECT NOT EXISTS"*) echo t ;;
+                    *) exit 4 ;;
+                esac
+            }
             activate_release() {
+                echo attempt >> "$state/activations"
                 [[ $fault != activate ]] || exit 5
                 if [[ $fault != stale ]]; then ln -sfnT "$state/next.meta" "$state/current.meta"; fi
             }
@@ -608,7 +654,14 @@ def test_interrupted_home_activation_requires_rechecking_both_sides(
         assert (state / "current.meta").read_text() == "old"
         retry = attempt("none")
         assert retry.returncode == 0, retry.stderr
-        assert retry.stdout.splitlines() == ["checked", "checked"]
+        before, verified, after = retry.stdout.splitlines()
+        assert before == after == "checked"
+        assert "verified at head" in verified
+        if failure.endswith(("-before", "-after")):
+            assert f"Unusable indexes on {failure.split('-')[0]}" in first.stderr
+    assert (state / "activations").read_text().splitlines() == ["attempt"] * (
+        2 if failure in ("activate", "stale") else 1
+    )
     assert not marker.exists()
     assert (state / "current.meta").read_text() == "new"
 

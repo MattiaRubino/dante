@@ -16,5 +16,12 @@ BEGIN
             RAISE EXCEPTION 'Home turns still running' USING ERRCODE = '55006';
         END IF;
     END IF;
+    -- A disconnected worker can still own physical capacity. Only its
+    -- confirmed release removes the slot. Neither expiry nor drain does.
+    IF to_regclass('dante.execution_slot') IS NOT NULL THEN
+        IF EXISTS (SELECT FROM dante.execution_slot) THEN
+            RAISE EXCEPTION 'Home execution still occupied' USING ERRCODE = '55006';
+        END IF;
+    END IF;
 END
 $guard$;

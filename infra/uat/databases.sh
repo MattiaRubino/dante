@@ -97,10 +97,21 @@ require_home_drain() {
     service=$(compose ps --status running -q api) || fail "Could not verify API status."
     [[ -z $service ]] || fail "Home API is still running."
     drained=$(db_sql uat -c "$(<infra/uat/check_home_drain.sql)") || fail "Could not verify the Home drain."
-    [[ $drained == DO ]] || fail "Home runtime connections or running turns remain. Keep the release inactive."
+    [[ $drained == DO ]] || fail "Home runtime connections, turns or executions remain. Keep the release inactive."
 }
 repository_head() {
     (cd apps/backend && .venv/bin/python -c 'from alembic.script import ScriptDirectory; from alembic.config import Config; print(ScriptDirectory.from_config(Config(toml_file="pyproject.toml")).get_current_head())')
+}
+require_ready_indexes() {
+    local ready
+    ready=$(db_sql "$1" -c "$(<infra/uat/check_release_indexes.sql)") ||
+        fail "Could not verify indexes on $1."
+    [[ $ready == t ]] ||
+        fail "Unusable indexes on $1 or build in progress. Resolve before activation."
+}
+require_pair_indexes() {
+    require_ready_indexes uat
+    require_ready_indexes prod
 }
 check_pair() {
     local head uat_revision prod_revision uat_schema prod_schema extensions
@@ -123,6 +134,7 @@ check_pair() {
     [[ -n $left && $left == "$right" ]] || fail "Extension versions differ."
     [[ $(db_sql prod -c 'SELECT NOT EXISTS (SELECT FROM dante.account)') == t ]] ||
         fail "Unexpected account in clean local reference."
+    require_pair_indexes
     printf 'DEV/UAT and PROD-local verified at %s. Schema SHA256 %s\n' "$head" "$uat_schema"
 }
 prepare_pair() {
@@ -165,6 +177,7 @@ migrate_pair() {
         compatible) require_compatible_home ;;
         *) fail "Unknown migration mode." ;;
     esac
+    require_pair_indexes
     compose run --rm --no-deps -T provision </dev/null
     prod run --rm --no-deps -T provision </dev/null
     check_pair

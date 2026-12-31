@@ -7,9 +7,12 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import astuple, replace
 from datetime import UTC, datetime, timedelta
 from multiprocessing.connection import Connection
+from pathlib import Path
+from time import monotonic
 from typing import override
 from uuid import uuid7
 
+import psycopg
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
@@ -42,6 +45,7 @@ from dante.platform.database.runtime import create_database_runtime
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
 
 LIMIT = Capacity(4, 1, 1, 1, 1, 100, 100, 16)
+UAT_SQL = Path(__file__).resolve().parents[5] / "infra/uat"
 
 
 def provision(s: Scenario, limits: Capacity = LIMIT) -> Boundary:
@@ -62,6 +66,59 @@ def demand(s: Scenario) -> Demand:
 async def take(s: Scenario, b: Boundary, d: Demand) -> Permit | Admission:
     async with s.factory.begin() as db:
         return await reserve(db, b, d, uuid7(), s.at + MIN)
+
+
+@pytest.mark.parametrize("repair_first", [False, True])
+async def test_cutover_requires_both_physical_stop_and_valid_concurrent_index(
+    scene: Scenario, repair_first: bool
+) -> None:
+    drain = await asyncio.to_thread((UAT_SQL / "check_home_drain.sql").read_text)
+    held = await take(scene, provision(scene), demand(scene))
+    assert isinstance(held, Permit)
+    scene.at = held.until + MIN
+    engine = scene.factory.kw["bind"]
+    with scene.admin() as admin:
+        admin.autocommit = True
+
+        async def disconnect() -> None:
+            await engine.dispose()
+            deadline = monotonic() + 3
+            while admin.execute(
+                "SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename='dante_runtime'"
+            ).fetchone():
+                assert monotonic() < deadline
+                await asyncio.sleep(0.01)
+
+        await disconnect()
+        with pytest.raises(psycopg.errors.ObjectInUse, match="execution"):
+            admin.execute(drain)
+        check = await asyncio.to_thread((UAT_SQL / "check_release_indexes.sql").read_text)
+        assert admin.execute(check).fetchone() == (True,)
+        admin.execute(
+            "CREATE TABLE dante.cutover_probe AS SELECT id, 1 AS v FROM generate_series(1,2) AS id"
+        )
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            admin.execute("CREATE UNIQUE INDEX CONCURRENTLY probe_idx ON dante.cutover_probe(v)")
+        assert admin.execute(check).fetchone() == (False,)
+
+        def repair() -> None:
+            admin.execute("UPDATE dante.cutover_probe SET v = id WHERE id = 2")
+            admin.execute("REINDEX INDEX dante.probe_idx")
+            assert admin.execute(check).fetchone() == (True,)
+
+        if repair_first:
+            repair()
+            with pytest.raises(psycopg.errors.ObjectInUse, match="execution"):
+                admin.execute(drain)
+        async with scene.factory.begin() as db:
+            assert not await release(db, held, confirmed=False)
+            assert await release(db, held, confirmed=True)
+        await disconnect()
+        assert admin.execute(drain).statusmessage == "DO"
+        if not repair_first:
+            assert admin.execute(check).fetchone() == (False,)
+            repair()
+        assert admin.execute(drain).statusmessage == "DO"
 
 
 async def test_last_slot_serializes_independent_engines_and_requires_physical_ack(
