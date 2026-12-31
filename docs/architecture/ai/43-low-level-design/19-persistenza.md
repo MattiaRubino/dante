@@ -123,6 +123,8 @@ Il limite operativo iniziale più prudente, finché manca una classe qualificata
 
 Per paginare una chat, risalire dalla testa del ramo fino a provare l’appartenenza del cursore. Fermarsi a quel punto per i turni successivi, oppure dopo i soli antenati richiesti per la pagina precedente. Risolvere prima le identità e leggere i contenuti soltanto della pagina autorizzata. [Verifica PostgreSQL](../../../workstreams/44-implementation-plan/registro.md#audit-ingressi).
 
+Per la [libreria privata](../../../../apps/backend/src/dante/modules/chat/history.py) senza testo scorrere in ordine le conversazioni attive o archiviate del titolare. Controllare l’appartenenza della testa prima di contare una posizione nella pagina. Mantenere la chiave stabile della chat a parità di priorità e istante. Il trentunesimo risultato indica la presenza della pagina successiva. Nella ricerca testuale generale contare una sola volta ogni conversazione autorizzata. Dentro una chat paginare le singole corrispondenze in ordine di turno, senza ricontare il titolo. [Misura e limiti](../../../workstreams/44-implementation-plan/registro.md#costo-elenco-chat).
+
 | Bisogno | Accesso candidato | Verifica necessaria |
 |---|---|---|
 | Dettaglio o esito | Prima chiave di proprietario e ID, poi versione. Unicità per comando e per effetto. | Lettura dopo scrittura sull’autorità corrente. Su replica eventuale attendere almeno il punto richiesto o tornare al primario entro budget. |
