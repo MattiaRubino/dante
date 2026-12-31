@@ -145,6 +145,8 @@ Prima di scambiare il riferimento alla generazione attiva confrontare appartenen
 
 **Solo laboratorio.** Nel [controllo vettoriale esatto](../../../../apps/backend/tooling/ai_lab/retrieval.py) ogni cambio della revisione del titolare sospende la lettura. Identità e versione dei passaggi, perimetro della domanda, permesso, modello, dimensione e normalizzazione vincolano i lotti. Un ritiro durante la scansione richiede una nuova costruzione. Confrontare l’insieme completo prima della pubblicazione locale e l’identità della generazione dopo il calcolo. Restituire gruppi di elementi a pari merito senza distanze. Nessun indice vettoriale persistente è attivo in Home.
 
+**Dipendenze delle proiezioni locali.** Ricalcolare le sintesi dal ramo ancora autorizzato. In quarantena personale verificare la generazione di ricerca e il riscontro sull'intero insieme del proprietario, compresi i ritiri, sotto una fotografia protetta. Sul [connettore isolato](17-connettori.md#c17-03) confrontare l'impronta dello stato JSON effettivamente scritto con la versione della riga, la concessione completa, la storia, l'epoca, la generazione di esecuzione e la versione del protocollo di autorità. Il controllo riguarda anche contenuto, versioni, pagine private, canali, segnali e cursori. Una sostituzione a quantità immutata esige una nuova base. L'impronta locale non prova autenticità o completezza della fonte remota. [Verifiche per proiezione](../../../workstreams/44-implementation-plan/registro.md#generazioni-proiezioni).
+
 <a id="c19-08"></a>
 
 ## C19-08 · Durata e ritiro per famiglia
@@ -180,6 +182,8 @@ La stabilità della copia durante il riscontro esterno non garantisce la disponi
 **Confronto delle quantità.** Nello stato di presentazione del turno, quantity_basis identifica la base di un chiarimento e quantity_reply il confronto da ripetere sull’ultima risposta. Sono UUID facoltativi omessi se assenti. La base vincola identità, generazione, sessione, turno, testo e istante d’origine, fuso, soggetto, obiettivo, osservazione, revisione, valore e unità. Per la risposta breve verificare anche la coppia di turni e il testo della scelta. Sono controlli di corrispondenza privati, privi di autorità. Rileggere sempre i dati alla fonte dopo aver verificato gli accessi. Conservare come risposta di cronologia solo la richiesta di ricontrollo. Il messaggio originale mantiene la quantità detta dall’utente. Il rilascio coordinato richiede il ritiro dei lettori incompatibili come per gli altri campi facoltativi.
 
 **Applicazione al monitoraggio privato.** Alla prima adozione bloccare in lettura la conversazione e il turno originali dell’account e verificare la richiesta. Ricontrollare anche se l’involucro era stato emesso prima del ritiro. La sola esistenza della chiave non autorizza il primo avvio. Per un comando già adottato la revisione prova l’esito precedente. Il titolare può ancora controllare l’incarico con la propria autorità corrente, senza recuperare il testo. [Prova di ritiro](../../../workstreams/44-implementation-plan/registro.md#ripresa-quote).
+
+**Disconnessione del calendario privato.** Il [ritiro](17-connettori.md#c17-07) sostituisce la copia locale con la sola barriera anche quando il contenuto derivato è danneggiato. Le operazioni già tentate mantengono le proprie ricevute. La cancellazione presso il destinatario resta da accertare separatamente.
 
 <a id="c19-09"></a>
 

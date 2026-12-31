@@ -505,6 +505,8 @@ Per la [lettura congiunta](registro.md#letture-perimetro), `integrations/availab
 
 **Perimetro** — `I/contracts/retrieval.py, I/application/conversation.py, tooling/ai_lab/retrieval.py`
 
+[Ricostruzione delle proiezioni](registro.md#generazioni-proiezioni) · G11 verifica ramo, sintesi e indice lessicale insieme al riscontro del proprietario personale. G29 verifica anche [copia](../../../apps/backend/src/dante/modules/integrations/mirror.py), [giornale](../../../apps/backend/src/dante/modules/integrations/journal.py) e [ritiro](../../../apps/backend/src/dante/modules/integrations/synchronization.py) sulla stessa transazione. Le ricevute degli effetti restano autonome.
+
 [Ricerca privata e ripristino](registro.md#letture-h10) · Il GIN di PostgreSQL è mantenuto dal titolare, con verifica della generazione nella copia isolata. La selezione per codici usa anche la descrizione prima del limite. Il laboratorio prova la fusione per origine, versione e passaggio. Restano esclusi indici personali esterni e ricerca vettoriale in Home.
 
 **Intervento** — Ricerca esatta e testuale, chiusura delle dipendenze, stato dell’indice per sorgente, generazione, cancellazione e ricostruzione verificabile. Vettori solo nel confronto B se scatta il criterio.

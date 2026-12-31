@@ -89,6 +89,8 @@ La chiave di sincronizzazione comprende connessione e sua generazione, raccolta,
 
 Trattare token e collegamenti come dati riservati dell’adattatore. Verificare che gli URL di continuazione appartengano al servizio e alla connessione prevista senza reinterpretarne i parametri. Il modello non li riceve.
 
+**Continuità della copia.** Prima di leggere il contenuto controllare la barriera di ritiro, il formato, la compatibilità temporale e il [riscontro della generazione](19-persistenza.md#c19-07). Quando una lettura autorizzata rileva un cambio di profilo o di concessione, scartare anche la posizione nella stessa transazione. Tornare al profilo precedente dopo il commit non rende di nuovo valida la vecchia copia. Una risposta tardiva deve ancora dimostrare la presa sulla generazione corrente.
+
 **Generazione privata.** La [copia](../../../../apps/backend/src/dante/modules/integrations/mirror.py) lega base, pagine intermedie e canali al profilo completo di sincronizzazione. In assenza di attestazione storica o al cambio di limiti o garanzie, ripartire senza cursore né base di scrittura. Non ricavare cambi autonomi dalla prima fotografia. L'ultima pagina ammessa deve chiudere la generazione. Un riferimento già usato come continuazione non certifica la chiusura. Un errore permanente di formato invalida la catena, una risposta parziale conserva la posizione. Controllare ancora la scadenza della presa dopo le scritture. Se l'attribuzione di un'eco scade durante la promozione, annullare la transazione. La ripresa rivaluta l'origine senza ripetere l'operazione.
 
 <a id="c17-04"></a>
@@ -160,6 +162,8 @@ Il piano porta un riferimento alla concessione, mai il segreto del provider. L�
 Alla disconnessione bloccare nuovi accessi e tentativi, disattivare o smaltire sottoscrizioni nei limiti consentiti, separare eventuali fatti autonomi dalle copie derivate e propagare l’invalidazione. Dichiarare le residue impossibilità di ritiro remoto. Se manca autorizzazione alla verifica di un effetto già partito, indicare il limite, senza usare altre connessioni come sostituto. H20 specifica protezione dei segreti, autorizzazioni per campo, limiti di conservazione e trattamento dei destinatari.
 
 **Rinnovo nel profilo isolato.** [renew_access](../../../../apps/backend/src/dante/modules/integrations/renewal.py) riserva la rotazione per connessione e generazione sotto il blocco del titolare. Libera il blocco prima del contatto. Il gestore risolve il riferimento privato e verifica l’uso al momento della consegna. L’esito deve corrispondere a presa, destinatario, concessione, perimetro e termine. A esito ignoto consentire solo letture limitate dello stesso tentativo. A finestra esaurita richiedere una nuova generazione. Solo un errore temporaneo certo consente un nuovo rinnovo a parità di generazione. Revoca, ambito mutato o necessità di riconnessione ritirano anche copia e canali locali. Conservare le prove degli effetti autonomi. [Verifica PostgreSQL](../../../workstreams/44-implementation-plan/registro.md#rinnovo-accesso).
+
+**Ritiro con dati derivati illeggibili.** Verificare formato, ambito, concessione, destinatario, scopo e stato di ritiro anche se la pagina o la vista non è decodificabile. Un campo mancante non vale come autorizzazione. Solo dopo il confronto con l'identità di connessione ammessa si possono scartare i derivati e conservare la barriera. [Prova di disconnessione](../../../workstreams/44-implementation-plan/registro.md#generazioni-proiezioni).
 
 <a id="c17-08"></a>
 
