@@ -144,6 +144,12 @@ G12/G14/G15/G26. [Uscita Home e diagnosi](registro.md#uscita-e-diagnosi) su `9d8
 
 G03/G04/G09/G10/G11/G12/G14/G20/G25. [Controllo prima dell’uscita](registro.md#controllo-prima-uscita) su `bc70cf4c8`. [C20](../../architecture/ai/43-low-level-design/20-accesso.md#c20-02) separa l’accesso alla fonte dall’esposizione del risultato. Il pannello verifica sessione e titolare, il pianificatore rivaluta i contributi e la rotta, il giornale verifica le basi locali dopo il commit prima delle sei chiamate interne. Nessuna funzione esterna riceve il ramo da ordinare.
 
+G25/G26. [Riapertura per capacità](registro.md#riapertura-coerente). La valutazione della concessione limita le generazioni concorrenti prima di propagare le dipendenze. Quando l’isolamento tra capacità manca, anche la fase comune deve soddisfare i requisiti delle fonti.
+
+G24/G25. [Catalogo al ripristino](registro.md#catalogo-ripristino). La verifica della base confronta il catalogo osservato con quello atteso sullo stesso ramo fisico. Il rapporto di incidente rifiuta una fine della riconciliazione anteriore a un punto integro usato per provarla.
+
+G18. [Controllo della copia personale](registro.md#riscontro-generazione-personale). La ricostruzione e la verifica finale confrontano gli stessi campi della prova indipendente con il titolare corrente. Il recupero dei ritiri resta separato da qualsiasi nuova concessione.
+
 G21. [Prova di disponibilità](registro.md#integrita-disponibilita). Temporal controlla il censimento degli scrittori mentre detiene la radice e campiona il termine dopo l’ultima verifica di autorità. Il chiamante non può trasformare un inventario incompleto in un calendario libero.
 
 G10/G21. [Inventario personale](registro.md#fonti-personali-calendario). Lo strato dati filtra le occorrenze dirette per persona. Temporal conserva la distinzione tra Event, Routine, Activity e collocazioni e valuta le storie a gruppi. La funzione SQL non autentica la persona.

@@ -166,6 +166,8 @@ Prima della riapertura confrontare generazione e ritiri con un riferimento indip
 
 Per la [ripresa isolata](../../../workstreams/44-implementation-plan/registro.md#verifica-riletture) accettare anche i comandi confermati del Profilo che rimuovono le preferenze di un’attività, di una routine, di un evento ricorrente o dell’intero ambito ordinario. La cancellazione collettiva di quest’ultimo resta distinta dalle autorizzazioni salute. Rivalidare la struttura del comando, la revisione attesa, il formato della ricevuta e il manifesto completo di destinazione. Applicare i ritiri nell’ordine attestato. Una modifica di valore o una prova mancante lascia la copia in quarantena. La procedura presuppone la custodia indipendente del riferimento e l’esclusività del ripristino.
 
+**Riscontro finale sulla copia.** Prima della ricostruzione e dopo l’attesa dell’attestazione verificare con lo stesso [controllo del titolare](../../../../apps/backend/src/dante/modules/memory/evidence.py) stato confermato, account, persona, generazione intera, revisione e impronta. Variare la sola intestazione deve invalidare la prova anche a impronta identica. Una [revoca sanitaria riprodotta](../../../../apps/backend/src/dante/modules/memory/recovery.py) richiede una decisione valida per lo scopo e la versione dell’informativa, la revisione del permesso precedente e una conferma esplicita di cancellazione. Non convertire una pausa in cancellazione. [Verifiche](../../../workstreams/44-implementation-plan/registro.md#riscontro-generazione-personale).
+
 ## Traccia completa · una decisione, tre revisioni e una fonte che sparisce
 
 Esempio sintetico di K02–K12. Gli identificativi indicano oggetti distinti. Non richiedono un’API nuova.
