@@ -55,17 +55,21 @@ class Admission:
         )
 
 
+class _UncoveredError(WorkError):
+    """The live envelope no longer covers the confirmed grid."""
+
+
 @dataclass(frozen=True, slots=True)
 class _Grant:
     policy: Policy
     claim: Claim
 
     async def authorize(self, db: AsyncSession) -> tuple[UUID, UUID, Question, datetime]:
-        _, w, _ = await held(db, self.policy, self.claim)
+        _, w, check = await held(db, self.policy, self.claim)
         f = self.claim.fence
         p = self.policy.profile(f, w.watch_ref)
-        if p.revoked is not False or p.check is not True or p.source != "AVAILABLE":
-            raise WorkError("unavailable")
+        if not p.covers(w, check.due_at):
+            raise _UncoveredError("unavailable")
         return (
             *f.owner.key,
             question(w.starts_at, w.ends_at, w.duration_seconds, w.zone),
@@ -86,20 +90,29 @@ class Calendar:
     factory: async_sessionmaker[AsyncSession]
     policy: Policy
 
+    async def _read(
+        self, db: AsyncSession, claim: Claim, profile: Profile
+    ) -> AvailabilityEvidence | None:
+        if not profile.can_fulfill:
+            return None
+        try:
+            return await assess_scheduled(db, _Grant(self.policy, claim))
+        except _UncoveredError:
+            return None
+
     async def observe(self, claim: Claim) -> Observation:
         async with self.factory.begin() as db:
             p = self.policy.profile(claim.fence, claim.watch)
-            if p.revoked or not p.check or p.source != "AVAILABLE":
+            evidence = await self._read(db, claim, p)
+            if evidence is None:
                 return Observation("UNKNOWN", await authority.now(db))
-            return _sample(await assess_scheduled(db, _Grant(self.policy, claim)))
+            return _sample(evidence)
 
     async def verify(self, db: AsyncSession, claim: Claim, observation: Observation) -> Final:
         # A newly inserted blocker can invalidate a result even when none of the
         # originally observed placements changed. Recompute under the writer fence.
         p = self.policy.profile(claim.fence, claim.watch)
-        evidence = None
-        if p.revoked is False and p.check is True and p.source == "AVAILABLE":
-            evidence = await assess_scheduled(db, _Grant(self.policy, claim))
+        evidence = await self._read(db, claim, p)
         current = self.policy.profile(claim.fence, claim.watch)
         if current.revoked is True:
             return "REVOKED"

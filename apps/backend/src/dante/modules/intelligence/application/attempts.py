@@ -64,7 +64,8 @@ class Tariff:
                 1,
                 max(price.adjusted() + len(str(count)) for count, price in items)
                 - min(int(price.as_tuple().exponent) for _, price in items)
-                + 3,
+                + len(str(len(items)))
+                + 2,
             )
             return sum((count * price for count, price in items), Decimal(0))
 
@@ -139,6 +140,11 @@ class AttemptBudget:
         if len(self._entries) != len(recovered) or len(self._invocations) != len(recovered):
             raise ValueError("duplicate attempt or invocation")
         self._checkpoint = checkpoint
+        self._held = (
+            Tariff._total(tuple((1, r.held) for r in recovered)) if recovered else Decimal(0)
+        )
+        self._unsettled = sum(r.amount is None for r in recovered)
+        self._conflict = any(r.conflict for r in recovered)
 
     @property
     def receipts(self) -> tuple[Receipt, ...]:
@@ -146,7 +152,8 @@ class AttemptBudget:
 
     @property
     def available(self) -> Decimal:
-        return self.limit - sum((r.held for r in self.receipts), Decimal(0))
+        # The limit may change between admissions. Cache only the committed holds.
+        return Tariff._total(((1, self.limit), (-1, self._held)))
 
     def admit(
         self, request: ProviderInvocationRequest, inputs: int, turn_limit: Decimal
@@ -155,9 +162,9 @@ class AttemptBudget:
         if attempt in self._entries or request.model_invocation_id in self._invocations:
             return "duplicate_dispatch"
         maximum = self.tariff.ceiling(inputs, request.max_output_tokens)
-        if self.tariff.write_usd and any(r.amount is None for r in self.receipts):
+        if self.tariff.write_usd and self._unsettled:
             return "unsettled_attempt"
-        if any(r.conflict for r in self.receipts):
+        if self._conflict:
             return "receipt_conflict"
         if maximum > min(self.available, turn_limit):
             return "budget"
@@ -172,10 +179,13 @@ class AttemptBudget:
             maximum,
             datetime.now(UTC),
         )
+        held = Tariff._total(((1, self._held), (1, maximum)))
         if self._checkpoint is not None:
             self._checkpoint((*self.receipts, entry))
         self._entries[attempt] = entry
         self._invocations.add(request.model_invocation_id)
+        self._held = held
+        self._unsettled += 1
         return None
 
     def reconcile(
@@ -187,11 +197,14 @@ class AttemptBudget:
         invalid = usage.state is ProviderUsageState.KNOWN and cost is None
         if acceptance is Acceptance.NOT_ACCEPTED:
             invalid |= usage.state is not ProviderUsageState.UNKNOWN
-            cost = Decimal(0)
-        if entry.conflict:
+            if not invalid:
+                cost = Decimal(0)
+        disputed = max(entry.disputed, cost or Decimal(0))
+        if entry.conflict and disputed <= entry.held:
             return entry
         if (
-            invalid
+            entry.conflict
+            or invalid
             or (
                 entry.acceptance is not Acceptance.POSSIBLE
                 and acceptance not in (entry.acceptance, Acceptance.POSSIBLE)
@@ -202,9 +215,7 @@ class AttemptBudget:
                 and (cost != entry.amount or usage != entry.usage)
             )
         ):
-            entry = replace(
-                entry, conflict=True, disputed=cost or Decimal(0), updated_at=datetime.now(UTC)
-            )
+            entry = replace(entry, conflict=True, disputed=disputed, updated_at=datetime.now(UTC))
         else:
             certainty = entry.acceptance if acceptance is Acceptance.POSSIBLE else acceptance
             if entry.amount is not None and certainty == entry.acceptance:
@@ -224,9 +235,15 @@ class AttemptBudget:
                 conflict=cost is not None and cost > entry.reserved,
                 updated_at=datetime.now(UTC),
             )
+        previous = self._entries[attempt]
+        held = Tariff._total(((1, self._held), (-1, previous.held), (1, entry.held)))
         if self._checkpoint is not None:
             self._checkpoint(tuple(entry if r.attempt == attempt else r for r in self.receipts))
         self._entries[attempt] = entry
+        self._held = held
+        self._conflict |= entry.conflict
+        if previous.amount is None and entry.amount is not None:
+            self._unsettled -= 1
         return entry
 
 

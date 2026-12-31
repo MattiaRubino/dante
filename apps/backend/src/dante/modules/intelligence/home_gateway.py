@@ -15,7 +15,7 @@ from uuid import UUID
 
 from .adapters.outbound.model import home
 from .adapters.outbound.model.chat import ChatAdapter, ChatRequest, ChatResponse, Message
-from .adapters.outbound.model.pricing import ENDPOINT
+from .adapters.outbound.model.pricing import ENDPOINT, SHORT_20261219_BY_MODEL
 from .application.attempts import AttemptBudget, Receipt, Tariff, nano_usd
 from .application.dialogue import Access, Dialogue, Limits
 from .application.dispatch import Check, Option, Policy, Request, Task
@@ -555,7 +555,7 @@ def _billing_profiles() -> dict[tuple[str, str, str, str], BillingProfile]:
     }
 
     def retired(policy: str, digest: str, model: str, revision: str) -> None:
-        rate = home.rate(model)
+        _, rate = SHORT_20261219_BY_MODEL[model]
         # Shared December 19 tariff and original input/output envelope.
         ceiling = nano_usd(rate.ceiling(19968, 1536), reserve=True)
         profiles[policy, digest, model, rate.version] = BillingProfile(
@@ -565,7 +565,10 @@ def _billing_profiles() -> dict[tuple[str, str, str, str], BillingProfile]:
     for version, routes in ((5, _HISTORICAL), (6, _V6), (7, _V7), (8, _V8)):
         for digest, model in routes.items():
             retired(
-                f"home-bilingual-{version}", digest, model, f"home-{home.MODELS[model]}-v{version}"
+                f"home-bilingual-{version}",
+                digest,
+                model,
+                f"home-{SHORT_20261219_BY_MODEL[model][0]}-v{version}",
             )
     for digest, policy in _PREVIOUS_INTERPRETERS.items():
         retired(policy, digest, "gpt-6-luna", policy)

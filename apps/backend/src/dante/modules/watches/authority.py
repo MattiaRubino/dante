@@ -1,7 +1,7 @@
 """C24 before C26 before C16. Never infer recovery authority from a restored row."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -12,6 +12,7 @@ from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Context,
 )
 from dante.platform.database.mappings.auth import AccountRow
+from dante.platform.database.mappings.watches import PrivateWatchRow as Watch
 from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
 
 
@@ -101,6 +102,25 @@ class Profile:
             and 0 < self.cadence_minutes <= 1440
             and type(self.capacity) is int
             and 0 < self.capacity < 2**63
+        )
+
+    def covers(self, watch: Watch, due: datetime | None) -> bool:
+        """The pending check is already reserved. Count only later grid instants."""
+        if not self.can_fulfill or self.cadence_minutes * 60 != watch.cadence_seconds:
+            return False
+        remaining = 0
+        if due is not None:
+            step = timedelta(seconds=watch.cadence_seconds)
+            if not watch.anchor_at < due < watch.deadline or (due - watch.anchor_at) % step:
+                return False
+            remaining = (watch.deadline - due - timedelta.resolution) // step
+        return all(
+            used + remaining <= min(limit, self.capacity)
+            for used, limit in (
+                (watch.nodes, watch.node_limit),
+                (watch.units, watch.unit_limit),
+                (watch.exams, watch.exam_limit),
+            )
         )
 
     @property

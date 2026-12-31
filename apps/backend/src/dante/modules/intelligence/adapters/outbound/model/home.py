@@ -258,6 +258,10 @@ def parse_response(data: dict[str, Any], model: str) -> ChatResponse:
 
 def _parse_usage(data: dict[str, Any]) -> ProviderUsageEvidence:
     usage = data["usage"]
+    # Only the tool-free envelope is priced. Do not silently drop a new charge.
+    tools = usage.get("tool_use_tokens", 0)
+    if type(tools) is not int or tools != 0:
+        raise ValueError("unsupported tool usage")
     detail = usage["input_tokens_details"]
     numbers = (
         usage["input_tokens"],

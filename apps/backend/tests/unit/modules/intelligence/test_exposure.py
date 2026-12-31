@@ -264,3 +264,221 @@ def test_disputed_token_evidence_cannot_free_quota() -> None:
     with pytest.raises(ValueError, match="receipt_conflict"):
         book.reconcile(replace(final, tokens=3))
     assert book.balance(tokens) == Balance(confirmed=6, exposed=14)
+
+
+@pytest.mark.parametrize(("amount", "tokens"), [(11, 5), (5, 21)])
+def test_late_overrun_cannot_escape_through_another_route(amount: int, tokens: int) -> None:
+    limit = Limit("project", Unit.USD_NANO, JAN, 1, 100)
+    book = Forecast((limit, replace(limit, unit=Unit.TOKENS)))
+    first = request()
+    second = replace(first, ordinal=2, route="alternative")
+    attempt = uuid7()
+    book.allocate(first, NOW, uuid7(), attempt)
+    final = Proof("owner", "project", "final", attempt, Kind.FINAL, 5, tokens=5)
+    book.reconcile(final)
+    book.reserve(second, NOW)
+    book.reconcile(
+        replace(
+            final,
+            ref="corrected",
+            previous="final",
+            kind=Kind.SUBSTITUTE,
+            nano=amount,
+            tokens=tokens,
+        )
+    )
+    with pytest.raises(ValueError, match="unresolved_predecessor"):
+        book.transfer(second, NOW, uuid7(), uuid7())
+    assert book.balance(limit) == Balance(confirmed=amount, reserved=10)
+    book.release(second)
+    assert book.balance(limit) == Balance(confirmed=amount)
+    assert book.blocked == {first.route}
+
+
+def test_repeated_civil_hour_uses_instants_for_deadline_and_identity() -> None:
+    from zoneinfo import ZoneInfo
+
+    early = datetime(2027, 10, 31, 2, 45, tzinfo=ZoneInfo("Europe/Rome"))
+    late = early.replace(fold=1)
+    limit = Limit("project", Unit.USD_NANO, Window.civil_day(early, "Europe/Rome"), 1, 100)
+    book = Forecast((limit,))
+    r = replace(request(), deadline=late)
+    book.reserve(r, early)
+    with pytest.raises(ValueError, match="intent_conflict"):
+        book.reserve(replace(r, deadline=early), early)
+    with pytest.raises(ValueError, match="route_closed"):
+        book.transfer(r, late, uuid7(), uuid7())
+
+
+def test_measured_review_costs_preserve_pairing_uncertainty_and_lost_answers() -> None:
+    from fractions import Fraction
+
+    from dante.modules.intelligence.application.cost_report import Evaluation, compare
+    from dante.modules.intelligence.application.exposure import Observation, Result
+
+    base = Observation(
+        "analysis", "fixed", Result.ERROR, 1, 0, Balance(confirmed=3, exposed=2), 1, 15, False
+    )
+    first = Evaluation(uuid7(), frozenset({"read"}), "rate-a", "ordinary", 5, 6, 8, base)
+    second = replace(
+        first, case=uuid7(), sample=replace(base, result=Result.QUALIFIED, on_time=True)
+    )
+    candidate = replace(
+        first,
+        tariff="rate-b",
+        cause="review",
+        work_units=3,
+        sample=replace(
+            base,
+            configuration="review",
+            result=Result.QUALIFIED,
+            attempts=2,
+            corrections=1,
+            provider=Balance(confirmed=6, exposed=1),
+            elapsed_ms=30,
+            on_time=True,
+        ),
+    )
+    worse = replace(
+        second,
+        work_units=9,
+        maximum=5,
+        sample=replace(base, configuration="review", result=Result.REFUSED),
+    )
+    paired = compare([first, second], [worse, candidate])["analysis"]
+    assert paired.baseline.qualified == paired.candidate.qualified == 1
+    assert paired.candidate.refusals == 1
+    assert paired.candidate.errors == 0
+    assert paired.improved == paired.worsened == 1
+    assert paired.cost_per_net_gain is None
+    assert paired.additional_cost == (-1, 6)
+    assert (
+        paired.tariff_changes,
+        paired.latency_delta_ms,
+        paired.avoided_units,
+        paired.added_units,
+    ) == (1, 15, 5, 1)
+    assert paired.estimates["review", "rate-a", "ordinary"].at_risk == 1
+    delta = paired.estimates["review", "rate-b", "review"]
+    assert (delta.breached, delta.minimum_delta, delta.maximum_delta) == (1, 2, 3)
+    assert compare([first], [candidate])["analysis"].cost_per_net_gain == (Fraction(1), Fraction(4))
+    with pytest.raises(ValueError, match="unpaired"):
+        compare([first, second], [candidate])
+    with pytest.raises(ValueError, match="duplicate"):
+        compare([first, first], [candidate])
+    for changed in (
+        replace(candidate, permissions=frozenset()),
+        replace(candidate, sample=replace(candidate.sample, family="other")),
+        first,
+    ):
+        with pytest.raises(ValueError, match="incomparable"):
+            compare([first], [changed])
+
+
+def test_promise_cost_counts_silent_checks_restarts_and_uncertain_delivery_only_once() -> None:
+    from fractions import Fraction
+
+    from dante.modules.intelligence.application.cost_report import (
+        PromiseCost,
+        PromiseReport,
+        promises,
+    )
+    from dante.modules.intelligence.application.service_report import (
+        Exclusion,
+        Finding,
+        Obligation,
+        Stage,
+    )
+
+    check = Obligation(uuid7(), uuid7(), Stage.CHECK, NOW)
+    silent = replace(check, stage=Stage.PUBLICATION, excluded=Exclusion.NOT_TRIGGERED)
+    other = replace(check, work=uuid7())
+    delivery = replace(other, stage=Stage.PUBLICATION)
+    costs = PromiseCost(check.work, JAN, Balance(confirmed=2, exposed=3), 1, 2, 3, 0)
+    extra = replace(costs, work=other.work, delivery=4)
+    ok = Finding(check, 1, NOW, NOW - timedelta(seconds=1))
+    seen = replace(ok, obligation=other)
+    pending = replace(ok, obligation=delivery, happened=None)
+
+    def evaluate(*facts: Finding, complete: bool = True) -> PromiseReport:
+        return promises(
+            [check, check, silent, other, delivery],
+            facts,
+            [costs, extra],
+            period=JAN,
+            as_of=LATER,
+            complete=complete,
+            heartbeat=True,
+        )
+
+    incomplete = evaluate(ok, seen, pending, complete=False)
+    assert incomplete.cost_per_kept is None
+    assert evaluate().cost_per_kept is None
+    result = evaluate(ok, seen, pending, ok)
+    assert result.coverage[Stage.CHECK].timely == 2
+    assert result.coverage[Stage.PUBLICATION].due == 1
+    assert (result.kept, result.unresolved, result.due) == (1, 1, 2)
+    assert result.local_nano == 16
+    assert result.cost_per_kept == (Fraction(10), Fraction(26))
+    late = replace(pending, revision=2, happened=NOW)
+    assert evaluate(ok, seen, late, pending).cost_per_kept == (Fraction(20), Fraction(26))
+    corrected = replace(ok, obligation=delivery, revision=3)
+    assert evaluate(corrected, seen, late, ok).cost_per_kept == (Fraction(10), Fraction(13))
+    for rows in ([costs, costs], [costs], [costs, replace(extra, period=FEB)]):
+        with pytest.raises(ValueError, match="cost"):
+            promises(
+                [check, other], [], rows, period=JAN, as_of=LATER, complete=True, heartbeat=True
+            )
+
+
+def test_indexed_balances_match_independent_replay_for_mixed_windows_and_rollbacks() -> None:
+    limits = tuple(
+        Limit(scope, unit, period, 1, 100000, Balance(opening=1))
+        for scope in ("project", "account")
+        for unit in Unit
+        for period in (FEB, JAN)
+    )
+    book = Forecast(limits)
+    expected = {limit: Balance(opening=1) for limit in limits}
+    duplicate = uuid7()
+    for i in range(96):
+        r = replace(request(i + 1), scopes=frozenset({"project", "account"}))
+        attempt = duplicate if not i else uuid7()
+        book.reserve(r, NOW)
+        period = JAN if i % 2 else FEB
+        if i % 6 != 1:
+            book.transfer(r, NOW if period == JAN else LATER, uuid7(), attempt)
+        if i % 6 == 2:
+            book.reconcile(Proof("source", "account", str(i), attempt, Kind.FINAL, i, tokens=12))
+        if i % 6 == 3:
+            book.reconcile(Proof("source", "project", str(i), attempt, Kind.NOT_SENT))
+        if i % 6 == 4:
+            book.reconcile(Proof("source", "project", str(i), attempt, Kind.PARTIAL, i))
+        if i % 6 == 5:
+            assert (
+                book.reconcile(Proof("source", "project", str(i), attempt, Kind.UNKNOWN)).attempt
+                == attempt
+            )
+        for limit in limits:
+            if limit.window != period or i % 6 == 3:
+                continue
+            qty = {
+                Unit.TOKENS: 20,
+                Unit.INVOCATIONS: 1,
+                Unit.NODES: 1,
+                Unit.ATTEMPTS: 1,
+                Unit.USD_NANO: i + 1,
+            }[limit.unit]
+            if i % 6 == 1:
+                change = Balance(reserved=qty)
+            elif limit.unit is Unit.USD_NANO:
+                confirmed = i if i % 6 in (2, 4) else 0
+                change = Balance(confirmed=confirmed, exposed=0 if i % 6 == 2 else qty - confirmed)
+            elif limit.unit is Unit.TOKENS:
+                change = Balance(confirmed=12) if i % 6 == 2 else Balance(exposed=20)
+            else:
+                change = Balance(confirmed=qty)
+            expected[limit] += change
+        with pytest.raises(ValueError, match="duplicate_attempt"):
+            book.allocate(replace(r, step=uuid7()), NOW, uuid7(), duplicate)
+        assert {limit: book.balance(limit) for limit in limits} == expected

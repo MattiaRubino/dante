@@ -629,11 +629,7 @@ class Panel:
             )
         step = timedelta(seconds=w.cadence_seconds)
         impaired = w.state == "ACTIVE" and (
-            not profile.check
-            or not profile.publish
-            or not profile.expose
-            or profile.revoked
-            or profile.source != "AVAILABLE"
+            not profile.covers(w, following)
             or now >= w.deadline
             or (following is not None and following + step <= now)
         )

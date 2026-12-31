@@ -2791,7 +2791,18 @@ async def test_same_acceptance_from_chat_and_pending_queue(home: Scenario, deliv
 
 
 @pytest.mark.parametrize(
-    "loss", ["deadline", "check", "controls", "expose", "publish", "revoked", "source"]
+    "loss",
+    [
+        "deadline",
+        "check",
+        "controls",
+        "expose",
+        "publish",
+        "revoked",
+        "source",
+        "capacity",
+        "cadence",
+    ],
 )
 async def test_publication_rechecks_authority_after_last_sql_wait(
     home: Scenario, monkeypatch: pytest.MonkeyPatch, loss: str
@@ -2821,6 +2832,8 @@ async def test_publication_rechecks_authority_after_last_sql_wait(
         else:
             access.settings = replace(
                 ENABLED,
+                capacity=6 if loss == "capacity" else ENABLED.capacity,
+                cadence_minutes=30 if loss == "cadence" else ENABLED.cadence_minutes,
                 check=loss != "check",
                 controls=loss != "controls",
                 expose=loss != "expose",
@@ -3100,3 +3113,79 @@ async def test_distinct_trace_roots_do_not_multiply_a_reclaimed_check(
         recorded = await db.get(Check, (*s.fence.owner.key, receipt.watch, last.check))
         assert recorded
         assert (recorded.generation, recorded.state) == (last.generation, "WINDOW")
+
+
+@pytest.mark.parametrize("change", ["capacity", "cadence", "controls", "still_covered"])
+async def test_remaining_grid_governs_observation_and_recovery(
+    home: Scenario, change: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    access = Access(home)
+    middle = await prepare(home)
+    receipt = await access.panel.confirm(*await offer(home))
+    await open_slot(home, middle)
+    home.at += 15 * MIN
+    claim = await home.acquire()
+    assert claim
+    covered = change == "still_covered"
+    # Seven autonomous checks before the excluded two-hour deadline.
+    access.settings = replace(
+        ENABLED,
+        admit=False,
+        capacity=6 if change == "capacity" else 7,
+        cadence_minutes=30 if change == "cadence" else 15,
+        controls=change != "controls",
+    )
+    assert (await access.panel.read(receipt.watch)).impaired is not covered
+    reads = 0
+    original = availability._assess
+
+    # The protected read must not start when the live policy is insufficient.
+    async def counted(*args: Any, **kwargs: Any) -> Any:
+        nonlocal reads
+        reads += 1
+        return await original(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(availability, "_assess", counted)
+        observation = await access.calendar.observe(claim)
+        assert observation.state == ("WINDOW" if covered else "UNKNOWN")
+        outcome = await finish(home.factory, access, claim, observation, access.calendar)
+    if covered:
+        assert reads == 2
+        assert outcome == "PUBLISHED"
+        assert await counts(home) == (1, 1, 1)
+    else:
+        assert reads == 0
+        assert outcome == "ACTIVE"
+        item = await access.panel.read(receipt.watch)
+        assert item.unknown == 1
+        assert item.following == BASE + 30 * MIN
+        assert await counts(home) == (1, 0, 0)
+        access.settings = replace(ENABLED, admit=False, capacity=7)
+        home.at += 15 * MIN
+        worker = await Worker.start(home.factory, access, home.fence)
+        assert await worker.run_once(MIN, access.calendar) == "PUBLISHED"
+        assert await counts(home) == (1, 1, 1)
+
+
+async def test_grid_revision_respects_current_ceiling_and_preserves_stop(home: Scenario) -> None:
+    access = Access(home)
+    await prepare(home)
+    receipt = await access.panel.confirm(*await offer(home))
+    # A revision consumes a fresh reservation even at the same clock instant.
+    change = Control(receipt.watch, receipt.revision, BASE + 90 * MIN)
+    access.settings = replace(ENABLED, capacity=5)
+    with pytest.raises(WorkError, match="capacity"):
+        await access.panel.control(uuid7(), change)
+    old = await access.panel.read(receipt.watch)
+    assert old.revision == receipt.revision
+    assert old.deadline == SPEC.deadline
+    assert old.impaired
+    access.settings = replace(ENABLED, capacity=6)
+    revised = await access.panel.control(uuid7(), change)
+    assert revised.revision == receipt.revision + 1
+    assert not (await access.panel.read(receipt.watch)).impaired
+    access.settings = replace(ENABLED, capacity=0, admit=False)
+    stopped = await access.panel.control(uuid7(), Control(receipt.watch, revised.revision))
+    assert stopped.current == "STOPPED"
+    assert await counts(home) == (1, 0, 0)

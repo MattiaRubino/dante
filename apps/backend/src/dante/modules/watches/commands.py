@@ -25,7 +25,7 @@ from dante.platform.database.mappings.watches import (
     WatchRevisionRow as Revision,
 )
 
-from .authority import Authority, Fence, WorkError, authorized, guard, lock_owner
+from .authority import Authority, Fence, Policy, WorkError, authorized, guard, lock_owner
 from .mandates import Control as Control
 from .mandates import Mandate as Mandate
 from .mandates import intent as intent
@@ -309,4 +309,10 @@ async def apply(
     checked_at = await authorized(db, authority, f, epoch, control=stop)
     if not stop and checked_at >= min(cmd.expires_at, w.deadline):
         raise WorkError("expired_envelope")
+    if not stop and isinstance(authority, Policy):
+        profile = authority.profile(f, w.watch_ref)
+        if not profile.ready or profile.cadence_minutes * 60 != w.cadence_seconds:
+            raise WorkError("unavailable")
+        if not profile.covers(w, position(w, first)):
+            raise WorkError("capacity")
     return Receipt(w.watch_ref, decision, w.revision, w.state)

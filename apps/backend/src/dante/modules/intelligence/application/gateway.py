@@ -118,6 +118,9 @@ class Manifest:
             and scope.language in self.languages
             and scope.purpose == self.purpose
             and self.allows_retention(scope)
+            and type(ordinal) is int
+            and type(spent) is int
+            and type(wire_bytes) is int
             and 1 <= ordinal <= scope.max_invocations
             and 0 <= spent <= scope.ceiling - self.maximum
             and 0 < wire_bytes <= self.input_bytes

@@ -18,6 +18,7 @@ from dante.modules.intelligence.application.attempts import Tariff
 from dante.modules.intelligence.application.dispatch import Task
 from dante.modules.intelligence.application.interpretation_profiles import HOME_PROFILES, Profile
 from dante.modules.intelligence.contracts.model_access import (
+    ProviderInvocationRequest,
     ProviderUsageEvidence,
     ProviderUsageState,
 )
@@ -282,17 +283,13 @@ def test_profile_upgrade_cannot_expand_recipient_zone_or_permissions(
     assert not gw.available()
 
 
-def test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from dante.modules.intelligence.contracts.model_access import ProviderInvocationRequest
-
+def _review_request() -> tuple[gw.Admission, ProviderInvocationRequest]:
     until = datetime.now(UTC) + timedelta(minutes=1)
     scope = gw.mandate(uuid7(), "it", until)
     policy = gw.policy_for("test", "it", False)
     plan = gw.select(scope, policy, Task.ANALYSIS, "test", ())
     assert plan
-    primary, review = plan.profiles
+    _, review = plan.profiles
     doc = review.route.document
     (b,) = doc.provider_binding_definitions
     (h,) = doc.harness_definitions
@@ -318,7 +315,18 @@ def test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget(
         provider_api_revision=b.api_revision,
         provider_service_tier=b.service_tier,
     )
+    return plan, req
+
+
+def test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plan, req = _review_request()
+    primary, review = plan.profiles
+    scope = plan.scope
+    until = req.deadline
     assert plan.dispatch(req, previous=primary.digest, spent=34720000) == review
+    assert plan.dispatch(req, previous=primary.digest, spent=34720001) is None
     restricted = replace(scope, requires_verified_cache=True)
     assert not review.matches(req, restricted, datetime.now(UTC))
     assert replace(plan, scope=restricted).dispatch(req, previous=primary.digest, spent=0) is None
@@ -340,7 +348,7 @@ def test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget(
         gw, "catalogue", lambda: (*initial[:2], replace(review, validator="unknown"))
     )
     assert plan.dispatch(req, previous=primary.digest, spent=0) is None
-    assert gw.select(scope, policy, Task.ANALYSIS, "test", ()) is None
+    assert gw.select(scope, gw.policy_for("test", "it", False), Task.ANALYSIS, "test", ()) is None
 
 
 @pytest.mark.parametrize(
@@ -605,3 +613,143 @@ def test_object_before_transfer_end_is_never_an_attested_result(
     assert result.usage.state is ProviderUsageState.UNKNOWN
     assert result.output_text is None
     assert reads == (["request", "frame"] if framing == "lost_end" else ["request"])
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_all_home_envelopes_use_the_same_integer_limits(
+    language: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    routes = tuple(gw.interpretation(profile, language) for profile in HOME_PROFILES)
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", ",".join(p.digest for p in routes))
+    expected = {"luna": 3264000, "terra": 32640000, "sol": 65280000}
+    assert set(home.MODELS.values()) == set(expected)
+    now = datetime.now(UTC)
+    for entry in (*gw.catalogue(), *routes):
+        assert entry.maximum == expected[home.MODELS[entry.model]]
+        history = gw.historical_profile(
+            entry.policy, entry.digest, entry.model, entry.tariff.version
+        )
+        assert history
+        assert history.maximum == entry.maximum
+        assert history.tariff == entry.tariff
+        assert gw.historical_profile(entry.policy, entry.digest, entry.model, "other") is None
+        assert (entry.input_bytes, entry.combined_tokens) == (18432, 19968)
+        scope = gw.mandate(uuid7(), language, now + timedelta(minutes=1), entry)
+        for task in entry.tasks:
+            for ordinal, spent, size, ok in (
+                (1, scope.ceiling - entry.maximum, 18432, True),
+                (1, scope.ceiling - entry.maximum + 1, 1, False),
+                (1, 0, 18433, False),
+                (1, False, 1, False),
+                (True, 0, 1, False),
+                (1, 0, True, False),
+            ):
+                assert (
+                    entry.permits(scope, task, now, ordinal=ordinal, spent=spent, wire_bytes=size)
+                    is ok
+                )
+
+
+@pytest.mark.parametrize("quantity", [1, -1, False, 0.0, None, "0"])
+def test_unsupported_tool_metering_cannot_qualify_a_home_answer(quantity: object) -> None:
+    model = next(iter(home.MODELS))
+    usage: dict[str, object] = {
+        "input_tokens": 10,
+        "output_tokens": 5,
+        "total_tokens": 15,
+        "input_tokens_details": {"cached_tokens": 0},
+        "output_tokens_details": {"reasoning_tokens": 0},
+        "tool_use_tokens": 0,
+    }
+    data = {
+        "model": model,
+        "status": "completed",
+        "service_tier": "default",
+        "usage": usage,
+        "output": [
+            {
+                "type": "message",
+                "role": "assistant",
+                "content": [{"type": "output_text", "text": "ok"}],
+            }
+        ],
+    }
+    assert home.parse_response(data, model).finish == "stop"
+    usage["tool_use_tokens"] = quantity
+    with pytest.raises(ValueError, match="usage"):
+        home.parse_response(data, model)
+
+
+def test_retired_tariffs_survive_catalogue_rebuild_without_live_models(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Rebuild as at process startup. A retired alias need not be routable anymore.
+    prior = gw._billing_profiles()
+    monkeypatch.setattr(home, "MODELS", {})
+    current = gw._billing_profiles()
+    assert current == prior
+    assert {row.maximum for key, row in current.items() if key[0] == "home-bilingual-5"} == {
+        3264000,
+        32640000,
+        65280000,
+    }
+
+
+def test_attempt_budget_exact_holds_conflicts_and_checkpoint_rollback() -> None:
+    from decimal import localcontext
+
+    from dante.modules.intelligence.application.attempts import AttemptBudget, Receipt
+    from dante.modules.intelligence.contracts.model_access import (
+        ProviderAcceptanceCertainty as Acceptance,
+    )
+
+    plan, req = _review_request()
+    primary, review = plan.profiles
+    scope = plan.scope
+    first = Receipt(
+        uuid7(),
+        uuid7(),
+        scope.work,
+        scope.revision,
+        primary.route.identity,
+        primary.model,
+        primary.tariff,
+        Decimal("0.03264"),
+        datetime.now(UTC),
+    )
+    # A recovered hold elsewhere in the campaign can consume any fraction of the cap.
+    with localcontext() as ctx:
+        ctx.prec = 2
+        for amount, reason in (("0.034720001", "budget"), ("0.03472", None)):
+            prior = replace(first, reserved=Decimal(amount), amount=Decimal(amount))
+            budget = AttemptBudget(Decimal("0.1"), review.tariff, recovered=(prior,))
+            assert budget.admit(req, 19968, Decimal("0.1")) == reason
+            if reason is None:
+                assert budget.available == 0
+    book = AttemptBudget(Decimal("1"), primary.tariff, recovered=(first,))
+    for inputs, expected in ((37500, "0.0375"), (50000, "0.05"), (37500, "0.05")):
+        usage = ProviderUsageEvidence(ProviderUsageState.KNOWN, inputs, 0, inputs)
+        fact = book.reconcile(first.attempt, Acceptance.NOT_ACCEPTED, usage)
+        assert fact.conflict
+        assert fact.held == Decimal(expected)
+    assert book.available == Decimal("0.95")
+    assert (
+        AttemptBudget(Decimal("1"), primary.tariff, recovered=book.receipts).available
+        == book.available
+    )
+
+    def fail_checkpoint(entries: tuple[Receipt, ...]) -> None:
+        if len(entries) > 1 or entries[0].amount is not None:
+            raise OSError("checkpoint")
+
+    guarded = AttemptBudget(Decimal("1"), review.tariff, checkpoint=fail_checkpoint)
+    assert guarded.admit(req, 19968, Decimal("1")) is None
+    original = guarded.receipts
+    with pytest.raises(OSError, match="checkpoint"):
+        guarded.reconcile(
+            req.provider_attempt_id,
+            Acceptance.ESTABLISHED,
+            ProviderUsageEvidence(ProviderUsageState.KNOWN, 1, 1, 2),
+        )
+    assert guarded.receipts == original
+    assert guarded.available == Decimal("0.93472")

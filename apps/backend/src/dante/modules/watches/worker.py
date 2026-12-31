@@ -330,7 +330,9 @@ async def renew(
         return replace(claim, until=end)
 
 
-def _permit_card(authority: Authority, claim: Claim, mandate: Proof, at: datetime) -> None:
+def _permit_card(
+    authority: Authority, claim: Claim, mandate: Proof, due: datetime, at: datetime
+) -> None:
     """Check the issued destination and the live rights, even after a flush wait."""
     f = claim.fence
     w = mandate.watch
@@ -356,17 +358,15 @@ def _permit_card(authority: Authority, claim: Claim, mandate: Proof, at: datetim
     if not isinstance(authority, Policy):
         raise WorkError("stale_publication")
     profile = authority.profile(f, claim.watch)
-    rights = set()
-    if profile.check is True and profile.source == "AVAILABLE" and profile.revoked is False:
-        rights.add(auth.Right.CHECK)
-    if profile.publish is True and profile.expose is True and profile.controls is True:
-        rights.add(auth.Right.PUBLISH_WINDOW)
+    if not profile.covers(w, due):
+        raise WorkError("stale_publication")
+    rights = frozenset({auth.Right.CHECK, auth.Right.PUBLISH_WINDOW})
 
     if (
         auth.decide(
             approved=publication(original, mandate.recipient.key),
             current=publication(current, (w.account_ref, w.self_person_ref)),
-            rights=frozenset(rights),
+            rights=rights,
             protected=mandate.card is None and w.epoch == f.epoch,
             at=at,
             deadlines=(w.deadline, claim.until, f.valid_until),
@@ -465,7 +465,7 @@ async def finish(
             at = await authorized(db, authority, f, epoch)
             if at >= min(w.deadline, claim.until):
                 raise WorkError("expired_claim")
-            _permit_card(authority, claim, mandate, at)
+            _permit_card(authority, claim, mandate, c.due_at, at)
             event = Published(w.watch_ref, uuid7())
             db.add(
                 Publication(
@@ -482,7 +482,9 @@ async def finish(
             w.state = "PUBLISHED"
             await db.flush()
             await cancel_pending(db, w)
-            _permit_card(authority, claim, mandate, await authorized(db, authority, f, epoch))
+            _permit_card(
+                authority, claim, mandate, c.due_at, await authorized(db, authority, f, epoch)
+            )
         else:
             following = c.slot + 1
             if position(w, following) < w.deadline:

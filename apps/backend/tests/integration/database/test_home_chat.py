@@ -507,6 +507,15 @@ def test_provider_accounting_and_restart(
                 entries = await attempts(db, row)
                 assert [e.outcome for e in entries] == states
                 assert len({e.invocation_ref for e in entries}) == len(states)
+                ceilings = {"luna": 3_264_000, "terra": 32_640_000, "sol": 65_280_000}
+                assert [e.reserved for e in entries] == [
+                    ceilings[home.MODELS[e.model]] for e in entries
+                ]
+                # If recovery proves no dispatch, the original ceiling remains
+                # for audit but the turn has no charge and no attempts.
+                assert row.reserved == (
+                    sum(e.reserved for e in entries) if entries else job.plan.maximum
+                )
                 if len(entries) == 2:
                     first, review = entries
                     assert first.turn_ref == review.turn_ref == job.turn
@@ -610,6 +619,11 @@ def test_provider_accounting_and_restart(
                 q = ChatSend(id=uuid4(), request=uuid4(), question=question)
                 job = await submit(q)
                 assert job
+                async with factory.begin() as db:
+                    held = await db.get(Turn, job.turn)
+                    assert held
+                    assert held.reserved == held.charge == job.plan.maximum
+                    assert not await attempts(db, held)
                 calls.clear()
                 script.extend(scripted)
                 await complete(factory, job)

@@ -4,6 +4,7 @@ The local book exercises the same movement arithmetic as the Home reader.
 It cannot issue a durable claim. Only the PostgreSQL owner can do that.
 """
 
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
@@ -42,6 +43,14 @@ class Balance:
             self.reserved + other.reserved,
             self.exposed + other.exposed,
             self.confirmed + other.confirmed,
+        )
+
+    def __sub__(self, other: Balance) -> Balance:
+        return Balance(
+            self.opening - other.opening,
+            self.reserved - other.reserved,
+            self.exposed - other.exposed,
+            self.confirmed - other.confirmed,
         )
 
 
@@ -127,12 +136,17 @@ class Reservation:
         if (
             not count(self.revision)
             or count(self.ordinal) not in (1, 2)
+            or not isinstance(self.work, UUID)
+            or not isinstance(self.step, UUID)
+            or not isinstance(self.scopes, frozenset)
             or not self.scopes
-            or not self.route
-            or not self.tariff
+            or any(not isinstance(s, str) or not s.strip() for s in self.scopes)
+            or not self.route.strip()
+            or not self.tariff.strip()
             or self.deadline.utcoffset() is None
         ):
             raise ValueError("invalid_reservation")
+        object.__setattr__(self, "deadline", self.deadline.astimezone(UTC))
 
     @property
     def key(self) -> tuple[UUID, int, UUID, int]:
@@ -232,14 +246,15 @@ class Forecast:
     """Atomic in-process comparison only. Never connect this class to a transport."""
 
     def __init__(self, limits: tuple[Limit, ...]) -> None:
-        for i, a in enumerate(limits):
-            if any(
-                (a.scope, a.unit) == (b.scope, b.unit)
-                and max(a.window.start, b.window.start) < min(a.window.end, b.window.end)
-                for b in limits[:i]
-            ):
+        self._windows: dict[str, dict[Unit, list[Limit]]] = {}
+        for limit in sorted(limits, key=lambda item: item.window.start):
+            periods = self._windows.setdefault(limit.scope, {}).setdefault(limit.unit, [])
+            if periods and periods[-1].window.end > limit.window.start:
                 raise ValueError("overlapping_limit")
-        self._limits = limits
+            periods.append(limit)
+        self._balances = {limit: limit.opening for limit in limits}
+        self._attempts: dict[UUID, tuple[UUID, int, UUID, int]] = {}
+        self._invocations: set[UUID] = set()
         self._lock = RLock()
         self._positions: dict[tuple[UUID, int, UUID, int], Position] = {}
         self._proofs: dict[tuple[str, str, str], Proof] = {}
@@ -255,53 +270,78 @@ class Forecast:
         with self._lock:
             return tuple(self._proofs.values())
 
-    def _balance(self, limit: Limit, exclude: Reservation | None = None) -> Balance:
-        result = limit.opening
-        for p in self._positions.values():
-            if limit in p.limits and p.reservation != exclude:
-                result += p.balance(limit.unit)
-        return result
+    def _store(self, position: Position) -> Position:
+        # Publish one delta under the same lock as admission. Period changes
+        # debit the old window only once all checks on the new window passed.
+        key = position.reservation.key
+        prior = self._positions.get(key)
+        balances = {}
+        if prior:
+            for limit in prior.limits:
+                balances[limit] = self._balances[limit] - prior.balance(limit.unit)
+        for limit in position.limits:
+            balances[limit] = balances.get(limit, self._balances[limit]) + position.balance(
+                limit.unit
+            )
+        self._balances.update(balances)
+        self._positions[key] = position
+        return position
 
     def balance(self, limit: Limit) -> Balance:
         with self._lock:
-            if limit not in self._limits:
+            if limit not in self._balances:
                 raise ValueError("unknown_limit")
-            return self._balance(limit)
+            return self._balances[limit]
 
     def discrepancy(self, limit: Limit, billed: int) -> int:
         # Project-level evidence cannot settle an individual attempt.
         b = self.balance(limit)
         return count(billed) - b.confirmed - b.opening
 
+    def _active(self, scope: str, now: datetime) -> dict[Unit, Limit]:
+        active = {}
+        for unit, periods in self._windows.get(scope, {}).items():
+            index = bisect_right(periods, now, key=lambda item: item.window.start) - 1
+            if index >= 0 and now < periods[index].window.end:
+                active[unit] = periods[index]
+        return active
+
     def _check(self, r: Reservation, now: datetime) -> tuple[Limit, ...]:
         if now.utcoffset() is None or now >= r.deadline or r.route in self._blocked:
             raise ValueError("route_closed")
-        all_keys = {
-            (bucket.scope, bucket.unit) for bucket in self._limits if bucket.scope in r.scopes
-        }
-        active = tuple(
-            bucket
-            for bucket in self._limits
-            if bucket.scope in r.scopes and bucket.window.start <= now < bucket.window.end
-        )
-        if (
-            {bucket.scope for bucket in active} != r.scopes
-            or len(active) != len(all_keys)
-            or not any(bucket.unit is Unit.USD_NANO for bucket in active)
-        ):
+        if r.ordinal == 2:
+            first = self._positions.get((r.work, r.revision, r.step, 1))
+            if (
+                not first
+                or first.released
+                or first.reservation.scopes != r.scopes
+                or r.deadline > first.reservation.deadline
+                or not first.amount
+                or not first.amount.final
+                or first.amount.conflict
+                or first.amount.overrun
+                or (first.tokens or 0) > first.reservation.cost.tokens
+            ):
+                raise ValueError("unresolved_predecessor")
+        active: list[Limit] = []
+        for scope in sorted(r.scopes):
+            windows = self._active(scope, now)
+            if not windows or len(windows) != len(self._windows[scope]):
+                raise ValueError("missing_limit")
+            active.extend(windows.values())
+        if not any(limit.unit is Unit.USD_NANO for limit in active):
             raise ValueError("missing_limit")
+        old = self._positions.get(r.key)
+        carried = set(old.limits) if old else set()
         for limit in active:
-            if self._balance(limit, r).total + r.cost.quantity(limit.unit) > limit.maximum:
+            # At transfer the existing reservation already holds this quantity.
+            extra = 0 if limit in carried else r.cost.quantity(limit.unit)
+            if self._balances[limit].total + extra > limit.maximum:
                 raise ValueError("limit_" + limit.unit.value)
-        return active
+        return tuple(active)
 
     def require_dimensions(self, scope: str, now: datetime, expected: frozenset[Unit]) -> None:
-        granted = {
-            limit.unit
-            for limit in self._limits
-            if limit.scope == scope and limit.window.start <= now < limit.window.end
-        }
-        if not expected <= granted:
+        if now.utcoffset() is None or not expected <= self._active(scope, now).keys():
             raise ValueError("missing_dimension")
 
     def allocate(self, r: Reservation, now: datetime, invocation: UUID, attempt: UUID) -> Position:
@@ -313,6 +353,7 @@ class Forecast:
             try:
                 return self.transfer(r, now, invocation, attempt)
             except ValueError:
+                self.release(r)
                 del self._positions[r.key]
                 raise
 
@@ -323,32 +364,18 @@ class Forecast:
                 if old.reservation != r:
                     raise ValueError("intent_conflict")
                 return old
-            siblings = [p for p in self._positions.values() if p.reservation.key[:3] == r.key[:3]]
-            if r.ordinal != len(siblings) + 1 or any(
-                p.reservation.scopes != r.scopes
-                or r.deadline > p.reservation.deadline
-                or not p.amount
-                or not p.amount.final
-                or p.amount.conflict
-                or p.amount.overrun
-                or p.released
-                for p in siblings
-            ):
-                raise ValueError("unresolved_predecessor")
-            pos = Position(r, self._check(r, now))
-            self._positions[r.key] = pos
-            return pos
+            return self._store(Position(r, self._check(r, now)))
 
     def transfer(self, r: Reservation, now: datetime, invocation: UUID, attempt: UUID) -> Position:
         with self._lock:
             old = self._positions.get(r.key)
             if not old or old.reservation != r or old.released:
                 raise ValueError("missing_reservation")
+            if not isinstance(invocation, UUID) or not isinstance(attempt, UUID):
+                raise ValueError("invalid_attempt")
             if old.invocation == invocation and old.attempt == attempt:
                 return old
-            if old.attempt or any(
-                p.invocation == invocation or p.attempt == attempt for p in self._positions.values()
-            ):
+            if old.attempt or invocation in self._invocations or attempt in self._attempts:
                 raise ValueError("duplicate_attempt")
             # Move the parent's reservation only after every new period admits it.
             pos = replace(
@@ -358,7 +385,9 @@ class Forecast:
                 attempt=attempt,
                 amount=Exposure(r.cost.nano),
             )
-            self._positions[r.key] = pos
+            self._store(pos)
+            self._invocations.add(invocation)
+            self._attempts[attempt] = r.key
             return pos
 
     def release(self, r: Reservation) -> None:
@@ -366,11 +395,12 @@ class Forecast:
             old = self._positions[r.key]
             if old.attempt or old.reservation != r:
                 raise ValueError("proof_required")
-            self._positions[r.key] = replace(old, released=True)
+            self._store(replace(old, released=True))
 
     def reconcile(self, proof: Proof) -> Position:
         with self._lock:
-            pos = next((p for p in self._positions.values() if p.attempt == proof.attempt), None)
+            key = self._attempts.get(proof.attempt)
+            pos = self._positions.get(key) if key else None
             if not pos or not pos.amount or proof.scope not in pos.reservation.scopes:
                 raise ValueError("unmatched_receipt")
             current = pos.amount
@@ -379,23 +409,26 @@ class Forecast:
                 return pos
             kind = proof.kind
             replacement = kind in {Kind.SUBSTITUTE, Kind.INCREMENT}
-            if prior:
-                self._blocked.add(pos.reservation.route)
-                self._positions[pos.reservation.key] = replace(
-                    pos,
-                    released=False,
-                    tokens=max(pos.tokens or 0, proof.tokens or 0),
-                    amount=replace(
-                        current, conflict=True, confirmed=max(current.confirmed, proof.nano or 0)
-                    ),
+            if prior or (
+                replacement
+                and (
+                    not pos.last
+                    or not current.final
+                    or (proof.source, proof.scope, proof.previous) != pos.last.identity
                 )
-                raise ValueError("receipt_conflict")
-            if replacement and (
-                not pos.last
-                or not current.final
-                or (proof.source, proof.scope, proof.previous) != pos.last.identity
             ):
                 self._blocked.add(pos.reservation.route)
+                # Retain the exposure without booking an unlinked delta as a payment.
+                self._store(
+                    replace(
+                        pos,
+                        released=False,
+                        tokens=max(pos.tokens or 0, proof.tokens or 0),
+                        amount=replace(
+                            current, conflict=True, maximum=max(current.maximum, proof.nano or 0)
+                        ),
+                    )
+                )
                 raise ValueError("receipt_conflict")
             if kind is Kind.UNKNOWN or (current.final and kind is Kind.PARTIAL):
                 return pos
@@ -444,8 +477,7 @@ class Forecast:
                 released=kind is Kind.NOT_SENT and not conflict,
             )
             self._proofs[proof.identity] = proof
-            self._positions[pos.reservation.key] = updated_pos
-            return updated_pos
+            return self._store(updated_pos)
 
 
 class Result(StrEnum):
@@ -477,6 +509,7 @@ class Observation:
         if (
             not self.family
             or not self.configuration
+            or type(self.on_time) is not bool
             or not isinstance(self.result, Result)
             or count(self.corrections) > count(self.attempts)
             or (self.result is Result.DENIED) != bool(self.denial)
