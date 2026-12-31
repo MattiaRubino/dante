@@ -14241,3 +14241,157 @@ async def test_restored_health_withdrawal_requires_exact_authorized_choice() -> 
     ):
         with pytest.raises(MemoryConflictError):
             Withdrawal(choice.model_copy(update=changes), revision, BASE)
+
+
+async def test_personal_receipts_and_health_remain_scoped_on_one_physical_session(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.memory.owner import settings_receipt
+
+    async with scene.factory() as session:
+        engine = session.bind
+        assert isinstance(engine, AsyncEngine)
+    async with owner_scene(scene.db, monkeypatch) as other, engine.connect() as conn:
+        factory = async_sessionmaker(conn, expire_on_commit=False)
+        a, b = replace(scene, factory=factory), replace(other, factory=factory)
+        async with conn.begin():
+            pid = await conn.scalar(text("SELECT pg_backend_pid()"))
+            assert await conn.scalar(text("SELECT current_user")) == "dante_runtime"
+        chat = uuid7()
+        await _save_time(a, "In ufficio pranzo alle 12", chat)
+        await _save_time(b, "In ufficio pranzo alle 14", chat)
+        command = await _edit_lunch(a, 750)
+        original = await view(a)
+        before = await view(b)
+        for ref in (command.request, uuid7()):
+            with pytest.raises(MemoryConflictError) as err:
+                async with factory.begin() as db:
+                    await settings_receipt(db, b.ctx, command.model_copy(update={"request": ref}))
+            assert not str(err.value)
+        assert command.control
+        second = command.model_copy(
+            update={
+                "expected": before.revision,
+                "control": command.control.model_copy(update={"minute": 870}),
+            }
+        )
+        async with factory() as db:
+            await apply(db, b.ctx, second, BASE)
+            await db.rollback()
+        assert await view(b) == before
+        assert await view(a) == original
+        await issue(b, second)
+        for owner, request, foreign, minute in (
+            (a, command, second, 750),
+            (b, second, command, 870),
+        ):
+            async with factory.begin() as db:
+                receipt = await settings_receipt(db, owner.ctx, request)
+                assert receipt.replay
+            with pytest.raises(MemoryConflictError):
+                async with factory.begin() as db:
+                    await settings_receipt(db, owner.ctx, foreign)
+            declarations = (await view(owner)).declarations
+            assert declarations
+            assert [v.minute for v in declarations.items] == [minute]
+
+        keys = store.Keys(token_bytes(32), token_bytes(32))
+        left = await _health_choice(a, "grant", None)
+        right = await _health_choice(b, "grant", None)
+        first = _protected_change(left)
+        other_change = _protected_change(right).model_copy(update={"request": first.request})
+        one = await _persist(a, first, keys)
+        two = await _persist(b, other_change, keys)
+        assert one != two
+        for ref in (left, uuid7()):
+            with pytest.raises(MemoryConflictError):
+                await _retained(b, ref, keys)
+        await _health_choice(a, "revoke", left)
+        with pytest.raises(MemoryConflictError):
+            await _retained(a, left, keys)
+        assert await _persist(b, other_change, keys) == two
+        remaining = await _retained(b, right, keys)
+        assert remaining.revision == two
+        (entry,) = remaining.entries
+        assert entry.declaration == other_change.declaration
+        assert await view(a) == original
+        async with conn.begin():
+            assert await conn.scalar(text("SELECT pg_backend_pid()")) == pid
+
+
+async def test_personal_tables_effective_privileges_match_the_owner_contract(
+    scene: Scenario,
+) -> None:
+    from sqlalchemy import text
+
+    # Effective access, including inherited rights and grants on individual columns.
+    tables = {
+        "activity_preference",
+        "memory_copy",
+        "memory_habit",
+        "memory_habit_origin",
+        "memory_health_permission",
+        "memory_health_receipt",
+        "memory_health_statement",
+        "memory_period_work",
+        "memory_receipt",
+        "memory_support",
+    }
+    without_delete = {"memory_health_permission", "memory_receipt"}
+    updates = {
+        "memory_habit": {"revision", "minute", "generation", "saved_at", "corrected"},
+        "memory_health_permission": {
+            "revision",
+            "request_ref",
+            "previous",
+            "notice_version",
+            "granted",
+            "changed_at",
+            "decision",
+            "store_head",
+        },
+        "memory_period_work": {"due_at", "lease_ref", "attempts", "proof"},
+    }
+    async with scene.factory.begin() as db:
+        rows = (
+            await db.execute(
+                text("""
+            SELECT c.relname, pg_get_userbyid(c.relowner), r.role_name, p.privilege,
+                   has_table_privilege(r.role_name, c.oid, p.privilege),
+                   ARRAY(
+                       SELECT a.attname FROM pg_attribute a
+                       WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                         AND CASE WHEN p.privilege IN ('SELECT','INSERT','UPDATE','REFERENCES')
+                             THEN has_column_privilege(r.role_name, c.oid, a.attnum, p.privilege)
+                             ELSE false END
+                   )
+            FROM pg_class c
+            CROSS JOIN (VALUES ('dante_runtime'::name), ('dante_observer'::name)) r(role_name)
+            CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','REFERENCES',
+                                    'TRIGGER','TRUNCATE','MAINTAIN']) p(privilege)
+            WHERE c.relnamespace = 'dante'::regnamespace AND c.relkind IN ('r','p')
+              AND (starts_with(c.relname, 'memory_') OR c.relname = 'activity_preference')
+        """)
+            )
+        ).all()
+    assert {row[0] for row in rows} == tables
+    assert len(rows) == len(tables) * 2 * 8
+    for table, owner, role, privilege, granted, columns in rows:
+        assert owner == "dante_owner"
+        allowed = role == "dante_runtime" and (
+            privilege in {"SELECT", "INSERT"}
+            or (privilege == "DELETE" and table not in without_delete)
+        )
+        assert granted is allowed, (table, role, privilege)
+        if not granted:
+            permitted = (
+                updates.get(table, set())
+                if role == "dante_runtime" and privilege == "UPDATE"
+                else set()
+            )
+            assert set(columns) == permitted, (table, role, privilege)
