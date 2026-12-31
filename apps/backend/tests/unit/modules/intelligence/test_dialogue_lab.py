@@ -1133,3 +1133,222 @@ def test_vector_replacement_excludes_withdrawals_and_never_compares_model_spaces
     monkeypatch.setattr(VectorGeneration, "normalize", revoke_during_read)
     with pytest.raises(ValueError, match="obsolete"):
         index.rank(current, [1.0, 0.0])
+
+
+@pytest.mark.parametrize(
+    ("context", "width"), [(4096, 1), (4096, 2), (4096, 3), (8192, 2), (16384, 1)]
+)
+def test_resident_layout_requires_the_actual_per_sequence_context(context: int, width: int) -> None:
+    from tooling.ai_lab.hardware import WEIGHTS, flags, verify_layout
+
+    args = flags(WEIGHTS["qwen"], context, "off", sequences=width)
+    assert args[args.index("-np") + 1] == str(width)
+    assert args[args.index("-c") + 1] == str(width * context)
+    assert "--no-context-shift" in args
+    if width > 1:
+        assert {"--no-kv-unified", "--no-cache-prompt", "--no-cache-idle-slots"} <= set(args)
+    slots = [{"id": i, "n_ctx": context, "is_processing": False} for i in reversed(range(width))]
+    assert verify_layout(slots, context, width) == context * width
+    for invalid in [slots[:-1], slots + slots, [], None, False]:
+        with pytest.raises(ValueError, match="slot"):
+            verify_layout(invalid, context, width)
+    for change in (
+        {"id": False},
+        {"id": width},
+        {"n_ctx": context - 1},
+        {"n_ctx": context * 2},
+        {"is_processing": True},
+        {"is_processing": None},
+    ):
+        with pytest.raises(ValueError, match="slot"):
+            verify_layout([*slots[:-1], slots[-1] | change], context, width)
+    if width > 1:
+        with pytest.raises(ValueError, match="slot"):
+            verify_layout([*slots[:-1], slots[0]], context, width)
+
+
+@pytest.mark.parametrize(
+    ("context", "width"),
+    [(4096, True), (4096, 0), (4096, -1), (4096, 5), (8192, 3), (16384, 2), (4096.0, 1)],
+)
+def test_resident_layout_rejects_unqualified_sizes(context: int, width: int) -> None:
+    from tooling.ai_lab.hardware import WEIGHTS, flags
+
+    with pytest.raises(ValueError, match="invalid"):
+        flags(WEIGHTS["qwen"], context, "off", sequences=width)
+    with pytest.raises(ValueError, match="invalid"):
+        flags(WEIGHTS["embed"], 4096, "off", sequences=2)
+
+
+@pytest.mark.asyncio
+async def test_parallel_residents_bound_each_client_and_isolate_uncertain_siblings(
+    tmp_path: Path,
+) -> None:
+    import asyncio
+
+    from tooling.ai_lab.transports import resident_socket
+
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatPreflightError
+
+    active = 0
+    both = asyncio.Event()
+    release = asyncio.Event()
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        nonlocal active
+        if request.url.path == "/apply-template":
+            return httpx2.Response(200, json={"prompt": "synthetic"})
+        if request.url.path == "/tokenize":
+            return httpx2.Response(200, json={"tokens": [2, 4, 8]})
+        assert request.url.path == "/v1/chat/completions"
+        assert json.loads(request.content)["cache_prompt"] is False
+        active += 1
+        if active == 2:
+            both.set()
+        try:
+            await release.wait()
+            return httpx2.Response(
+                200,
+                json={
+                    "model": "private",
+                    "choices": [
+                        {
+                            "message": {"role": "assistant", "content": "not for release"},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 3, "completion_tokens": 1, "total_tokens": 4},
+                },
+            )
+        finally:
+            active -= 1
+
+    path = tmp_path / "private"
+    request = ChatRequest("private", (Message("user", "synthetic"),), 1)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler), base_url="http://localhost", trust_env=False
+    ) as client:
+        with resident_socket(path, "private", 4, sequences=2):
+            a, b, c = (LocalChat(path, "private", 4) for _ in range(3))
+            with pytest.raises(ChatPreflightError, match="overflow"):
+                await c.exchange(client, ChatRequest(request.model, request.messages, 2))
+            left = asyncio.create_task(a.exchange(client, request))
+            right = asyncio.create_task(b.exchange(client, request))
+            try:
+                await asyncio.wait_for(both.wait(), 2)
+                for local in (a, c):
+                    with pytest.raises(ChatPreflightError, match="busy"):
+                        await local.exchange(client, request)
+                left.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await left
+                assert not b.runtime.ready
+                with pytest.raises(ChatPreflightError, match="unavailable"):
+                    await c.exchange(client, request)
+            finally:
+                release.set()
+                await asyncio.gather(left, right, return_exceptions=True)
+            receipt = right.result()
+            assert receipt.finish == "expired"
+            assert not receipt.text
+            assert receipt.usage.total_tokens == 4
+            assert active == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("limit", [0, -1, True, 9])
+async def test_invalid_generation_reservation_never_touches_a_local_slot(
+    tmp_path: Path, limit: int
+) -> None:
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatPreflightError
+
+    def forbidden(request: httpx2.Request) -> httpx2.Response:
+        pytest.fail("invalid output reservation reached the transport")
+
+    local = LocalChat(tmp_path / "private", "private", 8)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(forbidden), base_url="http://localhost"
+    ) as client:
+        with pytest.raises(ChatPreflightError, match="output reservation"):
+            await local.exchange(client, ChatRequest("private", (Message("user", "test"),), limit))
+    assert local.runtime.ready
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"completion_tokens": 3, "total_tokens": 6},
+        {"prompt_tokens": 0, "total_tokens": 1},
+        {"total_tokens": 5},
+        {"prompt_tokens_details": {"cached_tokens": 1}},
+        {"completion_tokens_details": {"reasoning_tokens": 2}},
+    ],
+)
+def test_local_completion_requires_bounded_uncached_usage(change: dict[str, object]) -> None:
+    from tooling.ai_lab.transports import verified_usage
+
+    from dante.modules.intelligence.adapters.outbound.model.provider_http import (
+        IncompleteTransferError,
+    )
+
+    usage = {"prompt_tokens": 3, "completion_tokens": 1, "total_tokens": 4}
+    assert verified_usage(usage, 4, 1).cached_input_tokens is None
+    with pytest.raises(IncompleteTransferError):
+        verified_usage(usage | change, 4, 1)
+
+
+@pytest.mark.parametrize(("margin", "ok"), [(1023, False), (1024, True), (2317, True)])
+def test_resident_device_peak_is_charged_once_against_the_fit_margin(margin: int, ok: bool) -> None:
+    from tooling.ai_lab.hardware import check_headroom
+
+    stats = {"vram_total_mib": 8192, "vram_sample_max_mib": 8192 - margin, "vram_before_mib": 500}
+    if ok:
+        check_headroom(stats)
+    else:
+        with pytest.raises(RuntimeError, match="device margin"):
+            check_headroom(stats)
+    assert stats["sampled_margin_mib"] == margin
+    for bad in (None, True, 0, 8193):
+        with pytest.raises(ValueError, match="device budget"):
+            check_headroom(stats | {"vram_sample_max_mib": bad})
+
+
+def test_resident_probe_reports_refusals_separately_and_preserves_measured_work() -> None:
+    from tooling.ai_lab.resident_load import Trial, request, summarize
+
+    failed = Trial("it", True, "invalid", 200, 207, 12, 0)
+    refused = Trial("en", False, "busy", 0)
+    sample = summarize([failed, refused])
+    assert sample["offered"] == 2
+    assert sample["other"] == sample["busy"] == 1
+    assert sample["verified_ms"]["p99"] is None
+    samples = summarize([failed, refused, Trial("it", False, "verified", 80, 9, 1, 0)])
+    assert samples["verified_ms"] == {"measured": 1, "p50": 80, "p95": 80, "p99": 80}
+    assert samples["output_tokens"]["measured"] == 2
+    assert samples["output_tokens"]["p95"] == 12
+    a, one = request("local", 4096, 0, False)
+    b, two = request("local", 4096, 1, True)
+    assert a.messages[0] == b.messages[0]
+    assert one != two
+    assert len(b.messages[1].content) > len(a.messages[1].content)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '{"code":"42","code":"42"}',
+        '{"code":42}',
+        '{"code":"42","extra":0}',
+        '{"code":"42"} {}',
+        '[["code","42"]]',
+        '{"code":"41"}',
+        '{"code":"42","c\\u006fde":"42"}',
+    ],
+)
+def test_resident_grammar_requires_one_exact_result(body: str) -> None:
+    from tooling.ai_lab.resident_load import exact_code
+
+    assert exact_code('{"code":"42"}', "42", True)
+    assert exact_code("42", "42", False)
+    assert not exact_code(body, "42", True)
+    assert not exact_code("42", "42", True)

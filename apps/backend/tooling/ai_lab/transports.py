@@ -37,8 +37,21 @@ from dante.modules.intelligence.contracts.model_access import (
 )
 
 
-def _single_sequence(context: int) -> Resident:
-    return Resident(Slots(Capacity(2, 1, 0, 1, 1, context, context, 0)), ready=True)
+def _resident(context: int, sequences: int = 1) -> Resident:
+    # Memory is in preallocated slot units. A short prompt cannot share a block
+    # or use the remainder of another sequence. No estimate from GGUF file size.
+    if (
+        type(context) is not int
+        or context <= 0
+        or type(sequences) is not int
+        or sequences < 1
+        or context * sequences > 16384
+    ):
+        raise ValueError("invalid resident layout")
+    return Resident(
+        Slots(Capacity(sequences + 1, 1, 0, sequences, 1, context, context * sequences, sequences)),
+        ready=True,
+    )
 
 
 _sockets: dict[Path, tuple[str, int, Resident]] = {}
@@ -46,9 +59,11 @@ _socket_lock = RLock()
 
 
 @contextmanager
-def resident_socket(socket: Path, model: str, context: int) -> Iterator[None]:
+def resident_socket(
+    socket: Path, model: str, context: int, *, sequences: int = 1
+) -> Iterator[None]:
     """Publish one generation only after the hardware owner verifies its runtime."""
-    runtime = _single_sequence(context)
+    runtime = _resident(context, sequences)
     with _socket_lock:
         if socket in _sockets:
             raise ValueError("socket already owned")
@@ -61,6 +76,39 @@ def resident_socket(socket: Path, model: str, context: int) -> Iterator[None]:
             del _sockets[socket]
 
 
+def verified_usage(raw: object, context: int, limit: int) -> ProviderUsageEvidence:
+    """Fail closed on invalid accounting or evidence of unsolicited prefix reuse."""
+    if not isinstance(raw, dict):
+        raise IncompleteTransferError
+    inputs = raw.get("prompt_tokens_details", {})
+    outputs = raw.get("completion_tokens_details", {})
+    if not isinstance(inputs, dict) or not isinstance(outputs, dict):
+        raise IncompleteTransferError
+    try:
+        usage = ProviderUsageEvidence(
+            ProviderUsageState.KNOWN,
+            raw.get("prompt_tokens"),
+            raw.get("completion_tokens"),
+            raw.get("total_tokens"),
+            cached_input_tokens=inputs.get("cached_tokens"),
+            reasoning_tokens=outputs.get("reasoning_tokens"),
+        )
+    except ValueError:
+        raise IncompleteTransferError from None
+    if (
+        not usage.input_tokens
+        or usage.output_tokens is None
+        or usage.total_tokens is None
+        or usage.total_tokens != usage.input_tokens + usage.output_tokens
+        or usage.input_tokens + limit > context
+        or usage.output_tokens > limit
+        or usage.cached_input_tokens
+        or (usage.reasoning_tokens or 0) > usage.output_tokens
+    ):
+        raise IncompleteTransferError
+    return usage
+
+
 class LocalChat:
     """A process-owned llama.cpp socket. No TCP, environment proxies or redirects."""
 
@@ -69,16 +117,15 @@ class LocalChat:
         self.model = model
         self.context = context
         self.timings: dict[str, float] = {}
-        # Lab servers are started with one physical sequence (-np 1).
-        # Reserve the full context before templating. No VRAM size is
-        # inferred from token counts. This socket has one private owner.
+        # One synthetic stream per client. Capacity is shared by the process
+        # incarnation, never inferred from how many clients were constructed.
         self._owner = uuid7()
         with _socket_lock:
             registered = _sockets.get(socket)
             if registered and registered[:2] != (model, context):
                 raise ChatPreflightError("local profile mismatch")
             # An injected test client may use exchange() without a real socket.
-            self.runtime = registered[2] if registered else _single_sequence(context)
+            self.runtime = registered[2] if registered else _resident(context)
 
     async def __call__(self, request: ChatRequest) -> ChatResponse:
         if request.model != self.model:
@@ -97,6 +144,8 @@ class LocalChat:
     async def exchange(self, client: httpx2.AsyncClient, request: ChatRequest) -> ChatResponse:
         if request.model != self.model:
             raise ChatPreflightError("local model mismatch")
+        if type(request.max_tokens) is not int or not 0 < request.max_tokens < self.context:
+            raise ChatPreflightError("invalid output reservation")
         now = datetime.now(UTC)
         timeout = timedelta(seconds=55)
         until = now + timeout
@@ -105,7 +154,7 @@ class LocalChat:
                 raise ChatPreflightError("local deadline missing offset")
             until = min(until, request.deadline.astimezone(UTC))
         schedule = Schedule(until, timedelta(), timedelta(), timedelta())
-        demand = Demand(uuid7(), self._owner, schedule, 0, self.context, 0)
+        demand = Demand(uuid7(), self._owner, schedule, 0, self.context, 1)
         decision = self.runtime.admit(demand, now)
         if decision is not Admission.ACQUIRED:
             raise ChatPreflightError(decision.value)
@@ -199,7 +248,7 @@ class LocalChat:
             or choice["finish_reason"] not in ("stop", "length")
         ):
             raise ValueError("unexpected output")
-        counts = data["usage"]
+        usage = verified_usage(data.get("usage"), self.context, request.max_tokens)
         self.timings = {
             key: float(v)
             for key, v in data.get("timings", {}).items()
@@ -209,18 +258,7 @@ class LocalChat:
         return ChatResponse(
             message["content"] if isinstance(message.get("content"), str) else "",
             choice["finish_reason"],
-            ProviderUsageEvidence(
-                ProviderUsageState.KNOWN,
-                counts["prompt_tokens"],
-                counts["completion_tokens"],
-                counts["total_tokens"],
-                cached_input_tokens=(counts.get("prompt_tokens_details") or {}).get(
-                    "cached_tokens"
-                ),
-                reasoning_tokens=(counts.get("completion_tokens_details") or {}).get(
-                    "reasoning_tokens"
-                ),
-            ),
+            usage,
         )
 
 

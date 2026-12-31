@@ -23,6 +23,7 @@ MODELS = Path("/mnt/d/DANTE-AI/models")
 BASE = Path.home() / ".cache/dante/llama-b13506"
 BINARY_SHA = "16cd0fe9442f7d438f5a740005b9d0f100a118f1b2db20801ab522ad6da1cf79"
 CLOCK = time.monotonic
+FIT_TARGET_MIB = 1024
 
 
 class Weight(BaseModel):
@@ -40,6 +41,32 @@ def verify(path: Path, expected: str) -> None:
     with path.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != expected:
             raise ValueError("unverified artifact")
+
+
+def device() -> tuple[str, int]:
+    raw = subprocess.check_output(
+        [
+            "/usr/lib/wsl/lib/nvidia-smi",
+            "-i",
+            "0",
+            "--query-gpu=name,memory.total",
+            "--format=csv,noheader,nounits",
+        ],
+        timeout=8,
+        text=True,
+    ).strip()
+    name, total = raw.rsplit(",", 1)
+    return name, int(total)
+
+
+def check_headroom(stats: dict[str, Any]) -> None:
+    total = stats.get("vram_total_mib")
+    peak = stats.get("vram_sample_max_mib")
+    if type(total) is not int or type(peak) is not int or not 0 < peak <= total:
+        raise ValueError("unverified device budget")
+    stats["sampled_margin_mib"] = total - peak
+    if total - peak < FIT_TARGET_MIB:
+        raise RuntimeError("insufficient device margin")
 
 
 def gpu() -> int:
@@ -103,8 +130,44 @@ def monitor(stats: dict[str, Any]) -> Iterator[None]:
                 )
 
 
-def flags(w: Weight, ctx: int, reasoning: str) -> list[str]:
-    if ctx not in (4096, 8192, 16384) or reasoning not in ("on", "off", "auto"):
+def active_slots(slots: object, context: int, sequences: int) -> int:
+    """Reject an aggregate context masquerading as usable per-sequence capacity."""
+    if not isinstance(slots, list) or len(slots) != sequences or sequences < 1:
+        raise ValueError("missing slot inventory")
+    ids = set()
+    active = 0
+    for slot in slots:
+        if (
+            not isinstance(slot, dict)
+            or type(slot.get("id")) is not int
+            or type(slot.get("n_ctx")) is not int
+            or slot["n_ctx"] != context
+            or type(slot.get("is_processing")) is not bool
+        ):
+            raise ValueError("unexpected slot layout")
+        ids.add(slot["id"])
+        active += int(slot["is_processing"])
+    if ids != set(range(sequences)):
+        raise ValueError("ambiguous slot inventory")
+    return active
+
+
+def verify_layout(slots: object, context: int, sequences: int) -> int:
+    if active_slots(slots, context, sequences):
+        raise ValueError("busy slot at startup")
+    return context * sequences
+
+
+def flags(w: Weight, ctx: int, reasoning: str, *, sequences: int = 1) -> list[str]:
+    if (
+        type(ctx) is not int
+        or ctx not in (4096, 8192, 16384)
+        or reasoning not in ("on", "off", "auto")
+        or type(sequences) is not int
+        or sequences < 1
+        or ctx * sequences > 16384
+        or (sequences != 1 and w.task != "dialogue")
+    ):
         raise ValueError("invalid run configuration")
     common = [
         "--offline",
@@ -114,11 +177,11 @@ def flags(w: Weight, ctx: int, reasoning: str) -> list[str]:
         "--fit",
         "on",
         "--fit-target",
-        "1024",
+        str(FIT_TARGET_MIB),
         "-np",
-        "1",
+        str(sequences),
         "-c",
-        str(ctx),
+        str(ctx * sequences),
         "--no-context-shift",
     ]
     if w.task in ("embedding", "rerank"):
@@ -131,6 +194,10 @@ def flags(w: Weight, ctx: int, reasoning: str) -> list[str]:
             ],
             *(["--reranking"] if w.task == "rerank" else []),
         ]
+    if sequences > 1:
+        common.extend(
+            ["--no-kv-unified", "--no-cache-prompt", "--no-cache-idle-slots", "--cache-ram", "0"]
+        )
     return [*common, "--reasoning", reasoning]
 
 
@@ -158,6 +225,8 @@ def serve(
     stats: dict[str, Any],
     models: Path = MODELS,
     base: Path = BASE,
+    *,
+    sequences: int = 1,
 ) -> Iterator[Server]:
     binary = base / "llama-b13506"
     exe = binary / "llama-server"
@@ -167,7 +236,10 @@ def serve(
         "HOME": str(Path.home()),
     }
     model = models / (w.model + ".gguf")
-    args = flags(w, ctx, reasoning)
+    args = flags(w, ctx, reasoning, sequences=sequences)
+    stats["sequences"] = sequences
+    if w.task == "dialogue":
+        stats["gpu"], stats["vram_total_mib"] = device()
     stats.update(w.model_dump(), ctx=ctx, flags=args, build=BINARY_SHA, vram_before_mib=gpu())
     t = CLOCK()
     verify(exe, BINARY_SHA)
@@ -209,6 +281,14 @@ def serve(
                 template = str(props.get("chat_template") or "")
                 stats["template_sha"] = hashlib.sha256(template.encode()).hexdigest()
                 stats["actual_context"] = props.get("default_generation_settings", {}).get("n_ctx")
+                if w.task == "dialogue":
+                    slots = client.get("/slots").raise_for_status().json()
+                    stats["total_context"] = verify_layout(slots, ctx, sequences)
+                    if (
+                        props.get("total_slots") != sequences
+                        or type(props["total_slots"]) is not int
+                    ):
+                        raise ValueError("unexpected slot count")
                 if stats["actual_context"] != ctx:
                     raise ValueError("unexpected context size")
                 stats["reasoning_markers"] = [
@@ -218,9 +298,11 @@ def serve(
                 ]
             server.sample()
             stats["cpu_load_seconds"] = stats["cpu_seconds"]
+            if sequences > 1:
+                check_headroom(stats)
             from tooling.ai_lab.transports import resident_socket
 
-            with resident_socket(sock, w.model, ctx):
+            with resident_socket(sock, w.model, ctx, sequences=sequences):
                 yield server
         finally:
             t = CLOCK()
