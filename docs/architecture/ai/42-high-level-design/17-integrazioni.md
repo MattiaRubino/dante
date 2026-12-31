@@ -69,6 +69,8 @@ Una libreria comune può gestire tempi, classificazione degli errori e registraz
 
 **Esiti composti.** Un errore dell'intero gruppo non annulla la prova su un singolo effetto. Se la modifica è certa ma i riscontri sulla consegna discordano, conservare la modifica e lasciare irrisolta la sola consegna. L'osservazione dello stato corrente non prova chi lo abbia cambiato. [Riconciliazione](../43-low-level-design/17-connettori.md#c17-06).
 
+Il [rinnovo dell’accesso](../43-low-level-design/17-connettori.md#c17-07) vale per una sola connessione e generazione. Il rinnovo della sottoscrizione riguarda invece la copertura degli aggiornamenti. Nessuno dei due rinnova una decisione della persona o abilita una scrittura.
+
 ## Sostituibilità e limiti rimasti
 
 La parte trasferibile è la richiesta logica, insieme a controlli di copertura, versioni e prove richieste. Identità esterne, finestre di sincronizzazione, politiche sui partecipanti e garanzie di ripetizione restano nell'adattatore. Nel passaggio di provider occorre riallineare le associazioni e conservare la via di riconciliazione dei vecchi tentativi. Vietare il doppio invio di scritture come metodo di confronto. Una lettura di confronto è possibile solo con un proprio perimetro autorizzato.

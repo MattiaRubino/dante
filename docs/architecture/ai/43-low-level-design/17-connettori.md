@@ -159,6 +159,8 @@ Il piano porta un riferimento alla concessione, mai il segreto del provider. L�
 
 Alla disconnessione bloccare nuovi accessi e tentativi, disattivare o smaltire sottoscrizioni nei limiti consentiti, separare eventuali fatti autonomi dalle copie derivate e propagare l’invalidazione. Dichiarare le residue impossibilità di ritiro remoto. Se manca autorizzazione alla verifica di un effetto già partito, indicare il limite, senza usare altre connessioni come sostituto. H20 specifica protezione dei segreti, autorizzazioni per campo, limiti di conservazione e trattamento dei destinatari.
 
+**Rinnovo nel profilo isolato.** [renew_access](../../../../apps/backend/src/dante/modules/integrations/renewal.py) riserva la rotazione per connessione e generazione sotto il blocco del titolare. Libera il blocco prima del contatto. Il gestore risolve il riferimento privato e verifica l’uso al momento della consegna. L’esito deve corrispondere a presa, destinatario, concessione, perimetro e termine. A esito ignoto consentire solo letture limitate dello stesso tentativo. A finestra esaurita richiedere una nuova generazione. Solo un errore temporaneo certo consente un nuovo rinnovo a parità di generazione. Revoca, ambito mutato o necessità di riconnessione ritirano anche copia e canali locali. Conservare le prove degli effetti autonomi. [Verifica PostgreSQL](../../../workstreams/44-implementation-plan/registro.md#rinnovo-accesso).
+
 <a id="c17-08"></a>
 
 ## C17-08 · Strumenti e accesso in ingresso

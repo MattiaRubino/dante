@@ -125,6 +125,8 @@ Per profili a tetto condiviso ricostruire consumo confermato più massima esposi
 
 **Confine locale.** Il [traduttore](../../../../apps/backend/src/dante/modules/intelligence/ports/connector.py) riconosce 410 soltanto se l’adattatore attesta l’invalidità del token per una lettura incrementale. La [sincronizzazione](../../../../apps/backend/src/dante/modules/integrations/synchronization.py) convalida anche le pagine già costruite dall’adattatore. Una catena malformata decade sotto la sua presa. Una pagina parziale lascia in sospeso la ricostruzione. Per gli incarichi privati una vecchia conferma non migra di storia. Il riuso dello stesso riferimento non produce una nuova conferma. [Evidenza locale](../../../workstreams/44-implementation-plan/registro.md#ripresa-controllata).
 
+**Accesso dopo il passaggio.** Prima del riuso confrontare anche storia, epoca e generazione di esercizio della presa. Al cambio di generazione interdire sia il materiale disponibile sia il controllo di una rotazione incerta precedente. Il ritiro locale può precedere una nuova connessione autorizzata. [Prove sul connettore](../../../workstreams/44-implementation-plan/registro.md#ciclo-letture). Questo controllo locale da solo non isola il vecchio nodo dalla rete.
+
 <a id="c24-07"></a>
 
 ## C24-07 · Ordine di riapertura e pressione sull’arretrato

@@ -102,6 +102,10 @@ Risoluzione lato servizio della [provenienza](cicli-automazioni.md#classi). Il c
 
 **Riordinamento.** Il [selettore](../../../../apps/backend/src/dante/modules/intelligence/application/conversation.py) non consegna materiali a funzioni di ordinamento. Per il confronto sintetico riceve solo una tupla di identificativi già ordinati. Scarta ripetizioni e riferimenti fuori insieme prima di applicare il limite. In Home il recupero resta locale. Un futuro riordinatore esterno richiederà una propria decisione di uscita.
 
+**Materiale tecnico.** Applicare [C17-07](17-connettori.md#c17-07) anche alle fonti secondarie e alle operazioni di verifica. Verificare la disponibilità del materiale per il verbo ammesso dopo le attese e prima del contatto. Mantenere possibile l’arresto locale a materiale scaduto. Nessuna credenziale nel piano, nella copia o nel registro degli effetti.
+
+Nel [ciclo di lettura](18-gateway.md#c18-06) rivalidare il profilo risolto a ogni contatto e dopo la risposta complessiva. Quando l’autorità fornisce una decisione legata al tempo, usarla anche sul campione aggiornato prima dell’uscita e per le fonti secondarie.
+
 <a id="c20-05"></a>
 
 ## C20-05 · Trasferimento e prova di esposizione
@@ -173,5 +177,7 @@ Per ogni tabella privata documentare chi può selezionare, scrivere, correggere 
 | --- | --- | --- | --- |
 | `chat_conversation`, `chat_turn` | `dante_runtime` tramite [storico](../../../../apps/backend/src/dante/modules/chat/history.py). Il servizio ricava l’account dalla sessione e circoscrive elenco, ricerca e finestra al titolare. | [Servizio](../../../../apps/backend/src/dante/modules/chat/service.py) e storico verificano la chat del titolare prima di usare turno, genitore o revisione. Identificativi client e richiesta riusabili da conti distinti. | Nessuna facoltà di esportazione concessa da questi percorsi. |
 | `occurrence_generation` tramite `get_self_routine_inventory_seed(uuid,uuid)` | Il runtime può eseguire la funzione di `dante_owner`, senza SELECT diretto. Il chiamante verifica la persona, la funzione limita il risultato a persona e fonte. Percorso di ricerca fissato a `pg_catalog,dante,pg_temp`. | Nessuna scrittura o correzione tramite la funzione. | Nessuna esportazione tramite la funzione. |
+
+Il [giornale del connettore](../../../database/dictionary/tables/connector_record.json) usa il ruolo `dante_runtime` per SELECT e INSERT. UPDATE è ammesso solo su `payload`, `changed_at` e `version_ref`. Nessun DELETE o percorso di esportazione. La chiave comprende account e persona prima di tipo e riferimento. Per i controlli congiunti la selezione usa la stessa coppia e verifica storia, generazione, collegamento e accesso per ogni fonte. La copia e la rotazione sono distinte dalle prove del comando. [Prova su connessione riusata](../../../workstreams/44-implementation-plan/registro.md#ciclo-letture).
 
 La prova alterna commit e rollback e confronta riferimenti estranei e assenti. Restano da qualificare gli altri oggetti, ruoli e percorsi del dossier.

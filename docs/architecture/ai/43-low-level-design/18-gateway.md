@@ -145,6 +145,10 @@ Nel profilo iniziale gli strumenti nativi del provider restano disattivati. Un e
 
 Nel [lettore interno di pagine](../../../../apps/backend/src/dante/modules/intelligence/application/source_pages.py) la chiave del lavoro comprende titolare, soggetto, scopo, predicato, tempi, filtri, interpretazione, edizione e dipendenze richieste. A parità di raccolta, fotografia e cursore, cambiare identificativo, ordine di presentazione o generazione del permesso non costituisce progresso. Rivalidare comunque l’accesso prima della prenotazione. Una fotografia nuova consuma il residuo comune. La chiave vive solo nel budget dell’operazione e non autorizza il riuso dei risultati.
 
+**Calendari nel profilo isolato.** [BusyCycle](../../../../apps/backend/src/dante/modules/integrations/read_cycle.py) associa alla singola invocazione il lavoro e la revisione, una chiamata logica per fonte, un identificativo del protocollo locale e un tentativo. Il servizio risolve la destinazione e il perimetro da ciascuna concessione. Il profilo `busy` di [C17-01](17-connettori.md#c17-01) riceve un ambito verificato e produce una disponibilità tipizzata. Una sola lettura per ambito, nessuna ritrasmissione. Il proprietario limita chiamate, intervalli, byte e termine. Un errore di trasporto lascia la fonte incompleta. Un’associazione ambigua invalida l’insieme. La divulgazione richiede la decisione separata sul predicato. Nessun identificativo o intervallo privato è consegnato al modello.
+
+L’esecuzione ordinaria resta sequenziale. Un chiamante interno può assegnare più lettori solo a connessioni e adattatori indipendenti. Attendere la chiusura dei lettori anche in caso di annullamento. Verificare tutte le fonti e la revisione dopo l’ultima risposta. Le mutazioni passano da C15–16 con le loro conferme e prove indipendenti. [Prove del ciclo](../../../workstreams/44-implementation-plan/registro.md#ciclo-letture).
+
 <a id="c18-07"></a>
 
 ## C18-07 · Revisione mirata, arresto e degrado

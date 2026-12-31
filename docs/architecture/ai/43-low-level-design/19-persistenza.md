@@ -127,6 +127,8 @@ Chiave minima di una cache privata composta da ambito autorizzativo, soggetto, c
 
 **Agenda personale.** Conservare anche per un intervallo vuoto la revisione della radice dell’agenda. Verificare di nuovo l’intera base prima del riuso, anche se il primo orario libero è invariato. Il monitoraggio ricalcola l’esito sotto protezione prima della pubblicazione. Una risposta storica conserva la propria data di osservazione. Ogni nuova lettura privata ha bisogno di autorità propria per il soggetto, lo scopo e il destinatario. [Casi di riuso](../../../workstreams/44-implementation-plan/registro.md#confine-transazione).
 
+**Disponibilità su più calendari.** Il [controllo delle fonti](../../../../apps/backend/src/dante/modules/integrations/journal.py) raggruppa le chiavi per titolare e persona e legge le barriere di tutte le connessioni in una sola interrogazione. Dalla copia estrae solo ambito e stato di ritiro. Dallo stato di accesso verifica la presa tecnica. Le due verifiche comuni affiancano quelle individuali prima e dopo ciascun contatto. Usare la chiave primaria già presente. [Misura e limiti](../../../workstreams/44-implementation-plan/registro.md#ciclo-letture).
+
 <a id="c19-07"></a>
 
 ## C19-07 · Proiezioni e ricostruzione verificabile
