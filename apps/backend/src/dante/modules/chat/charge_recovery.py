@@ -6,7 +6,7 @@ payload belongs to this interface. The runtime has SELECT only on the control.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from hashlib import sha256
 from json import dumps
 from typing import NamedTuple
@@ -26,6 +26,7 @@ from dante.platform.database.mappings.billing import (
 from dante.platform.database.mappings.billing import (
     ChatChargeProofRow as Movement,
 )
+from dante.platform.database.mappings.billing import ChatQuotaPolicyRow as Policy
 from dante.platform.database.mappings.chat import (
     ChatAttemptRow as Attempt,
 )
@@ -85,10 +86,12 @@ class Debit(NamedTuple):
 class Inventory:
     debits: tuple[Debit, ...]
     busy: bool
+    quota_digest: str
 
     @property
     def digest(self) -> str:
-        value = sha256(b"home-charges:v2:usd_nano")
+        value = sha256(b"home-charges:v3:usd_nano")
+        value.update(bytes.fromhex(self.quota_digest))
         value.update(bytes([self.busy]))
         for row in self.debits:
             value.update(
@@ -222,7 +225,14 @@ def _verify_movement(
 
 
 async def inventory(db: AsyncSession) -> Inventory:
-    """One ordered snapshot across the shared allowance. Omit uncharged local turns."""
+    """Fence policy changes and include technical usage even at zero charge."""
+    await lock_budget(db)
+    limits = sha256(b"home-quotas:v1")
+    policies = (await db.execute(select(Policy.__table__).order_by(Policy.revision))).all()
+    if not policies:
+        raise RecoveryError("missing_quota_policy")
+    for policy in policies:
+        limits.update(bytes.fromhex(_digest(*policy)))
     q = (
         select(
             Conversation.account_ref,
@@ -232,6 +242,11 @@ async def inventory(db: AsyncSession) -> Inventory:
             Turn.request_language.is_(None),
             Turn.charge,
             Turn.reserved,
+            Turn.quota_revision,
+            Turn.quota_ceiling,
+            Turn.quota_tokens,
+            Turn.quota_tariff,
+            func.coalesce(Turn.quota_at, Turn.created_at),
             Attempt,
             Movement,
         )
@@ -259,8 +274,32 @@ async def inventory(db: AsyncSession) -> Inventory:
     reserved = 0
     rows = await db.stream(q)
     try:
-        async for account, person, turn, state, legacy, charge, maximum, entry, move in rows:
+        async for (
+            account,
+            person,
+            turn,
+            state,
+            legacy,
+            charge,
+            maximum,
+            revision,
+            ceiling,
+            tokens,
+            tariff,
+            at,
+            entry,
+            move,
+        ) in rows:
             busy |= state == "running"
+            # Hash each allocation once, regardless of the number of receipts.
+            if entry is None or prior is None or entry.turn_ref != prior.turn_ref:
+                limits.update(
+                    bytes.fromhex(
+                        _digest(
+                            account, turn, revision, ceiling, tokens, tariff, at.astimezone(UTC)
+                        )
+                    )
+                )
             if prior and owner and (entry is None or prior.attempt_ref != entry.attempt_ref):
                 if (entry is None or entry.turn_ref != prior.turn_ref) and (charged or reserved):
                     raise RecoveryError("inconsistent_turn")
@@ -303,6 +342,19 @@ async def inventory(db: AsyncSession) -> Inventory:
                     expected = prior.ordinal + 1
                 if entry.ordinal != expected:
                     raise RecoveryError("inconsistent_turn")
+                limits.update(
+                    bytes.fromhex(
+                        _digest(
+                            entry.attempt_ref,
+                            entry.quota_revision,
+                            entry.quota_ceiling,
+                            entry.quota_tokens,
+                            (entry.quota_at or entry.created_at).astimezone(UTC),
+                            entry.input_tokens,
+                            entry.output_tokens,
+                        )
+                    )
+                )
                 charged -= entry.charge
                 reserved -= entry.reserved
                 prior, owner = entry, account
@@ -318,7 +370,7 @@ async def inventory(db: AsyncSession) -> Inventory:
             result.append(_debit(owner, prior, tuple(chain), last))
     finally:
         await rows.close()
-    return Inventory(tuple(result), busy)
+    return Inventory(tuple(result), busy, limits.hexdigest())
 
 
 def _compare(copy: Inventory, final: Inventory) -> Report:

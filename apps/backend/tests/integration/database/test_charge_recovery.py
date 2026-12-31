@@ -800,3 +800,62 @@ async def test_monetary_delivery_losing_authority_after_flush_rolls_back(
         assert await recovery.inventory(db) == opening
     fresh = _Issuer(Channel.POLL, replace(fact, valid_until=now + timedelta(hours=1)))
     assert await receive_charge(s.factory, fresh, Channel.POLL, b"poll") == 3
+
+
+async def test_quota_recovery_requires_current_limits_and_original_token_evidence(
+    scene: Scenario,
+) -> None:
+    s = scene
+    operator = create_async_engine(
+        s.db.sqlalchemy_url(s.db.cluster.admin_user, s.db.cluster.admin_password)
+    )
+    factory = async_sessionmaker(operator)
+    invocation, fact = _priced_attempt(s)
+    try:
+        async with factory.begin() as db:
+            ticket = await recovery.isolate(db, uuid7(), expected=0)
+        async with s.factory.begin() as db:
+            await reconcile(db, s.fence.owner.account, invocation, fact)
+            initial = await recovery.inventory(db)
+        deadline = datetime.now(UTC) + timedelta(days=1)
+        with s.admin() as conn:
+            conn.execute(
+                "INSERT INTO dante.chat_quota_policy (revision,window_seconds,account_tokens) VALUES (2,120,100)"
+            )
+        async with factory.begin() as db:
+            changed = await recovery.inventory(db)
+            assert initial.debits == changed.debits
+            assert initial.digest != changed.digest
+            with pytest.raises(recovery.RecoveryError, match="not_reconciled"):
+                await recovery.reconcile_copy(
+                    db,
+                    initial,
+                    recovery.Attestation(ticket, initial.digest, deadline, True, True, True),
+                    release=True,
+                )
+        with s.admin() as conn:
+            conn.execute(
+                "UPDATE dante.chat_attempt SET created_at=created_at-interval '1 minute' WHERE attempt_ref=%s",
+                (fact.attempt,),
+            )
+        async with factory.begin() as db:
+            current = await recovery.inventory(db)
+            assert current.debits == changed.debits
+            assert current.digest != changed.digest
+            with pytest.raises(recovery.RecoveryError, match="not_reconciled"):
+                await recovery.reconcile_copy(
+                    db,
+                    changed,
+                    recovery.Attestation(ticket, changed.digest, deadline, True, True, True),
+                    release=True,
+                )
+        async with factory.begin() as db:
+            assert await db.scalar(select(Control.isolated))
+            await recovery.reconcile_copy(
+                db,
+                current,
+                recovery.Attestation(ticket, current.digest, deadline, True, True, True),
+                release=True,
+            )
+    finally:
+        await operator.dispose()

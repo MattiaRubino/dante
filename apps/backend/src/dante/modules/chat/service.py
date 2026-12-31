@@ -89,6 +89,7 @@ from . import (
     protected_content,
     protected_intake,
     quantity_reports,
+    quota,
     series_preference,
     series_reason,
     series_scope,
@@ -110,7 +111,6 @@ from .history import owned, path, tip_for
 from .ledger import (
     Factory,
     Ledger,
-    affordable,
     aggregate,
     attempts,
     authorized,
@@ -861,7 +861,8 @@ async def admit(
     # Serialize accounting across all UAT owners and workers. No provider I/O in this lock.
     # All admissions for the same owner serialize even on an empty chat. A
     # potentially expensive Timeline query never holds the global budget lock.
-    if conversational and not writing and not (existing and existing.replay):
+    budget_locked = conversational and not writing and not (existing and existing.replay)
+    if budget_locked:
         await lock_budget(db)
     if view:
         await require_interactive(db, view, idle)
@@ -1644,6 +1645,7 @@ async def admit(
         history = await context(db, c.chat_ref, q, owner=account, work_id=turn)
         plan = prepare(q, history, account, turn, now + timedelta(seconds=55))
     cost = 0
+    allocation = None
     dispatch_access = None
     if isinstance(plan, Plan):
         if requested is not Operation.DIALOGUE:
@@ -1653,7 +1655,10 @@ async def admit(
         if view:
             dispatch_access = await require_interactive(db, view, idle, lock=True)
         cost = plan.maximum
-        if not await affordable(db, cost):
+        if not budget_locked:
+            raise problem("budget", 429)
+        allocation = await quota.allocate(db, account, plan.admission.profiles[0])
+        if allocation is None:
             raise problem("budget", 429)
         running_count = await db.scalar(
             select(func.count())
@@ -1772,6 +1777,11 @@ async def admit(
         model=plan.model if isinstance(plan, Plan) else "boundary",
         reserved=cost,
         charge=cost,
+        quota_revision=allocation.revision if allocation else None,
+        quota_at=allocation.at if allocation else None,
+        quota_ceiling=allocation.ceiling if allocation else None,
+        quota_tokens=allocation.tokens if allocation else None,
+        quota_tariff=allocation.tariff if allocation else None,
     )
     if c.head_ref is not None:
         if view and (not parent or parent.turn_ref != c.head_ref or parent.timeline_action):

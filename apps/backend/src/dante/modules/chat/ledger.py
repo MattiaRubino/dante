@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import load_only, undefer
@@ -34,13 +34,13 @@ from dante.modules.intelligence.contracts.model_access import (
     ProviderInvocationRequest,
 )
 from dante.platform.database.mappings.auth import AccountRow, AuthSessionRow
-from dante.platform.database.mappings.billing import ChatBudgetControlRow as Control
 from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 from dante.platform.observability.metrics import AI_STAGE_TELEMETRY, AIStage, AIStageTelemetry
 
+from . import quota
 from .access import current_access
 from .context import fingerprint, unchanged
 from .diagnostics import Checkpoint, Signal, checkpoint, measure, record
@@ -174,15 +174,8 @@ async def lock_budget(db: AsyncSession) -> None:
 
 
 async def affordable(db: AsyncSession, extra: int) -> bool:
-    # All callers hold lock_budget, also used to isolate the project. A missing
-    # row denies admission even on an empty copy, in the same round trip.
-    total = select(func.coalesce(func.sum(Turn.charge), 0)).scalar_subquery()
-    held = await db.scalar(
-        select(total)
-        .select_from(Control)
-        .where(Control.scope == "HOME", Control.isolated.is_(False))
-    )
-    return held is not None and held + extra <= gateway.allowance()
+    """Only for inspecting the shared amount during recovery."""
+    return await quota.project_margin(db, extra)
 
 
 async def locked_turn(db: AsyncSession, job: Job) -> tuple[Conversation, Turn]:
@@ -411,18 +404,15 @@ class Ledger:
             ):
                 return False
             maximum = profile.maximum
-            if not entries:
-                if (
-                    row.model != request.provider_model
-                    or row.reserved != maximum
-                    or not await affordable(db, 0)
-                ):
-                    return False
-            else:
-                if entries[0].outcome not in {"completed", "incomplete"} or not await affordable(
-                    db, maximum
-                ):
-                    return False
+            if (not entries and row.model != request.provider_model) or (
+                entries and entries[0].outcome not in {"completed", "incomplete"}
+            ):
+                return False
+            allocation = await quota.allocate(
+                db, job.owner.account_ref, profile, turn=row, review=bool(entries)
+            )
+            if allocation is None:
+                return False
             if request.deadline <= datetime.now(UTC) or not gateway.enabled():
                 return False
             if entries:
@@ -442,7 +432,11 @@ class Ledger:
                     reserved=maximum,
                     charge=maximum,
                     outcome="dispatching",
-                    created_at=datetime.now(UTC),
+                    created_at=allocation.at,
+                    quota_at=allocation.at,
+                    quota_revision=allocation.revision,
+                    quota_ceiling=allocation.ceiling,
+                    quota_tokens=allocation.tokens,
                 )
             )
         # A committed handoff may have reached the transport even if its

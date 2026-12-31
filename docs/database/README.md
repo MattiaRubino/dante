@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270104_244` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270106_246` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -19,9 +19,19 @@ The [physical recovery test](../../apps/backend/tests/integration/database/test_
 
 The [offline panel reconciliation](../../apps/backend/src/dante/modules/chat/move_recovery.py) requires the table owner, a dedicated READ COMMITTED transaction, excluded producers and an independently attested final panel head. It takes a non-waiting SHARE ROW EXCLUSIVE table lock, streams one owner's receipts and updates only the four delivery columns under a savepoint. Reread the inventory before accepting it. Missing native operations require separate replay. [Private diagnostics](../../apps/backend/src/dante/modules/chat/move_diagnosis.py) read the latest charge proof per attempt and count publications by exclusive deadline independently of first opening. [Evidence](../workstreams/44-implementation-plan/registro.md#consegna-oltre-copia). No new grants or migrations.
 
+## Shared Home quotas
+
+[Revision 245](../../apps/backend/migrations/versions/20270105_245_home_quota.py) adds [chat_quota_policy](dictionary/tables/chat_quota_policy.json), admission evidence on [chat_turn](dictionary/tables/chat_turn.json) and transfer evidence on [chat_attempt](dictionary/tables/chat_attempt.json) in MIG-B. See the [limits](../../apps/backend/src/dante/platform/database/mappings/billing.py) and [chat mappings](../../apps/backend/src/dante/platform/database/mappings/chat.py). Topology at revision 245 `283|5|284|222|593|499|707`. Revision 1 adds no limits to the existing Home ceiling. Historical allocations stay unversioned. Recovery uses their original creation times and treats unmeasured, unbounded use conservatively.
+
+[Revision 246](../../apps/backend/migrations/versions/20270106_246_home_history.py) adds two partial indexes for legacy reads on creation time. The turn index excludes unpaid turns. The attempt index includes rejected and unresolved attempts without a technical timestamp. Schedule index creation with room for write locks on both tables, then refresh statistics and check selective windows on representative history. Candidate topology `283|5|284|222|595|499|707`.
+
+Drain all earlier chargeable writers before relying on enforcement. Keep workers on the same Home project, database and process ceiling. The policy owner must take `pg_advisory_xact_lock(126581,203)` in a transaction before reading the maximum revision and inserting the next complete revision. Append only. Never change or remove historical versions. Runtime can read the policy and stamp new allocations but cannot edit a stamp. A missing policy or isolated project blocks new spending. Keep the project isolated after restore until the [independent comparison](../architecture/ai/43-low-level-design/24-recupero.md#c24-05) includes the versioned limits and technical usage.
+
+Project and per-account amounts are cumulative in nano-USD. For a trailing window in seconds, set at least one request or token cap. Null omits that constraint and zero denies consumption. These are internal ceilings for [private Home](../architecture/ai/43-low-level-design/22-risorse.md#c22-05). Separate operators, external traffic and provider billing periods require independent reconciliation.
+
 ## Shared execution capacity
 
-[Revision 244](../../apps/backend/migrations/versions/20270104_244_execution_capacity.py) adds [execution_pool](dictionary/tables/execution_pool.json) and [execution_slot](dictionary/tables/execution_slot.json) with [ORM mappings](../../apps/backend/src/dante/platform/database/mappings/capacity.py) in MIG-B. Candidate topology `282|5|284|222|589|497|704`. Both tables start empty. No process limits or hardware profile are inferred during migration.
+[Revision 244](../../apps/backend/migrations/versions/20270104_244_execution_capacity.py) adds [execution_pool](dictionary/tables/execution_pool.json) and [execution_slot](dictionary/tables/execution_slot.json) with [ORM mappings](../../apps/backend/src/dante/platform/database/mappings/capacity.py) in MIG-B. Topology at revision 244 `282|5|284|222|589|497|704`. Both tables start empty. No process limits or hardware profile are inferred during migration.
 
 Before enabling [coordinated watch workers](../../apps/backend/src/dante/modules/watches/runtime.py), drain older workers. Provision one owner-managed pool per physical resource boundary. Use the same scope, units and revision for all competing workers. Independently partition actual connection capacity for controls and check peak connection counts during rollout. Drain outstanding slots before changing limits and increment the policy revision. Runtime may increment the serialization counter and insert or remove physical permits. It cannot change limits or edit an existing permit.
 

@@ -139,21 +139,23 @@
       "AI-RECORDING-ORIGINS",
       "AI-PLAN-WATCH",
       "AI-CHARGE-RECOVERY",
-      "AI-EXECUTION-CAPACITY"
+      "AI-EXECUTION-CAPACITY",
+      "AI-HOME-QUOTAS",
+      "AI-HOME-QUOTA-HISTORY"
     ],
     "standalone_entries": {
-      "tables": 282,
+      "tables": 283,
       "views": 5,
       "routines": 284,
-      "total": 571
+      "total": 572
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 589
+      "physical_indexes": 595
     },
     "constraints": {
-      "foreign_keys": 497,
-      "check_constraints": 704
+      "foreign_keys": 499,
+      "check_constraints": 707
     }
   },
   "technical_foundation": {

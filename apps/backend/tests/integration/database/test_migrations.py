@@ -602,7 +602,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve physical execution permits"):
+    with pytest.raises(RuntimeError, match="Preserve historical Home quota access paths"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
@@ -633,6 +633,8 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20270102_242", "Preserve plan watch receipts"),
         ("20270103_243", "Preserve shared budget recovery decisions"),
         ("20270104_244", "Preserve physical execution permits"),
+        ("20270105_245", "Preserve Home quota evidence"),
+        ("20270106_246", "Preserve historical Home quota access paths"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(
@@ -1920,3 +1922,56 @@ def test_execution_capacity_upgrade_preserves_isolation_without_provisioning_slo
                 VALUES (%s,%s,%s,%s,%s,1,true,0,1,0,now(),now()+interval '1 minute')""",
                 (scope, uuid7(), uuid7(), uuid7(), uuid7()),
             )
+
+
+def test_quota_upgrade_keeps_historical_charges_without_inventing_an_allocation(
+    provisioned_database: Any, alembic_config: Config
+) -> None:
+    db = provisioned_database
+    command.upgrade(alembic_config, "20270104_244")
+    kwargs = db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    owner, chat, turn = uuid7(), uuid7(), uuid7()
+    with psycopg.connect(**kwargs) as conn:
+        conn.execute(
+            "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
+            (owner,),
+        )
+        conn.execute(
+            """INSERT INTO dante.chat_conversation
+          (chat_ref,account_ref,client_ref,title,pinned,archived,deleted,revision,updated_at)
+          VALUES (%s,%s,%s,'synthetic',false,false,false,1,now())""",
+            (chat, owner, uuid7()),
+        )
+        conn.execute(
+            """INSERT INTO dante.chat_turn
+         (turn_ref,chat_ref,request_ref,question,status,model,reserved,charge,created_at,request_language)
+          VALUES (%s,%s,%s,'synthetic','unknown','fixture',14,14,now(),'it')""",
+            (turn, chat, uuid7()),
+        )
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(**kwargs) as conn:
+        assert conn.execute(
+            "SELECT charge,reserved,quota_revision,quota_at FROM dante.chat_turn"
+        ).fetchall() == [(14, 14, None, None)]
+        assert conn.execute("SELECT * FROM dante.chat_quota_policy").fetchall() == [
+            (1, None, None, None, None, None, None, None)
+        ]
+        for window, calls in ((0, 1), (None, 2), (4, None), (1, -1)):
+            with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+                conn.execute(
+                    "INSERT INTO dante.chat_quota_policy (revision,window_seconds,account_calls) VALUES (2,%s,%s)",
+                    (window, calls),
+                )
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute("UPDATE dante.chat_turn SET quota_revision=1")
+        conn.execute("SET LOCAL ROLE dante_runtime")
+        for sql in (
+            "UPDATE dante.chat_quota_policy SET project_nano=1",
+            "INSERT INTO dante.chat_quota_policy (revision) VALUES (2)",
+            "DELETE FROM dante.chat_quota_policy",
+            "UPDATE dante.chat_turn SET quota_revision=NULL",
+            "UPDATE dante.chat_attempt SET quota_at=NULL",
+        ):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+                conn.execute(sql)

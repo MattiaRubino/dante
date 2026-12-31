@@ -399,6 +399,66 @@
         "meaning": "Opaque view receipts, an optional independent witness without the display surface for a committed eligible pair after retirement of the interactive events, optional reply reference, optional activity eligibility reference for a witnessed choice between equivalent plans, an opaque inference proposal reference, a flag to recheck a requested calendar preview after an independent preference decision, exclusion of paused turns from future summaries, content-free version binding for a revocable topic summary or pair of source turn references for a list clarification. A session read can instead bind the civil month of a calendar total or the month and server-side activity or routine scope, with target references, current basis and optional disambiguation. For explicit time searches a monthly read can also bind requested minutes, civil search windows, session, recovery month and opaque prompt or split references. A current-week goal binds the local Monday, the explicit personal scope or activity identity, target and/or additional minutes, search intent, civil windows, session and opaque decision or split references. The projection retains no measured time or free intervals. An additional series slot can retain its kind, native key, proposed start, decisive dimensions and an opaque version binding. An explicit why turn refers only to the parent proposal. Recheck the authorized session, series and decisive preference versions before projecting the explanation. No saved preference duration, band value or title is stored in the series binding. The pair stores no list text and must be resolved again on the active branch. Erased with the conversation. Neither reading nor consent.",
         "semantic_type": null,
         "value_contract": "Closed versioned Home projection. Null for historical or unrelated turns. Added at 20261223_221."
+      },
+      {
+        "name": "quota_revision",
+        "postgres_type": "bigint",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Version applied at this decision under the common budget lock.",
+        "semantic_type": null,
+        "value_contract": "Technical Home quota. Null denotes a historical or local record without an allocation stamp."
+      },
+      {
+        "name": "quota_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Database instant of reservation or physical allocation, independent of later corrections.",
+        "semantic_type": null,
+        "value_contract": "Technical Home quota. Null denotes a historical or local record without an allocation stamp."
+      },
+      {
+        "name": "quota_ceiling",
+        "postgres_type": "bigint",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Effective shared project ceiling in nano-USD at this decision.",
+        "semantic_type": null,
+        "value_contract": "Technical Home quota. Null denotes a historical or local record without an allocation stamp."
+      },
+      {
+        "name": "quota_tokens",
+        "postgres_type": "bigint",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Maximum technical tokens held until trustworthy usage is available.",
+        "semantic_type": null,
+        "value_contract": "Technical Home quota. Null denotes a historical or local record without an allocation stamp."
+      },
+      {
+        "name": "quota_tariff",
+        "postgres_type": "text",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Dated tariff version of the admitted first profile.",
+        "semantic_type": null,
+        "value_contract": "Technical Home quota. Null denotes a historical or local record without an allocation stamp."
       }
     ],
     "primary_key": {
@@ -482,6 +542,29 @@
         "reference_family": null,
         "cardinality": "many_to_one",
         "semantic_reason": "Database-enforced exact ownership/binding invariant."
+      },
+      {
+        "name": "fk_chat_turn_quota",
+        "columns": [
+          "quota_revision"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "chat_quota_policy",
+          "columns": [
+            "revision"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Retain the exact version at this decision."
       }
     ],
     "unique_constraints": [
@@ -536,6 +619,14 @@
       {
         "name": "ck_chat_turn_language",
         "expression_contract": "request_language IN ('it','en')",
+        "reason": "Reject structurally invalid or impossible persisted state.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_chat_turn_quota",
+        "expression_contract": "(quota_revision IS NULL AND quota_at IS NULL AND quota_ceiling IS NULL AND quota_tokens IS NULL AND quota_tariff IS NULL) OR (quota_revision IS NOT NULL AND quota_at IS NOT NULL AND quota_ceiling IS NOT NULL AND quota_tokens IS NOT NULL AND quota_tariff IS NOT NULL AND length(quota_tariff) BETWEEN 1 AND 128 AND isfinite(quota_at) AND quota_ceiling >= 0 AND quota_tokens > 0)",
         "reason": "Reject structurally invalid or impossible persisted state.",
         "enforced": true,
         "validated": true,
@@ -636,6 +727,51 @@
         "valid": true,
         "ready": true,
         "live": true
+      },
+      {
+        "name": "ix_chat_turn_quota",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "quota_at"
+        ],
+        "predicate": "quota_at IS NOT NULL",
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Bound trailing-window allocation scans to the technical interval.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_chat_turn_charged",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "turn_ref"
+        ],
+        "predicate": "charge > 0",
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Exclude local and released turns from the monetary balance.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_chat_turn_quota_history",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "created_at"
+        ],
+        "predicate": "quota_at IS NULL AND charge > 0",
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Bound trailing-window reads for pre-quota history (revision 246).",
+        "valid": true,
+        "ready": true,
+        "live": true
       }
     ],
     "triggers": [],
@@ -710,7 +846,8 @@
   },
   "proof": {
     "obligations": [
-      "Account isolation, branch validity, idempotency and erasure."
+      "Account isolation, branch validity, idempotency and erasure.",
+      "Migration 20270105_245 preserves old rows. Runtime cannot change an issued quota stamp."
     ],
     "test_refs": [
       "apps/backend/tests/integration/database/test_current_catalog.py",

@@ -16,7 +16,7 @@ from tooling.ai_lab.dispatch import strategy
 from tooling.ai_lab.routes import candidate, tariff
 
 from dante.auth.contracts import Principal
-from dante.modules.chat import ledger
+from dante.modules.chat import ledger, quota
 from dante.modules.chat.context import context
 from dante.modules.chat.contracts import (
     ChatChange,
@@ -2622,7 +2622,8 @@ async def test_revoked_entry_precedes_recovery_history_and_budget(
                 .where(AuthSessionRow.auth_session_ref == actor.auth_session_ref)
                 .values(revoked_at=datetime.now(UTC), revocation_reason_code="logout")
             )
-        for name in ("recover", "context", "lock_budget", "affordable"):
+        monkeypatch.setattr(quota, "allocate", AsyncMock(side_effect=AssertionError("allocate")))
+        for name in ("recover", "context", "lock_budget"):
             monkeypatch.setattr(service, name, AsyncMock(side_effect=AssertionError(name)))
         for question in ("Spiegami la fotosintesi", "Sospendi la memoria", "Confermo"):
             request = ChatSend(
@@ -5809,6 +5810,8 @@ async def test_proved_provider_refusal_is_independent_of_metering_and_late_proof
                 assert line.balance == Balance(exposed=held)
                 assert line.unresolved
                 assert held > 0
+                allocated_at = entry.quota_at
+                assert allocated_at is not None
                 before = next(d for d in (await inventory(db)).debits if d.attempt == attempt)
             for kind, amount in ((Kind.PARTIAL, 100), (Kind.FINAL, 300)):
                 proof = Proof("owner", str(actor.account_ref), str(uuid7()), attempt, kind, amount)
@@ -5824,6 +5827,10 @@ async def test_proved_provider_refusal_is_independent_of_metering_and_late_proof
                     (entry,) = await attempts(db, saved)
                     assert entry.outcome == "refused"
                     assert entry.input_tokens is None
+                    assert entry.quota_at == allocated_at
+                    assert await quota._usage(
+                        db, actor.account_ref, allocated_at - timedelta.resolution, None
+                    ) == quota.Usage(1, 1, 21504, 21504)
                     line = {x.turn: x async for x in compare(db)}[job.turn]
                     assert line.unresolved == (kind == Kind.PARTIAL)
                     assert line.balance == Balance(
@@ -6107,3 +6114,411 @@ async def test_technical_material_is_rejected_before_chat_and_personal_storage(
             ).items
             assert (await db.scalars(select(Turn.turn_ref))).all() == [s.origin.turn]
         assert marker not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_quota_contention_preserves_losing_account_and_transfers_one_hold(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.platform.database.mappings.chat import ChatAttemptRow, ChatConversationRow
+
+    actors = [_principal(migrated_database, monkeypatch) for _ in range(2)]
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    calls = []
+
+    async def transport(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet.model)
+        return ChatResponse(
+            "ok",
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+            ),
+        )
+
+    monkeypatch.setattr(home, "exchange", transport)
+    monkeypatch.setattr(home, "LIMIT", 10**9)
+    barrier = asyncio.Barrier(2)
+
+    async def submit(actor: Principal, *, race: bool = False) -> Job:
+        async with factory.begin() as db:
+            if race:
+                await barrier.wait()
+            _, job = await admit(
+                db,
+                actor,
+                ChatSend(id=uuid4(), request=uuid4(), question="Compare alternatives"),
+                3600,
+            )
+            assert job
+            return job
+
+    try:
+        _set_limits(
+            migrated_database,
+            2,
+            project_nano=32640000,
+            account_nano=32640000,
+            window=300,
+            project_calls=1,
+            account_calls=1,
+            project_tokens=21504,
+            account_tokens=21504,
+        )
+        results = await asyncio.gather(
+            *(submit(a, race=True) for a in actors), return_exceptions=True
+        )
+        (winner,) = [r for r in results if isinstance(r, Job)]
+        (denied,) = [r for r in results if isinstance(r, ProblemError)]
+        assert "budget" in str(denied)
+        loser = next(a for a in actors if a != winner.owner)
+        await complete(factory, winner)
+        assert len(calls) == 1
+        async with factory.begin() as db:
+            turn = await db.get(Turn, winner.turn)
+            assert turn
+            (entry,) = (await db.scalars(select(ChatAttemptRow))).all()
+            assert turn.quota_revision == entry.quota_revision == 2
+            assert turn.quota_tokens == entry.quota_tokens == 21504
+            assert turn.quota_tariff == entry.tariff
+            assert turn.quota_at
+            assert entry.quota_at
+            assert entry.quota_at >= turn.quota_at
+            assert entry.charge == turn.charge == 45000
+            thread = await db.get(ChatConversationRow, turn.chat_ref)
+            assert thread
+            cutoff = entry.quota_at - timedelta.resolution
+            await change(
+                db,
+                winner.owner.account_ref,
+                ChatChange(
+                    id=thread.client_ref,
+                    action="delete",
+                    turn=winner.turn,
+                    revision=thread.revision,
+                ),
+            )
+        async with factory.begin() as db:
+            erased = await db.get(Turn, winner.turn)
+            assert erased
+            assert erased.question == ""
+            assert erased.charge == 45000
+            assert await quota._usage(db, winner.owner.account_ref, cutoff, None) == quota.Usage(
+                1, 1, 25, 25
+            )
+        # The losing transaction must not have consumed its own call.
+        _set_limits(
+            migrated_database, 3, window=300, project_calls=2, account_calls=1, project_tokens=21529
+        )
+        with pytest.raises(ProblemError, match="budget"):
+            await submit(winner.owner)
+        second = await submit(loser)
+        await complete(factory, second)
+        assert len(calls) == 2
+    finally:
+        await runtime.dispose()
+
+
+def _set_limits(
+    database: Any,
+    revision: int,
+    *,
+    project_nano: int | None = None,
+    account_nano: int | None = None,
+    window: int | None = None,
+    project_calls: int | None = None,
+    account_calls: int | None = None,
+    project_tokens: int | None = None,
+    account_tokens: int | None = None,
+) -> None:
+    with psycopg.connect(
+        **database.connection_kwargs(database.cluster.admin_user, database.cluster.admin_password)
+    ) as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(126581,203)")
+        conn.execute(
+            """INSERT INTO dante.chat_quota_policy
+            (revision,project_nano,account_nano,window_seconds,project_calls,account_calls,project_tokens,account_tokens)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (
+                revision,
+                project_nano,
+                account_nano,
+                window,
+                project_calls,
+                account_calls,
+                project_tokens,
+                account_tokens,
+            ),
+        )
+
+
+@pytest.mark.asyncio
+async def test_quota_each_dimension_survives_rollback_and_is_rechecked_before_network(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actor = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    calls = []
+
+    async def transport(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet.model)
+        raise AssertionError("unfunded call")
+
+    monkeypatch.setattr(home, "exchange", transport)
+    q = ChatSend(id=uuid4(), request=uuid4(), question="Compare alternatives")
+    try:
+        # A single deficient dimension must veto an otherwise affordable turn.
+        for revision, rule in enumerate(
+            (
+                {"project_nano": 32639999},
+                {"account_nano": 32639999},
+                {"project_calls": 0, "window": 60},
+                {"account_calls": 0, "window": 60},
+                {"project_tokens": 21503, "window": 60},
+                {"account_tokens": 21503, "window": 60},
+            ),
+            start=2,
+        ):
+            _set_limits(migrated_database, revision, **rule)
+            with pytest.raises(ProblemError, match="budget"):
+                async with factory.begin() as db:
+                    await admit(db, actor, q, 3600)
+        async with factory.begin() as db:
+            assert not await db.scalar(select(Turn.turn_ref))
+        _set_limits(migrated_database, 8, account_nano=32640000, window=120, account_calls=1)
+        async with factory.begin() as db:
+            _, job = await admit(db, actor, q, 3600)
+            assert job
+        with pytest.raises(ProblemError, match="conflict"):
+            async with factory.begin() as db:
+                await admit(db, actor, q.model_copy(update={"question": "Different intent"}), 3600)
+        _set_limits(migrated_database, 9, window=30, project_tokens=21503)
+        async with factory.begin() as db:
+            _, replay = await admit(db, actor, q, 3600)
+            assert replay is None
+        await complete(factory, job)
+        async with factory.begin() as db:
+            row = await db.get(Turn, job.turn)
+            assert row
+            assert row.quota_revision == 8
+            assert row.charge == 0
+            assert await attempts(db, row) == []
+        assert calls == []
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("restricted", ["issued", "current", "neither"])
+async def test_quota_review_obeys_both_windows_and_counts_attempts_once(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, restricted: str
+) -> None:
+    from dante.modules.chat.quota import Usage, _usage
+
+    actor = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    calls = []
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet.model)
+        if len(calls) == 1:
+            _set_limits(
+                migrated_database, 3, window=300, account_calls=1 if restricted == "current" else 2
+            )
+        return ChatResponse(
+            "22:98" if len(calls) == 1 else "16:04",
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+            ),
+        )
+
+    monkeypatch.setattr(home, "exchange", exchange)
+    try:
+        _set_limits(
+            migrated_database, 2, window=120, project_calls=1 if restricted == "issued" else 2
+        )
+        async with factory.begin() as db:
+            _, job = await admit(
+                db, actor, ChatSend(id=uuid4(), request=uuid4(), question="Solo HH:MM"), 3600
+            )
+            assert job
+        await complete(factory, job)
+        async with factory.begin() as db:
+            row = await db.get(Turn, job.turn)
+            assert row
+            entries = await attempts(db, row)
+            expected = 2 if restricted == "neither" else 1
+            assert len(entries) == len(calls) == expected
+            assert [e.quota_revision for e in entries] == [2, 3][:expected]
+            assert row.charge == sum(e.charge for e in entries)
+            start = entries[0].quota_at
+            assert start
+            # The exact left edge expires only the first physical allocation.
+            assert await _usage(db, actor.account_ref, start - timedelta.resolution, None) == Usage(
+                expected, expected, 25 * expected, 25 * expected
+            )
+            assert await _usage(db, actor.account_ref, start, None) == Usage(
+                expected - 1, expected - 1, 25 * (expected - 1), 25 * (expected - 1)
+            )
+            assert await _usage(db, uuid7(), start - timedelta.resolution, None) == Usage(
+                expected, 0, 25 * expected, 0
+            )
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_quota_pending_transfer_rechecks_new_window_after_rollover(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy import text
+
+    actor = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    calls = []
+
+    async def transport(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet.model)
+        return ChatResponse(
+            "ok",
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+            ),
+        )
+
+    monkeypatch.setattr(home, "exchange", transport)
+    try:
+        _set_limits(migrated_database, 2, window=60, project_calls=1)
+        request = ChatSend(id=uuid4(), request=uuid4(), question="Compare alternatives")
+
+        async def stale() -> None:
+            async with factory.begin() as db:
+                await db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
+                await admit(db, actor, request, 3600)
+
+        async def abort() -> None:
+            async with factory.begin() as db:
+                _, pending = await admit(db, actor, request, 3600)
+                assert pending
+                await db.flush()
+                raise RuntimeError("rollback allocation")
+
+        with pytest.raises(ProblemError, match="budget"):
+            await stale()
+        with pytest.raises(RuntimeError, match="rollback allocation"):
+            await abort()
+        async with factory.begin() as db:
+            _, first = await admit(db, actor, request, 3600)
+            assert first
+            row = await db.get(Turn, first.turn)
+            assert row
+            assert row.quota_at
+            assert await quota._usage(db, actor.account_ref, row.quota_at, None) == quota.Usage(
+                0, 0, 0, 0
+            )
+        # Age only the technical window. The actual work lease is still valid.
+        with psycopg.connect(
+            **migrated_database.connection_kwargs(
+                migrated_database.cluster.admin_user, migrated_database.cluster.admin_password
+            )
+        ) as conn:
+            conn.execute(
+                "UPDATE dante.chat_turn SET quota_at=quota_at-interval '61 seconds' WHERE turn_ref=%s",
+                (first.turn,),
+            )
+        async with factory.begin() as db:
+            _, second = await admit(
+                db,
+                actor,
+                ChatSend(id=uuid4(), request=uuid4(), question="Compare alternatives"),
+                3600,
+            )
+            assert second
+        await complete(factory, first)
+        assert not calls
+        await complete(factory, second)
+        assert len(calls) == 1
+        async with factory.begin() as db:
+            old = await db.get(Turn, first.turn)
+            new = await db.get(Turn, second.turn)
+            assert old
+            assert old.charge == 0
+            assert not await attempts(db, old)
+            assert new
+            assert new.charge == 45000
+            assert len(await attempts(db, new)) == 1
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.asyncio
+async def test_quota_sparse_window_bounds_work_over_pre_revision_and_current_history(
+    migrated_database: Any,
+) -> None:
+    from sqlalchemy import text
+
+    owner, chat = uuid7(), uuid7()
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    try:
+        with psycopg.connect(
+            **migrated_database.connection_kwargs(
+                migrated_database.cluster.admin_user, migrated_database.cluster.admin_password
+            )
+        ) as conn:
+            conn.execute(
+                "INSERT INTO dante.account(account_ref,status_code,created_at) VALUES (%s,'active',now())",
+                (owner,),
+            )
+            conn.execute(
+                """INSERT INTO dante.chat_conversation
+                (chat_ref,account_ref,client_ref,title,pinned,archived,deleted,revision,updated_at)
+                VALUES (%s,%s,%s,'synthetic',false,false,false,1,now())""",
+                (chat, owner, uuid7()),
+            )
+            conn.execute(
+                """WITH history AS (
+                SELECT CASE WHEN i<=2 THEN now() ELSE now()-interval '2 days' END AS instant,
+                    CASE WHEN mod(i,2)=0 THEN 1 END AS version FROM generate_series(1,10000) AS i
+            ), turns AS (
+                INSERT INTO dante.chat_turn
+                (turn_ref,chat_ref,request_ref,question,status,model,reserved,charge,created_at,request_language,
+                 quota_revision,quota_at,quota_ceiling,quota_tokens,quota_tariff)
+                SELECT uuidv7(),%s,uuidv7(),'synthetic','unknown','fixture',14,14,instant,'it',
+                version,CASE WHEN version=1 THEN instant END,version*999999,version*500,
+                CASE WHEN version=1 THEN 'test' END FROM history
+                RETURNING turn_ref,created_at,quota_revision,quota_at,quota_ceiling,quota_tokens
+            )
+            INSERT INTO dante.chat_attempt
+            (attempt_ref,turn_ref,invocation_ref,ordinal,policy,strategy,route,model,tariff,reserved,
+             created_at,outcome,charge,finished_at,quota_revision,quota_at,quota_ceiling,quota_tokens)
+            SELECT uuidv7(),turn_ref,uuidv7(),1,'policy','test',repeat('a',64),'fixture','test',14,
+                   created_at,'unknown',14,created_at,quota_revision,quota_at,quota_ceiling,quota_tokens FROM turns""",
+                (chat,),
+            )
+            conn.execute("ANALYZE dante.chat_turn, dante.chat_attempt")
+        async with runtime.session_factory.begin() as db:
+            since = datetime.now(UTC) - timedelta(hours=1)
+            assert await quota._usage(db, owner, since, None) == quota.Usage(
+                2, 2, 2**63 + 500, 2**63 + 500
+            )
+            statement = text("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + quota._WINDOW.text)
+            result = await db.scalar(statement, {"owner": owner, "since": since, "transfer": None})
+            assert result
+
+            # Bound actual discarded rows for a sparse interval, independently
+            # of the specific index, join type, cache state or wall clock.
+            def skipped(plan: dict[str, Any]) -> int:
+                return int(plan.get("Rows Removed by Filter", 0)) * int(plan["Actual Loops"]) + sum(
+                    skipped(p) for p in plan.get("Plans", [])
+                )
+
+            removed = skipped(result[0]["Plan"])
+            assert removed < 1000
+    finally:
+        await runtime.dispose()

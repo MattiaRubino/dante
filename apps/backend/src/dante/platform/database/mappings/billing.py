@@ -86,3 +86,22 @@ class ChatBudgetControlRow(Base):
     recovery_ref: Mapped[UUID | None]
     isolated: Mapped[bool] = mapped_column(Boolean)
     verified: Mapped[str | None] = mapped_column(Text)
+
+
+class ChatQuotaPolicyRow(Base):
+    __tablename__ = "chat_quota_policy"
+    __table_args__ = (
+        CheckConstraint(
+            "revision > 0 AND project_nano >= 0 AND account_nano >= 0 AND project_calls >= 0 AND account_calls >= 0 AND project_tokens >= 0 AND account_tokens >= 0 AND ((window_seconds IS NULL AND project_calls IS NULL AND account_calls IS NULL AND project_tokens IS NULL AND account_tokens IS NULL) OR (window_seconds IS NOT NULL AND window_seconds BETWEEN 1 AND 2147483647 AND (project_calls IS NOT NULL OR account_calls IS NOT NULL OR project_tokens IS NOT NULL OR account_tokens IS NOT NULL)))",
+            name="limits",
+        ),
+    )
+
+    revision: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    project_nano: Mapped[int | None] = mapped_column(BigInteger)
+    account_nano: Mapped[int | None] = mapped_column(BigInteger)
+    window_seconds: Mapped[int | None] = mapped_column(BigInteger)
+    project_calls: Mapped[int | None] = mapped_column(BigInteger)
+    account_calls: Mapped[int | None] = mapped_column(BigInteger)
+    project_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    account_tokens: Mapped[int | None] = mapped_column(BigInteger)

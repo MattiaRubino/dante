@@ -56,6 +56,20 @@ class ChatTurnRow(Base):
     # No INSERT RETURNING of the optional presentation column on pre-221 writers.
     __mapper_args__ = {"eager_defaults": False}  # noqa: RUF012 - SQLAlchemy mapper configuration
     __table_args__ = (
+        CheckConstraint(
+            "(quota_revision IS NULL AND quota_at IS NULL AND quota_ceiling IS NULL AND quota_tokens IS NULL AND quota_tariff IS NULL) OR (quota_revision IS NOT NULL AND quota_at IS NOT NULL AND quota_ceiling IS NOT NULL AND quota_tokens IS NOT NULL AND quota_tariff IS NOT NULL AND length(quota_tariff) BETWEEN 1 AND 128 AND isfinite(quota_at) AND quota_ceiling >= 0 AND quota_tokens > 0)",
+            name="quota",
+        ),
+        ForeignKeyConstraint(
+            ["quota_revision"], ["dante.chat_quota_policy.revision"], name="fk_chat_turn_quota"
+        ),
+        Index(
+            "ix_chat_turn_quota_history",
+            "created_at",
+            postgresql_where=text("quota_at IS NULL AND charge > 0"),
+        ),
+        Index("ix_chat_turn_quota", "quota_at", postgresql_where=text("quota_at IS NOT NULL")),
+        Index("ix_chat_turn_charged", "turn_ref", postgresql_where=text("charge > 0")),
         CheckConstraint("uuid_extract_version(turn_ref) IS NOT DISTINCT FROM 7", name="uuidv7"),
         CheckConstraint(
             "status IN ('running','completed','stopped','failed','unknown','deleted','refused') AND ((answer IS NOT NULL) = (status = 'completed'))",
@@ -126,11 +140,27 @@ class ChatTurnRow(Base):
         )
     )
     proposal_revision: Mapped[UUID | None]
+    quota_revision: Mapped[int | None] = mapped_column(BigInteger)
+    quota_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    quota_ceiling: Mapped[int | None] = mapped_column(BigInteger)
+    quota_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    quota_tariff: Mapped[str | None] = mapped_column(Text)
 
 
 class ChatAttemptRow(Base):
     __tablename__ = "chat_attempt"
     __table_args__ = (
+        CheckConstraint(
+            "(quota_revision IS NULL AND quota_at IS NULL AND quota_ceiling IS NULL AND quota_tokens IS NULL) OR (quota_revision IS NOT NULL AND quota_at IS NOT NULL AND quota_ceiling IS NOT NULL AND quota_tokens IS NOT NULL AND isfinite(quota_at) AND quota_ceiling >= 0 AND quota_tokens > 0)",
+            name="quota",
+        ),
+        ForeignKeyConstraint(
+            ["quota_revision"], ["dante.chat_quota_policy.revision"], name="fk_chat_attempt_quota"
+        ),
+        Index(
+            "ix_chat_attempt_quota_history", "created_at", postgresql_where=text("quota_at IS NULL")
+        ),
+        Index("ix_chat_attempt_quota", "quota_at", postgresql_where=text("quota_at IS NOT NULL")),
         UniqueConstraint("invocation_ref"),
         UniqueConstraint("turn_ref", "ordinal"),
         CheckConstraint(
@@ -166,6 +196,10 @@ class ChatAttemptRow(Base):
     write_tokens: Mapped[int | None]
     reasoning_tokens: Mapped[int | None]
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    quota_revision: Mapped[int | None] = mapped_column(BigInteger)
+    quota_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    quota_ceiling: Mapped[int | None] = mapped_column(BigInteger)
+    quota_tokens: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class ActivityPreferenceRow(Base):

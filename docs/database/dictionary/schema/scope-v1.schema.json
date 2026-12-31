@@ -241,7 +241,11 @@
               "AI-DELEGATION",
               "AI-ATTENTION-PROGRESS",
               "AI-RECORDING-ORIGINS",
-              "AI-PLAN-WATCH"
+              "AI-PLAN-WATCH",
+              "AI-CHARGE-RECOVERY",
+              "AI-EXECUTION-CAPACITY",
+              "AI-HOME-QUOTAS",
+              "AI-HOME-QUOTA-HISTORY"
             ]
           }
         },
@@ -594,7 +598,11 @@
                   "AI-DELEGATION",
                   "AI-ATTENTION-PROGRESS",
                   "AI-RECORDING-ORIGINS",
-                  "AI-PLAN-WATCH"
+                  "AI-PLAN-WATCH",
+                  "AI-CHARGE-RECOVERY",
+                  "AI-EXECUTION-CAPACITY",
+                  "AI-HOME-QUOTAS",
+                  "AI-HOME-QUOTA-HISTORY"
                 ]
               }
             }
