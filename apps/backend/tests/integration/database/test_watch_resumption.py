@@ -24,6 +24,7 @@ from dante.platform.database.mappings.watches import (
     WatchCheckRow,
     WatchPublicationRow,
 )
+from dante.platform.recovery.incident import Failure
 from dante.platform.recovery.reopening import REQUIRED, Decision, Opening, Phase, Release, Target
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio]
@@ -839,6 +840,33 @@ async def test_reopening_needs_every_stage_for_this_account_and_pool_at_each_bou
     s.at += 15 * MIN
     base = host.head
     release = base.opening.lanes[0][0]
+    signal = Failure(
+        signal=uuid7(),
+        source=uuid7(),
+        detected=s.at,
+        first_anomaly=s.at,
+        last_healthy=BASE,
+        onset_known=False,
+        affected=frozenset({release.target}),
+        trusted=True,
+        exclusive=True,
+        continuous=True,
+        restored=False,
+        dependency=False,
+        possible_output=False,
+    )
+    assert signal.contain(base.opening) is base.opening
+    for incident in (
+        replace(signal, continuous=None),
+        replace(signal, exclusive=False),
+        replace(signal, trusted=None),
+        replace(signal, dependency=True),
+        replace(signal, affected=None),
+        replace(signal, possible_output=None),
+    ):
+        host.head = replace(base, opening=incident.contain(base.opening))
+        with pytest.raises(WorkError, match="opening_incomplete"):
+            await host.restart()
     for length in range(len(Phase) - 1):
         truncated = replace(release, decisions=release.decisions[:length])
         host.head = replace(base, opening=Opening(((truncated, ()),), True))
@@ -866,8 +894,8 @@ async def test_reopening_needs_every_stage_for_this_account_and_pool_at_each_bou
     # Loss of one requirement while reading invalidates the dependent grant.
     class Withdrawal:
         async def observe(self, claim: Claim) -> Observation:
-            damaged = replace(release, decisions=release.decisions[:-1])
-            host.head = replace(base, opening=Opening(((damaged, ()),), True))
+            outage = replace(signal, dependency=True)
+            host.head = replace(base, opening=outage.contain(base.opening))
             return s.window()
 
         async def verify(self, db: AsyncSession, claim: Claim, observation: Observation) -> bool:

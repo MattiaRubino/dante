@@ -3583,6 +3583,20 @@ async def test_equivalent_options_on_a_new_surface_need_the_new_revision(
                 is None
             )
         assert (await client.post("chat/presented", json=old)).status_code == 204
+        async with s.factory.begin() as db:
+            prior = await presentation.explain_week(
+                db, viewer, 3600, PresentationV1.model_validate(old)
+            )
+            assert prior
+            assert prior.first == date(2090, 3, 7)
+            assert prior.zone == "Europe/Rome"
+            assert prior.windows == ((600, 900),)
+            raw = await db.scalar(select(Turn.timeline_action).where(Turn.turn_ref == head))
+            assert raw
+            received = week.Proposal.model_validate_json(raw)
+            assert tuple(opt.starts for opt in prior.options) == tuple(
+                c.starts for c in received.choices
+            )
         if new_surface:
             client.headers[surface] = str(uuid7())
         fresh = await send("Preferisco la seconda")
@@ -6723,9 +6737,12 @@ async def test_quota_sparse_window_bounds_work_over_pre_revision_and_current_his
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("comparison", [True, False])
 async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupied(
-    migrated_database: Any, monkeypatch: pytest.MonkeyPatch
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, comparison: bool
 ) -> None:
+    from time import monotonic
+
     from tests.integration.database.chat_delivery_support import clients
     from tests.integration.database.watch_support import owner_scene
     from tests.integration.temporal.support.life_area import ensure_test_life_area
@@ -6739,6 +6756,12 @@ async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupi
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
     async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (client, _):
         viewer = await _view_context(s, client)
+        if not comparison:
+            # Exercise the genuine primary search without the optional second pass.
+            def primary(w: week_solver.Week, *, seconds: float) -> week_solver.Result:
+                return week_solver.search(w, monotonic() + seconds, False)
+
+            monkeypatch.setattr(week_solver, "solve", primary)
         client.headers["X-Dante-Chat-Surface"] = str(uuid7())
         request = ChatSend(
             id=uuid7(),
@@ -6762,6 +6785,7 @@ async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupi
             assert review
             assert len(review.options) == 1
             assert not review.equivalent
+            assert review.compared is comparison
             raw = await db.scalar(select(Turn.timeline_action).where(Turn.turn_ref == event.turn))
             assert raw
             proposal = week.Proposal.model_validate_json(raw)

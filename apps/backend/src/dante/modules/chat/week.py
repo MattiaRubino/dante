@@ -1171,6 +1171,9 @@ class PlanEvidence:
     """Only constraints and outcomes of the displayed choices, in their original order."""
 
     revision: int
+    first: date
+    zone: str
+    windows: tuple[ws.Span, ...]
     compared: bool | None
     equivalent: bool
     conditional_move: bool
@@ -1197,12 +1200,16 @@ async def explain_choices(run: Run, parent: ChatTurnRow, revision: int) -> PlanE
     options = review_choices(snap, proposal, revision)
     if proposal.equivalent:
         pair = equivalent_pair(snap, options[0])
-        require(len(pair) == 2 and pair == options)
+        # A previous tie breaker can change the order, never the displayed identities.
+        require(len(pair) == 2 and (pair == options or pair[::-1] == options))
     require(proposal.compared is not False or len(options) == 1)
     await protect_space(run, snap)
     week = snap.week
     return PlanEvidence(
         revision,
+        request.first,
+        run.zone,
+        tuple(day.window for day in week.days),
         proposal.compared,
         proposal.equivalent,
         request.protected_move is not None,

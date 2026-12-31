@@ -6527,7 +6527,7 @@
       "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise independent protection heads, pending revocations, retention gaps, loss of subscription, clock drift and bounded restart of private watch workers on disposable PostgreSQL. Fence frozen or regressing clocks through the direct and wrapped worker, preserve retained permits and verify that independent ready work requires no additional SQL round trips as the blocked prefix grows. Recompute useful starts on recovery, enforce native phase budgets and distinguish draining from interrupted execution. Measure age, minimum slack and service work on the same recovery sample without counting retained executions as new service. Withdraw individual opening proofs, ramp admission against live occupancy, measure resource pressure and bound transient reader probes against the original clock. A shorter operator drain cannot renew a work lease or release an interrupted observation without evidence. Apply a local concurrency cap to simultaneous owners before physical reservation and verify the queue bound, two publications and slot release.",
+      "purpose": "Exercise independent protection heads, pending revocations, retention gaps, loss of subscription, clock drift and bounded restart of private watch workers on disposable PostgreSQL. Fence frozen or regressing clocks through the direct and wrapped worker, preserve retained permits and verify that independent ready work requires no additional SQL round trips as the blocked prefix grows. Recompute useful starts on recovery, enforce native phase budgets and distinguish draining from interrupted execution. Measure age, minimum slack and service work on the same recovery sample without counting retained executions as new service. Withdraw individual opening proofs, ramp admission against live occupancy, measure resource pressure and bound transient reader probes against the original clock. A shorter operator drain cannot renew a work lease or release an interrupted observation without evidence. Apply a local concurrency cap to simultaneous owners before physical reservation and verify the queue bound, two publications and slot release. C24-01. Apply an incident restriction before restart and while reading. No placement may be published after loss of the opening grant.",
       "invariant": "A healthy database never substitutes for the current host grant. Only an unchanged covered scope can resume. Expired work stays silent and an ordinary backlog cannot consume the control lane.",
       "status": "QUALIFIED"
     },
@@ -6543,7 +6543,7 @@
       "path": "apps/backend/tests/unit/platform/recovery/test_reopening.py",
       "suite": "backend-unit",
       "contract_id": "P-PLATFORM",
-      "purpose": "Exercise ordered evidence, missing prerequisites, isolated capabilities, expiry and cyclic dependencies.",
+      "purpose": "Exercise ordered evidence, missing prerequisites, isolated capabilities, expiry and cyclic dependencies. C24-01. Exercise uncertainty, trust, dependency propagation and generation mismatches at the host boundary.",
       "invariant": "Recovery opens only the independently proven capability prefix under the current authority.",
       "status": "QUALIFIED"
     },

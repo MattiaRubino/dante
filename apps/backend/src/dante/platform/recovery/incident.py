@@ -1,11 +1,13 @@
-"""Offline measurements for one recovery target and capability. Never an opening grant."""
+"""Incident classification and offline recovery measurements. Never an opening grant."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from typing import Literal
 from uuid import UUID
 
+from .reopening import Opening, Phase, Target
 from .restore_manifest import Assessment, Point
 
 
@@ -13,6 +15,117 @@ def _utc(value: datetime) -> datetime:
     if not isinstance(value, datetime) or value.utcoffset() is None:
         raise ValueError("invalid_incident_time")
     return value.astimezone(UTC)
+
+
+class FailureKind(StrEnum):
+    PROCESS = "process"
+    DEPENDENCY = "dependency"
+    DIVERGENCE = "divergence"
+    COMPROMISE = "compromise"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Failure:
+    """One sourced observation. Apply concurrent reports cumulatively to the host inventory.
+
+    Trust covers control identity, origins and keys. Continuity covers committed data,
+    withdrawals and objects. A restored copy never counts as a process restart.
+    None preserves an unknown fact, including an unbounded affected population.
+    """
+
+    signal: UUID
+    source: UUID
+    detected: datetime
+    first_anomaly: datetime
+    last_healthy: datetime | None
+    onset_known: bool
+    affected: frozenset[Target] | None
+    trusted: bool | None
+    exclusive: bool | None
+    continuous: bool | None
+    restored: bool | None
+    dependency: bool | None
+    possible_output: bool | None
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.signal, UUID)
+            or not isinstance(self.source, UUID)
+            or type(self.onset_known) is not bool
+            or any(
+                v is not None and type(v) is not bool
+                for v in (
+                    self.trusted,
+                    self.exclusive,
+                    self.continuous,
+                    self.restored,
+                    self.dependency,
+                    self.possible_output,
+                )
+            )
+            or (
+                self.affected is not None
+                and (
+                    not isinstance(self.affected, frozenset)
+                    or not self.affected
+                    or any(not isinstance(t, Target) for t in self.affected)
+                )
+            )
+        ):
+            raise ValueError("invalid_failure_evidence")
+        object.__setattr__(self, "detected", _utc(self.detected))
+        object.__setattr__(self, "first_anomaly", _utc(self.first_anomaly))
+        if self.last_healthy is not None:
+            object.__setattr__(self, "last_healthy", _utc(self.last_healthy))
+        if self.first_anomaly > self.detected or (
+            self.last_healthy is not None and self.last_healthy > self.first_anomaly
+        ):
+            raise ValueError("invalid_impact_interval")
+
+    @property
+    def earliest_impact(self) -> datetime | None:
+        return self.first_anomaly if self.onset_known else self.last_healthy
+
+    @property
+    def kind(self) -> FailureKind:
+        if self.trusted is not True:
+            return FailureKind.COMPROMISE
+        if self.exclusive is not True or self.continuous is not True or self.restored is not False:
+            return FailureKind.DIVERGENCE
+        if self.dependency is not False:
+            return FailureKind.DEPENDENCY
+        return FailureKind.PROCESS
+
+    def contain(self, opening: Opening) -> Opening:
+        """Only shorten existing grants. The host supplies the entire enclosing scope."""
+        affected = self.affected
+        if (
+            not affected
+            or not opening.separation_proven
+            or not affected.issubset({release.target for release, _ in opening.lanes})
+        ):
+            # Missing or outdated membership must not isolate the wrong generation.
+            affected = None
+        kind = self.kind
+        if affected is None or kind in (FailureKind.COMPROMISE, FailureKind.DIVERGENCE):
+            ceiling = Phase.CLOSED
+        elif kind is FailureKind.DEPENDENCY or self.possible_output is not False:
+            ceiling = Phase.RECONCILING
+        else:
+            # Work leases and receipts remain mandatory even with intact history.
+            return opening
+        return Opening(
+            tuple(
+                (
+                    replace(release, decisions=release.decisions[:ceiling])
+                    if affected is None or release.target in affected
+                    else release,
+                    edges,
+                )
+                for release, edges in opening.lanes
+            ),
+            opening.separation_proven,
+        )
 
 
 @dataclass(frozen=True, slots=True)
