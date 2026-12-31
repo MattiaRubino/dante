@@ -173,6 +173,8 @@ The optional offline creation profile stores a separate create-only attempt with
 
 An optional `format_failure` records only the phase of a permanent response format failure (`patch`, `create` or `status`). Absent on older payloads and omitted when unset. Quarantine stops automatic polling without losing the attempt. A later authenticated terminal proof may reconcile it. The field contains no remote text. Apply the same strict-reader drain before enabling this writer. No DDL change.
 
+A private format-1 mirror stores its exact sync profile in `source_profile`. A historical mirror without that evidence is readable for control but cannot supply a view, a continuation, a subscription or a write basis. Rebuild under the current scope and grant. Drain older strict readers before emitting the optional field. The independent effect ledger remains available subject to its own authorization. See [the generation checks](../workstreams/44-implementation-plan/registro.md#profilo-generazione). No DDL change.
+
 The optional format-1 connector effect flags `delivery_disputed` and `group_error` are absent when false. Readers accept old documents. Drain older strict readers before enabling compound receipt ingestion. A delivery dispute clears only the delivery verdict. A batch error cannot substitute for correlated terminal evidence. See [the receipt checks](../workstreams/44-implementation-plan/registro.md#esiti-connettore). No DDL change.
 
 ## Private attention on the candidate

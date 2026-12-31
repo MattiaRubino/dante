@@ -53,6 +53,8 @@ flowchart TD
 
 Il segnale può annunciare un cambio senza contenere il valore nuovo. Anche la consegna più rapida non garantisce di aver osservato tutte le transizioni. Un monitoraggio basato su stato corrente può riprendere alla prima lettura completa. Un incarico che richiede ogni apertura di un posto rimane incompleto se il provider non permette di ricostruire il periodo perso.
 
+**Identità e validità della copia.** Due istanze della stessa serie possono partire alla stessa ora civile durante un cambio di fuso o di ora legale. Distinguere gli istanti originali e conservare l'identità anche dopo uno spostamento. L'ora corrente e il titolo non identificano l'istanza. Una copia è riusabile soltanto con la stessa concessione, lo stesso ambito e il [profilo di sincronizzazione](../43-low-level-design/17-connettori.md#c17-03) che ne ha qualificato la lettura. Una nuova versione ricomincia dalla base. Il rinnovo di un canale non ricostruisce le transizioni perdute.
+
 ## Come scegliere l’interfaccia
 
 | Opzione | Uso proposto | Limite da rendere esplicito |

@@ -144,6 +144,8 @@ G12/G14/G15/G26. [Uscita Home e diagnosi](registro.md#uscita-e-diagnosi) su `9d8
 
 G03/G04/G09/G10/G11/G12/G14/G20/G25. [Controllo prima dell’uscita](registro.md#controllo-prima-uscita) su `bc70cf4c8`. [C20](../../architecture/ai/43-low-level-design/20-accesso.md#c20-02) separa l’accesso alla fonte dall’esposizione del risultato. Il pannello verifica sessione e titolare, il pianificatore rivaluta i contributi e la rotta, il giornale verifica le basi locali dopo il commit prima delle sei chiamate interne. Nessuna funzione esterna riceve il ramo da ordinare.
 
+G27/G29. [Profilo e generazione](registro.md#profilo-generazione). L'[inventario](../../../apps/backend/src/dante/modules/intelligence/application/connector_boundary.py) qualifica le sei operazioni del profilo sintetico. La [copia](../../../apps/backend/src/dante/modules/integrations/mirror.py) vincola base, pagine e canale alla stessa versione effettiva. [Sincronizzazione e rinnovo](../../../apps/backend/src/dante/modules/integrations/synchronization.py), [lettura congiunta](../../../apps/backend/src/dante/modules/integrations/availability.py) e [azioni](../../../apps/backend/src/dante/modules/integrations/effects.py) riesaminano le prove ancora necessarie al termine delle attese SQL.
+
 G29. [Riscontri composti](registro.md#esiti-connettore). Il [lettore degli effetti](../../../apps/backend/src/dante/modules/integrations/effects.py) separa l'esito della modifica dalla consegna e dall'errore del gruppo sotto concessione corrente. Solo ricezione su profilo esplicito.
 
 G24. [Passaggio locale](registro.md#passaggio-indici). Il [lanciatore](../../../infra/uat/databases.sh) verifica occupazioni fisiche e stato degli indici prima della selezione. Le due barriere restano indipendenti.

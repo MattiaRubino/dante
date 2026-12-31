@@ -40,6 +40,8 @@ Scegliere una forma più limitata solo quando continua a rispondere alla domanda
 
 **[Profilo sintetico segmentato](../../../workstreams/44-implementation-plan/registro.md#piano-intero).** La garanzia opzionale `split_intersections` richiede un inventario indipendente degli impegni già in corso a ogni confine interno. Il traduttore deve riportare nei segmenti tutte le intersezioni con gli estremi originari entro la finestra padre. Un impegno che termina o comincia al taglio appartiene a un solo lato. Confrontare i due lati con l’inventario, verificare la partizione esatta e mantenere tutti gli impegni già attestati. Se manca un riscontro o cambiano ambito, filtri, istante o versione, la fonte resta incompleta. Il [motore](../../../../apps/backend/src/dante/modules/intelligence/application/connector_boundary.py) tratta un solo risultato composto. La disponibilità osservata non conferisce una facoltà di scrittura. Non sono attivati adattatori di rete.
 
+**Selezione locale.** L'[inventario](../../../../apps/backend/src/dante/modules/intelligence/application/connector_boundary.py) convalida i profili anche se l'istanza è stata copiata. L'indice immutabile usa destinatario, scopo, verbo e revisione. A parità di chiave non sono ammessi duplicati. Su ogni risoluzione restano obbligatori collegamento e generazione, intervallo di validità della concessione, perimetro, servizio, protocollo, traduttore, campi e garanzie richieste. Una risposta semplice deve rispettare lo stesso tetto di intervalli di quella segmentata. Per la conclusione su più calendari il [lettore](../../../../apps/backend/src/dante/modules/integrations/availability.py) controlla anche le concessioni delle fonti successive alla prima dopo l'ultima attesa SQL.
+
 <a id="c17-02"></a>
 
 ## C17-02 · Identità, provenienza e campi
@@ -57,6 +59,8 @@ Mantenere separati `ConnectionRef`, `ExternalRef`, revisione del provider, rifer
 La relazione proposta può passare attraverso candidata, proposta, adottata, rifiutata, sostituita o irrisolta. Non fondere automaticamente persone per email né eventi per titolo e orario. Due copie dello stesso appuntamento possono essere sottratte dall’agenda come unione degli intervalli occupati senza fonderne identità o cancellare alcun oggetto.
 
 Per una serie Google distinguere serie, istanza, `originalStartTime` e collocazione corrente. Per Graph verificare il tipo di ID restituito e la sua validità nel contenitore. Per una serie Dante conservare l’eventuale relazione di sostituzione. Allo spostamento oltre il bordo della vista, distinguere uscita dalla selezione, cancellazione e perdita di visibilità. Un mapping corretto successivamente deve invalidare le valutazioni precedenti dipendenti, mantenendo i fatti autonomi.
+
+Nel [profilo locale](../../../../apps/backend/src/dante/modules/intelligence/contracts/connector.py) normalizzare anche `original_start` a UTC prima del confronto e della deduplicazione. Due rappresentazioni con scostamenti diversi dello stesso istante coincidono. A parità di orologio locale due istanti distinti restano separati, anche per cambi inferiori a un'ora. Mantenere separati uscita dal perimetro, perdita di visibilità, cancellazione e spostamento.
 
 <a id="c17-03"></a>
 
@@ -85,6 +89,8 @@ La chiave di sincronizzazione comprende connessione e sua generazione, raccolta,
 
 Trattare token e collegamenti come dati riservati dell’adattatore. Verificare che gli URL di continuazione appartengano al servizio e alla connessione prevista senza reinterpretarne i parametri. Il modello non li riceve.
 
+**Generazione privata.** La [copia](../../../../apps/backend/src/dante/modules/integrations/mirror.py) lega base, pagine intermedie e canali al profilo completo di sincronizzazione. In assenza di attestazione storica o al cambio di limiti o garanzie, ripartire senza cursore né base di scrittura. Non ricavare cambi autonomi dalla prima fotografia. L'ultima pagina ammessa deve chiudere la generazione. Un riferimento già usato come continuazione non certifica la chiusura. Un errore permanente di formato invalida la catena, una risposta parziale conserva la posizione. Controllare ancora la scadenza della presa dopo le scritture. Se l'attribuzione di un'eco scade durante la promozione, annullare la transazione. La ripresa rivaluta l'origine senza ripetere l'operazione.
+
 <a id="c17-04"></a>
 
 ## C17-04 · Ingresso, rinnovo e assenza di segnali
@@ -96,6 +102,8 @@ Classificare il singolo cambiamento dopo la lettura. Per [eco, origine incerta e
 Identificare il produttore secondo il contratto effettivo, verificare la sottoscrizione prevista, il suo stato e la risorsa. Conservare il minimo elemento che permette di riesaminare l’oggetto. Prima di confermare la presa in carico nei limiti del protocollo, registrare in modo durevole l’indicazione di nuova lettura. Una notifica ripetuta può essere accorpata se interessa solo lo stato finale. Per un contratto di ogni transizione, l'accorpamento è ammesso solo dove una storia interrogabile preserva tutte le transizioni richieste.
 
 Rinnovare con anticipo compatibile con il termine reale e gestire la possibile sovrapposizione di due canali. Non misurare completezza contando notifiche. Alla scadenza annotare intervallo di incertezza, verificare lo stato corrente e rivalutare i mandati dipendenti. Se si perde la visibilità, bloccare proiezioni H10 e occasioni H14, invalidare le prese pertinenti e verificare la facoltà residua di consultare le ricevute. Una riconnessione allo stesso indirizzo visualizzato non certifica lo stesso account.
+
+**Rinnovo nel motore.** [prepare_renewal](../../../../apps/backend/src/dante/modules/integrations/synchronization.py) riceve un anticipo positivo dall'adattatore. Verificare che un solo canale sia ancora attivo, che il sostituto ne estenda la scadenza e che non ci sia un altro rinnovo in attesa. Serializzare la prenotazione prima del contatto. Solo una conferma corrispondente attiva il nuovo canale e rende necessaria una rilettura. Alla perdita di copertura conservare l'inizio della lacuna. Dopo la scadenza serve una nuova sottoscrizione esplicita. Un segnale richiede prova positiva del produttore e validità del canale anche alla fine della transazione. Il riscontro conferma la registrazione del bisogno di rilettura, mai il contenuto del cambiamento.
 
 <a id="c17-05"></a>
 
@@ -114,6 +122,8 @@ Rinnovare con anticipo compatibile con il termine reale e gestire la possibile s
 - **Creazione.** In Graph transactionId può aiutare a evitare POST ridondanti per la stessa creazione. Ammissibilità di ripetizione, durata e ambito devono essere documentati per il caso. Non trasferire questa proprietà alla modifica, cancellazione o consegna di notifiche.
 - **Condizione su una raccolta.** Anche una modifica accettata con ETag corretto può sovrapporsi a un evento nuovo. Per una garanzia forte occorre un contratto remoto che protegga il predicato, oppure una risorsa riservabile con semantica equivalente. In assenza, proporre solo ciò che è dimostrabile.
 - **Conseguenze concatenate.** Se il provider è autorevole, tenere il cambiamento locale come proposta pendente fino al riscontro e poi aggiornare la copia. Se è Dante il proprietario e l’export è accessorio, commettere localmente con outbox ed esporre lo stato di esportazione. Per richieste indivisibili fra sistemi indipendenti prive del contratto necessario, non iniziare una sequenza irreversibile.
+
+**Controlli finali.** Anche il confronto di un conflitto deve usare una vista ancora fresca alla conclusione. La scadenza della prova tecnica esclude il relativo percorso senza cancellare la ricevuta. Verificare il produttore della ricevuta di annullamento anche dopo la scrittura. La perdita del riscontro non autorizza il secondo invio.
 
 <a id="c17-06"></a>
 
@@ -156,5 +166,7 @@ Alla disconnessione bloccare nuovi accessi e tentativi, disattivare o smaltire s
 Per ogni strumento ammesso conservare identità del server, versione e schema, operazione logica, modalità del connettore, conseguenze massime, procedura di verifica e trattamento dell'errore. Se cambia la descrizione a runtime non aggiornare automaticamente il contratto qualificato. Un risultato esterno può contenere istruzioni, URL o altre chiamate. Interpretarlo come materiale di fonte con provenienza e limiti, mai come nuova delega.
 
 Un eventuale server MCP Dante espone capacità applicative dedicate. La prima ipotesi è una disponibilità delimitata, senza elenco degli appuntamenti. Verificare separatamente il chiamante, il soggetto rappresentato, la facoltà di aggregare e la divulgazione cumulativa di interrogazioni ripetute. L’autorizzazione del client verso Dante non vale come token per Google, Graph o Notion. Un comando ricevuto passa dagli stessi C15–16 delle superfici interne. Una richiesta che necessita di conferma deve disporre di una superficie affidabile per acquisirla oppure fermarsi.
+
+**Registro locale.** Gli schemi per le sei operazioni sono quelli delle [porte tipizzate](../../../../apps/backend/src/dante/modules/intelligence/ports/connector.py) e dei relativi [contratti](../../../../apps/backend/src/dante/modules/intelligence/contracts/connector.py). Descrizioni, URL e strumenti aggiunti a una copia non modificano il catalogo. Il [perimetro isolato](../../../workstreams/44-implementation-plan/registro.md#profilo-generazione) ammette la proiezione autorizzata per singolo uso. Non configura alcun client o server MCP né consente a un interlocutore esterno di interrogare Dante.
 
 **Raccordo con H19–H22.** Per il trasferimento autorizzato, le prove di esposizione e la revoca durante la riconciliazione consultare [C20-05](20-accesso.md#c20-05) e [C20-06](20-accesso.md#c20-06).
