@@ -212,7 +212,9 @@ class Admission:
         return self.scope == expected
 
     def resolve(self, digest: str, *, previous: str | None = None) -> Manifest | None:
-        if self.scope.requires_verified_cache is not False:
+        if not self.profiles or self.first != self.profiles[0].digest:
+            return None
+        if self.revisions and self.revisions != _review_steps(self.scope, _REVIEWS, self.profiles):
             return None
         expected = self.first if previous is None else dict(self.revisions).get(previous)
         if digest != expected or (previous is not None and previous != self.first):
@@ -227,12 +229,22 @@ class Admission:
                 and previous is None
                 and self.scope.pinned == digest
                 and self.scope.max_invocations == 1
+                and pinned.eligible(self.scope, self.task, datetime.now(UTC), ordinal=1, spent=0)
                 else None
             )
         current = catalogue()
-        if current != _QUALIFIED or not _current_envelope():
+        if (
+            current != _QUALIFIED
+            or not _current_envelope()
+            or self.profiles != tuple(p for p in current if p in self.profiles)
+        ):
             return None
-        return next((p for p in self.profiles if p.digest == digest and p in current), None)
+        selected = next((p for p in self.profiles if p.digest == digest), None)
+        if selected is None or not selected.eligible(
+            self.scope, self.task, datetime.now(UTC), ordinal=1 + int(previous is not None), spent=0
+        ):
+            return None
+        return selected
 
     def dispatch(
         self, request: ProviderInvocationRequest, *, previous: str | None, spent: int
@@ -350,9 +362,22 @@ def _review_steps(
     return tuple(link for link in revisions if link[0] == profiles[0].digest and link[1] in allowed)
 
 
+def _matches_option(option: Option, profile: Manifest) -> bool:
+    # The route digest does not bind the capability set or the price attached
+    # to the in-process budget. Check both before any projection is admitted.
+    return (
+        option.home_only is True
+        and option.digest == profile.digest
+        and option.runtime.route_config == profile.route
+        and option.tasks == profile.tasks
+        and option.budget.tariff == profile.tariff
+    )
+
+
 def select(
     scope: Mandate, policy: Policy, task: Task, text: str, history: tuple[ConversationExchange, ...]
 ) -> Admission | None:
+    profiles: tuple[Manifest, ...]
     if kind := home_profile(scope.purpose):
         p = qualified(kind, scope.language)
         if (
@@ -363,36 +388,36 @@ def select(
             or policy.revision != p.policy
             or policy.revisions
             or len(policy.options) != 1
-            or not policy.options[0].home_only
-            or policy.options[0].digest != p.digest
         ):
             return None
-        size = route_size(p.model, text, history, destination=p)
-        return (
-            Admission(scope, (p,), task, p.digest, ())
-            if p.permits(scope, task, datetime.now(UTC), ordinal=1, spent=0, wire_bytes=size)
-            else None
-        )
-    if (
-        policy.revision != REVISION
-        or not policy.options
-        or not all(o.home_only for o in policy.options)
+        profiles = (p,)
+    else:
+        if (
+            policy.revision != REVISION
+            or any(link not in _REVIEWS for link in policy.revisions)
+            or not policy.options
+        ):
+            return None
+        profiles = catalogue()
+        if profiles != _QUALIFIED or not _current_envelope():
+            return None
+    if len(policy.options) != len(profiles) or not all(
+        _matches_option(option, profile)
+        for option, profile in zip(policy.options, profiles, strict=True)
     ):
         return None
-    profiles = catalogue()
-    if profiles != _QUALIFIED or not _current_envelope():
-        return None
-    if tuple(o.digest for o in policy.options) != tuple(p.digest for p in profiles):
-        return None
     eligible = []
-    for p in profiles:
+    for candidate in profiles:
+        # Never construct a private projection for a destination already ruled out.
+        if not candidate.eligible(scope, task, datetime.now(UTC), ordinal=1, spent=0):
+            continue
         try:
-            size = route_size(p.model, text, history)
+            size = route_size(candidate.model, text, history, destination=candidate)
         except ValueError:
             continue
-        if p.permits(scope, task, datetime.now(UTC), ordinal=1, spent=0, wire_bytes=size):
-            eligible.append(p)
-    if not eligible:
+        if candidate.fits(size):
+            eligible.append(candidate)
+    if not eligible or datetime.now(UTC) >= scope.deadline:
         return None
     pairs = _review_steps(scope, policy.revisions, tuple(eligible))
     return Admission(scope, tuple(eligible), task, eligible[0].digest, pairs)

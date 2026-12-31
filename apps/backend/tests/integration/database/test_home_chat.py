@@ -6826,3 +6826,61 @@ async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupi
                 await db.scalar(select(Turn.timeline_action).where(Turn.turn_ref == event.turn))
                 == raw
             )
+
+
+@pytest.mark.asyncio
+async def test_review_withdrawn_after_claim_cannot_consume_a_second_call(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.intelligence import home_gateway as gateway
+
+    actor = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    calls: list[str] = []
+    original = ledger.Ledger._claim
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet.model)
+        return ChatResponse(
+            "22:98",
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+            ),
+        )
+
+    async def withdraw(worker: ledger.Ledger, request: Any) -> bool:
+        accepted = await original(worker, request)
+        if accepted and len(worker.claimed) == 2:
+            monkeypatch.setattr(gateway, "_REVIEWS", ())
+        return accepted
+
+    monkeypatch.setattr(home, "exchange", exchange)
+    monkeypatch.setattr(ledger.Ledger, "_claim", withdraw)
+    try:
+        async with factory.begin() as db:
+            _, job = await admit(
+                db, actor, ChatSend(id=uuid4(), request=uuid4(), question="Solo HH:MM"), 3600
+            )
+            assert job
+        await complete(factory, job)
+        async with factory.begin() as db:
+            row = await db.get(Turn, job.turn)
+            assert row
+            first, revision = await attempts(db, row)
+            assert calls == [first.model]
+            assert first.invocation_ref != revision.invocation_ref
+            assert first.attempt_ref != revision.attempt_ref
+            assert first.outcome == "completed"
+            assert first.charge == row.charge > 0
+            assert revision.outcome == "not_sent"
+            assert revision.charge == 0
+            assert row.answer is None
+            assert row.status == "stopped"
+            assert await quota._usage(
+                db, actor.account_ref, first.created_at - timedelta.resolution, None
+            ) == quota.Usage(1, 1, 25, 25)
+    finally:
+        await runtime.dispose()

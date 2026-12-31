@@ -753,3 +753,146 @@ def test_attempt_budget_exact_holds_conflicts_and_checkpoint_rollback() -> None:
         )
     assert guarded.receipts == original
     assert guarded.available == Decimal("0.93472")
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_review_graph_is_frozen_at_selection_and_at_the_last_handoff(language: str) -> None:
+    scope = gw.mandate(uuid7(), language, datetime.now(UTC) + timedelta(minutes=1))
+    policy = gw.policy_for("?", language, False)
+    plan = gw.select(scope, policy, Task.DIALOGUE, "?", ())
+    assert plan
+    a, b, c = plan.profiles
+    assert plan.resolve(b.digest, previous=a.digest) == b
+    for source, target in ((a, c), (b, a), (c, a), (c, b)):
+        alternate = ((source.digest, target.digest),)
+        assert (
+            gw.select(scope, replace(policy, revisions=alternate), Task.DIALOGUE, "?", ()) is None
+        )
+        changed = replace(plan, revisions=alternate, first=source.digest)
+        assert changed.resolve(target.digest, previous=source.digest) is None
+    for stale in (
+        replace(plan, scope=replace(scope, pinned=a.digest)),
+        replace(plan, scope=replace(scope, max_invocations=1)),
+        replace(plan, scope=replace(scope, bindings=frozenset({a.digest}))),
+        replace(plan, scope=replace(scope, zones=frozenset({"local"}))),
+        replace(plan, scope=replace(scope, recipients=frozenset())),
+        replace(plan, scope=replace(scope, ceiling=b.maximum - 1)),
+        replace(plan, scope=replace(scope, deadline=datetime.now(UTC) - timedelta(seconds=1))),
+        replace(plan, profiles=(a, c, b)),
+        replace(plan, revisions=(*plan.revisions, *plan.revisions)),
+        replace(plan, task=Task.CONSTRAINTS),
+    ):
+        assert stale.resolve(b.digest, previous=a.digest) is None
+
+
+def test_repeated_hour_never_extends_a_mandate_or_erases_valid_time() -> None:
+    from zoneinfo import ZoneInfo
+
+    rome = ZoneInfo("Europe/Rome")
+    t = datetime(2027, 10, 31, 2, 45, tzinfo=rome, fold=0)
+    later = t.replace(minute=15, fold=1)
+    plan, req = _review_request()
+    review = plan.profiles[-1]
+
+    def permitted(now: datetime, end: datetime) -> bool:
+        return review.permits(
+            replace(plan.scope, deadline=end), plan.task, now, ordinal=2, spent=0, wire_bytes=100
+        )
+
+    assert permitted(t, later)
+    assert not permitted(later, t)
+    assert not permitted(t, t)
+    assert not permitted(t.replace(tzinfo=None), later)
+    before = t - timedelta(hours=1)
+    assert not review.matches(replace(req, deadline=later), replace(plan.scope, deadline=t), before)
+    assert review.matches(replace(req, deadline=t), replace(plan.scope, deadline=later), before)
+    assert not review.matches(
+        replace(req, work_revision=True, deadline=t), replace(plan.scope, deadline=later), before
+    )
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_profile_identity_alone_cannot_cover_altered_option_terms(
+    language: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.intelligence.application.attempts import AttemptBudget
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    routes = tuple(gw.interpretation(profile, language) for profile in HOME_PROFILES)
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", ",".join(p.digest for p in routes))
+    for destination in (None, *routes):
+        policy = gw.policy_for(
+            "?", language, False, extracting=destination is not None, destination=destination
+        )
+        scope = gw.mandate(uuid7(), language, datetime.now(UTC) + timedelta(minutes=1), destination)
+        if destination:
+            scope = replace(scope, pinned=destination.digest)
+        assert gw.select(scope, policy, Task.EXTRACTION, "?", ())
+        for i, option in enumerate(policy.options):
+            wrong = replace(option.budget.tariff, version="other")
+            for altered in (
+                replace(option, budget=AttemptBudget(option.budget.limit, wrong)),
+                replace(option, tasks=frozenset({Task.ANALYSIS})),
+            ):
+                options = (*policy.options[:i], altered, *policy.options[i + 1 :])
+                assert (
+                    gw.select(scope, replace(policy, options=options), Task.EXTRACTION, "?", ())
+                    is None
+                )
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_only_eligible_destinations_measure_private_input(
+    language: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    routes = tuple(gw.interpretation(profile, language) for profile in HOME_PROFILES)
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", ",".join(p.digest for p in routes))
+    original = home.wire_size
+    measured: list[str] = []
+
+    def count(packet: ChatRequest) -> int:
+        measured.append(packet.model)
+        return original(packet)
+
+    monkeypatch.setattr(home, "wire_size", count)
+    text = 'λ漢字🪐\n"\\' * 40
+    for target in (*gw.catalogue(), *routes):
+        interpreting = target in routes
+        task = Task.EXTRACTION if interpreting else Task.DIALOGUE
+        policy = gw.policy_for(
+            text,
+            language,
+            False,
+            extracting=interpreting,
+            destination=target if interpreting else None,
+        )
+        scope = replace(
+            gw.mandate(
+                uuid7(),
+                language,
+                datetime.now(UTC) + timedelta(minutes=1),
+                target if interpreting else None,
+            ),
+            pinned=target.digest,
+        )
+        for invalid in (
+            replace(scope, deadline=datetime.now(UTC)),
+            replace(scope, recipients=frozenset()),
+            replace(scope, zones=frozenset({"local"})),
+            replace(scope, bindings=frozenset()),
+            replace(scope, ceiling=target.maximum - 1),
+            replace(scope, requires_verified_cache=True),
+        ):
+            measured.clear()
+            assert gw.select(invalid, policy, task, text, ()) is None
+            assert not measured
+        size = gw.route_size(target.model, text, (), destination=target)
+        exact = text + "a" * (target.input_bytes - size)
+        for query, ok in ((exact, True), (exact + "a", False)):
+            measured.clear()
+            result = gw.select(scope, policy, task, query, ())
+            assert (result is not None) == ok
+            assert measured == [target.model]

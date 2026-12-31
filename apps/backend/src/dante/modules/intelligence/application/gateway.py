@@ -1,7 +1,7 @@
 """C18. Pure eligibility for a fixed composition, independent of provider selection order."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
 from ..contracts.model_access import ProviderInvocationRequest
@@ -40,6 +40,7 @@ class Mandate:
             or self.ceiling < 0
         ):
             raise ValueError("invalid_mandate")
+        object.__setattr__(self, "deadline", self.deadline.astimezone(UTC))
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,16 +87,10 @@ class Manifest:
             and self.data_class in {"home-authorized-branch", "masked-constituents-v1"}
         )
 
-    def permits(
-        self,
-        scope: Mandate,
-        task: Task,
-        now: datetime,
-        *,
-        ordinal: int,
-        spent: int,
-        wire_bytes: int,
+    def eligible(
+        self, scope: Mandate, task: Task, now: datetime, *, ordinal: int, spent: int
     ) -> bool:
+        """Recheck the destination and mandate independently of wire construction."""
         doc = self.route.document
         (target,) = doc.target_routes
         (binding,) = doc.provider_binding_definitions
@@ -114,18 +109,39 @@ class Manifest:
             and binding.data_zone in scope.zones
             and self.digest in scope.bindings
             and (scope.pinned is None or self.digest == scope.pinned)
+            and isinstance(task, Task)
             and task in self.tasks
             and scope.language in self.languages
             and scope.purpose == self.purpose
             and self.allows_retention(scope)
             and type(ordinal) is int
             and type(spent) is int
-            and type(wire_bytes) is int
             and 1 <= ordinal <= scope.max_invocations
+            and now.utcoffset() is not None
+            and now.astimezone(UTC) < scope.deadline
             and 0 <= spent <= scope.ceiling - self.maximum
+        )
+
+    def permits(
+        self,
+        scope: Mandate,
+        task: Task,
+        now: datetime,
+        *,
+        ordinal: int,
+        spent: int,
+        wire_bytes: int,
+    ) -> bool:
+        return self.fits(wire_bytes) and self.eligible(
+            scope, task, now, ordinal=ordinal, spent=spent
+        )
+
+    def fits(self, wire_bytes: int) -> bool:
+        (harness,) = self.route.document.harness_definitions
+        return (
+            type(wire_bytes) is int
             and 0 < wire_bytes <= self.input_bytes
             and wire_bytes + harness.max_output_tokens <= self.combined_tokens
-            and now < scope.deadline
         )
 
     def matches(self, req: ProviderInvocationRequest, scope: Mandate, now: datetime) -> bool:
@@ -143,14 +159,17 @@ class Manifest:
             and req.harness_profile_ref == harness.ref
             and req.reasoning_level == harness.reasoning_level.value
             and req.feature_modes == harness.feature_modes
+            and type(req.max_output_tokens) is int
             and req.max_output_tokens == harness.max_output_tokens
+            and type(req.work_revision) is int
             and req.model_target_ref == target.target_ref
             and req.rendered_instructions == self.instructions
             and req.structured_output is None
             and bool(req.security_basis_refs)
             and (req.work_id, req.work_revision, req.purpose)
             == (scope.work, scope.revision, scope.purpose)
-            and now < req.deadline <= scope.deadline
+            and now.utcoffset() is not None
+            and now.astimezone(UTC) < req.deadline.astimezone(UTC) <= scope.deadline
         )
 
 
