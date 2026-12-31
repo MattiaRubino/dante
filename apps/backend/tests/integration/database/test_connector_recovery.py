@@ -4398,3 +4398,204 @@ async def test_connector_owner_isolation_on_a_reused_physical_session(
         assert await inspect_effect(b.hub, key) == right
         async with conn.begin():
             assert await conn.scalar(text("SELECT pg_backend_pid()")) == pid
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "generation",
+        "grant",
+        "legacy",
+        "broken",
+        "missing",
+        "replacement",
+        "old_payload",
+        "staged",
+        "clock",
+    ],
+)
+async def test_mirror_rebuild_discards_incompatible_generations(
+    provider: Offline,
+    change: str,
+) -> None:
+    p = provider
+    channel = Channel(
+        scope=p.hub.scope, ref=uuid7(), producer=p.grant.recipient, expires=BASE + 30 * MIN
+    )
+    await subscribe(p.hub, channel)
+    await subscribe(p.hub, channel, confirm=True)
+    if change == "clock":
+        p.s.at = BASE + 2 * MIN
+    await synchronize(p.hub)
+    original = await current(p.hub)
+    assert original
+    assert original.items == (p.event,)
+    if change == "generation":
+        with p.s.admin() as conn:
+            conn.execute("UPDATE dante.watch_epoch SET generation=2 WHERE generation=1")
+        p.s.fence = replace(p.s.fence, generation=2)
+        p.hub = replace(p.hub, fence=p.s.fence)
+    elif change == "grant":
+        p.grant = p.grant.model_copy(update={"expires": p.grant.expires - MIN})
+        p.hub = replace(p.hub, grant=p.grant)
+    elif change == "clock":
+        p.s.at = BASE
+    else:
+        if change == "staged":
+            p.fetch = lambda pos: Page(position=pos, changes=(p.event,), more=uuid7())
+            await synchronize(p.hub, force=True)
+        async with p.hub.transaction("sync") as tx:
+            row = await tx.get("MIRROR", tx.connection)
+            assert row
+            data = json.loads(json.dumps(row.payload))
+            if change == "legacy":
+                data.pop("stamp", None)
+            elif change == "broken":
+                del data["view"]["checkpoint"]
+            elif change == "missing":
+                data["view"]["items"] = []
+            elif change == "replacement":
+                data["view"]["items"][0]["slot"] = NEXT.model_dump(mode="json")
+            elif change == "old_payload":
+                row.version_ref = uuid7()
+            else:
+                data["loading"]["staged"][0]["target"]["scope"]["collection"] = str(uuid7())
+            row.payload = data
+
+    assert await current(p.hub) is None
+    assert not await signal(p.hub, Signal(channel=channel, event=uuid7()))
+    with pytest.raises(WorkError, match="reread_required"):
+        await dispatch(p.hub, p.command)
+    assert not p.sent
+    p.stage(p.event)
+    assert await synchronize(p.hub) == ()
+    request = p.requests[-1]
+    assert request.base is request.continuation is None
+    assert request.loading != p.requests[-2].loading
+    rebuilt = await current(replace(p.hub))
+    assert rebuilt
+    assert rebuilt.items == original.items
+    assert rebuilt.checkpoint != original.checkpoint
+    assert not await signal(p.hub, Signal(channel=channel, event=uuid7()))
+
+
+@pytest.mark.parametrize("dependency", ["grant", "profile"])
+async def test_mirror_observed_invalidation_survives_return_to_previous_policy(
+    provider: Offline,
+    dependency: str,
+) -> None:
+    p = provider
+    original = p.hub
+    await synchronize(original)
+    assert await current(original)
+    if dependency == "grant":
+        p.grant = original.grant.model_copy(update={"expires": original.grant.expires - MIN})
+        revised = replace(original, grant=p.grant)
+    else:
+        profiles = tuple(
+            r.model_copy(update={"max_pages": r.max_pages + 1}) if r.verb == "sync" else r
+            for r in original.inventory.profiles
+        )
+        revised = replace(original, inventory=Inventory(profiles))
+    assert await current(revised) is None
+    p.grant = original.grant
+    assert await current(original) is None
+    assert await synchronize(original) == ()
+    assert p.requests[-1].base is None
+    assert await current(original)
+
+
+async def test_mirror_rejects_late_page_during_generation_handoff(provider: Offline) -> None:
+    p = provider
+    await synchronize(p.hub)
+    old = p.hub
+
+    def handoff() -> None:
+        with p.s.admin() as conn:
+            conn.execute("UPDATE dante.watch_epoch SET generation=2 WHERE generation=1")
+        p.s.fence = replace(p.s.fence, generation=2)
+        p.hub = replace(old, fence=p.s.fence)
+        p.before_return = lambda: None
+
+    p.before_return = handoff
+    p.stage(
+        p.event.model_copy(update={"slot": NEXT, "revision": uuid7(), "previous": p.event.revision})
+    )
+    with pytest.raises(WorkError, match="stale_generation"):
+        await synchronize(old, force=True)
+    assert await current(p.hub) is None
+    p.stage(p.event)
+    assert await synchronize(p.hub) == ()
+    assert p.requests[-1].base is None
+    rebuilt = await current(p.hub)
+    assert rebuilt
+    assert rebuilt.items == (p.event,)
+
+
+async def test_mirror_clock_before_first_record_never_rewrites_the_barrier(
+    provider: Offline,
+) -> None:
+    p = provider
+    p.s.at = BASE + 2 * MIN
+    await synchronize(p.hub)
+    p.s.at = BASE
+    with pytest.raises(WorkError, match="stale_generation"):
+        await synchronize(p.hub, force=True)
+    assert len(p.requests) == 1
+    p.s.at = BASE + 3 * MIN
+    await retire(p.hub)
+    with pytest.raises(WorkError, match="retired_connection"):
+        await synchronize(p.hub)
+    assert len(p.requests) == 1
+
+
+@pytest.mark.parametrize("damage", ["view", "loading", "scope", "grant", "retired"])
+async def test_retirement_only_depends_on_a_valid_matching_identity(
+    provider: Offline,
+    damage: str,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    await dispatch(p.hub, p.command)
+    p.fetch = lambda pos: Page(position=pos, changes=(p.event,), more=uuid7())
+    await synchronize(p.hub, force=True)
+    async with p.hub.transaction("sync") as tx:
+        effect = await tx.get("EFFECT", p.command.ref)
+        assert effect
+        receipt = effect.version_ref
+        row = await tx.get("MIRROR", tx.connection)
+        assert row
+        data = json.loads(json.dumps(row.payload))
+        if damage == "view":
+            del data["view"]["checkpoint"]
+        elif damage == "loading":
+            del data["loading"]["staged"][0]["revision"]
+        elif damage == "grant":
+            data["grant"] = str(uuid7())
+        else:
+            del data[damage]
+        row.payload = data
+    if damage in {"view", "loading"}:
+        result = await retire(p.hub)
+        assert result.local_mirror == "cleared"
+        assert await retire(p.hub) == result
+        with pytest.raises(WorkError, match="retired_connection"):
+            await current(p.hub)
+    else:
+        with pytest.raises(WorkError, match="stale_retirement"):
+            await retire(p.hub)
+    async with p.hub.transaction(None) as tx:
+        row = await tx.get("MIRROR", tx.connection)
+        assert row
+        if damage in {"view", "loading"}:
+            assert row.payload["retired"] is True
+            assert row.payload["view"] is row.payload["loading"] is None
+            assert not row.payload["seen"]
+            assert "stamp" not in row.payload
+        else:
+            assert row.payload == data
+        effect = await tx.get("EFFECT", p.command.ref)
+        assert effect
+        assert effect.version_ref == receipt
+    assert len(p.sent) == 1
+    assert len(p.requests) == 2

@@ -1,5 +1,6 @@
 """Private per-link bounded loading generation and independent recovery clock."""
 
+import json
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Literal
@@ -27,7 +28,7 @@ from dante.modules.watches.authority import WorkError
 from .credentials import Access, Rotation
 from .effects import correlated
 from .journal import Hub, Transaction, decode
-from .mirror import Load, Mirror, View, clear_connection, save_mirror, source_mirror
+from .mirror import Load, Mirror, MirrorIdentity, View, clear_connection, save_mirror, source_mirror
 
 
 class Fact(Record):
@@ -42,6 +43,16 @@ class Retirement(Record):
     reuse: Literal["blocked"] = "blocked"
     local_mirror: Literal["cleared"] = "cleared"
     remote_erasure: Literal["unconfirmed"] = "unconfirmed"
+
+
+def _retirement_identity(payload: dict[str, object]) -> MirrorIdentity:
+    # Never require a readable page, checkpoint or channel to withdraw access.
+    # Require even the fields that have defaults for newly created mirrors.
+    try:
+        identity = {key: payload[key] for key in MirrorIdentity.model_fields}
+        return MirrorIdentity.model_validate_json(json.dumps(identity))
+    except (KeyError, ValidationError) as exc:
+        raise WorkError("stale_retirement") from exc
 
 
 async def retire(hub: Hub) -> Retirement:
@@ -66,7 +77,7 @@ async def retire(hub: Hub) -> Retirement:
                     )
         row = await tx.get("MIRROR", tx.connection)
         if row:
-            current = decode(row, Mirror)
+            current = _retirement_identity(row.payload)
             superseded = (
                 live_generation and current.scope.link.generation < hub.scope.link.generation
             )

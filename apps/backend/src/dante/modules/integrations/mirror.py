@@ -39,12 +39,16 @@ class Load(Record):
     attempts: int = 0
 
 
-class Mirror(Record):
+class MirrorIdentity(Record):
     format: Literal[1] = 1
     scope: Scope
     grant: UUID
     recipient: UUID
     purpose: UUID
+    retired: bool = False
+
+
+class Mirror(MirrorIdentity):
     source_profile: Profile | None = Field(default=None, exclude_if=lambda value: value is None)
     view: View | None = None
     loading: Load | None = None
@@ -55,8 +59,8 @@ class Mirror(Record):
     covered: int = 0
     refresh: AwareDatetime | None = None
     gap_since: AwareDatetime | None = None
-    retired: bool = False
     seen: tuple[tuple[External, UUID], ...] = ()
+    stamp: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
     def require_fresh(self, at: datetime) -> None:
         if self.due(at):
@@ -66,6 +70,7 @@ class Mirror(Record):
         return (
             self.loading is not None
             or self.view is None
+            or at < self.view.observed
             or self.signal != self.covered
             or self.refresh is None
             or at >= self.refresh
@@ -76,26 +81,31 @@ class Mirror(Record):
 async def load_mirror(hub: Hub, tx: Transaction) -> Mirror:
     row = await tx.get("MIRROR", tx.connection)
     if row:
-        m = decode(row, Mirror)
-        if (m.scope, m.grant, m.recipient, m.purpose) == (
-            hub.scope,
-            hub.grant.ref,
-            hub.grant.recipient,
-            hub.grant.purpose,
+        # Keep the retirement barrier independent of the rebuildable body.
+        # Never try to repair an unknown envelope by interpreting it as an empty view.
+        hub.check_generation(row.payload)
+        if row.payload.get("format") != 1 or row.recorded_at > tx.at:
+            raise WorkError("stale_generation")
+        stamp = row.payload.get("stamp")
+        if (
+            row.changed_at <= tx.at
+            and isinstance(stamp, str)
+            and stamp == tx.mirror_stamp(row.version_ref, row.payload)
         ):
-            if m.retired:
-                raise WorkError("retired_connection")
-            return m
-        if m.scope.link.generation > hub.scope.link.generation or (
-            m.scope.link.generation == hub.scope.link.generation
-            and (m.retired or m.scope.link != hub.scope.link)
-        ):
-            raise WorkError("stale_connection")
+            m = decode(row, Mirror)
+            if (m.scope, m.grant, m.recipient, m.purpose) == (
+                hub.scope,
+                hub.grant.ref,
+                hub.grant.recipient,
+                hub.grant.purpose,
+            ) and (m.view is None or m.view.observed <= tx.at):
+                return m
     return Mirror(
         scope=hub.scope,
         grant=hub.grant.ref,
         recipient=hub.grant.recipient,
         purpose=hub.grant.purpose,
+        gap_since=tx.at if row else None,
     )
 
 
@@ -113,14 +123,20 @@ async def source_mirror(hub: Hub, tx: Transaction) -> Mirror:
         return m
     # A previous reader did not attest these rules. Do not retain its
     # continuation, published base, subscription or attribution evidence.
-    return Mirror(
+    fresh = Mirror(
         scope=m.scope,
         grant=m.grant,
         recipient=m.recipient,
         purpose=m.purpose,
         source_profile=profile,
-        gap_since=m.gap_since or (tx.at if m.view or m.loading or m.channels else None),
+        gap_since=m.gap_since
+        or (tx.at if m.source_profile or m.view or m.loading or m.channels else None),
     )
+    if fresh.gap_since is not None:
+        # Persist an observed invalidation even on a read, so restoring the
+        # former policy cannot bring the discarded checkpoint back to life.
+        await save_mirror(tx, fresh)
+    return fresh
 
 
 async def save_mirror(tx: Transaction, m: Mirror) -> None:

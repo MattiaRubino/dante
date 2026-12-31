@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from hashlib import sha256
 from time import monotonic
 from typing import Literal, Protocol
 from uuid import UUID, uuid7
@@ -27,7 +28,7 @@ from dante.modules.watches import authority
 from dante.modules.watches.authority import Authority, Fence, WorkError
 from dante.platform.database.mappings.connector import ConnectorRecordRow as Row
 
-from .credentials import ManagedAdapter, Rotation, check_live, manager
+from .credentials import ManagedAdapter, Rotation, binding, check_live, manager
 
 Kind = Literal["MIRROR", "EFFECT", "ACCESS"]
 
@@ -47,6 +48,7 @@ class Transaction:
     connection: UUID
     sampled: float
     epoch_end: datetime
+    grant: Grant = field(repr=False)
     _checks: list[Callable[[datetime], None]] = field(
         default_factory=list, repr=False, compare=False
     )
@@ -96,6 +98,25 @@ class Transaction:
             self._locked[kind, key] = row
         return row
 
+    def mirror_stamp(self, version: UUID, payload: dict[str, object]) -> str:
+        """Local consistency check only. Authority still comes from the live policy."""
+        fence = self.fence
+        # Use the actual JSON values, before decoding sets into unordered collections.
+        state = {k: v for k, v in payload.items() if k != "stamp"}
+        material = (
+            "mirror-v1",
+            str(fence.history),
+            fence.epoch,
+            fence.generation,
+            fence.version,
+            binding(self.grant),
+            str(version),
+            state,
+        )
+        return sha256(
+            json.dumps(material, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+
     def save(self, row: Row | None, kind: Kind, key: UUID, data: Record) -> None:
         if row is None:
             row = Row(
@@ -108,9 +129,12 @@ class Transaction:
                 recorded_at=self.at,
             )
             self.db.add(row)
-        row.payload = data.model_dump(mode="json")
+        payload = data.model_dump(mode="json")
         row.changed_at = self.at
         row.version_ref = uuid7()
+        if kind == "MIRROR" and not payload["retired"]:
+            payload["stamp"] = self.mirror_stamp(row.version_ref, payload)
+        row.payload = payload
         self._locked[kind, key] = row
 
 
@@ -232,7 +256,9 @@ class Hub:
             at = await authority.authorized(db, self.policy, self.fence, root)
             if verb and verb != "busy":
                 self.resolve(verb, at)
-            tx = Transaction(db, self.fence, at, self.scope.link.connection, sampled, root.ends_at)
+            tx = Transaction(
+                db, self.fence, at, self.scope.link.connection, sampled, root.ends_at, self.grant
+            )
             if verb == "busy":
                 await guard_busy_sources(tx, (self,))
             elif verb:

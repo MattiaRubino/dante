@@ -160,7 +160,7 @@
           "kind": "none",
           "expression": null
         },
-        "meaning": "Versioned mirror or operation state with opaque references. A private patch or create-only attempt may retain a separate cancellation attempt and receipt flag without replacing the original result. EFFECT records carry the status read allowance (window.deadline in UTC, exclusive, and window.maximum), checks spent, a checking flag while one read is outstanding and an optional UTC retry_at lower bound. Earlier records without a window require the original verification.status to authorize further polling. No raw response headers are retained.",
+        "meaning": "Versioned mirror or operation state with opaque references. A live MIRROR carries a local consistency stamp over its JSON state, row version, execution fence and grant binding. Unstamped or inconsistent projections require a fresh baseline. Retirement barriers remain independent of this stamp. A private patch or create-only attempt may retain a separate cancellation attempt and receipt flag without replacing the original result. EFFECT records carry the status read allowance (window.deadline in UTC, exclusive, and window.maximum), checks spent, a checking flag while one read is outstanding and an optional UTC retry_at lower bound. Earlier records without a window require the original verification.status to authorize further polling. No raw response headers are retained.",
         "semantic_type": null,
         "value_contract": "Private connector v1, validated by the owning service and physical constraints."
       }
