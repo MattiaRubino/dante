@@ -103,6 +103,12 @@ Per una dimensione additiva e una finestra il margine è `limite_effettivo − c
 
 **Confronto locale.** Il [registro di previsione](../../../../apps/backend/src/dante/modules/intelligence/application/exposure.py) indicizza finestre per ambito e unità, tentativi e saldi. Sotto lo stesso lock ricontrolla il predecessore anche al trasferimento. Un superamento tardivo in denaro o token impedisce la spesa dipendente anche su una via diversa. Confrontare le scadenze come istanti UTC. Il registro locale non concede facoltà di invio e non sostituisce il proprietario PostgreSQL.
 
+**Applicazione a Home privata.** La [politica di progetto](../../../database/README.md#shared-home-quotas) fissa massimi cumulativi in nanodollari e limiti mobili interni su chiamate e token, per progetto e singolo account. Nell'unico progetto il tetto di processo rimane un limite ulteriore. Nessun credito commerciale implicito. L'assenza del controllo o della politica impedisce la spesa. Per ogni [decisione](../../../../apps/backend/src/dante/modules/chat/quota.py) leggere sotto il lock comune in `READ COMMITTED` l'ultima versione impegnata e quella di ammissione. Applicare entrambe anche quando prevedono finestre di durate diverse. Escludere trasferimenti con tempo anteriore alla presa. Il primo invio richiede stessa tariffa e stessi massimi, mentre la revisione richiede un nuovo margine completo.
+
+Contare i costi sul turno una sola volta. Per il limite tecnico, contare la presa ancora esposta senza tentativi oppure le singole allocazioni fisiche. Al trasferimento omettere la presa sostituita e verificare la nuova allocazione nello stesso blocco. Includere solo istanti strettamente successivi all'inizio della finestra mobile in UTC, conservando prudenzialmente anche quelli diventati futuri. Se mancano misure certe usare il massimo impegnato. Per lo storico privo anche del massimo, negare la spesa soggetta al relativo limite di token finché il dato rientra nella finestra. Una rettifica monetaria non riscrive l'istante o la misura tecnica. La cancellazione del testo non restituisce credito.
+
+La presa non riserva capacità presso il fornitore. Per attivare un percorso automatico a pagamento occorre prima includere la causa nella stessa transazione. La verifica del [percorso interattivo](../../../workstreams/44-implementation-plan/registro.md#quote-condivise) non autorizza quel percorso.
+
 <a id="c22-06"></a>
 
 ## C22-06 · Esito incerto e rettifiche
