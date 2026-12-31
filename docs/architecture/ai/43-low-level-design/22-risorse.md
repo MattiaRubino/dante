@@ -67,6 +67,18 @@ Per un provider con campi disgiunti costruire prima il totale corretto. Per uso 
 
 **Listino storico.** Per regolare i tentativi ritirati ricostruire ruolo, tariffa e massimo dal [listino datato](../../../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/pricing.py) anche se il modello esce dal catalogo attivo. Un contatore `tool_use_tokens` presente nel profilo senza strumenti richiede lo zero intero. Bloccare la qualificazione del contenuto se il consumo non è interpretabile. Un rifiuto esplicito può ancora attestare l'esposizione con consumo ignoto. L'alias di sviluppo non prova la versione effettivamente servita in produzione.
 
+<a id="unita-home"></a>
+
+### Unità monetaria della Home privata
+
+**Decisione per [C19-01](19-persistenza.md#c19-01).** Il [dominio](../../../domain/concepts/monetary-amount.md) richiede una valuta inequivocabile. Per i soli costi AI della Home privata fissare USD e scala 9 per turno, tentativo, massimale, quota, prova e rettifica. Un dollaro equivale a 1 000 000 000 unità. Ogni campo monetario accetta da 0 a 9 223 372 036 854 775 807 unità incluse. Il massimo fisico non concede budget.
+
+1. Calcolare con prezzi decimali esatti e contatori interi. [Convertire](../../../../apps/backend/src/dante/modules/intelligence/application/attempts.py) solo al confine del registro. Rifiutare importi negativi, non finiti o fuori scala. Un residuo positivo inferiore all’unità alza la riserva all’intero successivo. Un dato confermato con frazioni di unità non è rappresentabile. Conservare l’esposizione, senza troncare o inventare un saldo.
+2. Verificare anche la somma del turno dopo un incremento, prima di scrivere. Una sostituzione a zero è esplicita. Il massimo di un campo non limita il calcolo aggregato su più righe. Confrontare le somme con le quote correnti senza conversioni in virgola mobile.
+3. Per una valuta o scala diversa introdurre un formato distinto, qualificare listino e lettore storico e riconciliare le posizioni prima della commutazione. Una vecchia ricevuta conserva per sempre l’unità originale.
+
+**Motivazione.** La scala fissa copre il listino qualificato e conserva la continuità con lo storico. Il tipo [Money di Google Cloud](https://docs.cloud.google.com/billing/docs/reference/rest/Shared.Types/Money) distingue valuta, unità e frazione al miliardesimo. [Stripe](https://docs.stripe.com/currencies) specifica l’unità degli importi nelle API. Sono precedenti per la rappresentazione esplicita delle unità. Per Dante la scelta di un unico intero sfrutta la scala costante e il costo inferiore dell’aritmetica intera documentato da [PostgreSQL](https://www.postgresql.org/docs/18/datatype-numeric.html). [Prove del candidato](../../../workstreams/44-implementation-plan/registro.md#unita-home).
+
 <a id="c22-04"></a>
 
 ## C22-04 · Riscontro quantitativo sul candidato
@@ -176,6 +188,8 @@ Il candidato somma [gli addebiti dei turni](https://github.com/MattiaRubino/dant
 5. Il saldo tecnico non diventa automaticamente fattura. Un eventuale sistema esterno di misurazione riceve eventi deduplicati dal proprietario, con riconciliazione dei ritardi. Mai usarne il solo riepilogo asincrono come blocco sincrono di spesa.
 
 **Rettifiche concorrenti.** Dopo la presa del lock rileggere il turno e gli altri tentativi anche quando sono già presenti nella sessione. Ricalcolare il riepilogo dai movimenti correnti. Per la copia ripristinata applicare la [procedura di isolamento](24-recupero.md#c24-05) sul medesimo progetto.
+
+**Integrità della catena Home.** La prima posizione univoca di ogni tentativo vincola il proprietario. Ogni successore riferisce il precedente per account, persona, tentativo e posizione. Il [ricevente](../../../../apps/backend/src/dante/modules/chat/billing.py) verifica il contesto della prima posizione prima di riconoscere una ripetizione o scrivere. Il [lettore affiancato](../../../../apps/backend/src/dante/modules/chat/balance.py) limita anche l’ultima prova al proprietario del turno. Una prova estranea non conferma il pagamento. Una misurazione storica fuori scala resta da riconciliare. La [copia](24-recupero.md#c24-05) verifica tutta la catena e i contatori senza riaprire automaticamente le uscite.
 
 <a id="c22-09"></a>
 

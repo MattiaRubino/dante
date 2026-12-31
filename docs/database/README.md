@@ -77,6 +77,8 @@ Drain previous readers before enabling rotation for a pool. Apply the forward re
 
 Drain all earlier chargeable writers before relying on enforcement. Keep workers on the same Home project, database and process ceiling. The policy owner must take `pg_advisory_xact_lock(126581,203)` in a transaction before reading the maximum revision and inserting the next complete revision. Append only. Never change or remove historical versions. Runtime can read the policy and stamp new allocations but cannot edit a stamp. A missing policy or isolated project blocks new spending. Keep the project isolated after restore until the [independent comparison](../architecture/ai/43-low-level-design/24-recupero.md#c24-05) includes the versioned limits and technical usage.
 
+The [Home monetary contract](../architecture/ai/43-low-level-design/22-risorse.md#unita-home) fixes the unit of existing monetary fields on [turns](dictionary/tables/chat_turn.json), [attempts](dictionary/tables/chat_attempt.json), [proofs](dictionary/tables/chat_charge_proof.json) and [quotas](dictionary/tables/chat_quota_policy.json) at one billionth of a US dollar. Check the signed bigint range on individual fields and corrected turn totals. PostgreSQL sums bigint fields as numeric. Keep project aggregates exact. No schema conversion or rewrite of historical values is required.
+
 Project and per-account amounts are cumulative in nano-USD. For a trailing window in seconds, set at least one request or token cap. Null omits that constraint and zero denies consumption. These are internal ceilings for [private Home](../architecture/ai/43-low-level-design/22-risorse.md#c22-05). Separate operators, external traffic and provider billing periods require independent reconciliation.
 
 ## Shared execution capacity
@@ -94,6 +96,8 @@ On a guarded restart, compare each PostgreSQL authorization timestamp with the i
 ## Shared Home budget recovery
 
 [Revision 243](../../apps/backend/migrations/versions/20270103_243_chat_budget_control.py) adds [chat_budget_control](dictionary/tables/chat_budget_control.json) and its [mapping](../../apps/backend/src/dante/platform/database/mappings/billing.py) in MIG-B. Topology at revision 243 `280|5|284|222|587|496|702`. The ordinary upgrade seeds one open HOME row at generation zero. Runtime has read access only. Missing or isolated control denies chargeable admission and dispatch. A receipt, stop or financial correction remains possible.
+
+For [Home recovery](../architecture/ai/43-low-level-design/24-recupero.md#c24-05), regenerate the independent attestation with `home-charges:v4:usd_nano` and `home-quotas:v2` on both readers. A v3 attestation cannot authorize release. Equal payments and total tokens do not establish equal cache reads, cache writes or reasoning counts. Missing counts remain distinct from zero. This change concerns recovery evidence only. Existing payment rows remain unchanged.
 
 Drain older versions before rollout. After a restore keep traffic and workers fenced externally, upgrade the copy if necessary, then commit [operator isolation](../../apps/backend/src/dante/modules/chat/charge_recovery.py) before starting any service. A restored row can predate an isolation decision. Follow the [independent comparison protocol](../architecture/ai/43-low-level-design/24-recupero.md#c24-05) before explicit release. The migration cannot establish independent custody or fence another host.
 
