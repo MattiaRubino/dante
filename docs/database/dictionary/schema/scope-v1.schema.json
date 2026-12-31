@@ -251,7 +251,8 @@
               "AI-SERVICE-INCIDENT",
               "AI-UNSENT-ATTEMPT",
               "AI-CONNECTOR-ACCESS",
-              "AI-SCHEDULED-OCCURRENCES"
+              "AI-SCHEDULED-OCCURRENCES",
+              "AI-RECEIPT-ACCESS"
             ]
           }
         },
@@ -614,7 +615,8 @@
                   "AI-SERVICE-INCIDENT",
                   "AI-UNSENT-ATTEMPT",
                   "AI-CONNECTOR-ACCESS",
-                  "AI-SCHEDULED-OCCURRENCES"
+                  "AI-SCHEDULED-OCCURRENCES",
+                  "AI-RECEIPT-ACCESS"
                 ]
               }
             }

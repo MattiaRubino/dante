@@ -279,11 +279,12 @@
     "obligations": [
       "B10-A idempotent self-scoped realization authoring",
       "operation id is not Actual identity",
-      "replay returns the exact originally produced MaterialState"
+      "replay returns the exact originally produced MaterialState",
+      "Revision 20270113_253 removes the direct migrator SELECT. Replay uses the owner function and preserves existing receipts."
     ],
     "test_refs": [
-      "apps/backend/tests/integration/temporal/test_b10_a_actual_realization.py",
-      "apps/backend/tests/integration/database/test_b10_a_actual_catalog.py"
+      "apps/backend/tests/integration/temporal/test_actual_realization.py",
+      "apps/backend/tests/integration/database/test_recovery_access.py"
     ],
     "staged_evidence": []
   }

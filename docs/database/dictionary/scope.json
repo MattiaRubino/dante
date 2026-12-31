@@ -147,7 +147,8 @@
       "AI-SERVICE-INCIDENT",
       "AI-UNSENT-ATTEMPT",
       "AI-CONNECTOR-ACCESS",
-      "AI-SCHEDULED-OCCURRENCES"
+      "AI-SCHEDULED-OCCURRENCES",
+      "AI-RECEIPT-ACCESS"
     ],
     "standalone_entries": {
       "tables": 286,
