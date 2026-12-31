@@ -24,6 +24,10 @@ Current checked-out DB Reference
 
 A mismatch is a defect. Protected `main` remains integration authority; candidate branch truth remains explicitly separate until integration.
 
+## Receipt access on the candidate
+
+[Revision 253](../../../apps/backend/migrations/versions/20270113_253_actual_receipt_access.py) removes direct migrator SELECT from [Actual receipts](tables/actual_realization_operation.json). The [reconciliation ownership function](routines/_reconciliation_outcome_owned.json) records the existing runtime EXECUTE permission from revision 80. Object counts are unchanged. Compare the [effective rights matrix](../../../apps/backend/tests/integration/database/test_recovery_access.py) with `current_materialization` in [scope.json](scope.json).
+
 ## Routine inventory on the candidate
 
 The [inventory anchor](routines/get_self_routine_inventory_seed.json) locates an existing occurrence by active routine and person. The [bounded inventory](routines/list_self_recurrence_edit_occurrences.json) still checks ownership and coverage. See [revision 231](../README.md#routine-progress-on-the-candidate).

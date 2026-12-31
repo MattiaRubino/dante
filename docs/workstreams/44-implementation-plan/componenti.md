@@ -929,6 +929,8 @@ Ticket, Bundle, conferma su ramo e revisione, transazione serializzabile, passi 
 
 **Perimetro** — `migrations/versions/203–206 per suffisso, platform/database/mappings/, docs/database/dictionary/`
 
+[Permessi delle ricevute](registro.md#permessi-ricevute) · La [revisione 253](../../../apps/backend/migrations/versions/20270113_253_actual_receipt_access.py) rimuove la lettura diretta del migratore. [Matrice PostgreSQL](../../../apps/backend/tests/integration/database/test_recovery_access.py) su tabelle, viste e funzioni, con ruoli, colonne e facoltà di concedere diritti.
+
 Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e preferenze hanno già identità utilizzabili.
 
 **Intervento** — Preservare immutabilità delle revisioni e compatibilità di lettura. Qualsiasi nuova relazione richiede revisione forward, mapping, Dictionary, ACL e prova di upgrade nella stessa modifica.

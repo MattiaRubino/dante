@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270112_252` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270113_253` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -12,6 +12,12 @@
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
+
+## Actual receipt access
+
+[Revision 253](../../apps/backend/migrations/versions/20270113_253_actual_receipt_access.py) revokes the migration login's direct SELECT on [Actual operation receipts](dictionary/tables/actual_realization_operation.json). The login already lacks direct schema usage. Alembic explicitly assumes `dante_owner` and the application continues to use the owner functions. The migration checks for residual column access and changes no business rows or function grants. Retain the restriction on application rollback.
+
+The [Outcome ownership check](dictionary/routines/_reconciliation_outcome_owned.json) has allowed runtime execution since revision 80. The [reconciliation service](../../apps/backend/src/dante/modules/temporal/reconciliation_runtime.py) supplies the authenticated person. The function tests the Outcome and its Actual before listing reconciliations. No runtime table access follows from this EXECUTE grant. [PostgreSQL evidence](../workstreams/44-implementation-plan/registro.md#permessi-ricevute).
 
 ## Personal occurrence inventory
 
