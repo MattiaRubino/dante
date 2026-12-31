@@ -99,7 +99,9 @@ async def issue(
     await _interactive(db, ctx, idle, f, stop=stop)
     at = await authorized(db, authority, f, epoch, control=stop)
     prior = await db.scalar(
-        select(Command).where(
+        select(Command)
+        .execution_options(populate_existing=True)
+        .where(
             Command.account_ref == f.owner.account,
             Command.self_person_ref == f.owner.person,
             Command.kind == kind(action),
@@ -108,6 +110,7 @@ async def issue(
         )
     )
     if prior:
+        # Historical identity only. Applying it still requires the original epoch.
         if prior.turn_ref != origin.turn or prior.intent != intent(action):
             raise WorkError("intent_conflict")
         # A retained command permits replay only if it was already adopted.
@@ -189,7 +192,7 @@ async def apply(
     epoch = await guard(db, f, control=True)
     stop = kind(action) == "STOP"
     await _interactive(db, ctx, idle, f, stop=stop)
-    cmd = await db.get(Command, (*f.owner.key, envelope))
+    cmd = await db.get(Command, (*f.owner.key, envelope), populate_existing=True)
     if not cmd or cmd.epoch != f.epoch:
         raise WorkError("missing")
     if cmd.intent != intent(action) or cmd.kind != kind(action):

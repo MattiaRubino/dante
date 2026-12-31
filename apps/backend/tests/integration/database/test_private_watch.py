@@ -3334,3 +3334,65 @@ async def test_restored_sample_requires_its_original_grid_position(
     with pytest.raises(WorkError, match="unproven"):
         async with home.factory.begin() as db:
             await read_isolated(db, home.fence.owner, home.fence.epoch)
+
+
+async def test_concurrent_issuance_preserves_original_key_and_expiry_across_epochs(
+    home: Scenario,
+) -> None:
+    first, other = await asyncio.gather(home.envelope(), home.envelope())
+    assert first == other
+    prior = home.fence
+    with home.admin() as db:
+        db.execute(
+            "UPDATE dante.watch_epoch SET state='ISOLATED' WHERE account_ref=%s AND epoch=1",
+            (prior.owner.account,),
+        )
+        db.execute(
+            """INSERT INTO dante.watch_epoch VALUES
+            (%s,%s,2,%s,2,'OPEN',%s,%s,1,1)""",
+            (*prior.owner.key, prior.history, BASE, BASE + 240 * MIN),
+        )
+    home.fence = replace(prior, epoch=2, generation=2)
+    issued = home.at
+    home.at += MIN
+    assert await home.envelope() == first
+    with pytest.raises(WorkError, match="missing"):
+        await home.submit(first)
+    with home.admin() as db:
+        assert db.execute(
+            "SELECT epoch,envelope_ref,issued_at,expires_at FROM dante.watch_command"
+        ).fetchall() == [(1, first, issued, issued + 5 * MIN)]
+        assert db.execute("SELECT count(*) FROM dante.private_watch").fetchone() == (0,)
+
+
+async def test_confirmation_and_stop_release_waiters_without_spending_the_key(
+    home: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.watches import authority
+
+    await prepare(home)
+    q, clause = await offer(home)
+    panel = Access(home).panel
+    with monkeypatch.context() as patch:
+        patch.setattr(authority, "COMMAND_SECONDS", 0.15)
+        async with home.factory.begin() as db:
+            await authority.lock_owner(db, home.fence.owner)
+            with pytest.raises(WorkError, match="timeout"):
+                await asyncio.wait_for(panel.confirm(q, clause), 2)
+    assert not await panel.inventory(active=True)
+    receipt = await panel.confirm(q, clause)
+    action = Control(receipt.watch, receipt.revision)
+    request_ref = uuid7()
+    with monkeypatch.context() as patch:
+        patch.setattr(authority, "COMMAND_SECONDS", 0.15)
+        async with home.factory.begin() as db:
+            await authority.lock_owner(db, home.fence.owner)
+            with pytest.raises(WorkError, match="timeout"):
+                await asyncio.wait_for(panel.control(request_ref, action), 2)
+    assert (await panel.confirm(q, clause)).current == receipt.current
+    assert (await panel.control(request_ref, action)).current == "STOPPED"
+    assert (await panel.control(request_ref, action)).current == "STOPPED"
+    with home.admin() as conn:
+        assert conn.execute(
+            "select kind,count(*) from dante.watch_command group by kind order by kind"
+        ).fetchall() == [("CREATE", 1), ("STOP", 1)]

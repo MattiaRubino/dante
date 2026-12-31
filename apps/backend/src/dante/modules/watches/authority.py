@@ -1,12 +1,16 @@
 """C24 before C26 before C16. Never infer recovery authority from a restored row."""
 
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from time import monotonic
 from typing import Literal, Protocol, runtime_checkable
 from uuid import UUID
 
 from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Context,
@@ -18,6 +22,30 @@ from dante.platform.database.mappings.watches import WatchEpochRow as Epoch
 
 class WorkError(ValueError):
     """Abort the entire unit of work. Never retry under a fresh identity."""
+
+
+COMMAND_SECONDS = 3.0
+
+
+@asynccontextmanager
+async def write_transaction(
+    factory: async_sessionmaker[AsyncSession], end: float | None = None
+) -> AsyncIterator[AsyncSession]:
+    # Include connection checkout and owner-lock waits in the same budget
+    # as solving. Never cancel commit/rollback to report a false rejection.
+    if end is None:
+        end = monotonic() + COMMAND_SECONDS
+    async with factory.begin() as db:
+        budget = asyncio.timeout(end - monotonic())
+        try:
+            async with budget:
+                yield db
+                if monotonic() >= end:
+                    raise WorkError("timeout")
+        except TimeoutError as exc:
+            if not budget.expired():
+                raise
+            raise WorkError("timeout") from exc
 
 
 @dataclass(frozen=True, slots=True)

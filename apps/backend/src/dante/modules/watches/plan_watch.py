@@ -6,6 +6,7 @@ enabled here. All planning happens after releasing the PostgreSQL locks.
 """
 
 import asyncio
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from dante.modules.temporal.availability import Basis, Question, Window, assess, assess_scheduled
 from dante.modules.temporal.course_plan import (
     MINUTE,
+    LoadLimit,
     Problem,
     Result,
     Sitting,
@@ -35,6 +37,10 @@ from .panel import Panel
 from .receipts import plan_receipt
 
 
+def _limit_key(limit: LoadLimit) -> tuple[tuple[int, ...], int, int]:
+    return tuple(sorted(limit.slots)), limit.minimum, limit.maximum
+
+
 @dataclass(frozen=True, slots=True, repr=False)
 class Terms:
     """Immutable maximum search scope. Only availability may change."""
@@ -48,7 +54,8 @@ class Terms:
     def __post_init__(self) -> None:
         p = self.target
         if (
-            not isinstance(self.ref, UUID)
+            type(p) is not Problem
+            or not isinstance(self.ref, UUID)
             or not self.ref.int
             or self.deadline.utcoffset() is None
             or type(self.cadence) is not int
@@ -69,6 +76,44 @@ class Terms:
         )
 
     def identity(self, fence: Fence) -> UUID:
+        # Windows are addressed by position. Bounds are a conjunction, and
+        # neither their order nor the iteration order of sets carries meaning.
+        p = self.target
+        payload = (
+            "sample-plan/v2",
+            fence.version,
+            fence.owner.account.hex,
+            fence.owner.person.hex,
+            fence.epoch,
+            fence.history.hex,
+            fence.generation,
+            p.revision.hex,
+            p.owner.hex,
+            p.method.hex,
+            p.calendar.hex,
+            p.zone,
+            [(w.start.isoformat(), w.end.isoformat()) for w in p.slots],
+            p.total,
+            p.minimum,
+            p.maximum,
+            p.preparation,
+            p.exact_count,
+            sorted(p.prohibited),
+            sorted(map(_limit_key, p.limits)),
+            self.deadline.isoformat(),
+            self.cadence,
+            self.condition,
+        )
+        return uuid5(self.ref, json.dumps(payload, separators=(",", ":")))
+
+    def matches_record(self, fence: Fence, recorded: UUID) -> bool:
+        # Only an already committed row may use the previous format. Never
+        # try permutations to recover an uninterpretable historical intent.
+        return recorded == self.identity(fence) or (
+            fence.version == 1 and recorded == self._legacy_identity(fence)
+        )
+
+    def _legacy_identity(self, fence: Fence) -> UUID:
         return uuid5(
             self.ref,
             repr(
@@ -160,6 +205,16 @@ def _check(read: Reader, f: Fence, ref: UUID, at: datetime, *, committed: bool =
         or at >= item.until
     ):
         raise WorkError("unavailable")
+    # Keep both solver snapshots comparable when a reader rebuilds a
+    # conjunction in another order. V1 comparisons require the original order.
+    terms = item.terms
+    target = terms.target
+    if len(target.limits) > 1:
+        limits = tuple(sorted(target.limits, key=_limit_key))
+        if limits != target.limits and (
+            item.confirmation is None or item.confirmation == terms.identity(f)
+        ):
+            item = replace(item, terms=replace(terms, target=replace(target, limits=limits)))
     # Once admitted, compare the same execution evidence on every read.
     # A change in the right to create *another* watch is immaterial.
     if committed and item.profile.admit is not False:
@@ -190,9 +245,12 @@ async def _final(db: AsyncSession, policy: Policy, read: Reader, snap: _Snapshot
     at = await authority.now(db)
     if (
         at >= snap.until
-        or policy.current(f.owner, f.epoch) != f
+        or authority.current_at(policy, f.owner, f.epoch, at) != f
         or _check(read, f, ref, at, committed=snap.position > 0) != snap.sample
     ):
+        raise WorkError("stale_sample")
+    after = await authority.now(db)
+    if not at <= after < snap.until or authority.current_at(policy, f.owner, f.epoch, after) != f:
         raise WorkError("stale_sample")
 
 
@@ -209,7 +267,7 @@ class _Held:
         if (
             self.row not in db
             or self.row.state != "ACTIVE"
-            or self.row.terms_ref != self.scope.identity(self.fence)
+            or not self.scope.matches_record(self.fence, self.row.terms_ref)
             or (self.row.account_ref, self.row.self_person_ref) != self.fence.owner.key
             or self.row.watch_ref != self.scope.ref
             or self.until > self.row.deadline
@@ -256,17 +314,33 @@ async def admit(
     source = None
     result = None
     for _ in range(2):
-        async with panel.factory.begin() as db:
+        if monotonic() >= end:
+            return Answer("unknown")
+        async with authority.write_transaction(panel.factory, end) as db:
             f, at, until = await panel._scope(db)
             item = _check(read, f, ref, at)
             terms = item.terms
-            key = terms.identity(f)
             row = await db.get(Row, (*f.owner.key, ref), populate_existing=True)
             if row:
                 _match(row, f, at)
-                if key != row.terms_ref or confirm != key or item.confirmation != key:
+                if (
+                    confirm != row.terms_ref
+                    or item.confirmation != row.terms_ref
+                    or not terms.matches_record(f, row.terms_ref)
+                    or terms.deadline != row.deadline
+                    or terms.cadence != row.cadence
+                ):
                     raise WorkError("intent_conflict")
+                at = await authority.now(db)
+                if (
+                    at >= min(until, item.until)
+                    or authority.current_at(panel.policy, f.owner, f.epoch, at) != f
+                    or not item.profile.can_show_card
+                    or item.profile.source != "AVAILABLE"
+                ):
+                    raise WorkError("not_permitted")
                 return Answer(_status(row, at))
+            key = terms.identity(f)
             if confirm is not None and (confirm != key or item.confirmation != key):
                 raise WorkError("confirmation_required")
             if terms.target.zone != panel.ctx.effective_zone_id or at >= terms.deadline:
@@ -322,8 +396,6 @@ async def admit(
                 )
                 await db.flush()
                 await _final(db, panel.policy, read, snap)
-                if monotonic() >= end:
-                    raise WorkError("timeout")
                 return Answer("active")
             source = snap
         result = await asyncio.to_thread(_calculate, source.problem, end)
@@ -360,7 +432,9 @@ async def sample(
     source = None
     result = None
     for _ in range(2):
-        async with factory.begin() as db:
+        if monotonic() >= end:
+            return Answer("unknown")
+        async with authority.write_transaction(factory, end) as db:
             at, until = await _guard(db, policy, f)
             row = await db.get(Row, (*f.owner.key, ref), populate_existing=True)
             if row is None:
@@ -382,7 +456,7 @@ async def sample(
             profile = item.profile
             if (
                 item.confirmation != row.terms_ref
-                or terms.identity(f) != row.terms_ref
+                or not terms.matches_record(f, row.terms_ref)
                 or terms.condition != "all_sittings"
                 or terms.deadline != row.deadline
                 or terms.cadence != row.cadence
@@ -427,8 +501,6 @@ async def sample(
                     row.state = "PUBLISHED"
                 await db.flush()
                 await _final(db, policy, read, snap)
-                if monotonic() >= end:
-                    raise WorkError("timeout")
                 return Answer("published" if plan else "active", receipt=row.card_ref)
             source = snap
         result = await asyncio.to_thread(_calculate, source.problem, end)
@@ -451,7 +523,9 @@ async def consult(panel: Panel, ref: UUID, read: Reader) -> Answer:
             not item.profile.can_show_card
             or item.profile.source != "AVAILABLE"
             or item.confirmation != row.terms_ref
-            or terms.identity(f) != row.terms_ref
+            or not terms.matches_record(f, row.terms_ref)
+            or terms.deadline != row.deadline
+            or terms.cadence != row.cadence
             or terms.target.zone != panel.ctx.effective_zone_id
             or not row.starts
             or not row.ends
@@ -485,7 +559,7 @@ async def consult(panel: Panel, ref: UUID, read: Reader) -> Answer:
 
 async def stop(panel: Panel, ref: UUID) -> Answer:
     """Stopping does not require the catalog to remain available."""
-    async with panel.factory.begin() as db:
+    async with authority.write_transaction(panel.factory) as db:
         f, at, _ = await panel._scope(db, stop=True)
         row = await db.get(Row, (*f.owner.key, ref), populate_existing=True)
         if row is None:

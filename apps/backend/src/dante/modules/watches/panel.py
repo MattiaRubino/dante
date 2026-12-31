@@ -345,7 +345,7 @@ class Panel:
 
     async def confirm(self, q: ChatOutcomeQuery, clause: UUID) -> Receipt:
         """Explicit confirmation of a server-issued offer. Never parse a replay."""
-        async with self.factory.begin() as db:
+        async with authority.write_transaction(self.factory) as db:
             f, at, until = await self._scope(db)
             row = (
                 await db.execute(
@@ -459,7 +459,7 @@ class Panel:
         return w, f, now, until
 
     async def control(self, request: UUID, action: Control) -> Receipt:
-        async with self.factory.begin() as db:
+        async with authority.write_transaction(self.factory) as db:
             stop = action.deadline is None
             w, f, _, until = await self._watch(db, action.watch, stop=stop)
             if not stop and not self.policy.profile(f, action.watch).ready:

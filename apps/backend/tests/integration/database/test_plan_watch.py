@@ -2,8 +2,9 @@
 
 import asyncio
 from dataclasses import replace
+from datetime import datetime
 from threading import Event
-from uuid import UUID, uuid7
+from uuid import UUID, uuid5, uuid7
 
 import pytest
 from tests.integration.database.watch_support import (
@@ -21,10 +22,10 @@ from tests.integration.database.watch_support import scene as scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
 
 from dante.modules.temporal.activity import TemporalActivityApplication
-from dante.modules.temporal.course_plan import Problem, Result
+from dante.modules.temporal.course_plan import LoadLimit, Problem, Result
 from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
+from dante.modules.watches import authority, recovery
 from dante.modules.watches import plan_watch as plans
-from dante.modules.watches import recovery
 from dante.modules.watches.authority import Fence, Owner, WorkError
 from dante.platform.http.problem import ProblemError
 
@@ -359,3 +360,189 @@ async def test_incompatible_worker_cannot_consume_existing_plan_position(source:
         ]
     assert (await source.tick()).state == "published"
     assert (await source.tick()).receipt is None
+
+
+async def test_equivalent_reloaded_constraints_replay_one_confirmation(source: Source) -> None:
+    s = source.scene
+    item = request(s, 9, 20, 1)
+    terms = item.terms
+    limit = LoadLimit(frozenset((0, 8)), 40, 1)
+    p = replace(terms.target, limits=(limit, LoadLimit(frozenset((1,)), 20)))
+    source.item = replace(item, terms=replace(terms, target=p))
+    offer = (await plans.admit(source.panel, source.ref, source.read)).offer
+    assert offer
+    rebuilt = replace(p, limits=(p.limits[1], replace(limit, slots=frozenset((8, 0)))))
+    fresh = Source(
+        s, replace(source.item, confirmation=offer, terms=replace(terms, target=rebuilt))
+    )
+    source.item = replace(source.item, confirmation=offer)
+    responses = await asyncio.gather(
+        *(
+            plans.admit(actor.panel, actor.ref, actor.read, confirm=offer)
+            for actor in (source, fresh, source)
+        )
+    )
+    assert [r.state for r in responses] == ["active"] * 3
+    # Loss of the application response must not start a second mandate.
+    s.at += MIN
+    assert (await plans.admit(fresh.panel, fresh.ref, fresh.read, confirm=offer)).state == "active"
+    for altered in (
+        replace(p, limits=(replace(limit, maximum=39), p.limits[1])),
+        replace(p, limits=(replace(limit, minimum=0), p.limits[1])),
+        replace(p, limits=(replace(limit, slots=frozenset((0, 7))), p.limits[1])),
+        replace(p, prohibited=frozenset((0,))),
+        replace(p, total=p.total - 1),
+        replace(p, slots=tuple(reversed(p.slots))),
+        replace(p, preparation=0),
+        replace(p, calendar=uuid7()),
+        replace(p, zone="UTC"),
+        replace(p, revision=uuid7()),
+    ):
+        changed = Source(s, replace(source.item, terms=replace(terms, target=altered)))
+        with pytest.raises(WorkError, match="intent_conflict"):
+            await plans.admit(changed.panel, changed.ref, changed.read, confirm=offer)
+    with s.admin() as db:
+        assert db.execute(
+            "select terms_ref, admitted_at, position from dante.plan_watch"
+        ).fetchall() == [(offer, s.at - MIN, 0)]
+    s.at += 14 * MIN
+    fresh.item = replace(fresh.item, closures=())
+    receipt = (await fresh.tick()).receipt
+    assert receipt
+    source.item = replace(source.item, closures=())
+    assert (await plans.consult(source.panel, source.ref, source.read)).receipt == receipt
+
+
+async def test_live_clock_withdrawal_after_insert_rolls_back_mandate(source: Source) -> None:
+    class TimedSource(Source):
+        withdrawn = False
+
+        def current_at(self, owner: Owner, epoch: int, database_at: datetime) -> Fence | None:
+            return None if self.withdrawn else self.current(owner, epoch)
+
+    timed = TimedSource(source.scene, source.item)
+    offer = (await plans.admit(timed.panel, timed.ref, timed.read)).offer
+    assert offer
+    timed.item = replace(timed.item, confirmation=offer)
+    reads = 0
+
+    def withdraw(fence: Fence, ref: UUID) -> plans.Sample | None:
+        nonlocal reads
+        reads += 1
+        if reads == 4:
+            timed.withdrawn = True
+        return timed.read(fence, ref)
+
+    with pytest.raises(WorkError, match="stale_sample"):
+        await plans.admit(timed.panel, timed.ref, withdraw, confirm=offer)
+    assert reads == 4
+    with timed.scene.admin() as db:
+        assert db.execute("select count(*) from dante.plan_watch").fetchone() == (0,)
+
+
+async def test_owner_lock_wait_cannot_outlive_confirmation_budget(source: Source) -> None:
+    s = source.scene
+    offer = (await plans.admit(source.panel, source.ref, source.read)).offer
+    assert offer
+    source.item = replace(source.item, confirmation=offer)
+    async with s.factory.begin() as db:
+        await authority.lock_owner(db, s.fence.owner)
+        with pytest.raises(WorkError, match="timeout"):
+            await asyncio.wait_for(
+                plans.admit(source.panel, source.ref, source.read, confirm=offer, seconds=0.15), 2
+            )
+    with s.admin() as conn:
+        assert conn.execute("select count(*) from dante.plan_watch").fetchone() == (0,)
+    assert (
+        await plans.admit(source.panel, source.ref, source.read, confirm=offer)
+    ).state == "active"
+
+
+async def test_only_committed_legacy_terms_support_replay_and_publication(source: Source) -> None:
+    s = source.scene
+    f = s.fence
+    terms = source.item.terms
+    prior = uuid5(
+        terms.ref,
+        repr(
+            (
+                "sample-plan/v1",
+                f.owner,
+                f.epoch,
+                f.history,
+                f.generation,
+                terms.target,
+                terms.deadline,
+                terms.cadence,
+                terms.condition,
+            )
+        ),
+    )
+    source.item = replace(source.item, confirmation=prior)
+    with pytest.raises(WorkError, match="confirmation_required"):
+        await plans.admit(source.panel, source.ref, source.read, confirm=prior)
+    with s.admin() as db:
+        db.execute(
+            """insert into dante.plan_watch
+            (account_ref, self_person_ref, watch_ref, epoch, generation, history_ref,
+             terms_ref, admitted_at, deadline, cadence, state, changed_at, position)
+            values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'ACTIVE',%s,0)""",
+            (
+                *f.owner.key,
+                terms.ref,
+                f.epoch,
+                f.generation,
+                f.history,
+                prior,
+                s.at,
+                terms.deadline,
+                terms.cadence,
+                s.at,
+            ),
+        )
+    assert (
+        await plans.admit(source.panel, source.ref, source.read, confirm=prior)
+    ).state == "active"
+    denied = Source(s, replace(source.item, profile=replace(source.item.profile, expose=False)))
+    with pytest.raises(WorkError, match="not_permitted"):
+        await plans.admit(denied.panel, denied.ref, denied.read, confirm=prior)
+    s.at += 15 * MIN
+    source.item = replace(source.item, closures=())
+    receipt = (await source.tick()).receipt
+    assert receipt
+    assert (await plans.consult(source.panel, source.ref, source.read)).receipt == receipt
+    source.item = replace(
+        source.item, terms=replace(terms, target=replace(terms.target, revision=uuid7()))
+    )
+    assert (await plans.consult(source.panel, source.ref, source.read)).state == "unavailable"
+    with s.admin() as db:
+        assert db.execute(
+            "select terms_ref, card_ref, position from dante.plan_watch"
+        ).fetchall() == [(prior, receipt, 1)]
+
+
+@pytest.mark.parametrize("committed", [True, False])
+async def test_commit_disconnect_recovers_exactly_one_mandate(
+    source: Source, committed: bool
+) -> None:
+    from sqlalchemy.exc import OperationalError
+    from tests.integration.commit_support import lost_commit
+
+    s = source.scene
+    offer = (await plans.admit(source.panel, source.ref, source.read)).offer
+    assert offer
+    source.item = replace(source.item, confirmation=offer)
+    with (
+        lost_commit(s.factory.kw["bind"], "INSERT INTO dante.plan_watch", committed=committed),
+        pytest.raises(OperationalError, match="Lost PostgreSQL commit acknowledgement"),
+    ):
+        await plans.admit(source.panel, source.ref, source.read, confirm=offer)
+    with s.admin() as db:
+        assert db.execute("select count(*) from dante.plan_watch").fetchone() == (int(committed),)
+    fresh = Source(s, source.item)
+    s.at += MIN
+    assert (await plans.admit(fresh.panel, fresh.ref, fresh.read, confirm=offer)).state == "active"
+    with s.admin() as db:
+        assert db.execute(
+            "select terms_ref, admitted_at, position from dante.plan_watch"
+        ).fetchall() == [(offer, s.at - MIN if committed else s.at, 0)]
