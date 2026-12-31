@@ -15,6 +15,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from dante.modules.intelligence.application.attempts import valid_nano_usd
 from dante.modules.intelligence.application.exposure import Kind, Proof
 from dante.modules.intelligence.home_gateway import recovery_reference
 from dante.platform.database.mappings.application_context import (
@@ -200,7 +201,7 @@ async def _apply(
         proof.scope != str(account)
         or proof.nano is None
         or proof.tokens is not None
-        or proof.nano >= 2**63
+        or not valid_nano_usd(proof.nano)
     ):
         raise ValueError("invalid_monetary_proof")
     key = identity(proof.source, proof.ref)
@@ -287,7 +288,7 @@ async def _apply(
         confirmed += last.confirmed
     partial = proof.kind is Kind.PARTIAL
     held = max(confirmed, entry.reserved) if partial else confirmed
-    if held + sum(a.charge for a in entries if a is not entry) >= 2**63:
+    if not valid_nano_usd(held + sum(a.charge for a in entries if a is not entry)):
         raise ValueError("amount_overflow")
     db.add(
         Movement(

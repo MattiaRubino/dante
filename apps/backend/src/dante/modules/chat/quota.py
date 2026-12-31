@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.selectable import Exists, ScalarSelect
 
 from dante.modules.intelligence import home_gateway as gateway
+from dante.modules.intelligence.application.attempts import valid_nano_usd
 from dante.modules.intelligence.application.gateway import Manifest
 from dante.platform.database.mappings.billing import ChatBudgetControlRow as Control
 from dante.platform.database.mappings.billing import ChatQuotaPolicyRow as Policy
@@ -95,7 +96,8 @@ def _open_project() -> Exists:
 
 async def project_margin(db: AsyncSession, extra: int) -> bool:
     """Recovery diagnostic only. This does not authorize an account or a call."""
-    if type(extra) is not int or extra < 0:
+    maximum = gateway.allowance()
+    if not valid_nano_usd(extra) or not valid_nano_usd(maximum):
         return False
     snapshot = (
         await db.execute(
@@ -108,7 +110,6 @@ async def project_margin(db: AsyncSession, extra: int) -> bool:
     if snapshot is None:
         return False
     configured, total = snapshot
-    maximum = gateway.allowance()
     if configured is not None:
         maximum = min(maximum, configured)
     return int(total) + extra <= maximum
@@ -163,7 +164,7 @@ async def allocate(
     current, at, total, _ = rows[0]
     transfer = None
     ceiling = gateway.allowance()
-    if type(ceiling) is not int or not 0 <= ceiling < 2**63:
+    if not valid_nano_usd(ceiling):
         return None
     (harness,) = profile.route.document.harness_definitions
     tokens = profile.combined_tokens + harness.max_output_tokens

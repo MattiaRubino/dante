@@ -994,3 +994,54 @@ async def test_exception_and_definitive_meter_compete_for_one_opening(scene: Sce
         (final,) = (await recovery.inventory(db)).debits
         assert final.state == "settled"
         assert final.amount == Balance(confirmed=movement.amount)
+
+
+async def test_project_margin_rejects_an_unrepresentable_process_ceiling(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with scene.factory.begin() as db:
+        for ceiling in (True, 1.5, 1 << 63):
+            monkeypatch.setattr(home_gateway, "allowance", lambda value=ceiling: value)
+            assert not await ledger.affordable(db, 0)
+        monkeypatch.setattr(home_gateway, "allowance", lambda: (1 << 63) - 1)
+        assert await ledger.affordable(db, (1 << 63) - 1)
+        assert not await ledger.affordable(db, 1 << 63)
+
+
+async def test_exact_turn_limit_survives_rejected_increment_and_statement_replay(
+    scene: Scenario,
+) -> None:
+    from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
+
+    account = scene.fence.owner.account
+    invocation, first = _priced_attempt(scene)
+    other, second = _priced_attempt(scene, 2)
+    maximum = (1 << 63) - 1
+    first = replace(first, nano=maximum - 1)
+    second = replace(second, nano=1)
+    async with scene.factory.begin() as db:
+        assert await reconcile(db, account, other, second) == 1
+        assert await reconcile(db, account, invocation, first) == maximum - 1
+    async with scene.factory.begin() as db:
+        original = await recovery.inventory(db)
+        assert await db.scalar(select(Turn.charge)) == maximum
+    for extra in (1, 2):
+        successor = replace(
+            first, previous=first.ref, ref=str(uuid7()), kind=Kind.INCREMENT, nano=extra
+        )
+        with pytest.raises(ValueError, match="amount_overflow"):
+            async with scene.factory.begin() as db:
+                await reconcile(db, account, invocation, successor)
+    async with scene.factory.begin() as db:
+        assert await reconcile(db, account, invocation, first) == maximum - 1
+        assert await recovery.inventory(db) == original
+        assert sorted(await db.scalars(select(Movement.confirmed))) == [1, maximum - 1]
+        assert await db.scalar(select(Turn.charge)) == maximum
+        assert not await ledger.affordable(db, 1)
+    correction = replace(first, previous=first.ref, ref=str(uuid7()), kind=Kind.SUBSTITUTE, nano=0)
+    async with scene.factory.begin() as db:
+        assert await reconcile(db, account, invocation, correction) == 0
+    async with scene.factory.begin() as db:
+        assert await db.scalar(select(Turn.charge)) == 1
+        assert await reconcile(db, account, invocation, first) == 0
+        assert await db.scalar(select(Turn.charge)) == 1

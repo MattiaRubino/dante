@@ -17,12 +17,34 @@ from dante.modules.intelligence.contracts.model_access import (
 from dante.modules.intelligence.contracts.route_config import RouteConfigIdentity
 
 NANO = 1_000_000_000
+MAX_NANO_USD = (1 << 63) - 1
+# Exact even when the caller uses a low-precision Decimal context.
+_MAX_USD = Decimal(f"{MAX_NANO_USD}e-9")
+
+
+def valid_nano_usd(value: int) -> bool:
+    """One Home ledger field. Project totals may span several such fields."""
+    return type(value) is int and 0 <= value <= MAX_NANO_USD
 
 
 def nano_usd(amount: Decimal, *, reserve: bool = False) -> int:
     """Exact USD conversion. Only a ceiling may round up, never truncate a fact."""
-    if not amount.is_finite() or amount < 0:
+    if (
+        type(reserve) is not bool
+        or not isinstance(amount, Decimal)
+        or not amount.is_finite()
+        or amount < 0
+    ):
         raise ValueError("invalid_amount")
+    if amount > _MAX_USD:
+        raise ValueError("amount_overflow")
+    if amount.is_zero():
+        return 0
+    # Bound both exponent extremes before materializing a power of ten.
+    if amount.adjusted() < -9:
+        if reserve:
+            return 1
+        raise ValueError("inexact_amount")
     numerator, denominator = amount.as_integer_ratio()
     units, remainder = divmod(numerator * NANO, denominator)
     if remainder and not reserve:

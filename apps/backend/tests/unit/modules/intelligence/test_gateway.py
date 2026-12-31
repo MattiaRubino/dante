@@ -924,3 +924,31 @@ def test_home_coverage_is_lazy_and_scoped_to_one_projection(
         assert first.prerequisite(turn, ()) is None
         assert second.prerequisite(turn, ()) == Resolution("clarify")
     assert visits == [(question, language, False), (question, language, True)]
+
+
+def test_nano_usd_bounds_and_rounding_are_independent_of_decimal_context() -> None:
+    from decimal import localcontext
+
+    from dante.modules.intelligence.application.attempts import nano_usd
+
+    maximum = (1 << 63) - 1
+    with localcontext() as ctx:
+        ctx.prec = 2
+        for units in (0, 1, 2, 10**9 - 1, 10**9, 2**53 - 1, 2**53, 2**53 + 1, maximum - 1, maximum):
+            exact = Decimal(f"{units}e-9")
+            assert nano_usd(exact) == units
+            assert nano_usd(exact, reserve=True) == units
+            if units:
+                below = Decimal(f"{10 * units - 1}e-10")
+                assert nano_usd(below, reserve=True) == units
+                with pytest.raises(ValueError, match="inexact_amount"):
+                    nano_usd(below)
+        for reserve in (False, True):
+            for invalid in ("-1e-12", "NaN", "-Infinity", "Infinity"):
+                with pytest.raises(ValueError, match="invalid_amount"):
+                    nano_usd(Decimal(invalid), reserve=reserve)
+            for outside in ("9223372036.854775808", "9223372036.8547758071", "1e1000"):
+                with pytest.raises(ValueError, match="amount_overflow"):
+                    nano_usd(Decimal(outside), reserve=reserve)
+        assert nano_usd(Decimal("1e-1000"), reserve=True) == 1
+        assert nano_usd(Decimal("-0e-1000"), reserve=True) == 0
