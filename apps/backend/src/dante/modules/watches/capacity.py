@@ -5,14 +5,20 @@ alone never authorizes a dispatch, an effect or a charge.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Protocol, runtime_checkable
 from uuid import UUID, uuid7
 
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from dante.modules.intelligence.application.capacity import Admission, Capacity, Demand, Usage
+from dante.modules.intelligence.application.capacity import (
+    Admission,
+    Capacity,
+    Demand,
+    Schedule,
+    Usage,
+)
 from dante.platform.database.mappings.capacity import ExecutionPoolRow as Pool
 from dante.platform.database.mappings.capacity import ExecutionSlotRow as Slot
 
@@ -21,11 +27,41 @@ from .authority import WorkError
 
 
 @dataclass(frozen=True, slots=True)
+class Timing:
+    """Qualified residual bounds for one native check, never delivery estimates."""
+
+    work: timedelta = timedelta()
+    closing: timedelta = timedelta()
+    margin: timedelta = timedelta()
+
+    def __post_init__(self) -> None:
+        if any(
+            not isinstance(value, timedelta) or value < timedelta()
+            for value in (self.work, self.closing, self.margin)
+        ):
+            raise ValueError("invalid_timing")
+        try:
+            _ = self.required
+        except OverflowError as exc:
+            raise ValueError("invalid_timing") from exc
+
+    @property
+    def required(self) -> timedelta:
+        return self.work + self.closing + self.margin
+
+    def schedule(self, end: datetime) -> Schedule:
+        return Schedule(end, self.work, self.closing, self.margin)
+
+
+@dataclass(frozen=True, slots=True)
 class Boundary:
     scope: UUID
     revision: int
+    timing: Timing = Timing()
 
     def __post_init__(self) -> None:
+        if not isinstance(self.timing, Timing):
+            raise ValueError("invalid_timing")
         if type(self.revision) is not int or self.revision <= 0:
             raise ValueError("invalid_capacity_revision")
 
@@ -38,6 +74,32 @@ class Coordinated(Protocol):
 
 def configured(host: authority.Authority) -> Boundary | None:
     return host.execution_boundary if isinstance(host, Coordinated) else None
+
+
+def grid_fits(
+    host: authority.Authority,
+    fence: authority.Fence,
+    *,
+    first: datetime,
+    step: timedelta,
+    deadline: datetime,
+    now: datetime,
+) -> bool:
+    """Can the last discrete check still finish under the declared bounds?
+
+    Earlier positions have at least as much slack. A grid is half-open and
+    cannot be shortened just to make the final observation fit.
+    """
+    boundary = configured(host)
+    if boundary is None or not boundary.timing.required:
+        return True
+    first = first.astimezone(UTC)
+    deadline = deadline.astimezone(UTC)
+    if first >= deadline:
+        return False
+    last = first + ((deadline - first - timedelta.resolution) // step) * step
+    limit = min(deadline, fence.valid_until.astimezone(UTC))
+    return limit - max(now.astimezone(UTC), last) > boundary.timing.required
 
 
 @dataclass(frozen=True, slots=True)

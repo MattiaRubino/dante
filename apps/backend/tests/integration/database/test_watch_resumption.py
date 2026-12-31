@@ -554,3 +554,225 @@ async def test_retained_prefix_does_not_add_round_trips_or_hide_another_pool(
                 )
             )
         ) == seen | {last}
+
+
+async def test_planned_shutdown_closes_admission_before_draining_current_observation(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from dante.modules.watches import runtime
+
+    s = scene
+    await s.submit(await s.envelope())
+    s.origin = replace(s.origin, clause=uuid7())
+    await s.submit(await s.envelope())
+    host = provision(s)
+    s.at += 15 * MIN
+    opened = await host.restart()
+    entered, leave, closing = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    class Reader:
+        async def observe(self, claim: Claim) -> Observation:
+            entered.set()
+            await leave.wait()
+            return await host.observe(claim)
+
+        async def verify(self, db: AsyncSession, claim: Claim, observation: Observation) -> bool:
+            return await host.verify(db, claim, observation)
+
+    monkeypatch.setattr(runtime, "Calendar", lambda *_: Reader())
+    ready = asyncio.Event()
+    assert isinstance(opened.worker.authority, Policy)
+    service = runtime.WatchRuntime(
+        opened.worker.authority, (s.fence,), execution_boundary=host.boundary
+    )
+
+    async def serve() -> None:
+        async with service.running(s.factory):
+            ready.set()
+            await closing.wait()
+
+    async with asyncio.timeout(6):
+        task = asyncio.create_task(serve())
+        try:
+            await ready.wait()
+            await entered.wait()
+            assert service.profile(s.fence, None).ready
+            closing.set()
+            assert service._stop is not None
+            await service._stop.wait()
+            assert not service.profile(s.fence, None).ready
+            assert service.profile(s.fence, None).can_fulfill
+            assert not task.done()
+            leave.set()
+            await task
+        finally:
+            leave.set()
+            closing.set()
+            await task
+    assert host.observations == 1
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(ExecutionSlotRow.permit)) is None
+        assert sorted(await db.scalars(select(WatchCheckRow.generation))) == [0, 1]
+        assert await db.scalar(select(WatchPublicationRow.card_ref)) is not None
+
+
+@pytest.mark.parametrize(("offset", "late"), [(-1, 0), (0, 1), (1, 1)])
+async def test_last_useful_start_filters_only_the_late_mandate_after_restart(
+    scene: Scenario, offset: int, late: int
+) -> None:
+    s = scene
+    early = replace(SPEC, deadline=BASE + 16 * MIN)
+    first = await s.submit(await s.envelope(early), early)
+    s.origin = replace(s.origin, clause=uuid7())
+    second = await s.submit(await s.envelope())
+    host = provision(s)
+    timing = capacity.Timing(timedelta(seconds=16), timedelta(seconds=11), timedelta(seconds=3))
+    host.boundary = replace(host.boundary, timing=timing)
+    s.at = early.deadline - timing.required + timedelta(microseconds=offset)
+    opened = await host.restart()
+    assert (opened.due, opened.too_late, opened.expired, opened.retained) == (2 - late, late, 0, 0)
+    assert opened.drain(ordinary_per_minute=2, arrivals_per_minute=0) == (None if late else 1)
+    if late:
+        assert await opened.worker.run_once(MIN, host) == "PUBLISHED"
+        assert await opened.worker.run_once(MIN, host) is None
+        async with s.factory.begin() as db:
+            assert await db.scalar(select(WatchPublicationRow.watch_ref)) == second.watch
+            assert (
+                await db.scalar(
+                    select(WatchCheckRow.generation).where(WatchCheckRow.watch_ref == first.watch)
+                )
+                == 0
+            )
+        assert host.observations == 1
+        s.at = early.deadline
+        after = await host.restart()
+        assert (after.too_late, after.expired, after.due) == (0, 1, 0)
+    else:
+        # The snapshot is eligible. It does not promise that SQL can complete
+        # in one microsecond, so do not rely on real-time scheduling here.
+        assert host.observations == 0
+
+
+@pytest.mark.parametrize("phase", ["initial", "verification", "success", "draining"])
+async def test_native_calendar_revalidates_its_own_phase_after_waiting(
+    scene: Scenario, phase: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typing import Any
+
+    from dante.modules.temporal import availability as timeline
+    from dante.modules.temporal.availability_sources import placements
+    from dante.modules.watches import availability as watches
+
+    s = scene
+    await s.submit(await s.envelope())
+    host = provision(s)
+    host.boundary = replace(host.boundary, timing=capacity.Timing(2 * MIN, MIN, MIN))
+    s.at += 15 * MIN
+    report = await host.restart()
+    policy = report.worker.authority
+    assert isinstance(policy, Policy)
+    import asyncio
+
+    from dante.modules.watches.runtime import WatchRuntime
+
+    service = WatchRuntime(policy, (s.fence,), execution_boundary=host.boundary)
+    service._ready.add(s.fence)
+    stop = service._stop = asyncio.Event()
+    verifier = watches.Calendar(s.factory, service)
+    monkeypatch.setattr(timeline, "_now", s.clock)
+    assess = timeline.assess_scheduled
+    phases: list[bool] = []
+    reads = 0
+
+    async def record(*args: Any, **kwargs: Any) -> Any:
+        nonlocal reads
+        reads += 1
+        return await placements(*args, **kwargs)
+
+    async def waited(db: AsyncSession, grant: Any) -> Any:
+        phases.append(grant.closing)
+        if phase == "initial" or (phase == "verification" and grant.closing):
+            s.at = grant.claim.until - (2 if grant.closing else 4) * MIN
+        result = await assess(db, grant)
+        if phase == "draining" and grant.closing:
+            stop.set()
+        return result
+
+    monkeypatch.setattr(timeline, "placements", record)
+    monkeypatch.setattr(watches, "assess_scheduled", waited)
+    if phase in ("success", "draining"):
+        assert await report.worker.run_once(5 * MIN, verifier) == "PUBLISHED"
+    else:
+        with pytest.raises(WorkError, match="expired_claim"):
+            await report.worker.run_once(5 * MIN, verifier)
+    assert phases == ([False] if phase == "initial" else [False, True])
+    assert reads == {"initial": 0, "verification": 1, "success": 2, "draining": 2}[phase]
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(ExecutionSlotRow.permit)) is None
+        card = await db.scalar(select(WatchPublicationRow.card_ref))
+        assert (card is not None) == (phase in ("success", "draining"))
+
+
+async def test_reader_refuses_incompatible_timing_and_can_restart_when_requalified(
+    scene: Scenario,
+) -> None:
+    s = scene
+    await s.submit(await s.envelope())
+    host = provision(s)
+    host.boundary = replace(host.boundary, timing=capacity.Timing(MIN))
+    s.at += 15 * MIN
+    opened = await host.restart()
+    async with opened.running() as runtime:
+        assert not runtime.profile(s.fence, None).ready
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(WatchCheckRow.generation)) == 0
+        assert await db.scalar(select(ExecutionSlotRow.permit)) is None
+    assert await opened.worker.run_once(2 * MIN, host) == "PUBLISHED"
+
+
+async def test_interrupted_shutdown_keeps_physical_occupancy_until_confirmation(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from dante.modules.watches import runtime
+
+    s = scene
+    await s.submit(await s.envelope())
+    host = provision(s)
+    s.at += 15 * MIN
+    report = await host.restart()
+    entered = asyncio.Event()
+    interrupted = asyncio.Event()
+    received: list[Claim] = []
+
+    class Paused:
+        async def observe(self, claim: Claim) -> Observation:
+            received.append(claim)
+            entered.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                interrupted.set()
+            raise AssertionError("no response was supplied")
+
+    monkeypatch.setattr(runtime, "Calendar", lambda *_: Paused())
+    monkeypatch.setattr(runtime, "_LEASE", timedelta(seconds=1))
+    async with asyncio.timeout(6):
+        async with report.running():
+            await entered.wait()
+    assert interrupted.is_set()
+    (token,) = received
+    assert token.permit
+    s.at = token.until
+    reopened = await host.restart()
+    assert (reopened.retained, reopened.due) == (1, 0)
+    assert await reopened.worker.run_once(MIN, host) is None
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(WatchCheckRow.observed_at)) is None
+        assert await db.scalar(select(WatchPublicationRow.card_ref)) is None
+        assert await capacity.release(db, token.permit, confirmed=True)
+    assert await reopened.worker.run_once(MIN, host) == "PUBLISHED"
+    assert host.observations == 1

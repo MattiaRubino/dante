@@ -254,3 +254,149 @@ def test_fault_isolates_batch_even_if_another_caller_cancels(
     assert resident.admit(another, NOW) is Admission.UNAVAILABLE
     assert replacement.admit(another, NOW) is Admission.ACQUIRED
     assert not replacement.permitted(another, END)
+
+
+def test_capacity_study_preserves_denominators_bursts_and_parallel_occupancy() -> None:
+    from fractions import Fraction
+
+    from dante.modules.intelligence.application.cost_report import Evaluation
+    from dante.modules.intelligence.application.exposure import Observation, Result
+    from dante.modules.intelligence.application.sizing import (
+        Resource,
+        Sample,
+        Span,
+        State,
+        compare,
+        measure,
+    )
+
+    run = Window(NOW, NOW + timedelta(seconds=5))
+    width = timedelta(seconds=1)
+    result = Observation(
+        "interactive", "baseline", Result.QUALIFIED, 1, 0, Balance(confirmed=7), 0, 1000, True
+    )
+    base = Evaluation(uuid7(), frozenset({"private"}), "price", "fixed", 10, 10, 1, result)
+    gpu = Resource.GPU
+    first = Sample(
+        base,
+        uuid7(),
+        uuid7(),
+        NOW,
+        State.COLD,
+        (
+            Span(Resource.QUEUE, 0, 100),
+            Span(gpu, 100, 600, 2),
+            Span(gpu, 600, 1000, 3),
+            Span(Resource.MODEL, 100, 1000),
+        ),
+        False,
+        False,
+        first_useful_ms=300,
+        input_tokens=20,
+        output_tokens=11,
+        recomputations=1,
+    )
+    second = replace(
+        first,
+        arrived=NOW + timedelta(milliseconds=500),
+        evaluation=replace(
+            base,
+            case=uuid7(),
+            sample=replace(result, result=Result.ERROR, elapsed_ms=1200, on_time=False),
+        ),
+        state=State.UNKNOWN,
+        spans=(Span(gpu, 0, 100),),
+        first_useful_ms=None,
+        input_tokens=None,
+        output_tokens=None,
+        reconciled=True,
+    )
+    third = replace(
+        second,
+        owner=uuid7(),
+        arrived=NOW + width,
+        state=State.NATIVE,
+        evaluation=replace(
+            base,
+            case=uuid7(),
+            sample=Observation(
+                "interactive", "baseline", Result.DENIED, 0, 0, Balance(), 0, 1, False, "capacity"
+            ),
+        ),
+        spans=(),
+        saturated=True,
+        reconciled=False,
+        recomputations=None,
+    )
+    rows = [first, second, third]
+    load = measure([second, third, first, first], run, width)
+    assert load.received == 3
+    assert load.ordinary_per_second == Fraction(3, 5)
+    assert load.peak_per_second == 2
+    assert load.largest_owner_share == Fraction(2, 3)
+    assert load.outcomes == {Result.QUALIFIED: 1, Result.DENIED: 1, Result.ERROR: 1}
+    assert load.model_states == {State.NATIVE: 1, State.COLD: 1, State.UNKNOWN: 1}
+    assert (load.saturated, load.reconciled, load.qualified_on_time) == (1, 1, 1)
+    assert load.resources[gpu].peak_units == 3
+    assert load.resources[gpu].mean_units == Fraction(23, 50)
+    assert load.resources[gpu].requests == 2
+    assert load.resources[gpu].duration_ms.measured == 3
+    assert load.resources[Resource.MODEL].duration_ms.p95 == 900
+    assert load.resources[Resource.QUEUE].duration_ms.p99 == 100
+    assert (load.qualified_ms.p95, load.elapsed_ms.p95, load.first_useful_ms.p50) == (
+        1000,
+        1200,
+        300,
+    )
+    assert (load.input_tokens.measured, load.output_tokens.p99) == (1, 11)
+    assert str(first.owner) not in repr(load)
+    assert str(first.environment) not in repr(load)
+    assert str(base.case) not in repr(load)
+    candidate = [
+        replace(
+            r,
+            evaluation=replace(
+                r.evaluation, sample=replace(r.evaluation.sample, configuration="alternative")
+            ),
+        )
+        for r in rows
+    ]
+    assert compare(reversed(rows), candidate, run, width) == (load, load)
+    with pytest.raises(ValueError, match="unpaired"):
+        compare(rows, candidate[:2], run, width)
+    with pytest.raises(ValueError, match="mixed"):
+        measure(rows + candidate, run, width)
+    for wrong in (
+        replace(candidate[0], owner=uuid7()),
+        replace(candidate[0], arrived=NOW + timedelta.resolution),
+        replace(candidate[0], evaluation=replace(candidate[0].evaluation, permissions=frozenset())),
+    ):
+        with pytest.raises(ValueError, match="incompatible"):
+            compare(rows, [wrong, *candidate[1:]], run, width)
+    with pytest.raises(ValueError, match="conflicting"):
+        measure([first, replace(first, output_tokens=12)], run, width)
+    with pytest.raises(ValueError, match="mixed"):
+        measure([first, replace(second, environment=uuid7())], run, width)
+    with pytest.raises(ValueError, match="incomplete"):
+        measure([replace(first, arrived=run.end)], run, width)
+    assert measure([third], run, width).first_useful_ms.p99 is None
+    with pytest.raises(ValueError, match="inconsistent_native"):
+        replace(third, output_tokens=1)
+    with pytest.raises(ValueError, match="invalid_capacity_sample"):
+        replace(first, first_useful_ms=1001)
+    with pytest.raises(ValueError, match="invalid_units"):
+        Span(gpu, 0, 1, True)
+    with pytest.raises(ValueError, match="invalid_resource_interval"):
+        Span(gpu, 7, 7)
+    with pytest.raises(ValueError, match="invalid_peak_interval"):
+        measure(rows, run, timedelta())
+
+
+def test_capacity_distributions_recompute_ranks_after_combining_unequal_batches() -> None:
+    from dante.modules.intelligence.application.sizing import distribution
+
+    values = [None, *range(100, 0, -1), None]
+    combined = distribution(values)
+    assert (combined.measured, combined.p50, combined.p95, combined.p99) == (100, 50, 95, 99)
+    assert distribution(reversed(values)) == combined
+    assert distribution([None]).measured == 0

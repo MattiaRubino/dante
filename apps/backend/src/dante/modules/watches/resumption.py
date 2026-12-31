@@ -178,6 +178,7 @@ class Restart:
     due: int
     expired: int
     retained: int
+    too_late: int = 0
 
     @asynccontextmanager
     async def running(
@@ -202,15 +203,18 @@ class Restart:
         """Homogeneous checks only, after reserving control and recovery resources."""
         estimate = drain_minutes(self.due, ordinary_per_minute, arrivals_per_minute)
         # No finite completion bound for the whole queue without containment.
-        return None if self.retained else estimate
+        return None if self.retained or self.too_late else estimate
 
 
 # One next actionable check per active mandate, not all its future grid points.
 # A held physical permit survives lease expiry. Readiness is an estimate only.
 _BACKLOG = text("""
     SELECT count(*) FILTER (WHERE w.deadline <= :at),
-           count(*) FILTER (WHERE first_check.check_ref IS NOT NULL AND slot.attempt IS NULL),
-           count(*) FILTER (WHERE slot.attempt IS NOT NULL)
+           count(*) FILTER (WHERE first_check.check_ref IS NOT NULL AND slot.attempt IS NULL
+                            AND least(w.deadline, :authority_end) > :earliest_finish),
+           count(*) FILTER (WHERE slot.attempt IS NOT NULL),
+           count(*) FILTER (WHERE first_check.check_ref IS NOT NULL AND slot.attempt IS NULL
+                            AND least(w.deadline, :authority_end) <= :earliest_finish)
     FROM dante.private_watch w
     LEFT JOIN LATERAL (
         SELECT c.check_ref,c.due_at,c.state,c.lease_until
@@ -252,7 +256,10 @@ async def resume(
         epoch = await guard(db, grant)
         await lock_owner(db, grant.owner)
         at = await authorized(db, policy, grant, epoch)
-        expired, due, retained = (
+        limit = min(grant.valid_until, epoch.ends_at)
+        # Clamp before adding even an unserviceably large configured budget.
+        earliest = at + min(boundary.timing.required, limit - at)
+        expired, due, retained, too_late = (
             await db.execute(
                 _BACKLOG,
                 {
@@ -260,9 +267,11 @@ async def resume(
                     "person": grant.owner.person,
                     "epoch": grant.epoch,
                     "scope": boundary.scope,
+                    "authority_end": limit,
+                    "earliest_finish": earliest,
                     "at": at,
                 },
             )
         ).one()
         await authorized(db, policy, grant, epoch)
-    return Restart(worker, ready, policy.verify(), due, expired, retained)
+    return Restart(worker, ready, policy.verify(), due, expired, retained, too_late)

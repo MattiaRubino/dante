@@ -3189,3 +3189,41 @@ async def test_grid_revision_respects_current_ceiling_and_preserves_stop(home: S
     stopped = await access.panel.control(uuid7(), Control(receipt.watch, revised.revision))
     assert stopped.current == "STOPPED"
     assert await counts(home) == (1, 0, 0)
+
+
+async def test_last_check_needs_time_to_close_at_confirmation_and_revision(home: Scenario) -> None:
+    from dante.modules.watches.capacity import Boundary, Timing
+
+    class TimedAccess(Access):
+        execution_boundary = Boundary(
+            uuid7(), 1, Timing(timedelta(seconds=15), timedelta(seconds=10), timedelta(seconds=5))
+        )
+
+    s = home
+    access = TimedAccess(s)
+    await prepare(s)
+    s.at = BASE + 15 * MIN - timedelta(seconds=30)
+    query, clause = await offer(s)
+    # The last nominal check would end exactly at the exclusive deadline.
+    with pytest.raises(WorkError, match="capacity"):
+        await access.panel.confirm(query, clause)
+    assert await counts(s) == (0, 0, 0)
+    assert await access.panel.offers() == ([], None)
+    s.at = BASE + 15 * MIN
+    assert len((await access.panel.offers())[0]) == 1
+    receipt = await access.panel.confirm(query, clause)
+    with pytest.raises(WorkError, match="capacity"):
+        await access.panel.control(
+            uuid4(), Control(receipt.watch, 1, BASE + 90 * MIN + timedelta(seconds=30))
+        )
+    assert (await access.panel.read(receipt.watch)).revision == 1
+    revised = await access.panel.control(
+        uuid4(), Control(receipt.watch, 1, BASE + 90 * MIN + timedelta(seconds=31))
+    )
+    assert revised.revision == 2
+    access.execution_boundary = replace(access.execution_boundary, timing=Timing(MIN))
+    item = await access.panel.read(receipt.watch)
+    assert item.impaired
+    assert item.sampling is Sampling.INCOMPLETE
+    assert (await access.panel.confirm(query, clause)).watch == receipt.watch
+    assert (await access.panel.control(uuid4(), Control(receipt.watch, 2))).current == "STOPPED"

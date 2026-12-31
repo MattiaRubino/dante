@@ -31,7 +31,7 @@ from dante.platform.database.mappings.watches import (
     WatchPublicationRow as Publication,
 )
 
-from . import authority
+from . import authority, capacity
 from .authority import Fence, Owner, WorkError, authorized, guard, lock_owner
 from .availability import Admission, Policy, question
 from .commands import Control, Mandate, Origin, Receipt, apply, issue
@@ -106,6 +106,7 @@ class _RevisionChecks:
     observed: int
     unknown: int
     missed: int
+    held_until: datetime | None
 
 
 async def _progress(
@@ -119,6 +120,7 @@ async def _progress(
             func.max(Check.observed_at).filter(Check.state.in_(("NO_WINDOW", "WINDOW"))),
             func.min(Check.due_at).filter(Check.state.in_(("DUE", "HELD"))),
             func.count(Check.observed_at),
+            func.max(Check.lease_until).filter(Check.state == "HELD"),
             func.count().filter(Check.state == "UNKNOWN"),
             func.sum(Check.missed_through - Check.slot + 1).filter(Check.state == "GAP"),
         )
@@ -130,8 +132,8 @@ async def _progress(
         .group_by(Check.watch_ref, Check.revision)
     )
     return {
-        (ref, rev): _RevisionChecks(last, due, observed, unknown, int(gaps or 0))
-        for ref, rev, last, due, observed, unknown, gaps in rows
+        (ref, rev): _RevisionChecks(last, due, observed, unknown, int(gaps or 0), held_until)
+        for ref, rev, last, due, observed, held_until, unknown, gaps in rows
     }
 
 
@@ -264,11 +266,15 @@ class Panel:
                 f, at, _ = await self._scope(db)
                 epoch = await guard(db, f)
                 profile = self.policy.profile(f, None)
+                boundary = capacity.configured(self.policy)
+                required = boundary.timing.required if boundary else timedelta()
                 if (
                     profile.ready
                     and profile.cadence_minutes == 15
-                    and at + timedelta(minutes=profile.cadence_minutes)
-                    < min(f.valid_until, epoch.ends_at)
+                    and min(f.valid_until, epoch.ends_at)
+                    - at
+                    - timedelta(minutes=profile.cadence_minutes)
+                    > required
                 ):
                     return profile.cadence_minutes
             except WorkError:
@@ -332,6 +338,14 @@ class Panel:
                     and terms.cadence == profile.cadence_minutes
                     and terms.span.zone == self.ctx.effective_zone_id
                     and now + timedelta(minutes=terms.cadence) < terms.deadline <= epoch.ends_at
+                    and capacity.grid_fits(
+                        self.policy,
+                        f,
+                        first=now + timedelta(minutes=terms.cadence),
+                        step=timedelta(minutes=terms.cadence),
+                        deadline=terms.deadline,
+                        now=now,
+                    )
                     and (terms.deadline - now - timedelta.resolution)
                     // timedelta(minutes=terms.cadence)
                     <= profile.capacity
@@ -628,8 +642,21 @@ class Panel:
                 w.opened_at,
             )
         step = timedelta(seconds=w.cadence_seconds)
+        pending = following
+        # A check in progress already paid the start cost. Evaluate only
+        # positions that would still need to acquire fresh capacity.
+        if pending is not None:
+            held_until = checks[ref, w.revision].held_until
+            if held_until is not None and held_until > now:
+                pending = pending + step if w.deadline - pending > step else None
         impaired = w.state == "ACTIVE" and (
-            not profile.covers(w, following)
+            (
+                pending is not None
+                and not capacity.grid_fits(
+                    self.policy, f, first=pending, step=step, deadline=w.deadline, now=now
+                )
+            )
+            or not profile.covers(w, following)
             or now >= w.deadline
             or (following is not None and following + step <= now)
         )

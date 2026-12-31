@@ -512,3 +512,141 @@ async def test_loss_of_authority_at_worker_boundaries_prevents_progress(
         assert check.state == ("HELD" if stage in {"committed", "successor"} else "DUE")
         assert check.observed_at is None
         assert await db.scalar(select(Card.card_ref)) is None
+
+
+@pytest.mark.parametrize("blocked", ["pool", "owner"])
+async def test_claim_wait_cannot_outlive_its_budget(scene: Scenario, blocked: str) -> None:
+    from contextlib import AsyncExitStack
+
+    from dante.modules.watches.authority import lock_owner
+
+    s = scene
+    b = provision(s)
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    runtime = create_database_runtime(
+        s.db.runtime_settings().model_copy(update={"pool_size": 1, "max_overflow": 0})
+    )
+    read = NativeRead(s)
+    try:
+        worker = await Worker.start(runtime.session_factory, Host(s, b), s.fence)
+        async with AsyncExitStack() as stack:
+            if blocked == "pool":
+                await stack.enter_async_context(runtime.engine.connect())
+            else:
+                db = await stack.enter_async_context(s.factory.begin())
+                await lock_owner(db, s.fence.owner)
+            async with asyncio.timeout(2):
+                with pytest.raises(WorkError, match="expired_claim"):
+                    await worker.run_once(timedelta(milliseconds=200), read)
+        assert not read.claims
+        async with s.factory.begin() as db:
+            assert await db.scalar(select(Check.generation)) == 0
+            assert await db.scalar(select(Slot.permit)) is None
+        assert await worker.run_once(MIN, read) == "ACTIVE"
+    finally:
+        await runtime.dispose()
+
+
+@pytest.mark.parametrize("stage", ["reserve", "commit", "closing", "margin", "policy"])
+async def test_phase_reserves_survive_delays_and_profile_replacement(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    from typing import Any
+
+    from dante.modules.watches import capacity, worker
+
+    s = scene
+    timing = capacity.Timing(20 * MIN, 8 * MIN, 2 * MIN)
+    b = replace(provision(s), timing=timing)
+    host = Host(s, b)
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    runner = await Worker.start(s.factory, host, s.fence)
+
+    class Delay(NativeRead):
+        @override
+        async def observe(self, claim: Claim) -> Observation:
+            result = await super().observe(claim)
+            if stage == "closing":
+                s.at = claim.until - timing.closing - timing.margin
+            return result
+
+        @override
+        async def verify(self, db: AsyncSession, claim: Claim, observation: Observation) -> bool:
+            assert stage == "margin"
+            s.at = claim.until - timing.margin
+            return True
+
+    reader = Delay(s)
+    assert await runner.run_once(timing.required, reader) is None
+    if stage in ("reserve", "commit", "policy"):
+        module, name = (capacity, "reserve") if stage == "reserve" else (worker, "_claim")
+        original = getattr(module, name)
+
+        async def wait(*args: Any, **kwargs: Any) -> Any:
+            result = await original(*args, **kwargs)
+            if stage == "policy":
+                host.execution_boundary = replace(b, timing=capacity.Timing())
+            else:
+                s.at += 10 * MIN
+            return result
+
+        monkeypatch.setattr(module, name, wait)
+    with pytest.raises(
+        WorkError, match="unknown_capacity_policy" if stage == "policy" else "expired_claim"
+    ):
+        await runner.run_once(40 * MIN, reader)
+    assert len(reader.claims) == int(stage in ("closing", "margin"))
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Check.generation)) == int(stage != "reserve")
+        assert await db.scalar(select(Check.observed_at)) is None
+        assert await db.scalar(select(Slot.permit)) is None
+        assert await db.scalar(select(Card.card_ref)) is None
+
+
+async def test_worker_cannot_fall_back_to_local_after_distributed_startup(scene: Scenario) -> None:
+    s = scene
+    b = provision(s)
+    host = Host(s, b)
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    worker = await Worker.start(s.factory, host, s.fence)
+    del host.execution_boundary
+    read = NativeRead(s)
+    with pytest.raises(WorkError, match="unknown_capacity_policy"):
+        await worker.run_once(MIN, read)
+    assert not read.claims
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Check.generation)) == 0
+        assert await db.scalar(select(Slot.permit)) is None
+
+
+async def test_final_verification_wait_rolls_back_without_abandoning_a_completed_slot(
+    scene: Scenario,
+) -> None:
+    s = scene
+    b = provision(s)
+    await s.submit(await s.envelope())
+    s.at += 15 * MIN
+    worker = await Worker.start(s.factory, Host(s, b), s.fence)
+    blocked = asyncio.Event()
+
+    class Waiting(NativeRead):
+        @override
+        async def verify(self, db: AsyncSession, claim: Claim, observation: Observation) -> bool:
+            blocked.set()
+            await asyncio.Event().wait()
+            raise AssertionError("unexpected wakeup")
+
+    async with asyncio.timeout(4):
+        with pytest.raises(WorkError, match="expired_claim"):
+            await worker.run_once(timedelta(milliseconds=600), Waiting(s))
+    assert blocked.is_set()
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(Check.state)) == "HELD"
+        assert await db.scalar(select(Slot.permit)) is None
+        assert await db.scalar(select(Check.observed_at)) is None
+        assert await db.scalar(select(Card.card_ref)) is None
+    s.at += MIN
+    assert await worker.run_once(MIN, NativeRead(s)) == "ACTIVE"

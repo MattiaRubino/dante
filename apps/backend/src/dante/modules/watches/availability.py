@@ -1,7 +1,7 @@
 """Private-panel capability. The only Temporal operation is personal occupancy."""
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -23,7 +23,7 @@ from .authority import Fence, WorkError
 from .authority import Policy as Policy
 from .authority import Profile as Profile
 from .commands import Mandate
-from .worker import Claim, Final, Observation, Worker, held
+from .worker import Claim, Final, Observation, ReadNotStartedError, Worker, held
 
 
 def question(start: datetime, end: datetime, seconds: int, zone: str) -> Question:
@@ -63,17 +63,28 @@ class _UncoveredError(WorkError):
 class _Grant:
     policy: Policy
     claim: Claim
+    closing: bool
 
     async def authorize(self, db: AsyncSession) -> tuple[UUID, UUID, Question, datetime]:
-        _, w, check = await held(db, self.policy, self.claim)
+        epoch, w, check = await held(db, self.policy, self.claim)
         f = self.claim.fence
         p = self.policy.profile(f, w.watch_ref)
         if not p.covers(w, check.due_at):
             raise _UncoveredError("unavailable")
+        until = self.claim.cutoff
+        timing = self.claim.timing
+        if timing.required:
+            at = await authority.authorized(db, self.policy, f, epoch)
+            if not self.closing:
+                if until - at <= timing.work + timing.closing:
+                    raise ReadNotStartedError("expired_claim")
+                until -= timing.closing
+            elif until - at <= timing.closing:
+                raise WorkError("expired_claim")
         return (
             *f.owner.key,
             question(w.starts_at, w.ends_at, w.duration_seconds, w.zone),
-            self.claim.until,
+            until,
         )
 
 
@@ -91,12 +102,12 @@ class Calendar:
     policy: Policy
 
     async def _read(
-        self, db: AsyncSession, claim: Claim, profile: Profile
+        self, db: AsyncSession, claim: Claim, profile: Profile, *, closing: bool = False
     ) -> AvailabilityEvidence | None:
         if not profile.can_fulfill:
             return None
         try:
-            return await assess_scheduled(db, _Grant(self.policy, claim))
+            return await assess_scheduled(db, _Grant(self.policy, claim, closing))
         except _UncoveredError:
             return None
 
@@ -112,18 +123,20 @@ class Calendar:
         # A newly inserted blocker can invalidate a result even when none of the
         # originally observed placements changed. Recompute under the writer fence.
         p = self.policy.profile(claim.fence, claim.watch)
-        evidence = await self._read(db, claim, p)
+        evidence = await self._read(db, claim, p, closing=True)
         current = self.policy.profile(claim.fence, claim.watch)
         if current.revoked is True:
             return "REVOKED"
         if current.source == "REMOVED":
             return "SOURCE_REMOVED"
-        if current != p or evidence is None:
+        # Admission of future work is independent of this confirmed mandate.
+        unchanged = replace(current, admit=p.admit) == p
+        if not unchanged or evidence is None:
             return Observation("UNKNOWN", await authority.now(db))
         if evidence.status == Status.WINDOW:
             decision = panel_decision(
                 authorized=current.revoked is False,
-                current=current == p,
+                current=unchanged,
                 available=current.publish is True
                 and current.expose is True
                 and current.controls is True,
@@ -152,7 +165,7 @@ async def serve(
     calendar = Calendar(factory, policy)
     while not stop.is_set():
         try:
-            if await runner.run_once(lease, calendar) is not None:
+            if await runner.run_once(lease, calendar, stopping=stop) is not None:
                 continue
         except WorkError as exc:
             if str(exc) not in {"lost_claim", "expired_claim", "unavailable"}:

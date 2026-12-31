@@ -28,6 +28,17 @@ class _Refresh:
     users: int = 0
 
 
+_LEASE = timedelta(seconds=45)
+
+
+async def _pause(stopping: asyncio.Event) -> None:
+    try:
+        async with asyncio.timeout(5):
+            await stopping.wait()
+    except TimeoutError:
+        pass
+
+
 @dataclass(slots=True)
 class WatchRuntime:
     """A missing or stopped worker cannot make a promise. Owner controls survive."""
@@ -38,6 +49,7 @@ class WatchRuntime:
     interests: Suggestions | None = None
     publications: PublicationBus | None = None
     execution_boundary: Boundary | None = None
+    _stop: asyncio.Event | None = field(default=None, init=False, repr=False, compare=False)
     _ready: set[Fence] = field(default_factory=set, init=False)
 
     _refresh: dict[tuple[async_sessionmaker[AsyncSession], Fence, UUID], _Refresh] = field(
@@ -48,7 +60,11 @@ class WatchRuntime:
         self, factory: async_sessionmaker[AsyncSession], fence: Fence, source: UUID
     ) -> None:
         """Refresh current snapshots only. Ordered transitions go through progress.observe."""
-        if fence not in self._ready or (self.suggestions is None and self.interests is None):
+        if (
+            (self._stop and self._stop.is_set())
+            or fence not in self._ready
+            or (self.suggestions is None and self.interests is None)
+        ):
             return
         key = factory, fence, source
         group = self._refresh.get(key)
@@ -69,6 +85,8 @@ class WatchRuntime:
                     # Later invalidations join a new wave, serialized by lock.
                     group.waiting = None
                     for service in (self.suggestions, self.interests):
+                        if self._stop and self._stop.is_set():
+                            break
                         if service is not None and fence in self._ready:
                             await service.review(factory, self, fence, source)
                 result.set_result(True)
@@ -97,44 +115,61 @@ class WatchRuntime:
         original = self.policy.profile(fence, watch)
         if fence not in self._ready or original.cadence_minutes != 15:
             return replace(original, admit=False, check=False)
+        if self._stop and self._stop.is_set():
+            return replace(original, admit=False)
         return original
 
     async def _run(
-        self, factory: async_sessionmaker[AsyncSession], fence: Fence, started: asyncio.Event
+        self,
+        factory: async_sessionmaker[AsyncSession],
+        fence: Fence,
+        started: asyncio.Event,
+        stopping: asyncio.Event,
     ) -> None:
         verifier = Calendar(factory, self)
-        while self.current(fence.owner, fence.epoch) == fence:
+        boundary = self.execution_boundary
+        while not stopping.is_set() and self.current(fence.owner, fence.epoch) == fence:
             try:
-                worker = await Worker.start(factory, self, fence)
+                if self.execution_boundary != boundary:
+                    raise WorkError("unknown_capacity_policy")
+                async with asyncio.timeout(_LEASE.total_seconds()):
+                    worker = await Worker.start(factory, self, fence)
+                if stopping.is_set():
+                    return
+                if self.execution_boundary and self.execution_boundary.timing.required >= _LEASE:
+                    raise WorkError("incompatible_capacity")
                 self._ready.add(fence)
                 started.set()
-                while self.current(fence.owner, fence.epoch) == fence:
+                while not stopping.is_set() and self.current(fence.owner, fence.epoch) == fence:
                     try:
                         result = await worker.run_once(
-                            timedelta(seconds=45), verifier, bus=self.publications
+                            _LEASE, verifier, bus=self.publications, stopping=stopping
                         )
                     except WorkError as exc:
                         if str(exc) not in {"lost_claim", "expired_claim", "unavailable"}:
                             raise
                         result = None
                     if result is None:
-                        await asyncio.sleep(5)
-            except WorkError, SQLAlchemyError:
+                        await _pause(stopping)
+            except WorkError, SQLAlchemyError, TimeoutError:
                 logging.getLogger(__name__).warning("watch.worker.suspended")
             finally:
                 self._ready.discard(fence)
                 started.set()
-            await asyncio.sleep(5)
+            await _pause(stopping)
 
     @asynccontextmanager
     async def running(self, factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[None]:
+        if self._stop is not None:
+            raise WorkError("already_running")
+        self._stop = stopping = asyncio.Event()
         tasks = []
         try:
             for fence in set(self.grants):
                 if self.current(fence.owner, fence.epoch) != fence:
                     continue
                 started = asyncio.Event()
-                task = asyncio.create_task(self._run(factory, fence, started))
+                task = asyncio.create_task(self._run(factory, fence, started, stopping))
                 tasks.append(task)
 
                 def notify(_: asyncio.Task[None], event: asyncio.Event = started) -> None:
@@ -144,10 +179,19 @@ class WatchRuntime:
                 await started.wait()
             yield
         finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            self._ready.clear()
+            # Disable admission immediately. Checks already running may finish
+            # within the original lease. An interrupted read retains its slot.
+            stopping.set()
+            try:
+                if tasks:
+                    await asyncio.wait(tasks, timeout=_LEASE.total_seconds())
+            finally:
+                for task in tasks:
+                    if not task.done():
+                        task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+                self._ready.clear()
+                self._stop = None
             if self.suggestions is not None:
                 self.suggestions.clear()
             if self.interests is not None:
