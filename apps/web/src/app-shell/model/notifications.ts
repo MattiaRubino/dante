@@ -33,19 +33,22 @@ export type Cursor = {
 
 export class WatchCapacityError extends Error {}
 
-export function notificationsApi(token: string) {
+export function notificationsApi(token: string, scope: AbortSignal) {
   const send = createWebFetch(globalThis.fetch);
   const transport: typeof globalThis.fetch = async (input, init) => {
     const headers = new Headers(init?.headers);
     headers.set('X-Dante-CSRF', token);
-    const timeout = AbortSignal.timeout(15000);
+    scope.throwIfAborted();
+    const signals = [scope, AbortSignal.timeout(15000)];
+    if (init?.signal) signals.push(init.signal);
     const res = await send(input, {
       ...init,
       headers,
       cache: 'no-store',
       redirect: 'error',
-      signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+      signal: AbortSignal.any(signals),
     });
+    scope.throwIfAborted();
     if (!res.ok) {
       const problem: unknown = res.status === 409 ? await res.json() : null;
       if (res.status === 422) throw new Error('invalid');

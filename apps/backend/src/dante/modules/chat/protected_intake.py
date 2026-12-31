@@ -213,6 +213,7 @@ async def submit(
 ) -> Result:
     """Direct voluntary submission only. Never replay a transcript or create a turn."""
     await require_interactive(db, ctx, idle)
+    protected_content.require_noncredential(q.question, q.excerpt)
     if (channel.account, channel.person) != (ctx.principal.account_ref, ctx.self_person_ref):
         raise problem("session", 403)
     if (

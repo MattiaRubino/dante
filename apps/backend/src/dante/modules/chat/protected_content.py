@@ -10,6 +10,9 @@ from enum import IntFlag
 from unicodedata import category, normalize
 
 from dante.modules.intelligence.contracts.model_access import ConversationExchange
+from dante.platform.credential_material import credential_material
+
+from .contracts import problem
 
 # Screen the whole input, including reported speech, negative statements,
 # hypotheticals and mixed requests. This is a refusal filter, never a parser
@@ -161,16 +164,24 @@ class Disclosure(IntFlag):
     DIRECT = 1
     REACTION = 2
     DIET_CONTEXT = 4
+    CREDENTIAL = 8
 
     @property
     def blocked(self) -> bool:
         pair = Disclosure.REACTION | Disclosure.DIET_CONTEXT
-        return bool(self & Disclosure.DIRECT) or self & pair == pair
+        return bool(self & (Disclosure.DIRECT | Disclosure.CREDENTIAL)) or self & pair == pair
+
+
+def require_noncredential(*values: str | None) -> None:
+    if any(credential_material(value) for value in values):
+        raise problem("invalid", 422)
 
 
 def signals(value: str | None) -> Disclosure:
     if not value:
         return Disclosure.NONE
+    if credential_material(value):
+        return Disclosure.CREDENTIAL
     text = normalized(value)
     plain = text.translate(_MARKUP)
     result = Disclosure.NONE
@@ -185,6 +196,14 @@ def signals(value: str | None) -> Disclosure:
         if _DIET_CONTEXT.search(part):
             result |= Disclosure.DIET_CONTEXT
     return result
+
+
+def require_chat_input(question: str, excerpt: str | None) -> None:
+    fields = signals(question), signals(excerpt)
+    if any(field & Disclosure.CREDENTIAL for field in fields):
+        raise problem("invalid", 422)
+    if any(field.blocked for field in fields):
+        raise problem("protected_content", 422)
 
 
 def excluded(value: str | None) -> bool:

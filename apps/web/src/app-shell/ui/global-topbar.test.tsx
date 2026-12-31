@@ -7,17 +7,16 @@ import {
   waitFor,
 } from '@testing-library/react';
 import {
-  Outlet,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { i18n } from '../../bootstrap/i18n';
-import { GlobalTopbar } from './global-topbar';
+import { AppShell } from './app-shell';
 
 beforeAll(async () => {
   await i18n.changeLanguage('it');
@@ -25,17 +24,17 @@ beforeAll(async () => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
-async function renderTopbar(initialPath = '/home', authenticated = false) {
-  const rootRoute = createRootRoute({
-    component: () => (
-      <>
-        <GlobalTopbar />
-        <Outlet />
-      </>
-    ),
-  });
+async function renderTopbar(
+  initialPath = '/home',
+  authenticated = false,
+  client = new QueryClient({
+    defaultOptions: { queries: { enabled: false } },
+  }),
+) {
+  const rootRoute = createRootRoute({ component: AppShell });
 
   const routes = [
     createRoute({
@@ -71,9 +70,6 @@ async function renderTopbar(initialPath = '/home', authenticated = false) {
   });
 
   await router.load();
-  const client = new QueryClient({
-    defaultOptions: { queries: { enabled: false } },
-  });
   if (authenticated) {
     client.setQueryData(['auth', 'session'], {
       authenticated: true,
@@ -250,4 +246,92 @@ describe('GlobalTopbar', () => {
     expect(screen.queryByRole('menu', { name: 'Menu account' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+});
+
+it.each([
+  { authenticated: true, account_ref: 'second', auth_session_ref: 'session' },
+  { authenticated: true, account_ref: 'personal', auth_session_ref: 'fresh' },
+  { authenticated: true, account_ref: 'second', auth_session_ref: 'fresh' },
+  { authenticated: false },
+])(
+  'retires the search text when the authenticated scope changes to %j',
+  async (next) => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { enabled: false } },
+    });
+    await renderTopbar('/home', true, client);
+    const trigger = screen.getByRole('button', { name: 'Cerca in DANTE' });
+    fireEvent.click(trigger);
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'Private lookup' } });
+    client.setQueryData(['auth', 'session'], next);
+    await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Cerca in DANTE' }));
+    expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('');
+  },
+);
+
+it('cancels a pending card opening and ignores a late badge after session replacement', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { enabled: false } },
+  });
+  const ref = crypto.randomUUID();
+  let signal: AbortSignal | null | undefined;
+  let resolve!: (response: Response) => void;
+  const delayed = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  const transport: typeof fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    if (url.endsWith('/open-move')) {
+      signal = init?.signal;
+      return delayed;
+    }
+    if (url.endsWith('/list'))
+      return Promise.resolve(
+        Response.json({
+          items: [],
+          offers: [],
+          more: null,
+          more_offers: null,
+          more_moves: null,
+          moves: [
+            {
+              ref,
+              starts: '2027-01-14T14:00:00Z',
+              ends: '2027-01-14T16:00:00Z',
+              zone: 'UTC',
+              opened: null,
+            },
+          ],
+        }),
+      );
+    return Promise.resolve(Response.json({ unread: 0 }));
+  };
+  vi.stubGlobal('fetch', transport);
+  await renderTopbar('/home', true, client);
+  const dialog = document.querySelector('dialog')!;
+  dialog.showModal = () => {
+    dialog.open = true;
+  };
+  fireEvent.click(screen.getByRole('button', { name: 'Notifiche' }));
+  fireEvent.click(await screen.findByText('Spostamento confermato'));
+  await waitFor(() => expect(signal?.aborted).toBe(false));
+  client.setQueryData(['auth', 'session'], {
+    authenticated: true,
+    account_ref: 'second',
+    auth_session_ref: 'session',
+  });
+  await waitFor(() => expect(dialog.isConnected).toBe(false));
+  expect(signal?.aborted).toBe(true);
+  resolve(Response.json({ unread: 17 }));
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+  await waitFor(() =>
+    expect(
+      client.getQueriesData({
+        queryKey: ['notifications', 'personal', 'session'],
+      }),
+    ).toEqual([]),
+  );
+  expect(screen.queryByText('Spostamento confermato')).toBeNull();
 });

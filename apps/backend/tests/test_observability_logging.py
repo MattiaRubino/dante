@@ -165,3 +165,44 @@ def test_rotating_log_file_is_created_with_private_mode(tmp_path: Path) -> None:
         assert payload["event"] == "file-handler-runtime-proof"
     finally:
         runtime.close()
+
+
+def test_credential_fields_are_suppressed_as_a_whole_before_formatting() -> None:
+    from uuid import uuid4
+
+    from dante.platform.credential_material import credential_material
+
+    marker = uuid4().hex
+    formatter = DanteJsonFormatter(maximum_message_characters=512)
+    for value in (
+        f"Ricorda la mia chiave API: {marker}",
+        f"Set the workspace clientSecret = '{marker} extra words'",
+        f"X-API-Key: {marker}",
+        f"DANTE_TEST_API_KEY={marker}",
+        f"service_token%3D{marker}",
+        json.dumps({"refresh_token": marker}),
+        f"Bearer {marker}",
+        "sk-" + marker,
+        "sk-" + "proj-" + marker,
+        f"Authorization: Basic {marker}",
+        f"postgresql://test:{marker}@example.invalid/db",
+        f"-----BEGIN PRIVATE KEY-----\n{marker}\n-----END PRIVATE KEY-----",
+        f"eyJ{marker}.{marker}.{marker}",
+        f"\uff21\uff30\uff29\uff3f\uff2b\u200b\uff25\uff39\uff1a{marker}",
+    ):
+        assert credential_material(value)
+        record = _record(value)
+        record.__dict__["dante_fields"] = {"outcome": value}
+        assert marker not in json.dumps(_payload(formatter, record))
+        assert marker not in redact_text(value, maximum_characters=12)
+    for ordinary in (
+        "Basic training at 13:15",
+        "How do I update my password?",
+        "Dove trovo la chiave API?",
+        "Secret garden",
+        "La mia email è user@example.invalid",
+        "Agenda " + marker,
+        "tokenizer: english",
+        "2027-03-07T17:00:00Z",
+    ):
+        assert not credential_material(ordinary)

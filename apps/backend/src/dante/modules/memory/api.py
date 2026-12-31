@@ -7,13 +7,14 @@ from typing import Annotated, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.auth.dependencies import get_auth_service
 from dante.context.contracts import DanteContext
 from dante.context.dependencies import require_mutating_dante_context
 from dante.modules.chat.access import require_interactive
+from dante.platform.credential_material import credential_material
 from dante.platform.http.problem import ProblemError
 
 from . import declarations as personal
@@ -73,9 +74,16 @@ def _cursor(
 
 class MemoryQuery(BaseModel):
     scope: Literal["chat", "personal"] = "personal"
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     cursor: str | None = Field(default=None, min_length=64, max_length=64)
     search: str = Field(default="", max_length=120, pattern=r"^[^\x00]*$")
+
+    @field_validator("search")
+    @classmethod
+    def validate_search(cls, value: str) -> str:
+        if credential_material(value):
+            raise ValueError("invalid_search")
+        return value
 
 
 class MemoryField(BaseModel):

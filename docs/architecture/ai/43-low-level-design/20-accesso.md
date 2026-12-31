@@ -85,6 +85,8 @@ La [verifica del ramo](../../../../apps/backend/src/dante/modules/chat/context.p
 
 Il risultato ammesso per quella chiamata indica soltanto se la fascia è libera. Nessun identificativo, orario di osservazione, motivo privato o metadato delle fonti accompagna il risultato. Una prova insufficiente e un permesso mancante danno lo stesso esito indeterminato. Proposta, spiegazione e avviso richiedono concessioni distinte. Indice e telemetria sono esclusi. Questo controllo interno non abilita condivisioni in Home né invii.
 
+**Materiale tecnico esplicito in Home.** La [classificazione locale](../../../../apps/backend/src/dante/platform/credential_material.py) restituisce unicamente una decisione sul campo. Accertare il materiale riconoscibile anche in testo misto, citazione, titolo e ricerca. Rifiutare l’ingresso prima di creare il turno o attivare il canale salute. In ripresa ripetere il controllo. Escludere gli scambi storici interessati dalla proiezione verso il modello. Se il risultato contiene materiale riconosciuto, trattenere la risposta e conservare il riscontro economico del tentativo. Nei log oscurare l’intero campo prima di troncarlo. Un identificatore opaco da solo non attesta che sia una credenziale. Questa barriera aggiuntiva non autorizza alcun componente a passare segreti tecnici come testo.
+
 <a id="c20-04"></a>
 
 ## C20-04 · Ingresso, recupero e strumenti
@@ -151,6 +153,8 @@ Prima della pubblicazione ricontrollare titolare del canale, dispositivo o conte
 - Per risposte personali sensibili proporre `Cache-Control: no-store` e regole coerenti di client, service worker e proxy. Il controllo HTTP non cancella copie preesistenti o stato applicativo. Qualsiasi persistenza offline futura richiede un contratto di ritiro dedicato.
 - Errori, metriche e tracce contengono famiglia operativa, versione della politica, categoria di esito e correlazione opaca circoscritta. Evitare testo, query con valori, credenziali, intestazioni, ID personali come etichette, stack o messaggi remoti grezzi. Proteggere anche il registro minimo degli accessi e limitarne la consultazione.
 
+**Cambio di sessione nel client web.** [AppShell](../../../../apps/web/src/app-shell/ui/app-shell.tsx) delimita le viste private con la coppia account e sessione. Cambiare anche un solo riferimento o uscire dismette la vista precedente, inclusi ricerca e pannelli. Interrompere osservazioni e comandi di chat e Notifiche, anche durante il recupero. Una risposta tardiva non può ripopolare il contatore o la nuova vista. Chiudere soltanto il pannello della chat interrompe l’osservazione, lasciando concludere il comando. Home riceve risposte complete. Il flusso incrementale di token resta fuori dalla prova.
+
 <a id="c20-08"></a>
 
 ## C20-08 · Ruoli PostgreSQL, gestione operativa e prova di isolamento
@@ -160,3 +164,12 @@ Rispettare [ruoli separati](https://github.com/MattiaRubino/dante/blob/950384e7c
 Per ogni tabella privata documentare chi può selezionare, scrivere, correggere ed esportare e come sono filtrate letture per ID, join e aggregazioni. Se si adotta RLS, impostare l’ambito esclusivamente nella transazione corrente dopo l’autenticazione, negare in assenza di contesto, verificare riuso della stessa connessione da due account, owner e funzioni privilegiate, `USING` e `WITH CHECK`, conflitti UNIQUE/FK e viste. Un parametro di sessione arbitrario non è una prova di identità.
 
 **Dossier prima dell’attivazione.** Per ciascun percorso collegare decisione e prova negativa con due account, due dispositivi, fonte ritirata, trigger indiretto, cambio di modello, ripresa e copia di recupero. Mappare [SEC-01–17](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/architecture/requirements/security-privacy-retention-recovery.md#L28-L164) su acquisizione e minimizzazione (01–05), ciclo di vita (06–11), contesto AI e classi particolari (12–13), verifica, recupero, copie ed errori (14–17). Conservare esiti e scadenza della qualifica separati dallo stato commerciale del piano. In assenza di evidenze sufficienti ammettere solo il perimetro già qualificato.
+
+**Perimetro del candidato per il riuso della connessione.** Alla [prova di isolamento](../../../../apps/backend/tests/integration/database/test_adaptation_sources.py) concorrono il controllo interattivo e la separazione dei riferimenti applicativi. Nessuna identità viene ricavata da un parametro della connessione. I percorsi sotto non si affidano a RLS.
+
+| Oggetti | Lettura e aggregazione | Scrittura e correzione | Esportazione |
+| --- | --- | --- | --- |
+| `chat_conversation`, `chat_turn` | `dante_runtime` tramite [storico](../../../../apps/backend/src/dante/modules/chat/history.py). Il servizio ricava l’account dalla sessione e circoscrive elenco, ricerca e finestra al titolare. | [Servizio](../../../../apps/backend/src/dante/modules/chat/service.py) e storico verificano la chat del titolare prima di usare turno, genitore o revisione. Identificativi client e richiesta riusabili da conti distinti. | Nessuna facoltà di esportazione concessa da questi percorsi. |
+| `occurrence_generation` tramite `get_self_routine_inventory_seed(uuid,uuid)` | Il runtime può eseguire la funzione di `dante_owner`, senza SELECT diretto. Il chiamante verifica la persona, la funzione limita il risultato a persona e fonte. Percorso di ricerca fissato a `pg_catalog,dante,pg_temp`. | Nessuna scrittura o correzione tramite la funzione. | Nessuna esportazione tramite la funzione. |
+
+La prova alterna commit e rollback e confronta riferimenti estranei e assenti. Restano da qualificare gli altri oggetti, ruoli e percorsi del dossier.

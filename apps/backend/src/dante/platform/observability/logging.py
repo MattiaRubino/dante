@@ -17,6 +17,7 @@ from types import TracebackType
 from typing import Final, TextIO, cast, override
 
 from dante.platform.config.observability import ObservabilitySettings
+from dante.platform.credential_material import credential_material
 from dante.platform.observability.context import correlation_fields
 
 _SAFE_EVENT_FIELDS: Final[frozenset[str]] = frozenset(
@@ -56,7 +57,6 @@ _SECRET_ASSIGNMENT = re.compile(
     r"(?:\s*[:=]\s*|%3[dD])(?:[^\s,;]+)",
     re.IGNORECASE,
 )
-_JWT = re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b")
 _UUID = re.compile(
     r"\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-"
     r"[0-9a-f]{12}\b",
@@ -80,11 +80,13 @@ _CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 def redact_text(value: str, *, maximum_characters: int) -> str:
     """Remove common credential/PII forms and bound one emitted string."""
+    # Do not keep a tail from a multiline, quoted or structured credential.
+    if credential_material(value):
+        return "[REDACTED_SECRET]"[:maximum_characters]
     redacted = _CONTROL_CHARACTERS.sub("�", value)
     redacted = _DSN_USERINFO.sub(r"\g<scheme>[REDACTED]@", redacted)
     redacted = _AUTHORIZATION.sub("[REDACTED_AUTHORIZATION]", redacted)
     redacted = _SECRET_ASSIGNMENT.sub("[REDACTED_SECRET]", redacted)
-    redacted = _JWT.sub("[REDACTED_TOKEN]", redacted)
     redacted = _EMAIL.sub("[REDACTED_EMAIL]", redacted)
     redacted = _UUID.sub("[REDACTED_REFERENCE]", redacted)
     redacted = _IPV4.sub("[REDACTED_IP]", redacted)

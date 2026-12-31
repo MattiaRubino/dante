@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   AuthenticatedSessionResponse,
@@ -240,7 +240,14 @@ export function NotificationCenter({ session, onOpen }: Props) {
   const [section, select] =
     useState<NotificationQuery['section']>('notifications');
   const client = useQueryClient();
-  const api = notificationsApi(session.csrf_token);
+  const lifetime = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    return () => controller.abort();
+  }, []);
+  const api = () =>
+    notificationsApi(session.csrf_token, lifetime.current!.signal);
   const key = ['notifications', session.account_ref, session.auth_session_ref];
   const badgeKey = [...key, 'badge'];
   useEffect(() => {
@@ -261,14 +268,14 @@ export function NotificationCenter({ session, onOpen }: Props) {
   }, [client, session.account_ref, session.auth_session_ref]);
   const badge = useQuery({
     queryKey: badgeKey,
-    queryFn: ({ signal }) => api.badge(signal),
+    queryFn: ({ signal }) => api().badge(signal),
     retry: false,
     gcTime: 0,
     refetchInterval: 60000,
   });
   const list = useInfiniteQuery({
     queryKey: [...key, 'pages', section],
-    queryFn: ({ signal, pageParam }) => api.page(section, pageParam, signal),
+    queryFn: ({ signal, pageParam }) => api().page(section, pageParam, signal),
     initialPageParam: null as Cursor,
     getNextPageParam: ({ more, more_offers, more_moves }) =>
       more || more_offers || more_moves
@@ -279,12 +286,15 @@ export function NotificationCenter({ session, onOpen }: Props) {
     retry: false,
   });
   const command = useMutation({
-    mutationFn: (action: Action) => api.act(action),
+    mutationFn: (action: Action) => api().act(action),
     retry: false,
     gcTime: 0,
     onSettled: async (result, error, action) => {
+      const signal = lifetime.current!.signal;
+      if (signal.aborted) return;
       if (result && 'unread' in result) {
         await client.cancelQueries({ queryKey: badgeKey });
+        if (signal.aborted) return;
         client.setQueryData(badgeKey, result.unread);
       }
       if (error || action.kind !== 'refresh')

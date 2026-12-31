@@ -541,7 +541,12 @@ describe('private Home session', () => {
         ),
       );
       expect(JSON.stringify(sessionStorage)).not.toContain(draft);
+      const signal = calls.mock.calls.find(
+        ([url]) => fetchRequestUrl(url) === '/api/v1/chat/send',
+      )?.[1]?.signal;
+      expect(signal?.aborted).toBe(false);
       view.rerender(<HomePage chatSession={identity()} />);
+      expect(signal?.aborted).toBe(true);
       expect(sessionStorage.getItem(key)).toBeNull();
       const next = await screen.findByLabelText('Scrivi a DANTE');
       fireEvent.change(next, { target: { value: 'Altra persona' } });

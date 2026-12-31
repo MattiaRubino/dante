@@ -6865,3 +6865,121 @@ async def test_personal_itinerary_requires_every_current_schedule_and_state(
     grant = replace(grant, calendar_read=scope)
     await create(s, "travel:new", at + 155 * MIN, length=10)
     assert await simulate(s.factory, s.ctx, authorize, seconds=3) is None
+
+
+async def test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One physical connection, two authenticated principals, no ambient owner."""
+    from tests.integration.database.watch_support import materialize_routine
+
+    from dante.modules.chat.access import require_interactive
+    from dante.modules.chat.contracts import ChatQuery
+    from dante.modules.chat.history import library
+    from dante.platform.database.runtime import create_database_runtime
+    from dante.platform.http.problem import ProblemError
+
+    a = scene
+    source = await materialize_routine(
+        a, datetime(2027, 3, 7, tzinfo=UTC).date(), "Local", "Europe/Rome"
+    )
+    runtime = create_database_runtime(a.db.runtime_settings(pool_size=1, max_overflow=0))
+    pid = None
+    status = text("""
+        SELECT pg_backend_pid(),session_user,current_user,
+               current_setting('search_path'),nullif(current_setting('dante.test_scope',true),''),
+               pg_get_userbyid(p.proowner), p.prosecdef, p.proconfig,
+               has_function_privilege(current_user,p.oid,'EXECUTE'),
+               has_table_privilege(current_user,'dante.occurrence_generation','SELECT')
+        FROM pg_proc p WHERE p.oid='dante.get_self_routine_inventory_seed(uuid,uuid)'::regprocedure
+    """)
+    seed = text("SELECT dante.get_self_routine_inventory_seed(:actor,:source)")
+    try:
+        async with owner_scene(a.db, monkeypatch) as b:
+            # One locally scoped marker exercises pool cleanup. It is never an identity input.
+            for owner, foreign, rollback in (
+                (a, b, False),
+                (b, a, True),
+                (a, b, True),
+                (b, a, False),
+            ):
+                async with runtime.session_factory() as db:
+                    await db.begin()
+                    info = (await db.execute(status)).one()
+                    if pid is None:
+                        pid = info[0]
+                    assert info[0] == pid
+                    assert info[1:3] == ("dante_runtime", "dante_runtime")
+                    assert info[3].replace(" ", "") == "pg_catalog,dante,pg_temp"
+                    assert info[4] is None
+                    assert info[5:7] == ("dante_owner", True)
+                    assert [setting.replace(" ", "") for setting in info[7]] == [
+                        "search_path=pg_catalog,dante,pg_temp"
+                    ]
+                    assert info[8:] == (True, False)
+                    await db.execute(
+                        text("SELECT set_config('dante.test_scope',:value,true)"),
+                        {"value": str(foreign.ctx.self_person_ref)},
+                    )
+                    auth = await require_interactive(db, owner.ctx, 3600)
+                    assert auth.person == owner.ctx.self_person_ref
+                    assert auth.account == owner.ctx.principal.account_ref
+                    with pytest.raises(ProblemError, match="session"):
+                        await require_interactive(
+                            db,
+                            replace(owner.ctx, self_person_ref=foreign.ctx.self_person_ref),
+                            3600,
+                        )
+                    result = await db.scalar(seed, {"actor": auth.person, "source": source})
+                    assert (result is not None) == (owner is a)
+                    assert await db.scalar(seed, {"actor": auth.person, "source": uuid7()}) is None
+                    items = await library(db, auth.account, ChatQuery())
+                    assert [item.id for item in items.items] == [owner.chat]
+                    for client in (foreign.chat, uuid7()):
+                        assert not (await library(db, auth.account, ChatQuery(within=client))).items
+                        with pytest.raises(ProblemError, match="missing") as denied:
+                            await change(
+                                db,
+                                auth.account,
+                                ChatChange(id=client, action="read", turn=foreign.origin.turn),
+                            )
+                        assert denied.value.status == 404
+                    if rollback:
+                        await db.rollback()
+                    else:
+                        await db.commit()
+            # Client and request IDs are scoped. A foreign parent and an absent
+            # parent must not surface a difference from a database constraint.
+            async with runtime.session_factory.begin() as db:
+                for parent in (a.origin.turn, uuid7()):
+                    with pytest.raises(ProblemError, match="missing") as missing:
+                        await admit(
+                            db,
+                            b.ctx.principal,
+                            ChatSend(
+                                id=a.chat,
+                                request=a.origin.request,
+                                question="Agenda 2027-03-07",
+                                parent=parent,
+                            ),
+                            3600,
+                            identity=b.ctx,
+                        )
+                    assert missing.value.status == 404
+                accepted, job = await admit(
+                    db,
+                    b.ctx.principal,
+                    ChatSend(id=a.chat, request=a.origin.request, question="Agenda 2027-03-07"),
+                    3600,
+                    identity=b.ctx,
+                )
+                assert job is None
+                assert accepted.turn is not None
+                assert accepted.turn != a.origin.turn
+            for actor, expected in ((a, a.origin.turn), (b, accepted.turn)):
+                async with runtime.session_factory.begin() as db:
+                    page = await window(db, actor.ctx.principal.account_ref, ChatWindow(id=a.chat))
+                    assert page.head == expected
+    finally:
+        await runtime.dispose()

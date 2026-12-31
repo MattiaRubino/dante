@@ -2530,3 +2530,25 @@ def test_only_explicit_terminal_refusal_is_recognized_without_usage() -> None:
     ):
         with pytest.raises((ValueError, KeyError)):
             home.parse_response({**body, **change}, "qualified")
+
+
+@pytest.mark.parametrize("role", ["question", "answer"])
+def test_historical_credential_never_enters_model_context(role: str) -> None:
+    marker = uuid4().hex
+    source = {"question": "first", "answer": "reply"}
+    source[role] = f"X-API-Key: {marker}"
+    deadline = datetime.now(UTC) + timedelta(seconds=30)
+    query = ChatSend(id=uuid4(), request=uuid4(), question="Compare the alternatives")
+    plan = prepare(
+        query,
+        [
+            ChatTurnRow(turn_ref=uuid7(), status="completed", **source),
+            ChatTurnRow(turn_ref=uuid7(), status="completed", question="next", answer="visible"),
+        ],
+        uuid7(),
+        uuid7(),
+        deadline,
+    )
+    assert isinstance(plan, Plan)
+    assert [(pair.user, pair.assistant) for pair in plan.history] == [("next", "visible")]
+    assert marker not in plan.turn.text

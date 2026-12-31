@@ -574,6 +574,13 @@ def test_provider_accounting_and_restart(
                     ["completed"],
                     4500,
                 ),
+                (
+                    "Test",
+                    [ChatResponse(f"X-API-Key: {uuid4().hex}", "stop", usage)],
+                    "failed",
+                    ["completed"],
+                    4500,
+                ),
                 ("Test", [ConnectionError()], "unknown", ["unknown"], None),
                 (
                     "Test",
@@ -5996,3 +6003,93 @@ async def test_native_reads_survive_restart_with_resident_missing_and_no_externa
                 assert "00:00-24:00" in view.json()["turns"][-1]["answer"]
         async with s.factory.begin() as db:
             assert await db.scalar(select(func.count()).select_from(ChatAttemptRow)) == 0
+
+
+@pytest.mark.asyncio
+async def test_technical_material_is_rejected_before_chat_and_personal_storage(
+    migrated_database: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from types import SimpleNamespace
+
+    import httpx2
+    from fastapi import FastAPI
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.context.dependencies import require_mutating_dante_context
+    from dante.modules.chat import api, protected_intake
+    from dante.modules.chat.service import replay_committed
+    from dante.modules.memory import api as memory_api
+    from dante.modules.memory.health_store import Keys
+    from dante.platform.config.settings import Environment
+    from dante.platform.http.problem import install_problem_handlers
+
+    async with owner_scene(migrated_database, monkeypatch) as s:
+        app = FastAPI()
+        app.include_router(api.router)
+        app.include_router(memory_api.router)
+        install_problem_handlers(app)
+        app.dependency_overrides[require_mutating_dante_context] = lambda: s.ctx
+        app.state.auth_runtime = SimpleNamespace(service=SimpleNamespace(session_idle_seconds=3600))
+        app.state.settings = SimpleNamespace(env=Environment.LOCAL)
+        app.state.database_runtime = SimpleNamespace(session_factory=s.factory)
+        marker = uuid4().hex
+        value = f"WORKSPACE_API_KEY={marker}"
+        question = f"Di solito pranzo alle 13, ricorda anche {value}"
+        q = ChatSend(id=uuid4(), request=uuid4(), question=question)
+        quote = ChatSend(
+            id=s.chat,
+            head=s.origin.turn,
+            parent=s.origin.turn,
+            request=uuid4(),
+            question="Explain this",
+            quote=s.origin.turn,
+            excerpt=value,
+        )
+        channel = protected_intake.Channel(
+            s.ctx.principal.account_ref,
+            s.ctx.self_person_ref,
+            uuid7(),
+            None,
+            None,
+            Keys(secrets.token_bytes(32), secrets.token_bytes(32)),
+            (),
+        )
+        async with s.factory.begin() as db:
+            before = await library(db, s.ctx.principal.account_ref, ChatQuery())
+        transport = httpx2.ASGITransport(app=app)
+        async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            for endpoint, body in (
+                ("library", ChatQuery(query=value)),
+                (
+                    "change",
+                    ChatChange(
+                        id=s.chat, action="rename", title=value, revision=before.items[0].revision
+                    ),
+                ),
+                ("send", q),
+                ("send", quote),
+            ):
+                response = await client.post(
+                    "/api/v1/chat/" + endpoint, json=body.model_dump(mode="json")
+                )
+                assert response.status_code == 422
+                assert marker not in response.text
+                assert marker not in str(response.headers)
+                assert response.json()["code"] == "chat.invalid"
+            search = await client.post("/api/v1/memory/list", json={"search": value})
+            assert search.status_code == 422
+            assert marker not in search.text
+            accepted = await client.post("/api/v1/chat/library", json={"query": "basic training"})
+            assert accepted.status_code == 200
+        async with s.factory.begin() as db:
+            with pytest.raises(ProblemError, match="invalid"):
+                await replay_committed(db, s.ctx, q, 3600)
+            with pytest.raises(ProblemError, match="invalid"):
+                await admit(db, s.ctx.principal, q, 3600, identity=s.ctx, protected=channel)
+            after = await library(db, s.ctx.principal.account_ref, ChatQuery())
+            assert after == before
+            assert not (
+                await library(db, s.ctx.principal.account_ref, ChatQuery(query=marker))
+            ).items
+            assert (await db.scalars(select(Turn.turn_ref))).all() == [s.origin.turn]
+        assert marker not in caplog.text

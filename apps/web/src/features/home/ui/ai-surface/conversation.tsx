@@ -206,16 +206,18 @@ function Workspace({
   const lock = useRef(false);
   // A session change remounts this workspace. Deletion also retires its
   // generation even if the request has already reached the server.
-  const epoch = useRef(0);
   const observation = useRef<AbortController | null>(null);
-  useLayoutEffect(
-    () => () => {
-      epoch.current++;
+  // Collapsing the pane stops observation only. Retiring the session also
+  // stops the transport, without assuming that a submitted write was undone.
+  const commands = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    commands.current = new AbortController();
+    return () => {
+      commands.current?.abort();
       observation.current?.abort();
       remember(key);
-    },
-    [key, expired],
-  );
+    };
+  }, [key, expired]);
   useLayoutEffect(() => {
     if (collapsed) {
       observation.current?.abort();
@@ -286,16 +288,17 @@ function Workspace({
     const request = loc.request;
     if (!request || expired || collapsed) return;
     const controller = new AbortController();
-    const generation = epoch.current;
+    const generation = commands.current!.signal;
     const signal = AbortSignal.any([
       controller.signal,
+      generation,
       AbortSignal.timeout(6000),
     ]);
     void api
       .recover({ id, request }, signal)
       .catch(() => undefined)
       .then((found) => {
-        if (controller.signal.aborted || generation !== epoch.current) return;
+        if (controller.signal.aborted || generation.aborted) return;
         if (found) synchronize(found.sync, channel.current);
         else warn('network');
         go({ id, stored: true, branch: found?.branch });
@@ -351,7 +354,8 @@ function Workspace({
   const forget = useCallback(
     (removed: string) => {
       if (removed === id) {
-        epoch.current++;
+        commands.current?.abort();
+        commands.current = new AbortController();
         observation.current?.abort();
         observation.current = new AbortController();
         lock.current = false;
@@ -429,15 +433,15 @@ function Workspace({
   const read = useCallback(() => {
     if (!page || readTurn.current === page.head || document.hidden || !active)
       return;
-    const generation = epoch.current;
+    const generation = commands.current!.signal;
     readTurn.current = page.head;
     void api
-      .change({ id, action: 'read', turn: page.head })
+      .change({ id, action: 'read', turn: page.head }, generation)
       .then(() => {
-        if (generation === epoch.current) changed();
+        if (!generation.aborted) changed();
       })
       .catch(() => {
-        if (generation === epoch.current) readTurn.current = null;
+        if (!generation.aborted) readTurn.current = null;
       });
   }, [page, api, id, changed, active]);
   const focusOnOpen = useRef(false);
@@ -487,16 +491,19 @@ function Workspace({
     wait(true);
     toggle(false);
     warn('');
-    const generation = epoch.current;
+    const generation = commands.current!.signal;
     try {
-      await api.change({
-        id,
-        action,
-        turn: page.head,
-        revision: page.item.revision,
-        title: name ?? null,
-      });
-      if (generation !== epoch.current) return;
+      await api.change(
+        {
+          id,
+          action,
+          turn: page.head,
+          revision: page.item.revision,
+          title: name ?? null,
+        },
+        generation,
+      );
+      if (generation.aborted) return;
       if (action === 'delete') {
         channel.current?.postMessage({ deleted: id });
         forget(id);
@@ -505,12 +512,12 @@ function Workspace({
       changed();
       title.current?.focus({ preventScroll: true });
     } catch (e) {
-      if (generation !== epoch.current) return;
+      if (generation.aborted) return;
       warn(reason(e));
       refresh();
       title.current?.focus({ preventScroll: true });
     } finally {
-      if (generation === epoch.current) {
+      if (!generation.aborted) {
         lock.current = false;
         wait(false);
       }
@@ -551,8 +558,8 @@ function Workspace({
       old.excerpt === q.excerpt
     )
       Object.assign(q, old);
-    const generation = epoch.current;
-    const current = () => generation === epoch.current;
+    const generation = commands.current!.signal;
+    const current = () => !generation.aborted;
     const admitted = (sync: readonly string[], target?: string) => {
       if (!current()) return false;
       synchronize(sync, channel.current);
@@ -611,7 +618,7 @@ function Workspace({
       remember(key, id + '::' + q.request);
       setPending(q);
       submitted = true;
-      const receipt = await api.send(q);
+      const receipt = await api.send(q, generation);
       if (receipt.id !== id || !receipt.turn) throw new ChatFault('network');
       const sync = receipt.timeline_changed ? ['timeline', 'plan'] : [];
       if (receipt.memoryChanged) sync.push('memory');

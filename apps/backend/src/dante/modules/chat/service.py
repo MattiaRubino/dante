@@ -60,6 +60,7 @@ from dante.modules.memory.owner import (
     apply_chat as apply_memory,
 )
 from dante.modules.temporal.placement_read import HistoricalPlacementSession
+from dante.platform.credential_material import credential_material
 from dante.platform.database.mappings.application_context import (
     AccountApplicationContextRow as Owner,
 )
@@ -140,8 +141,7 @@ async def replay_committed(
     if isinstance(db, HistoricalPlacementSession):
         raise problem("unavailable", 503)
     await require_interactive(db, ctx, idle)
-    if protected_content.excluded(q.question) or protected_content.excluded(q.excerpt):
-        raise problem("protected_content", 422)
+    protected_content.require_chat_input(q.question, q.excerpt)
     account = ctx.principal.account_ref
     await protected_intake.serialize(db, account)
     chat = await owned(db, account, q.id)
@@ -307,8 +307,7 @@ async def admit(
     # D5 applies to every new input, including native replies which never
     # reach the model planner. Do not construct a title, load context or
     # reserve work from protected text. An unrelated local read remains valid.
-    if protected_content.excluded(q.question) or protected_content.excluded(q.excerpt):
-        raise problem("protected_content", 422)
+    protected_content.require_chat_input(q.question, q.excerpt)
     # Serialize same-owner admissions before deciding if this is a new turn.
     # Preserve the ledger's budget-before-row lock ordering.
     await protected_intake.serialize(db, account)
@@ -1942,6 +1941,7 @@ async def complete(factory: Factory, job: Job) -> None:
         elif (
             answer.text
             and answer.reason == "published"
+            and not credential_material(answer.text)
             and entries
             and entries[-1].outcome == "completed"
             and entries[-1].attempt_ref == answer.attempt

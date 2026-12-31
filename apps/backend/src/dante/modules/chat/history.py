@@ -187,6 +187,7 @@ def item(c: Conversation, status: str) -> ChatItem:
 async def library(db: AsyncSession, owner: UUID, q: ChatQuery) -> ChatLibrary:
     if isinstance(db, HistoricalPlacementSession):
         raise problem("unavailable", 503)
+    protected_content.require_noncredential(q.query)
     await db.flush()
     # Lateral limit de-duplicates matching threads. Inside a thread expose every match.
     rows = await db.execute(
@@ -815,6 +816,7 @@ async def window(
 
 
 async def change(db: AsyncSession, owner: UUID, m: ChatChange) -> ChatReceipt:
+    protected_content.require_noncredential(m.title)
     c = await owned(db, owner, m.id)
     if not c or c.deleted:
         raise problem("missing", 404)

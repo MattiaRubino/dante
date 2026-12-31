@@ -227,6 +227,7 @@ export function remote(
             : {}),
         },
       });
+      init?.signal?.throwIfAborted();
       if (response.status === 401 || response.status === 403) {
         onExpired();
         throw new ChatFault('session');
@@ -339,10 +340,17 @@ export function remote(
         ...(placements.length ? { placements } : {}),
       };
     },
-    change: async (q: ChatChange) =>
-      ChatReceipt.parse((await chatChange(q, {}, transport('change'))).data),
-    send: async (q: ChatSend) => {
-      const response = await chatSend(q, {}, transport('send'));
+    change: async (q: ChatChange, signal?: AbortSignal) =>
+      ChatReceipt.parse(
+        (await chatChange(q, { signal: signal ?? null }, transport('change')))
+          .data,
+      ),
+    send: async (q: ChatSend, signal?: AbortSignal) => {
+      const response = await chatSend(
+        q,
+        { signal: signal ?? null },
+        transport('send'),
+      );
       const receipt = ChatReceipt.parse(response.data);
       return {
         ...receipt,
