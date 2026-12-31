@@ -105,6 +105,7 @@ class Grant(Record):
     purpose: UUID
     expires: AwareDatetime
     mandate: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+    credential_ref: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     operations: frozenset[Verb]
     fields: frozenset[str]
     version: PositiveInt = 1

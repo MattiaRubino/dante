@@ -9,6 +9,7 @@ from time import monotonic
 from typing import Literal, Protocol
 from uuid import UUID, uuid7
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from dante.modules.intelligence.application.connector_boundary import Inventory, NotPermittedError
@@ -25,7 +26,9 @@ from dante.modules.watches import authority
 from dante.modules.watches.authority import Authority, Fence, WorkError
 from dante.platform.database.mappings.connector import ConnectorRecordRow as Row
 
-Kind = Literal["MIRROR", "EFFECT"]
+from .credentials import ManagedAdapter, Rotation, check_live, manager
+
+Kind = Literal["MIRROR", "EFFECT", "ACCESS"]
 
 
 class Policy(Authority, Protocol):
@@ -47,10 +50,9 @@ class Transaction:
         default_factory=list, repr=False, compare=False
     )
 
-    # Positive entries only. These rows remain locked until this transaction ends.
-    _locked: dict[tuple[Kind, UUID], Row] = field(
-        default_factory=dict, init=False, repr=False, compare=False
-    )
+    # Owner serialization protects negative connection lookups as well as row locks.
+    _loaded: set[UUID] = field(default_factory=set, repr=False, compare=False)
+    _locked: dict[tuple[Kind, UUID], Row] = field(default_factory=dict, repr=False, compare=False)
 
     def protect(self, check: Callable[[datetime], None]) -> None:
         """Local policy only. Re-evaluate after SQL waits, before releasing the owner."""
@@ -61,8 +63,31 @@ class Transaction:
             guard(at)
 
     async def get(self, kind: Kind, key: UUID) -> Row | None:
+        if kind != "EFFECT":
+            if key != self.connection:
+                raise WorkError("foreign_record")
+            if key not in self._loaded:
+                rows = await self.db.scalars(
+                    select(Row)
+                    .where(
+                        Row.account_ref == self.fence.owner.account,
+                        Row.self_person_ref == self.fence.owner.person,
+                        Row.kind.in_(("MIRROR", "ACCESS")),
+                        Row.entry_ref == key,
+                    )
+                    .with_for_update()
+                )
+                for item in rows:
+                    if item.connection_ref != key or item.history_ref != self.fence.history:
+                        raise WorkError("foreign_record")
+                    self._locked["ACCESS" if item.kind == "ACCESS" else "MIRROR", key] = item
+                self._loaded.add(key)
+            return self._locked.get((kind, key))
         if (kind, key) in self._locked:
-            return self._locked[kind, key]
+            cached = self._locked[kind, key]
+            if cached.connection_ref != self.connection:
+                raise WorkError("foreign_record")
+            return cached
         row = await self.db.get(Row, (*self.fence.owner.key, kind, key), with_for_update=True)
         if row and (row.connection_ref != self.connection or row.history_ref != self.fence.history):
             raise WorkError("foreign_record")
@@ -142,7 +167,7 @@ class Hub:
 
         return verify
 
-    async def ensure_open(self, tx: Transaction) -> None:
+    async def ensure_generation(self, tx: Transaction) -> None:
         """Check the persisted retirement barrier while holding the owner lock."""
         if tx.fence != self.fence or tx.connection != self.scope.link.connection:
             raise WorkError("foreign_record")
@@ -154,6 +179,33 @@ class Hub:
                 and (previous.link != self.scope.link or row.payload["retired"])
             ):
                 raise WorkError("retired_connection")
+
+    async def rotation(self, tx: Transaction) -> Rotation | None:
+        row = await tx.get("ACCESS", tx.connection)
+        if row is None:
+            return None
+        rotation = decode(row, Rotation)
+        claim = rotation.access.claim
+        if claim.generation < self.scope.link.generation:
+            return None
+        if not claim.matches(self.grant):
+            raise WorkError("stale_connection")
+        return rotation
+
+    async def ensure_open(self, tx: Transaction, verb: Verb) -> None:
+        await self.ensure_generation(tx)
+        rotation = await self.rotation(tx)
+        if rotation is None:
+            if self.grant.credential_ref is not None or isinstance(self.adapter, ManagedAdapter):
+                raise WorkError("access_required")
+            return
+        adapter = manager(self.adapter)
+
+        def live(at: datetime) -> None:
+            check_live(adapter, rotation.access, verb, at)
+
+        live(tx.at)
+        tx.protect(live)
 
     @asynccontextmanager
     async def transaction(self, verb: Verb | None) -> AsyncIterator[Transaction]:
@@ -167,7 +219,7 @@ class Hub:
                 self.resolve(verb, at)
             tx = Transaction(db, self.fence, at, self.scope.link.connection, sampled, root.ends_at)
             if verb:
-                await self.ensure_open(tx)
+                await self.ensure_open(tx, verb)
             try:
                 yield tx
                 await db.flush()
@@ -178,3 +230,4 @@ class Hub:
             finally:
                 tx._checks.clear()
                 tx._locked.clear()
+                tx._loaded.clear()

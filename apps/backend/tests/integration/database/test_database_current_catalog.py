@@ -295,6 +295,7 @@ def test_current_database_cross_representation_is_exact(migrated_database: Any) 
         "AI-WATCH-CALENDAR",
         "AI-SERVICE-INCIDENT",
         "AI-UNSENT-ATTEMPT",
+        "AI-CONNECTOR-ACCESS",
     ]
     assert current["standalone_entries"] == {
         "tables": 286,

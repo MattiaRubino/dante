@@ -125,3 +125,17 @@ async def source_mirror(hub: Hub, tx: Transaction) -> Mirror:
 
 async def save_mirror(tx: Transaction, m: Mirror) -> None:
     tx.save(await tx.get("MIRROR", tx.connection), "MIRROR", tx.connection, m)
+
+
+async def clear_connection(hub: Hub, tx: Transaction) -> None:
+    """Replace all derivative state by a barrier, preserving independent effects."""
+    await save_mirror(
+        tx,
+        Mirror(
+            scope=hub.scope,
+            grant=hub.grant.ref,
+            recipient=hub.grant.recipient,
+            purpose=hub.grant.purpose,
+            retired=True,
+        ),
+    )

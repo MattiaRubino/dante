@@ -8,7 +8,7 @@
     "name": "connector_record",
     "ownership_class": "dante_owned"
   },
-  "purpose": "Private bounded mirror recovery and separate per-command remote effect evidence. No credential, wire URL or native event authority.",
+  "purpose": "Private bounded mirror recovery, one separate access rotation per connection and independent per-command remote effect evidence. No credential, wire URL or native event authority.",
   "classification": {
     "persistence_role": "connector_record",
     "canonicality": "technical",
@@ -222,7 +222,7 @@
     "check_constraints": [
       {
         "name": "ck_connector_record_kind",
-        "expression_contract": "(kind = 'MIRROR' AND entry_ref = connection_ref) OR (kind = 'EFFECT' AND entry_ref <> connection_ref)",
+        "expression_contract": "(kind IN ('MIRROR','ACCESS') AND entry_ref = connection_ref) OR (kind = 'EFFECT' AND entry_ref <> connection_ref)",
         "reason": "Reject structurally invalid or impossible persisted state.",
         "enforced": true,
         "validated": true,
@@ -297,7 +297,7 @@
   },
   "state_history": {
     "material_state_behavior": null,
-    "current_binding": "Private bounded mirror recovery and separate per-command remote effect evidence. No credential, wire URL or native event authority.",
+    "current_binding": "Private bounded mirror recovery, one separate access rotation per connection and independent per-command remote effect evidence. No credential, wire URL or native event authority.",
     "chronology": "Preserve the first attempt independently of later observations and generation changes.",
     "immutability_policy": "Stable identity and ownership. Only named operational columns can change."
   },
@@ -337,7 +337,7 @@
   },
   "proof": {
     "obligations": [
-      "Private bounded mirror recovery and separate per-command remote effect evidence. No credential, wire URL or native event authority."
+      "Private bounded mirror recovery, one separate access rotation per connection and independent per-command remote effect evidence. No credential, wire URL or native event authority."
     ],
     "test_refs": [
       "apps/backend/tests/integration/database/test_current_catalog.py",

@@ -602,7 +602,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve proof of unsent Home attempts"):
+    with pytest.raises(RuntimeError, match="Preserve connector access decisions"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
@@ -638,6 +638,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20270107_247", "Preserve watch rotation and outstanding execution permits"),
         ("20270108_248", "Preserve private watch capacity commitments"),
         ("20270109_249", "Preserve operational incident state and pending delivery"),
+        ("20270110_250", "Preserve proof of unsent Home attempts"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(
@@ -2159,3 +2160,54 @@ def test_unsent_upgrade_never_infers_non_dispatch_from_a_zero_charge(
                         turn,
                     ),
                 )
+
+
+def test_connector_access_preserves_prior_evidence_and_reserves_one_key_per_connection(
+    provisioned_database: Any, alembic_config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    from uuid import uuid7
+
+    from tests.integration.database.watch_support import owner_scene
+
+    db = provisioned_database
+    command.upgrade(alembic_config, "20270110_250")
+    link, effect = uuid7(), uuid7()
+    insert = """INSERT INTO dante.connector_record
+        (account_ref,self_person_ref,history_ref,connection_ref,kind,entry_ref,
+         version_ref,recorded_at,changed_at,payload)
+        VALUES (%s,%s,%s,%s,%s,%s,uuidv7(),now(),now(),'{"format":1}'::jsonb)"""
+    select = """SELECT kind,entry_ref,version_ref,payload FROM dante.connector_record
+        WHERE connection_ref=%s ORDER BY kind"""
+
+    async def prior() -> tuple[tuple[UUID, ...], list[Any]]:
+        async with owner_scene(db, monkeypatch) as scene:
+            identity = (*scene.fence.owner.key, scene.fence.history, link)
+            with scene.admin() as conn:
+                conn.execute(insert, (*identity, "MIRROR", link))
+                conn.execute(insert, (*identity, "EFFECT", effect))
+                return identity, conn.execute(select, (link,)).fetchall()
+
+    identity, before = asyncio.run(prior())
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(
+        **db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    ) as conn:
+        assert len(before) == 2
+        assert conn.execute(select, (link,)).fetchall() == before
+        conn.execute(insert, (*identity, "ACCESS", link))
+        with pytest.raises(psycopg.errors.UniqueViolation), conn.transaction():
+            conn.execute(insert, (*identity, "ACCESS", link))
+        for kind, key in (
+            ("MIRROR", effect),
+            ("EFFECT", link),
+            ("ACCESS", effect),
+            ("OTHER", link),
+        ):
+            with (
+                pytest.raises(psycopg.errors.CheckViolation, match="ck_connector_record_kind"),
+                conn.transaction(),
+            ):
+                conn.execute(insert, (*identity, kind, key))
+        assert conn.execute(select, (link,)).fetchall()[1:] == before

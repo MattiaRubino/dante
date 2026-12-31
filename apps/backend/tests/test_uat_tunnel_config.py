@@ -355,6 +355,7 @@ def test_database_check_detects_drift_without_reading_user_data(drift: str, expe
         ("20270108_248", True),
         ("20270109_249", True),
         ("20270110_250", True),
+        ("20270111_251", True),
         ("head", False),
         ("", False),
         ("bad", False),

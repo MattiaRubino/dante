@@ -22,6 +22,7 @@ from dante.modules.integrations.availability import (
     observe_slot,
     slot_predicate,
 )
+from dante.modules.integrations.credentials import Outcome
 from dante.modules.integrations.delegation import inspect_ledger, install
 from dante.modules.integrations.effects import (
     compare_conflict,
@@ -3768,3 +3769,295 @@ async def test_release_deadline_cannot_promote_an_expired_attribution(
         assert [f.cause for f in facts] == [Cause.UNKNOWN]
     assert await inspect_effect(p.hub, key) == recorded
     assert len(p.sent) == 1
+
+
+class Managed(Offline):
+    """The adapter owns synthetic material. Only opaque requests cross this boundary."""
+
+    def __init__(self, scenario: Scenario) -> None:
+        super().__init__(scenario)
+        self.extend()
+        self.grant = self.grant.model_copy(update={"credential_ref": uuid7()})
+        self.hub = replace(self.hub, grant=self.grant)
+        self.started = asyncio.Event()
+        self.finish = asyncio.Event()
+        self.finish.set()
+        self.issued: list[UUID] = []
+        self.queries: list[UUID] = []
+        self.live: set[UUID] = set()
+        self.result: Outcome = "ready"
+        self.fail = False
+        self.wrong = False
+        self.disclose = True
+        self.denied: Verb | None = None
+
+    async def renew(self, request: Any) -> Any:
+        self.issued.append(request.ref)
+        self.started.set()
+        await self.finish.wait()
+        if self.fail:
+            raise TimeoutError("synthetic-private-diagnostic")
+        return self.receipt(request)
+
+    async def renewal_status(self, request: Any) -> Any:
+        self.queries.append(request.ref)
+        return self.receipt(request)
+
+    def receipt(self, request: Any) -> Any:
+        from dante.modules.integrations.credentials import Access
+
+        if self.result == "ready":
+            self.live.add(request.ref)
+        return Access(
+            claim=request.model_copy(update={"recipient": uuid7()}) if self.wrong else request,
+            state=self.result,
+            expires=self.s.at + 10 * MIN if self.result == "ready" else None,
+        )
+
+    def usable(self, access: Any, verb: Any, at: Any) -> bool:
+        return (
+            self.disclose
+            and self.denied != verb
+            and access.claim.ref in self.live
+            and verb in self.grant.operations
+            and at < access.expires
+        )
+
+
+async def test_renewal_serializes_replicas_and_reconciles_lost_reply_without_second_rotation(
+    scene: Scenario,
+) -> None:
+    from dante.modules.integrations.renewal import renew_access
+
+    p = Managed(scene)
+    with pytest.raises(WorkError, match="access_required"):
+        await read_busy(p.hub)
+    p.finish.clear()
+    task = asyncio.create_task(renew_access(p.hub, "busy"))
+    try:
+        await asyncio.wait_for(p.started.wait(), 5)
+        replica = replace(p.hub)
+        assert await asyncio.wait_for(renew_access(replica, "sync"), 5) == "pending"
+        assert not p.queries
+        assert len(p.issued) == 1
+        with pytest.raises(WorkError, match="access_pending"):
+            await synchronize(replica)
+        p.fail = True
+    finally:
+        p.finish.set()
+    assert await task == "pending"
+    p.fail = False
+    assert await renew_access(replica, "busy", reconcile=True) == "ready"
+    assert p.issued == p.queries
+    assert await renew_access(p.hub, "sync") == "ready"
+    assert len(p.issued) == 1
+    assert (await read_busy(p.hub)).intervals == (SLOT,)
+    await synchronize(replica)
+    assert await current(p.hub)
+    with p.s.admin() as db:
+        records = db.execute(
+            "SELECT kind, payload::text FROM dante.connector_record WHERE connection_ref=%s",
+            (p.hub.scope.link.connection,),
+        ).fetchall()
+        assert {k for k, _ in records} == {"ACCESS", "MIRROR"}
+        assert all("synthetic-private-diagnostic" not in body for _, body in records)
+    p.s.at += 10 * MIN
+    with pytest.raises(WorkError, match="access_expired"):
+        await read_busy(p.hub)
+    assert await renew_access(p.hub, "busy") == "ready"
+    assert len(set(p.issued)) == 2
+    assert (await read_busy(replica)).complete
+
+
+@pytest.mark.parametrize("event", ["retire", "replace", "revoke", "misbound", "timeout"])
+async def test_rotated_material_is_never_adopted_after_loss_of_its_basis(
+    scene: Scenario, event: str
+) -> None:
+    from dante.modules.integrations.renewal import renew_access
+
+    p = Managed(scene)
+    old = p.hub
+    p.finish.clear()
+    task = asyncio.create_task(renew_access(old, "sync"))
+    try:
+        await asyncio.wait_for(p.started.wait(), 5)
+        if event == "retire":
+            await retire(old)
+        elif event == "replace":
+            p.reconnect()
+            p.finish.set()
+            assert await renew_access(p.hub, "sync") == "ready"
+        elif event == "revoke":
+            p.revoke()
+        elif event == "timeout":
+            p.s.at += MIN
+        else:
+            p.wrong = True
+    finally:
+        p.finish.set()
+    with pytest.raises(
+        (WorkError, NotPermittedError),
+        match=r"retired_connection|withdrawn|renewal_mismatch|renewal_expired|stale_connection",
+    ):
+        await task
+    with pytest.raises((WorkError, NotPermittedError)):
+        await synchronize(old)
+    assert not p.requests
+    if event == "replace":
+        with pytest.raises(WorkError, match="stale_retirement"):
+            await retire(old)
+        p.fetch = lambda pos: Page(position=pos, checkpoint=uuid7())
+        await synchronize(p.hub)
+        assert len(p.requests) == 1
+
+
+@pytest.mark.parametrize("outcome", ["reconnect", "scope_changed", "revoked", "temporary"])
+async def test_renewal_distinguishes_terminal_and_temporary_failures(
+    scene: Scenario, outcome: Outcome
+) -> None:
+    from dante.modules.integrations.renewal import renew_access
+
+    p = Managed(scene)
+    assert await renew_access(p.hub, "sync") == "ready"
+    await synchronize(p.hub)
+    assert await current(p.hub)
+    p.s.at += 10 * MIN
+    p.result = outcome
+    assert await renew_access(p.hub, "busy") == outcome
+    with pytest.raises(WorkError):
+        await read_busy(p.hub)
+    p.result = "ready"
+    if outcome == "temporary":
+        assert await renew_access(p.hub, "sync") == "ready"
+    else:
+        with pytest.raises(WorkError, match="retired_connection"):
+            await renew_access(p.hub, "busy")
+        with p.s.admin() as db:
+            assert db.execute(
+                """SELECT payload->>'retired',payload->>'view' FROM dante.connector_record
+                    WHERE connection_ref=%s AND kind='MIRROR'""",
+                (p.hub.scope.link.connection,),
+            ).fetchone() == ("true", None)
+        assert len(p.issued) == 2
+        p.reconnect()
+        assert await renew_access(p.hub, "busy") == "ready"
+    assert (await read_busy(p.hub)).complete
+
+
+async def test_managed_access_guards_every_verb_and_preserves_effect_on_retirement(
+    scene: Scenario,
+) -> None:
+    from dante.modules.integrations.effects import cancel_pending, create
+    from dante.modules.integrations.renewal import renew_access
+
+    p = Managed(scene)
+    key = p.command.ref
+    p.allow_create = p.allow_cancel = True
+    assert await renew_access(p.hub, "busy") == "ready"
+    p.denied = "busy"
+    with pytest.raises(WorkError, match="access_unavailable"):
+        await read_busy(p.hub)
+    p.denied = "sync"
+    with pytest.raises(WorkError, match="access_unavailable"):
+        await synchronize(p.hub)
+    assert not p.requests
+    p.denied = "create"
+    with pytest.raises(WorkError, match="access_unavailable"):
+        await create(p.hub, p.creation)
+    with pytest.raises(WorkError, match="access_unavailable"):
+        await submit(p.hub, p.creation)
+    await synchronize(p.hub)
+    p.denied = "patch"
+    with pytest.raises(WorkError, match="access_unavailable"):
+        await dispatch(p.hub, p.command)
+    with pytest.raises(WorkError, match="access_unavailable"):
+        await submit(p.hub, p.command)
+    assert not p.sent
+    p.denied = None
+    await submit(p.hub, p.command)
+    p.denied = "status"
+    with pytest.raises(WorkError, match="access_unavailable"):
+        await poll(p.hub, key)
+    assert p.polls == 0
+    await stop(p.hub, key)
+    p.denied = "cancel"
+    with pytest.raises(WorkError, match="access_unavailable"):
+        await cancel_pending(p.hub, key)
+    assert not p.cancellations
+    old = await inspect_effect(p.hub, key)
+    assert old.stopped
+    p.disclose = False
+    await retire(p.hub)
+    await retire(p.hub)
+    with p.s.admin() as conn:
+        assert conn.execute(
+            """SELECT payload FROM dante.connector_record
+            WHERE kind='EFFECT' AND entry_ref=%s""",
+            (key,),
+        ).fetchone() == (old.model_dump(mode="json"),)
+    assert len(p.sent) == 1
+
+
+async def test_managed_access_scope_replacement_and_independent_connection(scene: Scenario) -> None:
+    from dante.modules.integrations.renewal import renew_access
+
+    a, b = Managed(scene), Managed(scene)
+    a.result = "pending"
+    assert await renew_access(a.hub, "busy") == "pending"
+    assert await renew_access(b.hub, "busy") == "ready"
+    with pytest.raises(WorkError, match="renewal_check_unavailable"):
+        await renew_access(a.hub, "sync", reconcile=True)
+    for _ in range(3):
+        assert await renew_access(replace(a.hub), "busy", reconcile=True) == "pending"
+    with pytest.raises(WorkError, match="renewal_check_unavailable"):
+        await renew_access(a.hub, "busy", reconcile=True)
+    assert a.queries == a.issued * 3
+    assert len(a.issued) == 1
+    scene.at += MIN
+    with pytest.raises(WorkError, match="renewal_expired"):
+        await renew_access(a.hub, "busy")
+    await retire(a.hub)
+    assert (await read_busy(b.hub)).complete
+    original = b.grant
+    for changes in (
+        {"credential_ref": None},
+        {"credential_ref": uuid7()},
+        {"expires": original.expires - MIN},
+        {"operations": frozenset({"busy"})},
+    ):
+        b.grant = original.model_copy(update=changes)
+        altered = replace(b.hub, grant=b.grant)
+        with pytest.raises(WorkError, match="stale_connection"):
+            await read_busy(altered)
+        with pytest.raises(WorkError, match="stale_connection"):
+            await renew_access(altered, "busy")
+    b.grant = original
+    assert (await read_busy(b.hub)).complete
+    assert len(b.issued) == 1
+
+
+async def test_managed_access_expires_during_commit_or_before_contact(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.integrations.renewal import renew_access
+
+    a, b = Managed(scene), Managed(scene)
+    transaction = Hub.transaction
+
+    @asynccontextmanager
+    async def delay(hub: Hub, operation: Verb | None) -> AsyncIterator[Transaction]:
+        async with transaction(hub, operation) as tx:
+            yield tx
+            if (hub is a.hub and not a.issued) or (hub is b.hub and b.issued):
+                scene.at += MIN
+
+    monkeypatch.setattr(Hub, "transaction", delay)
+    for p in (a, b):
+        with pytest.raises(WorkError, match="renewal_expired"):
+            await renew_access(p.hub, "busy")
+    assert not a.issued
+    assert len(b.issued) == 1
+    with pytest.raises(WorkError, match="access_pending"):
+        await read_busy(b.hub)
+    with pytest.raises(WorkError, match="access_required"):
+        await read_busy(a.hub)

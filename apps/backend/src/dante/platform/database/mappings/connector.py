@@ -31,7 +31,7 @@ class ConnectorRecordRow(Base):
             *["account_ref", "self_person_ref", "version_ref"], name="uq_connector_record_revision"
         ),
         CheckConstraint(
-            "(kind = 'MIRROR' AND entry_ref = connection_ref) OR (kind = 'EFFECT' AND entry_ref <> connection_ref)",
+            "(kind IN ('MIRROR','ACCESS') AND entry_ref = connection_ref) OR (kind = 'EFFECT' AND entry_ref <> connection_ref)",
             name="kind",
         ),
         CheckConstraint("changed_at >= recorded_at", name="time"),

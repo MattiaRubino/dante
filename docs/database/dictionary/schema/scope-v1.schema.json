@@ -249,7 +249,8 @@
               "AI-WATCH-ROTATION",
               "AI-WATCH-CALENDAR",
               "AI-SERVICE-INCIDENT",
-              "AI-UNSENT-ATTEMPT"
+              "AI-UNSENT-ATTEMPT",
+              "AI-CONNECTOR-ACCESS"
             ]
           }
         },
@@ -610,7 +611,8 @@
                   "AI-WATCH-ROTATION",
                   "AI-WATCH-CALENDAR",
                   "AI-SERVICE-INCIDENT",
-                  "AI-UNSENT-ATTEMPT"
+                  "AI-UNSENT-ATTEMPT",
+                  "AI-CONNECTOR-ACCESS"
                 ]
               }
             }

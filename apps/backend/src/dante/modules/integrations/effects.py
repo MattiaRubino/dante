@@ -824,6 +824,8 @@ async def _dispatch(hub: Hub, command: Command, *, recover: bool) -> Effect:
     async with hub.transaction("status" if recover else "patch") as tx:
         if prior := await _previous(hub, tx, command, recover):
             return prior
+        if recover:
+            await hub.ensure_open(tx, "patch")
         p = _private_patch(hub, tx)
         verification = VerificationBasis.capture(tx, hub)
         admission = _approval(hub, command)
@@ -903,6 +905,8 @@ async def _create(hub: Hub, command: Creation, *, recover: bool) -> Effect:
     async with hub.transaction("status" if recover else "create") as tx:
         if prior := await _previous(hub, tx, command, recover):
             return prior
+        if recover:
+            await hub.ensure_open(tx, "create")
         adapter = hub.adapter
         if not isinstance(adapter, CreationAdapter):
             raise MissingCapabilityError("no_create")
@@ -1076,7 +1080,9 @@ async def return_basis(
             raise WorkError("reread_required")
         for source in sources:
             if source is not hub:
-                await source.ensure_open(replace(tx, connection=source.scope.link.connection))
+                await source.ensure_open(
+                    replace(tx, connection=source.scope.link.connection), "busy"
+                )
 
         def protect(at: datetime) -> None:
             if at >= deadline:

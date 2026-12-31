@@ -218,7 +218,7 @@ async def _cut(
     first, *others = hubs
     async with first.transaction("busy") as tx:
         for hub in others:
-            await hub.ensure_open(replace(tx, connection=hub.scope.link.connection))
+            await hub.ensure_open(replace(tx, connection=hub.scope.link.connection), "busy")
         # Sample the authority again after all potentially blocking reads.
         at = await authority.now(tx.db)
 

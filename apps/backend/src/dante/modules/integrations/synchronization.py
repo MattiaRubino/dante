@@ -24,9 +24,10 @@ from dante.modules.intelligence.contracts.connector import (
 from dante.modules.intelligence.ports.connector import PermanentFormatError
 from dante.modules.watches.authority import WorkError
 
+from .credentials import Access, Rotation
 from .effects import correlated
 from .journal import Hub, Transaction, decode
-from .mirror import Load, Mirror, View, save_mirror, source_mirror
+from .mirror import Load, Mirror, View, clear_connection, save_mirror, source_mirror
 
 
 class Fact(Record):
@@ -45,28 +46,45 @@ class Retirement(Record):
 
 async def retire(hub: Hub) -> Retirement:
     async with hub.transaction(None) as tx:
+        slot = await tx.get("ACCESS", tx.connection)
+        live_generation = False
+        if slot:
+            rotation = decode(slot, Rotation)
+            claim = rotation.access.claim
+            if claim.generation >= hub.scope.link.generation:
+                if not claim.matches(hub.grant):
+                    raise WorkError("stale_retirement")
+                live_generation = True
+                if rotation.access.state != "revoked":
+                    tx.save(
+                        slot,
+                        "ACCESS",
+                        tx.connection,
+                        Rotation(
+                            access=Access(claim=claim, state="revoked"), checks=rotation.checks
+                        ),
+                    )
         row = await tx.get("MIRROR", tx.connection)
         if row:
             current = decode(row, Mirror)
-            if (current.scope, current.grant, current.recipient, current.purpose) != (
+            superseded = (
+                live_generation and current.scope.link.generation < hub.scope.link.generation
+            )
+            if not superseded and (
+                current.scope,
+                current.grant,
+                current.recipient,
+                current.purpose,
+            ) != (
                 hub.scope,
                 hub.grant.ref,
                 hub.grant.recipient,
                 hub.grant.purpose,
             ):
                 raise WorkError("stale_retirement")
-            if current.retired:
+            if current.retired and not superseded:
                 return Retirement(generation=hub.scope.link.generation)
-        await save_mirror(
-            tx,
-            Mirror(
-                scope=hub.scope,
-                grant=hub.grant.ref,
-                recipient=hub.grant.recipient,
-                purpose=hub.grant.purpose,
-                retired=True,
-            ),
-        )
+        await clear_connection(hub, tx)
     return Retirement(generation=hub.scope.link.generation)
 
 
