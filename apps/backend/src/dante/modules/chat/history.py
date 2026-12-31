@@ -184,52 +184,82 @@ def item(c: Conversation, status: str) -> ChatItem:
     )
 
 
-# Walk the owner's library index in order. Resolve the head before counting
-# the page so an unfinished or missing head never consumes a visible slot.
-_LIBRARY_PAGE = text(
-    """
+# Resolve an authorized head before counting a position in the page. Keep
+# point reads distinct even when PostgreSQL selects a generic prepared plan.
+_HEADERS = """
     SELECT c.client_ref AS id, c.title, c.revision, c.pinned, COALESCE(c.isolated,false) AS isolated,
            c.archived, c.updated_at AS updated, (h.status='running') AS pending,
            (h.status='completed' AND c.read_ref IS DISTINCT FROM h.turn_ref) AS unread
-    FROM dante.chat_conversation c
+"""
+_HEAD_LOOKUP = """
     JOIN LATERAL (
         SELECT t.status, t.turn_ref FROM dante.chat_turn t
         WHERE t.chat_ref=c.chat_ref AND t.turn_ref=c.head_ref
         LIMIT 1
     ) h ON true
-    WHERE c.account_ref=:owner AND NOT c.deleted AND c.archived=:archived
-      AND c.head_ref IS NOT NULL AND (CAST(:within AS uuid) IS NULL OR c.client_ref=:within)
-    ORDER BY c.pinned DESC, c.updated_at DESC, c.chat_ref
-    LIMIT 31 OFFSET :skip
 """
-)
+_HEAD = " FROM dante.chat_conversation c " + _HEAD_LOOKUP
+_VISIBLE = """
+    WHERE c.account_ref=:owner AND NOT c.deleted AND c.head_ref IS NOT NULL
+"""
+_ORDER = " ORDER BY c.pinned DESC, c.updated_at DESC, c.chat_ref"
+_LIST = _HEADERS + _HEAD + _VISIBLE + " AND c.archived=:archived"
+_LIBRARY_PAGE = text(_LIST + _ORDER + " LIMIT 31 OFFSET :skip")
+_THREAD_PAGE = text(_LIST + " AND c.client_ref=:within OFFSET :skip")
 
-# Search all authorized threads including archived ones. Match titles only
-# across threads. Within a thread apply the offset directly to its turn index.
-_LIBRARY_SEARCH = text(
-    """
-    WITH authorized AS MATERIALIZED (
-        SELECT chat_ref,client_ref,title,revision,pinned,isolated,archived,updated_at,head_ref,read_ref
-        FROM dante.chat_conversation
-        WHERE account_ref=:owner AND NOT deleted AND head_ref IS NOT NULL
-          AND (CAST(:within AS uuid) IS NULL OR client_ref=:within)
-    )
-    SELECT c.client_ref AS id, c.title, c.revision, c.pinned, COALESCE(c.isolated,false) AS isolated,
-           c.archived, c.updated_at AS updated, (h.status='running') AS pending,
-           (h.status='completed' AND c.read_ref IS DISTINCT FROM h.turn_ref) AS unread,
-           m.turn_ref AS match, substring(m.body FROM greatest(1,m.pos-35) FOR 140) AS excerpt
-    FROM authorized c JOIN dante.chat_turn h ON h.chat_ref=c.chat_ref AND h.turn_ref=c.head_ref
-    LEFT JOIN LATERAL (
+_MATCH = """
+    ,m.turn_ref AS match, substring(m.body FROM greatest(1,m.pos-35) FOR 140) AS excerpt
+"""
+_CONTENT = """
         SELECT t.turn_ref, v.body, strpos(lower(v.body),lower(:needle)) AS pos
         FROM dante.chat_turn t
         CROSS JOIN LATERAL (SELECT t.question || ' ' || coalesce(t.answer,'') AS body) v
         WHERE t.chat_ref=c.chat_ref AND t.status<>'deleted' AND strpos(lower(v.body),lower(:needle))>0
-        ORDER BY t.turn_ref DESC LIMIT :matches OFFSET :turn_skip
-    ) m ON true
-    WHERE (CAST(:within AS uuid) IS NULL AND strpos(lower(c.title),lower(:needle))>0)
-       OR m.turn_ref IS NOT NULL
-    ORDER BY c.pinned DESC,c.updated_at DESC,c.chat_ref,m.turn_ref DESC LIMIT 31 OFFSET :skip
+        ORDER BY t.turn_ref DESC
 """
+_THREAD_SEARCH = text(
+    _HEADERS
+    + _MATCH
+    + _HEAD
+    + " JOIN LATERAL ("
+    + _CONTENT
+    + " LIMIT 31 OFFSET :skip) m ON true"
+    + _VISIBLE
+    + " AND c.client_ref=:within ORDER BY m.turn_ref DESC"
+)
+
+# Both archive states have the same ordering within the owner's index.
+# Merge the two ordered streams. Keep the newest matching turn of each
+# conversation (even for a matching title), and offset only after merging.
+_SEARCH_HITS = (
+    _HEADERS
+    + ", c.chat_ref"
+    + _MATCH
+    + _HEAD
+    + " LEFT JOIN LATERAL ("
+    + _CONTENT
+    + " LIMIT 1) m ON true"
+    + _VISIBLE
+    + " AND (m.turn_ref IS NOT NULL OR strpos(lower(c.title),lower(:needle))>0)"
+)
+# Include all peers at the boundary before ordering ties by chat_ref.
+_PREFIX = " ORDER BY c.pinned DESC,c.updated_at DESC FETCH FIRST :prefix ROWS WITH TIES"
+_ACTIVE = _SEARCH_HITS + " AND NOT c.archived" + _PREFIX
+_ARCHIVED = _SEARCH_HITS + " AND c.archived" + _PREFIX
+_LIBRARY_SEARCH = text(
+    "".join(
+        (
+            """SELECT id, title, revision, pinned, isolated, archived,
+                  updated, pending, unread, match, excerpt
+           FROM ((""",
+            _ACTIVE,
+            ") UNION ALL (",
+            _ARCHIVED,
+            """)) hits
+           ORDER BY pinned DESC, updated DESC, chat_ref
+           LIMIT 31 OFFSET :skip""",
+        )
+    )
 )
 
 
@@ -238,17 +268,19 @@ async def library(db: AsyncSession, owner: UUID, q: ChatQuery) -> ChatLibrary:
         raise problem("unavailable", 503)
     protected_content.require_noncredential(q.query)
     await db.flush()
-    within_search = bool(q.query) and q.within is not None
+    if q.query:
+        statement = _THREAD_SEARCH if q.within is not None else _LIBRARY_SEARCH
+    else:
+        statement = _THREAD_PAGE if q.within is not None else _LIBRARY_PAGE
     rows = await db.execute(
-        _LIBRARY_SEARCH if q.query else _LIBRARY_PAGE,
+        statement,
         {
             "owner": owner,
             "within": q.within,
             "needle": q.query,
             "archived": q.archived,
-            "skip": 0 if within_search else q.offset,
-            "matches": 31 if within_search else 1,
-            "turn_skip": q.offset if within_search else 0,
+            "skip": q.offset,
+            "prefix": q.offset + 31,
         },
     )
     hits = [ChatItem.model_validate(dict(r)) for r in rows.mappings()]

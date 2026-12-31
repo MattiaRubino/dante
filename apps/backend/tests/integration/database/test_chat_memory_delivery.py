@@ -76,6 +76,16 @@ async def test_private_surfaces_reauthorize_after_logout_and_owner_change(
         first.cookies.set(SESSION_COOKIE_NAME, previous)
         await read_all(first, 401, None)
         await read_all(second, 200, scene.chat)
+        basis = await profile(second)
+        change = MemoryChange(
+            request=uuid7(), expected=basis.revision, zone=basis.zone, action="SUMMARIES_ON"
+        ).model_dump(mode="json", exclude_unset=True)
+        applied = await second.post("memory/change", json=change)
+        assert applied.status_code == 200
+        receipt = await second.post("memory/change/receipt", json=change)
+        assert receipt.status_code == 200
+        assert applied.json()["replay"] is False
+        assert receipt.json() == {**applied.json(), "replay": True}
 
         async with owner_scene(scene.db, monkeypatch) as other, clients(other) as (new, _):
             assert other.chat != scene.chat
@@ -86,11 +96,50 @@ async def test_private_surfaces_reauthorize_after_logout_and_owner_change(
             assert bootstrap.status_code == 200
             first.headers[CSRF_HEADER_NAME] = bootstrap.json()["csrf_token"]
             await read_all(first, 200, other.chat)
-            foreign = await first.post("chat/library", json={"within": str(scene.chat)})
-            unknown = await first.post("chat/library", json={"within": str(uuid7())})
-            assert foreign.status_code == unknown.status_code == 200
-            assert foreign.json() == unknown.json() == {"items": [], "more": False}
-            assert foreign.headers["cache-control"] == "no-store"
+            before = await profile(first)
+            errors = []
+            for request in (change["request"], str(uuid7())):
+                denied = await first.post(
+                    "memory/change/receipt", json={**change, "request": request}
+                )
+                assert denied.status_code == 409
+                assert denied.headers["cache-control"] == "no-store"
+                failure = denied.json()
+                assert failure.pop("request_id") == denied.headers["x-request-id"]
+                assert failure["code"] == "memory.conflict"
+                errors.append(failure)
+            assert errors[0] == errors[1]
+            assert await profile(first) == before
+            assert (
+                await second.post("memory/change/receipt", json=change)
+            ).json() == receipt.json()
+            original = (await second.post("chat/library", json={})).json()
+            missing = uuid7()
+            for query in ("", "Agenda"):
+                for key in (scene.chat, missing):
+                    reply = await first.post(
+                        "chat/library", json={"within": str(key), "query": query}
+                    )
+                    assert reply.status_code == 200
+                    assert reply.json() == {"items": [], "more": False}
+                    assert reply.headers["cache-control"] == "no-store"
+            for path, fields in (
+                ("window", {"branch": str(scene.origin.turn)}),
+                ("outcome", {"request": str(scene.origin.request), "include_current": True}),
+                ("change", {"turn": str(scene.origin.turn), "action": "read"}),
+            ):
+                failures = []
+                for key in (scene.chat, missing):
+                    reply = await first.post("chat/" + path, json={"id": str(key), **fields})
+                    assert reply.status_code == 404
+                    assert reply.headers["cache-control"] == "no-store"
+                    body = reply.json()
+                    assert body.pop("request_id") == reply.headers["x-request-id"]
+                    assert body["code"] == "chat.missing"
+                    failures.append(body)
+                assert failures[0] == failures[1]
+            # The rejected acknowledgement cannot mark the first owner's chat as read.
+            assert (await second.post("chat/library", json={})).json() == original
 
 
 @pytest.mark.parametrize("language", ["it", "en"])

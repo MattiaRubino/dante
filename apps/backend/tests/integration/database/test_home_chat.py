@@ -434,6 +434,137 @@ async def test_chat_library_limits_head_lookups_to_the_requested_page(
         await runtime.dispose()
 
 
+@pytest.mark.asyncio
+async def test_chat_library_reused_plan_bounds_cross_owner_and_common_search(
+    migrated_database: Any,
+) -> None:
+    from psycopg import sql
+    from sqlalchemy import event
+    from sqlalchemy.engine.default import DefaultDialect
+    from sqlalchemy.sql.elements import TextClause
+
+    database = migrated_database
+    owner = uuid7()
+    recent, archive, foreign, matches = _seed_chat_library(database, owner)
+    with psycopg.connect(
+        **database.connection_kwargs(database.cluster.admin_user, database.cluster.admin_password)
+    ) as fixture:
+        ordered = [
+            r[0]
+            for r in fixture.execute(
+                """SELECT client_ref FROM dante.chat_conversation
+            WHERE account_ref=%s AND NOT deleted AND head_ref IS NOT NULL
+            ORDER BY pinned DESC, updated_at DESC, chat_ref""",
+                (owner,),
+            )
+        ]
+    runtime = create_database_runtime(database.runtime_settings())
+    try:
+        async with runtime.session_factory.begin() as db:
+            connection = await db.connection()
+            await connection.exec_driver_sql("SET LOCAL plan_cache_mode = force_generic_plan")
+
+            async def measure(
+                query: ChatQuery, expected: list[UUID], more: bool
+            ) -> tuple[int, int, int]:
+                calls: list[tuple[TextClause, dict[str, Any]]] = []
+
+                def record(
+                    _c: Any, statement: TextClause, _many: Any, params: dict[str, Any], _opts: Any
+                ) -> None:
+                    calls.append((statement, params))
+
+                event.listen(connection.sync_connection, "before_execute", record)
+                try:
+                    page = await library(db, owner, query)
+                finally:
+                    event.remove(connection.sync_connection, "before_execute", record)
+                assert [v.id for v in page.items] == expected
+                assert page.more == more
+                ((statement, params),) = calls
+                # Replay the application's bound query on this same connection, forcing a
+                # generic plan independently of automatic statement preparation thresholds.
+                compiled = statement.compile(dialect=DefaultDialect(paramstyle="numeric_dollar"))
+                assert compiled.positiontup
+                args = sql.SQL(",").join(sql.Literal(params[k]) for k in compiled.positiontup)
+                await connection.exec_driver_sql("PREPARE measure_library AS " + str(compiled))
+                try:
+                    explain = sql.SQL(
+                        "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) EXECUTE measure_library({})"
+                    ).format(args)
+                    result = (await connection.exec_driver_sql(explain.as_string())).scalar_one()[0]
+                finally:
+                    await connection.exec_driver_sql("DEALLOCATE measure_library")
+                nodes = [result["Plan"]]
+                counts = {"chat_conversation": 0, "chat_turn": 0}
+                while nodes:
+                    node = nodes.pop()
+                    name = node.get("Relation Name")
+                    if name in counts:
+                        counts[name] += (
+                            node["Actual Rows"] + node.get("Rows Removed by Filter", 0)
+                        ) * node["Actual Loops"]
+                    nodes.extend(node.get("Plans", []))
+                blocks = result["Plan"]["Shared Hit Blocks"] + result["Plan"]["Shared Read Blocks"]
+                print("Search work", counts, blocks, result["Execution Time"])  # noqa: T201
+                return counts["chat_conversation"], counts["chat_turn"], blocks
+
+            missing = uuid7()
+            denied = []
+            for needle in ("", "marker"):
+                denied.extend(
+                    [
+                        await measure(ChatQuery(within=key, query=needle), [], False)
+                        for key in (foreign, missing)
+                    ]
+                )
+                await measure(ChatQuery(within=recent[4], query=needle), [recent[4]], False)
+            first = await measure(ChatQuery(query="MARker"), ordered[:30], True)
+            second = await measure(ChatQuery(query="marker", offset=30), ordered[30:60], True)
+            for needle in ("thread", "marker"):
+                for skip in (0, 30, len(ordered) - 7, len(ordered)):
+                    page = await library(db, owner, ChatQuery(query=needle, offset=skip))
+                    assert [item.id for item in page.items] == ordered[skip : skip + 30]
+                    assert page.more == (skip + 30 < len(ordered))
+            (hit,) = (await library(db, owner, ChatQuery(query="multiple hits"))).items
+            assert hit.id == archive[0]
+            assert hit.match == matches[0]
+            for chats, turns, blocks in denied:
+                assert chats == turns == 0
+                assert blocks < 16
+            for skip, (chats, turns, _) in ((0, first), (30, second)):
+                assert 31 <= chats <= 4 * (31 + skip)
+                assert 31 <= turns <= 6 * (31 + skip)
+
+            # A single timestamp may span multiple pages and both archive states.
+            # Force ties across both boundaries, independently of physical row order.
+            with psycopg.connect(
+                **database.connection_kwargs(
+                    database.cluster.admin_user, database.cluster.admin_password
+                )
+            ) as fixture:
+                fixture.execute(
+                    """UPDATE dante.chat_conversation SET updated_at=now(),pinned=true,title='Peer group'
+                                   WHERE account_ref=%s AND client_ref=ANY(%s)""",
+                    (owner, recent[:75] + archive[:75]),
+                )
+                peers = [
+                    row[0]
+                    for row in fixture.execute(
+                        """SELECT client_ref FROM dante.chat_conversation
+                         WHERE account_ref=%s AND title='Peer group' ORDER BY chat_ref""",
+                        (owner,),
+                    )
+                ]
+            assert len(peers) == 150
+            for skip in (0, 30, 60, 90, 120, 150):
+                tied = await library(db, owner, ChatQuery(query="Peer group", offset=skip))
+                assert [v.id for v in tied.items] == peers[skip : skip + 30]
+                assert tied.more == (skip + 30 < len(peers))
+    finally:
+        await runtime.dispose()
+
+
 def test_history_pressure(migrated_database: Any) -> None:
     """C20. Bound first render data independently of deep history; check old anchors."""
     from time import perf_counter
