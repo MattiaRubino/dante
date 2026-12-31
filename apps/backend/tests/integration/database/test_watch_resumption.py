@@ -885,6 +885,17 @@ async def test_reopening_needs_every_stage_for_this_account_and_pool_at_each_bou
         host.head = wrong
         with pytest.raises(WorkError, match="opening_incomplete"):
             await host.restart()
+    # A second live generation cannot supply a competing exclusive claim.
+    other = approved_opening(s, host.boundary, uuid7(), base.segment).lanes[0][0]
+    competing = replace(release.target, generation=release.target.generation + 1)
+    peer = replace(
+        other,
+        target=competing,
+        decisions=tuple(replace(d, target=competing) for d in other.decisions),
+    )
+    host.head = replace(base, opening=Opening(((release, ()), (peer, ())), True))
+    with pytest.raises(WorkError, match="opening_incomplete"):
+        await host.restart()
     host.head = base
     worker = (await host.restart()).worker
     async with s.factory.begin() as db:

@@ -114,11 +114,18 @@ class Failure:
         else:
             # Work leases and receipts remain mandatory even with intact history.
             return opening
+        # Removing only one competing claim would make its peer appear
+        # exclusive again without a new attestation from the host.
+        closed = (
+            {target.scope for target in affected} if affected and ceiling is Phase.CLOSED else set()
+        )
         return Opening(
             tuple(
                 (
                     replace(release, decisions=release.decisions[:ceiling])
-                    if affected is None or release.target in affected
+                    if affected is None
+                    or release.target in affected
+                    or release.target.scope in closed
                     else release,
                     edges,
                 )

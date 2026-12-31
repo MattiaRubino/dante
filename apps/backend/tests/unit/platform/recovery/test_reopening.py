@@ -158,3 +158,111 @@ def test_failure_classification_bounds_uncertainty_and_only_restricts_current_re
         replace(signal, last_healthy=AT)
     with pytest.raises(ValueError, match="invalid_impact_interval"):
         replace(signal, first_anomaly=END)
+
+
+def test_common_opening_satisfies_every_dependency_after_reducing_all_phases() -> None:
+    a, b, limit = chain(), chain(), chain()
+    for before in tuple(Phase)[1:]:
+        for required in tuple(Phase)[1:]:
+            edge = Dependency(a.target, required, before)
+            for phase in Phase:
+                cut = replace(limit, decisions=limit.decisions[:phase])
+                lanes = ((a, ()), (b, (edge,)), (cut, ()))
+                # Independent oracle: enumerate candidate common phases, highest first.
+                best = next(
+                    p for p in reversed(Phase) if p <= phase and (p < before or p >= required)
+                )
+                for ordering in (lanes, lanes[::-1]):
+                    shared = Opening(ordering, False)
+                    for release, _ in lanes:
+                        for requested in tuple(Phase)[1:]:
+                            assert shared.permits(
+                                release.target, release.authority, AT, requested
+                            ) is (requested <= best)
+                    split = Opening(ordering, True)
+                    assert split.permits(b.target, b.authority, AT, Phase.OPERATIONAL)
+
+
+def test_common_floor_propagates_through_multiple_thresholds() -> None:
+    first, second, third = chain(), chain(), chain()
+    read = Dependency(first.target, Phase.NATIVE, Phase.READABLE)
+    work = Dependency(second.target, Phase.OPERATIONAL, Phase.NATIVE)
+    last = replace(chain(), decisions=())
+    # A fourth independent capability can only reconcile. This removes
+    # native authority, which also removes the right to read.
+    fourth = chain()
+    cap = replace(fourth, decisions=fourth.decisions[: Phase.RECONCILING])
+    lanes = ((first, ()), (second, (read,)), (third, (work,)), (cap, ()))
+    for ordering in (lanes, lanes[::-1]):
+        shared = Opening(ordering, False)
+        assert shared.permits(third.target, third.authority, AT, Phase.PROTECTED)
+        assert not shared.permits(third.target, third.authority, AT, Phase.READABLE)
+        stopped = Opening((*ordering, (last, ())), False)
+        assert not stopped.permits(first.target, first.authority, AT, Phase.ISOLATED)
+
+
+def test_competing_live_grants_close_only_the_conflicting_scope_and_its_dependents() -> None:
+    base, dependent, separate = chain(), chain(), chain()
+    scope = base.target
+    for target in (
+        replace(scope, history=uuid7()),
+        replace(scope, generation=scope.generation + 1),
+        replace(scope, epoch=scope.epoch + 1),
+        replace(scope, revision=scope.revision + 1),
+        replace(scope, pool=uuid7(), generation=scope.generation + 1),
+    ):
+        other = chain()
+        later = AT + timedelta(seconds=2)
+        peer = replace(
+            other,
+            target=target,
+            decisions=tuple(replace(d, target=target, observed=later) for d in other.decisions),
+        )
+        need = Dependency(base.target, Phase.ISOLATED, Phase.READABLE)
+        lanes = ((base, ()), (peer, ()), (dependent, (need,)), (separate, ()))
+        for ordering in (lanes, lanes[::-1]):
+            split = Opening(ordering, True)
+            assert split.permits(scope, base.authority, AT, Phase.OPERATIONAL)
+            for grant in (base, peer):
+                assert not split.permits(grant.target, grant.authority, later, Phase.ISOLATED)
+            assert not split.permits(dependent.target, dependent.authority, later, Phase.READABLE)
+            assert split.permits(separate.target, separate.authority, later, Phase.OPERATIONAL)
+            assert not replace(split, separation_proven=False).permits(
+                separate.target, separate.authority, later, Phase.ISOLATED
+            )
+        outage = Failure(
+            signal=uuid7(),
+            source=uuid7(),
+            detected=later,
+            first_anomaly=later,
+            last_healthy=AT,
+            onset_known=True,
+            affected=frozenset({target}),
+            trusted=True,
+            exclusive=False,
+            continuous=True,
+            restored=False,
+            dependency=False,
+            possible_output=False,
+        )
+        restricted = outage.contain(Opening(lanes, True))
+        assert not restricted.permits(scope, base.authority, later, Phase.ISOLATED)
+
+
+def test_separate_pools_on_one_generation_keep_their_own_revisions() -> None:
+    base = chain()
+    for other in (
+        replace(base.target, capability=uuid7(), history=uuid7()),
+        replace(base.target, account=uuid7(), history=uuid7()),
+        replace(base.target, person=uuid7(), history=uuid7()),
+        replace(base.target, pool=uuid7(), revision=base.target.revision + 1),
+    ):
+        release = chain()
+        peer = replace(
+            release,
+            target=other,
+            decisions=tuple(replace(d, target=other) for d in release.decisions),
+        )
+        graph = Opening(((base, ()), (peer, ())), True)
+        for lane in (base, peer):
+            assert graph.permits(lane.target, lane.authority, AT, Phase.OPERATIONAL)

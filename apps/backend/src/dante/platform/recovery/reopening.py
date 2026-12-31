@@ -73,6 +73,11 @@ class Target:
         ):
             raise ValueError("invalid_opening_scope")
 
+    @property
+    def scope(self) -> tuple[UUID, UUID, UUID]:
+        """The protected capability persists across history and worker changes."""
+        return self.capability, self.account, self.person
+
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Decision:
@@ -161,6 +166,33 @@ class Dependency:
             raise ValueError("invalid_opening_dependency")
 
 
+def _phases(releases: tuple[Release, ...], at: datetime) -> dict[Target, Phase]:
+    """Competing exclusive claims cannot be resolved by picking the newest."""
+    phases: dict[Target, Phase] = {}
+    histories: dict[tuple[UUID, UUID, UUID], tuple[UUID, int, int]] = {}
+    revisions: dict[tuple[UUID, UUID, UUID, UUID], int] = {}
+    conflicts: set[tuple[UUID, UUID, UUID]] = set()
+    for release in releases:
+        target = release.target
+        if target in phases:
+            raise ValueError("duplicate_opening")
+        phases[target] = release.phase(at)
+        if phases[target] is Phase.CLOSED:
+            continue
+        scope = target.scope
+        lineage = target.history, target.epoch, target.generation
+        if (
+            histories.setdefault(scope, lineage) != lineage
+            or revisions.setdefault((*scope, target.pool), target.revision) != target.revision
+        ):
+            conflicts.add(scope)
+    if conflicts:
+        for target in phases:
+            if target.scope in conflicts:
+                phases[target] = Phase.CLOSED
+    return phases
+
+
 def assess(
     releases: tuple[Release, ...],
     dependencies: dict[Target, tuple[Dependency, ...]],
@@ -171,13 +203,14 @@ def assess(
     """A missing dependency inventory blocks a target. Cycles cannot prove
     their own readiness. Without proven separation use the common floor.
     """
-    by_target = {r.target: r for r in releases}
-    if len(by_target) != len(releases):
-        raise ValueError("duplicate_opening")
+    phases = _phases(releases, at)
     dependents: dict[Target, list[Target]] = defaultdict(list)
-    targets = set(by_target) | set(dependencies)
+    targets = set(phases) | set(dependencies)
+    ceilings = dict.fromkeys(Phase, Phase.OPERATIONAL)
     for target, edges in dependencies.items():
         for edge in edges:
+            if separation_proven is not True:
+                ceilings[edge.required] = min(ceilings[edge.required], Phase(edge.before - 1))
             targets.add(edge.target)
             dependents[edge.target].append(target)
     result = dict.fromkeys(targets, Phase.CLOSED)
@@ -185,8 +218,8 @@ def assess(
     ready = deque(target for target in targets if not remaining[target])
     while ready:
         target = ready.popleft()
-        if target in by_target and target in dependencies:
-            allowed = by_target[target].phase(at)
+        if target in phases and target in dependencies:
+            allowed = phases[target]
             for edge in dependencies[target]:
                 if result[edge.target] < edge.required:
                     allowed = min(allowed, Phase(edge.before.value - 1))
@@ -197,6 +230,13 @@ def assess(
                 ready.append(child)
     if separation_proven is not True:
         floor = min(result.values(), default=Phase.CLOSED)
+        # Lowering a provider to the common floor can invalidate a requirement
+        # that was satisfied in isolation. Each strict decrease removes at least
+        # one of the six phases. No additional graph walks are needed.
+        for required in reversed(Phase):
+            if required <= floor:
+                break
+            floor = min(floor, ceilings[required])
         return dict.fromkeys(result, floor)
     return result
 
