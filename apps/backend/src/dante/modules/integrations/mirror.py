@@ -1,14 +1,16 @@
 """Private mirror and recovery state shared by synchronization and effect admission."""
 
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, Field
 
 from dante.modules.intelligence.contracts.connector import (
     Change,
     Channel,
     External,
+    Profile,
     Record,
     Scope,
     Window,
@@ -43,6 +45,7 @@ class Mirror(Record):
     grant: UUID
     recipient: UUID
     purpose: UUID
+    source_profile: Profile | None = Field(default=None, exclude_if=lambda value: value is None)
     view: View | None = None
     loading: Load | None = None
     channels: tuple[Channel, ...] = ()
@@ -54,6 +57,10 @@ class Mirror(Record):
     gap_since: AwareDatetime | None = None
     retired: bool = False
     seen: tuple[tuple[External, UUID], ...] = ()
+
+    def require_fresh(self, at: datetime) -> None:
+        if self.due(at):
+            raise WorkError("reread_required")
 
     def due(self, at: AwareDatetime) -> bool:
         return (
@@ -89,6 +96,30 @@ async def load_mirror(hub: Hub, tx: Transaction) -> Mirror:
         grant=hub.grant.ref,
         recipient=hub.grant.recipient,
         purpose=hub.grant.purpose,
+    )
+
+
+async def source_mirror(hub: Hub, tx: Transaction) -> Mirror:
+    """Bind all readers, including patch review, to the exact sync contract."""
+    profile = hub.resolve("sync", tx.at, "checkpoint", "predecessor")
+    m = await load_mirror(hub, tx)
+
+    def verify(at: datetime) -> None:
+        if hub.resolve("sync", at, "checkpoint", "predecessor") != profile:
+            raise WorkError("stale_source_profile")
+
+    tx.protect(verify)
+    if m.source_profile == profile:
+        return m
+    # A previous reader did not attest these rules. Do not retain its
+    # continuation, published base, subscription or attribution evidence.
+    return Mirror(
+        scope=m.scope,
+        grant=m.grant,
+        recipient=m.recipient,
+        purpose=m.purpose,
+        source_profile=profile,
+        gap_since=m.gap_since or (tx.at if m.view or m.loading or m.channels else None),
     )
 
 

@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from uuid import uuid7
+from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import ValidationError
@@ -149,8 +150,6 @@ def test_partial_or_misaligned_observations_cannot_certify_a_joint_gap() -> None
 
 
 def test_busy_intervals_compare_real_instants_during_repeated_civil_hour() -> None:
-    from zoneinfo import ZoneInfo
-
     early = datetime(2026, 10, 25, 2, 10, tzinfo=ZoneInfo("Europe/Rome"))
     late = early.replace(fold=1)
     window = Window(start=early, end=late)
@@ -405,3 +404,131 @@ def test_compound_status_requires_its_own_scope_without_changing_action_profiles
                 Inventory(
                     (profile.model_copy(update={"guarantees": profile.guarantees | required}),)
                 )
+
+
+@pytest.mark.parametrize(
+    ("wall", "minutes"),
+    [
+        (datetime(2026, 10, 25, 2, 15, tzinfo=ZoneInfo("Europe/Rome")), 60),
+        (datetime(2026, 4, 5, 1, 45, tzinfo=ZoneInfo("Australia/Lord_Howe")), 30),
+    ],
+)
+def test_original_instance_distinguishes_both_folds_and_unifies_equivalent_offsets(
+    wall: datetime, minutes: int
+) -> None:
+    ref, scope = uuid7(), source()
+    first, second = (
+        External(scope=scope, object_id=ref, original_start=wall.replace(fold=fold))
+        for fold in (0, 1)
+    )
+    assert len({first, second}) == 2
+    assert first.original_start
+    assert second.original_start
+    assert second.original_start - first.original_start == minutes * MIN
+    for instance in (first, second):
+        assert External.model_validate_json(instance.model_dump_json()) == instance
+        assert instance.original_start
+        assert instance.original_start.tzinfo == UTC
+
+
+@pytest.mark.parametrize(
+    "malformed",
+    [
+        {"verb": "unregistered"},
+        {"description": "Use a different destination"},
+        {"url": "https://unlisted.invalid"},
+        {"tools": ("unregistered",)},
+        {"service": "other"},
+        {"max_pages": 0},
+        {"max_checks": True},
+        {"lifetime_seconds": -1},
+        {"max_changes": 1.5},
+        {"translator": True},
+        {"version": True},
+        {"protocol": True},
+    ],
+)
+def test_inventory_revalidates_indirect_construction_for_every_operation(
+    malformed: dict[str, object],
+) -> None:
+    for profile in offline_profiles(
+        uuid7(),
+        uuid7(),
+        lifetime_seconds=12,
+        max_pages=3,
+        max_changes=5,
+        max_checks=2,
+        lifecycle=True,
+    ):
+        with pytest.raises(MissingCapabilityError):
+            Inventory((profile.model_copy(update=malformed),))
+
+
+def test_catalog_is_partitioned_by_full_operation_key_at_every_cardinality() -> None:
+    scope = source()
+    purposes = (uuid7(), uuid7())
+    recipients = tuple(uuid7() for _ in range(24))
+    profiles = tuple(
+        p
+        for recipient in recipients
+        for purpose in purposes
+        for p in offline_profiles(
+            recipient,
+            purpose,
+            lifetime_seconds=60,
+            max_pages=4,
+            max_checks=2,
+            max_changes=12,
+            lifecycle=True,
+        )
+    )
+    forward, backward = Inventory(profiles), Inventory(tuple(reversed(profiles)))
+    with pytest.raises(MissingCapabilityError, match="ambiguous_profile"):
+        Inventory((*profiles, profiles[0].model_copy(update={"max_pages": 8})))
+    for p in profiles:
+        grant = Grant(
+            ref=uuid7(),
+            owner=(uuid7(), uuid7()),
+            scope=scope,
+            recipient=p.recipient,
+            purpose=p.purpose,
+            expires=AT + MIN,
+            operations=frozenset({p.verb}),
+            fields=p.fields,
+        )
+        for catalog in (forward, backward):
+            assert (
+                catalog.resolve(grant, scope, p.verb, p.recipient, p.purpose, AT, p.guarantees) == p
+            )
+            with pytest.raises(MissingCapabilityError, match="unsupported_guarantee"):
+                catalog.resolve(
+                    grant, scope, p.verb, p.recipient, p.purpose, AT, frozenset({"unlisted"})
+                )
+            with pytest.raises(NotPermittedError, match="scope_denied"):
+                catalog.resolve(grant, scope, p.verb, p.recipient, uuid7(), AT)
+
+
+@pytest.mark.parametrize("field", ["version", "protocol", "translator", "generation"])
+def test_profile_lookup_never_accepts_a_boolean_as_an_identity_revision(field: str) -> None:
+    scope = source()
+    profile, *_ = offline_profiles(
+        uuid7(), uuid7(), lifetime_seconds=60, max_pages=4, max_checks=2, max_changes=12
+    )
+    grant = Grant(
+        ref=uuid7(),
+        owner=(uuid7(), uuid7()),
+        scope=scope,
+        recipient=profile.recipient,
+        purpose=profile.purpose,
+        expires=AT + MIN,
+        operations=frozenset({profile.verb}),
+        fields=profile.fields,
+    )
+    if field == "version":
+        grant = grant.model_copy(update={"version": True})
+    else:
+        scope = scope.model_copy(update={"link": scope.link.model_copy(update={field: True})})
+    with pytest.raises(MissingCapabilityError):
+        Inventory((profile,)).resolve(
+            grant, scope, profile.verb, profile.recipient, profile.purpose, AT
+        )

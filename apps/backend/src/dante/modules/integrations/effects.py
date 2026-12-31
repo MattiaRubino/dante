@@ -41,7 +41,7 @@ from dante.modules.watches.authority import Fence, WorkError
 
 from . import delegation
 from .journal import Hub, Transaction, decode
-from .mirror import Mirror, load_mirror, save_mirror
+from .mirror import Mirror, load_mirror, save_mirror, source_mirror
 
 
 def _private_patch(hub: Hub, tx: Transaction) -> Profile:
@@ -293,11 +293,21 @@ def _verified(tx: Transaction, hub: Hub, effect: Effect, key: UUID) -> Technical
 
 async def verified_path(hub: Hub, key: UUID) -> TechnicalEvidence | None:
     """Reconstruct only from the authenticated service journal at the current cut."""
+    evidence: TechnicalEvidence | None = None
     async with hub.transaction("status") as tx:
         effect = await _load(tx, hub, key)
         # Keep the causal evidence for echo suppression, but do not promote
         # a stopped operation as a verified path for subsequent work.
-        return None if effect.stopped else _verified(tx, hub, effect, key)
+        if effect.stopped or _verified(tx, hub, effect, key) is None:
+            return None
+
+        def release(at: datetime) -> None:
+            nonlocal evidence
+            if at >= tx.at:
+                evidence = _verified(replace(tx, at=at), hub, effect, key)
+
+        tx.protect(release)
+    return evidence
 
 
 async def correlated(tx: Transaction, change: Change, hub: Hub) -> bool:
@@ -308,13 +318,22 @@ async def correlated(tx: Transaction, change: Change, hub: Hub) -> bool:
         return False
     effect = decode(row, Effect)
     a = effect.attempt
-    return (
-        _verified(tx, hub, effect, change.command) is not None
-        and a.correlation == change.correlation
-        and a.command.target == change.target
-        and effect.revision == change.revision
-        and change.slot == a.command.desired
-    )
+    key = change.command
+    if (
+        a.correlation != change.correlation
+        or a.command.target != change.target
+        or effect.revision != change.revision
+        or change.slot != a.command.desired
+        or _verified(tx, hub, effect, key) is None
+    ):
+        return False
+
+    def protect(at: datetime) -> None:
+        if at < tx.at or _verified(replace(tx, at=at), hub, effect, key) is None:
+            raise WorkError("stale_attribution")
+
+    tx.protect(protect)
+    return True
 
 
 async def _load(tx: Transaction, hub: Hub, key: UUID, *, control: bool = False) -> Effect:
@@ -631,9 +650,10 @@ async def compare_conflict(hub: Hub, key: UUID) -> Comparison | None:
             or not isinstance(effect.attempt, Attempt)
         ):
             raise WorkError("no_conflict")
-        mirror = await load_mirror(hub, tx)
+        mirror = await source_mirror(hub, tx)
         if mirror.due(tx.at) or not mirror.view:
             return None
+        tx.protect(mirror.require_fresh)
         command = effect.attempt.command
         for item in mirror.view.items:
             if item.target == command.target and item.revision != command.basis:
@@ -647,7 +667,7 @@ async def compare_conflict(hub: Hub, key: UUID) -> Comparison | None:
 
 
 async def _basis(hub: Hub, tx: Transaction, command: Command) -> tuple[Mirror, Window]:
-    mirror = await load_mirror(hub, tx)
+    mirror = await source_mirror(hub, tx)
     if mirror.view and not mirror.due(tx.at):
         for item in mirror.view.items:
             if item.target == command.target and item.revision == command.basis and item.slot:
@@ -1011,6 +1031,12 @@ async def cancel_pending(hub: Hub, key: UUID) -> Effect:
     async with hub.transaction("status") as tx:
         hub.resolve("status", tx.at, "operation_proof")
         current = await _load(tx, hub, key)
+
+        def authentic(_: datetime) -> None:
+            if adapter.authentic_receipt(receipt) is not True:
+                raise WorkError("invalid_proof")
+
+        tx.protect(authentic)
         if current.cancellation != cancel or current.operation != command.operation:
             raise WorkError("stale_attempt")
         updated = current.model_copy(
@@ -1038,7 +1064,7 @@ async def return_basis(
             and prior.revision
         ):
             raise WorkError("no_proven_placement")
-        mirror = await load_mirror(hub, tx)
+        mirror = await source_mirror(hub, tx)
         if not mirror.view or mirror.due(tx.at):
             raise WorkError("reread_required")
         matching = [item for item in mirror.view.items if item.target == attempt.command.target]

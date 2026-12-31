@@ -28,6 +28,7 @@ class Record(BaseModel):
         "start",
         "end",
         "observed",
+        "original_start",
         "expires",
         "deadline",
         "started",

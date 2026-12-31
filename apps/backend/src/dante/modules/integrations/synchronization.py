@@ -21,11 +21,12 @@ from dante.modules.intelligence.contracts.connector import (
     Signal,
     Window,
 )
+from dante.modules.intelligence.ports.connector import PermanentFormatError
 from dante.modules.watches.authority import WorkError
 
 from .effects import correlated
 from .journal import Hub, Transaction, decode
-from .mirror import Load, Mirror, View, load_mirror, save_mirror
+from .mirror import Load, Mirror, View, save_mirror, source_mirror
 
 
 class Fact(Record):
@@ -69,20 +70,53 @@ async def retire(hub: Hub) -> Retirement:
     return Retirement(generation=hub.scope.link.generation)
 
 
+def _protect_channel(tx: Transaction, channel: Channel) -> None:
+    def live(at: datetime) -> None:
+        if at >= channel.expires:
+            raise WorkError("expired_channel")
+
+    tx.protect(live)
+
+
 async def subscribe(hub: Hub, channel: Channel, *, confirm: bool = False) -> None:
+    await _subscription(hub, channel, confirm=confirm, lead=None)
+
+
+async def prepare_renewal(hub: Hub, channel: Channel, *, lead: timedelta) -> bool:
+    """Reserve one replacement under the owner lock. Only confirmation establishes coverage."""
+    if lead <= timedelta():
+        raise WorkError("invalid_lead")
+    return await _subscription(hub, channel, confirm=False, lead=lead)
+
+
+async def _subscription(
+    hub: Hub, channel: Channel, *, confirm: bool, lead: timedelta | None
+) -> bool:
+    channel = Channel.model_validate(channel)
     async with hub.transaction("sync") as tx:
-        m = await load_mirror(hub, tx)
+        m = await source_mirror(hub, tx)
         if (
             channel.scope != hub.scope
             or channel.expires <= tx.at
             or channel.producer != hub.grant.recipient
         ):
             raise WorkError("invalid_channel")
+        _protect_channel(tx, channel)
         pending = tuple(c for c in m.pending if c.expires > tx.at)
         active = tuple(c for c in m.channels if c.expires > tx.at)
+        if lead is not None:
+            # A timer cannot establish an initial or already interrupted subscription.
+            if pending or len(active) != 1:
+                return False
+            end = active[0].expires
+            if end - tx.at > lead or channel.expires <= end:
+                return False
+            _protect_channel(tx, active[0])
         if confirm:
             if channel not in pending or len(active) >= 2:
                 raise WorkError("unexpected_confirmation")
+            if active:
+                _protect_channel(tx, active[0])
             pending = tuple(c for c in pending if c != channel)
             active += (channel,)
         else:
@@ -100,6 +134,7 @@ async def subscribe(hub: Hub, channel: Channel, *, confirm: bool = False) -> Non
                 }
             ),
         )
+    return True
 
 
 def _gap(m: Mirror, at: AwareDatetime) -> AwareDatetime | None:
@@ -109,12 +144,23 @@ def _gap(m: Mirror, at: AwareDatetime) -> AwareDatetime | None:
 
 
 async def signal(hub: Hub, message: Signal) -> bool:
-    if not hub.adapter.authentic(message):
+    try:
+        message = Signal.model_validate(message)
+    except ValidationError:
+        return False
+    if hub.adapter.authentic(message) is not True:
         return False
     async with hub.transaction("sync") as tx:
-        m = await load_mirror(hub, tx)
+        m = await source_mirror(hub, tx)
         if message.channel not in m.channels or message.channel.expires <= tx.at:
             return False
+
+        def authentic(at: datetime) -> None:
+            if hub.adapter.authentic(message) is not True:
+                raise WorkError("invalid_signal")
+
+        tx.protect(authentic)
+        _protect_channel(tx, message.channel)
         if message.event not in m.signals:
             await save_mirror(
                 tx,
@@ -139,7 +185,10 @@ async def read_busy(
             tx.protect(check)
         verify = hub.dispatch_guard(tx, profile)
     verify()
-    raw = await hub.adapter.busy(hub.scope)
+    try:
+        raw = await hub.adapter.busy(hub.scope)
+    except PermanentFormatError:
+        raise WorkError("invalid_coverage") from None
     if isinstance(raw, SegmentedBusy):
         if "split_intersections" not in profile.guarantees:
             raise WorkError("invalid_coverage")
@@ -159,11 +208,14 @@ async def read_busy(
         answer = reconcile_segments(bundle)
     else:
         answer = Busy.model_validate(raw)
+        if len(answer.intervals) > profile.max_changes:
+            raise WorkError("invalid_coverage")
         if charge:
             charge(len(answer.intervals), len(answer.model_dump_json().encode()))
     async with hub.transaction("busy") as tx:
         if check:
             check(tx.at)
+            tx.protect(check)
         if (
             hub.resolve("busy", tx.at, "observed_busy", "bounded_free_if_complete") != profile
             or answer.scope != hub.scope
@@ -179,14 +231,18 @@ async def read_busy(
 
 async def current(hub: Hub) -> View | None:
     async with hub.transaction("sync") as tx:
-        m = await load_mirror(hub, tx)
-        return None if m.due(tx.at) else m.view
+        m = await source_mirror(hub, tx)
+        if m.due(tx.at):
+            return None
+
+        tx.protect(m.require_fresh)
+        return m.view
 
 
 async def _claim(hub: Hub, force: bool) -> tuple[Position, Callable[[], None]] | None:
     async with hub.transaction("sync") as tx:
         p = hub.resolve("sync", tx.at, "checkpoint", "predecessor")
-        m = await load_mirror(hub, tx)
+        m = await source_mirror(hub, tx)
         if not force and not m.due(tx.at):
             return None
         load = m.loading or Load(ref=uuid7(), signal=m.signal)
@@ -359,7 +415,7 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
     verify()
     try:
         page = Page.model_validate(await hub.adapter.page(position))
-    except ValidationError:
+    except PermanentFormatError, ValidationError:
         # A non-validating model copy can carry an unknown terminal state.
         # Discard the suspect chain under its original lease, never as an empty result.
         page = None
@@ -368,7 +424,7 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
     error = None
     async with hub.transaction("sync") as tx:
         p = hub.resolve("sync", tx.at)
-        m = await load_mirror(hub, tx)
+        m = await source_mirror(hub, tx)
         load = m.loading
         if (
             not load
@@ -378,6 +434,13 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
             or load.until <= tx.at
         ):
             raise WorkError("lost_claim")
+        until = load.until
+
+        def live(at: datetime) -> None:
+            if at >= until:
+                raise WorkError("lost_claim")
+
+        tx.protect(live)
         if page is None:
             await _invalidate(tx, m)
             error = "invalid_chain"
@@ -395,15 +458,16 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
                     ),
                 )
                 return ()
-            staged = load.staged + page.changes
             if (
                 (page.more is None) == (page.checkpoint is None)
                 or (
                     page.more is not None
                     and (page.more in load.visited or page.more == position.base)
                 )
+                or page.checkpoint in load.visited
                 or len(load.visited) >= p.max_pages
-                or len(staged) > p.max_changes
+                or (page.more is not None and len(load.visited) + 1 >= p.max_pages)
+                or len(load.staged) + len(page.changes) > p.max_changes
                 or any(
                     c.target.scope != hub.scope
                     or (
@@ -422,7 +486,7 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
                     update={
                         "claim": None,
                         "until": None,
-                        "staged": staged,
+                        "staged": load.staged + page.changes,
                         "continuation": page.more,
                         "visited": (*load.visited, page.more),
                     }
@@ -431,7 +495,9 @@ async def synchronize(hub: Hub, *, force: bool = False) -> tuple[Fact, ...]:
                 return ()
             elif page.checkpoint is not None:
                 try:
-                    return await _publish(hub, tx, m, staged, page.checkpoint, load.signal)
+                    return await _publish(
+                        hub, tx, m, load.staged + page.changes, page.checkpoint, load.signal
+                    )
                 except WorkError as exc:
                     error = str(exc)
             await _invalidate(tx, m)

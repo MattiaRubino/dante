@@ -221,13 +221,18 @@ async def _cut(
             await hub.ensure_open(replace(tx, connection=hub.scope.link.connection))
         # Sample the authority again after all potentially blocking reads.
         at = await authority.now(tx.db)
-        context.verify(current())
-        if at >= context.decision.deadline:
-            raise WorkError("expired_plan")
-        for hub in hubs:
-            if hub.policy.current(hub.fence.owner, hub.fence.epoch) != hub.fence:
-                raise WorkError("unproven_history")
-            hub.resolve("busy", at, "observed_busy", "bounded_free_if_complete")
+
+        def authorized(sample: datetime) -> None:
+            context.verify(current())
+            if not at <= sample < context.decision.deadline:
+                raise WorkError("expired_plan")
+            for hub in hubs:
+                if hub.policy.current(hub.fence.owner, hub.fence.epoch) != hub.fence:
+                    raise WorkError("unproven_history")
+                hub.resolve("busy", sample, "observed_busy", "bounded_free_if_complete")
+
+        authorized(at)
+        tx.protect(authorized)
         return at
 
 

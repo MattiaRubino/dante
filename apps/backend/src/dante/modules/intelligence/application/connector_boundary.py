@@ -1,12 +1,17 @@
 """Closed application inventory. The empty deployment cannot inherit model or login access."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from types import MappingProxyType
 from uuid import UUID
+
+from pydantic import ValidationError
 
 from dante.modules.intelligence.contracts.connector import (
     Busy,
     Grant,
+    Link,
     Mode,
     Profile,
     Scope,
@@ -27,26 +32,32 @@ class NeedsReconnectError(ValueError): ...
 
 # Reference translator v1 owns remote placement only. No PUT, native writes,
 # invitation, history, atomic free-slot guard, arbitrary tool or URL capability.
-_SHAPES: dict[Verb, tuple[Mode, str, str]] = {
-    "create": ("action", "identity slot correlation", "create_only stable_identity no_invitations"),
-    "cancel": ("action", "operation correlation", "single_operation receipt_only"),
-    "busy": (
-        "live_read",
-        "busy_intervals per_calendar_status observed_at",
-        "observed_busy bounded_free_if_complete",
-    ),
-    "sync": (
-        "mirror",
-        "identity revision slot origin",
-        "checkpoint predecessor independent correlation",
-    ),
-    "status": ("live_read", "correlation result revision slot", "operation_proof"),
-    "patch": (
-        "action",
-        "identity revision slot correlation",
-        "if_match single_object no_invitations",
-    ),
-}
+_SHAPES: Mapping[Verb, tuple[Mode, str, str]] = MappingProxyType(
+    {
+        "create": (
+            "action",
+            "identity slot correlation",
+            "create_only stable_identity no_invitations",
+        ),
+        "cancel": ("action", "operation correlation", "single_operation receipt_only"),
+        "busy": (
+            "live_read",
+            "busy_intervals per_calendar_status observed_at",
+            "observed_busy bounded_free_if_complete",
+        ),
+        "sync": (
+            "mirror",
+            "identity revision slot origin",
+            "checkpoint predecessor independent correlation",
+        ),
+        "status": ("live_read", "correlation result revision slot", "operation_proof"),
+        "patch": (
+            "action",
+            "identity revision slot correlation",
+            "if_match single_object no_invitations",
+        ),
+    }
+)
 
 
 def offline_profiles(
@@ -86,11 +97,20 @@ def offline_profiles(
 @dataclass(frozen=True, slots=True)
 class Inventory:
     profiles: tuple[Profile, ...] = ()
+    _catalog: Mapping[tuple[UUID, UUID, Verb, int], Profile] = field(
+        init=False, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
-        if len({(p.recipient, p.purpose, p.verb, p.version) for p in self.profiles}) != len(
-            self.profiles
-        ):
+        # A copied model may have bypassed validation. Pin a checked snapshot
+        # before using its verb as an inventory key or consulting its limits.
+        try:
+            checked = tuple(Profile.model_validate(p) for p in self.profiles)
+        except ValidationError:
+            raise MissingCapabilityError("unqualified_profile") from None
+        object.__setattr__(self, "profiles", checked)
+        catalog = {(p.recipient, p.purpose, p.verb, p.version): p for p in checked}
+        if len(catalog) != len(checked):
             raise MissingCapabilityError("ambiguous_profile")
         for p in self.profiles:
             mode, fields, claims = _SHAPES[p.verb]
@@ -106,6 +126,7 @@ class Inventory:
                 | ({"compound_receipts"} if compound else set())
             ):
                 raise MissingCapabilityError("unqualified_profile")
+        object.__setattr__(self, "_catalog", MappingProxyType(catalog))
 
     def resolve(
         self,
@@ -117,31 +138,43 @@ class Inventory:
         at: datetime,
         required: frozenset[str] = frozenset(),
     ) -> Profile:
-        if grant.scope.link != scope.link or at >= grant.expires:
+        link = scope.link
+        if (
+            type(grant.version) is not int
+            or not _valid_revisions(link)
+            or (grant.scope.link is not link and not _valid_revisions(grant.scope.link))
+        ):
+            raise MissingCapabilityError("no_profile")
+        if (grant.scope.link is not link and grant.scope.link != link) or at >= grant.expires:
             raise NeedsReconnectError("connection_unavailable")
         if (
-            scope != grant.scope
+            (scope is not grant.scope and scope != grant.scope)
             or verb not in grant.operations
             or (recipient, purpose) != (grant.recipient, grant.purpose)
         ):
             raise NotPermittedError("scope_denied")
-        link = scope.link
-        for p in self.profiles:
-            if (p.verb, p.service, p.protocol, p.translator, p.recipient, p.purpose, p.version) == (
-                verb,
-                link.service,
-                link.protocol,
-                link.translator,
-                recipient,
-                purpose,
-                grant.version,
-            ):
-                if not p.fields <= grant.fields:
-                    raise NotPermittedError("field_denied")
-                if not required <= p.guarantees:
-                    raise MissingCapabilityError("unsupported_guarantee")
-                return p
-        raise MissingCapabilityError("no_profile")
+        p = self._catalog.get((recipient, purpose, verb, grant.version))
+        if p is None or (p.service, p.protocol, p.translator) != (
+            link.service,
+            link.protocol,
+            link.translator,
+        ):
+            raise MissingCapabilityError("no_profile")
+        if not p.fields <= grant.fields:
+            raise NotPermittedError("field_denied")
+        if not required <= p.guarantees:
+            raise MissingCapabilityError("unsupported_guarantee")
+        return p
+
+
+def _valid_revisions(link: Link) -> bool:
+    # model_copy can bypass PositiveInt validation. True compares equal to 1.
+    return (
+        type(link.generation) is int
+        and link.generation > 0
+        and type(link.protocol) is int
+        and type(link.translator) is int
+    )
 
 
 @dataclass(frozen=True, slots=True)

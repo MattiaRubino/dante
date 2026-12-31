@@ -37,6 +37,7 @@ from dante.modules.integrations.effects import (
 from dante.modules.integrations.journal import Hub, Transaction
 from dante.modules.integrations.synchronization import (
     current,
+    prepare_renewal,
     read_busy,
     retire,
     signal,
@@ -3365,3 +3366,405 @@ async def test_compound_receipt_requires_authority_through_commit_and_preserves_
         await consequences(p.hub, key)
     assert not p.sent
     assert p.polls == 0
+
+
+@pytest.mark.parametrize("phase", ["staging", "published", "legacy"])
+async def test_profile_change_never_reuses_private_pages_or_an_approved_basis(
+    provider: Offline,
+    phase: str,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    if phase == "staging":
+        p.fetch = lambda pos: Page(position=pos, more=uuid7())
+        await synchronize(p.hub, force=True)
+    if phase == "legacy":
+        async with p.hub.transaction("sync") as tx:
+            row = await tx.get("MIRROR", tx.connection)
+            assert row
+            row.payload = {k: v for k, v in row.payload.items() if k != "source_profile"}
+    else:
+        p.hub = replace(
+            p.hub,
+            inventory=Inventory(
+                tuple(
+                    r.model_copy(update={"max_pages": r.max_pages + 1}) if r.verb == "sync" else r
+                    for r in p.hub.inventory.profiles
+                )
+            ),
+        )
+    assert await current(p.hub) is None
+    with pytest.raises(WorkError, match="reread_required"):
+        await dispatch(p.hub, p.command)
+    assert not p.sent
+    p.fetch = lambda pos: Page(position=pos, changes=(p.event,), checkpoint=uuid7())
+    assert await synchronize(p.hub) == ()
+    assert p.requests[-1].base is None
+    assert p.requests[-1].continuation is None
+    assert p.requests[-1].loading != p.requests[-2].loading
+    assert await current(replace(p.hub))
+
+
+async def test_direct_busy_has_the_same_interval_limit_as_segmented_reads(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    p = provider
+    limit = p.hub.resolve("busy", BASE).max_changes
+    count = limit
+
+    async def busy(scope: Scope) -> Busy:
+        return Busy(scope=scope, observed=BASE, intervals=(SLOT,) * count, complete=True)
+
+    monkeypatch.setattr(p, "busy", busy)
+    assert len((await read_busy(p.hub)).intervals) == limit
+    count += 1
+    with pytest.raises(WorkError, match="invalid_coverage"):
+        await read_busy(p.hub)
+
+
+@pytest.mark.parametrize("step", ["intermediate", "terminal", "signal", "producer", "confirmation"])
+async def test_sync_commit_rechecks_leases_and_signal_authority(
+    provider: Offline,
+    step: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    p = provider
+    channel = Channel(
+        scope=p.hub.scope, ref=uuid7(), producer=p.grant.recipient, expires=BASE + MIN
+    )
+    await subscribe(p.hub, channel)
+    if step != "confirmation":
+        await subscribe(p.hub, channel, confirm=True)
+    if step == "intermediate":
+        p.fetch = lambda pos: Page(position=pos, more=uuid7())
+    original_save = Transaction.save
+
+    def intervene(tx: Transaction, *args: Any, **kwargs: Any) -> None:
+        original_save(tx, *args, **kwargs)
+        if step == "producer":
+            p.valid = False
+        elif p.requests or step in ("signal", "confirmation"):
+            p.s.at += MIN
+
+    async with p.hub.transaction("sync") as tx:
+        before = await tx.get("MIRROR", tx.connection)
+        assert before
+        version = before.version_ref
+
+    async def perform() -> None:
+        if step == "confirmation":
+            await subscribe(p.hub, channel, confirm=True)
+        elif step in ("signal", "producer"):
+            await signal(p.hub, Signal(channel=channel, event=uuid7()))
+        else:
+            await synchronize(p.hub)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Transaction, "save", intervene)
+        expected = {
+            "producer": "invalid_signal",
+            "confirmation": "expired_channel",
+            "signal": "expired_channel",
+        }
+        with pytest.raises(WorkError, match=expected.get(step, "lost_claim")):
+            await perform()
+    p.valid = True
+    assert await current(p.hub) is None
+    if not p.requests:
+        async with p.hub.transaction("sync") as tx:
+            row = await tx.get("MIRROR", tx.connection)
+            assert row
+            assert row.version_ref == version
+    p.fetch = lambda pos: Page(position=pos, changes=(p.event,), checkpoint=uuid7())
+    await synchronize(replace(p.hub))
+    assert p.requests[-1].continuation is None
+    assert await current(p.hub)
+
+
+async def test_channel_renewal_picks_one_successor_and_never_promises_gapless_history(
+    provider: Offline,
+) -> None:
+    from dante.modules.integrations.mirror import source_mirror
+
+    p = provider
+    original = Channel(
+        scope=p.hub.scope, ref=uuid7(), producer=p.grant.recipient, expires=BASE + 5 * MIN
+    )
+    choices = tuple(
+        original.model_copy(update={"ref": uuid7(), "expires": BASE + 15 * MIN}) for _ in range(2)
+    )
+    assert not await prepare_renewal(p.hub, original, lead=MIN)
+    await subscribe(p.hub, original)
+    await subscribe(p.hub, original, confirm=True)
+    with pytest.raises(WorkError, match="invalid_lead"):
+        await prepare_renewal(p.hub, choices[0], lead=timedelta())
+    p.s.at = original.expires - MIN - timedelta(microseconds=1)
+    assert not await prepare_renewal(p.hub, choices[0], lead=MIN)
+    p.s.at += timedelta(microseconds=1)
+    assert not await prepare_renewal(p.hub, original.model_copy(update={"ref": uuid7()}), lead=MIN)
+    outcomes = await asyncio.gather(
+        *(prepare_renewal(replace(p.hub), c, lead=MIN) for c in choices)
+    )
+    assert outcomes.count(True) == 1
+    winner = choices[outcomes.index(True)]
+    with pytest.raises(WorkError, match="unexpected_confirmation"):
+        await subscribe(p.hub, choices[outcomes.index(False)], confirm=True)
+    early = Signal(channel=winner, event=uuid7())
+    assert not await signal(p.hub, early)
+    await subscribe(replace(p.hub), winner, confirm=True)
+    await synchronize(p.hub)
+    assert await current(p.hub)
+    assert await signal(p.hub, early)
+    assert await current(p.hub) is None
+    await synchronize(p.hub)
+    assert await signal(p.hub, Signal(channel=original, event=early.event))
+    assert await current(p.hub)
+    p.s.at = original.expires
+    await synchronize(p.hub)
+    async with p.hub.transaction("sync") as tx:
+        m = await source_mirror(p.hub, tx)
+        assert m.channels == (winner,)
+        assert m.gap_since is None
+    p.s.at = winner.expires
+    assert not await signal(p.hub, early)
+    assert await current(p.hub) is None
+    await synchronize(p.hub)
+    async with p.hub.transaction("sync") as tx:
+        m = await source_mirror(p.hub, tx)
+        assert m.gap_since == winner.expires
+        assert not m.channels
+    assert await current(p.hub)
+    assert not p.sent
+
+
+@pytest.mark.parametrize("defect", ["cycle", "budget", "format"])
+async def test_page_boundary_rejects_an_unusable_checkpoint_without_extra_dispatch(
+    provider: Offline, defect: str
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    limit = p.hub.resolve("sync", BASE).max_pages
+    for _ in range(limit - 1):
+        p.fetch = lambda pos: Page(position=pos, more=uuid7())
+        await synchronize(p.hub, force=True)
+
+    def terminal(pos: Position) -> Page:
+        if defect == "format":
+            raise PermanentFormatError("unreadable")
+        if defect == "budget":
+            return Page(position=pos, more=uuid7())
+        return Page(position=pos, checkpoint=pos.continuation)
+
+    p.fetch = terminal
+    with pytest.raises(WorkError, match="invalid_chain"):
+        await synchronize(p.hub)
+    assert await current(p.hub) is None
+    assert len(p.requests) == 1 + limit
+    p.stage(p.event)
+    assert await synchronize(p.hub) == ()
+    assert p.requests[-1].base is None
+    assert p.requests[-1].continuation is None
+    assert await current(p.hub)
+
+
+async def test_repeated_original_hour_survives_reordering_movement_and_exit(
+    provider: Offline,
+) -> None:
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo
+
+    p = provider
+    local = datetime(2026, 10, 25, 2, 20, tzinfo=ZoneInfo("Europe/Rome"))
+    shared = uuid7()
+    first, second = (
+        Change(
+            target=External(
+                scope=p.hub.scope, object_id=shared, original_start=local.replace(fold=fold)
+            ),
+            revision=uuid7(),
+            slot=SLOT,
+        )
+        for fold in (0, 1)
+    )
+    p.fetch = lambda pos: Page(position=pos, changes=(second, first), checkpoint=uuid7())
+    await synchronize(p.hub)
+    view = await current(replace(p.hub))
+    assert view
+    assert set(view.items) == {first, second}
+    moved = Change(
+        target=External(scope=p.hub.scope, object_id=shared, original_start=local.astimezone(UTC)),
+        revision=uuid7(),
+        previous=first.revision,
+        slot=NEXT,
+        origin="independent",
+    )
+    left = Change(
+        target=second.target,
+        revision=uuid7(),
+        previous=second.revision,
+        state="outside",
+    )
+    p.fetch = lambda pos: Page(position=pos, changes=(left, moved), checkpoint=uuid7())
+    assert len(await synchronize(p.hub, force=True)) == 2
+    latest = await current(replace(p.hub))
+    assert latest
+    assert set(latest.items) == {moved, left}
+    assert latest.invalidated == (SLOT, NEXT)
+    assert not p.sent
+
+
+async def test_joint_cut_rechecks_secondary_source_after_the_last_sql_wait(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    a, b = provider, Offline(provider.s)
+    plan = calendars(a, b)
+    hubs = (a.hub, b.hub)
+    transaction = Hub.transaction
+    returned = False
+
+    def finished() -> None:
+        nonlocal returned
+        returned = True
+
+    b.before_return = finished
+
+    @asynccontextmanager
+    async def withdrawal(hub: Hub, operation: Verb | None) -> AsyncIterator[Transaction]:
+        async with transaction(hub, operation) as tx:
+            yield tx
+            if returned and hub is a.hub:
+                b.revoke()
+
+    assert (await observe_slot(plan, hubs, lambda: plan)).free is True
+    returned = False
+    monkeypatch.setattr(Hub, "transaction", withdrawal)
+    result = await observe_slot(plan, hubs, lambda: plan)
+    assert returned
+    assert not b.active
+    assert result.free is None
+    assert result.observed is None
+
+
+async def test_cancellation_receipt_rechecks_its_producer_without_resending(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.integrations.effects import cancel_pending
+
+    p = provider
+    p.extend()
+    p.allow_cancel = True
+    await synchronize(p.hub)
+    await dispatch(p.hub, p.command)
+    key = p.command.ref
+    await stop(p.hub, key)
+    original_save = Transaction.save
+
+    def withdraw(tx: Transaction, *args: Any, **kwargs: Any) -> None:
+        original_save(tx, *args, **kwargs)
+        if p.cancellations:
+            p.valid = False
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Transaction, "save", withdraw)
+        with pytest.raises(WorkError, match="invalid_proof"):
+            await cancel_pending(p.hub, key)
+    p.valid = True
+    pending = await cancel_pending(replace(p.hub), key)
+    assert pending.stopped
+    assert pending.cancellation
+    assert not pending.cancellation.received
+    assert pending.state == "accepted"
+    assert len(p.cancellations) == 1
+    assert len(p.sent) == 1
+
+
+async def test_channel_signal_requires_positive_typed_verification(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p = provider
+    channel = Channel(
+        scope=p.hub.scope, ref=uuid7(), producer=p.grant.recipient, expires=BASE + MIN
+    )
+    await subscribe(p.hub, channel)
+    await subscribe(p.hub, channel, confirm=True)
+    await synchronize(p.hub)
+    original = await current(p.hub)
+    assert original
+    msg = Signal(channel=channel, event=uuid7())
+    with monkeypatch.context() as patch:
+        patch.setattr(p, "authentic", lambda _: "unknown")
+        assert not await signal(p.hub, msg)
+    assert not await signal(p.hub, msg.model_copy(update={"event": "bad_id"}))
+    assert await current(p.hub) == original
+    assert await signal(p.hub, msg)
+    assert await current(p.hub) is None
+
+
+@pytest.mark.parametrize("consumer", ["path", "echo", "conflict"])
+async def test_release_deadline_cannot_promote_an_expired_attribution(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+    consumer: str,
+) -> None:
+    p = provider
+    p.hub = replace(
+        p.hub,
+        inventory=Inventory(
+            tuple(
+                r.model_copy(update={"lifetime_seconds": 15}) if r.verb == "status" else r
+                for r in p.hub.inventory.profiles
+            )
+        ),
+    )
+    await synchronize(p.hub)
+    key = p.command.ref
+    attempt = await dispatch(p.hub, p.command)
+    proof = p.proof()
+    if consumer == "conflict":
+        proof = proof.model_copy(update={"result": "conflict", "revision": None})
+    recorded = await receive(p.hub, proof)
+    corrected = Change(
+        target=p.event.target,
+        revision=p.version,
+        previous=p.event.revision,
+        slot=NEXT,
+        origin="echo",
+        command=key,
+        correlation=attempt.attempt.correlation,
+    )
+    p.stage(corrected)
+    if consumer == "conflict":
+        await synchronize(p.hub)
+        assert await compare_conflict(p.hub, key)
+    else:
+        assert await verified_path(p.hub, key)
+    before = len(p.requests)
+    transaction = Hub.transaction
+
+    @asynccontextmanager
+    async def expire(hub: Hub, operation: Verb | None) -> AsyncIterator[Transaction]:
+        async with transaction(hub, operation) as tx:
+            yield tx
+            if consumer != "echo" or len(p.requests) > before:
+                p.s.at = BASE + (MIN if consumer == "conflict" else timedelta(seconds=15))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Hub, "transaction", expire)
+        if consumer == "path":
+            assert await verified_path(p.hub, key) is None
+        elif consumer == "echo":
+            with pytest.raises(WorkError, match="stale_attribution"):
+                await synchronize(p.hub)
+        else:
+            with pytest.raises(WorkError, match="reread_required"):
+                await compare_conflict(p.hub, key)
+    if consumer == "echo":
+        assert await current(p.hub) is None
+        p.s.at = BASE + MIN
+        facts = await synchronize(replace(p.hub))
+        assert [f.cause for f in facts] == [Cause.UNKNOWN]
+    assert await inspect_effect(p.hub, key) == recorded
+    assert len(p.sent) == 1
