@@ -129,6 +129,8 @@ Proposta di strumenti OpenTelemetry da mappare sulle serie effettive prima di cr
 
 **Esempio dimensionale.** 6 famiglie × 5 esiti × 3 ambienti × 2 release attive possono già produrre 180 combinazioni di una singola metrica. Un istogramma classico con 10 limiti finiti, bucket infinito, count e sum produce fino a 13 serie per combinazione, quindi 2.340 prima di ulteriori etichette. Tenere solo le dimensioni necessarie per quella decisione. Verificare driver, trasformazione e aggregazione reali. Vietate etichette per singolo utente, run o testo libero.
 
+**Confronto offline.** Nei [campioni per il dimensionamento](21-capacita.md#c21-08) distinguere il numero di richieste da quello delle misure disponibili per ogni distribuzione. Tenere separati tempo totale, primo contenuto utile e completamento qualificato. Un valore mancante non equivale a zero. Ricostruire il picco di ingressi sulla finestra mobile e l'occupazione sulle sovrapposizioni reali. I risultati aggregati della prova non attestano telemetria di produzione.
+
 <a id="c23-06"></a>
 
 ## C23-06 · Indicatori di servizio, allarmi e silenzio tecnico

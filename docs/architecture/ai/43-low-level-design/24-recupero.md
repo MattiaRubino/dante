@@ -142,6 +142,8 @@ Una lettura esterna necessaria a stabilire la base può precedere la riapertura 
 
 Per la [ripresa del monitoraggio](../../../../apps/backend/src/dante/modules/watches/resumption.py) separare le finestre scadute, i primi controlli dovuti senza occupazione residua e quelli ancora trattenuti dalla precedente esecuzione. Considerare solo la revisione corrente. Un controllo con presa ancora valida non è arretrato recuperabile. Finché rimangono esecuzioni trattenute senza termine di cessazione dimostrato, non comunicare un tempo finito di smaltimento dell’intero insieme. Dopo la liberazione verificata ripetere la misura.
 
+**Pressione sui monitoraggi privati.** Alla [ripresa](../../../../apps/backend/src/dante/modules/watches/resumption.py) misurare separatamente i controlli scaduti e quelli ancora entro il termine per cui non resta tempo sufficiente con i [limiti dichiarati](21-capacita.md#c21-03). In presenza di lavoro tardivo o capacità trattenuta non indicare un tempo finito di smaltimento. I controlli ancora utili restano candidabili.
+
 <a id="c24-08"></a>
 
 ## C24-08 · Matrice della lezione oc16
