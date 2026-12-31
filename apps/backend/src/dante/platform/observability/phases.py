@@ -107,6 +107,7 @@ _CATALOG: dict[Axis, tuple[str, ...]] = {
         "unknown",
         "conflict",
         "rejected",
+        "not_sent",
         "completed",
         "incomplete",
         "refused",

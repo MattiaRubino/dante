@@ -602,7 +602,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve historical Home quota access paths"):
+    with pytest.raises(RuntimeError, match="Preserve proof of unsent Home attempts"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
@@ -2097,3 +2097,65 @@ def test_incident_upgrade_preserves_existing_service_data_and_starts_without_ale
                 VALUES ('dev',%s,%s,'service',now(),'breach',1,'{}',false,false)""",
                 (uuid7(), uuid7()),
             )
+
+
+def test_unsent_upgrade_never_infers_non_dispatch_from_a_zero_charge(
+    provisioned_database: Any, alembic_config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from tests.integration.database.watch_support import owner_scene
+
+    db = provisioned_database
+    command.upgrade(alembic_config, "20270109_249")
+
+    async def prior() -> UUID:
+        async with owner_scene(db, monkeypatch) as scene:
+            with scene.admin() as conn:
+                conn.execute(
+                    """UPDATE dante.chat_turn SET status='failed',answer=NULL,reserved=22,
+                    charge=11 WHERE turn_ref=%s""",
+                    (scene.origin.turn,),
+                )
+                conn.execute(
+                    """INSERT INTO dante.chat_attempt
+                    (attempt_ref,turn_ref,invocation_ref,ordinal,policy,strategy,route,model,tariff,reserved,
+                    created_at,outcome,charge,finished_at,quota_revision,quota_at,quota_ceiling,quota_tokens)
+                    SELECT uuidv7(),%s,uuidv7(),i,'synthetic','test',repeat('a',64),'fixture','units',11,
+                    now(),CASE WHEN i=1 THEN 'rejected' ELSE 'unknown' END,(i-1)*11,now(),1,now(),50,20
+                    FROM generate_series(1,2) i""",
+                    (scene.origin.turn,),
+                )
+            return scene.origin.turn
+
+    turn = asyncio.run(prior())
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(
+        **db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+    ) as conn:
+        assert conn.execute(
+            """SELECT ordinal,outcome,charge,quota_tokens FROM dante.chat_attempt
+            WHERE turn_ref=%s ORDER BY ordinal""",
+            (turn,),
+        ).fetchall() == [(1, "rejected", 0, 20), (2, "unknown", 11, 20)]
+        for invalid in range(7):
+            with (
+                pytest.raises(psycopg.errors.CheckViolation, match="ck_chat_attempt_outcome"),
+                conn.transaction(),
+            ):
+                conn.execute(
+                    """UPDATE dante.chat_attempt SET outcome='not_sent', charge=%s,
+                       input_tokens=%s,output_tokens=%s,cached_tokens=%s,reasoning_tokens=%s,write_tokens=%s,
+                       quota_revision=%s,quota_at=CASE WHEN %s THEN NULL ELSE quota_at END,
+                       quota_ceiling=%s,quota_tokens=%s WHERE ordinal=1 AND turn_ref=%s""",
+                    (
+                        int(invalid == 0),
+                        *(0 if invalid == i else None for i in range(1, 6)),
+                        None if invalid == 6 else 1,
+                        invalid == 6,
+                        None if invalid == 6 else 50,
+                        None if invalid == 6 else 20,
+                        turn,
+                    ),
+                )

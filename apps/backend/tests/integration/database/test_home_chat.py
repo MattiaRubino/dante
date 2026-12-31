@@ -5800,6 +5800,12 @@ async def test_optional_transport_failure_leaves_native_reads_live_across_app_re
                         (entry,) = await attempts(db, row)
                         assert entry.finished_at is not None
                         assert entry.charge == row.charge
+                        assert entry.quota_tokens
+                        usage = await quota._usage(
+                            db, s.fence.owner.account, entry.created_at - timedelta.resolution, None
+                        )
+                        assert usage.account_calls == 1
+                        assert usage.account_tokens == entry.quota_tokens
                         if failure == "denied":
                             assert (row.status, entry.outcome, row.charge) == (
                                 "failed",
@@ -5871,8 +5877,21 @@ async def test_route_change_during_claim_never_retargets_the_old_packet(
                     assert not worker.publishable(entry.attempt_ref)
                     assert saved.status == "stopped"
                     assert saved.answer is None
-                    assert entry.outcome == "rejected"
                     assert saved.charge == entry.charge == 0
+                    assert await quota._usage(
+                        db, actor.account_ref, entry.created_at - timedelta.resolution, None
+                    ) == quota.Usage(0, 0, 0, 0)
+                    assert entry.outcome == "not_sent"
+                    from dante.modules.chat.balance import compare
+                    from dante.modules.chat.charge_recovery import inventory
+
+                    (line,) = [v async for v in compare(db)]
+                    assert line.difference == 0
+                    assert not line.unresolved
+                    (debit,) = (await inventory(db)).debits
+                    assert debit.state == "not_sent"
+                    assert not debit.disputed
+                    assert debit.amount.total == 0
                     monkeypatch.setattr(gateway, "catalogue", catalogue)
                     monkeypatch.setattr(Ledger, "_claim", original)
                 else:

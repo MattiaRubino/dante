@@ -43,7 +43,7 @@ def _detail(a: Attempt) -> Balance | None:
         return None
     if a.outcome in ("dispatching", "unknown", "conflict") or unmetered_refusal(a):
         return Balance(exposed=max(a.charge, a.reserved))
-    if a.outcome == "rejected":
+    if a.outcome in {"rejected", "not_sent"}:
         return Balance() if a.charge == 0 else None
     if (
         a.input_tokens is None

@@ -172,7 +172,7 @@ class ChatAttemptRow(Base):
             name="accounting",
         ),
         CheckConstraint(
-            "outcome IN ('dispatching','unknown','rejected','completed','incomplete','invalid','settled','refused','conflict') AND ((outcome = 'dispatching') = (finished_at IS NULL)) AND (outcome NOT IN ('dispatching','unknown','conflict') OR charge >= reserved) AND (outcome <> 'rejected' OR charge = 0)",
+            "outcome IN ('dispatching','unknown','rejected','not_sent','completed','incomplete','invalid','settled','refused','conflict') AND ((outcome = 'dispatching') = (finished_at IS NULL)) AND (outcome NOT IN ('dispatching','unknown','conflict') OR charge >= reserved) AND (outcome <> 'rejected' OR charge = 0) AND (outcome <> 'not_sent' OR (charge = 0 AND quota_revision IS NOT NULL AND input_tokens IS NULL AND output_tokens IS NULL AND cached_tokens IS NULL AND write_tokens IS NULL AND reasoning_tokens IS NULL))",
             name="outcome",
         ),
     )

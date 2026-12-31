@@ -62,7 +62,8 @@ WITH consumption AS (
              ELSE a.input_tokens::bigint + a.output_tokens END AS tokens
       FROM dante.chat_attempt a
       JOIN dante.chat_turn t USING (turn_ref)
-     WHERE a.quota_at > :since OR (a.quota_at IS NULL AND a.created_at > :since)
+     WHERE a.outcome <> 'not_sent'
+       AND (a.quota_at > :since OR (a.quota_at IS NULL AND a.created_at > :since))
     UNION ALL
     SELECT t.chat_ref,coalesce(t.quota_tokens,9223372036854775808) AS tokens
       FROM dante.chat_turn t

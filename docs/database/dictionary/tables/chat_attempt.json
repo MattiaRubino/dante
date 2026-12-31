@@ -8,7 +8,7 @@
     "name": "chat_attempt",
     "ownership_class": "dante_owned"
   },
-  "purpose": "Durable accounting for at most two model attempts per admitted private chat turn.",
+  "purpose": "Durable accounting for at most two model attempts per admitted private chat turn. From revision 250, only not_sent proves a pre-transport stop. Prior rejections retain their technical allocation.",
   "classification": {
     "persistence_role": "chat_attempt",
     "canonicality": "technical",
@@ -16,6 +16,8 @@
   },
   "semantic_traceability": {
     "authority_sources": [
+      "docs/architecture/ai/43-low-level-design/18-gateway.md",
+      "docs/architecture/ai/43-low-level-design/22-risorse.md",
       "docs/frontend/home/chat.md",
       "docs/architecture/dante-ai-implementation-baseline-final.md"
     ],
@@ -417,7 +419,7 @@
       },
       {
         "name": "ck_chat_attempt_outcome",
-        "expression_contract": "outcome IN ('dispatching','unknown','rejected','completed','incomplete','invalid','settled','refused','conflict') AND ((outcome = 'dispatching') = (finished_at IS NULL)) AND (outcome NOT IN ('dispatching','unknown','conflict') OR charge >= reserved) AND (outcome <> 'rejected' OR charge = 0)",
+        "expression_contract": "outcome IN ('dispatching','unknown','rejected','not_sent','completed','incomplete','invalid','settled','refused','conflict') AND ((outcome = 'dispatching') = (finished_at IS NULL)) AND (outcome NOT IN ('dispatching','unknown','conflict') OR charge >= reserved) AND (outcome <> 'rejected' OR charge = 0) AND (outcome <> 'not_sent' OR (charge = 0 AND quota_revision IS NOT NULL AND input_tokens IS NULL AND output_tokens IS NULL AND cached_tokens IS NULL AND write_tokens IS NULL AND reasoning_tokens IS NULL))",
         "reason": "Reject structurally invalid or impossible persisted state.",
         "enforced": true,
         "validated": true,

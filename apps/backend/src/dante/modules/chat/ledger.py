@@ -558,7 +558,7 @@ class Ledger:
             ):
                 if receipt.amount is None and not receipt.conflict:
                     return
-                same_usage = (denied and entry.outcome == "rejected") or (
+                same_usage = (denied and entry.outcome in {"rejected", "not_sent"}) or (
                     not denied
                     and usage is not None
                     and (
@@ -605,7 +605,17 @@ class Ledger:
             elif receipt.amount is None:
                 entry.outcome = "refused" if refused else "unknown"
             elif receipt.acceptance is ProviderAcceptanceCertainty.NOT_ACCEPTED:
-                entry.outcome = "rejected"
+                # A rejection reported by the remote peer can consume quota.
+                # Only the local gate knows it never handed off the payload.
+                manifest = self.manifests.get(receipt.attempt)
+                unsent = (
+                    manifest is not None
+                    and manifest.exposure_state is ExposureState.NOT_SENT
+                    and manifest.work_id == receipt.work
+                    and manifest.work_revision == receipt.revision
+                    and entry.outcome == "dispatching"
+                )
+                entry.outcome = "not_sent" if unsent else "rejected"
             else:
                 entry.outcome = (
                     outcome.value
@@ -639,7 +649,7 @@ class Ledger:
         phase_signal(Axis.EXPOSURE, settled)
         if settled == "conflict":
             measurement = "conflict"
-        elif settled == "rejected":
+        elif settled in {"rejected", "not_sent"}:
             measurement = "not_accepted"
         elif usage is not None:
             measurement = "known" if receipt.amount is not None else "partial"
