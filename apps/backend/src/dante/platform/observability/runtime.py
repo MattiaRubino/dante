@@ -6,6 +6,7 @@ import asyncio
 import logging
 from contextlib import suppress
 from dataclasses import dataclass
+from functools import partial
 from threading import Thread
 
 from opentelemetry import trace
@@ -17,7 +18,6 @@ from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation, View
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import SpanLimits, TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ParentBased, Sampler, TraceIdRatioBased
 from opentelemetry.trace import Status, StatusCode, Tracer
 
@@ -29,8 +29,10 @@ from dante.platform.observability.logging import (
 )
 from dante.platform.observability.metrics import AuthTelemetry, DatabaseTelemetry, HttpTelemetry
 
+from .export_health import ExportHealth, ObservedMetrics, ObservedSpans, ProjectedBatch
+from .projection import INSTRUMENTATION, Projection
+
 _LOGGER = logging.getLogger(__name__)
-_INSTRUMENTATION_NAME = "dante.platform.observability"
 _HTTP_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0)
 _DEPENDENCY_BUCKETS = (0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0)
 
@@ -48,6 +50,8 @@ class ObservabilityRuntime:
     auth: AuthTelemetry
     database: DatabaseTelemetry
     logging: LoggingRuntime
+    health: ExportHealth
+    projection: Projection
     _closed: bool = False
 
     async def aclose(self) -> None:
@@ -64,12 +68,20 @@ class ObservabilityRuntime:
 
         def shutdown_providers() -> None:
             try:
-                self.tracer_provider.force_flush(timeout_millis=timeout_millis)
-                self.meter_provider.force_flush(timeout_millis=timeout_millis)
-                self.tracer_provider.shutdown()
-                self.meter_provider.shutdown(timeout_millis=timeout_millis)
-            except BaseException as exc:  # noqa: BLE001 - never leak daemon failures to stderr
-                shutdown_failures.append(exc)
+                for action in (
+                    partial(self.tracer_provider.force_flush, timeout_millis=timeout_millis),
+                    partial(self.meter_provider.force_flush, timeout_millis=timeout_millis),
+                    self.tracer_provider.shutdown,
+                    partial(self.meter_provider.shutdown, timeout_millis=timeout_millis),
+                ):
+                    try:
+                        if action() is False:
+                            raise RuntimeError("incomplete telemetry flush")
+                    except BaseException as exc:  # noqa: BLE001 - isolate each shutdown step
+                        self.health.update(shutdown_failures=1)
+                        shutdown_failures.append(exc)
+                if not shutdown_failures:
+                    self.health.drained()
             finally:
                 with suppress(RuntimeError):
                     loop.call_soon_threadsafe(shutdown_complete.set)
@@ -90,6 +102,7 @@ class ObservabilityRuntime:
                     0
                 ]
         except TimeoutError as exc:
+            self.health.update(shutdown_timeouts=1)
             log_event(
                 _LOGGER,
                 logging.WARNING,
@@ -106,6 +119,20 @@ class ObservabilityRuntime:
                 exception=exc,
             )
         finally:
+            snapshot = self.health.snapshot()
+            if snapshot.unaccounted or snapshot.failed or snapshot.metric_failures:
+                queue_state = "drained" if snapshot.drained else "unknown"
+                log_event(
+                    _LOGGER,
+                    logging.WARNING,
+                    "observability.delivery_loss",
+                    fields={
+                        "queue_state": "unaccounted" if snapshot.unaccounted else queue_state,
+                        "outcome": "failed"
+                        if snapshot.failed or snapshot.metric_failures
+                        else "partial",
+                    },
+                )
             self.logging.close()
 
 
@@ -155,7 +182,9 @@ def create_observability_runtime(
 ) -> ObservabilityRuntime:
     """Build telemetry providers; exporter failure never weakens application truth."""
     logging_runtime = configure_logging(settings)
-    resource = Resource.create(
+    health = ExportHealth()
+    projection = Projection()
+    resource = Resource(
         {
             "service.name": "dante-backend",
             "service.namespace": "dante",
@@ -183,13 +212,14 @@ def create_observability_runtime(
             )
             metric_readers.append(
                 PeriodicExportingMetricReader(
-                    metric_exporter,
+                    ObservedMetrics(metric_exporter, health, projection),
                     export_interval_millis=settings.metric_export_interval_seconds * 1_000,
                     export_timeout_millis=int(settings.export_timeout_seconds * 1_000),
                 )
             )
             exporters_active = True
         except Exception as exc:  # noqa: BLE001 - telemetry construction is fail-open
+            health.update(setup_failures=1)
             sampler = ALWAYS_OFF
             if trace_exporter is not None:
                 with suppress(Exception):
@@ -218,15 +248,17 @@ def create_observability_runtime(
             max_attributes=32,
             max_events=16,
             max_links=8,
-            max_event_attributes=8,
+            max_event_attributes=9,  # Largest closed event: the Home estimate checkpoint.
             max_link_attributes=8,
         ),
         meter_provider=meter_provider,
     )
     if trace_exporter is not None:
         tracer_provider.add_span_processor(
-            BatchSpanProcessor(
-                trace_exporter,
+            ProjectedBatch(
+                ObservedSpans(trace_exporter, health),
+                health,
+                projection,
                 max_queue_size=settings.span_max_queue_size,
                 schedule_delay_millis=settings.span_schedule_delay_milliseconds,
                 max_export_batch_size=settings.span_max_export_batch_size,
@@ -235,8 +267,8 @@ def create_observability_runtime(
             )
         )
 
-    tracer = tracer_provider.get_tracer(_INSTRUMENTATION_NAME)
-    meter = meter_provider.get_meter(_INSTRUMENTATION_NAME)
+    tracer = tracer_provider.get_tracer(INSTRUMENTATION)
+    meter = meter_provider.get_meter(INSTRUMENTATION)
     runtime = ObservabilityRuntime(
         settings=settings,
         tracer_provider=tracer_provider,
@@ -247,6 +279,8 @@ def create_observability_runtime(
         auth=AuthTelemetry(meter),
         database=DatabaseTelemetry(meter, tracer),
         logging=logging_runtime,
+        health=health,
+        projection=projection,
     )
     log_event(
         _LOGGER,

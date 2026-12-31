@@ -2181,7 +2181,7 @@
       "suite": "backend-contract-or-unit",
       "contract_id": "P-OTHER",
       "candidate_behavior": "application bootstrap and HTTP lifecycle",
-      "purpose": "Reject background startup on a failed authentication bootstrap. Verify memory receipt key rotation reaches session factories before automatic copy cleanup starts and that cleanup stops before disposal. Exercise startup, health, production schema exposure and public HTTP behavior through the FastAPI application.",
+      "purpose": "Reject background startup on a failed authentication bootstrap. Verify memory receipt key rotation reaches session factories before automatic copy cleanup starts and that cleanup stops before disposal. Exercise startup, effective route and Home event export catalogs, health, production schema exposure and public HTTP behavior through the FastAPI application.",
       "invariant": "Startup prepares included routes and collects temporary cycles before the first request without building OpenAPI. Readiness still reflects the database runtime.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
@@ -2281,6 +2281,14 @@
       "invariant": "A classified field is suppressed in full before truncation, including its value and any continuations.",
       "status": "UNREVIEWED",
       "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+    },
+    {
+      "path": "apps/backend/tests/test_observability_export.py",
+      "suite": "backend-contract-or-unit",
+      "contract_id": "P-PLATFORM",
+      "purpose": "Observe actual HTTP OTLP requests at a disposable loopback collector under success, rejection, sampling and pressure.",
+      "invariant": "The collector sees only the approved projection. Local rejection, export failure, and queue loss stay distinguishable without recording private error details.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/test_observability_middleware.py",
@@ -6535,8 +6543,24 @@
       "path": "apps/backend/tests/integration/database/test_move_recovery.py",
       "suite": "postgresql",
       "contract_id": "AI-PLANNING",
-      "purpose": "Compare independent private panel delivery and opening evidence across PostgreSQL copies, including a manual calendar revision, stale authority, lock contention and rollback. Correlate distinct renderings and late charges without republishing. Compare aggregated notice obligations by owner and deadline against both receipt families. Preserve adopted native state and one requested notification when local capacity is lost during cancellation. Recheck typed explanations across acceptance, publication, rendering and opening. Inspect SQL projections and first opening after chat retirement.",
+      "purpose": "Compare independent private panel delivery and opening evidence across PostgreSQL copies, including a manual calendar revision, stale authority, lock contention and rollback. Correlate distinct renderings and late charges without republishing. Compare aggregated notice obligations by owner and deadline against both receipt families. Preserve adopted native state and one requested notification when local capacity is lost during cancellation. Recheck typed explanations across acceptance, publication, rendering and opening. Inspect SQL projections and first opening after chat retirement. Verify single-query nested publication cohorts, independent observer status and empty windows under owner scope.",
       "invariant": "Only an exact subsequent panel state may be restored to an existing native receipt. Never issue new work, change the placement or replace an earlier opening.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_service_health.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIAGNOSIS",
+      "purpose": "Exercise revised deadline cohorts, sparse traffic, independent probes and grouped escalation decisions.",
+      "invariant": "Each due obligation counts once across windows. Missing evidence cannot resolve a live incident or redirect an alarm to the wrong service.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/unit/modules/intelligence/test_service_inventory.py",
+      "suite": "backend-unit",
+      "contract_id": "AI-DIAGNOSIS",
+      "purpose": "Rebuild owner completion and dispatch populations and open effect, resource and propagation snapshots across duplicate pages.",
+      "invariant": "Logical completion, original material attempt and latest outstanding balance have distinct denominators. Stale revisions cannot revive retired stock or expose identifiers.",
       "status": "QUALIFIED"
     },
     {

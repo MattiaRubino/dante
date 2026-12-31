@@ -12,8 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
 from dante.modules.intelligence.application.attention import Evidence, absolute_time
+from dante.modules.intelligence.application.service_health import Health, Objective, assess_cohorts
 from dante.modules.intelligence.application.service_report import (
     ActivitySample,
+    Cohorts,
     Exclusion,
     Population,
     Report,
@@ -266,20 +268,79 @@ async def publication_report(
     only before the exclusive deadline. An overdue pending obligation is unresolved.
     Inventory coverage and telemetry health must be supplied separately by the host.
     """
+    windows = await _publication_windows(
+        db, ctx, idle, start=start, recent=start, end=end, complete=complete, heartbeat=heartbeat
+    )
+    return windows.revised if windows else None
+
+
+async def publication_health(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    *,
+    policy: Objective,
+    end: datetime,
+    complete: bool,
+    heartbeat: bool,
+    notification_probe: bool,
+) -> Health | None:
+    """Authorized owner view only. Never aggregate account decisions into a production alarm."""
+    if policy.stage is not Stage.PUBLICATION:
+        raise ValueError("invalid_publication_objective")
+    end = absolute_time(end)
+    windows = await _publication_windows(
+        db,
+        ctx,
+        idle,
+        start=end - policy.long,
+        recent=end - policy.short,
+        end=end,
+        complete=complete,
+        heartbeat=heartbeat,
+    )
+    if windows is None:
+        return None
+    return assess_cohorts(windows, policy=policy, notification_probe=notification_probe)
+
+
+async def _publication_windows(
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    *,
+    start: datetime,
+    recent: datetime,
+    end: datetime,
+    complete: bool,
+    heartbeat: bool,
+) -> Cohorts | None:
     if isinstance(db, HistoricalPlacementSession):
         return None
     await require_interactive(db, ctx, idle)
-    start, end = absolute_time(start), absolute_time(end)
-    if start >= end:
+    start, recent, end = map(absolute_time, (start, recent, end))
+    if not start <= recent < end:
         raise ValueError("invalid_window")
-    as_of, total, published, missed, stopped = (
+    # One row and one statement timestamp even when both windows are empty.
+    latest = Row.due_before >= recent
+    published = func.count().filter(Row.notice_state == "PUBLISHED")
+    missed = func.count().filter(Row.notice_state == "EXPIRED")
+    stopped = func.count().filter(Row.notice_state == "WITHDRAWN")
+    pending = func.count().filter(Row.notice_state == "PENDING")
+    oldest = func.min(Row.due_before).filter(Row.notice_state.in_(("PENDING", "EXPIRED")))
+    values = (
         await db.execute(
             select(
-                func.statement_timestamp(),
-                func.count(),
-                func.count().filter(Row.notice_state == "PUBLISHED"),
-                func.count().filter(Row.notice_state == "EXPIRED"),
-                func.count().filter(Row.notice_state == "WITHDRAWN"),
+                func.statement_timestamp().label("observed"),
+                oldest.label("oldest"),
+                published.label("published"),
+                missed.label("missed"),
+                stopped.label("stopped"),
+                pending.label("pending"),
+                published.filter(latest).label("recent_published"),
+                missed.filter(latest).label("recent_missed"),
+                stopped.filter(latest).label("recent_stopped"),
+                pending.filter(latest).label("recent_pending"),
             ).where(
                 Row.account_ref == ctx.principal.account_ref,
                 Row.self_person_ref == ctx.self_person_ref,
@@ -288,21 +349,35 @@ async def publication_report(
             )
         )
     ).one()
-    result = from_counts(
-        Counter(
-            {
-                Evidence.TIMELY: published,
-                Evidence.MISSED: missed,
-                Evidence.UNKNOWN: total - published - missed - stopped,
-            }
-        ),
-        Counter({Exclusion.STOPPED: stopped}),
-        stage=Stage.PUBLICATION,
-        start=start,
-        end=end,
-        as_of=as_of,
-        complete=complete,
-        heartbeat=heartbeat,
+
+    def summary(
+        begin: datetime, timely: int, expired: int, withdrawn: int, unresolved: int
+    ) -> Report:
+        return from_counts(
+            Counter(
+                {Evidence.TIMELY: timely, Evidence.MISSED: expired, Evidence.UNKNOWN: unresolved}
+            ),
+            Counter({Exclusion.STOPPED: withdrawn}),
+            stage=Stage.PUBLICATION,
+            start=begin,
+            end=end,
+            as_of=values.observed,
+            complete=complete,
+            heartbeat=heartbeat,
+        )
+
+    revised = summary(start, values.published, values.missed, values.stopped, values.pending)
+    current = (
+        revised
+        if start == recent
+        else summary(
+            recent,
+            values.recent_published,
+            values.recent_missed,
+            values.recent_stopped,
+            values.recent_pending,
+        )
     )
+    result = Cohorts(None, revised, current, values.oldest)
     await require_interactive(db, ctx, idle, lock=True)
     return result

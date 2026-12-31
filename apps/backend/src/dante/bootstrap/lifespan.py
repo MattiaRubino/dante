@@ -1,7 +1,6 @@
 """FastAPI lifecycle ownership for process-scoped technical resources."""
 
 import gc
-from collections import deque
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import timedelta
@@ -15,6 +14,7 @@ from dante.auth.provider_flow_runtime import create_provider_flow_runtime
 from dante.auth.service import create_auth_runtime
 from dante.bootstrap.capacity import Deployment, background_settings, verify_database
 from dante.modules.chat import presentation_retention
+from dante.modules.chat.diagnostics import exportable_event
 from dante.modules.chat.ledger import recovery_worker
 from dante.modules.memory import cleanup, period_work
 from dante.modules.watches.runtime import ReaderLimits
@@ -49,7 +49,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # FastAPI resolves included routers lazily. Consume their contexts
         # once before serving concurrent Home reads, without invoking handlers
         # or building OpenAPI. The router owns the cache.
-        deque(routing.iter_route_contexts(app.routes), maxlen=0)
+        observability_runtime.projection.routes = frozenset(
+            context.path
+            for context in routing.iter_route_contexts(app.routes)
+            if context.path is not None
+            and context.path.startswith("/")
+            and len(context.path) <= 160
+        ) | {"unmatched"}
+        observability_runtime.projection.check_event = exportable_event
 
         session_info: dict[str, object] = {
             EXPLANATION_TELEMETRY: ExplanationTelemetry(observability_runtime.meter),

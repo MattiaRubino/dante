@@ -178,6 +178,11 @@ def test_startup_prepares_included_routes_before_the_first_request(
     )
     with TestClient(app) as client:
         assert "/api/v1/temporal/session-panel" in prepared
+        projection = app.state.observability_runtime.projection
+        assert "/api/v1/temporal/session-panel" in projection.routes
+        assert "unmatched" in projection.routes
+        assert projection.check_event("chat.authority.context", {"outcome": "allowed"})
+        assert not projection.check_event("chat.authority.context", {"outcome": "foreign"})
         assert prepared.count("/health/ready") == 1
         assert collections == [len(prepared)]
         assert app.openapi_schema is None

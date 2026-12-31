@@ -118,7 +118,11 @@ class DanteJsonFormatter(logging.Formatter):
             timespec="milliseconds"
         )
         try:
-            message = record.getMessage()
+            message = (
+                "observability.sdk_event"
+                if record.name.startswith("opentelemetry.")
+                else record.getMessage()
+            )
         except Exception:  # noqa: BLE001 - hostile __str__ implementations cannot break logging
             message = "logging.unformattable_event"
         payload: dict[str, str | int | float | bool] = {

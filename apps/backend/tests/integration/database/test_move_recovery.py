@@ -30,14 +30,17 @@ from dante.modules.chat.move_diagnosis import (
     Rendering,
     explain_move_notice,
     inspect_move,
+    publication_health,
     publication_report,
 )
 from dante.modules.chat.service import admit
 from dante.modules.intelligence.application.exposure import Kind, Proof
+from dante.modules.intelligence.application.service_health import Condition, Objective
 from dante.modules.intelligence.application.service_report import (
     Exclusion,
     Population,
     Qualification,
+    Stage,
 )
 from dante.modules.temporal.activity_replan_api import (
     ActivityReplanCommand,
@@ -633,3 +636,77 @@ async def test_retired_chat_leaves_only_the_authorized_card_without_reading_the_
             assert "occurrence_ref" not in projection
         assert await receipt.unread(db, s.ctx, 3600) == 0
     assert not await receipt.recover(s.factory, s.ctx, 3600)
+
+
+async def test_publication_health_uses_one_owner_snapshot_without_certifying_visibility(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    s = scene
+    start = datetime(2025, 5, 12, 10, tzinfo=UTC)
+    hour = timedelta(hours=1)
+    end = start + 24 * hour
+    await _historical_receipts(s, start, end)
+    await _historical_receipts(s, end - hour, end)
+    policy = Objective(Stage.PUBLICATION, Fraction(9, 10), Fraction(3), 24 * hour, hour, 5, 2, hour)
+    calls: list[str] = []
+    async with s.factory.begin() as db:
+
+        def count_receipts(*args: object) -> None:
+            statement = str(args[2])
+            if "plan_move_receipt" in statement:
+                calls.append(statement)
+
+        connection = (await db.connection()).sync_connection
+        sql_event.listen(connection, "before_cursor_execute", count_receipts)
+        try:
+            result = await publication_health(
+                db,
+                s.ctx,
+                3600,
+                policy=policy,
+                end=end,
+                complete=True,
+                heartbeat=True,
+                notification_probe=False,
+            )
+        finally:
+            sql_event.remove(connection, "before_cursor_execute", count_receipts)
+        assert len(calls) == 1
+        assert result
+        assert result.service is Condition.BREACH
+        assert result.notification is Condition.BREACH
+        assert result.windows.initial is None
+        assert result.windows.oldest_unresolved == start
+        total, short = result.windows.revised, result.windows.recent
+        assert total.as_of == short.as_of
+        assert (total.due, total.timely, total.missed, total.unknown) == (12, 4, 4, 4)
+        assert (short.due, short.timely, short.missed, short.unknown) == (6, 2, 2, 2)
+        assert result.long_burn == result.short_burn == (Fraction(10, 3), Fraction(20, 3))
+        assert await receipt.unread(db, s.ctx, 3600) == 2
+        with pytest.raises(ValueError, match="invalid_publication_objective"):
+            await publication_health(
+                db,
+                s.ctx,
+                3600,
+                policy=replace(policy, stage=Stage.VISIBILITY),
+                end=end,
+                complete=True,
+                heartbeat=True,
+                notification_probe=True,
+            )
+    async with owner_scene(s.db, monkeypatch) as stranger, stranger.factory.begin() as db:
+        empty = await publication_health(
+            db,
+            stranger.ctx,
+            3600,
+            policy=policy,
+            end=end,
+            complete=True,
+            heartbeat=False,
+            notification_probe=True,
+        )
+        assert empty
+        assert empty.service is Condition.UNCERTAIN
+        assert empty.windows.revised.status is Qualification.NOT_APPLICABLE
+        assert empty.windows.oldest_unresolved is None

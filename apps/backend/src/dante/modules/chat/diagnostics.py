@@ -2,7 +2,7 @@
 
 import logging
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from enum import Enum
 from threading import Lock
@@ -129,6 +129,16 @@ class Checkpoint(Enum):
     ESTIMATE = "estimate"
 
 
+_BANDS = {
+    "parts": (1, 2, 4, 8, 16, 32),
+    "allowed_ms": (100, 1000, 5000, 15000, 30000, 60000),
+    "reserved_nano_usd": (100000, 1000000, 10000000, 100000000),
+    "input_tokens": (128, 512, 2048, 8192, 32768),
+    "difference": (16, 64, 256, 1024, 4096, 16384),
+    "duration_ms": (1, 10, 50, 100, 500, 1000, 5000, 15000, 30000, 60000),
+}
+
+
 def _band(value: int | None, bounds: tuple[int, ...]) -> str:
     if type(value) is not int or value < 0:
         return "unknown"
@@ -161,9 +171,9 @@ def checkpoint(
     attributes = {
         **fields,
         "policy": revision,
-        "parts": _band(parts, (1, 2, 4, 8, 16, 32)),
-        "allowed_ms": _band(allowed_ms, (100, 1000, 5000, 15000, 30000, 60000)),
-        "reserved_nano_usd": _band(reserved_nano, (100_000, 1_000_000, 10_000_000, 100_000_000)),
+        "parts": _band(parts, _BANDS["parts"]),
+        "allowed_ms": _band(allowed_ms, _BANDS["allowed_ms"]),
+        "reserved_nano_usd": _band(reserved_nano, _BANDS["reserved_nano_usd"]),
     }
     if point is Checkpoint.ESTIMATE:
         delta = (
@@ -173,10 +183,8 @@ def checkpoint(
         )
         attributes.update(
             estimator="utf8-envelope-v1",
-            input_tokens=_band(observed, (128, 512, 2048, 8192, 32768)),
-            difference=_band(
-                abs(delta) if delta is not None else None, (16, 64, 256, 1024, 4096, 16384)
-            ),
+            input_tokens=_band(observed, _BANDS["input_tokens"]),
+            difference=_band(abs(delta) if delta is not None else None, _BANDS["difference"]),
             estimate="unknown"
             if delta is None
             else "over"
@@ -204,11 +212,54 @@ def measure(stage: AIStage, telemetry: AIStageTelemetry | None = None) -> Iterat
             elapsed = (elapsed_ns + 999_999) // 1_000_000
             fields = {
                 "outcome": stage.value,
-                "duration_ms": _band(
-                    elapsed, (1, 10, 50, 100, 500, 1000, 5000, 15000, 30000, 60000)
-                ),
+                "duration_ms": _band(elapsed, _BANDS["duration_ms"]),
             }
             _log(_LOG, "chat.turn.duration", fields)
             _trace("chat.turn.duration", fields)
         else:
             _lost(Loss.UNSUPPORTED)
+
+
+_AUTHORITY = frozenset(
+    (f"chat.authority.{phase}", result) for phase, result in (item.value for item in Signal)
+) | {("chat.authority.diagnostics", "unsupported")}
+_BAND_VALUES = {
+    key: frozenset({"unknown", "zero", "above", *(f"le_{n}" for n in limits)})
+    for key, limits in _BANDS.items()
+}
+
+
+def exportable_event(name: str, attributes: Mapping[str, object]) -> bool:
+    """Apply the producer catalog again to the complete event at the SDK boundary."""
+    outcome = attributes.get("outcome")
+    if type(outcome) is not str:
+        return False
+    if name == "chat.turn.duration":
+        return (
+            attributes.keys() == {"outcome", "duration_ms"}
+            and outcome in {stage.value for stage in AIStage}
+            and type(attributes["duration_ms"]) is str
+            and attributes["duration_ms"] in _BAND_VALUES["duration_ms"]
+        )
+    if name != "chat.turn.checkpoint":
+        return len(attributes) == 1 and (name, outcome) in _AUTHORITY
+    policy = attributes.get("policy")
+    if type(policy) is not str or policy not in ("local", known_policy(policy)):
+        return False
+    if outcome not in {point.value for point in Checkpoint}:
+        return False
+    bands = {"parts", "allowed_ms", "reserved_nano_usd"}
+    fields = {"outcome", "policy"}
+    if outcome == Checkpoint.ESTIMATE.value:
+        bands.update(("input_tokens", "difference"))
+        fields.update(("estimator", "estimate"))
+        if attributes.get("estimator") != "utf8-envelope-v1" or attributes.get("estimate") not in (
+            "unknown",
+            "over",
+            "under",
+            "equal",
+        ):
+            return False
+    return attributes.keys() == fields | bands and all(
+        type(attributes[k]) is str and attributes[k] in _BAND_VALUES[k] for k in bands
+    )
