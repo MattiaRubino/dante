@@ -6292,6 +6292,14 @@
       "status": "QUALIFIED"
     },
     {
+      "path": "apps/backend/tests/integration/database/test_owner_identity.py",
+      "suite": "postgresql",
+      "contract_id": "P-DATABASE",
+      "purpose": "Compare the physical column types, nullability and ordered identity and reference keys for AI and personal knowledge with their Dictionary, and exercise both owner dimensions of a real plan mandate.",
+      "invariant": "Every mapped owner relation retains validated, enforced keys with the declared scopes and referential actions. A plan watch cannot refer to an epoch through another account or person.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
