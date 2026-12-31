@@ -21,6 +21,8 @@ Risolvere l’ambito prima di cercare risorse per ID. Per ID sconosciuto o estra
 
 **Calendario personale.** Per le [letture protette](../../../../apps/backend/src/dante/modules/temporal/availability.py) ricavare la persona dal contesto autenticato o dall’incarico verificato. Controllare account e persona prima di acquisire la radice, dopo l’attesa e prima di emettere la prova. La funzione SQL riceve la persona già autorizzata. Non esporre questo parametro come scelta del client. [Prove con due titolari](../../../workstreams/44-implementation-plan/registro.md#fonti-personali-calendario).
 
+**Identità e costo delle letture.** Nel [controllo per account](../../../workstreams/44-implementation-plan/registro.md#ricerca-per-ambito) confrontare anche il lavoro richiesto al database dal piano riutilizzato. Per una chiave estranea o assente scartare la richiesta puntuale prima di leggere il testo dei turni. Ripetere la verifica di titolarità su rilettura dell’esito e della ricevuta, anche se il client presenta gli identificativi effettivi della precedente sessione.
+
 <a id="c20-02"></a>
 
 ## C20-02 · Contratto di decisione

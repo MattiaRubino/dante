@@ -125,6 +125,8 @@ Per paginare una chat, risalire dalla testa del ramo fino a provare l’apparten
 
 Per la [libreria privata](../../../../apps/backend/src/dante/modules/chat/history.py) senza testo scorrere in ordine le conversazioni attive o archiviate del titolare. Controllare l’appartenenza della testa prima di contare una posizione nella pagina. Mantenere la chiave stabile della chat a parità di priorità e istante. Il trentunesimo risultato indica la presenza della pagina successiva. Nella ricerca testuale generale contare una sola volta ogni conversazione autorizzata. Dentro una chat paginare le singole corrispondenze in ordine di turno, senza ricontare il titolo. [Misura e limiti](../../../workstreams/44-implementation-plan/registro.md#costo-elenco-chat).
 
+Tenere distinte le istruzioni puntuali per titolare e chiave anche nel [piano generico](../../../workstreams/44-implementation-plan/registro.md#ricerca-per-ambito). Per il testo globale, da ciascuno dei due stati di archivio prendere fino a `offset + 31` conversazioni corrispondenti, conservando tutte quelle a pari priorità e istante al confine. Nessun elemento successivo può essere necessario al prefisso globale. Unire i risultati, ordinare le parità per chiave della chat e applicare l’offset una sola volta. Per una chat con titolo e testi corrispondenti conservare l’estratto del turno più recente.
+
 | Bisogno | Accesso candidato | Verifica necessaria |
 |---|---|---|
 | Dettaglio o esito | Prima chiave di proprietario e ID, poi versione. Unicità per comando e per effetto. | Lettura dopo scrittura sull’autorità corrente. Su replica eventuale attendere almeno il punto richiesto o tornare al primario entro budget. |

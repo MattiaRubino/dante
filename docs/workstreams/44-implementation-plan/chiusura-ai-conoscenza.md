@@ -217,6 +217,8 @@ Per la [ricostruzione delle proiezioni](registro.md#generazioni-proiezioni) camb
 
 Per il [confronto dei mandati](registro.md#identita-monitoraggi) verificare perdita della connessione da entrambi i lati del commit, riordino di vincoli equivalenti, scambio delle finestre, revoca durante la scrittura e lettura delle chiavi storiche. Al cambio di mapping o Dizionario ripetere il [controllo delle chiavi](registro.md#chiavi-proprietari) e le prove semantiche del proprietario interessato.
 
+Per la [ricerca privata](registro.md#ricerca-per-ambito) forzare anche il riuso del piano in PostgreSQL. Verificare chiave assente ed estranea sullo stesso client dopo il cambio di account. Includere la rilettura di una ricevuta valida solo per il titolare originario.
+
 Per le [prove contabili firmate](registro.md#prove-contabili-firmate) verificare separatamente il ricevente, la custodia esterna e l’interdizione dei vecchi nodi. Conservare il divieto di riapertura se manca una prova indipendente. La firma di un inventario di prova lascia aperta la qualifica operativa.
 
 Per la [libreria delle chat](registro.md#costo-elenco-chat) misurare separatamente il costo dell’elenco e della ricerca testuale. Controllare il piano della query effettiva per la prima pagina e i confini delle pagine su dati con parità, titoli ripetuti e accessi distinti. Una misura a pagina iniziale non rappresenta il costo di un salto profondo.
