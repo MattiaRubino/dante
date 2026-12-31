@@ -25,6 +25,8 @@ Il [candidato Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa39303
 
 Terrei la distinzione fra tentativo ed esito, la riserva prima della rete, il blocco sull’incertezza e la prova tariffaria. Per condivisione reale e lavoro durevole, proporrei un responsabile comune delle risorse che conosca anche lavori originati fuori dalla chat. Il passaggio è per famiglia, con un solo punto di ammissione onerosa. I [contratti di risorsa](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/contracts/resource.py#L11-L31) descrivono già certezza, ammissione e regolazione parziale del consumo. C22 esplicita ciò che serve per sopravvivere al processo.
 
+I [limiti di servizio](../43-low-level-design/22-risorse.md#c22-02) possono aggregare più percorsi verso la stessa risorsa. Tenere separati frequenza sostenuta, picco, finestra mobile e saldo monetario. Un invio escluso con prova libera la relativa quota. Una rettifica del prezzo mantiene le misure tecniche. Per chiudere un'esposizione oltre termine servono una [decisione attribuibile](../43-low-level-design/22-risorse.md#c22-06) e la verifica dello stato corrente.
+
 ## Come rendere Dante più capace senza cambiare i diritti
 
 | Attività concordata | Garanzia minima | Cosa può modulare un profilo più ricco |

@@ -48,6 +48,8 @@ flowchart TD
 
 Il percorso P1/P2/P3 di H06 decide la struttura del lavoro. La politica per compito sceglie se occorra una capacità di comprensione, estrazione, confronto o ragionamento su vincoli. Il gateway risolve quella capacità in una configurazione ammessa, governa il passaggio dei dati e classifica il tentativo. L’adattatore traduce in protocollo. Il controllo finale conserva H07 e i proprietari effettivi. Una rivalutazione P3 può richiedere soltanto una nuova lettura. Una revisione del modello può rimanere dentro P2.
 
+Nel [percorso Home](../43-low-level-design/18-gateway.md#c18-02) la destinazione deve essere ammissibile prima di preparare il testo. Anche la revisione richiede una coppia autorizzata fino alla consegna. Se la seconda chiamata si ferma prima della rete, rimane la spesa della prima. Conservare separatamente la prova del mancato invio.
+
 ## Cosa sappiamo già da Dante
 
 Il [laboratorio del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/docs/architecture/dante-ai-implementation-baseline-final.md#L1089-L1127) offre un confronto utile. Le etichette Luna, Terra e Sol identificano configurazioni storiche. Le cifre seguenti sono riportate da quel documento, su casi sintetici italiani e inglesi, senza ripetere alcuna prova.

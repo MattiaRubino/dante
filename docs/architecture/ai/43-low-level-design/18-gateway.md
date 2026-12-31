@@ -54,6 +54,8 @@ return no eligible route
 
 Il piano è una selezione preliminare. L’uscita concreta richiede una nuova verifica di attualità e una prenotazione concorrente valida. Una configurazione già fissata non prevale su un blocco di emergenza.
 
+**Controllo Home.** Il [selettore](../../../../apps/backend/src/dante/modules/intelligence/home_gateway.py) confronta compiti, tariffa e configurazione dell'opzione con il catalogo qualificato. Una politica può restringere le coppie di revisione. Non può costruire un salto di ruolo. Escludere prima della serializzazione le destinazioni incompatibili per mandato, ruolo, termine o costo. Misurare il corpo per ciascuna via rimasta e ricontrollare il termine su istanti UTC. Alla presa e dopo l'attesa, ripetere il controllo di idoneità della destinazione e del passaggio fra ruoli. Il controllo finale dei byte e la prenotazione economica restano distinti. [Riscontri](../../../workstreams/44-implementation-plan/registro.md#picchi-rettifiche).
+
 <a id="c18-03"></a>
 
 ## C18-03 · Proiezione e bilancio di contesto
@@ -103,6 +105,8 @@ La regia mantiene `work → step → invocation → provider_attempt`. Il primo 
 6. Verificare l’output su una revisione ancora corrente. Separare validità della risposta, facoltà di mostrarla, certezza dell'esposizione e costo. Una risposta scartata può essere stata elaborata e fatturata. Una rinuncia dell’utente non dimostra che il provider abbia interrotto il calcolo.
 
 Il [budget del candidato](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/application/attempts.py#L85-L150) opera nel proprio event loop. Il [registro Home](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/chat/ledger.py#L127-L194) aggiunge presa transazionale e controlli fra processi. Per un futuro servizio condiviso identificare un unico proprietario durevole del consumo. Gli altri controlli possono restringere l’uso, senza costituire contabilità indipendenti da sommare.
+
+Dalla [revisione 250](../../../database/README.md#proven-non-dispatch), se il profilo o la revisione vengono ritirati dopo la presa, il manifesto locale di mancato invio consente di chiudere il tentativo senza consumare quota tecnica. Conservare il tentativo e il massimo originario. Un rifiuto HTTP o una risposta persa rimangono distinti. Nessun recupero automatico di quota a partire dal solo importo zero.
 
 <a id="c18-05"></a>
 
