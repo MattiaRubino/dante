@@ -69,4 +69,6 @@ L’avviso sullo stato di Dante va al responsabile del servizio. Una card proatt
 - **Analisi differita.** Modifica di qualità, distribuzione di fallback, crescita della coda a bassa priorità o costo crescente senza violazione immediata. Esaminare per versione e famiglia.
 - **Solo diagnostica locale.** Arresti previsti, esempi sintetici, prove isolate. Nessun inoltro ordinario alle destinazioni di produzione. Le prove esplicite del canale operativo mantengono il proprio contratto.
 
+Il candidato verifica gli [indicatori e i guasti di raccolta](../../../workstreams/44-implementation-plan/registro.md#segnali-servizio) fino al ricevitore OTLP locale. La ricostruzione privata delle scadenze usa un unico istante di lettura. I parametri per le prove del motore restano separati dalle soglie del servizio in esercizio.
+
 Le [specifiche C23](../43-low-level-design/23-osservabilita.md) definiscono la correlazione, gli indicatori, il comportamento con campioni mancanti e le verifiche di un incidente. Le nuove regole di allarme sono proposte. Non è stata modificata la configurazione Grafana.

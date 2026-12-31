@@ -90,6 +90,8 @@ Ogni insieme dichiara responsabile, scopo, destinazione, durata massima e proced
 
 I trasporti qualificati per le prove locali filtrano separatamente errori e riferimenti tecnici. Il debug applicativo mantiene disattivati i dettagli delle richieste dei client. Il trasporto SDK isola il contesto della chiamata e restituisce un errore classificato senza concatenare l’eccezione del fornitore. Nessun nuovo fornitore abilitato in Home.
 
+**Confine OTLP del backend.** La [proiezione finale](../../../../apps/backend/src/dante/platform/observability/projection.py) controlla classe, campi, valori, unità e ambito. L'avvio usa i modelli di rotta effettivi. Per gli eventi Home lo stesso catalogo del produttore convalida i dati prima della coda. La stima occupa nove attributi, compreso l'esito. Le metriche scartano i punti estranei prima della codifica. La [regola di piattaforma](../../observability-runtime-contract.md#91-backend-otlp-export-boundary) separa il riscontro dell'esportatore dalla conservazione a valle.
+
 <a id="c23-04"></a>
 
 ## C23-04 · Contratto delle fasi
@@ -131,6 +133,8 @@ Proposta di strumenti OpenTelemetry da mappare sulle serie effettive prima di cr
 
 **Confronto offline.** Nei [campioni per il dimensionamento](21-capacita.md#c21-08) distinguere il numero di richieste da quello delle misure disponibili per ogni distribuzione. Tenere separati tempo totale, primo contenuto utile e completamento qualificato. Un valore mancante non equivale a zero. Ricostruire il picco di ingressi sulla finestra mobile e l'occupazione sulle sovrapposizioni reali. I risultati aggregati della prova non attestano telemetria di produzione.
 
+**Ricostruzione delle popolazioni.** L'[inventario](../../../../apps/backend/src/dante/modules/intelligence/application/service_inventory.py) riceve pagine autorizzate dello stesso proprietario. Ogni identità identifica una conclusione, una revisione superata o un tentativo materiale nel proprio spazio. Correggere una ricevuta non riscrive l'accettazione osservata a fine tentativo. Per effetti, riserve e propagazioni prevale la revisione più alta nota al taglio, comprese le chiusure. Riserva trattenuta e irrisolta condividono la chiave e conservano l'origine temporale. Il ritardo considera la modifica aperta più vecchia della famiglia. L'uscita aggregata indica copertura, salute dell'osservatore e soglia di età fornita dal gestore. Nessun aggiornamento incrementale durante la ricostruzione.
+
 <a id="c23-06"></a>
 
 ## C23-06 · Indicatori di servizio, allarmi e silenzio tecnico
@@ -154,6 +158,10 @@ Per un obiettivo di disponibilità S definito sul medesimo servizio, `burn_rate 
 
 Nel [pannello privato](../../../../apps/backend/src/dante/modules/chat/move_diagnosis.py) la query aggregata considera le ricevute delle occorrenze e dei piani. Il termine è esclusivo. Una pubblicazione valida è tempestiva per costruzione, una scadenza accertata è mancata, il ritiro precedente esclude l’obbligo e la pendenza residua resta ignota. Una risposta rettificata non incrementa contatori. Questa misura della registrazione non certifica la visibilità sul dispositivo. [Esecuzione locale](../../../workstreams/44-implementation-plan/registro.md#consegna-oltre-copia).
 
+**Due finestre.** Il [calcolo](../../../../apps/backend/src/dante/modules/intelligence/application/service_health.py) richiede uno stadio e parametri espliciti. Per ogni quota di puntualità compresa fra L e U il consumo è compreso fra `(1-U)/(1-S)` e `(1-L)/(1-S)`. Confrontare entrambi i limiti sulle due finestre. L'inventario incompleto impedisce una conclusione. La prima fotografia richiede la storia delle prove note alla scadenza. La query privata calcola entrambe le finestre correnti in una sola istruzione PostgreSQL e lascia assente la fotografia storica.
+
+Il motore restituisce una decisione per gruppo. I segnali indipendenti di sorgente e canale sono ingressi espliciti. Una finestra storica riletta oggi conserva il proprio termine. Il ripristino richiede continuità delle letture e riconciliazione. Solo i guasti derivati di servizio sono attenuabili dal padre. L'inoltro, la scelta delle soglie operative e la persistenza dello stato fra processi richiedono il raccordo con il gestore.
+
 **Ambiente degli allarmi.** Il [generatore Grafana](../../../../tooling/observability/grafana_acceptance.py) conserva le espressioni del catalogo per gli otto identificatori operativi. Un ambiente di destinazione incompatibile ferma il piano prima dell’accesso. L’unica sonda locale conserva il proprio gruppo temporaneo. [Procedura ed evidenza necessaria per l’attivazione](../../../development/observability-runbook.md#integrated-operational-acceptance-procedure).
 
 <a id="c23-07"></a>
@@ -171,3 +179,6 @@ Mantenere come riferimento la [configurazione di base](https://github.com/Mattia
 5. Trasferire a H25 un caso sintetico riproducibile con ordine degli eventi, esito atteso e segnali che permettono di distinguerlo. Chiudere con esito provato o incertezza specifica, mai con la sola scomparsa dell’alert.
 
 Con Alloy o Grafana indisponibili devono rimanere attivi il limite locale, la chiusura controllata e la segnalazione di perdita quando osservabile. Evitare code illimitate, arresto dell'applicazione per indisponibilità del vendor e scrittura di payload su file di emergenza. Se invece mancano la ricevuta obbligatoria o il controllo di accesso, bloccare la singola conseguenza dipendente.
+
+
+**Perdite osservabili.** Il [riepilogo del processo](../../../../apps/backend/src/dante/platform/observability/export_health.py) separa scarto di proiezione, errore di esportazione e residuo dopo lo svuotamento. Un arresto incerto lascia ignoto il residuo. I dati non campionati non entrano nel conteggio. Le [prove mirate](../../../workstreams/44-implementation-plan/registro.md#segnali-servizio) usano il trasporto HTTP reale verso un ricevitore isolato senza coinvolgere la destinazione operativa.

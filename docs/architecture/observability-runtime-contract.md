@@ -314,6 +314,12 @@ tokens are never build-time Web configuration.
 Observability never catches and converts product errors, fabricates success,
 changes database transactions or broadens Auth behavior.
 
+### 9.1 Backend OTLP export boundary
+
+[Projection](../../apps/backend/src/dante/platform/observability/projection.py) admits only the owned scope, the five explicit release attributes in section 3 and the instrument schemas in section 4. Effective route templates are collected at startup. The SDK cannot supply extra resource labels. Trace projection precedes queue admission. It drops links, status text, vendor state, unrecognized operations and unsupported events. Error events retain their class only. Home verifies the entire event against its own producer catalog. The largest event requires nine attributes. The sixteen-event limit, configured queue length and sampling policy are unchanged. Metric export filters individual points before encoding, excluding exemplars and uncontrolled descriptions. The structured log formatter replaces SDK messages with a fixed event.
+
+[Process counters](../../apps/backend/src/dante/platform/observability/export_health.py) distinguish projection exclusions, trace export errors, failed metric batches, initialization failure and shutdown faults. A final residual is available only after successful drain. A timeout or incomplete flush leaves it unknown. The shutdown warning carries bounded queue and delivery states. SDK success does not prove downstream persistence, per-item acceptance or user receipt. No new external destination, production rule or time series is enabled. [Candidate evidence and activation limits](../workstreams/44-implementation-plan/registro.md#segnali-servizio).
+
 ## 10. Source-controlled operational assets
 
 The repository owns:
