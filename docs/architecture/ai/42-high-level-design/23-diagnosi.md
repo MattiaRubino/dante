@@ -71,4 +71,6 @@ L’avviso sullo stato di Dante va al responsabile del servizio. Una card proatt
 
 Il candidato verifica gli [indicatori e i guasti di raccolta](../../../workstreams/44-implementation-plan/registro.md#segnali-servizio) fino al ricevitore OTLP locale. La ricostruzione privata delle scadenze usa un unico istante di lettura. I parametri per le prove del motore restano separati dalle soglie del servizio in esercizio.
 
+Sul candidato la [diagnosi delle fasi e degli incidenti](../../../workstreams/44-implementation-plan/registro.md#produttori-servizio) distingue le osservazioni locali dalle prove del proprietario. Un riavvio conserva lo stato dell'incidente e le consegne pendenti. Il destinatario tecnico deve riconoscere una replica della stessa consegna. L'abilitazione del canale resta una decisione operativa del gestore.
+
 Le [specifiche C23](../43-low-level-design/23-osservabilita.md) definiscono la correlazione, gli indicatori, il comportamento con campioni mancanti e le verifiche di un incidente. Le nuove regole di allarme sono proposte. Non è stata modificata la configurazione Grafana.
