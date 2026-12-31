@@ -85,6 +85,99 @@ class Window:
 
 
 @dataclass(frozen=True, slots=True)
+class Pace:
+    """Burst and sustained rate in exact units per interval, without overdraft."""
+
+    burst: int
+    refill: int
+    interval: timedelta
+    initial: int
+
+    def __post_init__(self) -> None:
+        if (
+            not count(self.burst)
+            or not count(self.refill)
+            or not isinstance(self.interval, timedelta)
+            or self.interval <= timedelta(0)
+            or count(self.initial) > self.burst
+        ):
+            raise ValueError("invalid_pace")
+
+
+_MICROSECOND = timedelta(microseconds=1)
+
+
+class _Bucket:
+    """Debt in units times interval microseconds. Only transfer starts refill.
+
+    A pending hold occupies room but cannot refill before transfer. Keep the
+    current busy period to undo a late non-dispatch at its original instant.
+    """
+
+    def __init__(self, pace: Pace, start: datetime) -> None:
+        self.pace = pace
+        self.scale = pace.interval // _MICROSECOND
+        self.start = start
+        self.at = start
+        self.opening = (pace.burst - pace.initial) * self.scale
+        self.debt = self.opening
+        self.events: dict[UUID, tuple[datetime, int]] = {}
+
+    def outstanding(self, now: datetime) -> int:
+        if now < self.at:
+            raise ValueError("clock_regression")
+        elapsed = (now - self.at) // _MICROSECOND
+        return max(0, self.debt - elapsed * self.pace.refill)
+
+    def permits(self, now: datetime, required: int) -> bool:
+        return self.outstanding(now) <= (self.pace.burst - required) * self.scale
+
+    def consume(self, attempt: UUID, now: datetime, quantity: int) -> None:
+        left = self.outstanding(now)
+        if not left:
+            self.opening = 0
+            self.events.clear()
+        if quantity:
+            self.events[attempt] = now, quantity
+        self.at = now
+        self.debt = left + quantity * self.scale
+
+    def cancel(self, attempt: UUID) -> None:
+        if self.events.pop(attempt, None) is None:
+            return
+        last = self.at
+        self.at, self.debt = self.start, self.opening
+        for instant, quantity in self.events.values():
+            self.debt = self.outstanding(instant) + quantity * self.scale
+            self.at = instant
+        self.debt = self.outstanding(last)
+        self.at = last
+
+
+@dataclass(frozen=True, slots=True)
+class ServicePolicy:
+    """The owner binds all applicable service counters to a route and tariff."""
+
+    route: str
+    tariff: str
+    revision: int
+    window: Window
+    dimensions: frozenset[tuple[str, Unit]]
+
+    def __post_init__(self) -> None:
+        if (
+            not self.route.strip()
+            or not self.tariff.strip()
+            or not count(self.revision)
+            or not isinstance(self.window, Window)
+            or not isinstance(self.dimensions, frozenset)
+            or not self.dimensions
+            or any(not name.strip() or not isinstance(unit, Unit) for name, unit in self.dimensions)
+        ):
+            raise ValueError("invalid_service_policy")
+
+
+@dataclass(frozen=True, slots=True)
 class Limit:
     scope: str
     unit: Unit
@@ -92,11 +185,16 @@ class Limit:
     revision: int
     maximum: int
     opening: Balance = Balance()
+    pace: Pace | None = None
 
     def __post_init__(self) -> None:
         if not self.scope.strip() or not isinstance(self.unit, Unit) or not count(self.revision):
             raise ValueError("invalid_limit")
         count(self.maximum)
+        if self.pace is not None and (
+            not isinstance(self.pace, Pace) or self.unit not in (Unit.ATTEMPTS, Unit.TOKENS)
+        ):
+            raise ValueError("invalid_pace_dimension")
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,6 +323,8 @@ class Position:
     amount: Exposure | None = None
     tokens: int | None = None
     released: bool = False
+    policy_revisions: tuple[int, ...] = ()
+    reserved_at: datetime | None = None
 
     def balance(self, unit: Unit) -> Balance:
         if self.released:
@@ -245,7 +345,21 @@ class Position:
 class Forecast:
     """Atomic in-process comparison only. Never connect this class to a transport."""
 
-    def __init__(self, limits: tuple[Limit, ...]) -> None:
+    def __init__(
+        self, limits: tuple[Limit, ...], *, policies: tuple[ServicePolicy, ...] = ()
+    ) -> None:
+        self._policies: dict[str, list[ServicePolicy]] = {}
+        for policy in sorted(policies, key=lambda p: p.window.start):
+            series = self._policies.setdefault(policy.route, [])
+            if series and (
+                series[-1].window.end > policy.window.start
+                or series[-1].revision >= policy.revision
+            ):
+                raise ValueError("invalid_service_policy")
+            series.append(policy)
+        self._buckets = {
+            lim: _Bucket(lim.pace, lim.window.start) for lim in limits if lim.pace is not None
+        }
         self._windows: dict[str, dict[Unit, list[Limit]]] = {}
         for limit in sorted(limits, key=lambda item: item.window.start):
             periods = self._windows.setdefault(limit.scope, {}).setdefault(limit.unit, [])
@@ -306,7 +420,40 @@ class Forecast:
                 active[unit] = periods[index]
         return active
 
-    def _check(self, r: Reservation, now: datetime) -> tuple[Limit, ...]:
+    def _dimensions(
+        self, r: Reservation, now: datetime, old: Position | None
+    ) -> tuple[tuple[Limit, ...], tuple[int, ...]]:
+        required = set(r.scopes)
+        revisions: tuple[int, ...] = ()
+        dimensions: set[tuple[str, Unit]] = set()
+        if self._policies:
+            policies = self._policies.get(r.route, [])
+            index = bisect_right(policies, now, key=lambda p: p.window.start) - 1
+            if index < 0 or now >= policies[index].window.end or policies[index].tariff != r.tariff:
+                raise ValueError("service_policy")
+            policy = policies[index]
+            revisions = (policy.revision,)
+            dimensions.update(policy.dimensions)
+            if old:
+                if policy.revision < old.policy_revisions[-1]:
+                    raise ValueError("clock_regression")
+                if policy.revision != old.policy_revisions[-1]:
+                    revisions = (*old.policy_revisions, policy.revision)
+                    dimensions.update((lim.scope, lim.unit) for lim in old.limits)
+            required.update(scope for scope, _ in dimensions)
+        active: dict[tuple[str, Unit], Limit] = {}
+        for scope in sorted(required):
+            windows = self._active(scope, now)
+            if not windows or len(windows) != len(self._windows[scope]):
+                raise ValueError("missing_dimension" if self._policies else "missing_limit")
+            active.update(((scope, unit), lim) for unit, lim in windows.items())
+        if not dimensions <= active.keys():
+            raise ValueError("missing_dimension")
+        if not any(limit.unit is Unit.USD_NANO for limit in active.values()):
+            raise ValueError("missing_limit")
+        return tuple(active.values()), revisions
+
+    def _check(self, r: Reservation, now: datetime) -> tuple[tuple[Limit, ...], tuple[int, ...]]:
         if now.utcoffset() is None or now >= r.deadline or r.route in self._blocked:
             raise ValueError("route_closed")
         if r.ordinal == 2:
@@ -323,22 +470,21 @@ class Forecast:
                 or (first.tokens or 0) > first.reservation.cost.tokens
             ):
                 raise ValueError("unresolved_predecessor")
-        active: list[Limit] = []
-        for scope in sorted(r.scopes):
-            windows = self._active(scope, now)
-            if not windows or len(windows) != len(self._windows[scope]):
-                raise ValueError("missing_limit")
-            active.extend(windows.values())
-        if not any(limit.unit is Unit.USD_NANO for limit in active):
-            raise ValueError("missing_limit")
+        now = now.astimezone(UTC)
         old = self._positions.get(r.key)
+        if old and old.reserved_at and now < old.reserved_at:
+            raise ValueError("clock_regression")
+        active, revisions = self._dimensions(r, now, old)
         carried = set(old.limits) if old else set()
         for limit in active:
             # At transfer the existing reservation already holds this quantity.
             extra = 0 if limit in carried else r.cost.quantity(limit.unit)
             if self._balances[limit].total + extra > limit.maximum:
                 raise ValueError("limit_" + limit.unit.value)
-        return tuple(active)
+            bucket = self._buckets.get(limit)
+            if bucket and not bucket.permits(now, self._balances[limit].reserved + extra):
+                raise ValueError("pace_" + limit.unit.value)
+        return active, revisions
 
     def require_dimensions(self, scope: str, now: datetime, expected: frozenset[Unit]) -> None:
         if now.utcoffset() is None or not expected <= self._active(scope, now).keys():
@@ -364,7 +510,10 @@ class Forecast:
                 if old.reservation != r:
                     raise ValueError("intent_conflict")
                 return old
-            return self._store(Position(r, self._check(r, now)))
+            limits, revisions = self._check(r, now)
+            return self._store(
+                Position(r, limits, policy_revisions=revisions, reserved_at=now.astimezone(UTC))
+            )
 
     def transfer(self, r: Reservation, now: datetime, invocation: UUID, attempt: UUID) -> Position:
         with self._lock:
@@ -378,14 +527,20 @@ class Forecast:
             if old.attempt or invocation in self._invocations or attempt in self._attempts:
                 raise ValueError("duplicate_attempt")
             # Move the parent's reservation only after every new period admits it.
+            limits, revisions = self._check(r, now)
             pos = replace(
                 old,
-                limits=self._check(r, now),
+                limits=limits,
+                policy_revisions=revisions,
                 invocation=invocation,
                 attempt=attempt,
                 amount=Exposure(r.cost.nano),
             )
             self._store(pos)
+            for limit in limits:
+                bucket = self._buckets.get(limit)
+                if bucket:
+                    bucket.consume(attempt, now.astimezone(UTC), r.cost.quantity(limit.unit))
             self._invocations.add(invocation)
             self._attempts[attempt] = r.key
             return pos
@@ -438,6 +593,7 @@ class Forecast:
             final = kind is not Kind.PARTIAL
             conflict = (
                 pos.released
+                or (kind is Kind.NOT_SENT and pos.last is not None)
                 or current.conflict
                 or (
                     not replacement
@@ -471,11 +627,16 @@ class Forecast:
                     max(pos.tokens or 0, proof.tokens or 0)
                     if conflict
                     else proof.tokens
-                    if kind is Kind.SUBSTITUTE or proof.tokens is not None
+                    if proof.tokens is not None
                     else pos.tokens
                 ),
                 released=kind is Kind.NOT_SENT and not conflict,
             )
+            if updated_pos.released:
+                for limit in pos.limits:
+                    bucket = self._buckets.get(limit)
+                    if bucket:
+                        bucket.cancel(proof.attempt)
             self._proofs[proof.identity] = proof
             return self._store(updated_pos)
 

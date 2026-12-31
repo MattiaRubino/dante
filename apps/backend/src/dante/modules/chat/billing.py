@@ -4,10 +4,11 @@ Only the accounting owner can submit a verified billing fact. No HTTP entry
 point, publication, fresh claim or dispatch authority is attached to a proof.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import Enum
 from hashlib import sha256
+from json import dumps
 from typing import Protocol
 from uuid import UUID
 
@@ -44,6 +45,73 @@ class VerifiedCharge:
     valid_until: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class ExceptionDecision:
+    """The issuer retains the signed decision and its referenced evidence."""
+
+    charge: VerifiedCharge
+    responsible: UUID
+    reason: UUID
+    evidence: UUID
+    deadline: datetime
+    head: str | None
+
+    @property
+    def reference(self) -> str:
+        # Bind the exception to the exact historical assessment. A renewal
+        # of delivery authority is not a second accounting fact.
+        fact = self.charge
+        proof = fact.proof
+        fields = (
+            "home-exception-v1",
+            str(fact.account),
+            str(fact.invocation),
+            fact.profile,
+            str(proof.attempt),
+            proof.source,
+            proof.ref,
+            proof.nano,
+            str(self.responsible),
+            str(self.reason),
+            str(self.evidence),
+            self.deadline.astimezone(UTC).isoformat(),
+            self.head,
+        )
+        return "decision:" + sha256(dumps(fields, separators=(",", ":")).encode()).hexdigest()
+
+
+class ExceptionAuthority(Protocol):
+    """Authenticate the accountable operator, deadline, reason and evidence off lock."""
+
+    def verify_exception(self, payload: bytes) -> ExceptionDecision | None: ...
+
+
+async def decide_charge(
+    factory: async_sessionmaker[AsyncSession], authority: ExceptionAuthority, payload: bytes
+) -> int:
+    if type(payload) is not bytes or not payload:
+        raise ValueError("invalid_delivery")
+    decision = authority.verify_exception(payload)
+    if (
+        type(decision) is not ExceptionDecision
+        or type(decision.charge) is not VerifiedCharge
+        or type(decision.charge.proof) is not Proof
+        or decision.charge.proof.kind is not Kind.FINAL
+        or type(decision.deadline) is not datetime
+        or decision.deadline.utcoffset() is None
+        or any(
+            type(key) is not UUID or not key.int
+            for key in (decision.responsible, decision.reason, decision.evidence)
+        )
+        or (
+            decision.head is not None
+            and (type(decision.head) is not str or len(decision.head) != 64)
+        )
+    ):
+        raise ValueError("unverified_exception")
+    return await _commit_charge(factory, decision.charge, decision)
+
+
 class ReceiptAuthority(Protocol):
     """The trusted issuer authenticates and normalizes outside all database locks."""
 
@@ -59,7 +127,14 @@ async def receive_charge(
     """Commit through a dedicated session. The channel is not a deduplication key."""
     if type(channel) is not Channel or type(payload) is not bytes or not payload:
         raise ValueError("invalid_delivery")
-    fact = authority.verify(channel, payload)
+    return await _commit_charge(factory, authority.verify(channel, payload), None)
+
+
+async def _commit_charge(
+    factory: async_sessionmaker[AsyncSession],
+    fact: VerifiedCharge | None,
+    decision: ExceptionDecision | None,
+) -> int:
     if (
         type(fact) is not VerifiedCharge
         or type(fact.proof) is not Proof
@@ -71,12 +146,22 @@ async def receive_charge(
         or fact.valid_until.utcoffset() is None
     ):
         raise ValueError("unverified_delivery")
+    proof = fact.proof
+    if decision:
+        proof = replace(proof, ref=decision.reference)
     async with factory.begin() as db:
         started = await db.scalar(select(func.clock_timestamp()))
         if started is None or started >= fact.valid_until:
             raise ValueError("expired_delivery")
+        if decision and started < decision.deadline:
+            raise ValueError("premature_exception")
         held, changed = await _apply(
-            db, fact.account, fact.invocation, fact.proof, expected_profile=fact.profile
+            db,
+            fact.account,
+            fact.invocation,
+            proof,
+            expected_profile=fact.profile,
+            decision=decision,
         )
         finished = await db.scalar(select(func.clock_timestamp()))
         if finished is None or not started <= finished < fact.valid_until:
@@ -109,6 +194,7 @@ async def _apply(
     proof: Proof,
     *,
     expected_profile: str | None,
+    decision: ExceptionDecision | None = None,
 ) -> tuple[int, bool]:
     if (
         proof.scope != str(account)
@@ -172,6 +258,13 @@ async def _apply(
         .order_by(Movement.ordinal.desc())
         .limit(1)
     )
+    if decision and (
+        entry.finished_at is None
+        or entry.finished_at > decision.deadline
+        or (last.identity if last else None) != decision.head
+        or (last is not None and last.kind != Kind.PARTIAL)
+    ):
+        raise ValueError("unmatched_exception")
     refused = unmetered_refusal(entry)
     if last:
         if last.held != entry.charge or (

@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 
@@ -482,3 +482,197 @@ def test_indexed_balances_match_independent_replay_for_mixed_windows_and_rollbac
         with pytest.raises(ValueError, match="duplicate_attempt"):
             book.allocate(replace(r, step=uuid7()), NOW, uuid7(), duplicate)
         assert {limit: book.balance(limit) for limit in limits} == expected
+
+
+@pytest.mark.parametrize("measured", [0, 7, 24])
+def test_money_only_revision_cannot_rewrite_technical_fact_or_reopen_review(measured: int) -> None:
+    money = Limit("project", Unit.USD_NANO, JAN, 1, 100)
+    tokens = replace(money, unit=Unit.TOKENS)
+    book = Forecast((money, tokens))
+    first = request()
+    attempt = uuid7()
+    book.allocate(first, NOW, uuid7(), attempt)
+    final = Proof("owner", "project", "final", attempt, Kind.FINAL, 5, tokens=measured)
+    book.reconcile(final)
+    adjustment = replace(
+        final, ref="price", kind=Kind.SUBSTITUTE, previous="final", nano=2, tokens=None
+    )
+    book.reconcile(adjustment)
+    assert book.balance(money) == Balance(confirmed=2)
+    assert book.balance(tokens) == Balance(confirmed=measured)
+    if measured > first.cost.tokens:
+        with pytest.raises(ValueError, match="unresolved_predecessor"):
+            book.reserve(replace(first, ordinal=2, route="alternative"), NOW)
+
+
+def test_partial_even_at_zero_prevents_unconditional_release_for_no_send() -> None:
+    money = Limit("project", Unit.USD_NANO, JAN, 1, 100)
+    book = Forecast((money,))
+    attempt = uuid7()
+    book.allocate(request(), NOW, uuid7(), attempt)
+    partial = Proof("owner", "project", "usage", attempt, Kind.PARTIAL, 0)
+    book.reconcile(partial)
+    book.reconcile(replace(partial, ref="absent", kind=Kind.NOT_SENT, nano=None))
+    assert book.balance(money) == Balance(exposed=10)
+    assert book.blocked == {"synthetic"}
+
+
+def test_pacing_charges_at_transfer_and_preserves_fractional_refill_across_routes() -> None:
+    from dante.modules.intelligence.application.exposure import Pace, ServicePolicy
+
+    cash = Limit("project", Unit.USD_NANO, JAN, 1, 500)
+    scopes = ("endpoint", "organization", "vendor-project", "model-group")
+    per_service = tuple(
+        replace(
+            cash,
+            scope=name,
+            unit=Unit.ATTEMPTS,
+            maximum=100,
+            pace=Pace(2, 3, timedelta(seconds=1), 2),
+        )
+        for name in scopes
+    )
+    policies = tuple(
+        ServicePolicy(name, "rate-1", 1, JAN, frozenset((scope, Unit.ATTEMPTS) for scope in scopes))
+        for name in ("synthetic", "other")
+    )
+    book = Forecast((cash, *per_service), policies=policies)
+    first, second = request(), replace(request(), route="other")
+    book.reserve(first, NOW)
+    book.reserve(second, NOW)
+    at = NOW + timedelta(seconds=10)
+    with pytest.raises(ValueError, match="pace_attempts"):
+        book.reserve(request(), at)
+    for r in (first, second):
+        inv, attempt = uuid7(), uuid7()
+        book.transfer(r, at, inv, attempt)
+        assert book.transfer(r, at, inv, attempt).attempt == attempt
+    for us in (333333, 666666, 999999):
+        with pytest.raises(ValueError, match="pace_attempts"):
+            book.allocate(request(), at + timedelta(microseconds=us), uuid7(), uuid7())
+        book.allocate(request(), at + timedelta(microseconds=us + 1), uuid7(), uuid7())
+    with pytest.raises(ValueError, match="clock_regression"):
+        book.reserve(request(), at)
+    for gate in per_service:
+        assert book.balance(gate) == Balance(confirmed=5)
+    assert book.balance(cash) == Balance(exposed=50)
+    for bad in (replace(request(), route="other2"), replace(request(), tariff="retired")):
+        with pytest.raises(ValueError, match="service_policy"):
+            book.reserve(bad, at)
+    with pytest.raises(ValueError, match="missing_dimension"):
+        Forecast((cash, *per_service[1:]), policies=policies).reserve(request(), NOW)
+
+
+def test_old_and_current_service_dimensions_intersect_at_transfer_and_on_failure() -> None:
+    from dante.modules.intelligence.application.exposure import Pace, ServicePolicy
+
+    cash = Limit("project", Unit.USD_NANO, JAN, 1, 500)
+    group = replace(
+        cash,
+        scope="group",
+        window=Window(NOW, LATER),
+        unit=Unit.TOKENS,
+        pace=Pace(20, 1, timedelta(seconds=1), 0),
+    )
+    endpoint = replace(cash, scope="endpoint", unit=Unit.ATTEMPTS, maximum=1)
+    first = ServicePolicy(
+        "synthetic", "rate-1", 1, Window(JAN.start, NOW), frozenset({("endpoint", Unit.ATTEMPTS)})
+    )
+    second = replace(
+        first, revision=2, window=Window(NOW, LATER), dimensions=frozenset({("group", Unit.TOKENS)})
+    )
+    book = Forecast((cash, group, endpoint), policies=(second, first))
+    r = request()
+    old = book.reserve(r, NOW - timedelta(seconds=1))
+    assert old.policy_revisions == (1,)
+    inv, attempt = uuid7(), uuid7()
+    with pytest.raises(ValueError, match="pace_tokens"):
+        book.transfer(r, NOW + timedelta(seconds=19, microseconds=999999), inv, attempt)
+    assert book.balance(endpoint) == Balance(reserved=1)
+    assert book.balance(group) == Balance()
+    assert book.transfer(r, NOW + timedelta(seconds=20), inv, attempt).policy_revisions == (1, 2)
+    assert book.balance(endpoint) == Balance(confirmed=1)
+    assert book.balance(group) == Balance(exposed=20)
+    with pytest.raises(ValueError, match="service_policy"):
+        book.reserve(request(), LATER)
+
+
+def test_pacing_concurrent_last_slot_and_delayed_non_dispatch_cannot_mint_capacity() -> None:
+    from dante.modules.intelligence.application.exposure import Pace
+
+    cash = Limit("project", Unit.USD_NANO, JAN, 1, 500)
+    gate = replace(cash, unit=Unit.ATTEMPTS, pace=Pace(1, 1, timedelta(seconds=1), 1))
+    book = Forecast((cash, gate))
+    barrier = Barrier(8)
+
+    def contender(_: int) -> bool:
+        barrier.wait()
+        try:
+            book.allocate(request(), NOW, uuid7(), uuid7())
+        except ValueError as exc:
+            if str(exc) != "pace_attempts":
+                raise
+            return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert sum(pool.map(contender, range(8))) == 1
+    attempt = uuid7()
+    book.allocate(request(), NOW + timedelta(seconds=1), uuid7(), attempt)
+    at = NOW + timedelta(seconds=2)
+    book.allocate(request(), at, uuid7(), uuid7())
+    book.reconcile(Proof("source", "project", "absent", attempt, Kind.NOT_SENT))
+    with pytest.raises(ValueError, match="pace_attempts"):
+        book.reserve(request(), at)
+    assert book.balance(gate) == Balance(confirmed=2)
+    assert book.balance(cash) == Balance(exposed=20)
+
+
+@pytest.mark.parametrize(
+    "spec", [(True, 1, 1, 1), (2, 0, 1, 1), (2, 1, -1, 1), (2, 1, 1, 3), (2, 1, 1, False)]
+)
+def test_pace_rejects_non_integer_or_impossible_bounds(spec: tuple[int, int, int, int]) -> None:
+    from dante.modules.intelligence.application.exposure import Pace
+
+    burst, refill, seconds, initial = spec
+    with pytest.raises(ValueError, match=r"invalid_(pace|units)"):
+        Pace(burst, refill, timedelta(seconds=seconds), initial)
+
+
+def test_paced_attempts_match_full_replay_after_out_of_order_non_dispatch() -> None:
+    from fractions import Fraction
+
+    from dante.modules.intelligence.application.exposure import Pace
+
+    cash = Limit("project", Unit.USD_NANO, Window(NOW, LATER), 1, 20000)
+    gate = replace(cash, unit=Unit.TOKENS, pace=Pace(71, 29, timedelta(seconds=3), 53))
+    book = Forecast((cash, gate))
+    history: list[tuple[int, UUID, int]] = []
+    absent: set[UUID] = set()
+    for i in range(160):
+        ms = 259 * i
+        at = NOW + timedelta(milliseconds=ms)
+        if i % 4 == 2 and history:
+            _, target, _ = history[-min(len(history), 1 + i % 7)]
+            proof = Proof("meter", "project", str(target), target, Kind.NOT_SENT)
+            book.reconcile(proof)
+            book.reconcile(proof)
+            absent.add(target)
+        free = Fraction(53)
+        prev = 0
+        for stamp, attempt, units in history:
+            free = min(Fraction(71), free + Fraction((stamp - prev) * 29, 3000))
+            if attempt not in absent:
+                free -= units
+            prev = stamp
+        free = min(Fraction(71), free + Fraction((ms - prev) * 29, 3000))
+        qty = (i * 19) % 28 + 1
+        item = replace(request(), cost=Cost(10, qty))
+        ref = uuid7()
+        if free >= qty:
+            book.allocate(item, at, uuid7(), ref)
+            history.append((ms, ref, qty))
+        else:
+            with pytest.raises(ValueError, match="pace_tokens"):
+                book.allocate(item, at, uuid7(), ref)
+        assert book.balance(gate).total == sum(n for _, key, n in history if key not in absent)

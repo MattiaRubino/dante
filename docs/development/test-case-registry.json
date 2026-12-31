@@ -6223,7 +6223,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Check exact reservations, rollover, late cumulative and incremental adjustments across scoped resource limits. Verify indexed balances against replay, civil folds, late overruns through a second route, paired strategy costs and promise coverage including uncertainty.",
+      "purpose": "Check exact reservations, rollover, late cumulative and incremental adjustments across scoped resource limits. Verify indexed balances against replay, civil folds, late overruns through a second route, paired strategy costs and promise coverage including uncertainty. Exercise owner-issued service dimensions and exact burst refill across routes, concurrent reservations, delayed release, policy rollover and independent technical evidence.",
       "invariant": "Reconciliation never sends or authorizes work. Confirmed and at-risk balances stay disjoint even under concurrent admission or a disputed receipt.",
       "status": "QUALIFIED"
     },
@@ -6263,7 +6263,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Verify process overlap, protected control resources, time remaining and root admission against model limits.  Distinguish permanent rejection from transient contention, duplicate attempts and elapsed deadlines. Reconcile resource counters across owners and control traffic. Keep the ledger unchanged when the live synthetic parent limit forbids the first child. Fence an entire resident batch on failure and recover only physically released capacity across runtime incarnations. Compare closed workload cohorts with occupancy, exact arrival peaks, separated timing distributions and safe denominators.",
+      "purpose": "Verify process overlap, protected control resources, time remaining and root admission against model limits.  Distinguish permanent rejection from transient contention, duplicate attempts and elapsed deadlines. Reconcile resource counters across owners and control traffic. Keep the ledger unchanged when the live synthetic parent limit forbids the first child. Fence an entire resident batch on failure and recover only physically released capacity across runtime incarnations. Compare closed workload cohorts with occupancy, exact arrival peaks, separated timing distributions and safe denominators. Require owner-bound service limits on a synthetic branch and prove rollback before slot reuse.",
       "invariant": "A denied synthetic branch acquires neither exposure nor invocation. Only confirmed physical release restores local execution slots.",
       "status": "QUALIFIED"
     },
@@ -6511,7 +6511,7 @@
       "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Prove shared Home accounting under concurrent corrections, process loss and recovery from an earlier PostgreSQL copy with independent inventory evidence.  Prove one global scanner and takeover after rollback on three independent PostgreSQL pools. Prove a late invoice and its correction cannot establish native placement or notification authority. Exercise historical route recognition beyond the restored cut, stale dispatch, concurrent callback and polling processes, corrections, expiry during settlement and post-commit diagnostics. Require matching quota policy and original technical allocation evidence for recovery, even at identical balances.",
+      "purpose": "Prove shared Home accounting under concurrent corrections, process loss and recovery from an earlier PostgreSQL copy with independent inventory evidence.  Prove one global scanner and takeover after rollback on three independent PostgreSQL pools. Prove a late invoice and its correction cannot establish native placement or notification authority. Exercise historical route recognition beyond the restored cut, stale dispatch, concurrent callback and polling processes, corrections, expiry during settlement and post-commit diagnostics. Require matching quota policy and original technical allocation evidence for recovery, even at identical balances. Require a time-bounded accountable decision on the current unresolved monetary head, including concurrent replay and a later independent correction.",
       "invariant": "Each attempted debit contributes once. Missing or divergent inventory keeps new paid work fenced across sessions without preventing a verified correction.",
       "status": "QUALIFIED"
     },

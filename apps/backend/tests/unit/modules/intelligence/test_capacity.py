@@ -129,7 +129,13 @@ def test_automation_cannot_consume_calls_from_a_denied_branch_or_duplicate_root(
         replace(cost, scope=str(demand.owner)),
         replace(cost, scope="project"),
     )
-    book = Forecast(scopes)
+    from dante.modules.intelligence.application.exposure import Pace, ServicePolicy
+
+    service = replace(token, scope="provider", pace=Pace(21504, 1, timedelta(seconds=1), 21504))
+    policy = ServicePolicy(
+        profile.digest, profile.tariff.version, 1, period, frozenset({("provider", Unit.TOKENS)})
+    )
+    book = Forecast((*scopes, service), policies=(policy,))
     step = uuid7()
     attempt = uuid7()
 
@@ -162,7 +168,13 @@ def test_automation_cannot_consume_calls_from_a_denied_branch_or_duplicate_root(
     with pytest.raises(ValueError, match="limit_tokens"):
         check(branch, demand, Forecast((cost, replace(token, maximum=21503), *scopes[2:])))
     assert book.balance(cost) == Balance()
+    exhausted = replace(service, pace=Pace(21504, 1, timedelta(seconds=1), 21503))
+    denied = Forecast((*scopes, exhausted), policies=(policy,))
+    with pytest.raises(ValueError, match="pace_tokens"):
+        check(branch, demand, denied)
+    assert all(denied.balance(limit) == Balance() for limit in (*scopes, exhausted))
     check(branch, demand, book)
+    assert book.balance(service) == Balance(exposed=21504)
     assert book.balance(cost) == Balance(exposed=profile.maximum)
     assert book.balance(token) == Balance(exposed=21504)
     with pytest.raises(ValueError, match="duplicate_step"):

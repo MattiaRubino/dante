@@ -859,3 +859,138 @@ async def test_quota_recovery_requires_current_limits_and_original_token_evidenc
             )
     finally:
         await operator.dispose()
+
+
+async def test_expired_reconciliation_needs_a_bound_decision_and_preserves_newer_proof(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.billing import ExceptionDecision, decide_charge, identity
+    from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
+
+    s = scene
+    invocation, receipt = _priced_attempt(s)
+    with s.admin() as conn:
+        conn.execute(
+            """UPDATE dante.chat_attempt SET created_at=now()-interval '3 days',
+                     finished_at=now()-interval '2 days' WHERE attempt_ref=%s""",
+            (receipt.attempt,),
+        )
+    async with s.factory.begin() as db:
+        opening = await recovery.inventory(db)
+    (debit,) = opening.debits
+    assert debit.profile
+    now = datetime.now(UTC)
+    fact = VerifiedCharge(
+        debit.account, invocation, debit.profile, receipt, now + timedelta(days=1)
+    )
+    original = ExceptionDecision(fact, uuid7(), uuid7(), uuid7(), now - timedelta(days=1), None)
+
+    class Authority:
+        def __init__(self, value: ExceptionDecision) -> None:
+            self.value = value
+
+        def verify_exception(self, payload: bytes) -> ExceptionDecision | None:
+            return self.value if payload == b"decision" else None
+
+    with pytest.raises(ValueError, match="unverified_exception"):
+        await decide_charge(s.factory, Authority(original), b"invalid")
+    for bad, reason in (
+        (replace(original, responsible=UUID(int=0)), "unverified_exception"),
+        (replace(original, reason=UUID(int=0)), "unverified_exception"),
+        (replace(original, evidence=UUID(int=0)), "unverified_exception"),
+        (replace(original, deadline=now + timedelta(hours=1)), "premature_exception"),
+        (replace(original, deadline=now - timedelta(days=4)), "unmatched_exception"),
+        (
+            replace(original, charge=replace(fact, valid_until=now - timedelta(hours=1))),
+            "expired_delivery",
+        ),
+        (replace(original, charge=replace(fact, account=uuid7())), "invalid_monetary_proof"),
+        (replace(original, charge=replace(fact, profile="unrelated")), "unmatched_attempt"),
+        (
+            replace(original, charge=replace(fact, proof=replace(receipt, kind=Kind.PARTIAL))),
+            "unverified_exception",
+        ),
+    ):
+        with pytest.raises(ValueError, match=reason):
+            await decide_charge(s.factory, Authority(bad), b"decision")
+    async with s.factory.begin() as db:
+        assert await recovery.inventory(db) == opening
+    partial = replace(receipt, ref="new-sample", kind=Kind.PARTIAL, nano=2)
+    async with s.factory.begin() as db:
+        assert await reconcile(db, debit.account, invocation, partial) == debit.amount.total
+    with pytest.raises(ValueError, match="unmatched_exception"):
+        await decide_charge(s.factory, Authority(original), b"decision")
+    current = replace(original, head=identity(partial.source, partial.ref))
+    assert (
+        await asyncio.gather(
+            *(decide_charge(s.factory, Authority(current), b"decision") for _ in range(3))
+        )
+        == [3] * 3
+    )
+    for changed in (
+        replace(current, reason=uuid7()),
+        replace(current, responsible=uuid7()),
+        replace(current, evidence=uuid7()),
+        replace(current, deadline=now - timedelta(hours=1)),
+    ):
+        with pytest.raises(ValueError, match="unmatched_exception"):
+            await decide_charge(s.factory, Authority(changed), b"decision")
+    async with s.factory.begin() as db:
+        movements = (await db.scalars(select(Movement).order_by(Movement.ordinal))).all()
+        assert [(v.kind, v.previous, v.amount) for v in movements] == [
+            ("partial", None, 2),
+            ("final", 1, 3),
+        ]
+        assert movements[-1].identity == identity(receipt.source, current.reference)
+        successor = replace(
+            receipt, ref="successor", previous=current.reference, kind=Kind.SUBSTITUTE, nano=6
+        )
+        assert await reconcile(db, debit.account, invocation, successor) == 6
+    assert await decide_charge(s.factory, Authority(current), b"decision") == 6
+    async with s.factory.begin() as db:
+        turn = await db.get(Turn, s.origin.turn)
+        assert turn
+        assert (turn.charge, turn.status, turn.answer) == (6, "unknown", None)
+        (line,) = [v async for v in compare(db)]
+        assert line.balance == Balance(confirmed=6)
+        assert line.attempts == (receipt.attempt,)
+        assert not line.unresolved
+
+
+async def test_exception_and_definitive_meter_compete_for_one_opening(scene: Scenario) -> None:
+    from dante.modules.chat.billing import ExceptionDecision, decide_charge
+    from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
+
+    invocation, receipt = _priced_attempt(scene)
+    async with scene.factory.begin() as db:
+        (debit,) = (await recovery.inventory(db)).debits
+    assert debit.profile
+    now = datetime.now(UTC)
+    fact = VerifiedCharge(
+        debit.account, invocation, debit.profile, receipt, now + timedelta(days=1)
+    )
+    adjustment = replace(fact, proof=replace(receipt, ref="assessment", nano=0))
+
+    class Authority:
+        def verify_exception(self, payload: bytes) -> ExceptionDecision:
+            return ExceptionDecision(adjustment, uuid7(), uuid7(), uuid7(), now, None)
+
+    results = await asyncio.gather(
+        decide_charge(scene.factory, Authority(), b"decision"),
+        receive_charge(
+            scene.factory, _Issuer(Channel.CALLBACK, fact), Channel.CALLBACK, b"callback"
+        ),
+        return_exceptions=True,
+    )
+    async with scene.factory.begin() as db:
+        (movement,) = (await db.scalars(select(Movement))).all()
+        assert movement.amount in (0, 3)
+        assert movement.ordinal == 1
+        winner = int(movement.amount == 3)
+        assert results[winner] == movement.amount
+        error = results[1 - winner]
+        assert isinstance(error, ValueError)
+        assert str(error) == ("unmatched_exception" if winner else "missing_predecessor")
+        (final,) = (await recovery.inventory(db)).debits
+        assert final.state == "settled"
+        assert final.amount == Balance(confirmed=movement.amount)
