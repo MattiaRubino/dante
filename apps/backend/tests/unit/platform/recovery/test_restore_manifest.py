@@ -25,7 +25,12 @@ from dante.platform.recovery.restore_manifest import (
 )
 
 BUILD = Build(
-    180006, frozenset({("vector", "0.8.6"), ("unaccent", "1.1")}), "head", "reader", "a" * 64
+    180006,
+    frozenset({("vector", "0.8.6"), ("unaccent", "1.1")}),
+    "head",
+    "reader",
+    "a" * 64,
+    "c" * 64,
 )
 
 
@@ -96,6 +101,7 @@ def test_wrong_copy_or_unobserved_target_never_certifies_replay() -> None:
         replace(BUILD, application="older"),
         replace(BUILD, schema="older"),
         replace(BUILD, catalog="b" * 64),
+        replace(BUILD, access="b" * 64),
     ):
         assert not assess(request, archive, replace(observed, build=changed)).database_matched
     with pytest.raises(ValueError, match="invalid_target"):
@@ -355,6 +361,10 @@ def test_manifest_and_observation_require_independent_immutable_evidence() -> No
     for catalog in ("", "b" * 63, "g" * 64, "b" * 65):
         with pytest.raises(ValueError, match="invalid_build"):
             replace(BUILD, catalog=catalog)
+        with pytest.raises(ValueError, match="invalid_build"):
+            replace(BUILD, access=catalog)
+    with pytest.raises(ValueError, match="invalid_build"):
+        replace(BUILD, access=None)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="invalid_manifest"):
         Manifest(target, None, ())  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="invalid_manifest"):

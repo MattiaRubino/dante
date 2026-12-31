@@ -128,12 +128,15 @@ class Build:
     schema: str
     application: str
     catalog: str
+    access: str
 
     def __post_init__(self) -> None:
         if (
             not _positive(self.postgres, 32)
-            or not isinstance(self.catalog, str)
-            or not re.fullmatch(r"[a-f0-9]{64}", self.catalog)
+            or any(
+                not isinstance(evidence, str) or not re.fullmatch(r"[a-f0-9]{64}", evidence)
+                for evidence in (self.catalog, self.access)
+            )
             or not isinstance(self.schema, str)
             or not self.schema.strip()
             or not isinstance(self.application, str)

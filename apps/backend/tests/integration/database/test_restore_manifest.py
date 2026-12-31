@@ -31,7 +31,7 @@ from dante.modules.watches.resumption import check_clocks
 from dante.platform.database.mappings.chat import ChatConversationRow
 from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow
 from dante.platform.recovery.incident import Timeline, measure
-from dante.platform.recovery.restore_catalog import CATALOG_QUERY
+from dante.platform.recovery.restore_catalog import ACCESS_QUERY, CATALOG_QUERY, RECOVERY_EVIDENCE
 from dante.platform.recovery.restore_manifest import (
     Backup,
     Build,
@@ -146,6 +146,7 @@ SELECT json_build_object(
     'history', (SELECT pg_read_file('pg_wal/'||upper(lpad(to_hex(timeline_id),8,'0'))||'.history')
                 FROM pg_control_checkpoint()),
     'catalog', (CATALOG_QUERY),
+    'access', (ACCESS_QUERY),
     'cluster', (SELECT system_identifier::text FROM pg_control_system()),
     'end', pg_last_wal_replay_lsn()::text,
     'promoted', NOT pg_is_in_recovery(),
@@ -233,13 +234,21 @@ async def _replay(s: Scenario) -> None:
         cluster, size, version, schema = metadata
         extensions = admin.execute("SELECT extname,extversion FROM pg_extension").fetchall()
         admin.execute("SET LOCAL search_path = pg_catalog, pg_temp")
-        catalog = admin.execute(CATALOG_QUERY).fetchone()
+        catalog = admin.execute(RECOVERY_EVIDENCE).fetchone()
         assert catalog
         assert catalog[0]
+        assert catalog[1]
         assert schema == CANDIDATE_HEAD
     assert int(manifest["System-Identifier"]) == cluster
     base = Backup(uuid7(), cluster, wal_range["Timeline"], lsn(wal_range["End-LSN"]), size)
-    build = Build(int(version), frozenset(extensions), schema, "private-move-reader-v1", catalog[0])
+    build = Build(
+        int(version),
+        frozenset(extensions),
+        schema,
+        "private-move-reader-v1",
+        catalog[0],
+        catalog[1],
+    )
     head = await send("Confermo", moved=True)
     async with s.factory.begin() as db:
         row = (await db.scalars(select(PlanMoveReceiptRow))).one()
@@ -299,8 +308,10 @@ async def _replay(s: Scenario) -> None:
     final = Point(base, "after_withdrawal", _point(s, "after_withdrawal"))
     # psql on the private socket. Only the fixture's UUIDs and integer revision are bound.
     query = withdrawal_check(proof).compile(compile_kwargs={"literal_binds": True})
-    script = _RESTORE.replace("WITHDRAWAL_QUERY", str(query)).replace(
-        "CATALOG_QUERY", CATALOG_QUERY
+    script = (
+        _RESTORE.replace("WITHDRAWAL_QUERY", str(query))
+        .replace("CATALOG_QUERY", CATALOG_QUERY)
+        .replace("ACCESS_QUERY", ACCESS_QUERY)
     )
 
     missing = base.filename((middle - 1) // size)
@@ -340,6 +351,7 @@ async def _replay(s: Scenario) -> None:
         assert data["archive"] == "off"
         assert data["listen"] == ""
         assert data["catalog"] == catalog[0]
+        assert data["access"] == catalog[1]
         point = observed_point(
             base,
             cluster=int(data["cluster"]),
@@ -354,6 +366,7 @@ async def _replay(s: Scenario) -> None:
             data["schema"],
             READER_VERSION,
             data["catalog"],
+            data["access"],
         )
         replay = Replay(point, observed, frozenset(), frozenset())
         matched = assess(request, archive, replay)
@@ -447,3 +460,61 @@ async def test_same_revision_cannot_hide_a_different_recovery_catalog(
                         missed.append(ddl)
                 assert fingerprint() == expected
             assert not missed
+
+
+async def test_recovery_requires_independent_role_evidence_with_unchanged_objects(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from psycopg import sql
+
+    async with owner_scene(migrated_database, monkeypatch) as scene:
+        with scene.admin() as conn:
+            conn.execute("SET LOCAL search_path = pg_catalog, pg_temp")
+            database = sql.Identifier(migrated_database.name)
+
+            def evidence() -> tuple[str, str | None]:
+                row = conn.execute(RECOVERY_EVIDENCE).fetchone()
+                assert row
+                return row[0], row[1]
+
+            catalog, access = evidence()
+            assert access
+            missing = []
+            for ddl in (
+                "ALTER ROLE dante_runtime NOLOGIN",
+                "ALTER ROLE dante_migrator NOLOGIN",
+                "ALTER ROLE dante_observer NOLOGIN",
+                "REVOKE dante_owner FROM dante_migrator",
+                "REVOKE pg_read_all_stats FROM dante_observer",
+                "ALTER ROLE dante_runtime IN DATABASE {} RESET search_path",
+                "ALTER ROLE dante_observer IN DATABASE {} SET search_path = pg_catalog, pg_temp",
+                "ALTER ROLE dante_migrator IN DATABASE {} SET search_path = pg_catalog",
+                "REVOKE CONNECT ON DATABASE {} FROM dante_runtime",
+                "REVOKE TEMPORARY ON DATABASE {} FROM dante_owner",
+                "REVOKE USAGE ON SCHEMA public FROM dante_owner",
+            ):
+                with conn.transaction(force_rollback=True):
+                    conn.execute(sql.SQL(ddl).format(database))
+                    same_objects, current = evidence()
+                    assert same_objects == catalog
+                    if current is not None:
+                        missing.append(ddl)
+                assert evidence() == (catalog, access)
+            assert not missing
+
+            # Connection limits affect availability but leave the role graph intact.
+            with conn.transaction(force_rollback=True):
+                conn.execute("ALTER ROLE dante_runtime CONNECTION LIMIT 0")
+                same_objects, changed = evidence()
+                assert same_objects == catalog
+                assert changed
+                assert changed != access
+            with conn.transaction(force_rollback=True):
+                conn.execute(
+                    sql.SQL(
+                        "ALTER ROLE dante_runtime IN DATABASE {} SET application_name = 'probe'"
+                    ).format(database)
+                )
+                assert evidence() == (catalog, access)
+            assert evidence() == (catalog, access)
