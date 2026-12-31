@@ -42,6 +42,8 @@ Le frecce indicano dipendenze logiche. API e worker condividono contratti, regol
 
 **Compromesso esplicito.** La prima distribuzione può risiedere su una macchina se la pressione è sostenibile. Può recuperare lavoro dopo un riavvio soltanto quando lo stato necessario sopravvive. Una macchina sola non garantisce continuità durante un guasto dell’host o la perdita del disco. Prima di promettere avvisi a tempo anche durante manutenzione occorrono obiettivi di continuità, capacità alternativa e prova del passaggio H24. Nessuna dipendenza dal PC personale in produzione.
 
+**Composizione del candidato.** Il gestore può consegnare alla [fabbrica ASGI](../../../../apps/backend/src/dante/bootstrap/app.py) un inventario versionato dell'host e del gruppo PostgreSQL. Il [controllo di avvio](../43-low-level-design/21-capacita.md#c21-01) confronta identità, versioni, limiti e risorse della composizione, inclusa la sovrapposizione durante un aggiornamento. Negli ambienti che eseguono i lavori privati il profilo esplicito separa le connessioni di sottofondo da quelle del percorso interattivo. Per l'avvio senza inventario si conserva il pool condiviso e manca l'attestazione di capienza complessiva. La scelta del server richiede ancora misure di esercizio.
+
 ## Quale lavoro viene prima
 
 Per le [ramificazioni automatiche](cicli-automazioni.md#passaggi) applicare limiti condivisi fra i worker e contenimento per sorgente. Una raffica di notifiche non deve togliere capacità a stop, revoca e verifica degli effetti incerti.
