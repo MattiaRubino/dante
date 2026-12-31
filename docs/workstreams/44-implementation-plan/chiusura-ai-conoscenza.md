@@ -217,6 +217,8 @@ Per la [ripresa controllata](registro.md#ripresa-controllata) ripetere l’inter
 
 Per la [capacità condivisa](registro.md#capacita-condivisa) ripetere la presa dell’ultimo posto su processi distinti e lo stop con il pool ordinario esaurito. Verificare anche la fotografia ripetibile aperta prima del rilascio, l’assenza di consumo in caso di rifiuto e l’occupazione mantenuta dopo scadenza. Per le [raffiche](registro.md#raffiche-letture) distinguere i segnali prima e durante la lettura dalle posizioni della storia certificata.
 
+Per il [profilo residente](registro.md#sequenze-residenti) verificare il numero reale di sequenze, il contesto di ciascuna e il margine misurato. Separare le prove locali dalla qualificazione del server. Per i [protocolli unari](registro.md#protocolli-unari) ripetere i controlli sui byte prima della conversione SDK e sul testo strutturato, comprese parti miste e generazioni incomplete.
+
 Per il [ciclo di letture](registro.md#ciclo-letture) invertire l’ordine dei risultati, cambiare il profilo tra due accessi e ritirare la concessione secondaria. Contare le letture con blocco prima e dopo l’ottimizzazione, controllare il contenuto della proiezione e interrompere il gruppo in volo. Ripetere il cambio di generazione con rinnovo in corso e già concluso.
 
 Per il [rinnovo di accesso](registro.md#rinnovo-accesso) ripetere la presa da due esecutori, perdere la risposta e cambiare generazione durante il contatto. Verificare separatamente il gestore, il limite dei controlli, la revoca, l’assenza di doppio invio e la conservazione degli effetti. Prima di attivare il gestore aggiornare tutti i lettori della connessione.

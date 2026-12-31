@@ -60,6 +60,8 @@ La priorità appartiene al risultato richiesto, non alla dimensione del modello 
 
 Un incarico può attraversare più classi. Lo spostamento e1 usa un percorso nativo dopo l’eventuale interpretazione. e2 ha una scadenza sua. Una riconciliazione dopo timeout usa una capacità limitata riservata alla verifica, senza acquisire per questo il permesso di inviare di nuovo.
 
+Le [misure locali del 43](../43-low-level-design/21-capacita.md#c21-06) distinguono il caricamento del processo dal primo gruppo, dalle richieste a caldo e dalla saturazione. Le sequenze condividono i pesi, mentre ogni richiesta deve entrare nel proprio slot. In caso di interruzione verificare la cessazione sul dispositivo prima di considerare disponibile la capacità. Il risultato del laboratorio vale per la configurazione osservata.
+
 ## Percorso tecnologico
 
 **Prima configurazione.** Riutilizzare ASGI, processi Python e SQLAlchemy con PostgreSQL, ciclo di risveglio durevole e limiti espliciti. Per GGUF e profilo singolo mantenere llama.cpp come riferimento da qualificare. Confrontare vLLM solo se la combinazione di hardware, formato, modello e richieste concorrenti giustifica batching continuo, gestione dei token residenti e costo operativo. Un runtime differente richiede riconvalida di template, output strutturato, arresto, qualità e contabilizzazione. Tenere il gateway indipendente da entrambi.
