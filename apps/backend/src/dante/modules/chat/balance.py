@@ -16,8 +16,12 @@ from dante.modules.intelligence.contracts.model_access import (
     ProviderUsageEvidence,
     ProviderUsageState,
 )
+from dante.platform.database.mappings.application_context import (
+    AccountApplicationContextRow as Context,
+)
 from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
+from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
 
 from .ledger import unmetered_refusal
@@ -63,7 +67,14 @@ def _detail(a: Attempt) -> Balance | None:
         cache_write_tokens=a.write_tokens,
     )
     amount = profile.tariff.cost(usage)
-    if amount is None or nano_usd(amount) != a.charge:
+    if amount is None:
+        return None
+    try:
+        measured = nano_usd(amount)
+    except ValueError:
+        # Unrepresentable evidence cannot settle a historical reservation.
+        return None
+    if measured != a.charge:
         return None
     return Exposure(a.reserved, a.charge, final=True).balance
 
@@ -155,9 +166,16 @@ async def compare(db: AsyncSession) -> AsyncIterator[Line]:
             Attempt,
             Movement,
         )
+        .select_from(Turn)
+        .join(Conversation, Conversation.chat_ref == Turn.chat_ref)
+        .outerjoin(Context, Context.account_ref == Conversation.account_ref)
         .outerjoin(Attempt, Attempt.turn_ref == Turn.turn_ref)
         .outerjoin(
-            Movement, (Movement.attempt_ref == Attempt.attempt_ref) & (Movement.ordinal == latest)
+            Movement,
+            (Movement.account_ref == Conversation.account_ref)
+            & (Movement.self_person_ref == Context.self_person_ref)
+            & (Movement.attempt_ref == Attempt.attempt_ref)
+            & (Movement.ordinal == latest),
         )
         .order_by(Turn.turn_ref, Attempt.ordinal)
         .execution_options(yield_per=128, populate_existing=True)

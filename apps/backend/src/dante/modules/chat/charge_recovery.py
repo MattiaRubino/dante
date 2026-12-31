@@ -90,7 +90,7 @@ class Inventory:
 
     @property
     def digest(self) -> str:
-        value = sha256(b"home-charges:v3:usd_nano")
+        value = sha256(b"home-charges:v4:usd_nano")
         value.update(bytes.fromhex(self.quota_digest))
         value.update(bytes([self.busy]))
         for row in self.debits:
@@ -227,7 +227,7 @@ def _verify_movement(
 async def inventory(db: AsyncSession) -> Inventory:
     """Fence policy changes and include technical usage even at zero charge."""
     await lock_budget(db)
-    limits = sha256(b"home-quotas:v1")
+    limits = sha256(b"home-quotas:v2")
     policies = (await db.execute(select(Policy.__table__).order_by(Policy.revision))).all()
     if not policies:
         raise RecoveryError("missing_quota_policy")
@@ -352,6 +352,11 @@ async def inventory(db: AsyncSession) -> Inventory:
                             (entry.quota_at or entry.created_at).astimezone(UTC),
                             entry.input_tokens,
                             entry.output_tokens,
+                            # Null evidence differs from an observed zero, even
+                            # when a later invoice confirms the same amount.
+                            entry.cached_tokens,
+                            entry.write_tokens,
+                            entry.reasoning_tokens,
                         )
                     )
                 )

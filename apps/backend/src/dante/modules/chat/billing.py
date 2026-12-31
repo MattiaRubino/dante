@@ -218,6 +218,16 @@ async def _apply(
                 Attempt.attempt_ref == proof.attempt,
                 Attempt.invocation_ref == invocation,
                 Turn.status != "running",
+                # The unique first position owns the entire chain. Each
+                # successor has a composite FK to its same-owner predecessor.
+                ~select(Movement.ordinal)
+                .where(
+                    Movement.attempt_ref == Attempt.attempt_ref,
+                    Movement.ordinal == 1,
+                    (Movement.account_ref != account)
+                    | (Movement.self_person_ref != Context.self_person_ref),
+                )
+                .exists(),
             )
             .with_for_update(of=(Conversation, Turn))
             .execution_options(populate_existing=True)
@@ -255,7 +265,11 @@ async def _apply(
         return entry.charge, False
     last = await db.scalar(
         select(Movement)
-        .where(Movement.attempt_ref == proof.attempt)
+        .where(
+            Movement.account_ref == account,
+            Movement.self_person_ref == person,
+            Movement.attempt_ref == proof.attempt,
+        )
         .order_by(Movement.ordinal.desc())
         .limit(1)
     )

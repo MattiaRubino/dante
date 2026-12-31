@@ -1045,3 +1045,180 @@ async def test_exact_turn_limit_survives_rejected_increment_and_statement_replay
         assert await db.scalar(select(Turn.charge)) == 1
         assert await reconcile(db, account, invocation, first) == 0
         assert await db.scalar(select(Turn.charge)) == 1
+
+
+async def test_misbound_movement_cannot_settle_or_extend_a_turn(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    account = scene.fence.owner.account
+    invocation, proof = _priced_attempt(scene)
+    async with scene.factory.begin() as db:
+        assert await reconcile(db, account, invocation, proof) == 3
+    async with owner_scene(scene.db, monkeypatch) as other:
+        # A damaged copy may satisfy both independent FKs while joining
+        # an existing attempt to the wrong (also existing) owner.
+        with scene.admin() as conn:
+            conn.execute(
+                """UPDATE dante.chat_charge_proof SET account_ref=%s,self_person_ref=%s
+                WHERE attempt_ref=%s""",
+                (*other.fence.owner.key, proof.attempt),
+            )
+        async with scene.factory.begin() as db:
+            (line,) = [item async for item in compare(db) if item.turn == scene.origin.turn]
+            assert line.unresolved
+            assert line.balance.confirmed == 0
+            assert line.balance.total == 3
+        with pytest.raises(recovery.RecoveryError, match="inconsistent_proof"):
+            async with scene.factory.begin() as db:
+                await recovery.inventory(db)
+        successor = replace(
+            proof, ref=str(uuid7()), previous=proof.ref, kind=Kind.INCREMENT, nano=1
+        )
+        for receipt in (proof, successor):
+            with pytest.raises(ValueError, match="unmatched_attempt"):
+                async with scene.factory.begin() as db:
+                    await reconcile(db, account, invocation, receipt)
+        with scene.admin() as conn:
+            assert conn.execute("SELECT ordinal,held FROM dante.chat_charge_proof").fetchall() == [
+                (1, 3)
+            ]
+
+
+async def test_out_of_profile_usage_keeps_exposure_and_other_attempts_readable(
+    scene: Scenario,
+) -> None:
+    _, first = _priced_attempt(scene)
+    _, second = _priced_attempt(scene, 2)
+    with scene.admin() as db:
+        db.execute(
+            """UPDATE dante.chat_attempt SET outcome='completed',input_tokens=0,
+            output_tokens=%s,reasoning_tokens=0,cached_tokens=0,write_tokens=0
+            WHERE attempt_ref=%s""",
+            ((1 << 31) - 1, first.attempt),
+        )
+    async with scene.factory.begin() as session:
+        (line,) = [item async for item in compare(session)]
+        assert line.unresolved
+        assert line.balance.confirmed == 0
+        assert line.balance.exposed == line.charge > 0
+        inventory = await recovery.inventory(session)
+        broken, pending = inventory.debits
+        assert broken.attempt == first.attempt
+        assert broken.disputed
+        assert broken.amount.exposed == broken.maximum
+        assert pending.attempt == second.attempt
+        assert pending.amount.exposed == pending.maximum
+
+
+async def test_recovery_requires_matching_usage_breakdown_even_with_identical_payment(
+    scene: Scenario,
+) -> None:
+    s = scene
+    invocation, fact = _priced_attempt(s)
+    operator = create_async_engine(
+        s.db.sqlalchemy_url(s.db.cluster.admin_user, s.db.cluster.admin_password)
+    )
+    factory = async_sessionmaker(operator)
+    try:
+        async with factory.begin() as db:
+            ticket = await recovery.isolate(db, uuid7(), expected=0)
+        async with s.factory.begin() as db:
+            await reconcile(db, s.fence.owner.account, invocation, fact)
+
+        def counters(cached: int | None, written: int | None, reasoning: int | None) -> None:
+            with s.admin() as conn:
+                conn.execute(
+                    """UPDATE dante.chat_attempt SET input_tokens=10, output_tokens=8,
+                    cached_tokens=%s,write_tokens=%s,reasoning_tokens=%s WHERE attempt_ref=%s""",
+                    (cached, written, reasoning, fact.attempt),
+                )
+
+        counters(0, 0, 0)
+        async with factory.begin() as db:
+            original = await recovery.inventory(db)
+        deadline = datetime.now(UTC) + timedelta(days=1)
+        proof = recovery.Attestation(ticket, original.digest, deadline, True, True, True)
+        for changes in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (None, 0, 0), (0, None, 0), (0, 0, None)):
+            counters(*changes)
+            async with factory.begin() as db:
+                changed = await recovery.inventory(db)
+                assert changed.debits == original.debits
+                assert changed.digest != original.digest
+                with pytest.raises(recovery.RecoveryError, match="not_reconciled"):
+                    await recovery.reconcile_copy(db, original, proof, release=True)
+                assert await db.scalar(select(Control.isolated))
+        counters(0, 0, 0)
+        async with factory.begin() as db:
+            report = await recovery.reconcile_copy(db, original, proof, release=True)
+            assert report.aligned
+            assert await db.scalar(select(Control.isolated)) is False
+    finally:
+        await operator.dispose()
+
+
+async def test_long_chain_uses_one_head_read_and_preserves_every_historical_link(
+    scene: Scenario,
+) -> None:
+    from sqlalchemy import event
+
+    invocation, fact = _priced_attempt(scene)
+    async with scene.factory.begin() as db:
+        await reconcile(db, scene.fence.owner.account, invocation, fact)
+
+    # Span more than two full recovery batches. The last substitution
+    # restores the original price, while intermediate amounts differ.
+    with scene.admin() as conn:
+        conn.execute(
+            """INSERT INTO dante.chat_charge_proof
+            (account_ref,self_person_ref,attempt_ref,ordinal,previous,identity,kind,
+             amount,confirmed,held,recorded_at)
+            SELECT account_ref,self_person_ref,attempt_ref,i,i-1,lpad(to_hex(i),64,'0'),
+                   'substitute',num,num,num,recorded_at
+            FROM dante.chat_charge_proof
+            CROSS JOIN generate_series(2,257) AS series(i)
+            CROSS JOIN LATERAL (SELECT CASE WHEN i=257 THEN 3 ELSE i END AS num) AS value
+            WHERE attempt_ref=%s AND ordinal=1""",
+            (fact.attempt,),
+        )
+
+    queries: list[str] = []
+
+    def capture(
+        _conn: object,
+        _cursor: object,
+        statement: str,
+        _params: object,
+        _context: object,
+        _many: bool,
+    ) -> None:
+        queries.append(statement)
+
+    async with scene.factory.begin() as db:
+        reader = await db.connection()
+        event.listen(reader.sync_connection, "before_cursor_execute", capture)
+        try:
+            (line,) = [line async for line in compare(db)]
+            assert line.balance == Balance(confirmed=3)
+            assert not line.unresolved
+            assert len(queries) == 1
+            original = await recovery.inventory(db)
+            assert len(queries) == 4  # Head, budget lock, policies and one ordered scan.
+            assert all(
+                "chat_turn.question" not in q and "chat_turn.answer" not in q for q in queries
+            )
+        finally:
+            event.remove(reader.sync_connection, "before_cursor_execute", capture)
+    (debit,) = original.debits
+    assert len(debit.chain) == 257
+    assert debit.amount == line.balance
+    with scene.admin() as conn2:
+        conn2.execute(
+            """UPDATE dante.chat_charge_proof SET amount=17,confirmed=17,held=17
+            WHERE attempt_ref=%s AND ordinal=129""",
+            (fact.attempt,),
+        )
+    async with scene.factory.begin() as db:
+        changed = await recovery.inventory(db)
+        assert changed.debits[0].amount == debit.amount
+        assert changed.digest != original.digest
+        assert not changed.debits[0].follows(debit)
