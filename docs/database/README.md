@@ -2,7 +2,7 @@
 
 [DANTE AI · HLD / LLD](../architecture/ai/README.md) · [Candidate and delivery status](../workstreams/44-implementation-plan/b00.md)
 
-- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270111_251` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
+- **Status:** Protected source through [PR #94](https://github.com/MattiaRubino/dante/commit/950384e7c899c0054c5eb50641e62151610f2fac). Candidate source through `20270112_252` in [current_materialization](dictionary/scope.json) and the [migration chain](../../apps/backend/migrations/versions/). Installed revisions require separate evidence.
 - **PostgreSQL:** 18.6
 - **Protected-main Alembic head:** `20261218_202`
 - **Protected-main topology:** `250|5|280|111|507|451|629`
@@ -12,6 +12,12 @@
 - **Persistence doctrine:** `../development/backend-cp6-02-postgresql-persistence-constitution.md`
 - **Persistence ADR:** `../decisions/ADR-010-postgresql-persistence-constitution.md`
 - **Timeline workstream authority:** `../workstreams/timeline-temporal-operational-map.md`
+
+## Personal occurrence inventory
+
+Apply [revision 252](../../apps/backend/migrations/versions/20270112_252_scheduled_occurrences.py) before deploying the new availability reader. It adds one [owner-scoped reader](dictionary/routines/list_self_scheduled_occurrences.json) with a fixed search path and an EXECUTE grant to `dante_runtime`. It changes no placements, copies no history and requires no backfill. Earlier readers can continue using their existing functions. Keep the new function in place on application rollback. Database corrections go forward.
+
+The service supplies the authorized person. The reader starts with that person's Event and Routine sources and returns only direct Occurrence references with current placements. It excludes skips and superseded occurrences. Neither original dates nor current lifecycle can rule out a moved exception. Temporal follows all current schedules for each reference and treats the 10,001st placement as overflow. Activity roles and the initial Event binding retain their separate paths.
 
 ## Connector access coordination
 
@@ -212,6 +218,8 @@ Revision `20261222_212` adds a nullable historical receipt on `chat_turn` withou
 ## Personal availability on the candidate
 
 `20261222_209` seeds a [revision for each person](dictionary/tables/availability_guard.json) under writer exclusion. [Invalidation](dictionary/routines/invalidate_availability.json) covers the bindings, current history and payloads listed by the [migration](../../apps/backend/migrations/versions/20261222_209_availability.py). [Revision 210](../../apps/backend/migrations/versions/20261222_210_availability_updates.py) isolates context-field resolution on UPDATE. Revision 211 fences the gap between a native checkpoint and its dependent policy. Use head for every writer. Candidate topology `264|5|281|222|546|473|666`. Direct SQL and invoker or definer paths share row triggers. Runtime has no revision write grant. Keep strong readers off while draining old writers, during bulk maintenance with triggers disabled and after restore until the owner reconciles history and advances the epoch.
+
+Before issuing a protected answer, [Temporal](../../apps/backend/src/dante/modules/temporal/availability.py) checks all 111 trigger bindings, their events and unconditional coverage, and the revision 210 function definition and execution settings. A conditional trigger, column restriction or changed function invalidates that proof. A forward change to the function or bindings requires a coordinated reader update and requalification. Drain protected readers before maintenance. The catalog check cannot recover missed writes.
 
 ## Private watch expansion on the candidate
 

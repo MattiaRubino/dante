@@ -28,6 +28,8 @@ A mismatch is a defect. Protected `main` remains integration authority; candidat
 
 The [inventory anchor](routines/get_self_routine_inventory_seed.json) locates an existing occurrence by active routine and person. The [bounded inventory](routines/list_self_recurrence_edit_occurrences.json) still checks ownership and coverage. See [revision 231](../README.md#routine-progress-on-the-candidate).
 
+The [scheduled occurrence reader](routines/list_self_scheduled_occurrences.json) returns direct references for one authorized person's calendar. It retains moved exceptions and excludes skipped and superseded occurrences. The service reads every current placement for each returned reference, with an overflow witness above 10,000.
+
 The [skip reader](routines/list_self_skipped_calendar_coordinates.json) matches missing calendar candidates by source, governing state and full coordinate. It returns at most 10,001 rows including the overflow sentinel, without reasons or titles.
 
 ## Memory outcomes on the candidate

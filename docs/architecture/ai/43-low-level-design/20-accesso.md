@@ -19,6 +19,8 @@
 
 Risolvere l’ambito prima di cercare risorse per ID. Per ID sconosciuto o estraneo restituire l’esito pubblico omogeneo previsto dalla risorsa, senza comunicare titolo, numero di risultati nascosti, autore o stato di ripetizione. Limitare e rilevare differenze di tempo osservabili senza dichiarare tempi costanti per l’intero servizio. Applicare il controllo anche a file esportati, anteprime, collegamenti diretti, conteggi, cronologia e stato dei lavori.
 
+**Calendario personale.** Per le [letture protette](../../../../apps/backend/src/dante/modules/temporal/availability.py) ricavare la persona dal contesto autenticato o dall’incarico verificato. Controllare account e persona prima di acquisire la radice, dopo l’attesa e prima di emettere la prova. La funzione SQL riceve la persona già autorizzata. Non esporre questo parametro come scelta del client. [Prove con due titolari](../../../workstreams/44-implementation-plan/registro.md#fonti-personali-calendario).
+
 <a id="c20-02"></a>
 
 ## C20-02 · Contratto di decisione
@@ -177,6 +179,7 @@ Per ogni tabella privata documentare chi può selezionare, scrivere, correggere 
 | --- | --- | --- | --- |
 | `chat_conversation`, `chat_turn` | `dante_runtime` tramite [storico](../../../../apps/backend/src/dante/modules/chat/history.py). Il servizio ricava l’account dalla sessione e circoscrive elenco, ricerca e finestra al titolare. | [Servizio](../../../../apps/backend/src/dante/modules/chat/service.py) e storico verificano la chat del titolare prima di usare turno, genitore o revisione. Identificativi client e richiesta riusabili da conti distinti. | Nessuna facoltà di esportazione concessa da questi percorsi. |
 | `occurrence_generation` tramite `get_self_routine_inventory_seed(uuid,uuid)` | Il runtime può eseguire la funzione di `dante_owner`, senza SELECT diretto. Il chiamante verifica la persona, la funzione limita il risultato a persona e fonte. Percorso di ricerca fissato a `pg_catalog,dante,pg_temp`. | Nessuna scrittura o correzione tramite la funzione. | Nessuna esportazione tramite la funzione. |
+| `occurrence_generation` tramite [list_self_scheduled_occurrences](../../../database/dictionary/routines/list_self_scheduled_occurrences.json) | `dante_runtime` ha EXECUTE e non può leggere direttamente le generazioni. La funzione di `dante_owner` usa il percorso fisso `pg_catalog,dante,pg_temp` e restituisce solo riferimenti delle fonti della persona indicata dal servizio. [Prova di aggiornamento](../../../../apps/backend/tests/integration/database/test_migrations.py) con due persone e un identificativo assente sulla stessa connessione. | Nessuna modifica di fonti o collocazioni tramite il lettore. | Nessuna esportazione tramite il lettore. |
 
 Il [giornale del connettore](../../../database/dictionary/tables/connector_record.json) usa il ruolo `dante_runtime` per SELECT e INSERT. UPDATE è ammesso solo su `payload`, `changed_at` e `version_ref`. Nessun DELETE o percorso di esportazione. La chiave comprende account e persona prima di tipo e riferimento. Per i controlli congiunti la selezione usa la stessa coppia e verifica storia, generazione, collegamento e accesso per ogni fonte. La copia e la rotazione sono distinte dalle prove del comando. [Prova su connessione riusata](../../../workstreams/44-implementation-plan/registro.md#ciclo-letture).
 

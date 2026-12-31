@@ -68,6 +68,8 @@ Il [percorso esistente](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa3
 - Il recuperatore acquisisce lo stesso gate della sorgente, verifica i passi già attestati, cambia generazione sotto guardia e riprende soltanto passi idempotenti dimostrabili. Un figlio tardivo della generazione precedente non può scrivere. Chiudere e incrementare la revisione in un ultimo commit dopo aver provato copertura e coerenza. Il timeout non cancella la barriera. Incoerenza irrisolta mantiene la fonte circoscritta in stato incompleto.
 - Se occorre indivisibilità osservabile anche dai lettori nativi, questa barriera AI non basta. Richiedere al dominio una sola transazione o pubblicazione atomica di una nuova versione completa. In mancanza, non offrire quell’impegno.
 
+**Controllo sul candidato personale.** Dopo il blocco e la rilettura dell’autorità, [Temporal](../../../../apps/backend/src/dante/modules/temporal/availability.py) verifica nello stesso comando il censimento dei trigger e la presenza di cicli pendenti. Un trigger con condizione o limitato ad alcune colonne lascia scoperti aggiornamenti anche a nome e conteggio invariati. In questi casi sospendere la prova come per un ciclo incompleto. Datare l’esito dopo l’ultima attesa sull’autorità. [Casi su PostgreSQL](../../../workstreams/44-implementation-plan/registro.md#integrita-disponibilita).
+
 <a id="tracce"></a>
 
 ## Verifica ragionata dei casi limite

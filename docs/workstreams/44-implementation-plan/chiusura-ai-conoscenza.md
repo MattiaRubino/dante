@@ -217,6 +217,8 @@ Per la [ripresa controllata](registro.md#ripresa-controllata) ripetere l’inter
 
 Per la [capacità condivisa](registro.md#capacita-condivisa) ripetere la presa dell’ultimo posto su processi distinti e lo stop con il pool ordinario esaurito. Verificare anche la fotografia ripetibile aperta prima del rilascio, l’assenza di consumo in caso di rifiuto e l’occupazione mantenuta dopo scadenza. Per le [raffiche](registro.md#raffiche-letture) distinguere i segnali prima e durante la lettura dalle posizioni della storia certificata.
 
+Per la [disponibilità protetta](registro.md#integrita-disponibilita) verificare anche la copertura parziale a parità di nome e numero dei trigger e la scadenza durante la rilettura finale. Prima di attivare il lettore delle [serie personali](registro.md#fonti-personali-calendario), applicare la [revisione 252](../../database/README.md#personal-occurrence-inventory). Ripetere l’aggiornamento con dati preesistenti di due titolari. Verificare che un ultimo gruppo incompleto non permetta di dichiarare libero un intervallo.
+
 Per la [copertura del tentativo](registro.md#copertura-tentativi) cambiare la disponibilità delle prove anche senza cambiare la revisione del lavoro. Verificare ingresso, risultato incompleto, correzione e ripetizione. Contare le partenze e i consumi effettivi. Controllare separatamente il riuso della risposta nativa.
 
 Per il [profilo residente](registro.md#sequenze-residenti) verificare il numero reale di sequenze, il contesto di ciascuna e il margine misurato. Separare le prove locali dalla qualificazione del server. Per i [protocolli unari](registro.md#protocolli-unari) ripetere i controlli sui byte prima della conversione SDK e sul testo strutturato, comprese parti miste e generazioni incomplete.
