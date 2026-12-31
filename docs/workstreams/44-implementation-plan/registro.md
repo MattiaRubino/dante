@@ -32,24 +32,24 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 129 | 0 | 47 | 4 | 0 |
+| [Contratti C](#profili) | 180 | 131 | 0 | 45 | 4 | 0 |
 | [Scenari AC](#profili) | 484 | 432 | 0 | 23 | 29 | 0 |
 | [Varianti V](#varianti) | 50 | 46 | 0 | 3 | 1 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **607** | **2** | **80** | **34** | **0** |
+| **Chat AI** | **723** | **609** | **2** | **78** | **34** | **0** |
 | [Contratti K](#contratti-k) | 48 | 44 | 0 | 4 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **177** | **0** | **5** | **1** | **0** |
-| **Totale** | **906** | **784** | **2** | **85** | **35** | **0** |
+| **Totale** | **906** | **786** | **2** | **83** | **35** | **0** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 · Chat, profilo e autorizzazioni | 205 | 42 | 247 | 235 | 0 | 10 | 2 | 0 | 12 |
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 173 | 0 | 6 | 0 | 0 | 6 |
-| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 239 | 0 | 30 | 0 | 0 | 30 |
+| 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 241 | 0 | 28 | 0 | 0 | 28 |
 | 5 · Revisione integrata e consegna | 70 | 2 | 72 | 4 | 2 | 37 | 29 | 0 | 68 |
-| **Totale** | **723** | **183** | **906** | **784** | **2** | **85** | **35** | **0** | **122** |
+| **Totale** | **723** | **183** | **906** | **786** | **2** | **83** | **35** | **0** | **120** |
 
 **Lettura degli stati.** VERIFIED conserva la prova sulla revisione indicata. Le verifiche sono distribuite tra più versioni. IMPLEMENTED identifica un percorso presente da qualificare. IN PROGRESS indica una copertura parziale. TODO indica che il percorso specifico o la prova necessaria resta da individuare o realizzare. BLOCKED richiede un impedimento esplicito che esaurisce le azioni indipendenti sulla riga. I rinvii parziali restano visibili nel residuo. Il censimento documentale non aggiunge PASS.
 
@@ -5333,9 +5333,9 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C19-01 · Identità, revisioni e unità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-01) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Confine di transazione](#confine-transazione) · Rettifica retrodatata e data futura verificate per le preferenze. |
-| [C19-02 · Relazioni minime e integrità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-02) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Versioni presentate](#versioni-presentate) · Vincolo applicativo su proposta, revisione, opzione e riscontro. Non è un nuovo vincolo fisico. |
-| [C19-03 · Unità di lavoro e ripetizione](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-03) | [G25](componenti.md#g25) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Confine di transazione](#confine-transazione) · Per i gruppi Home verificati produttori e rollback. Restano gli altri proprietari. |
+| [C19-01 · Identità, revisioni e unità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-01) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Confine di transazione](#confine-transazione) · Rettifica retrodatata e data futura verificate per le preferenze. [Chiavi e tipi](#chiavi-proprietari) · Identità, generazioni e istanti verificati. Resta da riconciliare il tipo monetario di Home con il 43. |
+| [C19-02 · Relazioni minime e integrità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-02) | [G24](componenti.md#g24) | VERIFIED | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Versioni presentate](#versioni-presentate) · Vincolo applicativo su proposta, revisione, opzione e riscontro. Non è un nuovo vincolo fisico. [Chiavi dei proprietari](#chiavi-proprietari) · Catalogo, vincoli e controlli dei riferimenti applicativi verificati sul candidato. |
+| [C19-03 · Unità di lavoro e ripetizione](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-03) | [G25](componenti.md#g25) | VERIFIED | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Confine di transazione](#confine-transazione) · Per i gruppi Home verificati produttori e rollback. [Monitoraggi e altri proprietari](#identita-monitoraggi) · Ripetizione, attese e commit verificati sul candidato. |
 | [C19-04 · Protezione della disponibilità e della necessità](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-04) | [G21](componenti.md#g21) | VERIFIED | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni e operatori esterni esclusi. [Integrità della disponibilità](#integrita-disponibilita) · Censimento effettivo, scadenza e regressioni dei percorsi personali verificati. |
 | [C19-05 · Fallimenti di transazione e concorrenza](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-05) | [G23](componenti.md#g23) | VERIFIED | [B06](#esito-b06) · Decisione personale e controllo della base corrente. Installazioni e operatori esterni esclusi. [Confine di transazione](#confine-transazione) · Ripetizioni per profilo verificate. [Ripresa](#ripresa-incarichi) · Perdita del riscontro con stato precedente in sola lettura e recupero sul primario, per i profili locali abilitati. |
 | [C19-06 · Letture, indici e cache](../../architecture/ai/43-low-level-design/19-persistenza.md#c19-06) | [G10](componenti.md#g10) | IN PROGRESS | [B05](#esito-b05) · Nuove relazioni e upgrade con dati. Scrittori Temporal B06. [B08](#esito-b08) · preferenze, ricevute e sostegni alla 215. Commutazione in esercizio non eseguita. [Confine di transazione](#confine-transazione) · Riuso delle basi di disponibilità e letture private verificati. Rimangono costi e indici. [Riesame degli ingressi](#audit-ingressi). [Ciclo di lettura](#ciclo-letture) · Lettura congiunta e proiezioni ridotte sul connettore. La misura riguarda solo questo percorso. [Serie personali](#fonti-personali-calendario) · Misurati i gruppi di lettura degli storici. Restano le altre famiglie e i costi a scala di esercizio. |
@@ -5372,11 +5372,11 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
 | [C20-01 · Identità al confine del servizio](../../architecture/ai/43-low-level-design/20-accesso.md#c20-01) | [G01](componenti.md#g01) | IN PROGRESS | [B01](#esito-b01) · Ambito personale del servizio. [Delega privata](#quote-delega) nel motore. Ulteriori destinatari e integrazioni operative nei blocchi proprietari. [Inventario personale](#fonti-personali-calendario) · Persona autorizzata prima della raccolta delle collocazioni dirette. |
-| [C20-02 · Contratto di decisione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-02) | [G03](componenti.md#g03) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Decisione corrente anche dopo il commit e divieto personale nel motore. Restano da qualificare i destinatari in esercizio. [Ciclo di lettura](#ciclo-letture) · Verificata anche la decisione temporale nella consegna al connettore. |
+| [C20-02 · Contratto di decisione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-02) | [G03](componenti.md#g03) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Decisione corrente anche dopo il commit e divieto personale nel motore. Restano da qualificare i destinatari in esercizio. [Ciclo di lettura](#ciclo-letture) · Verificata anche la decisione temporale nella consegna al connettore. [Autorizzazione temporale](#identita-monitoraggi) · Rilettura del permesso dei piani dopo la scrittura. |
 | [C20-03 · Classificazione e propagazione ai derivati](../../architecture/ai/43-low-level-design/20-accesso.md#c20-03) | [G18](componenti.md#g18) | IN PROGRESS | [Spiegazioni autorizzate](#spiegazioni-autorizzate) · [Combinazione e ritiro](#controllo-prima-uscita) e disponibilità aggregata per destinatario. [Materiale di autenticazione riconoscibile](#isolamento-sessioni) intercettato in Home. Resta la copertura delle altre famiglie. |
 | [C20-04 · Ingresso, recupero e strumenti](../../architecture/ai/43-low-level-design/20-accesso.md#c20-04) | [G27](componenti.md#g27) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Calendario interno e selezione senza riordinamento esterno. Restano i collegamenti reali con le relative prove. [Profili e generazioni](#profilo-generazione) · Ricontrollati i metadati degli strumenti e la seconda fonte al rilascio del predicato. [Ciclo di lettura](#ciclo-letture) · Riferimenti di invocazione e risposta verificati sul catalogo nativo. |
 | [C20-05 · Trasferimento e prova di esposizione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-05) | [G12](componenti.md#g12) | IN PROGRESS | [B01](#esito-b01) · Destinazione e scadenza vincolate. Destinatario vincolato in [B13](#esito-b13). [Uscita Home](#uscita-e-diagnosi) · Sonde reali sintetiche, rifiuto e trasporto controllati. Restano le qualifiche esterne sul trattamento. |
-| [C20-06 · Revoca, stop e ripresa](../../architecture/ai/43-low-level-design/20-accesso.md#c20-06) | [G03](componenti.md#g03) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Logout, stop, callback e nuova generazione sullo stesso conto. Restano le verifiche di esercizio. [Ciclo di lettura](#ciclo-letture) · Revoca fra commit e consegna sul profilo isolato. [Cambio del permesso](#generazioni-proiezioni) · Il ritorno al profilo precedente non riattiva una copia già scartata. |
+| [C20-06 · Revoca, stop e ripresa](../../architecture/ai/43-low-level-design/20-accesso.md#c20-06) | [G03](componenti.md#g03) | IN PROGRESS | [Ultimo controllo](#controllo-prima-uscita) · Logout, stop, callback e nuova generazione sullo stesso conto. Restano le verifiche di esercizio. [Ciclo di lettura](#ciclo-letture) · Revoca fra commit e consegna sul profilo isolato. [Cambio del permesso](#generazioni-proiezioni) · Il ritorno al profilo precedente non riattiva una copia già scartata. [Revoca e ripetizione](#identita-monitoraggi) · Il nuovo periodo di autorità non rinnova la busta precedente. |
 | [C20-07 · Superfici, cache e pubblicazione](../../architecture/ai/43-low-level-design/20-accesso.md#c20-07) | [G05](componenti.md#g05) | IN PROGRESS | [B01](#esito-b01) · Uscita del servizio. [B02](#esito-b02) copre la rilettura. Presentazione locale in [B07](#centro-notifiche) e [ritiro delle viste private](#isolamento-sessioni). Resta la qualificazione integrata. |
 | [C20-08 · Ruoli PostgreSQL, gestione operativa e prova di isolamento](../../architecture/ai/43-low-level-design/20-accesso.md#c20-08) | [G24](componenti.md#g24) | IN PROGRESS | [Isolamento delle sessioni](#isolamento-sessioni) · Ruoli e accessi verificati su chat e funzione di lettura delle routine. [Ciclo di lettura](#ciclo-letture) · Matrice estesa al giornale dei connettori con due titolari e una connessione fisica. [Inventario personale](#fonti-personali-calendario) · Distinzione fra esecuzione del lettore e accesso diretto con due titolari alla 252. [Confronto dei cataloghi](#catalogo-ripristino) · Variazioni dei permessi sugli oggetti alla stessa revisione. [Conoscenza personale](#isolamento-personale) · Dieci tabelle verificate per ruolo e colonna, due account e ricevute sulla stessa connessione. [Condizioni di accesso](#ruoli-ripristino) · Verificati quattro ruoli e due appartenenze sulla copia fisica. [Matrice alla 253](#permessi-ricevute) · Confrontati 576 oggetti. Restano le prove applicative per percorso e il dossier di esercizio. |
 | [AC20-01](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac20) | C20-01 | VERIFIED | [B01](#esito-b01) · Payload con persona estranea respinto e contesto alterato rifiutato dal servizio. |
@@ -6123,6 +6123,82 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **OpenAI reale.** Una prima invocazione della riga di comando con selettore vuoto è stata respinta da pytest prima della rete. Per le sonde iniziali e finali usare lo stesso comando pytest con `-s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, con `natural-clocks` e `natural-clocks-en`. I log `weeklyLiveFinal-CASO.log` registrano 2 PASS sul codice finale, 166300 e 166800 nano-USD, modello `gpt-6-luna`. Con le due iniziali, stima complessiva 0,0006667 USD. Queste prove riguardano il percorso mascherato con estremi in lettere. Le richieste settimanali verificate localmente non richiedono un modello.
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
+
+<a id="identita-monitoraggi"></a>
+
+### Tappa 4 · Identità e ripetizione dei monitoraggi privati
+
+**Prima del codice su `cfe0c49df`.** G25 e C19-01/03, C20-02/06. A parità di mandato verificare la chiave su ricostruzione e riavvio, mutazione singola dei vincoli, concorrenza fra conferme, revoca durante scrittura e perdita della risposta. Nessuna nuova superficie o collegamento esterno. PostgreSQL temporaneo, dati sintetici.
+
+**Candidato `807cd6474`.** [Termini](../../../apps/backend/src/dante/modules/watches/plan_watch.py), [transazione](../../../apps/backend/src/dante/modules/watches/authority.py), [pannello](../../../apps/backend/src/dante/modules/watches/panel.py) e [buste](../../../apps/backend/src/dante/modules/watches/commands.py). Tre anomalie riprodotte prima della modifica. A parità di carico cambiava la conferma, il controllo finale ignorava la revoca temporale e un blocco sul conto tratteneva il chiamante oltre il limite. Ripristinato dopo una regressione l’esito indeterminato per budget già esaurito. L’ipotesi di dover nascondere la chiave storica al cambio di epoca era errata. Conservati identificativo e scadenza originali come richiesto dalla prova di [ritiro dell’epoca](../../../apps/backend/tests/integration/database/test_durable_work.py). Vietata l’esecuzione nella nuova epoca.
+
+**Esiti finali.** 44 prove sui monitoraggi. Tre conferme concorrenti, dieci mutazioni separate, una sola riga. Disconnessione reale del driver ai due lati del commit. Prima del commit rimangono zero incarichi, dopo ne rimane uno. Il nuovo chiamante ottiene in entrambi i casi una sola prenotazione senza spostare l’ancora già confermata. La chiave v1 vale solo con riga già presente e riscontro esatto. Provati revoca dopo inserimento, limite consumato in attesa, nuova richiesta, apertura e arresto.
+
+**Altri proprietari di C19-03.** 21 prove su decisione nativa e accettazione pendente, seguito indivisibile, ricezione e ritiro. Un errore inserendo la notifica annulla lo spostamento. L’ammissione del connettore sopravvive alla perdita del riscontro senza ripetere una possibile uscita. I dati personali conservano soltanto i ritiri confermati e la scrittura composta non lascia un risultato parziale. Valgono anche [gruppi Home](#confine-transazione), [decisioni concorrenti](#decisione-occorrenza) e [causalità](#chiavi-proprietari). Verificato il perimetro del candidato. Restano distinti la commutazione di esercizio, la custodia esterna e B14.
+
+Da `apps/backend` in WSL con PostgreSQL temporaneo e dati sintetici.
+
+```sh
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_plan_watch.py \
+  tests/integration/database/test_private_watch.py::test_concurrent_issuance_preserves_original_key_and_expiry_across_epochs \
+  tests/integration/database/test_private_watch.py::test_confirmation_and_stop_release_waiters_without_spending_the_key \
+  tests/integration/database/test_private_watch.py::test_panel_never_reissues_an_old_offer_in_another_epoch \
+  tests/integration/database/test_private_watch.py::test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today \
+  tests/integration/database/test_private_watch.py::test_foreign_account_cannot_discover_replay_or_stop_a_watch \
+  tests/integration/database/test_private_watch.py::test_replay_after_stop_and_broken_source_cannot_create_new_work \
+  tests/integration/database/test_private_watch.py::test_chat_deletion_preserves_independent_revision_and_stop_fences \
+  tests/integration/database/test_private_watch.py::test_crossed_fence_on_an_earlier_revision_blocks_replay_and_inventory \
+  tests/integration/database/test_durable_work.py::test_offline_expiry_retired_epoch_and_incompatible_workers_are_fenced \
+  tests/integration/database/test_durable_work.py::test_commit_boundary_and_replay_preserve_one_reservation_and_turn_projection \
+  tests/integration/database/test_durable_work.py::test_causal_consumption_links_one_winner_and_serializes_last_quota \
+  tests/integration/database/test_durable_work.py::test_last_write_must_still_be_authorized \
+  tests/integration/database/test_durable_work.py::test_generation_handoff_blocks_stale_completion_and_reuses_the_same_debt \
+  tests/integration/database/test_durable_work.py::test_lost_publication_acknowledgement_requires_authoritative_recovery \
+  tests/integration/database/test_durable_work.py::test_retired_commands_cannot_return_after_physical_receipt_removal
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/temporal/test_plan_admission.py::test_review_binds_the_selected_interval_and_recovers_racing_decisions \
+  tests/integration/temporal/test_plan_admission.py::test_native_decision_commits_one_requested_notice \
+  tests/integration/temporal/test_plan_admission.py::test_failed_notice_insert_rolls_back_the_native_decision \
+  tests/integration/temporal/test_plan_admission.py::test_native_receipt_checks_owner_and_session_before_decision_and_replay \
+  tests/integration/temporal/test_plan_admission.py::test_lost_commit_reconciles_only_the_requested_phase \
+  tests/integration/database/test_connector_recovery.py::test_commit_loss_at_connector_admission_never_repeats_a_possible_send \
+  tests/integration/database/test_connector_recovery.py::test_concurrent_dispatch_stop_and_late_poll_callback_share_one_receipt \
+  tests/integration/database/test_personal_memory.py::test_compound_habit_conflict_rollback_and_source_withdrawal \
+  tests/integration/database/test_personal_memory.py::test_recovery_replays_only_confirmed_personal_preference_erasure
+```
+
+<a id="chiavi-proprietari"></a>
+
+### Tappa 4 · Identità fisiche di Chat AI e Conoscenza personale
+
+**Prima della prova su `807cd6474`.** G24 e C19-01/02. Il controllo esistente del catalogo confronta i nomi dei vincoli. Verificare anche la corrispondenza ordinata delle colonne, i tipi, le nullabilità, la validazione delle chiavi e le azioni referenziali in PostgreSQL. Un nome invariato non deve nascondere la perdita di una dimensione del proprietario. Distinguere le chiavi fisiche dai riferimenti interni ai documenti.
+
+**Candidato `6de5fc2c5`.** [Identità e relazioni](../../../apps/backend/tests/integration/database/test_owner_identity.py), due prove. Nello stesso snapshot in sola lettura, dieci famiglie di mapping, 36 tabelle, 428 colonne, 36 chiavi primarie, 27 univoche e 51 esterne. Verificati ordine e destinazione delle colonne, tipi e nullabilità, azioni referenziali e vincoli convalidati, applicati e non differibili. La prima lettura del catalogo distingueva erroneamente un campo vuoto da uno spazio per le azioni non applicabili. Il confronto delle azioni ora riguarda solo le FK. Due inserimenti negativi su mandati di piano, una sola dimensione del proprietario errata per volta, entrambi respinti da `fk_plan_watch_epoch`, zero righe residue.
+
+**Relazioni logiche di C19-02.** 27 prove mirate sui proprietari. G20 conserva occasione, presa e pubblicazione sotto la stessa identità. Per connettori e deleghe la FK vincola la riga al contesto e il proprietario verifica i riferimenti nel documento. Provati nuova connessione sullo stesso conto, cursore in ritardo, origine incoerente, prova di un altro tentativo, contesa sull’ultima quota e ricostruzione incompleta. Identità e ritiro di fonti personali, accesso alla serie, prenotazione del costo e prova successiva restano verificabili dal rispettivo proprietario. Per proposta, vista, scelta ed effetto valgono [versioni presentate](#versioni-presentate), [decisioni concorrenti](#decisione-occorrenza) e [ricevute](#identita-monitoraggi). Nessuna nuova tabella o modifica dei privilegi.
+
+**Qualità.** Ruff e mypy sui sette file Python, nomi, registro dei test e differenze senza errori. Nessuna chiamata a modelli, modifica di prompt o UI, suite E2E, B14 o prova su infrastruttura operativa.
+
+Da `apps/backend` in WSL con PostgreSQL temporaneo e dati sintetici.
+
+```sh
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_owner_identity.py
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_connector_recovery.py::test_same_account_relink_never_inherits_a_cursor_signal_or_effect \
+  tests/integration/database/test_connector_recovery.py::test_late_proof_cannot_cross_authority_or_attempt_boundaries \
+  tests/integration/database/test_connector_recovery.py::test_cross_link_echo_and_inconsistent_origin_block_publication \
+  tests/integration/database/test_connector_recovery.py::test_reconnect_during_read_rejects_late_data_and_old_cursor \
+  tests/integration/database/test_delegation_quota.py::test_last_quota_serializes_two_results_and_replays_only_the_winner \
+  tests/integration/database/test_delegation_quota.py::test_stale_history_and_redefined_period_cannot_reset_consumption \
+  tests/integration/database/test_delegation_quota.py::test_restart_rejects_missing_or_inconsistent_quota_evidence \
+  tests/integration/database/test_charge_recovery.py::test_expired_reconciliation_needs_a_bound_decision_and_preserves_newer_proof \
+  tests/integration/database/test_charge_recovery.py::test_committed_attempt_survives_loss_before_network_and_no_worker_replays \
+  tests/integration/database/test_personal_memory.py::test_worker_owner_and_origin_are_scoped_even_for_identical_titles \
+  tests/integration/database/test_personal_memory.py::test_existing_series_rechecks_native_identity_before_commit \
+  tests/integration/database/test_personal_memory.py::test_future_changes_are_addressed_by_field_and_instant_even_across_timezones \
+  tests/integration/database/test_personal_memory.py::test_reconstruction_checks_receipt_lineage_even_while_paused \
+  tests/integration/database/test_private_suggestions.py::test_declared_interest_requires_independent_proof_even_after_preparation \
+  tests/integration/database/test_durable_work.py::test_repeated_hour_observations_and_fences_compare_elapsed_instants \
+  tests/integration/database/test_durable_work.py::test_two_workers_expiry_and_publication_are_fenced
+```
 
 <a id="permessi-ricevute"></a>
 

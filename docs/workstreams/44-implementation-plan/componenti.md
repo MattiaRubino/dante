@@ -945,6 +945,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 ## 25 · Ricevute autonome, epoche e barriera · NEW
 
+G03/G20/G24/G25. [Chiavi fisiche](registro.md#chiavi-proprietari) verificate sul catalogo e nei lettori dei documenti. Il [motore dei piani](../../../apps/backend/src/dante/modules/watches/plan_watch.py) e il [pannello](../../../apps/backend/src/dante/modules/watches/panel.py) delimitano le attese prima del commit. [Ripetizione](registro.md#identita-monitoraggi) vincolata al mandato e all’autorità corrente. Il calcolo del piano resta fuori dalla transazione.
+
 [Quote e ripresa](registro.md#quote-delega) · Il registro delle deleghe partecipa al commit locale o alla prenotazione del connettore. La diagnosi su richiesta confronta le ricevute con saldi e appartenenze sotto la barriera del titolare. L’attestazione fuori host rimane aperta.
 
 [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B01](blocchi.md#b01) · [B05](blocchi.md#b05)

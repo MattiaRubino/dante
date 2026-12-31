@@ -213,6 +213,8 @@ Per il [tempo dopo il ripristino](registro.md#tempo-ripristinato) conservare un 
 
 Per la [ricostruzione delle proiezioni](registro.md#generazioni-proiezioni) cambiare anche un solo elemento a conteggio invariato. Verificare lettura e scrittura dopo un cambio di generazione, il ritorno alla concessione precedente e una risposta in volo. Provare il ritiro con pagine danneggiate e con identità incompleta. Confrontare le ricevute separate e il primo cursore della nuova base.
 
+Per il [confronto dei mandati](registro.md#identita-monitoraggi) verificare perdita della connessione da entrambi i lati del commit, riordino di vincoli equivalenti, scambio delle finestre, revoca durante la scrittura e lettura delle chiavi storiche. Al cambio di mapping o Dizionario ripetere il [controllo delle chiavi](registro.md#chiavi-proprietari) e le prove semantiche del proprietario interessato.
+
 Per la [matrice dei permessi](registro.md#permessi-ricevute) usare il Dizionario corrente come perimetro. Confrontare una base nuova e il passaggio dalla revisione 252 con ricevuta reale. Controllare separatamente il permesso della tabella, quello delle colonne e l'accesso allo schema. La revoca non deve alterare la ricevuta, né cambiare il risultato di una ripetizione del comando.
 
 Per il [riscontro dei ruoli](registro.md#ruoli-ripristino) leggere insieme catalogo degli oggetti e autorizzazioni tecniche. Confrontare separatamente i due valori prima e dopo la promozione della copia temporanea. Variare appartenenze, accessi, limiti e percorsi di ricerca senza cambiare la revisione Alembic. Rifiutare i manifesti incompleti. Il confronto non sostituisce la verifica dei diritti effettivi per oggetto.

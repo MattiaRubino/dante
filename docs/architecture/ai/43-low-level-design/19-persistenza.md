@@ -33,6 +33,8 @@ Ogni scrittura riceve il perimetro applicativo dal servizio. Per righe private c
 
 Decisione e ricevuta devono rimanere interpretabili senza conservare il prompt. Il riferimento facoltativo a una chat cancellata può essere reciso o reso non navigabile secondo la regola di ritiro, senza cancellazione a cascata di effetti indipendenti. Nessuna tabella universale che definisca ogni oggetto tramite JSON.
 
+**Verifica del candidato.** Per le [chiavi dei proprietari](../../../workstreams/44-implementation-plan/registro.md#chiavi-proprietari) confrontare nello stesso snapshot del catalogo colonne ordinate, nullabilità, identità della destinazione e azioni delle FK con il Dizionario. Verificare anche la corrispondenza delle dimensioni condivise di account e persona. In `connector_record` e `delegation_record` il proprietario del documento verifica i legami interni con generazione, tentativo e riserva.
+
 <a id="c19-03"></a>
 
 ## C19-03 · Unità di lavoro e ripetizione
@@ -56,6 +58,10 @@ Chiave di idempotenza univoca su ambito operativo e chiave del chiamante. Il con
 **Gruppi Home.** Collegare i produttori nativi alla connessione della sessione che possiede il punto di ripristino attivo. Verificare sia la costruzione del gruppo sia il primo accesso fisico di ogni sessione figlia. Il rilascio del punto di ripristino del produttore non conclude la transazione di Home. Vietare la sostituzione della connessione e il riuso della fabbrica in un altro perimetro. La creazione della sorgente, le finestre richieste e il turno che ne attesta l’esito diventano visibili insieme. Un errore prima del commit non lascia una serie da ricostruire per titolo. [Prove con Evento ricorrente e Routine](../../../workstreams/44-implementation-plan/registro.md#confine-transazione).
 
 Per la [preferenza dichiarata insieme alla serie](../../../workstreams/44-implementation-plan/registro.md#ambiti-personali), il turno applicato è ancora provvisorio nella transazione di Home. Isolare la scrittura personale in un punto di ripristino successivo alla creazione. Un conflitto di significato o un diniego locale non dà luogo a ripetizione. Un `55P03` locale, dopo rollback riuscito del solo punto di ripristino e verifica dell’autorità, ammette un solo nuovo tentativo personale con la medesima chiave. Non assorbire aborti della transazione principale o perdita di connessione. Dopo il commit la richiesta identica consulta la ricevuta.
+
+**Monitoraggi privati.** La [conferma del piano](../../../workstreams/44-implementation-plan/registro.md#identita-monitoraggi) usa `sample-plan/v2`. Legare proprietario, epoca, storia, generazione, formato, base del piano, metodo, calendario, fuso, finestre UTC posizionali, quantità, durate, preparazione, numero di sessioni, divieti, limiti di carico, termine, cadenza e condizione. Ordinare gli insiemi e i limiti congiunti. L’ordine delle finestre identifica le posizioni e resta significativo. Una disponibilità aggiornata richiede una nuova lettura. Non cambia l’incarico.
+
+Prima di ammettere, pubblicare o rendere consultabile il piano verificare il permesso temporale anche dopo la rilettura. Il limite locale comprende l’attesa del blocco e il calcolo fuori transazione. Conferma e controllo nel pannello usano tre secondi per il lavoro prima del commit. Il limite non interrompe la conclusione della transazione. Dopo una disconnessione ripresentare la stessa identità. Una busta conservata non concede facoltà di esecuzione in un’altra epoca.
 
 <a id="c19-04"></a>
 
