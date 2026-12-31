@@ -949,6 +949,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 G03/G20/G24/G25. [Chiavi fisiche](registro.md#chiavi-proprietari) verificate sul catalogo e nei lettori dei documenti. Il [motore dei piani](../../../apps/backend/src/dante/modules/watches/plan_watch.py) e il [pannello](../../../apps/backend/src/dante/modules/watches/panel.py) delimitano le attese prima del commit. [Ripetizione](registro.md#identita-monitoraggi) vincolata al mandato e all’autorità corrente. Il calcolo del piano resta fuori dalla transazione.
 
+[Prove contabili firmate](registro.md#prove-contabili-firmate) · G15 autentica il fatto e ne controlla l’identità sotto il blocco del saldo. G25 distingue confronto, riapertura e autorizzazione di ricezione in quarantena. La provenienza del documento resta distinta dal potere di eseguire un lavoro.
+
 [Libreria privata](registro.md#costo-elenco-chat) · G10 separa l’elenco indicizzato dalla ricerca nel contenuto. G01 conserva il vincolo sul titolare anche nella ricerca per identificativo. Nessuna nuova cache o modifica dello schema.
 
 [Superfici private](registro.md#superfici-private) · G01/G03/G05/G18/G24. Il middleware e il contratto condividono il perimetro di Chat, Memoria, Notifiche e Suggerimenti. Il client ritira le viste al cambio di identità e non accoda le modifiche in attesa della rete. Il lettore autonomo ricontrolla il titolare e l’incarico sul database anche alla ripresa. La revoca della sessione interattiva resta separata dallo stop.

@@ -35,6 +35,8 @@
 
 **Unicità nel campione del responsabile.** Per segmento, account e persona controllare tutte le concessioni che attestano almeno la fase isolata all’istante di verifica. Se coesistono due storie, epoche o generazioni, impedire la riapertura di entrambe. Per lo stesso gruppo di esecuzione esigere anche una sola revisione. Gruppi distinti possono avere revisioni proprie sulla stessa storia, epoca e generazione. Un’interdizione del segmento non risolve il conflitto a favore di un’altra generazione. Richiedere una nuova attestazione. Il [controllo locale](../../../workstreams/44-implementation-plan/registro.md#riapertura-coerente) non prova la cessazione di un nodo fuori dal campione.
 
+**Prova contabile di generazione precedente.** Per callback e interrogazioni la [concessione](22-risorse.md#c22-06) può indicare esplicitamente una quarantena successiva. La firma resta vincolata al contesto di origine. Sotto il blocco del saldo controllare il riferimento e la generazione di destinazione e richiedere l’isolamento ancora attivo. Un secondo ripristino o la fine dell’isolamento invalidano questo passaggio. Per l’inventario e la riapertura richiedere poteri separati riferiti alla generazione corrente, all’impronta completa, all’esaustività e all’interdizione dei vecchi esecutori. La firma attesta chi ha reso la dichiarazione. La [prova del ricevente](../../../workstreams/44-implementation-plan/registro.md#prove-contabili-firmate) non certifica l’effettiva interdizione del nodo.
+
 <a id="c24-03"></a>
 
 ## C24-03 · Ricostruzione verificabile
