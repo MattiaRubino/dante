@@ -250,7 +250,8 @@
               "AI-WATCH-CALENDAR",
               "AI-SERVICE-INCIDENT",
               "AI-UNSENT-ATTEMPT",
-              "AI-CONNECTOR-ACCESS"
+              "AI-CONNECTOR-ACCESS",
+              "AI-SCHEDULED-OCCURRENCES"
             ]
           }
         },
@@ -612,7 +613,8 @@
                   "AI-WATCH-CALENDAR",
                   "AI-SERVICE-INCIDENT",
                   "AI-UNSENT-ATTEMPT",
-                  "AI-CONNECTOR-ACCESS"
+                  "AI-CONNECTOR-ACCESS",
+                  "AI-SCHEDULED-OCCURRENCES"
                 ]
               }
             }

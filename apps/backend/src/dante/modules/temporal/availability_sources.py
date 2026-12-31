@@ -1,6 +1,8 @@
 """Private Temporal inputs. Never pass titles, search filters or UI pagination."""
 
+from collections.abc import AsyncIterator, Iterable
 from datetime import date, timedelta
+from itertools import batched
 from uuid import UUID
 
 from sqlalchemy import text
@@ -12,6 +14,7 @@ from dante.modules.temporal.occurrence import (
     MAX_CHECKPOINT_OCCURRENCES,
     CalendarCoordinate,
     OccurrenceCandidate,
+    RecurrenceHistoryEntry,
     _history_entry,
     _occurrence,
     evaluate_recurrence_history,
@@ -48,12 +51,8 @@ WITH activities AS MATERIALIZED (
           :actor,binding.source_event_ref) seed ON binding.source_event_ref IS NOT NULL
      WHERE e.self_person_ref=:actor
     UNION ALL
-    SELECT DISTINCT o.occurrence_ref,o.occurrence_ref
-      FROM dante.schedule s
-      JOIN dante.native_address a ON a.native_ref=s.subject_native_ref
-         AND a.owner_family='occurrence'
-      CROSS JOIN LATERAL dante.get_self_occurrence(:actor,a.native_ref) o
-     WHERE NOT o.skipped
+    SELECT o.occurrence_ref,o.occurrence_ref
+      FROM dante.list_self_scheduled_occurrences(:actor) o
 )
 SELECT s.schedule_ref, c.material_state_ref, o.subject, o.occurrence_ref, r.role_code,
        p.temporal_form_code AS form,
@@ -72,7 +71,7 @@ SELECT s.schedule_ref, c.material_state_ref, o.subject, o.occurrence_ref, r.role
   LEFT JOIN dante.schedule_placement_named_zone_state n USING(material_state_ref)
   LEFT JOIN dante.schedule_placement_absolute_state a USING(material_state_ref)
   LEFT JOIN dante.schedule_placement_coarse_local_period_state coarse USING(material_state_ref)
- WHERE (o.occurrence_ref IS NULL OR NOT dante.is_self_recurring_occurrence_superseded(
+ WHERE (o.occurrence_ref IS NULL OR o.subject=o.occurrence_ref OR NOT dante.is_self_recurring_occurrence_superseded(
          :actor,o.occurrence_ref))
    AND (r.role_code IS DISTINCT FROM 'envelope'
         OR NOT EXISTS (SELECT FROM roles child
@@ -91,6 +90,36 @@ _SOURCES = text("""
      WHERE r.lifecycle_state='active' AND h.current_until_at IS NULL
     ORDER BY source LIMIT :bound
 """)
+
+
+# Keep each result set bounded in number of sources. The native evaluator
+# orders each history by its own effective timestamp and material state.
+_HISTORY_BATCH = 64
+_HISTORIES = text("""
+    SELECT x.source, h.* FROM unnest(CAST(:events AS uuid[])) AS x(source)
+    CROSS JOIN LATERAL dante.list_self_event_recurrence_history(:actor,x.source) h
+    UNION ALL
+    SELECT x.source, h.* FROM unnest(CAST(:routines AS uuid[])) AS x(source)
+    CROSS JOIN LATERAL dante.list_self_routine_recurrence_history(:actor,x.source) h
+""")
+
+
+async def _histories(
+    db: AsyncSession, actor: UUID, sources: Iterable[tuple[str, UUID]]
+) -> AsyncIterator[tuple[UUID, tuple[RecurrenceHistoryEntry, ...]]]:
+    for group in batched(sources, _HISTORY_BATCH, strict=False):
+        events = [source for family, source in group if family == "event"]
+        routines = [source for family, source in group if family == "routine"]
+        entries: dict[UUID, list[RecurrenceHistoryEntry]] = {source: [] for _, source in group}
+        if len(entries) != len(group) or len(events) + len(routines) != len(group):
+            raise IncompleteError("source")
+        result = await db.execute(
+            _HISTORIES, {"actor": actor, "events": events, "routines": routines}
+        )
+        for row in result.mappings():
+            entries[row["source"]].append(_history_entry(row))
+        for source, history in entries.items():
+            yield source, tuple(history)
 
 
 async def placements(db: AsyncSession, actor: UUID) -> list[RowMapping]:
@@ -148,23 +177,10 @@ async def verify_expansion(
             raise IncompleteError("occurrence_binding")
     missing: set[tuple[UUID, OccurrenceCandidate]] = set()
     budget = MAX_CHECKPOINT_OCCURRENCES
-    for family, source in sources:
+    async for source, history in _histories(
+        db, actor, ((family, source) for family, source in sources)
+    ):
         scheduled = materialized.get(source, set())
-        if family not in ("routine", "event"):
-            raise IncompleteError("source")
-        history = tuple(
-            _history_entry(row)
-            for row in (
-                await db.execute(
-                    text(
-                        "SELECT * FROM dante.list_self_event_recurrence_history(:actor,:source)"
-                        if family == "event"
-                        else "SELECT * FROM dante.list_self_routine_recurrence_history(:actor,:source)"
-                    ),
-                    {"actor": actor, "source": source},
-                )
-            ).mappings()
-        )
         starts = []
         for entry in history:
             spec = entry.recurrence

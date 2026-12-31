@@ -1005,3 +1005,55 @@ async def test_last_authorization_wait_counts_towards_availability_deadline(
         assert result.limit == "deadline"
         assert result.first is None
         assert result.basis is None
+
+
+@pytest.mark.asyncio
+async def test_mixed_series_read_history_in_groups_without_skipping_the_last_source(
+    calendar: Calendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.temporal import availability_sources
+
+    actor = calendar.ctx.self_person_ref
+    author = RecurringAuthoringApplication(calendar.factory)
+    for i in range(7):
+        method = author.create_routine if i % 2 else author.create_event
+        await method(
+            self_person_ref=actor,
+            operation_id=f"history-{i}",
+            title=f"Series {i}",
+            life_area_intent=None,
+            recurrence=replace(_daily_rule(), effective_from=date(2027, 2, 1)),
+        )
+    calls = 0
+
+    async def read() -> AvailabilityEvidence:
+        nonlocal calls
+        calls = 0
+        async with calendar.factory.begin() as db:
+            execute = db.execute
+
+            async def count(statement: Any, *args: Any, **kwargs: Any) -> Any:
+                nonlocal calls
+                if "_recurrence_history(" in str(statement):
+                    calls += 1
+                return await execute(statement, *args, **kwargs)
+
+            monkeypatch.setattr(db, "execute", count)
+            return await assess(db, calendar.ctx, QUESTION, until=DEADLINE)
+
+    assert (await read()).status is Status.WINDOW
+    assert calls == 1
+    monkeypatch.setattr(availability_sources, "_HISTORY_BATCH", 3)
+    assert (await read()).status is Status.WINDOW
+    assert calls == 3
+    await author.create_routine(
+        self_person_ref=actor,
+        operation_id="history-missing",
+        title="Another",
+        life_area_intent=None,
+        recurrence=_daily_rule(),
+    )
+    incomplete = await read()
+    assert incomplete.status is Status.UNKNOWN
+    assert incomplete.limit == "unproven_expansion"
+    assert calls == 3

@@ -146,13 +146,14 @@
       "AI-WATCH-CALENDAR",
       "AI-SERVICE-INCIDENT",
       "AI-UNSENT-ATTEMPT",
-      "AI-CONNECTOR-ACCESS"
+      "AI-CONNECTOR-ACCESS",
+      "AI-SCHEDULED-OCCURRENCES"
     ],
     "standalone_entries": {
       "tables": 286,
       "views": 5,
-      "routines": 284,
-      "total": 575
+      "routines": 285,
+      "total": 576
     },
     "embedded_objects": {
       "triggers": 222,

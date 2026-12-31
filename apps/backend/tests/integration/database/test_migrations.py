@@ -602,7 +602,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
 
     # The current forward-only head refuses rollback; older guards are
     # exercised separately at their own historical revisions.
-    with pytest.raises(RuntimeError, match="Preserve connector access decisions"):
+    with pytest.raises(RuntimeError, match="Preserve owner-scoped availability reads"):
         command.downgrade(alembic_config, "-1")
 
     assert _current_revisions(provisioned_database) == {CANDIDATE_HEAD}
@@ -639,6 +639,7 @@ def test_current_repository_head_refuses_downgrade_by_design(
         ("20270108_248", "Preserve private watch capacity commitments"),
         ("20270109_249", "Preserve operational incident state and pending delivery"),
         ("20270110_250", "Preserve proof of unsent Home attempts"),
+        ("20270111_251", "Preserve connector access decisions"),
     ],
 )
 def test_personal_context_migrations_still_refuse_downgrade(
@@ -2211,3 +2212,93 @@ def test_connector_access_preserves_prior_evidence_and_reserves_one_key_per_conn
             ):
                 conn.execute(insert, (*identity, kind, key))
         assert conn.execute(select, (link,)).fetchall()[1:] == before
+
+
+def test_calendar_reader_upgrade_keeps_preexisting_placements_per_owner(
+    provisioned_database: Any, alembic_config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    from datetime import date, time, timedelta
+
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.temporal.event_occurrence_policy import EventOccurrencePolicyApplication
+    from dante.modules.temporal.recurrence import CalendarRecurrence
+    from dante.modules.temporal.recurring_authoring import RecurringAuthoringApplication
+    from dante.modules.temporal.routine_occurrence_materialization import (
+        RoutineOccurrenceMaterializationApplication,
+    )
+
+    db = provisioned_database
+    command.upgrade(alembic_config, "20270111_251")
+    day = date(2027, 3, 7)
+
+    async def create() -> tuple[UUID, set[UUID]]:
+        async with owner_scene(db, monkeypatch) as scene:
+            person = scene.ctx.self_person_ref
+            created = await RecurringAuthoringApplication(scene.factory).create_event(
+                self_person_ref=person,
+                operation_id="existing:event",
+                title="Private",
+                life_area_intent=None,
+                recurrence=CalendarRecurrence(
+                    family_code="calendar_wall_clock",
+                    range_kind="open",
+                    expected_occurrence_count=None,
+                    effective_from=day,
+                    effective_until=None,
+                    pattern_code="daily",
+                    interval_count=1,
+                    clock_basis_code="named_zone",
+                    zone_id="Europe/Rome",
+                    pattern_anchor_date=None,
+                    wall_times=(time(9), time(17)),
+                    weekdays=(),
+                    month_days=(),
+                    ordinal_weekdays=(),
+                    year_month_days=(),
+                    nonexistent_local_time_policy="skip_civil_candidate",
+                    ambiguous_local_time_policy="earlier",
+                ),
+            )
+            await EventOccurrencePolicyApplication(scene.factory).set(
+                self_person_ref=person,
+                event_ref=created.source_ref,
+                placement_kind="timed",
+                duration_minutes=30,
+                duration_days=None,
+                reminder_lead_minutes=None,
+            )
+            await RoutineOccurrenceMaterializationApplication(scene.factory).checkpoint_window(
+                self_person_ref=person,
+                operation_id="existing:checkpoint",
+                start_date=day,
+                end_date_exclusive=day + timedelta(days=2),
+                effective_zone_id="Europe/Rome",
+            )
+            with scene.admin() as conn:
+                rows = conn.execute(
+                    """SELECT g.occurrence_ref FROM dante.occurrence_generation g
+                  JOIN dante.schedule s ON s.subject_native_ref=g.occurrence_ref
+                  JOIN dante.schedule_current_placement c ON c.scoped_owner_ref=s.schedule_ref
+                  WHERE g.source_native_ref=%s""",
+                    (created.source_ref,),
+                ).fetchall()
+                assert len(rows) == 4
+                return person, {r[0] for r in rows}
+
+    left = asyncio.run(create())
+    right = asyncio.run(create())
+    assert left[1].isdisjoint(right[1])
+    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "head")
+    with psycopg.connect(
+        **db.connection_kwargs("dante_runtime", db.cluster.runtime_password)
+    ) as conn:
+        for actor, expected in [left, right, (uuid7(), set())]:
+            rows = conn.execute(
+                "SELECT * FROM dante.list_self_scheduled_occurrences(%s)", (actor,)
+            ).fetchall()
+            assert sorted(rows) == sorted((ref,) for ref in expected)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+            conn.execute("SELECT occurrence_ref FROM dante.occurrence_generation")
