@@ -7332,3 +7332,134 @@ async def test_retired_composition_before_dispatch_preserves_native_access(
         assert view.status_code == 200
         assert "00:00-24:00" in view.json()["turns"][-1]["answer"]
         assert len(claims) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("language", "question"), [("it", "Spiegami la fotosintesi"), ("en", "Why does ice float?")]
+)
+async def test_lost_reply_and_two_settlement_channels_survive_chat_erasure(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    language: Literal["it", "en"],
+    question: str,
+) -> None:
+    from dataclasses import replace
+
+    from dante.context.service import DanteContextService
+    from dante.modules.chat.balance import compare
+    from dante.modules.chat.billing import Channel, VerifiedCharge, receive_charge
+    from dante.modules.intelligence.application.exposure import Balance, Kind, Proof
+    from dante.modules.intelligence.home_gateway import recovery_reference
+    from dante.platform.database.mappings.billing import ChatChargeProofRow
+
+    account = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    calls = []
+
+    async def lost(request: httpx2.Request) -> httpx2.Response:
+        calls.append(request.method)
+        raise httpx2.ReadTimeout("response lost", request=request)
+
+    monkeypatch.setattr(httpx2, "AsyncHTTPTransport", lambda **_: httpx2.MockTransport(lost))
+    message = ChatSend(id=uuid7(), request=uuid7(), question=question, language=language)
+    try:
+        ctx = await DanteContextService(factory).resolve(
+            principal=account, device_zone_id="Europe/Rome"
+        )
+        async with factory.begin() as db:
+            _, job = await admit(db, account, message, 3600, identity=ctx)
+            assert job
+        await complete(factory, job)
+        async with factory.begin() as db:
+            row = await db.get(Turn, job.turn)
+            assert row
+            (entry,) = await attempts(db, row)
+            assert row.status == entry.outcome == "unknown"
+            amount = entry.reserved
+            assert amount == entry.charge > 3
+            attempt, invocation = entry.attempt_ref, entry.invocation_ref
+            ref = recovery_reference(entry.policy, entry.route, entry.model, entry.tariff)
+            (line,) = [value async for value in compare(db)]
+            assert line.balance == Balance(exposed=amount)
+        async with factory.begin() as db:
+            replay, work = await admit(db, account, message, 3600, identity=ctx)
+            assert work is None
+            assert replay.turn == job.turn
+            current = await window(db, account.account_ref, ChatWindow(id=message.id))
+            assert current.head == job.turn
+            await change(
+                db,
+                account.account_ref,
+                ChatChange(
+                    id=message.id, turn=job.turn, action="delete", revision=current.item.revision
+                ),
+            )
+        async with factory.begin() as db:
+            (pending,) = [value async for value in compare(db)]
+            assert pending.balance == Balance(exposed=amount)
+            assert pending.unresolved
+
+        final = Proof("owner", str(account.account_ref), "one", attempt, Kind.FINAL, amount // 2)
+        corrected = replace(
+            final, kind=Kind.SUBSTITUTE, ref="two", previous=final.ref, nano=amount // 3
+        )
+        deadline = datetime.now(UTC) + timedelta(minutes=5)
+
+        class Issuer:
+            def verify(self, channel: Channel, payload: bytes) -> VerifiedCharge | None:
+                if payload == b"adjust":
+                    fact = corrected
+                elif payload == channel.value.encode():
+                    fact = final
+                else:
+                    return None
+                return VerifiedCharge(account.account_ref, invocation, ref, fact, deadline)
+
+        issuer = Issuer()
+
+        async def both(adjust: bool) -> list[int]:
+            return await asyncio.gather(
+                *(
+                    receive_charge(
+                        factory, issuer, channel, b"adjust" if adjust else channel.value.encode()
+                    )
+                    for channel in (Channel.CALLBACK, Channel.POLL)
+                )
+            )
+
+        with pytest.raises(ValueError, match="unverified_delivery"):
+            await receive_charge(factory, issuer, Channel.POLL, b"unknown")
+        assert await both(False) == [amount // 2] * 2
+        async with factory.begin() as db:
+            (settled,) = [value async for value in compare(db)]
+            assert settled.balance == Balance(confirmed=amount // 2)
+            assert not settled.unresolved
+        assert await both(True) == [amount // 3] * 2
+        assert await both(False) == [amount // 3] * 2
+        await complete(factory, job)
+        async with factory.begin() as db:
+            retired = await db.get(Turn, job.turn)
+            assert retired
+            assert (retired.status, retired.question, retired.answer, retired.charge) == (
+                "deleted",
+                "",
+                None,
+                amount // 3,
+            )
+            (same,) = await attempts(db, retired)
+            assert (same.attempt_ref, same.invocation_ref) == (attempt, invocation)
+            (balance,) = [value async for value in compare(db)]
+            assert balance.balance == Balance(confirmed=amount // 3)
+            assert balance.difference == 0
+            proofs = (
+                await db.scalars(select(ChatChargeProofRow).order_by(ChatChargeProofRow.ordinal))
+            ).all()
+            assert [(r.attempt_ref, r.previous, r.confirmed) for r in proofs] == [
+                (attempt, None, amount // 2),
+                (attempt, 1, amount // 3),
+            ]
+        assert calls == ["POST"]
+    finally:
+        await runtime.dispose()

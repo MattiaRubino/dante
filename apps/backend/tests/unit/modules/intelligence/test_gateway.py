@@ -1471,3 +1471,150 @@ def test_transport_review_expires_during_client_open_before_any_post(
     with pytest.raises(ChatPreflightError):
         asyncio.run(home.exchange(packet))
     assert opened == [True]
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_limited_trial_pins_shared_work_and_rechecks_stop(language: str) -> None:
+    from dante.modules.intelligence.application.gateway import (
+        ControlCase,
+        Evaluation,
+        Observation,
+        ObservationWindow,
+        ProfileReview,
+    )
+    from dante.modules.intelligence.application.rollout import Pair, Progress, Results, Trial
+
+    now = datetime.now(UTC)
+    hour = timedelta(hours=1)
+    validity = ObservationWindow(now - 4 * hour, now + hour)
+    evening = ObservationWindow(now - 2 * hour, now - hour)
+    cheap, base, _ = gw.catalogue()
+    obligation = uuid7()
+    checks = tuple(ControlCase(uuid7(), lang, obligation, evening) for lang in ("it", "en"))
+    rows = tuple(Observation(c, 15, True, evening) for c in checks)
+    review = ProfileReview(
+        Task.DIALOGUE,
+        frozenset(checks),
+        Evaluation(base, rows, True),
+        Evaluation(cheap, rows, True),
+    )
+    pairs = tuple(
+        Pair(replace(case, scenario=uuid7()), frozenset({uuid7()}), frozenset({uuid7(), uuid7()}))
+        for case in checks
+        for _ in range(2)
+    )
+    coverage = frozenset((lang, obligation, evening) for lang in ("it", "en"))
+    trial = Trial(review, validity, pairs, coverage, minimum_pairs=2, allowed_overrun=3)
+    results = tuple(
+        Results(
+            p,
+            Observation(p.case, 5, True, evening),
+            Observation(p.case, 8, True, evening),
+            base,
+            cheap,
+        )
+        for p in pairs
+    )
+
+    def evaluate(
+        plan: Trial,
+        data: tuple[Results, ...],
+        *,
+        live: bool = True,
+        blocked: bool = False,
+        settled: bool = True,
+    ) -> Progress:
+        return plan.assess(data, controls_live=live, blocked=blocked, reconciled=settled)
+
+    assert evaluate(trial, tuple(reversed(results))) is Progress.REVIEW_EXTENSION
+    assert evaluate(trial, results[1:]) is Progress.LIMITED
+    assert evaluate(replace(trial, pairs=pairs[1:]), results[1:]) is Progress.LIMITED
+    assert evaluate(trial, results, settled=False) is Progress.LIMITED
+    assert evaluate(trial, results, blocked=True) is Progress.STOP
+    assert evaluate(trial, (), live=False) is Progress.STOP
+    assert evaluate(trial, (*results, results[0])) is Progress.STOP
+    early = replace(
+        results[0],
+        candidate=replace(
+            results[0].candidate,
+            observed=ObservationWindow(evening.start, evening.end - timedelta(seconds=1)),
+        ),
+    )
+    assert evaluate(trial, (early, *results[1:])) is Progress.LIMITED
+    last = results[-1]
+    for breach in (
+        replace(last, pair=replace(last.pair, candidate=frozenset({uuid7()}))),
+        replace(last, reference_profile=cheap),
+        replace(last, candidate_profile=replace(cheap, policy="changed")),
+        replace(last, candidate=replace(last.candidate, spent=9)),
+        replace(last, candidate=replace(last.candidate, preserved=False)),
+        replace(last, control=replace(last.control, preserved=False)),
+        replace(last, control=results[0].control),
+    ):
+        assert evaluate(trial, (early, breach)) is Progress.STOP
+
+    later = ObservationWindow(now, now + hour)
+    with pytest.raises(ValueError, match="comparison"):
+        replace(trial, coverage=coverage | {(language, obligation, later)})
+    waiting = replace(
+        trial,
+        coverage=frozenset((lang, obligation, later) for lang in ("it", "en")),
+        pairs=tuple(replace(p, case=replace(p.case, window=later)) for p in pairs),
+    )
+    future = tuple(
+        Results(
+            p, Observation(p.case, 1, True, later), Observation(p.case, 1, True, later), base, cheap
+        )
+        for p in waiting.pairs
+    )
+    assert evaluate(waiting, future) is Progress.LIMITED
+    assert evaluate(waiting, results) is Progress.STOP
+    with pytest.raises(ValueError, match="overlap"):
+        replace(trial, pairs=(*pairs[:-1], replace(pairs[-1], control=pairs[0].candidate)))
+    with pytest.raises(ValueError, match="comparison"):
+        replace(trial, pairs=pairs[:2])
+    with pytest.raises(ValueError, match="comparison"):
+        replace(trial, pairs=(*pairs, pairs[0]))
+    with pytest.raises(ValueError, match="comparison"):
+        replace(trial, pairs=tuple(replace(p, case=replace(p.case, window=None)) for p in pairs))
+    with pytest.raises(ValueError, match="policy"):
+        replace(trial, minimum_pairs=True)
+
+    policy = gw.policy_for("?", language, False)
+    scope = gw.mandate(uuid7(), language, validity.end)
+    group = next(p for p in pairs if p.case.language == language)
+
+    def limited(current: Trial) -> Progress:
+        return evaluate(current, ())
+
+    for plan in (trial, replace(trial, pairs=tuple(reversed(pairs)))):
+        for jobs, expected in ((group.control, base), (group.candidate, cheap)):
+            for work in jobs:
+                grant = replace(scope, work=work, revision=scope.revision + 1)
+                assert (
+                    gw.review_assignment(plan, grant, policy, "?", (), current=limited) == expected
+                )
+                assert str(work) not in repr(plan)
+    grant = replace(scope, work=next(iter(group.candidate)))
+    for invalid in (
+        scope,
+        replace(grant, language="en" if language == "it" else "it"),
+        replace(grant, bindings=frozenset({base.digest})),
+        replace(grant, pinned=base.digest),
+        replace(grant, deadline=now - hour),
+    ):
+        assert gw.review_assignment(trial, invalid, policy, "?", (), current=limited) is None
+    changes = iter((Progress.LIMITED, Progress.STOP))
+    assert (
+        gw.review_assignment(trial, grant, policy, "?", (), current=lambda _: next(changes)) is None
+    )
+    expired = replace(trial, validity=ObservationWindow(validity.start, evening.end))
+    assert (
+        gw.review_assignment(expired, grant, policy, "?", (), current=lambda _: Progress.LIMITED)
+        is None
+    )
+
+    def offline(_: Trial) -> Progress:
+        raise OSError
+
+    assert gw.review_assignment(trial, grant, policy, "?", (), current=offline) is None

@@ -3590,3 +3590,84 @@ async def test_offers_use_remaining_time_after_reading_the_heads(home: Scenario)
         event.remove(engine, "after_cursor_execute", advance)
     assert home.at == visible.terms.deadline - visible.terms.cadence * MIN
     assert await counts(home) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("publish_first", [True, False])
+async def test_two_workers_preserve_one_grid_across_revision_gap_and_stop(
+    home: Scenario, publish_first: bool
+) -> None:
+    from dante.modules.watches.worker import claim
+
+    middle = await prepare(home)
+    access = Access(home)
+    panel = access.panel
+    query, clause = await offer(home)
+    original = await panel.confirm(query, clause)
+    workers = await asyncio.gather(
+        *(Worker.start(home.factory, access, home.fence) for _ in range(2))
+    )
+    assert workers[0].identity != workers[1].identity
+    for minute in (15, 30, 60, 75, 90):
+        home.at = BASE + minute * MIN
+        if minute == 90:
+            # Keep all seven positions. The queued sixth belongs to the old revision.
+            home.at -= MIN
+            key = uuid7()
+            update = Control(original.watch, original.revision, BASE + 110 * MIN)
+            revised = await panel.control(key, update)
+            assert revised.original == "REVISED"
+            assert revised == await panel.control(key, update)
+            home.at += MIN
+        results = await asyncio.gather(*(w.run_once(MIN, access.calendar) for w in workers))
+        assert results.count("ACTIVE") == results.count(None) == 1
+    item = await panel.read(original.watch)
+    assert (item.revision, item.last_valid, item.following, item.missed) == (
+        2,
+        BASE + 90 * MIN,
+        BASE + 105 * MIN,
+        1,
+    )
+    assert item.sampling is Sampling.INCOMPLETE
+    await open_slot(home, middle)
+    home.at = BASE + 105 * MIN
+    leases = await asyncio.gather(
+        *(claim(home.factory, access, w.fence, w.identity, MIN) for w in workers)
+    )
+    (lease,) = [v for v in leases if v]
+    sample = await access.calendar.observe(lease)
+    assert sample.state == "WINDOW"
+    if publish_first:
+        assert await finish(home.factory, access, lease, sample, access.calendar) == "PUBLISHED"
+    stop_key = uuid7()
+    action = Control(item.ref, item.revision)
+    stop = await panel.control(stop_key, action)
+    assert stop == await panel.control(stop_key, action)
+    assert stop.current == ("PUBLISHED" if publish_first else "STOPPED")
+    assert stop.original == ("ALREADY_TERMINAL" if publish_first else "STOPPED")
+    with pytest.raises(WorkError, match="lost_claim"):
+        await finish(home.factory, access, lease, sample, access.calendar)
+    home.at = BASE + 120 * MIN
+    assert (await panel.confirm(query, clause)).current == stop.current
+    for w in workers:
+        assert await w.run_once(MIN, access.calendar) is None
+    final = await panel.read(original.watch)
+    assert final.following is None
+    assert final.deadline == BASE + 110 * MIN
+    assert final.missed == (1 if publish_first else 2)
+    assert final.sampling is (Sampling.PUBLISHED if publish_first else Sampling.INCOMPLETE)
+    assert (final.card is not None) == publish_first
+    assert await counts(home) == (1, int(publish_first), int(publish_first))
+    async with home.factory.begin() as db:
+        history = (await db.scalars(select(Check).order_by(Check.slot, Check.revision))).all()
+        assert [(row.slot, row.state) for row in history] == [
+            (1, "NO_WINDOW"),
+            (2, "NO_WINDOW"),
+            (3, "GAP"),
+            (4, "NO_WINDOW"),
+            (5, "NO_WINDOW"),
+            (6, "CANCELLED"),
+            (6, "NO_WINDOW"),
+            (7, "WINDOW" if publish_first else "CANCELLED"),
+        ]
+        assert all(row.due_at == BASE + row.slot * 15 * MIN for row in history)
+        assert [row.revision for row in history] == [1] * 6 + [2] * 2

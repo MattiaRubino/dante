@@ -30,6 +30,7 @@ from .application.interpretation_profiles import (
     profile_validator,
 )
 from .application.model_access import ModelAccessRuntime
+from .application.rollout import Progress, Trial
 from .application.strategy import dialogue_policy, dialogue_revisions
 from .contracts.model_access import (
     ConversationExchange,
@@ -489,6 +490,44 @@ def review_selection(
     if any(plan.resolve(profile.digest) != profile for plan, profile in admissions):
         return None
     return target
+
+
+def review_assignment(
+    trial: Trial,
+    scope: Mandate,
+    policy: Policy,
+    text: str,
+    history: tuple[ConversationExchange, ...],
+    *,
+    current: Callable[[Trial], Progress],
+) -> Manifest | None:
+    """Check one frozen assignment against the current owner. Never authorize a send."""
+    target = trial.assignment(scope.work, scope.language)
+    if not target or (scope.pinned is not None and scope.pinned != target.digest):
+        return None
+
+    def live() -> bool:
+        try:
+            state = current(trial)
+        except OSError:
+            return False
+        return (
+            state is Progress.LIMITED or state is Progress.REVIEW_EXTENSION
+        ) and trial.validity.start <= datetime.now(UTC) < trial.validity.end
+
+    if not live():
+        return None
+    selected = review_selection(
+        trial.review,
+        scope,
+        policy,
+        text,
+        history,
+        rollback=target == trial.review.reference.profile,
+    )
+    if selected != target or not live() or datetime.now(UTC) >= scope.deadline:
+        return None
+    return selected
 
 
 def dialogue(

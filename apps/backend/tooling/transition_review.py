@@ -84,12 +84,55 @@ class Snapshot(Record):
     first_incompatible_write: Position | None
 
 
+class Link(Record):
+    # Every version of a producer and reader has a distinct identity.
+    producer: Ref
+    consumer: Ref
+    contract: Ref
+
+
+class Compatibility(Link):
+    proof: Ref
+    meaning_preserved: bool
+    conditions_preserved: bool
+    cardinality_preserved: bool
+    round_trip_preserved: bool
+
+
+class Commitment(Record):
+    family: Literal["active", "suspended", "errors", "uncertain", "claims"]
+    identity: Ref
+    phase: Literal["draft", "presented", "confirmed", "possible", "follow_up", "closed"]
+    binding: Ref
+
+
+class Continuation(Commitment):
+    proof: Ref
+    action: Literal[
+        "recompute", "recheck", "resume", "suspend", "reconcile", "follow_up_only", "history"
+    ]
+
+
+ALLOWED = {
+    "draft": {"recompute", "suspend"},
+    "presented": {"recheck", "suspend"},
+    "confirmed": {"resume", "suspend"},
+    "possible": {"reconcile"},
+    "follow_up": {"follow_up_only", "suspend"},
+    "closed": {"history"},
+}
+
+
 class Inventory(Snapshot):
     expected: dict[str, list[Dependency]]
+    links: list[Link] = Field(default_factory=list)
+    commitments: list[Commitment] = Field(default_factory=list)
 
 
 class Evidence(Snapshot):
     actual: dict[str, list[Outcome]]
+    compatibility: list[Compatibility] = Field(default_factory=list)
+    continuations: list[Continuation] = Field(default_factory=list)
     actions_fenced: Position | None
     writers_drained: Position | None
     credentials_retired: Position | None
@@ -113,6 +156,59 @@ def _index(
     return index
 
 
+def _continuity(baseline: Inventory, live: Evidence) -> bool:
+    """Compare explicit edges, not the Cartesian product of unrelated formats."""
+    groups = baseline.expected
+    producers = {row.identity for row in groups["producers"]}
+    consumers = {row.identity for row in groups["consumers"]}
+    if not producers or not consumers:
+        # Legacy single-sided retirement inventories have no format transition.
+        return not (
+            baseline.links or baseline.commitments or live.compatibility or live.continuations
+        )
+
+    links = set(baseline.links)
+    if (
+        len(links) != len(baseline.links)
+        or {edge.producer for edge in links} != producers
+        or {edge.consumer for edge in links} != consumers
+    ):
+        return False
+    for report in live.compatibility:
+        edge = Link(producer=report.producer, consumer=report.consumer, contract=report.contract)
+        if not (
+            edge in links
+            and report.meaning_preserved
+            and report.conditions_preserved
+            and report.cardinality_preserved
+            and report.round_trip_preserved
+        ):
+            return False
+        links.remove(edge)
+    if links:
+        return False
+
+    work = {
+        (family, row.identity)
+        for family in ("active", "suspended", "errors", "uncertain", "claims")
+        for row in groups[family]
+    }
+    pending = {(item.family, item.identity): item for item in baseline.commitments}
+    if pending.keys() != work or len(pending) != len(baseline.commitments):
+        return False
+    for observed in live.continuations:
+        original = pending.pop((observed.family, observed.identity), None)
+        if (
+            original is None
+            or original.phase != observed.phase
+            or original.binding != observed.binding
+            or (original.family == "uncertain" and original.phase != "possible")
+            or observed.action not in ALLOWED[original.phase]
+        ):
+            return False
+    return not pending
+
+
 class Review(Record):
     response: Literal["contain", "forward_only", "rollback_review"]
     retirement: Literal["hold", "reader_review"] = "hold"
@@ -132,6 +228,7 @@ def review(inventory: bytes, evidence: bytes, *, now: int) -> Review:
             or live.cut != cut
             or not cut.observed_at <= now < cut.expires_at
             or _index(baseline.expected) != _index(live.actual)
+            or not _continuity(baseline, live)
         ):
             return HOLD
     except ValueError:

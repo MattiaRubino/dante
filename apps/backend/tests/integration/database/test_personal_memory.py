@@ -15576,3 +15576,123 @@ async def test_equal_counts_cannot_hide_cross_owner_restore(
                     await verify_quarantine(db, s.ctx, trusted)
                 with pytest.raises(MemoryConflictError):
                     await rebuild(db, s.ctx, now=BASE, independent=trusted)
+
+
+@pytest.mark.parametrize("independent", [False, True])
+@pytest.mark.parametrize("forget_first", [False, True])
+async def test_mixed_roots_and_weekly_correction_across_index_rebuild(
+    scene: Scenario, independent: bool, forget_first: bool
+) -> None:
+    s = scene
+    target = activity(s)
+    other, chat = uuid7(), uuid7()
+    first = await _save_time(s, "Per Inglese preferisco 30 minuti", other)
+    base = await _save_time(
+        s,
+        "Ricordati che per Inglese preferisco 45 minuti la sera. "
+        "Questa settimana però preferisco la mattina.",
+        chat,
+    )
+    async with s.factory.begin() as db:
+        initial = await db.get(Turn, base)
+        assert initial
+        assert initial.answer
+        assert "45 min · sera · base" in initial.answer
+        boundary = expiry(initial.created_at, ZONE)
+    correction = await _save_time(s, "Per Inglese preferisco 30 minuti", chat, base)
+    habit = await _save_time(s, "In ufficio pranzo alle 12", chat, correction)
+    now = datetime.now(UTC)
+    async with s.factory.begin() as db:
+        owner = await locked(db, s.ctx)
+        rules = await selected_rules(db, owner, [target], now)
+        minutes = max((rule for rule in rules if rule.minutes == 30), key=lambda r: r.generation)
+        # An extra pointer can either depend on the correction or be backed
+        # by a second, matching adoption in a different conversation.
+        db.add(
+            Support(
+                account_ref=owner.account_ref,
+                self_person_ref=owner.self_person_ref,
+                field_ref=minutes.field_ref,
+                turn_ref=first,
+                root_ref=first if independent else correction,
+                purpose="EXPLAIN_ADOPTION",
+                generation=minutes.generation,
+            )
+        )
+        duration_ref = minutes.field_ref
+        assert {rule.period for rule in rules if rule.period} == {"morning", "evening"}
+
+    async def verify_values(with_origin: bool) -> None:
+        for at, period in (
+            (now, "morning"),
+            (boundary - timedelta(microseconds=1), "morning"),
+            (boundary, "evening"),
+        ):
+            page = await view(s, at=at)
+            (entry,) = page.entries
+            assert entry.target == target
+            assert {
+                (f.minutes, f.period, f.source_available) for f in entry.fields if f.effective
+            } == {
+                (30, None, with_origin or independent),
+                (None, period, with_origin),
+            }
+            assert not any(f.minutes == 45 for f in entry.fields)
+            assert page.declarations
+            (lunch,) = page.declarations.items
+            assert lunch.minute == 720
+            assert bool(lunch.source) is with_origin
+
+    async def reindex() -> frozenset[UUID]:
+        with s.admin() as conn:
+            conn.autocommit = True
+            conn.execute("SET statement_timeout='15s'")
+            conn.execute("REINDEX INDEX CONCURRENTLY dante.ix_chat_dialogue_lexical")
+        current = await _original_checkpoint(s)
+        async with s.factory.begin() as db:
+            result = await rebuild(db, s.ctx, now=now, independent=current, pending=current)
+        assert current == await _original_checkpoint(s)
+        return frozenset(result)
+
+    await verify_values(True)
+    old = await _original_checkpoint(s)
+    if not forget_first:
+        await _change_origin(s, chat, "delete")
+        async with s.factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await rebuild(db, s.ctx, now=now, independent=old, pending=old)
+        assert await reindex() == ({duration_ref} if independent else set())
+        await verify_values(False)
+
+    await _edit_lunch(s, 780)
+    await _edit_lunch(s, None)
+    await issue(
+        s,
+        MemoryChange(
+            request=uuid7(),
+            expected=(await view(s, at=now)).revision,
+            zone=ZONE,
+            action="FORGET",
+            target=target,
+            confirm_erasure=True,
+        ),
+        at=now,
+    )
+    assert not await reindex()
+    forgotten = await view(s, at=now)
+    assert not forgotten.entries
+    assert forgotten.declarations
+    assert not forgotten.declarations.items
+    async with s.factory.begin() as db:
+        for ref in (first, base, correction, habit):
+            turn = await db.get(Turn, ref)
+            assert turn
+            assert bool(turn.question) is (forget_first or ref == first)
+    if forget_first:
+        await _change_origin(s, chat, "delete")
+    await _change_origin(s, other, "delete")
+    assert not await reindex()
+    final = await view(s, at=now)
+    assert not final.entries
+    assert final.declarations
+    assert not final.declarations.items

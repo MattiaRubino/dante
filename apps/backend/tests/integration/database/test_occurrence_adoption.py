@@ -1161,6 +1161,39 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
         assert new.timeline_action
         revised = week.Proposal.model_validate_json(new.timeline_action)
         assert all(c.instance is None for c in revised.choices)
+        # Bind the actual no-move witness to a fresh, acknowledged menu.
+        # A stale preview cannot authorize the new third-day creation.
+        fresh = await display_plan(s.factory, s.ctx, s.chat, surface)
+        approved = await send(
+            choice.model_copy(
+                update={
+                    "request": uuid7(),
+                    "head": new.turn_ref,
+                    "parent": new.turn_ref,
+                    "presentation_ref": fresh.event_ref,
+                }
+            ),
+            changed=True,
+        )
+        assert approved.timeline_action
+        from dante.modules.chat.change_basis import Bundle
+
+        result_bundle = Bundle.model_validate_json(approved.timeline_action)
+        assert changes.complete_effects(result_bundle, approved.turn_ref)
+        (creation,) = result_bundle.steps
+        assert creation.change.kind == "create"
+        assert creation.change.day == third
+        assert creation.change.minutes == 90
+        async with s.factory.begin() as db:
+            for day, prior_day in ((DAY, initial), (NEXT, following)):
+                preserved = await personal_day(db, s.ctx, day)
+                assert preserved
+                assert preserved.occupied == prior_day.occupied
+            added = await personal_day(db, s.ctx, third)
+            assert added
+            (block,) = added.occupied
+            assert block.interval.end - block.interval.start == timedelta(minutes=90)
+            assert not await db.scalar(select(PlanMoveReceiptRow))
 
 
 async def test_receipt_write_failure_rolls_back_even_when_caller_catches(scene: Scenario) -> None:

@@ -195,3 +195,125 @@ def test_operator_command_is_bounded_and_only_reports_decisions(
         assert not output.err
         assert json.loads(output.out) == tr.HOLD.model_dump()
         assert target.read_bytes() == payload
+
+
+def transition() -> tuple[Item, Item]:
+    inventory, live = pair = documents()
+    for family, ids in (("producers", "12"), ("consumers", "345")):
+        for ref in ids:
+            row = {"identity": ref * 64, "minimum_reader": 1}
+            inventory["expected"][family].append(row)
+            live["actual"][family].append(dict(row, state="drained", proof="6" * 64))
+    inventory["links"] = [
+        {"producer": p * 64, "consumer": c * 64, "contract": version * 64}
+        for p, c, version in ("137", "138", "147", "237", "247", "259")
+    ]
+    live["compatibility"] = [
+        dict(
+            edge,
+            proof="6" * 64,
+            meaning_preserved=True,
+            conditions_preserved=True,
+            cardinality_preserved=True,
+            round_trip_preserved=True,
+        )
+        for edge in reversed(inventory["links"])
+    ]
+    work = {"identity": "a" * 64, "family": "suspended", "phase": "confirmed", "binding": "8" * 64}
+    inventory["commitments"] = [work]
+    live["continuations"] = [dict(work, proof="6" * 64, action="suspend")]
+    return pair
+
+
+@pytest.mark.parametrize("loss", ["meaning", "conditions", "cardinality", "round_trip"])
+def test_each_reachable_version_requires_a_lossless_round_trip(loss: str) -> None:
+    inventory, live = pair = transition()
+    assert check(pair) == READY
+    for report in live["compatibility"]:
+        key = loss + "_preserved"
+        report[key] = False
+        assert check(pair) == tr.HOLD
+        report[key] = True
+    for key in ("producer", "consumer", "contract", "proof"):
+        report = live["compatibility"][0]
+        before = report.pop(key)
+        assert check(pair) == tr.HOLD
+        report[key] = before
+    for doc, section in ((inventory, "links"), (live, "compatibility")):
+        saved = doc.pop(section)
+        assert check(pair) == tr.HOLD
+        doc[section] = [*saved[:-1], saved[0]]
+        assert check(pair) == tr.HOLD
+        doc[section] = saved
+    # A jointly missing reader and a swapped contract are different from reordering.
+    inventory["links"].pop()
+    live["compatibility"].pop(0)
+    assert check(pair) == tr.HOLD
+    _, changed = cloned = transition()
+    changed["compatibility"][0]["contract"] = "8" * 64
+    assert check(cloned) == tr.HOLD
+
+
+@pytest.mark.parametrize(
+    ("phase", "permitted"),
+    [
+        ("draft", {"recompute", "suspend"}),
+        ("presented", {"recheck", "suspend"}),
+        ("confirmed", {"resume", "suspend"}),
+        ("possible", {"reconcile"}),
+        ("follow_up", {"follow_up_only", "suspend"}),
+        ("closed", {"history"}),
+    ],
+)
+def test_transition_cannot_reopen_or_rebind_an_effect(phase: str, permitted: set[str]) -> None:
+    inventory, live = pair = transition()
+    (original,) = inventory["commitments"]
+    (reported,) = live["continuations"]
+    original["phase"] = reported["phase"] = phase
+    for action in (
+        "recompute",
+        "recheck",
+        "resume",
+        "suspend",
+        "reconcile",
+        "follow_up_only",
+        "history",
+    ):
+        reported["action"] = action
+        assert check(pair) == (READY if action in permitted else tr.HOLD)
+    reported["action"] = min(permitted)
+    for key, value in (
+        ("family", "active"),
+        ("identity", "2" * 64),
+        ("phase", "unknown"),
+        ("binding", "9" * 64),
+        ("proof", None),
+    ):
+        before = reported[key]
+        reported[key] = value
+        assert check(pair) == tr.HOLD
+        reported[key] = before
+    for doc, section in ((inventory, "commitments"), (live, "continuations")):
+        rows = doc[section]
+        doc[section] = []
+        assert check(pair) == tr.HOLD
+        doc[section] = rows + rows
+        assert check(pair) == tr.HOLD
+        doc[section] = rows
+
+
+def test_lost_reply_keeps_original_reconciliation_even_with_a_new_reader() -> None:
+    inventory, live = pair = transition()
+    for doc, section, work in (
+        (inventory, "expected", "commitments"),
+        (live, "actual", "continuations"),
+    ):
+        doc[section]["uncertain"] = doc[section].pop("suspended")
+        doc[section]["suspended"] = []
+        doc[work][0]["family"] = "uncertain"
+    assert check(pair) == tr.HOLD
+    inventory["commitments"][0]["phase"] = "possible"
+    live["continuations"][0].update(phase="possible", action="reconcile")
+    assert check(pair) == READY
+    live["continuations"][0]["binding"] = "9" * 64
+    assert check(pair) == tr.HOLD
