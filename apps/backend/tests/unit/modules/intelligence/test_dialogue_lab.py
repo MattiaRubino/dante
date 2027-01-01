@@ -1484,3 +1484,317 @@ async def test_home_lab_refuses_missing_wire_measurement_before_reservation(
     assert answer["attempts"] == 0
     assert not answer["settled"]
     assert not answer["match"]
+
+
+@pytest.mark.parametrize(
+    ("query", "purchase", "sale", "weekly", "exception", "quote"),
+    [
+        (
+            "bicicletta Alex",
+            "Alex ha comprato una bicicletta",
+            "Venduta a marzo",
+            "Ogni sera alle 18",
+            "Questa settimana alle 12",
+            "«bicicletta Alex»",
+        ),
+        (
+            "Alex bicycle",
+            "Alex bought a bicycle",
+            "Sold in March",
+            "Every evening at 6",
+            "This week at noon",
+            "“Alex bicycle”",
+        ),
+    ],
+)
+def test_paired_retrieval_cuts_and_replacement_before_the_reader(
+    query: str, purchase: str, sale: str, weekly: str, exception: str, quote: str
+) -> None:
+    import logging
+    from dataclasses import replace
+    from time import perf_counter_ns
+
+    from tooling.ai_lab.retrieval import (
+        Corpus,
+        Unit,
+        VectorBatch,
+        VectorGeneration,
+        VectorIndex,
+        paired_contexts,
+    )
+
+    other, owned, sold, usual, change, citation, fresh = (
+        Unit(uuid7(), uuid7(), uuid7()) for _ in range(7)
+    )
+    text = {
+        other: purchase,
+        owned: purchase,
+        sold: sale,
+        usual: weekly,
+        change: exception,
+        citation: quote,
+    }
+    # Identical words about another person and a quotation are both authorized
+    # distractors. Neither is evidence about the identified person's asset.
+    links = {
+        owned: frozenset({sold}),
+        sold: frozenset({owned}),
+        usual: frozenset({change}),
+        change: frozenset({usual}),
+    }
+    vectors = {
+        other: [2.0, 1.0],
+        owned: [1.0, 0.0],
+        sold: [1.0, 2.0],
+        usual: [0.0, 1.0],
+        change: [1.0, 3.0],
+        citation: [2.0, 1.0],
+        fresh: [1.0, 2.0],
+    }
+    generation = VectorGeneration(
+        1, Corpus(uuid7(), uuid7(), uuid7(), frozenset(text)), "fixture", 2, "raw"
+    )
+    index = VectorIndex(generation)
+
+    def install(version: VectorGeneration) -> int:
+        batch = VectorBatch(version, tuple((u, vectors[u]) for u in version.corpus.allowed))
+        start = perf_counter_ns()
+        index.install(version, (batch,))
+        return perf_counter_ns() - start
+
+    first = install(generation)
+    proof = frozenset({owned, sold})
+    window = frozenset({usual, change})
+    limit = sum(len(text[u].encode()) for u in proof)
+
+    def run(budget: int) -> dict[str, frozenset[Unit]]:
+        rows = paired_contexts(
+            generation,
+            index,
+            text,
+            links,
+            query=query,
+            vector=[1.0, 0.0],
+            direct=frozenset({owned}),
+            budget=budget,
+            offset=2,
+        )
+        for row in rows:
+            assert row.used_bytes == sum(len(text[u].encode()) for u in row.context)
+            assert row.used_bytes <= budget
+            for pair in (proof, window):
+                assert row.context.isdisjoint(pair) or pair <= row.context
+            assert index.release(row) == row.context
+        return {row.branch: row.context for row in rows}
+
+    full = run(limit)
+    assert full["direct"] == full["exact"] == full["fusion"] == proof
+    assert not proof <= full["text"]
+    assert all(not proof <= result for result in run(limit - 1).values())
+    assert not any(run(0).values())
+    # Freeze all branches before a replacement of equal size wins the race.
+    prepared = paired_contexts(
+        generation,
+        index,
+        text,
+        links,
+        query=query,
+        vector=[1.0, 0.0],
+        direct=frozenset({owned}),
+        budget=limit,
+        offset=2,
+    )
+    assert all(owned in row.candidates and proof <= row.expanded for row in prepared)
+    for row in prepared:
+        fits = row.branch != "text"
+        assert row.coverage(index, ((owned, proof),)) == (True, True, fits, fits)
+    # Packing only the anchor can retain the historical assertion and miss
+    # the reversal. It must not earn credit for the complete current fact.
+    ungrouped = paired_contexts(
+        generation,
+        index,
+        text,
+        {},
+        query=query,
+        vector=[1.0, 0.0],
+        direct=frozenset({owned}),
+        budget=limit,
+        offset=2,
+    )
+    assert ungrouped[0].coverage(index, ((owned, proof),)) == (True, False, False, False)
+    assert next(row for row in prepared if row.branch == "text").context.isdisjoint(proof)
+    current = replace(
+        generation,
+        epoch=2,
+        corpus=replace(
+            generation.corpus,
+            version=uuid7(),
+            allowed=(generation.corpus.allowed - {sold}) | {fresh},
+        ),
+    )
+    index.advance(current)
+    assert not any(index.release(row) for row in prepared)
+    replacement = install(current)
+    assert not any(index.release(row) for row in prepared)
+    assert prepared[0].coverage(index, ((owned, proof),)) == (True, True, True, False)
+    revised = {**text, fresh: sale + "!"}
+    del revised[sold]
+    corrected = frozenset({owned, fresh})
+    newlinks = {
+        owned: frozenset({fresh}),
+        fresh: frozenset({owned}),
+        usual: frozenset({change}),
+        change: frozenset({usual}),
+    }
+    updated = paired_contexts(
+        current,
+        index,
+        revised,
+        newlinks,
+        query=query,
+        vector=[1.0, 0.0],
+        direct=frozenset({owned}),
+        budget=limit + 1,
+        offset=2,
+    )
+    assert index.release(updated[0]) == corrected
+    assert sold not in updated[-1].expanded
+    # A weekly exception has no lexical overlap with the general rule.
+    week_version = replace(current, corpus=replace(current.corpus, query=uuid7()))
+    week_index = VectorIndex(week_version)
+    week_index.install(
+        week_version, (VectorBatch(week_version, tuple((u, vectors[u]) for u in revised)),)
+    )
+    weekly_rows = paired_contexts(
+        week_version,
+        week_index,
+        revised,
+        newlinks,
+        query=weekly,
+        vector=[0.0, 1.0],
+        direct=frozenset({usual}),
+        budget=sum(len(text[u].encode()) for u in window),
+        offset=2,
+    )
+    assert all(row.coverage(week_index, ((usual, window),)) == (True,) * 4 for row in weekly_rows)
+    assert all(index.release(row) == frozenset() for row in weekly_rows)
+    revoked = replace(
+        current,
+        epoch=3,
+        corpus=replace(
+            current.corpus, permission=uuid7(), allowed=current.corpus.allowed - {fresh}
+        ),
+    )
+    index.advance(revoked)
+    week_index.advance(
+        replace(revoked, corpus=replace(revoked.corpus, query=week_version.corpus.query))
+    )
+    assert not any(week_index.release(row) for row in weekly_rows)
+    withdrawn = install(revoked)
+    assert not any(index.release(row) for row in updated)
+    with pytest.raises(ValueError, match="unavailable dependency"):
+        paired_contexts(
+            revoked,
+            index,
+            {u: revised[u] for u in revoked.corpus.allowed},
+            newlinks,
+            query=query,
+            vector=[1.0, 0.0],
+            direct=frozenset({owned}),
+            budget=limit + 1,
+            offset=2,
+        )
+    # A new read with its own subject filter still admits independent evidence.
+    isolated = replace(
+        revoked, epoch=4, corpus=replace(revoked.corpus, query=uuid7(), allowed=window)
+    )
+    index.advance(isolated)
+    subset = install(isolated)
+    filtered = paired_contexts(
+        isolated,
+        index,
+        {u: text[u] for u in window},
+        {usual: frozenset({change})},
+        query=weekly,
+        vector=[0.0, 1.0],
+        direct=frozenset({usual}),
+        budget=100,
+        offset=2,
+    )
+    assert all(index.release(row) == window for row in filtered)
+    assert all(
+        row.coverage(index, ((owned, corrected), (usual, window))) == (True,) * 4
+        for row in filtered
+    )
+    with pytest.raises(ValueError, match="proof"):
+        filtered[0].coverage(index, ((owned, window),))
+    logging.getLogger(__name__).info(
+        "paired build timings ns %s", (first, replacement, withdrawn, subset)
+    )
+
+
+def test_paired_retrieval_protects_ties_subsets_and_shared_dependencies() -> None:
+    from tooling.ai_lab.retrieval import (
+        BranchRanking,
+        Corpus,
+        Unit,
+        VectorBatch,
+        VectorGeneration,
+        VectorIndex,
+        paired_contexts,
+    )
+
+    left, right, common, foreign = (Unit(uuid7(), uuid7(), uuid7()) for _ in range(4))
+    text = {left: "é", right: "é", common: "x"}
+    corpus = Corpus(uuid7(), uuid7(), uuid7(), frozenset(text))
+    generation = VectorGeneration(1, corpus, "fixture", 2, "raw")
+    index = VectorIndex(generation)
+    index.install(generation, (VectorBatch(generation, tuple((u, [1.0, 0.0]) for u in text)),))
+    both = frozenset({left, right})
+    deps = {u: frozenset({common}) for u in both}
+    for size in (3, 4, 5):
+        for order in (text, dict(reversed(list(text.items())))):
+            rows = paired_contexts(
+                generation,
+                index,
+                order,
+                deps,
+                query="é",
+                vector=[1.0, 0.0],
+                direct=both,
+                budget=size,
+                offset=1,
+            )
+            for row in rows:
+                # The shared passage has an independent lower rank in fusion.
+                # It is insufficient by itself and cannot select one of the tied anchors.
+                expected = (
+                    corpus.allowed
+                    if size == 5
+                    else (frozenset({common}) if row.branch == "fusion" else frozenset())
+                )
+                assert index.release(row) == expected
+                assert (both <= row.context) == (size == 5)
+    for invalid in (
+        BranchRanking(corpus, "a", (left,), (both,)),
+        BranchRanking(corpus, "a", (), (both, both)),
+    ):
+        with pytest.raises(ValueError, match="ranking"):
+            list(invalid.positions())
+    for docs, direct, budget in (
+        ({**text, foreign: "x"}, both, 5),
+        (text, both | {foreign}, 5),
+        (text, both, True),
+    ):
+        with pytest.raises(ValueError, match="scope"):
+            paired_contexts(
+                generation,
+                index,
+                docs,
+                deps,
+                query="é",
+                vector=[1.0, 0.0],
+                direct=direct,
+                budget=budget,
+                offset=1,
+            )

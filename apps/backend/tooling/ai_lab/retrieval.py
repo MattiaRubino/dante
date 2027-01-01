@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
+from itertools import groupby
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -255,6 +256,22 @@ class BranchRanking:
     corpus: Corpus
     branch: str
     hits: tuple[Unit, ...]
+    ties: tuple[frozenset[Unit], ...] = ()
+
+    def positions(self) -> Iterable[tuple[int, Unit]]:
+        if not self.ties:
+            yield from enumerate(dict.fromkeys(self.hits), 1)
+            return
+        if self.hits:
+            raise ValueError("ambiguous ranking")
+        seen: set[Unit] = set()
+        for tier in self.ties:
+            if not isinstance(tier, frozenset) or not tier or not seen.isdisjoint(tier):
+                raise ValueError("invalid ranking tier")
+            position = len(seen) + 1
+            seen.update(tier)
+            for item in tier:
+                yield position, item
 
 
 @dataclass(frozen=True, slots=True)
@@ -293,7 +310,7 @@ def fuse(
         if batch.corpus != corpus or batch.branch not in weights:
             raise ValueError("unpaired ranking")
         best = ranks.setdefault(batch.branch, {})
-        for i, item in enumerate(dict.fromkeys(batch.hits), 1):
+        for i, item in batch.positions():
             if item not in corpus.allowed:
                 raise ValueError("foreign item")
             best[item] = min(best.get(item, i), i)
@@ -410,6 +427,15 @@ class VectorIndex:
                 return
             self._active = staged
 
+    def release(self, selection: Selection) -> frozenset[Unit]:
+        """Simulated final handoff, serialized against advance. No sender or live data."""
+        with self._lock:
+            if self._active is None or self._current != selection.generation:
+                return frozenset()
+            if not selection.context <= selection.expanded <= self._current.corpus.allowed:
+                raise ValueError("foreign context")
+            return selection.context
+
     def rank(self, generation: VectorGeneration, query: list[float]) -> tuple[frozenset[Unit], ...]:
         """Keep ties intact. No distances leave this generation."""
         with self._lock:
@@ -447,6 +473,112 @@ def baseline(q: str, d: str) -> tuple[int, int]:
         return set(re.findall(r"\w+", text.casefold()))
 
     return int(q.casefold() == d.casefold()), len(words(q) & words(d))
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class Selection:
+    """Transient offline evidence. No expected answer is available during packing."""
+
+    generation: VectorGeneration
+    branch: str
+    candidates: frozenset[Unit]
+    expanded: frozenset[Unit]
+    context: frozenset[Unit]
+    used_bytes: int
+
+    def coverage(
+        self, index: VectorIndex, proofs: tuple[tuple[Unit, frozenset[Unit]], ...]
+    ) -> tuple[bool, bool, bool, bool]:
+        """Follow one complete proof across stages, including the last permission cut."""
+        if not proofs or any(anchor not in support for anchor, support in proofs):
+            raise ValueError("invalid proof set")
+        anchored = [support for anchor, support in proofs if anchor in self.candidates]
+        expanded = [group for group in anchored if group <= self.expanded]
+        packed = [group for group in expanded if group <= self.context]
+        delivered = index.release(self)
+        return (
+            bool(anchored),
+            bool(expanded),
+            bool(packed),
+            any(group <= delivered for group in packed),
+        )
+
+
+def paired_contexts(
+    generation: VectorGeneration,
+    index: VectorIndex,
+    text: dict[Unit, str],
+    dependencies: dict[Unit, frozenset[Unit]],
+    *,
+    query: str,
+    vector: list[float],
+    direct: frozenset[Unit],
+    budget: int,
+    offset: int,
+) -> tuple[Selection, ...]:
+    """One authorized subset, same UTF-8 payload limit and fixed reciprocal-rank policy.
+
+    Direct hits must come from the frozen subject resolver. Ties share one
+    position and either fit together or are skipped. A correction cannot be
+    cut off its anchor. Overlapping groups pay only for new passages.
+    """
+    corpus = generation.corpus
+    if (
+        type(budget) is not int
+        or budget < 0
+        or text.keys() != corpus.allowed
+        or not isinstance(direct, frozenset)
+        or not direct <= corpus.allowed
+        or not isinstance(query, str)
+        or not query.strip()
+        or any(not isinstance(value, str) or not value.strip() for value in text.values())
+    ):
+        raise ValueError("invalid paired scope")
+    sizes = {item: len(value.encode("utf-8")) for item, value in text.items()}
+    lexical: dict[tuple[int, int], set[Unit]] = {}
+    for item, value in text.items():
+        score = baseline(query, value)
+        if score != (0, 0):
+            lexical.setdefault(score, set()).add(item)
+    rankings = (
+        BranchRanking(corpus, "direct", (), (direct,) if direct else ()),
+        BranchRanking(
+            corpus, "text", (), tuple(frozenset(lexical[s]) for s in sorted(lexical, reverse=True))
+        ),
+        BranchRanking(corpus, "exact", (), index.rank(generation, vector)),
+    )
+    selections = []
+    for group in (*((branch,) for branch in rankings), rankings):
+        combined = fuse(
+            corpus,
+            group,
+            dependencies,
+            weights={branch.branch: 1 for branch in group},
+            offset=offset,
+        )
+        used = 0
+        expanded: set[Unit] = set()
+        chosen: set[Unit] = set()
+        ordered = zip(combined.scores, combined.groups, strict=True)
+        for _, tier in groupby(ordered, key=lambda entry: entry[0]):
+            block = {item for _, (_, members) in tier for item in members}
+            expanded.update(block)
+            block.difference_update(chosen)
+            extra = sum(sizes[item] for item in block)
+            if extra <= budget - used:
+                chosen.update(block)
+                used += extra
+        selections.append(
+            Selection(
+                generation,
+                group[0].branch if len(group) == 1 else "fusion",
+                frozenset(item for item, _ in combined.groups),
+                frozenset(expanded),
+                frozenset(chosen),
+                used,
+            )
+        )
+    return tuple(selections)
 
 
 def measure(
