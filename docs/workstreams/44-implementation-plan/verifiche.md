@@ -55,6 +55,10 @@ Per i casi temporali ripetere dove pertinente in fusi diversi e ai confini DST. 
 
 **Prove di sviluppo successive per C–F.** Per ripetere i [percorsi locali](registro.md#percorsi-locali) usare la stessa base migrata, due lavoratori distinti, gli ordini inversi di cancellazione e pubblicazione, entrambe le origini della durata e il limite civile dell’eccezione. Per il piano verificare il contenuto della nuova conferma a bersaglio fermo e le due collocazioni originarie. Per il costo tenere fissi tentativo e invocazione fra i canali e ricontrollare il saldo dopo il ritorno della prova superata. Le righe storiche sotto conservano il perimetro del primo B14. La riunione finale A–I attende ancora il via.
 
+**Prove di sviluppo successive per A, B, G, H e I.** Usare i [comandi e i risultati del registro](registro.md#percorsi-rimanenti). In A separare il ritiro prima dell’invio da quello successivo all’esposizione. In B attendere il commit, avanzare di una finestra intera e cambiare la zona della vista. Controllare la busta originale, la variante incompatibile e il ritiro. Per entrambi ripetere la sequenza con schede reali solo al via per il browser.
+
+In G affiancare alla prova di ripristino fisico locale una copia che precede sia il ritiro sia lo stop. Anche dopo una ricevuta verificata la storia mancante impedisce la ripresa. Per H usare chiavi e titoli uguali su due account e ritirare prima una sessione, poi l’altra, in prove distinte. Per I confrontare le stesse domande tra profili autorizzati e verificare separatamente il diniego per risorse. Non ripetere chiamate a pagamento per il solo aggiornamento dei conteggi.
+
 <a id="percorsi-b14"></a>
 
 ### B14 · Riscontri sulla revisione precedente `4728a8d87`

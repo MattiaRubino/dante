@@ -336,6 +336,8 @@ WorkContract con UUIDv7, scadenza, relazione e sola lettura. Effetto limitato a 
 
 ## 04 · HTTP, cronologia e client · ADAPT
 
+[Continuità A e B](registro.md#percorsi-rimanenti) · Verificare il ramo riaperto e la citazione prima di inviare. Il ritiro interrompe la rilettura. Il tentativo incerto conserva identità e fuso originari. Il riscontro oltre finestra precede la rilettura del testo autorizzato.
+
 [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B02](blocchi.md#b02)
 
 **Perimetro** — `C/api.py, contracts.py, history.py, packages/api-client`
@@ -381,6 +383,8 @@ Due viste, bozza, lettura paginata, caching circoscritto, BroadcastChannel e pol
 <a id="g06"></a>
 
 ## 06 · Regia del turno · REPLACE
+
+[Confronto con limiti dichiarati](registro.md#percorsi-rimanenti) · [interpretation_routes](../../../apps/backend/src/dante/modules/intelligence/application/interpretation_routes.py) distingue il confronto dalla domanda di disponibilità. [availability_language](../../../apps/backend/src/dante/modules/intelligence/application/availability_language.py) mantiene gli orari incompleti fuori dalle letture.
 
 [Regia e referente condiviso](registro.md#revisione-regia) · [home_route](../../../apps/backend/src/dante/modules/intelligence/application/interpretation_routes.py) applica le condizioni dei percorsi strutturati e del titolo. [coordinated_turn](../../../apps/backend/src/dante/modules/intelligence/application/coordinated_turn.py) registra la dipendenza per l’identità. Calendario e Conoscenza personale usano la stessa [finestra di attività](../../../apps/backend/src/dante/modules/temporal/activity_window.py). Il titolare della conoscenza ripete la verifica prima di salvare.
 
@@ -971,6 +975,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 ## 25 · Ricevute autonome, epoche e barriera · NEW
 
+[Recupero G](registro.md#percorsi-rimanenti) · Impedire la ripresa della copia senza la prova del ritiro, anche se il destinatario autorizzato ha già risolto l’esposizione. Ricontrollare il lettore della prenotazione.
+
 [Percorsi locali](registro.md#percorsi-locali) · C26-03 · Conservare il riferimento originario dei lavori. Per le uscite possibili resta solo la riconciliazione.
 
 [Passaggio di versione](registro.md#passaggio-versione) · V30 e V50 separano autorità sulla pubblicazione, assegnazione e fatto economico tardivo.
@@ -1141,6 +1147,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 <a id="g30"></a>
 
 ## 30 · Qualificazione e laboratorio · ADAPT
+
+[Riesame G–I e C25](registro.md#percorsi-rimanenti) · Nel [confronto](../../../tooling/ai-evals/evaluation_population.py) conservare inventario, soglie, ripetizioni e giudizi concorrenti. Ricostruire prima le coppie per famiglia e poi i motivi di blocco. Le prove con modelli veri restano limitate alla configurazione effettiva.
 
 [Percorsi locali](registro.md#percorsi-locali) · Distinguere il riscontro PostgreSQL su C–F dalla ricomposizione globale A–I.
 
