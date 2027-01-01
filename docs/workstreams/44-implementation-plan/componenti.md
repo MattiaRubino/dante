@@ -509,6 +509,8 @@ Per la [lettura congiunta](registro.md#letture-perimetro), `integrations/availab
 
 ## 11 · Derivati, ricerca delle prove e indice · NEW
 
+G11 conserva l’origine delle decisioni obbligate o automatiche anche quando cambia lo stimatore. [Verifica fra versioni](registro.md#continuita-versioni).
+
 [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [H10](../../architecture/ai/43-low-level-design/profili-operativi.md#h10) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B09](blocchi.md#b09)
 
 **Perimetro** — `I/contracts/retrieval.py, I/application/conversation.py, tooling/ai_lab/retrieval.py`
@@ -564,6 +566,8 @@ La logica della chat seleziona ruoli concreti, istanzia ModelAccessRuntime e usa
 <a id="g14"></a>
 
 ## 14 · Configurazione e destinazioni · ADAPT
+
+[Composizione Home](../../../apps/backend/src/dante/modules/intelligence/home_gateway.py). I ruoli e il limite di proiezione derivano dalla composizione qualificata. Il catalogo corrente deve corrispondere sia all’ammissione sia all’invio. [Ritiro totale o parziale](registro.md#continuita-versioni).
 
 [H03](../../architecture/ai/43-low-level-design/profili-operativi.md#h03) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B01](blocchi.md#b01) · [B04](blocchi.md#b04)
 
@@ -929,6 +933,8 @@ Ticket, Bundle, conferma su ramo e revisione, transazione serializzabile, passi 
 
 ## 24 · Storia PostgreSQL e mappature · KEEP
 
+[Lettore delle occorrenze](../../../apps/backend/src/dante/modules/chat/occurrence_move.py) e [piani settimanali](../../../apps/backend/src/dante/modules/chat/week.py). Confronto semantico separato dai byte che identificano la conferma. [Matrice locale](registro.md#continuita-versioni).
+
 [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B02](blocchi.md#b02) · [B05](blocchi.md#b05) · [B08](blocchi.md#b08)
 
 **Perimetro** — `migrations/versions/203–206 per suffisso, platform/database/mappings/, docs/database/dictionary/`
@@ -948,6 +954,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 <a id="g25"></a>
 
 ## 25 · Ricevute autonome, epoche e barriera · NEW
+
+[Ripresa dopo assegnazione](../../../apps/backend/src/dante/modules/watches/worker.py). La risposta persa consente soltanto di rileggere una generazione successiva concessa dall’autorità indipendente e verificata sul primario. [Casi di continuità](registro.md#continuita-versioni).
 
 G03/G20/G24/G25. [Chiavi fisiche](registro.md#chiavi-proprietari) verificate sul catalogo e nei lettori dei documenti. Il [motore dei piani](../../../apps/backend/src/dante/modules/watches/plan_watch.py) e il [pannello](../../../apps/backend/src/dante/modules/watches/panel.py) delimitano le attese prima del commit. [Ripetizione](registro.md#identita-monitoraggi) vincolata al mandato e all’autorità corrente. Il calcolo del piano resta fuori dalla transazione.
 
@@ -1087,6 +1095,8 @@ G28 · [Ricalcolo e ritiro](registro.md#ritiro-suggerimenti). [Suggestions.revie
 <a id="g29"></a>
 
 ## 29 · Connettori e integrazioni · NEW
+
+[Corrispondenza delle sorgenti](../../../apps/backend/src/dante/modules/integrations/journal.py) prima delle letture e delle nuove uscite. [Riscontri](../../../apps/backend/src/dante/modules/integrations/effects.py) isolati per tentativo quando lo stato autenticato è sconosciuto. [Prove con trasporto locale](registro.md#continuita-versioni).
 
 [H17](../../architecture/ai/43-low-level-design/profili-operativi.md#h17) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B09](blocchi.md#b09) · [B13](blocchi.md#b13)
 

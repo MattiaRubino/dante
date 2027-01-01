@@ -33,14 +33,14 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 135 | 1 | 38 | 1 | 5 |
-| [Scenari AC](#profili) | 484 | 454 | 0 | 16 | 14 | 0 |
-| [Varianti V](#varianti) | 50 | 46 | 0 | 3 | 1 | 0 |
+| [Scenari AC](#profili) | 484 | 467 | 0 | 11 | 6 | 0 |
+| [Varianti V](#varianti) | 50 | 47 | 0 | 2 | 1 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **635** | **3** | **64** | **16** | **5** |
+| **Chat AI** | **723** | **649** | **3** | **58** | **8** | **5** |
 | [Contratti K](#contratti-k) | 48 | 45 | 0 | 3 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **178** | **0** | **4** | **1** | **0** |
-| **Totale** | **906** | **813** | **3** | **68** | **17** | **5** |
+| **Totale** | **906** | **827** | **3** | **62** | **9** | **5** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -48,10 +48,10 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 173 | 0 | 6 | 0 | 0 | 6 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 248 | 1 | 15 | 0 | 5 | 21 |
-| 5 · Revisione integrata e consegna | 70 | 2 | 72 | 24 | 2 | 35 | 11 | 0 | 48 |
-| **Totale** | **723** | **183** | **906** | **813** | **3** | **68** | **17** | **5** | **93** |
+| 5 · Revisione integrata e consegna | 70 | 2 | 72 | 38 | 2 | 29 | 3 | 0 | 34 |
+| **Totale** | **723** | **183** | **906** | **827** | **3** | **62** | **9** | **5** | **79** |
 
-**Tappa 5.** [Qualifica e confronto delle versioni](#qualifica-integrata), 24/72. Restano 48 verifiche, incluse le attestazioni nel servizio e la revisione dei percorsi completi.
+**Tappa 5.** [Qualifica](#qualifica-integrata) e [continuità fra versioni](#continuita-versioni), 38/72. Restano 34 verifiche, incluse le attestazioni nel servizio e la revisione dei percorsi completi.
 
 **Tappa 4 e revisione integrata.** [Primo riscontro utile per ciascuna delle 21 righe](#tappa-quattro-locale). Server e seconda macchina rinviati dal titolare. Proseguire con le verifiche di Tappa 5 applicabili in locale tenendo B14 separata.
 
@@ -5600,29 +5600,29 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
 | [C26-01 · Manifesto della composizione effettiva](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-01) | [G30](componenti.md#g30) | IN PROGRESS | [B14](#esito-b14) · `test_route_config` e sonda sui quattro documenti. Attestazione della composizione distribuita esclusa. [Availability 10 e ricevute storiche](#orari-lettere) [Titolo](#titolo-vincolato) [Durate e parti](#durate-e-parti) |
-| [C26-02 · Matrice produttore, consumatore e significato](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-02) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
-| [C26-03 · Incidenza della modifica sui lavori avviati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-03) | [G25](componenti.md#g25) | IN PROGRESS | [B14](#esito-b14) · V48 e V50. Nessun nuovo effetto per cambio generazione o schema. Sostituzione del binario esclusa. |
-| [C26-04 · Evoluzione dei dati e rientro](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-04) | [G24](componenti.md#g24) | IN PROGRESS | [B14](#esito-b14) · 217 → 219 con dati, stesso titolare e ritiro. Nessun ritorno a binari precedenti autorizzato. |
-| [C26-05 · Proiezioni, memoria e modelli derivati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-05) | [G11](componenti.md#g11) | IN PROGRESS | [B14](#esito-b14) · `test_choice_evidence` e reindicizzazione privata. Generazioni distribuite escluse. |
-| [C26-06 · Versioni esterne e destinatari](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-06) | [G14](componenti.md#g14) · [G29](componenti.md#g29) | IN PROGRESS | [B13](#esito-b13) · Profilo e versione esatti. Nessun passaggio automatico di destinatario. Compatibilità fra distribuzioni esclusa in [B14](#esito-b14). |
+| [C26-02 · Matrice produttore, consumatore e significato](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-02) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). [Continuità](#continuita-versioni) · Matrice locale dei lettori. |
+| [C26-03 · Incidenza della modifica sui lavori avviati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-03) | [G25](componenti.md#g25) | IN PROGRESS | [B14](#esito-b14) · V48 e V50. Nessun nuovo effetto per cambio generazione o schema. Sostituzione del binario esclusa. [Continuità](#continuita-versioni) · Ripresa, intento e sostituzione del destinatario. |
+| [C26-04 · Evoluzione dei dati e rientro](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-04) | [G24](componenti.md#g24) | IN PROGRESS | [B14](#esito-b14) · 217 → 219 con dati, stesso titolare e ritiro. Nessun ritorno a binari precedenti autorizzato. [Continuità](#continuita-versioni) · Rettifiche e partizioni. |
+| [C26-05 · Proiezioni, memoria e modelli derivati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-05) | [G11](componenti.md#g11) | IN PROGRESS | [B14](#esito-b14) · `test_choice_evidence` e reindicizzazione privata. Generazioni distribuite escluse. [Continuità](#continuita-versioni) · Copia arretrata e decisioni obbligate. |
+| [C26-06 · Versioni esterne e destinatari](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-06) | [G14](componenti.md#g14) · [G29](componenti.md#g29) | IN PROGRESS | [B13](#esito-b13) · Profilo e versione esatti. Nessun passaggio automatico di destinatario. Compatibilità fra distribuzioni esclusa in [B14](#esito-b14). [Continuità](#continuita-versioni) · Sorgenti e composizione ritirata. |
 | [C26-07 · Distribuzione progressiva](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-07) | [G26](componenti.md#g26) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Rifiuto per finestra mancante nella valutazione di Home. Restano assegnazione stabile, affiancamento senza conseguenze e arresto operativo. |
 | [C26-08 · Dismissione verificabile](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-08) | [G25](componenti.md#g25) | IN PROGRESS | [B14](#esito-b14) · [Registro di uscita](transizione.md#uscita-b14). Nessuna dismissione senza censimento operativo. |
 | [AC26-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-01 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Rifiuto di chiavi duplicate e versioni booleane negli artefatti su file e confezionati, anche nelle definizioni annidate. Precedente [B14](#esito-b14). |
 | [AC26-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-01 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Cambio di sola regione con identico nome. Nuova identità, nessuna misura privata o ripresa col profilo precedente. |
-| [AC26-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | TODO | — |
-| [AC26-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
-| [AC26-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | TODO | — |
-| [AC26-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | IN PROGRESS | [B14](#esito-b14) · V50 riprende solo il seguito dovuto senza richiedere nuova conferma. Due esecutori di versioni diverse esclusi. |
-| [AC26-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | TODO | — |
-| [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
-| [AC26-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | TODO | — |
-| [AC26-10](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | TODO | — |
-| [AC26-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | TODO | — |
+| [AC26-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | VERIFIED | [Continuità](#continuita-versioni) · Identità e condizione di libertà preservate. |
+| [AC26-04](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | VERIFIED | [Continuità](#continuita-versioni) · Conversione con perdita vietata. |
+| [AC26-05](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-02 | VERIFIED | [Continuità](#continuita-versioni) · Stato sconosciuto isolato per tentativo. |
+| [AC26-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | VERIFIED | [Continuità](#continuita-versioni) · Conferma e ricevuta conservano il contratto originario. |
+| [AC26-07](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | VERIFIED | [Continuità](#continuita-versioni) · Nessun invio al sostituto dopo esito incerto. |
+| [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | VERIFIED | [Continuità](#continuita-versioni) · Assegnazione riletta e controllo recuperato una sola volta. |
+| [AC26-09](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-03 | VERIFIED | [Continuità](#continuita-versioni) · Nuova impronta respinta senza seconda prenotazione. |
+| [AC26-10](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | VERIFIED | [Continuità](#continuita-versioni) · Rettifica preservata nel lotto ricalcolato. |
+| [AC26-11](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | VERIFIED | [Continuità](#continuita-versioni) · Scambio tra titolari respinto a pari cardinalità. |
 | [AC26-12](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-04 | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). |
-| [AC26-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-05 | IN PROGRESS | [B14](#esito-b14) · `test_chat_retrieval` copre il ritiro durante la ricostruzione. Nessuna commutazione fra indici distribuiti. |
-| [AC26-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-05 | IN PROGRESS | [B14](#esito-b14) · `test_choice_evidence` esclude ogni causa non manuale, inclusa FORCED. Migrazione reale delle quote esclusa. |
-| [AC26-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-06 | TODO | — |
-| [AC26-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-06 | TODO | — |
+| [AC26-13](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-05 | VERIFIED | [Continuità](#continuita-versioni) · Copia precedente esclusa dopo ritiro. |
+| [AC26-14](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-05 | VERIFIED | [Continuità](#continuita-versioni) · Decisioni obbligate escluse anche dopo riclassificazione. |
+| [AC26-15](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-06 | VERIFIED | [Continuità](#continuita-versioni) · Nessuna espansione implicita della sorgente. |
+| [AC26-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-06 | VERIFIED | [Continuità](#continuita-versioni) · Ritiro prima dell’invio con agenda nativa disponibile. |
 | [AC26-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-07 | TODO | — |
 | [AC26-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-07 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Il selettore di Home esige copertura temporale per obbligo e lingua prima di considerare una nuova composizione. Nessun canary reale. |
 | [AC26-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-08 | TODO | — |
@@ -5668,7 +5668,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | V30 | [AC26-08](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B05, B13, B14 | TODO | — |
 | V31 | [AC26-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B01–B03, B05, B11 | VERIFIED | [Ripresa](#ripresa-incarichi) · Nessun ciclo installato nei quattro casi diretti, transitivi e con alias. Rimane il profilo valido senza riaprire diritti revocati. Revisione minore respinta. |
 | V32 | [AC16-14](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01–B03, B05, B11 | VERIFIED | [Evento automatico](#quote-delega) · Regole locali dopo il commit, riconsegna concorrente e perdita della visibilità. Una sola scheda. Nessun rientro, tentativo o consumo aggiuntivo. |
-| V33 | [AC26-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B01–B03, B05, B11 | IN PROGRESS | [B03](#esito-b03) · Identità, catena, limiti e decisioni pure. Persistenza e uscite di dominio in B05 e B11. |
+| V33 | [AC26-06](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | B01–B03, B05, B11 | VERIFIED | [Ripresa indiretta](#continuita-versioni) · Nuovo processo, due tentativi di rientro negati, un destinatario ammesso nel profilo sintetico. |
 | V34 | [AC16-16](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01–B03, B05, B11 | VERIFIED | [Ripresa](#ripresa-incarichi) · Su una pubblicazione reale, destinatari di prova B e C con 0/0 ingressi nel profilo installato e 0/1 nel profilo sintetico. Riconsegne concorrenti e alias inclusi. |
 | V35 | [AC16-13](../../architecture/ai/43-low-level-design/15-18-accettazione.md#ac16) | B01–B03, B05, B11 | VERIFIED | [Ripresa](#ripresa-incarichi) · Una sola conferma fra chat e recupero privato. Sullo stesso oggetto 2 modifiche solo con 2 comandi ammessi su versioni successive. La coda di prova dei piani non decide proposte pendenti. |
 | V36 | [AC19-06](../../architecture/ai/43-low-level-design/19-22-accettazione.md#ac19) | B04, B05, B14 | VERIFIED | [B05](#esito-b05) · Due cause, un solo controllo sullo stesso incarico, due decisioni collegate. PostgreSQL isolato. |
@@ -6127,6 +6127,48 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **OpenAI reale.** Una prima invocazione della riga di comando con selettore vuoto è stata respinta da pytest prima della rete. Per le sonde iniziali e finali usare lo stesso comando pytest con `-s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, con `natural-clocks` e `natural-clocks-en`. I log `weeklyLiveFinal-CASO.log` registrano 2 PASS sul codice finale, 166300 e 166800 nano-USD, modello `gpt-6-luna`. Con le due iniziali, stima complessiva 0,0006667 USD. Queste prove riguardano il percorso mascherato con estremi in lettere. Le richieste settimanali verificate localmente non richiedono un modello.
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
+
+<a id="continuita-versioni"></a>
+
+### Tappa 5 · Continuità dei lavori fra versioni
+
+**Prima del codice su `9d7c9bb51`.** G24/G25/G29, C26-02/03/06. Verificare che un cambio di lettore conservi istanza, vincolo di libertà, effetti separati e impronta originaria. In `test_occurrence_adoption` variare identità, versione, ambito, campi mancanti e tipi impropri, eseguire il singolo spostamento e ripetere la conferma sulla stessa ricevuta. Rileggere anche il piano congiunto e l’inverso. Nessuna nuova opzione in Home. In `test_connector_recovery` controllare riscontri sconosciuti, cambio di fornitore e associazione con la sola uscita originale. In `test_durable_work` variare generazione e normalizzazione con un solo incarico. Prove sul database temporaneo e sui lettori coinvolti, senza modifiche al database persistente, contatti esterni o B14.
+
+**Prima della prova sulle quote.** AC26-14 nel motore di confronto locale. In `test_choice_evidence` cambiare la versione dello stimatore e l’identità della politica di esposizione, invertire l’ordine dei record, tentare di riclassificare come manuale una decisione obbligata o automatica, anche sotto una nuova identità con stessa origine. Le scelte indipendenti devono continuare a valere. Nessuna modifica alle preferenze del Profilo.
+
+**Prima della prova di dismissione.** AC26-16 in `test_home_chat`. Togliere una parte o tutta la composizione fra presa in carico e invio, riprovare con un’altra richiesta e leggere l’agenda dallo stesso servizio. Attesi zero invii e costi, tentativo originario senza uscita, capacità dipendente indisponibile, lettura nativa ancora servita. Per questa verifica una chiamata al modello sarebbe un errore.
+
+**Prima delle prove di ricostruzione su `0d56402d1`.** AC26-10/11/13. In `test_personal_memory` separare la preparazione dalla ricostruzione, rettificare un valore nel mezzo e richiedere un nuovo confronto. In un database di prova scambiare due conversazioni di pari cardinalità tra titolari distinti. Verificare che entrambe le partizioni perdano l’idoneità. Su copia PostgreSQL antecedente a una cancellazione, negare il rientro dell’indice sia con la vecchia attestazione sia con quella corrente.
+
+**Prima della ripresa indiretta V33.** Estendere la prova PostgreSQL di `test_durable_work` sul solo destinatario sintetico. Rileggere la catena dopo il riavvio del processo con nuova revisione, nuova risorsa e nuova consegna. Per l’antenato e il suo alias attendere `RULE_REENTRY`, per un destinatario estraneo ammissibile verificare il margine residuo senza eseguire l’azione. Gli archi di prodotto restano vuoti.
+
+**Esito sul candidato.** Codice e prove in `0d56402d12e8b7a7ab327c7fdf249435ced72fc6`, estensione delle prove in `2a9d67d93f4b369b5a9f50d3744907b6f388fa0c`. Tappa 5 da 24 a 38/72. Verificati 13 scenari di accettazione e V33. Chat AI 649/723, conoscenza personale 178/183, totale 827/906.
+
+| Perimetro | Esito osservato e confine |
+| --- | --- |
+| AC26-03/04/06/09 | [Spostamento](../../../apps/backend/src/dante/modules/chat/occurrence_move.py), [piano](../../../apps/backend/src/dante/modules/chat/week.py) e [prove](../../../apps/backend/tests/integration/database/test_occurrence_adoption.py). V1 resta l’unica uscita ordinaria. V1 verso V1 conserva i campi originari. Per il confronto V1 verso V2 si richiedono identità di occorrenza e verifica corrente della libertà. V2 verso V2 conserva i vincoli. Interdetti V2 verso V1, ambito più ampio, flag non booleani, condizioni assenti e identità mancante. Anche nel piano settimanale si consuma la forma presentata. Una sola ricevuta dopo ripetizione. Un’altra impronta sulla stessa chiave è respinta. Prova di lettori nello stesso binario. |
+| AC26-05/07/15 | [Riscontri](../../../apps/backend/src/dante/modules/integrations/effects.py), [associazione locale](../../../apps/backend/src/dante/modules/integrations/journal.py) e [prove](../../../apps/backend/tests/integration/database/test_connector_recovery.py). Il riscontro normalizzato sconosciuto richiede produttore autenticato, destinatario, comando, correlazione e operazione coerenti. Nessuna interpretazione, memorizzazione del testo del fornitore o nuova uscita. Una prova valida tardiva chiude il tentativo. Dopo risposta persa, un invio all’originale e zero al sostituto. Una sorgente assente, diversa o multipla ferma la sincronizzazione anche al ritorno della pagina. Ripresa dalla posizione confermata al termine della concessione e con sorgente univoca. Trasporti di prova. |
+| AC26-08/09 | [Processo](../../../apps/backend/src/dante/modules/watches/worker.py) e [prove](../../../apps/backend/tests/integration/database/test_durable_work.py). Dopo perdita della risposta di assegnazione occorrono concessione indipendente più recente e primario concorde. Storia differente, vecchia generazione e generazione non ancora assegnata respinte. Un controllo, una unità, una sola pubblicazione. Al cambio di normalizzazione falliscono sia l’emissione sia la ripetizione, senza una seconda revisione. |
+| AC26-10/11/13 | [Ricostruzione](../../../apps/backend/src/dante/modules/memory/evidence.py), [indice](../../../apps/backend/src/dante/modules/chat/retrieval.py) e [prove](../../../apps/backend/tests/integration/database/test_personal_memory.py). Un lotto preparato prima della correzione viene respinto anche se gli viene fornita una nuova attestazione. Dopo il ricalcolo rimane una sola origine chat e il valore manuale prevale. Scambiando due chat fra titolari a conteggi invariati, entrambe le verifiche di quarantena e ricostruzione falliscono. Dopo il ritiro nella sola sorgente, la copia precedente rimane esclusa anche se aveva superato la verifica dopo reindicizzazione. Copie separate sullo stesso PostgreSQL di prova. |
+| AC26-14 | [Decisioni](../../../apps/backend/src/dante/modules/intelligence/application/choices.py) e [prove](../../../apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py). Al cambio di stimatore una revisione manuale o un nuovo identificativo con la stessa origine non rendono volontaria una scelta obbligata, automatica o del servizio. Ordine invertito e popolazioni miste verificati. Solo le decisioni indipendenti sostengono l’ordinamento. |
+| AC26-16 | [Home](../../../apps/backend/src/dante/modules/intelligence/home_gateway.py) e [prove](../../../apps/backend/tests/integration/database/test_home_chat.py). Composizione ritirata interamente o parzialmente dopo la presa in carico. Zero invii e addebiti per il tentativo fermato, indisponibilità 503 per una nuova richiesta dipendente, lettura dell’agenda riuscita con 200. |
+| Ripresa V33 | [Regole](../../../apps/backend/src/dante/modules/intelligence/application/automation.py) e [ripresa](../../../apps/backend/tests/integration/database/test_durable_work.py). Un destinatario sintetico conserva il collegamento in PostgreSQL. Un nuovo processo rilegge origine e primo passaggio, cambia versione, consegna e risorsa. Due dinieghi `RULE_REENTRY` per nome stabile e alias. Un controllo positivo ammesso con lo stesso budget. Una sola riga a destinazione, una pubblicazione, zero tentativi di modello. Nessun arco facoltativo di prodotto attivato. |
+
+**Esecuzione locale.** WSL, Python 3.14, PostgreSQL temporaneo, dati sintetici. Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov` seguito dai selettori. 103 casi superati nelle sette selezioni finali. Log locali sotto `temp/`.
+
+| Log | Superati | Selettore |
+| --- | ---: | --- |
+| `compat-final-moves.log` | 29 | `tests/integration/database/test_occurrence_adoption.py -k 'historical_move or move_contract_preserves or proof_cannot_survive or move_metadata or conditional_week or inverse_rechecks or second_occurrence_preserves or single_materialized_placement or whole_week_requires'` |
+| `compat-connector.log` | 22 | `tests/integration/database/test_connector_recovery.py -k 'unknown_callback or replacement_provider or collection_remapping or permanent_format_failure or late_proof or reconnect_during_read or mirror_rejects_late or profile_change_never or native_reads_pin or managed_access_scope'` |
+| `compat-worker.log` | 3 | `tests/integration/database/test_durable_work.py -k 'generation_handoff or normalization_change or commit_boundary_and_replay'` |
+| `compat-choice.log` | 36 | `tests/unit/modules/intelligence/test_choice_evidence.py` |
+| `compat-retired.log` | 4 | `tests/integration/database/test_home_chat.py -k 'retired_composition_before_dispatch or route_change_during_claim or native_reads_survive_restart'` |
+| `compat-rebuild.log` | 6 | `tests/integration/database/test_personal_memory.py -k 'rebuild_recomputes_corrected or equal_counts_cannot_hide or quarantined_branch_requires_stable_search_generation or restored_branch_requires_fresh_decision or quarantine_rechecks_full_checkpoint or rebuild_uses_one_locked_owner'` |
+| `compat-reentry.log` | 3 | `tests/integration/database/test_durable_work.py -k 'publication_delivery_reloads_lineage or worker_process_loss_after_publication'` |
+
+**Correzioni verificate.** `compat-move-before` ha riprodotto l’accettazione di tipi impropri. `compat-choice-before` ha riprodotto tre riclassificazioni illegittime. `compat-retired-before` ha mostrato 422 con catalogo vuoto ed eccezione con catalogo incompleto. Nelle prove intermedie `compat-moves` e `compat-chain` sono stati corretti due confronti di prova. Lo spostamento modifica la revisione globale anche quando il giorno successivo rimane identico. Una pagina interrotta impedisce la lettura fino alla ripresa della sincronizzazione. Ripetuti entrambi i gruppi con esito positivo. Ruff, formato e mypy sui 15 file Python, nomi dei test e controllo strutturale del registro eseguiti. Le 469 voci non riesaminate del registro tecnico restano tali.
+
+**Limiti.** C26-02/03 restano parziali fino all’inventario completo dei produttori e lettori residui e alle prove tra binari. C26-04/05/06 conservano i limiti di distribuzione. Da verificare AC26-12/17/19/20, V30 e V50. La ripresa di un incarico non dimostra da sola il trattamento di un fatto tardivo dopo la revoca del canale. Nessuna qualifica di un modello esterno. B14 globale, E2E, secondo sito e servizio reale non eseguiti.
 
 <a id="qualifica-integrata"></a>
 

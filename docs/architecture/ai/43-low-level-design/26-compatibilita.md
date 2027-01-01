@@ -24,6 +24,8 @@ L’archivio conserva il riferimento minimo consentito per decisione e tentativo
 
 La [configurazione candidata](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa393036eed984ce6afce52e7f68d5/apps/backend/src/dante/modules/intelligence/route_config.py#L284-L327) rifiuta chiavi duplicate e costanti JSON improprie, distingue interi e booleani e seleziona i campi per versioni 1, 2 e 3. Conservare queste proprietà. Una versione leggibile non attesta equivalenza di comportamento. Documentare per ciascun valore di default se è neutro per il consumatore antico, se esprime assenza o se deve impedire l’esecuzione.
 
+**Applicazione locale.** La [matrice di continuità](../../../workstreams/44-implementation-plan/registro.md#continuita-versioni) riporta i percorsi verificati e le esclusioni. Per lo spostamento di una singola occorrenza, il produttore conserva `materialized-envelope/v1` finché sono raggiungibili lettori storici. Il lettore confronta il significato con `materialized-envelope/v2` solo se l’identità è presente, l’ambito è singolo e l’intervallo deve rimanere libero. Le condizioni esplicite della V2 non possono essere perse al salvataggio. La verifica riguarda anche il passo di un piano settimanale. Per l’impronta della ricevuta resta autorevole la rappresentazione accettata.
+
 <a id="c26-02"></a>
 
 ## C26-02 · Matrice produttore, consumatore e significato
